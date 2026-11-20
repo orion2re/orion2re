@@ -1,4 +1,5 @@
 #include "lua/lua_game.h"
+#include "../fixtures/planet_roster.h"
 
 #include <doctest/doctest.h>
 
@@ -1099,9 +1100,9 @@ TEST_CASE("planet mutation requires a staged home-system callback") {
 
     const orion2re::lua::game::s_player_setup_event event = {0};
     orion2re::lua::game::Player_Setup(&event);
-    CHECK(MOX::planet[0].size == PLANET_SIZE_MEDIUM);
-    CHECK(MOX::planet[0].climate == PLANET_CLIMATE_TERRAN);
-    CHECK(MOX::planet[0].planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+    CHECK(test_planets::Record(0).size == PLANET_SIZE_MEDIUM);
+    CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TERRAN);
+    CHECK(test_planets::Record(0).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
     Shutdown_Files_(&files);
 }
 
@@ -1142,9 +1143,9 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
         TECH_RESEARCH_STATUS_UNAVAILABLE;
     const orion2re::lua::game::s_home_system_generated_event event = {0, 0};
     orion2re::lua::game::Home_System_Generated(&event);
-    CHECK(MOX::planet[0].size == PLANET_SIZE_MEDIUM);
-    CHECK(MOX::planet[0].climate == PLANET_CLIMATE_TERRAN);
-    CHECK(MOX::planet[0].planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+    CHECK(test_planets::Record(0).size == PLANET_SIZE_MEDIUM);
+    CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TERRAN);
+    CHECK(test_planets::Record(0).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
     CHECK(MOX::player[0].tech_applications[TECH_APP_PLASMA_CANNON] ==
         TECH_RESEARCH_STATUS_UNAVAILABLE);
     Shutdown_Files_(&files);
@@ -1378,13 +1379,13 @@ TEST_CASE("stable game collections honor callback capabilities") {
 
     MOX::NUM_PLAYERS = MAX_PLAYERS + 1;
     MOX::NUM_SHIPS = MAX_SHIPS + 1;
-    MOX::planet_count = MAX_PLANETS + 1;
+    test_planets::Resize_Dense(MAX_PLANETS + 1);
     MOX::NUM_STARS = MAX_STARS + 1;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
         runtime, "test.invalid_counts", nullptr, nullptr, &result));
     MOX::NUM_PLAYERS = 2;
     MOX::NUM_SHIPS = 2;
-    MOX::planet_count = 3;
+    test_planets::Resize_Dense(3);
     MOX::NUM_STARS = 2;
 
     MOX::player[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_COUNT;
