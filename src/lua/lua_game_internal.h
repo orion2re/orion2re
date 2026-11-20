@@ -80,16 +80,16 @@ namespace orion2re::lua::game::internal {
     void Push_Colony_Collection(lua_State* lua_state);
     bool Push_Colony(lua_State* lua_state, std::int16_t colony_id);
     void Push_System_Collection(lua_State* lua_state);
-    bool Push_Planet(lua_State* lua_state, std::int16_t planet_id);
+    bool Push_Planet(lua_State* lua_state, id_planet planet_id);
     bool Push_System(lua_State* lua_state, std::int16_t system_id);
     bool Read_Planet(lua_State* lua_state,
         int index,
-        std::int16_t* planet_id);
+        id_planet* planet_id);
     bool Read_System(lua_State* lua_state,
         int index,
         std::int16_t* system_id);
     bool Resolve_Planet_System(
-        std::int16_t planet_id, std::int16_t* system_id);
+        id_planet planet_id, std::int16_t* system_id);
     void Create_Technology_Metatables(lua_State* lua_state);
     void Push_Technology(lua_State* lua_state);
     bool Resolve_Technology_Application_Id(
