@@ -199,7 +199,6 @@ namespace FILEDEF {
         MOX::game_type = metadata.game_type;
         std::string queue_problem;
         const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current, &queue_problem);
-        COLONIZE::Restore_Colony_Slot_Reservations();
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.
         SHIPMOVE::Allocate_New_Ship_Slots();
 
