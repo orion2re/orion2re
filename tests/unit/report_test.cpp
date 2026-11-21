@@ -28,7 +28,7 @@ namespace TEST_REPORT {
     extern int16_t moved_ship, moved_destination;
     extern int16_t colonizable_planet_count;
     extern int16_t confirmation_result;
-    extern int16_t selected_planet;
+    extern game::id_planet selected_planet;
     extern int scrapped_bases;
     extern bool accept_officer_offer;
     extern s_ship_data* cleared_auto_colonization_ship;
@@ -141,7 +141,7 @@ DOCTEST_TEST_CASE("technology reports dispatch their payload before being consum
     report = {};
     report.type = 3;
     report.d.artifacts.tech_app_id = TECH_APP_NUCLEAR_BOMB;
-    report.d.artifacts.planet_idx = 4;
+    report.d.artifacts.planet_id = game::id_planet{4};
     REPORT::Add_Report(&report);
     DOCTEST_CHECK(REPORT::Has_Report(0, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 3);
@@ -414,7 +414,7 @@ DOCTEST_TEST_CASE("colony bases left with no planet after a colony base settles 
     MOX::colony[1].buildings[BUILDING_COLONY_BASE] = 1;
     MOX::star[0].planet_index[2] = 2;
     MOX::planet[2].colony_index = -1;
-    TEST_REPORT::selected_planet = 2;
+    TEST_REPORT::selected_planet = game::id_planet{2};
     TEST_REPORT::colonizable_planet_count = 0; // the base took the last free planet
 
     REPORT::Colonization(0, 1);

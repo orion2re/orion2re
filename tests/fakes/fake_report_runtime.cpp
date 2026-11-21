@@ -42,7 +42,7 @@ namespace TEST_REPORT {
     int16_t moved_ship, moved_destination;
     int16_t colonizable_planet_count;
     int16_t confirmation_result;
-    int16_t selected_planet;
+    game::id_planet selected_planet;
     int scrapped_bases;
     bool accept_officer_offer;
     s_ship_data* cleared_auto_colonization_ship;
@@ -106,7 +106,7 @@ namespace TEST_REPORT {
         REPORT::colonize_preselected_planet_fmt = colonize_preselected_planet_fmt;
         colonizable_planet_count = 0;
         confirmation_result = 0;
-        selected_planet = PLANET_INDEX_NONE;
+        selected_planet = game::NO_PLANET;
         scrapped_bases = 0;
         cleared_auto_colonization_ship = nullptr;
         colonized_planet = game::NO_PLANET;
@@ -268,12 +268,12 @@ namespace MAINPUPS {
         return TEST_REPORT::accept_officer_offer;
     }
 
-    int16_t __cdecl New_Colony_Selection_Popup(int16_t, uint8_t) {
+    game::id_planet __cdecl New_Colony_Selection_Popup(int16_t, uint8_t) {
         return TEST_REPORT::selected_planet;
     }
 
-    int16_t __cdecl New_Outpost_Selection_Popup(int16_t) {
-        return PLANET_INDEX_NONE;
+    game::id_planet __cdecl New_Outpost_Selection_Popup(int16_t) {
+        return game::NO_PLANET;
     }
 }
 
@@ -398,11 +398,11 @@ namespace SCIENCE {
         TEST_REPORT::science_tech = tech;
         TEST_REPORT::science_source = player;
     }
-    void __cdecl Show_Off_Artifact_Tech(uint16_t tech, int16_t planet) {
+    void __cdecl Show_Off_Artifact_Tech(uint16_t tech, game::id_planet planet) {
         ++TEST_REPORT::science_calls;
         TEST_REPORT::science_kind = 3;
         TEST_REPORT::science_tech = tech;
-        TEST_REPORT::science_source = planet;
+        TEST_REPORT::science_source = planet.id;
     }
 }
 
