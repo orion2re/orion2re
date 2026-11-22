@@ -185,13 +185,12 @@ namespace orion2re::lua::game::internal {
                 lua_pushinteger(lua_state, leader.status);
             } else if (strcmp(key, "system") == 0) {
                 const auto owner = leader.player_index;
-                const auto id = leader.location;
+                const auto star = current_state.stars.find(leader.star_location);
                 const bool assigned = leader.status == 1 && leader.type == LEADER_TYPE_COLONY &&
                     owner >= 0 && owner < MOX::NUM_PLAYERS && owner < MAX_PLAYERS &&
-                    MOX::star != nullptr && id >= 0 && id < MOX::NUM_STARS && id < MAX_STARS &&
-                    MOX::star[id].officer_index[owner] == proxy->leader_id;
+                    star != current_state.stars.end() && star->second.officer_index[owner] == proxy->leader_id;
                 if (leader.status == 5 || assigned) {
-                    Push_System(lua_state, id);
+                    Push_System(lua_state, leader.Location_Position());
                 } else {
                     lua_pushnil(lua_state);
                 }
@@ -259,7 +258,7 @@ namespace orion2re::lua::game::internal {
             }
             Advance_Leader_Generation_(target->leader_id);
             target_leader = source_leader;
-            target_leader.location = system_id;
+            target_leader.Set_Star_Location(current_state.Star_Id_At_Position(system_id));
             target_leader.player_index = -1;
             Push_Leader_(lua_state, target->leader_id);
             return 1;

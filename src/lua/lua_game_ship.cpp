@@ -1,4 +1,8 @@
 #include "pch.h"
+using game::ANTARES_POSITION;
+using game::NO_SHIP_LOCATION;
+
+using game::current_state;
 
 #include "lua/lua_game_internal.h"
 
@@ -145,14 +149,14 @@ namespace orion2re::lua::game::internal {
 
         std::int16_t Current_System_(const s_ship_data& ship) {
             // A newly issued order encodes the destination but the ship is still at its origin.
-            if (ship.status == 2 && ship.location >= SHIP_LOCATION_WORMHOLE_OFFSET) {
-                if (!MOX::star || MOX::NUM_STARS > MAX_STARS) return -1;
-                for (std::int16_t id = 0; id < MOX::NUM_STARS; ++id) {
-                    if (MOX::star[id].x == ship.x && MOX::star[id].y == ship.y) return id;
+            if (ship.status == 2 && ship.position.kind != e_ship_location::at_star) {
+                for (int16_t row = 0; row < Current_Star_Count(); ++row) {
+                    const auto& star = current_state.stars.at(current_state.Star_Id_At_Position(row));
+                    if (star.x == ship.x && star.y == ship.y) return row;
                 }
                 return -1;
             }
-            return ship.location;
+            return ship.position.Orbit_Position(ANTARES_POSITION);
         }
 
         int Ship_Index_(lua_State* lua_state) {
@@ -186,7 +190,7 @@ namespace orion2re::lua::game::internal {
             else if (strcmp(key, "system") == 0)
                 Push_System(lua_state, Current_System_(ship));
             else if (strcmp(key, "destination") == 0)
-                Push_System(lua_state, SHIPMOVE::Decode_Destination(ship.status, ship.location));
+                Push_System(lua_state, ship.position.Target_Position(ANTARES_POSITION));
             else if (strcmp(key, "x") == 0)
                 lua_pushinteger(lua_state, ship.x);
             else if (strcmp(key, "y") == 0)
@@ -239,9 +243,9 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state, "invalid ship system reference");
             }
             s_ship_data& ship = MOX::ship[proxy->ship_id];
-            ship.location = system_id;
-            ship.x = MOX::star[system_id].x;
-            ship.y = MOX::star[system_id].y;
+            ship.position.Set_Orbit_At_Position(system_id, ANTARES_POSITION);
+            ship.x = current_state.stars.at(legacy_world::Star_Id_At_Position(system_id)).x;
+            ship.y = current_state.stars.at(legacy_world::Star_Id_At_Position(system_id)).y;
             return 0;
         }
 
@@ -253,7 +257,7 @@ namespace orion2re::lua::game::internal {
             }
             s_ship_data& ship = MOX::ship[proxy->ship_id];
             ship.status = 5;
-            ship.location = -1;
+            ship.position.Set(NO_SHIP_LOCATION);
             ship.officer_index = -1;
             if (!Advance_Ship_Generation(proxy->ship_id)) {
                 return luaL_error(lua_state,
@@ -280,9 +284,9 @@ namespace orion2re::lua::game::internal {
             }
             const std::int16_t ship_id = MOX::NUM_SHIPS++;
             MOX::ship[ship_id] = MOX::ship[source_id];
-            MOX::ship[ship_id].location = system_id;
-            MOX::ship[ship_id].x = MOX::star[system_id].x;
-            MOX::ship[ship_id].y = MOX::star[system_id].y;
+            MOX::ship[ship_id].position.Set_Orbit_At_Position(system_id, ANTARES_POSITION);
+            MOX::ship[ship_id].x = current_state.stars.at(legacy_world::Star_Id_At_Position(system_id)).x;
+            MOX::ship[ship_id].y = current_state.stars.at(legacy_world::Star_Id_At_Position(system_id)).y;
             MOX::ship[ship_id].officer_index = -1;
             if (!Advance_Ship_Generation(ship_id)) {
                 --MOX::NUM_SHIPS;

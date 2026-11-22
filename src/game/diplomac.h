@@ -6,7 +6,6 @@ namespace diplomac {
     extern uint8_t alternate_diplomacy;
     extern uint8_t sneak_attack_population_check;
 
-    extern int16_t diplomacy_proposal_system_bribe;
 
     extern int8_t diplomacy_proposal_tribute_bribe;
 
