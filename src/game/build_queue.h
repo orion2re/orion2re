@@ -1,5 +1,7 @@
 #pragma once
 
+#include "colony_product.h"
+
 #include <cstdint>
 #include <string>
 
@@ -59,7 +61,7 @@ namespace BUILD_QUEUE {
     constexpr uint8_t AUTOBUILD_LEGACY = 1;
     constexpr uint8_t AUTOBUILD_CUSTOM_BASE = 2;
 
-    bool Colony_Production_Is_Continuous_Project(int16_t product);
+    bool Colony_Production_Is_Continuous_Project(game::colony_product product);
     bool Unbuy_Product(s_colony* colony);
     bool Validate_Queued_Ships(const game::s_view* world, std::string* diagnostic);
 
