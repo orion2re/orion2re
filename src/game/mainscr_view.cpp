@@ -4,7 +4,7 @@ namespace MAINSCR {
     namespace {
         bool Is_Extended_Max_Map_View() {
             return MAP_SCALE::Is_Extended_Max_Map_View_(
-                MOX::NUM_STARS,
+                game::Current_Star_Count(),
                 ORIGINAL_MAX_STARS,
                 MOX::cur_map_scale,
                 MOX::max_map_scale);
@@ -20,7 +20,7 @@ namespace MAINSCR {
         char unexplored_label[80];
         const char* destination;
         if (HAROLD::Player_Has_Visited(MOX::PLAYER_NUM, target_star_idx)) {
-            destination = MOX::star[target_star_idx].name;
+            destination = game::current_state.stars.at(legacy_world::Star_Id_At_Position(target_star_idx)).name;
         } else {
             snprintf(unexplored_label, sizeof(unexplored_label), "(%s)", HAROLD::H_Message(HESTR_094_UNEXPLORED));
             destination = unexplored_label;
