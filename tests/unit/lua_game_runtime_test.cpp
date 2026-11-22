@@ -1,4 +1,5 @@
 #include "lua/lua_game.h"
+#include "../fixtures/star_roster.h"
 #include "../fixtures/planet_roster.h"
 
 #include <doctest/doctest.h>
@@ -1380,13 +1381,13 @@ TEST_CASE("stable game collections honor callback capabilities") {
     MOX::NUM_PLAYERS = MAX_PLAYERS + 1;
     MOX::NUM_SHIPS = MAX_SHIPS + 1;
     test_planets::Resize_Dense(MAX_PLANETS + 1);
-    MOX::NUM_STARS = MAX_STARS + 1;
+    test_stars::Resize(MAX_STARS + 1);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
         runtime, "test.invalid_counts", nullptr, nullptr, &result));
     MOX::NUM_PLAYERS = 2;
     MOX::NUM_SHIPS = 2;
     test_planets::Resize_Dense(3);
-    MOX::NUM_STARS = 2;
+    test_stars::Resize(2);
 
     MOX::player[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_COUNT;
     MOX::player[0].home_planet_id = game::id_planet{99};
