@@ -561,7 +561,7 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "picture") == 0) {
                 lua_pushinteger(lua_state, system.pict_type);
             } else if (strcmp(key, "visited") == 0) {
-                lua_pushinteger(lua_state, system.visited);
+                lua_pushinteger(lua_state, system.visited.To_Byte());
             } else if (strcmp(key, "wormhole") == 0) {
                 Push_System(lua_state, system.wormhole_star_id);
             } else if (strcmp(key, "planets") == 0) {
@@ -658,11 +658,11 @@ namespace orion2re::lua::game::internal {
                         key);
                 }
                 if (strcmp(key, "sg_mask") == 0) {
-                    system.has_stargate = static_cast<std::uint8_t>(value);
+                    system.has_stargate = ::game::player_bitmap::From_Byte(static_cast<std::uint8_t>(value));
                 } else if (strcmp(key, "jg_mask") == 0) {
-                    system.has_jumpgate = static_cast<std::uint8_t>(value);
+                    system.has_jumpgate = ::game::player_bitmap::From_Byte(static_cast<std::uint8_t>(value));
                 } else {
-                    system.visited = static_cast<std::uint8_t>(value);
+                    system.visited = ::game::player_bitmap::From_Byte(static_cast<std::uint8_t>(value));
                 }
                 return 0;
             }
