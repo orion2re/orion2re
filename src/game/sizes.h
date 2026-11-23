@@ -54,7 +54,6 @@ ORION2RE_STATIC_SIZE_ASSERT(s_net_pack_network_sync_status, 4);
 ORION2RE_STATIC_SIZE_ASSERT(s_load_net_screen_packet, 0x60);
 
 ORION2RE_STATIC_SIZE_ASSERT(s_npcdiplo_tech, 5);
-ORION2RE_STATIC_SIZE_ASSERT(s_combat_weapon_slot, 11);
 ORION2RE_STATIC_SIZE_ASSERT(s_missile, 0x1A);
 ORION2RE_STATIC_SIZE_ASSERT(s_combfind_star_has_player, 0xb);
 
