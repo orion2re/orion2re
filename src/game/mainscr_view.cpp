@@ -19,7 +19,7 @@ namespace MAINSCR {
     void Show_Relocation_Confirmation(int16_t target_star_idx, int16_t message_id, uint8_t* redraw) {
         char unexplored_label[80];
         const char* destination;
-        if (HAROLD::Player_Has_Visited(MOX::PLAYER_NUM, target_star_idx)) {
+        if (HAROLD::Player_Has_Visited(MOX::Legacy_Local_Player_Slot(), target_star_idx)) {
             destination = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, target_star_idx)).name;
         } else {
             snprintf(unexplored_label, sizeof(unexplored_label), "(%s)", HAROLD::H_Message(HESTR_094_UNEXPLORED));
