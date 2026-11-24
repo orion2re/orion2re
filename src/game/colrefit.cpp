@@ -26,7 +26,8 @@ namespace COLREFIT {
         }
 
         s_ship_data* Find_Refit_Ship(game::id_ship key) {
-            auto* ship = game::Find_Ship(game::current_state, key);
+            const auto ship_entry = game::current_state.ships.find(key);
+            auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
             return ship && Can_List_Ship(*ship) ? ship : nullptr;
         }
 
@@ -58,12 +59,13 @@ namespace COLREFIT {
         const auto& state = game::current_state;
         int16_t rows[MAX_SHIPS];
         int16_t count = 0;
-        for (int16_t row = 0; row < state.ship_count; ++row) {
-            const auto& ship = state.ship_records[row];
-            if (ship.id != game::NO_SHIP && Can_List_Ship(ship)) rows[count++] = row;
+        for (int16_t row = 0; row < std::ssize(state.ship_slots); ++row) {
+            if (state.ship_slots[row] == game::NO_SHIP) continue;
+            const auto& ship = ship_slots::At(state, row);
+            if (Can_List_Ship(ship)) rows[count++] = row;
         }
         SHIPSTAK::Sort_Combat_Ship_List(rows, count);
-        for (int16_t i = 0; i < count; ++i) refit_choices.push_back(state.ship_records[rows[i]].id);
+        for (int16_t i = 0; i < count; ++i) refit_choices.push_back(state.ship_slots[rows[i]]);
         n_ships_in_list = static_cast<int16_t>(refit_choices.size());
     }
 
