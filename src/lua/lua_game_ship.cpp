@@ -204,7 +204,7 @@ namespace orion2re::lua::game::internal {
                 *design = *proxy;
                 luaL_setmetatable(lua_state, DESIGN_METATABLE_);
             } else if (strcmp(key, "owner") == 0)
-                Push_Player(lua_state, legacy_world::Decode_Player_Slot(factions::Legacy_Code(ship.owner)));
+                Push_Player(lua_state, factions::Player(ship.owner));
             else if (strcmp(key, "owner_id") == 0)
                 lua_pushinteger(lua_state, factions::Legacy_Code(ship.owner));
             else if (strcmp(key, "status") == 0)
@@ -350,7 +350,7 @@ namespace orion2re::lua::game::internal {
                 return 1;
             }
             if (strcmp(key, "owner") == 0) {
-                Push_Player(lua_state, record->owner_id);
+                Push_Player(lua_state, factions::Player(record->owner));
                 return 1;
             }
             if (strcmp(key, "cost") == 0) {
@@ -505,7 +505,7 @@ namespace orion2re::lua::game::internal {
         const s_combat_data& destroyed =
             MOX::combat_data[source->destroyed_combat_ship];
         event.destroyed_ship.ship_id = destroyed.ship_id;
-        event.destroyed_ship.owner_id = legacy_world::Decode_Player_Slot(factions::Legacy_Code(destroyed.owner));
+        event.destroyed_ship.owner = destroyed.owner;
         event.destroyed_ship.cause = source->destruction_cause;
         memcpy(event.destroyed_ship.name,
             destroyed.name,

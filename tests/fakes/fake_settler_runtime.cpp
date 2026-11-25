@@ -63,7 +63,7 @@ namespace GEO {
 }
 
 namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG msg, int16_t player_idx) {
-        TEST_SETTLER::messages.emplace_back(player_idx, msg);
+    void __cdecl Add_Msg(s_MSG msg, game::id_player player) {
+        TEST_SETTLER::messages.emplace_back(legacy_world::Encode_Player_Slot(player), msg);
     }
 }
