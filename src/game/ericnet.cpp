@@ -250,18 +250,16 @@ namespace ERICNET {
             if (game::current_state.ship_slots[ship_idx] == ::game::NO_SHIP) continue;
             s_ship_data& ship = ship_slots::At(game::current_state, ship_idx);
 
-            if (ship.status < 5 && (uint8_t)factions::Legacy_Code(ship.owner) < MAX_PLAYERS) {
-                const auto owner_id = HACCESS::Ship_Owner(ship_idx).code;
-                int16_t bonus = instructor_bonuses[owner_id];
-                Do_XP_For_Ship(ship_idx, bonus);
+            const auto owner = factions::Player(ship.owner);
+            if (ship.status < 5 && owner != game::NO_PLAYER) {
+                Do_XP_For_Ship(ship, instructor_bonuses[owner.id]);
             }
         }
     }
 
-    void __cdecl Calc_Ship_Level(int16_t ship_idx) {
-        s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
+    void __cdecl Calc_Ship_Level(s_ship_data& ship) {
         const uint16_t elite_xp = MOX::crew_data[CREW_QUALITY_ELITE].experience;
-        const uint16_t stored_xp = ship->crew_experience;
+        const uint16_t stored_xp = ship.crew_experience;
         const uint16_t rank_xp = crew_xp_cap != 0 ? std::min(stored_xp, elite_xp) : stored_xp;
         int16_t level = 0;
 
@@ -271,8 +269,8 @@ namespace ERICNET {
             }
         }
 
-        s_player* owner = &game::current_state.players.at(factions::Player(ship->owner).id);
-        if (owner->traits[TRAIT_WARLORD] != 0) {
+        const auto owner = factions::Player(ship.owner);
+        if (owner != game::NO_PLAYER && game::current_state.players[owner.id].traits[TRAIT_WARLORD] != 0) {
             level++;
         }
 
@@ -280,7 +278,7 @@ namespace ERICNET {
             level = 5;
         }
 
-        ship->crew_quality = (int8_t)level;
+        ship.crew_quality = (int8_t)level;
     }
 
     static int16_t Academy_XP_At_Location(const s_ship_data* ship) {
@@ -293,6 +291,8 @@ namespace ERICNET {
             ship->position.target != game::e_ship_target::star) return 0;
         const auto star = state.stars.find(ship->position.star_id.get());
         if (star == state.stars.end()) return 0;
+        const auto owner = factions::Player(ship->owner);
+        if (owner == game::NO_PLAYER) return 0;
         int16_t xp = 0;
         for (int i = 0; i < 5; ++i) {
             const auto planet = star->second.orbit_planet_ids[i];
@@ -302,7 +302,7 @@ namespace ERICNET {
             const auto colony_idx = game::current_state.planets.at(planet).colony_id;
             if (colony_idx != game::NO_COLONY) {
                 const auto& colony = game::current_state.colonies.at(colony_idx);
-                if (factions::From_Player(colony.owner) == ship->owner && colony.buildings[BUILDING_SPACE_ACADEMY] != 0) {
+                if (colony.owner == owner && colony.buildings[BUILDING_SPACE_ACADEMY] != 0) {
                     ++xp;
                 }
             }
@@ -310,15 +310,14 @@ namespace ERICNET {
         return xp;
     }
 
-    void __cdecl Do_XP_For_Ship(int16_t ship_index, int16_t xp_gain) {
-        s_ship_data& ship = ship_slots::At(game::current_state, ship_index);
+    void __cdecl Do_XP_For_Ship(s_ship_data& ship, int16_t xp_gain) {
         const int32_t total_xp = ship.crew_experience +
             Academy_XP_At_Location(&ship) + xp_gain + crew_gains_turn_xp;
         const int32_t max_xp = crew_xp_cap != 0
             ? crew_xp_cap : MOX::crew_data[CREW_QUALITY_ELITE].experience;
 
         ship.crew_experience = (uint16_t)std::clamp(total_xp, 0, max_xp);
-        Calc_Ship_Level(ship_index);
+        Calc_Ship_Level(ship);
     }
 
     void __cdecl Add_Building(game::id_colony colony_idx, int16_t building_idx) {
