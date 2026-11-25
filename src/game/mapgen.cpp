@@ -804,7 +804,7 @@ namespace MAPGEN {
                     star.y >= MOX::MAP_MAX_Y ||
                     star.spectral_class < STAR_CLASS_B ||
                     star.spectral_class > STAR_CLASS_BLACK_HOLE ||
-                    star.owner < -1 || star.owner >= MOX::NUM_PLAYERS ||
+                    factions::Legacy_Code(star.owner) < -1 || factions::Legacy_Code(star.owner) >= state.player_count ||
                     star.wormhole_star_id == star.id ||
                     (star.wormhole_star_id != game::NO_STAR &&
                         (exit == state.stars.end() || exit->second.wormhole_star_id != star.id))) {

@@ -225,7 +225,7 @@ DOCTEST_TEST_CASE("AI boarding applies Damper attrition without sending a networ
         MOX::combat_data[1].special_device_flags, SPECIAL_DAMPER_FIELD);
     BOARDING::boarding.damper_survival_divisor = 2;
     MOX::local_player = game::id_player{0};
-    MOX::net_destination = 1;
+    MOX::net_destination = game::id_player{1};
     MOX::net_flag = 1;
     TEST_BOARDING::Set_Raid_Choice_(1);
 
