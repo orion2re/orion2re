@@ -2,6 +2,7 @@
 
 #include "legacy_ids.h"
 #include "ship_ids.h"
+#include "colony_reservations.h"
 
 #include "game/savegame.h"
 #include "game/auto_backup.h"
@@ -126,6 +127,18 @@ namespace FILEDEF {
         return std::exchange(pending_load_warning, {});
     }
 
+    bool Read_Game_For_Play(SERIAL::Reader_* reader, SAVEGAME::s_metadata* metadata,
+        s_settings* settings, uint32_t* random_seed, std::string* error) {
+        if (!SAVEGAME::Read_Game(reader, metadata, settings, random_seed, error)) return false;
+        if (metadata->version < 8) {
+            auto& state = game::current_state;
+            const int players = state.player_count;
+            const int first = (metadata->stardate % players + players) % players;
+            game::Fill_Colony_Reservations(state, players, first);
+        }
+        return true;
+    }
+
     uint32_t __cdecl Load_Game(int16_t slot_index, std::string* warning) {
         pending_load_warning.clear();
         if (warning != nullptr) warning->clear();
@@ -168,7 +181,7 @@ namespace FILEDEF {
         SERIAL::Reader_ reader(save_buffer, file_size, "Invalid or truncated save game", true);
         SAVEGAME::s_metadata metadata = {};
         std::string load_error;
-        if (!SAVEGAME::Read_Game(
+        if (!Read_Game_For_Play(
                 &reader, &metadata, &saved_settings, &random_seed, &load_error)) {
             if (!load_error.empty()) {
                 GENDRAW::Warning_Box(load_error.c_str());
