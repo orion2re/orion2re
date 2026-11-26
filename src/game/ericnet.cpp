@@ -289,7 +289,7 @@ namespace ERICNET {
         const auto& state = game::current_state;
         if (ship->position.kind != game::e_ship_location::at_star ||
             ship->position.target != game::e_ship_target::star) return 0;
-        const auto star = state.stars.find(ship->position.star_id.get());
+        const auto star = state.stars.find(ship->position.star_id);
         if (star == state.stars.end()) return 0;
         const auto owner = factions::Player(ship->owner);
         if (owner == game::NO_PLAYER) return 0;
