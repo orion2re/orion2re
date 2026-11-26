@@ -212,7 +212,7 @@ namespace orion2re::lua::game::internal {
             else if (strcmp(key, "system") == 0)
                 Push_System(lua_state, Current_System_(ship));
             else if (strcmp(key, "destination") == 0)
-                Push_System(lua_state, ship.position.target == e_ship_target::star ? ship.position.star_id.get() : NO_STAR);
+                Push_System(lua_state, ship.position.target == e_ship_target::star ? ship.position.star_id : NO_STAR);
             else if (strcmp(key, "x") == 0)
                 lua_pushinteger(lua_state, ship.x);
             else if (strcmp(key, "y") == 0)
