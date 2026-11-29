@@ -27,6 +27,16 @@ namespace {
         const std::vector<config::s_mod_requirement>* required_mods = nullptr);
 } // namespace
 
+DOCTEST_TEST_CASE("auto-backup preferences are local and excluded from game snapshots") {
+    for (const char* path : {"interface.auto_backup", "interface.auto_backup_player_names"}) {
+        const auto variable = Variable_(path);
+        DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+        DOCTEST_CHECK(config::Get_Variable_Group(variable) == config::CONFIG_GROUP_INTERFACE);
+        DOCTEST_CHECK_FALSE(Snapshot_Contains_(&config::saved_config_snapshot, path));
+        DOCTEST_CHECK_FALSE(Snapshot_Contains_(&config::synchronized_config_snapshot, path));
+    }
+}
+
 DOCTEST_TEST_CASE("combat capacity limits round trip through saved and multiplayer snapshots") {
     const char* paths[] = {
         "combat.max_ships_per_side",

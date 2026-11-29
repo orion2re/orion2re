@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/game_origin.h"
 
 #include "game/netproto.h"
 #include "game/legacy_world.h"
@@ -725,6 +726,8 @@ namespace NETMOX {
         writer.Write_Uint16(EVENTS::event_delay_count);
 
         writer.Write_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
+        writer.Write_Uint32(MOX::settings.start_of_game_seed);
+        game_origin::Write(&writer, &game_origin::state);
 
         RUSS::Mox_Update();
 
@@ -951,6 +954,10 @@ namespace NETMOX {
         EVENTS::event_delay_count = reader.Read_Int16();
 
         reader.Read_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
+        MOX::settings.start_of_game_seed = reader.Read_Uint32();
+        if (!game_origin::Read(&reader, &game_origin::state)) {
+            exitm::Exit_With_Message("invalid broadcast game origin");
+        }
 
         if (reader.Remaining() != 0) {
             exitm::Exit_With_Message("invalid trailing broadcast game data");

@@ -19,6 +19,7 @@ namespace SAVEGAME {
 
     inline constexpr uint32_t SECTION_TYPE_CONFIG = 0x464E4F43;
     inline constexpr uint32_t SECTION_TYPE_LUA = 0x2041554C;
+    inline constexpr uint32_t SECTION_TYPE_ORIGIN = 0x4749524F;
     inline constexpr uint16_t SECTION_FORMAT_VERSION = 1;
     inline constexpr uint16_t SECTION_FLAG_REQUIRED = 1;
 

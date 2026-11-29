@@ -4,6 +4,7 @@
 
 #include "config/config_loader.h"
 #include "game/savegame.h"
+#include "game/game_origin.h"
 #include "../fixtures/game_state.h"
 
 #include <fstream>
@@ -19,6 +20,7 @@ namespace {
 
 DOCTEST_TEST_CASE("every released savegame version loads through the game runtime") {
     Config_Scope_ config_scope;
+    test::s_saved_value saved_origin(game_origin::state);
     // The v0 Doom Star design migration normally gets this name from the game assets.
     char doom_star_name[] = "Doom Star";
     test::s_saved_value hull_name(TECHDATA::hull_data[HULL_DOOM_STAR].name);
@@ -62,6 +64,13 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK((metadata.header ==
             (version == 0 ? SAVEGAME::LEGACY_HEADER : SAVEGAME::VERSIONED_HEADER)));
         DOCTEST_CHECK((metadata.version == version));
+        DOCTEST_CHECK(game_origin::Valid_Date(game_origin::state.date));
+        if (version >= 8) {
+            DOCTEST_CHECK(game_origin::state.date.year == 2026);
+            DOCTEST_CHECK(game_origin::state.date.month == 11);
+            DOCTEST_CHECK(game_origin::state.date.day == 29);
+            DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
+        }
         constexpr char description[sizeof(metadata.description)] = "Exhaustive save state";
         DOCTEST_CHECK(memcmp(metadata.description, description, sizeof(description)) == 0);
         DOCTEST_CHECK((metadata.stardate == 35123));

@@ -3,6 +3,7 @@
 #include "legacy_world.h"
 
 #include "game/savegame.h"
+#include "game/auto_backup.h"
 #include "game/config_refresh.h"
 
 namespace FILEDEF {
@@ -50,6 +51,7 @@ namespace FILEDEF {
         }
         const bool written = fwrite(data, size, 1, file) == 1;
         const bool closed = fclose(file) == 0;
+        if (written && closed) auto_backup::After_Autosave(data, size);
         return written && closed;
     }
 
@@ -102,6 +104,9 @@ namespace FILEDEF {
         MISC::Increment_Mouse_Clock_Image();
         const bool written = fwrite(save_buffer, writer.Length(), 1, fp) == 1;
         const bool closed = fclose(fp) == 0;
+        if (written && closed && slot_index == 9) {
+            auto_backup::After_Autosave(save_buffer, writer.Length());
+        }
         free(save_buffer);
 
         HAROLD::Restore_Mouse_List();

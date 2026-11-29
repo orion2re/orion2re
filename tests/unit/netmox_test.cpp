@@ -2,6 +2,7 @@
 
 #include "doctest/doctest.h"
 #include "game/world_view.h"
+#include "game/game_origin.h"
 
 #include <array>
 #include <cstring>
@@ -86,10 +87,11 @@ namespace {
             MAX_NEBULAS * sizeof(s_nebula) +
             sizeof(EVENTS::last_event_year) +
             sizeof(EVENTS::event_delay_count) +
-            sizeof(MOX::bill_savegame);
+            sizeof(MOX::bill_savegame) + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE;
     }
 
     struct Scoped_Netmox_Roundtrip_State_ {
+        game_origin::s_origin saved_origin = game_origin::state;
         game::s_view saved_world = game::current;
         s_network saved_net = NETMOX::net;
         uint32_t saved_stardate = MOX::stardate;
@@ -153,6 +155,7 @@ namespace {
         }
 
         ~Scoped_Netmox_Roundtrip_State_() {
+            game_origin::state = saved_origin;
             game::current = saved_world;
             TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
             TEST_LUA_NETWORK::Set_Queued_Load_State_(false);
@@ -550,6 +553,8 @@ DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
 DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized game state") {
     Scoped_Netmox_Roundtrip_State_ scope;
     Fill_Netmox_Roundtrip_State_();
+    game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, {2026, 11, 29});
+    const game_origin::s_origin expected_origin = game_origin::state;
 
     const s_network expected_net = NETMOX::net;
     const uint32_t expected_stardate = MOX::stardate;
@@ -591,6 +596,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
 
     std::memset(&NETMOX::net, 0, sizeof(NETMOX::net));
     MOX::stardate = 0;
+    game_origin::state = {};
     std::memset(&MOX::settings, 0, sizeof(MOX::settings));
     MOX::NUM_PLAYERS = 0;
     MOX::NUM_STARS = 0;
@@ -631,6 +637,10 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
 
     DOCTEST_CHECK(NETMOX::net.host_election_id == expected_net.host_election_id);
     DOCTEST_CHECK(MOX::stardate == expected_stardate);
+    DOCTEST_CHECK(game_origin::state.date.year == expected_origin.date.year);
+    DOCTEST_CHECK(game_origin::state.date.month == expected_origin.date.month);
+    DOCTEST_CHECK(game_origin::state.date.day == expected_origin.date.day);
+    DOCTEST_CHECK(std::string(game_origin::state.player_names) == expected_origin.player_names);
     DOCTEST_CHECK(std::memcmp(&MOX::settings, &expected_settings, sizeof(expected_settings)) == 0);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_random_seed);
     DOCTEST_CHECK(MOX::NUM_PLAYERS == expected_num_players);
@@ -726,6 +736,8 @@ DOCTEST_TEST_CASE("loaded Lua state extends the current native snapshot") {
 DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prior snapshot") {
     Scoped_Netmox_Roundtrip_State_ scope;
     Fill_Netmox_Roundtrip_State_();
+    game_origin::state.date = {2026, 11, 29};
+    strlcpy(game_origin::state.player_names, "_ir_tom", sizeof(game_origin::state.player_names));
 
     std::vector<uint8_t> base_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t base_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(base_payload.data(), (uint32_t)base_payload.size());
@@ -811,6 +823,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
         diff_payload.data(),
         (int32_t)diff_payload.size());
 
+    game_origin::state = {};
     std::memset(&NETMOX::net, 0, sizeof(NETMOX::net));
     MOX::stardate = 0;
     std::memset(&MOX::settings, 0, sizeof(MOX::settings));
@@ -840,6 +853,10 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
 
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
 
+    DOCTEST_CHECK(game_origin::state.date.year == 2026);
+    DOCTEST_CHECK(game_origin::state.date.month == 11);
+    DOCTEST_CHECK(game_origin::state.date.day == 29);
+    DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
     DOCTEST_CHECK(NETMOX::net.host_election_id == expected_net.host_election_id);
     DOCTEST_CHECK(MOX::stardate == expected_stardate);
     DOCTEST_CHECK(std::memcmp(&MOX::settings, &expected_settings, sizeof(expected_settings)) == 0);

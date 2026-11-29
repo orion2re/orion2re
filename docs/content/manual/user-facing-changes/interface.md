@@ -70,6 +70,53 @@ Tactical Combat Options menu - Legal Moves is ON.
 
 In Singleplayer, the game autosaves each turn before combat instead of every four turns, the same way it does for Multiplayer.
 
+### Auto-backup
+
+Enable compressed autosave backups in your configuration:
+
+```cfg
+interface auto_backup = true;
+# Optional, useful for VDC games:
+interface auto_backup_player_names = true;
+```
+
+Both preferences default to false and remain local when loading saves or joining
+multiplayer. Each successful write to `SAVE10.GAM`, including the initial save
+and multiplayer disconnect checkpoints, can create a ZIP containing exactly that
+file. Periodic backups depend on autosaves being enabled.
+
+Portable installations write backups under
+`data/saves/2026_11_29_4ac7c6f8/2026_11_29_001.zip`, for example. The directory uses
+the game's start date and eight-digit starting seed; the filename uses the local
+backup date and the saved turn number, starting at 001. Turn numbers above 999
+are not truncated. Linux XDG installations use `$XDG_DATA_HOME/orion2re/saves/`
+(normally `~/.local/share/orion2re/saves/`).
+
+The start date is captured when the first playable turn begins, even if
+auto-backup is disabled. Multiplayer uses the creator/host's date. It is stored
+in save format 8 and retained when the game is continued on another day or
+computer. Older saves adopt their first load date in this version; their actual
+historical start date cannot be recovered. Independently loading older saves
+can therefore produce separate directories. Older executables cannot load v8
+saves, and multiplayer participants must use matching builds.
+
+The optional suffix uses original human names in player-slot order: `IR` and
+`Tom` produce `2026_11_29_4ac7c6f8_ir_tom`. Only ASCII letters, digits and
+underscores are kept, letters are lowercased, and empty cleaned names fall back
+to `player1`, `player2`, etc. Names are frozen at game creation (or adoption of
+an older save), so later AI takeovers do not change the suffix. Changing the
+name preference switches directory layouts without moving existing backups.
+Starting the same seed on the same date can reuse a directory.
+
+Identical backups are skipped. Different saves targeting the same filename are
+preserved as `_002.zip`, `_003.zip`, etc.; existing archives are never replaced.
+Backup errors are logged without interrupting play or invalidating a successful
+autosave. Backups are not pruned automatically: remove old archives manually
+when no longer needed.
+To restore one, exit the game, extract `SAVE10.GAM` into the normal save-file
+location, then load the automatic-save slot. Keep a copy of your current save
+before replacing it.
+
 
 ## SoundFX
 

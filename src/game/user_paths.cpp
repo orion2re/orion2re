@@ -232,6 +232,11 @@ namespace user_paths {
         return state.game_asset_directories;
     }
 
+    std::string Save_Backup_Directory() {
+        if (!state.session_directory.empty()) return state.session_directory + "saves/";
+        return state.enabled ? state.directories[USER_DIRECTORY_DATA] + "saves/" : "data/saves/";
+    }
+
     void Set_Session_Directory(const std::string& directory) {
         state.session_directory = directory.empty() ? "" : With_Trailing_Separator_(directory);
     }

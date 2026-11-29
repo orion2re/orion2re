@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "game/savegame.h"
+#include "game/game_origin.h"
 
 #include "config/config_loader.h"
 #include "config/config_snapshot.h"
@@ -21,6 +22,7 @@ namespace SAVEGAME {
         constexpr uint16_t LUA_SAVE_SNAPSHOT_VERSION = 5;
         constexpr uint16_t EXPANDED_SHIP_CAPACITY_VERSION = 6;
         constexpr uint16_t BUILDING_SCRAP_COUNT_VERSION = 7;
+        constexpr uint16_t GAME_ORIGIN_VERSION = 8;
         constexpr int PREVIOUS_MAX_SHIPS = 9000;
         constexpr size_t SETTINGS_RESERVED_OFFSET = 0xE4;
         const uint8_t ZEROES[512] = {};
@@ -1802,8 +1804,9 @@ namespace SAVEGAME {
             }
             return false;
         }
-        const uint32_t extension_size = Extension_Size(
-            config_snapshot_size + lua_snapshot_size, 2);
+        const uint32_t payload_size = config_snapshot_size + lua_snapshot_size + game_origin::SERIALIZED_SIZE;
+        if (payload_size < config_snapshot_size + lua_snapshot_size) return false;
+        const uint32_t extension_size = Extension_Size(payload_size, 3);
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
         writer->Write_Int32(MOX::stardate);
@@ -1817,8 +1820,7 @@ namespace SAVEGAME {
             }
             return false;
         }
-        Write_Extension_Header(
-            writer, config_snapshot_size + lua_snapshot_size, 2);
+        Write_Extension_Header(writer, payload_size, 3);
         Write_Section_Header(writer,
             SECTION_TYPE_CONFIG,
             SECTION_FORMAT_VERSION,
@@ -1831,6 +1833,9 @@ namespace SAVEGAME {
             SECTION_FLAG_REQUIRED,
             lua_snapshot_size);
         orion2re::lua::Write_Lua_Save_Snapshot(writer, &lua_snapshot);
+        Write_Section_Header(writer, SECTION_TYPE_ORIGIN, SECTION_FORMAT_VERSION,
+            SECTION_FLAG_REQUIRED, game_origin::SERIALIZED_SIZE);
+        game_origin::Write(writer, &game_origin::state);
         return true;
     }
 
@@ -1889,6 +1894,8 @@ namespace SAVEGAME {
         orion2re::lua::game::Begin_Semantic_State_Replacement(
             &semantic_state_replacement);
         bool config_snapshot_applied = false;
+        game_origin::s_origin loaded_origin;
+        bool found_origin = false;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot_ptr = nullptr;
@@ -1920,6 +1927,7 @@ namespace SAVEGAME {
                             std::string section_name = "required data";
                             if (section.type == SECTION_TYPE_CONFIG) section_name = "game configuration";
                             if (section.type == SECTION_TYPE_LUA) section_name = "mod data";
+                            if (section.type == SECTION_TYPE_ORIGIN) section_name = "game origin";
                             *error_text = "Cannot load this save: its '" + section_name +
                                 "' section uses an unsupported format.\nSaved format: " + std::to_string(section.version) +
                                 ".\nSupported format: " + std::to_string(SECTION_FORMAT_VERSION) + ".";
@@ -1964,6 +1972,14 @@ namespace SAVEGAME {
                     }
                     found_lua = true;
                     lua_snapshot_ptr = &lua_snapshot;
+                } else if (section.type == SECTION_TYPE_ORIGIN) {
+                    if (found_origin || (section.flags & SECTION_FLAG_REQUIRED) == 0 ||
+                        section.size != game_origin::SERIALIZED_SIZE ||
+                        !game_origin::Read(&section_reader, &loaded_origin) || section_reader.Remaining() != 0) {
+                        if (error_text != nullptr) *error_text = "Cannot load this save: invalid or duplicate game origin.";
+                        return fail_after_native_read();
+                    }
+                    found_origin = true;
                 } else if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                     if (error_text != nullptr) {
                         *error_text = "Cannot load this save: it contains required data this game does not recognize. Use a compatible game version.";
@@ -1996,6 +2012,10 @@ namespace SAVEGAME {
         const bool has_saved_config_snapshot =
             metadata->version >= LUA_SAVE_SNAPSHOT_VERSION ||
             snapshot.state.values.size() != 0;
+        if (metadata->version >= GAME_ORIGIN_VERSION && !found_origin) {
+            if (error_text != nullptr) *error_text = "Cannot load this save: missing game origin.";
+            return fail_after_native_read();
+        }
         if (!has_saved_config_snapshot) {
             if (!config::Initialize_Defaults(&snapshot.state)) {
                 if (error_text != nullptr) {
@@ -2044,6 +2064,8 @@ namespace SAVEGAME {
         }
         orion2re::lua::game::Commit_Semantic_State_Replacement(
             &semantic_state_replacement);
+        game_origin::state = found_origin ? loaded_origin :
+            game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());
         free(prior_state);
         return true;
     }

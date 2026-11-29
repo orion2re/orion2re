@@ -1308,6 +1308,7 @@ orion2re_add_unit_test(test_savegame
         src/config/generated/config.cpp
         src/game/savegame.cpp
         src/game/save_sections.cpp
+        src/game/game_origin.cpp
         src/lua/lua_game_ship_identity.cpp
         src/game/serialization.cpp
         src/game/arena.cpp
@@ -1349,6 +1350,13 @@ target_compile_definitions(test_savegame_compatibility PRIVATE
     SAVEGAME_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
 )
 
+orion2re_add_game_test(test_auto_backup
+    tests/unit/auto_backup_test.cpp
+)
+target_compile_definitions(test_auto_backup PRIVATE
+    SAVEGAME_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
+)
+
 orion2re_add_unit_test(test_netturn_host_selection
     SOURCES
         tests/unit/netturn_test.cpp
@@ -1357,6 +1365,7 @@ orion2re_add_unit_test(test_netturn_host_selection
         src/game/mainscr_network.cpp
         src/game/netturn.cpp
         src/game/netmox.cpp
+        src/game/game_origin.cpp
         src/game/netproto.cpp
         src/game/random.cpp
         src/game/serialization.cpp
@@ -1379,6 +1388,7 @@ orion2re_add_unit_test(test_netmox_packet_limits
     PRODUCTION_SOURCES
         src/game/legacy_world.cpp
         src/game/netmox.cpp
+        src/game/game_origin.cpp
         src/game/netproto.cpp
         src/game/random.cpp
         src/game/serialization.cpp

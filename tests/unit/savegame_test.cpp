@@ -6,6 +6,7 @@
 #include "config/config_snapshot.h"
 #include "game/savegame.h"
 #include "game/save_sections.h"
+#include "game/game_origin.h"
 #include "lua/lua_game_ship_identity.h"
 
 #include <cstdio>
@@ -567,6 +568,58 @@ DOCTEST_TEST_CASE("version 0 ship locations migrate to configured ranges") {
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1500) == 1500);
 }
 
+DOCTEST_TEST_CASE("version 8 preserves game origin and failed loads leave it unchanged") {
+    auto state = std::make_unique<State_>();
+    Bind_State_(*state);
+    Fill_State_(*state);
+    config::s_config_state default_config;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
+    DOCTEST_REQUIRE(config::Commit_State(&default_config));
+    TEST_CONFIG_SNAPSHOT::active_config.baseline.effective.state = default_config;
+    TEST_CONFIG_SNAPSHOT::active_config.required_mods.clear();
+    game_origin::state = {};
+    game_origin::state.date = {2026, 11, 29};
+    strlcpy(game_origin::state.player_names, "_ir_tom", sizeof(game_origin::state.player_names));
+    std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
+    const char description[37] = "Origin round trip";
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, 123));
+    bytes.resize(writer.Length());
+    game_origin::state.date = {2027, 1, 2};
+    strlcpy(game_origin::state.player_names, "_different", sizeof(game_origin::state.player_names));
+    SAVEGAME::s_metadata metadata = {};
+    s_settings settings = {};
+    uint32_t seed = 0;
+    SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
+    DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed));
+    DOCTEST_CHECK(game_origin::state.date.year == 2026);
+    DOCTEST_CHECK(game_origin::state.date.month == 11);
+    DOCTEST_CHECK(game_origin::state.date.day == 29);
+    DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
+
+    for (bool missing : {false, true}) {
+        auto changed = bytes;
+        if (missing) {
+            SERIAL::Writer_ header(changed.data() + changed.size() -
+                game_origin::SERIALIZED_SIZE - SAVEGAME::SECTION_HEADER_SIZE,
+                SAVEGAME::SECTION_HEADER_SIZE, "test section overflow");
+            SAVEGAME::Write_Section_Header(&header, 0, SAVEGAME::SECTION_FORMAT_VERSION,
+                0, game_origin::SERIALIZED_SIZE);
+        } else {
+            changed[changed.size() - game_origin::SERIALIZED_SIZE + 2] = 13;
+        }
+        game_origin::state.date = {2027, 1, 2};
+        SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
+        std::string error;
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&invalid, &metadata, &settings, &seed, &error));
+        DOCTEST_CHECK(error.find("game origin") != std::string::npos);
+        DOCTEST_CHECK(game_origin::state.date.year == 2027);
+        DOCTEST_CHECK(game_origin::state.date.month == 1);
+        DOCTEST_CHECK(game_origin::state.date.day == 2);
+        DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
+    }
+}
+
 DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location ranges") {
     auto expected = std::make_unique<State_>();
     auto actual = std::make_unique<State_>();
@@ -928,7 +981,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         sizeof(int32_t) + sizeof(int8_t) + sizeof(uint16_t);
     constexpr uint32_t fake_lua_snapshot_size = sizeof(uint32_t);
     const uint32_t extension_size = SAVEGAME::Extension_Size(
-        saved_config_size + fake_lua_snapshot_size, 2);
+        saved_config_size + fake_lua_snapshot_size + game_origin::SERIALIZED_SIZE, 3);
     DOCTEST_REQUIRE(extension_size != 0);
     const uint32_t extension_offset = writer.Length() - extension_size;
     constexpr uint32_t colonies_offset = versioned_game_header_size +
@@ -959,7 +1012,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         &section_count,
         &extension_diagnostic));
     DOCTEST_CHECK((extension_reader.Remaining() == 0));
-    DOCTEST_REQUIRE(section_count == 2);
+    DOCTEST_REQUIRE(section_count == 3);
     DOCTEST_CHECK((sections[0].type == SAVEGAME::SECTION_TYPE_CONFIG));
     DOCTEST_CHECK((sections[0].version == SAVEGAME::SECTION_FORMAT_VERSION));
     DOCTEST_CHECK((sections[0].flags == SAVEGAME::SECTION_FLAG_REQUIRED));
@@ -968,6 +1021,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK((sections[1].version == SAVEGAME::SECTION_FORMAT_VERSION));
     DOCTEST_CHECK((sections[1].flags == SAVEGAME::SECTION_FLAG_REQUIRED));
     DOCTEST_CHECK((sections[1].size == fake_lua_snapshot_size));
+    DOCTEST_CHECK(sections[2].type == SAVEGAME::SECTION_TYPE_ORIGIN);
+    DOCTEST_CHECK(sections[2].size == game_origin::SERIALIZED_SIZE);
     DOCTEST_CHECK(extension_offset > versioned_game_header_size);
 
     constexpr uint32_t antaran_runtime_state_size =

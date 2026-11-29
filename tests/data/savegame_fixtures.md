@@ -21,6 +21,10 @@ The v1–v6 fixtures encode the same state in the older layouts:
 | 5 | Replaces the unframed snapshot with framed config and Lua sections. |
 | 6 | Same record layout as v5 with a higher ship limit; the boundary is tested separately by `test_savegame`. |
 | 7 | Adds a scrap-count byte to each colony record. |
+| 8 | Adds a required origin section: start date 2026-11-29 and frozen suffix `_ir_tom`. |
+
+The v8 fixture extends v7 without changing native game records. Regenerate it
+with `python3 tools/generate_savegame_v8_fixture.py`.
 
 `test_savegame_compatibility` reads each file unchanged through the game's
 save loader, including the production config and Lua readers. When bumping

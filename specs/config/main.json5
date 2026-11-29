@@ -9683,6 +9683,30 @@
       },
     },
 
+    auto_backup: {
+      title: "Auto-backup",
+      description: "Compresses each successfully written autosave into a separate ZIP backup.",
+      remarks: "Local preference, not saved or synchronized. Requires autosaves for periodic backups. Backups accumulate without automatic pruning; failures are logged without interrupting play.",
+      examples: ["interface auto_backup = true;"],
+      group: "interface",
+      namespace: "interface",
+      type: "bool",
+      default: false,
+      bind_root: { header: "game/savegame.h", symbol: "SAVEGAME::auto_backup" },
+    },
+
+    auto_backup_player_names: {
+      title: "Auto-backup player names",
+      description: "Appends cleaned, lowercase original human-player names to the auto-backup directory.",
+      remarks: "Local preference, not saved or synchronized. Requires auto_backup. Changing this preference switches directory layouts; existing backups are not moved.",
+      examples: ["interface auto_backup_player_names = true;"],
+      group: "interface",
+      namespace: "interface",
+      type: "bool",
+      default: false,
+      bind_root: { header: "game/savegame.h", symbol: "SAVEGAME::auto_backup_player_names" },
+    },
+
     main_menu_mod_list: {
       title: "Main-menu mod list",
       description: "Displays loaded mod names and versions in the main menu and moves the animated credits to a separate screen.",
