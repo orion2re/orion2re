@@ -688,8 +688,6 @@ namespace BEAMS {
 
     /** Draw fighter beam fire for the current frame and report whether more frames remain. */
     int8_t __cdecl Draw_Fighter_Beam(int16_t* fighter_coords, int16_t count, int16_t target_x, int16_t target_y, int16_t weapon_type, int16_t frame) {
-        uint32_t original_seed = game_random::Get_Random_Seed();
-
         graphics::Set_Window(0, 0, 639, 350);
         video::Clip_On();
 
@@ -707,6 +705,7 @@ namespace BEAMS {
                 int16_t dir2 = (q2 < 0) ? -(int16_t)((-q2) & 0xF) : (int16_t)(q2 & 0xF);
 
                 if (BEAMS::Get_Max_Frames() < frame) {
+                    video::Clip_Off();
                     return 0;
                 }
 
@@ -717,7 +716,6 @@ namespace BEAMS {
 
         video::Clip_Off();
         int16_t max_frames = BEAMS::Get_Max_Frames();
-        game_random::Set_Random_Seed(original_seed);
 
         if (max_frames > frame) {
             return 1;
@@ -2208,8 +2206,8 @@ namespace BEAMS {
 
         if ((bx2 == target_x && by2 == target_y) || (max_frames - 2 <= frame_index)) {
             ship_hit_now_flag[is_palette_not_90] = 1;
-            bx2 += game_random::Random(3) - 1;
-            game_random::Random(3);
+            bx2 += game_random::Cosmetic_Random(3) - 1;
+            game_random::Cosmetic_Random(3);
         } else {
             ship_hit_now_flag[is_palette_not_90] = 0;
         }
@@ -2483,8 +2481,8 @@ namespace BEAMS {
                     int32_t arg17 = 8 / div_val;
                     int32_t arg16 = 12 / div_val;
 
-                    int32_t rand_y = game_random::Random(5) + end_y - 3;
-                    int32_t rand_x = game_random::Random(5) + end_x - 3;
+                    int32_t rand_y = game_random::Cosmetic_Random(5) + end_y - 3;
+                    int32_t rand_x = game_random::Cosmetic_Random(5) + end_x - 3;
 
                     bolt::Bolt_Line(start_x, start_y, rand_x, rand_y, palette_base_index, 12, 100, 4, frame_index * 4, 0, 0, 0, 0, 1, 0, arg16, arg17, arg18, 0);
                     break;

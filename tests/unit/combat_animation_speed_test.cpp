@@ -323,3 +323,69 @@ DOCTEST_TEST_CASE("plasma web selects the damaged ship even when damage feedback
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK((state.combat[2].armor_remaining == 992));
 }
+
+DOCTEST_TEST_CASE("real fighter beam rendering and skipped rendering preserve the same rules RNG") {
+    s_combat_state state;
+    test::s_saved_value saved_page{video::g_page_off};
+    test::s_saved_value saved_width{video::g_screen_res_x};
+    test::s_saved_value saved_height{video::g_screen_res_y};
+    test::s_saved_value saved_video_page{video::current_video_page};
+    test::s_saved_value saved_render_buffer{platform::g_render_buffer};
+    test::s_saved_value saved_refresh{video::screen_refresh_flag};
+    test::s_saved_value saved_window_x1{video::screen_window_x1};
+    test::s_saved_value saved_window_x2{video::screen_window_x2};
+    test::s_saved_value saved_window_y1{video::screen_window_y1};
+    test::s_saved_value saved_window_y2{video::screen_window_y2};
+    test::s_saved_value saved_clipping{animate::clipping_flag};
+    test::s_saved_value saved_frames{BEAMS::max_frames};
+    test::s_saved_value saved_pierced{BEAMS::g_pierced_shield_flag};
+    test::s_saved_value saved_weapon{BEAMS::g_weapon_n};
+    test::s_saved_value saved_sound{BEAMS::g_sfx_n};
+    test::s_saved_array<s_palette_entry, 256> saved_palette{video::current_palette};
+    test::s_saved_array<video::s_palette_color, 256> saved_palette_entries{video::g_palette_entries};
+    test::s_saved_array<uint8_t, 2> saved_ship_hit{BEAMS::ship_hit_now_flag};
+    test::s_saved_array<uint8_t, 2> saved_ship_firing{BEAMS::ship_firing_now_flag};
+    test::s_saved_array<int32_t, 10> saved_sounds{BEAMS::g_beam_fire_sfx_handle};
+    test::s_saved_array<uint8_t, 1023> saved_scratch{replace::graphics_buffer};
+    std::vector<uint8_t> pixels(640 * 480);
+    video::g_screen_res_x = 640;
+    video::g_screen_res_y = 480;
+    video::g_page_off = {pixels.data(), 640, 480};
+    video::screen_refresh_flag = 0;
+    video::Set_Page_Off();
+
+    // Real eight-group formation approaching a large target. Its beam durations
+    // differ (4, 3, 2, ...), so frame three takes the partial-draw early exit.
+    int16_t coordinates[] = {60, 81, 70, 83, 82, 83, 80, 92, 78, 101, 68, 99, 56, 99, 58, 90};
+    game_random::Set_Random_Seed(42);
+    const uint32_t expected_roll = game_random::Random(100);
+
+    for (int weapon : {WEAPON_MASS_DRIVER, WEAPON_GAUSS_CANNON}) {
+        for (int mode = 0; mode < 4; ++mode) {
+            for (int super_fast = 0; super_fast < 2; ++super_fast) {
+                state.Set_Mode(mode);
+                MOX::super_fast_flag = (int16_t)super_fast;
+                game_random::Set_Random_Seed(42);
+                std::fill(pixels.begin(), pixels.end(), 0);
+                BEAMS::max_frames = 0;
+                video::Clip_Off();
+                int frames_drawn = 0;
+
+                if (!super_fast) {
+                    for (int16_t frame = 0; frame < 10; ++frame) {
+                        const bool more = BEAMS::Draw_Fighter_Beam(coordinates, 8, 100, 100, (int16_t)weapon, frame) != 0;
+                        ++frames_drawn;
+                        DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+                        DOCTEST_CHECK(animate::clipping_flag == 0);
+                        if (!more) break;
+                    }
+                }
+
+                DOCTEST_CHECK(frames_drawn == (super_fast ? 0 : 4));
+                const bool drew_pixels = std::any_of(pixels.begin(), pixels.end(), [](uint8_t value) { return value != 0; });
+                DOCTEST_CHECK(drew_pixels == !super_fast);
+                DOCTEST_CHECK(game_random::Random(100) == expected_roll);
+            }
+        }
+    }
+}

@@ -8,6 +8,12 @@ launch movement, Dragon Breath dissipation, gyro damage, and plasma-web selectio
 `test_cmbtspec` separately covers animated normal, fast, and network paths with
 presentation fakes. `test_cmbtfire` checks nested destruction with an effect callback.
 
+The fighter-beam regression also runs the real renderer into an in-memory pixel
+buffer, without game assets or a window. It compares drawn and skipped mass-driver
+and gauss effects, including a partial-draw early exit, across fast/network flags.
+Every frame must preserve the rules seed, restore clipping, and leave the next
+gameplay roll identical. This is a focused rendering check, not a whole-battle oracle.
+
 These tests do not replace rendered or live multiplayer testing. Before release:
 
 1. Start from the same save and RNG state, issue the same orders, and compare normal,
