@@ -4,6 +4,22 @@ The record-cleanup pass below keeps `game::current_state` and the other existing
 singletons. The remaining world-state ownership categories at the end track the
 follow-up work that moves global ownership and threads state through callers.
 
+## Save-format compatibility after rebasing main
+
+Released save version 8 retains the positional v7 record layout and adds game
+origin metadata. This branch's keyed record layout now writes version 9; earlier
+checklist references to keyed v8 describe its pre-rebase development format, not
+released v8. Read released v0-v8 through their historical codecs, preserve the
+origin extension, and use the keyed codecs only from v9 onward. Do not infer the
+two layouts from a shared version number or silently accept the old branch v8
+layout as a released save.
+
+Keep the v7 oracle comparison projection, allowing only validated origin metadata
+and the explicitly verified local-only configuration schema hash changes to
+normalize across versions. Keep gameplay, RNG, synchronized configuration, and
+Lua source differences visible. Do not rewrite oracle histories for the version
+bump.
+
 ## Leaders
 
 - [x] Roster migration is complete (`9497e7b`): no `MOX::leaders`, `leader_order`,

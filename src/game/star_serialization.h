@@ -52,7 +52,7 @@ namespace SERIAL {
         writer.Write_Uint8(star.artifacts_gave_app);
     }
 
-    inline void Read_Star_Payload(Reader_& reader, s_star_data& star, uint16_t version = 8) {
+    inline void Read_Star_Payload(Reader_& reader, s_star_data& star, uint16_t version = KEYED_STATE_VERSION) {
         reader.Read_Bytes(star.name, sizeof(star.name));
         star.x = reader.Read_Int16();
         star.y = reader.Read_Int16();
@@ -65,7 +65,7 @@ namespace SERIAL {
         reader.Read_Bytes(star.black_hole_blocks, bitmap_size);
         memset(star.black_hole_blocks + bitmap_size, 0, sizeof(star.black_hole_blocks) - bitmap_size);
         star.system_special = reader.Read_Int8();
-        star.wormhole_star_id = game::id_star{version >= 8 ? reader.Read_Uint32() : static_cast<uint32_t>(version == 0 ? reader.Read_Int8() : reader.Read_Int16())};
+        star.wormhole_star_id = game::id_star{version >= KEYED_STATE_VERSION ? reader.Read_Uint32() : static_cast<uint32_t>(version == 0 ? reader.Read_Int8() : reader.Read_Int16())};
         star.blockaded = game::player_bitmap::From_Byte(reader.Read_Uint8());
         for (auto& by : star.blockaded_by) by = game::player_bitmap::From_Byte(reader.Read_Uint8());
         star.visited = game::player_bitmap::From_Byte(reader.Read_Uint8());
@@ -75,7 +75,7 @@ namespace SERIAL {
         star.colonize_player = game::owner_slot{reader.Read_Int8()};
         star.has_colony = game::player_bitmap::From_Byte(reader.Read_Uint8());
         star.has_warp_field_interdictor = game::player_bitmap::From_Byte(reader.Read_Uint8());
-        star.next_wfi_in_list = game::id_star{version >= 8 ? reader.Read_Uint32() : static_cast<uint32_t>(version == 0 ? reader.Read_Uint8() : reader.Read_Int16())};
+        star.next_wfi_in_list = game::id_star{version >= KEYED_STATE_VERSION ? reader.Read_Uint32() : static_cast<uint32_t>(version == 0 ? reader.Read_Uint8() : reader.Read_Int16())};
         star.has_tachyon = game::player_bitmap::From_Byte(reader.Read_Uint8());
         star.has_subspace = game::player_bitmap::From_Byte(reader.Read_Uint8());
         star.has_stargate = game::player_bitmap::From_Byte(reader.Read_Uint8());
@@ -85,10 +85,10 @@ namespace SERIAL {
         star.is_stagepoint = game::player_bitmap::From_Byte(reader.Read_Uint8());
         for (auto& officer : star.officer_id) officer = leader_slots::Decode(reader.Read_Int8());
         for (auto& link : star.orbit_planet_ids) {
-            link = version >= 8 ? game::id_planet{reader.Read_Uint32()}
+            link = version >= KEYED_STATE_VERSION ? game::id_planet{reader.Read_Uint32()}
                                : Decode_Legacy_Planet_Reference(reader.Read_Int16());
         }
-        for (auto& id : star.relocate_ship_to) id = game::id_star{version >= 8 ? reader.Read_Uint32() : static_cast<uint32_t>(reader.Read_Int16())};
+        for (auto& id : star.relocate_ship_to) id = game::id_star{version >= KEYED_STATE_VERSION ? reader.Read_Uint32() : static_cast<uint32_t>(reader.Read_Int16())};
         star.twinkling1 = reader.Read_Int8();
         star.twinkling2 = reader.Read_Int8();
         star.not_used3 = reader.Read_Uint8();
@@ -118,9 +118,9 @@ namespace SERIAL {
         }
     }
 
-    inline bool Read_Star_Block(game::s_game_state& state, Reader_& reader, uint16_t version = 8) {
+    inline bool Read_Star_Block(game::s_game_state& state, Reader_& reader, uint16_t version = KEYED_STATE_VERSION) {
         const uint16_t count = reader.Read_Uint16();
-        const bool keyed = version >= 8;
+        const bool keyed = version >= KEYED_STATE_VERSION;
         const uint16_t records = version == 0 ? ORIGINAL_MAX_STARS : count;
         const uint32_t next_id = keyed ? reader.Read_Uint32() : count;
         const size_t width = keyed ? KEYED_STAR_BYTES : version == 0 ? 0x71 : NARROW_LINK_STAR_BYTES - 10;

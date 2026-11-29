@@ -62,12 +62,12 @@ namespace SERIAL {
 
     template<uint16_t Version>
     inline void Write_Event_Fields(Writer_& writer, const game::s_game_state& state, const s_event_data& event, int type) {
-        static_assert(Version == 7 || Version == 8);
+        static_assert(Version == 7 || Version == KEYED_STATE_VERSION);
         writer.Write_Int8(static_cast<int8_t>(event.player.get().id));
         writer.Write_Int8(event.status);
         writer.Write_Int8(event.turn_count);
         auto target = event.target_id;
-        const bool keyed_ship = Version == 8 && Event_Targets_Ship(type) &&
+        const bool keyed_ship = Version == KEYED_STATE_VERSION && Event_Targets_Ship(type) &&
             event.ship_target.get() != game::NO_SHIP && target >= 0 && target < MAX_SHIPS;
         if (keyed_ship) target = static_cast<int16_t>(INT16_MIN + target);
         auto limit = event.max_amount;
@@ -85,7 +85,7 @@ namespace SERIAL {
         writer.Write_Int16(target);
         writer.Write_Int16(amount);
         writer.Write_Int16(limit);
-        if constexpr (Version == 8) {
+        if constexpr (Version == KEYED_STATE_VERSION) {
             writer.Write_Uint32(event.planet_target.get().id);
             writer.Write_Uint32(event.colony_target.get().id);
             writer.Write_Uint32(keyed_ship
@@ -94,14 +94,14 @@ namespace SERIAL {
     }
 
     inline void Write_Event(Writer_& writer, const game::s_game_state& state, const s_event_data& event, int type) {
-        Write_Event_Fields<8>(writer, state, event, type);
+        Write_Event_Fields<KEYED_STATE_VERSION>(writer, state, event, type);
     }
 
     inline void Write_Legacy_Event(Writer_& writer, const game::s_game_state& state, const s_event_data& event, int type) {
         Write_Event_Fields<7>(writer, state, event, type);
     }
 
-    inline void Read_Event(Reader_& reader, const game::s_game_state& state, s_event_data& event, int type, uint16_t version = 8) {
+    inline void Read_Event(Reader_& reader, const game::s_game_state& state, s_event_data& event, int type, uint16_t version = KEYED_STATE_VERSION) {
         event.ship_target = game::NO_SHIP;
         event.player = game::id_player{static_cast<uint32_t>(reader.Read_Int8())};
         event.status = reader.Read_Int8();
@@ -109,7 +109,7 @@ namespace SERIAL {
         event.target_id = reader.Read_Int16();
         event.amount = reader.Read_Int16();
         event.max_amount = reader.Read_Int16();
-        if (version >= 8) {
+        if (version >= KEYED_STATE_VERSION) {
             event.planet_target = game::id_planet{reader.Read_Uint32()};
         } else if (Legacy_Event_Targets_Planet(type, event.status, event.max_amount)) {
             event.planet_target = Decode_Legacy_Planet_Reference(event.target_id);
@@ -117,7 +117,7 @@ namespace SERIAL {
         } else {
             event.planet_target = game::NO_PLANET;
         }
-        if (version >= 8) {
+        if (version >= KEYED_STATE_VERSION) {
             event.colony_target = game::id_colony{reader.Read_Uint32()};
         } else if (Event_Targets_Colony(type)) {
             event.colony_target = Decode_Legacy_Colony_Reference(event.target_id);
@@ -128,7 +128,7 @@ namespace SERIAL {
         } else {
             event.colony_target = game::NO_COLONY;
         }
-        if (version >= 8) {
+        if (version >= KEYED_STATE_VERSION) {
             event.star_target = game::id_star{reader.Read_Uint32()};
             if (Event_Targets_Ship(type) && game::Is_Keyed_Ship_Notice(event.target_id)) {
                 event.ship_target = game::id_ship{event.star_target.get().id};
