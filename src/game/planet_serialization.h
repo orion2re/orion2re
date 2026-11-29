@@ -40,9 +40,9 @@ namespace SERIAL {
     }
 
     inline void Read_Planet_Fields(Reader_& reader, s_planet_data& planet, uint16_t version) {
-        planet.colony_id = version >= 8 ? game::id_colony{reader.Read_Uint32()}
+        planet.colony_id = version >= KEYED_STATE_VERSION ? game::id_colony{reader.Read_Uint32()}
                                       : Decode_Legacy_Colony_Reference(reader.Read_Int16());
-        planet.star_id = game::id_star{version >= 8 ? reader.Read_Uint32()
+        planet.star_id = game::id_star{version >= KEYED_STATE_VERSION ? reader.Read_Uint32()
                               : static_cast<uint32_t>(version == 0 ? reader.Read_Int8() : reader.Read_Int16())};
         planet.orbit = reader.Read_Int8();
         planet.planet_type = reader.Read_Int8();
@@ -65,7 +65,7 @@ namespace SERIAL {
 
     inline void Read_Planet(Reader_& reader, s_planet_data& planet) {
         planet.id = game::id_planet{reader.Read_Uint32()};
-        Read_Planet_Fields(reader, planet, 8);
+        Read_Planet_Fields(reader, planet, KEYED_STATE_VERSION);
     }
 
     inline void Read_Legacy_Planet(Reader_& reader, s_planet_data& planet, game::id_planet slot, uint16_t version) {
@@ -83,7 +83,7 @@ namespace SERIAL {
 
         inline std::optional<s_planet_block_header> Read_Planet_Block_Header(Reader_& reader, uint16_t version) {
             const uint16_t count = reader.Read_Uint16();
-            const bool keyed = version >= 8;
+            const bool keyed = version >= KEYED_STATE_VERSION;
             const uint16_t record_count = version == 0 ? ORIGINAL_MAX_PLANETS : count;
             if (count > MAX_PLANETS || count > record_count || reader.Failed()) return std::nullopt;
             const uint32_t next_id = keyed ? reader.Read_Uint32() : count;

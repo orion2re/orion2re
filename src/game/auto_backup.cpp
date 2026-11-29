@@ -92,7 +92,8 @@ namespace auto_backup {
             reader.Skip(sizeof(SAVEGAME::s_metadata::description));
             const int32_t stardate = reader.Read_Int32();
             reader.Skip(1);
-            if (reader.Read_Uint16() != SAVEGAME::CURRENT_VERSION || stardate < 35000) return false;
+            const auto version = reader.Read_Uint16();
+            if (version < SAVEGAME::GAME_ORIGIN_VERSION || version > SAVEGAME::CURRENT_VERSION || stardate < 35000) return false;
             *turn = stardate - 35000;
             reader.Skip(offsetof(s_settings, start_of_game_seed));
             *seed = reader.Read_Uint32();

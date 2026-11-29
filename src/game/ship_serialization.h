@@ -131,7 +131,7 @@ namespace SERIAL {
         ship->owner = game::owner_slot{reader->Read_Int8()};
         ship->status = reader->Read_Int8();
         game::s_ship_location location;
-        if (version >= 8) {
+        if (version >= KEYED_STATE_VERSION) {
             if (!Read_Ship_Location(*reader, location)) return false;
         } else {
             location = legacy_world::Decode_Stored_Ship_Location(reader->Read_Int16(), antares, version == 0);
@@ -163,9 +163,9 @@ namespace SERIAL {
         writer.Write_Uint32(ship.colonization_target.id);
     }
 
-    inline bool Read_Ship(Reader_& reader, s_ship_data& ship, uint16_t version = 8, int16_t antares = -1) {
+    inline bool Read_Ship(Reader_& reader, s_ship_data& ship, uint16_t version = KEYED_STATE_VERSION, int16_t antares = -1) {
         if (!Read_Ship_Record(&reader, &ship, version, antares)) return false;
-        ship.colonization_target = version >= 8 ? game::id_planet{reader.Read_Uint32()}
+        ship.colonization_target = version >= KEYED_STATE_VERSION ? game::id_planet{reader.Read_Uint32()}
                                                  : Decode_Legacy_Colonization_Target(ship);
         return !reader.Failed();
     }

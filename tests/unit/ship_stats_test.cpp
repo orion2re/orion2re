@@ -48,12 +48,12 @@ DOCTEST_TEST_CASE("Ownerless design FTL speed excludes racial bonuses but retain
 
     for (const auto trans_dimensional : {0, 1}) {
         fixture.player.traits[TRAIT_TRANS_DIMENSIONAL] = trans_dimensional;
-        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(-1, DRIVE_NUCLEAR_DRIVE, false) == 2);
-        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(-1, DRIVE_NUCLEAR_DRIVE, true) == 4);
-        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(-1, DRIVE_NO_DRIVE, true) == 0);
-        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(0, DRIVE_NUCLEAR_DRIVE, false) ==
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(game::NO_OWNER, DRIVE_NUCLEAR_DRIVE, false) == 2);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(game::NO_OWNER, DRIVE_NUCLEAR_DRIVE, true) == 4);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(game::NO_OWNER, DRIVE_NO_DRIVE, true) == 0);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(game::owner_slot{0}, DRIVE_NUCLEAR_DRIVE, false) ==
             2 + trans_dimensional * INITSHIP::td_ftl_bonus);
-        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(0, DRIVE_NUCLEAR_DRIVE, true) ==
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(game::owner_slot{0}, DRIVE_NUCLEAR_DRIVE, true) ==
             2 * (2 + trans_dimensional * INITSHIP::td_ftl_bonus));
     }
 }

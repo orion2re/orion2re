@@ -563,15 +563,15 @@ namespace netcode {
         connection_type = -1;
     }
 
-    void Net_End_Game_After_Save(int dropped_player_idx) {
+    void Net_End_Game_After_Save(game::id_player dropped_player) {
         if (netInitialized == 0 || !Is_Router_Mode(static_cast<uint32_t>(connection_type))) {
             return;
         }
         netadapter::Pump(&router_adapter);
-        if (!NETMOX::Is_Disconnect_Recovery_Host(dropped_player_idx, netadapter::Local_Network_Id(&router_adapter))) {
+        if (!NETMOX::Is_Disconnect_Recovery_Host(dropped_player, netadapter::Local_Network_Id(&router_adapter))) {
             return;
         }
-        const uint16_t dropped_id = MOX::player[dropped_player_idx].network_player_id;
+        const auto dropped_id = static_cast<uint16_t>(game::current_state.players[dropped_player.id].network_player_id);
         if (netadapter::Is_Session_Member(&router_adapter, dropped_id)) {
             return;
         }

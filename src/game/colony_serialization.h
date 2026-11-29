@@ -84,11 +84,11 @@ namespace SERIAL {
         writer.Write_Uint8(colony.buildings_scrapped_this_turn);
     }
 
-    inline void Read_Colony_With_Id(Reader_& reader, s_colony& colony, game::id_colony id, uint16_t version = 8) {
+    inline void Read_Colony_With_Id(Reader_& reader, s_colony& colony, game::id_colony id, uint16_t version = KEYED_STATE_VERSION) {
         colony.id = id;
         colony.owner = game::id_player{static_cast<uint32_t>(reader.Read_Int8())};
         colony.allocated_to = game::id_player{static_cast<uint32_t>(reader.Read_Int8())};
-        colony.planet_id = version >= 8 ? game::id_planet{reader.Read_Uint32()}
+        colony.planet_id = version >= KEYED_STATE_VERSION ? game::id_planet{reader.Read_Uint32()}
                                       : Decode_Legacy_Planet_Reference(reader.Read_Int16());
         colony.legacy_officer_slot = reader.Read_Int16();
         colony.outpost_flag = reader.Read_Uint8();

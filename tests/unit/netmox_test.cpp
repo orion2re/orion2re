@@ -788,7 +788,7 @@ DOCTEST_TEST_CASE("player wire records do not encode or overwrite the destinatio
 DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized game state") {
     Scoped_Netmox_Roundtrip_State_ scope;
     Fill_Netmox_Roundtrip_State_();
-    game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, {2026, 11, 29});
+    game_origin::state = game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, {2026, 11, 29});
     const game_origin::s_origin expected_origin = game_origin::state;
     DOCTEST_REQUIRE(game::Erase_Planet(game::current_state, game::id_planet{5}));
     game::current_state.next_planet_id = 70000;

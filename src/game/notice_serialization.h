@@ -77,19 +77,19 @@ namespace SERIAL {
     }
     template<uint16_t Version>
     inline void Write_Notice_Planet(Writer_* writer, game::id_planet id) {
-        static_assert(Version == 7 || Version == 8);
-        if constexpr (Version == 8) writer->Write_Uint32(id.id);
+        static_assert(Version == 7 || Version == KEYED_STATE_VERSION);
+        if constexpr (Version == KEYED_STATE_VERSION) writer->Write_Uint32(id.id);
         else writer->Write_Int16(Encode_Legacy_Planet_Reference(id));
     }
     inline game::id_planet Read_Notice_Planet(Reader_* reader, uint16_t version, bool classic_byte) {
-        if (version >= 8) return game::id_planet{reader->Read_Uint32()};
+        if (version >= KEYED_STATE_VERSION) return game::id_planet{reader->Read_Uint32()};
         if (classic_byte) return game::id_planet{reader->Read_Uint8()};
         return Decode_Legacy_Planet_Reference(reader->Read_Int16());
     }
 
     template<uint16_t Version>
     inline void Write_Report_Fields(Writer_* writer, const s_report* report) {
-        static_assert(Version == 7 || Version == 8);
+        static_assert(Version == 7 || Version == KEYED_STATE_VERSION);
         writer->Write_Uint8(report->type);
         writer->Write_Int16(static_cast<int16_t>(report->recipient.get().id));
         writer->Write_Uint8(report->action);
@@ -118,19 +118,19 @@ namespace SERIAL {
         } else {
             writer->Write_Bytes(&report->d, 5);
         }
-        if (Version == 8 && !Report_Targets_Planet(report->type, report->action)) Pad_Notice(writer, 2);
+        if (Version == KEYED_STATE_VERSION && !Report_Targets_Planet(report->type, report->action)) Pad_Notice(writer, 2);
         writer->Write_Bytes(report->reserved, sizeof(report->reserved));
     }
 
     inline void Write_Report(Writer_* writer, const s_report* report) {
-        Write_Report_Fields<8>(writer, report);
+        Write_Report_Fields<KEYED_STATE_VERSION>(writer, report);
     }
 
     inline void Write_Legacy_Report(Writer_* writer, const s_report* report) {
         Write_Report_Fields<7>(writer, report);
     }
 
-    inline void Read_Report(Reader_* reader, s_report* report, uint16_t version = 8) {
+    inline void Read_Report(Reader_* reader, s_report* report, uint16_t version = KEYED_STATE_VERSION) {
         report->type = reader->Read_Uint8();
         report->recipient = game::id_player{static_cast<uint32_t>(reader->Read_Int16())};
         report->action = reader->Read_Uint8();
@@ -160,7 +160,7 @@ namespace SERIAL {
         } else {
             reader->Read_Bytes(&report->d, version == 0 ? 4 : 5);
         }
-        if (version >= 8 && !Report_Targets_Planet(report->type, report->action)) reader->Skip(2);
+        if (version >= KEYED_STATE_VERSION && !Report_Targets_Planet(report->type, report->action)) reader->Skip(2);
         reader->Read_Bytes(report->reserved, sizeof(report->reserved));
     }
 
@@ -175,8 +175,8 @@ namespace SERIAL {
                 Pad_Notice(writer, 2);
                 break;
             case MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED:
-                writer->Write_Int16(Version == 8 ? colony->c.build.build_id : game::Legacy_Production_Notice_Code(colony->c.build.build_id));
-                writer->Write_Int16(Version == 8 ? colony->c.build.product_id : game::Legacy_Production_Notice_Code(colony->c.build.product_id));
+                writer->Write_Int16(Version == KEYED_STATE_VERSION ? colony->c.build.build_id : game::Legacy_Production_Notice_Code(colony->c.build.build_id));
+                writer->Write_Int16(Version == KEYED_STATE_VERSION ? colony->c.build.product_id : game::Legacy_Production_Notice_Code(colony->c.build.product_id));
                 writer->Write_Uint8(colony->c.build.is_refit ? 1 : 0);
                 writer->Write_Int8(colony->c.build.append_fmt);
                 break;
@@ -262,8 +262,8 @@ namespace SERIAL {
     template<uint16_t Version>
     inline void Write_Message_Fields(Writer_* writer, const s_MSG* message,
         const game::s_game_state* roster = nullptr) {
-        static_assert(Version == 7 || Version == 8);
-        const bool star_payload = Version == 8 && Message_Targets_Star(message->msg_type);
+        static_assert(Version == 7 || Version == KEYED_STATE_VERSION);
+        const bool star_payload = Version == KEYED_STATE_VERSION && Message_Targets_Star(message->msg_type);
         const auto write_star = [&](const game::s_star_destination& destination, size_t padding) {
             if (star_payload) Write_Star_Destination(*writer, destination);
             else if (roster) writer->Write_Int16(game::Destination_Row(*roster, destination));
@@ -378,9 +378,9 @@ namespace SERIAL {
                 Pad_Notice(writer, 9);
                 break;
         }
-        if (Version == 8 && !star_payload && !Message_Targets_Planet(message->msg_type)) Pad_Notice(writer, 2);
+        if (Version == KEYED_STATE_VERSION && !star_payload && !Message_Targets_Planet(message->msg_type)) Pad_Notice(writer, 2);
         std::optional<game::id_ship> ship_key;
-        if constexpr (Version == 8) {
+        if constexpr (Version == KEYED_STATE_VERSION) {
             switch (message->msg_type) {
                 case MSG_TYPE_COLONY:
                     if (message->u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) {
@@ -414,19 +414,19 @@ namespace SERIAL {
     }
 
     inline void Write_Message(Writer_* writer, const s_MSG* message) {
-        Write_Message_Fields<8>(writer, message);
+        Write_Message_Fields<KEYED_STATE_VERSION>(writer, message);
     }
 
     inline void Write_Legacy_Message(Writer_* writer, const s_MSG* message, const game::s_game_state* roster = nullptr) {
         Write_Message_Fields<7>(writer, message, roster);
     }
 
-    inline void Read_Message(Reader_* reader, s_MSG* message, uint16_t version = 8,
+    inline void Read_Message(Reader_* reader, s_MSG* message, uint16_t version = KEYED_STATE_VERSION,
         const game::s_game_state* roster = nullptr, int16_t legacy_star_count = -1) {
         message->msg_type = reader->Read_Int8();
         message->priority = reader->Read_Uint8();
         memset(&message->u, 0, sizeof(message->u));
-        const bool star_payload = version >= 8 && Message_Targets_Star(message->msg_type);
+        const bool star_payload = version >= KEYED_STATE_VERSION && Message_Targets_Star(message->msg_type);
         const auto read_star = [&](bool classic_byte = false, bool unsigned_byte = false, bool allow_antares = false) -> game::s_star_destination {
             if (star_payload) return Read_Star_Destination(*reader);
             const auto position = version == 0 && classic_byte
@@ -544,10 +544,10 @@ namespace SERIAL {
                 reader->Skip(version == 0 ? 8 : 9);
                 break;
         }
-        if (version >= 8 && !star_payload && !Message_Targets_Planet(message->msg_type)) reader->Skip(2);
+        if (version >= KEYED_STATE_VERSION && !star_payload && !Message_Targets_Planet(message->msg_type)) reader->Skip(2);
         reader->Read_Bytes(message->reserved, sizeof(message->reserved));
         const auto read_ship_key = [&](auto& notice) {
-            if (version >= 8 && game::Is_Keyed_Ship_Notice(notice.ship_idx)) {
+            if (version >= KEYED_STATE_VERSION && game::Is_Keyed_Ship_Notice(notice.ship_idx)) {
                 Reader_ key_reader(message->reserved, sizeof(uint32_t), "invalid notice ship key");
                 notice.ship_id = game::id_ship{key_reader.Read_Uint32()};
                 std::fill_n(message->reserved, sizeof(uint32_t), 0);
@@ -555,7 +555,7 @@ namespace SERIAL {
         };
         switch (message->msg_type) {
             case MSG_TYPE_COLONY:
-                if (version >= 8 && message->u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) {
+                if (version >= KEYED_STATE_VERSION && message->u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) {
                     auto& build = message->u.colony.c.build;
                     const auto read_product = [&](int16_t code, size_t offset) {
                         if (!game::Is_Keyed_Ship_Notice(code)) return game::id_ship{};
