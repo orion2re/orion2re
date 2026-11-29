@@ -414,12 +414,18 @@ namespace CMBTFIRE {
                     CMBTSPEC::Destroy_Ship_FX(
                         ship_idx, draw_x, draw_y, destruction_type);
                 } else {
-                    ship.unit_status = 5;
+                    // The same state changes as Destroy_Ship_FX, in its order: a blast
+                    // hits nearby ships before its source counts as destroyed.
                     if (destruction_type > 1 && ship.previous_owner < 10) {
                         int16_t damage =
                             CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
                         CMBTSPEC::Do_Spherical_SFX(
                             ship_idx, draw_x, draw_y, destruction_type, damage);
+                        ship.unit_status = 5;
+                    } else {
+                        ship.plasma_web_damage = 0;
+                        ship.unit_status = 5;
+                        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
                     }
                 }
             }

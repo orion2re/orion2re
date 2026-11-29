@@ -449,6 +449,19 @@ namespace CMBTMIS {
         }
     }
 
+    void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries) {
+        // Damage entries carry reflected damage for the shooter, not missile kills.
+        for (int16_t i = 0; i < 16 && fx_entries[i].weapon_id > WEAPON_NO_WEAPONS; ++i) {
+            const s_beam_fx_entry* fx = &fx_entries[i];
+            if (fx->is_damage_entry == 0 && fx->accum_hit_x > 0) {
+                MOX::missile[missile_idx].quantity -= fx->accum_hit_x;
+                if (MOX::missile[missile_idx].quantity <= 0) {
+                    Kill_Missile(missile_idx);
+                }
+            }
+        }
+    }
+
     void __cdecl Merge_Missile(int16_t missile_idx) {
         if (MOX::apply_damage_to_planet == 0) {
             Kill_Missile(missile_idx);

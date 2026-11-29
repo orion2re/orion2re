@@ -121,12 +121,8 @@ namespace CMBTMOV1 {
         int16_t start_x = ship->x * 20;
         int16_t start_y = ship->y * 20;
 
-        int16_t speed;
-        if (MOX::speedx2_flag == 1 || MOX::net_flag != 0) {
-            speed = 12;
-        } else {
-            speed = 2;
-        }
+        // Predict with Move_Ship's step, which no longer depends on the animation speed.
+        int16_t speed = 2;
 
         int16_t current_x = start_x;
         int16_t current_y = start_y;

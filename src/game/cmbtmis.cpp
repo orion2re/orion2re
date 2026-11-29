@@ -1061,11 +1061,9 @@ namespace CMBTMIS {
                 target_coords_y = MOX::missile[target_idx].y;
             }
 
-            if (MOX::apply_damage_to_planet == 1 &&
-                (MOX::super_fast_flag == 0 ||
-                    ((MOX::missile[missile_idx].type != WEAPON_PROTON_TORPEDO ||
-                         proton_torpedo_apply_speed_base != 0) &&
-                        MOX::missile[missile_idx].type != WEAPON_DRAGON_BREATH))) {
+            // Proton torpedoes and dragon breath fly in super-fast mode too: they can
+            // dissipate or be retargeted on the way, so resolving them at once changed outcomes.
+            if (MOX::apply_damage_to_planet == 1) {
                 CMBTSPEC::Missile_Launch_FX(missile_idx, target_coords_x, target_coords_y, is_anti_rocket);
             } else {
                 Resolve_Missile(missile_idx, target_coords_x, target_coords_y);

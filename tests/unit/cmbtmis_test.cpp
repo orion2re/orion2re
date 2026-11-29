@@ -214,6 +214,33 @@ DOCTEST_TEST_CASE("missile bearing uses incoming coordinates until the slot is c
     DOCTEST_CHECK(bearing_y == 100);
 }
 
+DOCTEST_TEST_CASE("beam volleys remove missile kills in volley order") {
+    TEST_FIGHTER_RETARGETING::Reset_();
+    MOX::missile[3].type = WEAPON_NUCLEAR_MISSILE;
+    MOX::missile[3].quantity = 6;
+
+    s_beam_fx_entry volley[16] = {};
+    volley[0].weapon_id = WEAPON_LASER_CANNON;
+    volley[0].accum_hit_x = 2;
+    volley[1].weapon_id = WEAPON_LASER_CANNON;
+    volley[1].accum_hit_x = 9;
+    volley[1].is_damage_entry = 1;
+    volley[2].weapon_id = WEAPON_FUSION_BEAM;
+    volley[2].accum_hit_x = 1;
+
+    CMBTMIS::Apply_Beam_Volley_To_Missile(3, volley);
+    DOCTEST_CHECK((MOX::missile[3].quantity == 3));
+    DOCTEST_CHECK((MOX::missile[3].type == WEAPON_NUCLEAR_MISSILE));
+
+    volley[3].weapon_id = WEAPON_LASER_CANNON;
+    volley[3].accum_hit_x = 3;
+    MOX::missile[3].quantity = 6;
+
+    CMBTMIS::Apply_Beam_Volley_To_Missile(3, volley);
+    DOCTEST_CHECK((MOX::missile[3].quantity == 0));
+    DOCTEST_CHECK((MOX::missile[3].type == WEAPON_NO_WEAPONS));
+}
+
 DOCTEST_TEST_CASE("flyer caps preserve the classic shared limit") {
     TEST_FIGHTER_RETARGETING::Reset_();
     DOCTEST_CHECK(COMBINIT::max_flyers_per_side == 300);

@@ -189,6 +189,12 @@ namespace CMBTMIS {
     /** Clears a missile entry and retargets anti-missile rockets that were tracking it. */
     void __cdecl Kill_Missile(int16_t missile_idx);
 
+    /** Removes the missiles a beam volley destroyed from the target stack, in volley order.
+     *  @param missile_idx Missile stack the volley fired at.
+     *  @param fx_entries Volley entries from Fire_Ship, ended by an empty weapon or 16 entries.
+     */
+    void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries);
+
     /** Merges a launched missile stack with the first compatible existing stack. */
     void __cdecl Merge_Missile(int16_t missile_idx);
 

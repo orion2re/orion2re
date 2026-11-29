@@ -1223,6 +1223,15 @@ namespace BEAMS {
         int16_t special_timer[2] = {0, 0};
         int16_t fx_idx = 0;
 
+        // Missile kills are a rule: apply them before the animation, and in super-fast
+        // mode, which only resolves the volley.
+        if (is_non_ship_target != 0) {
+            CMBTMIS::Apply_Beam_Volley_To_Missile(target_id, fx_entries);
+        }
+        if (MOX::super_fast_flag != 0) {
+            return;
+        }
+
         uint32_t seed = game_random::Get_Random_Seed();
         int16_t ship_range = Get_Ship_Range(attacker_x, attacker_y, target_x, target_y);
 
@@ -1577,10 +1586,6 @@ namespace BEAMS {
                             s_beam_fx_entry* fx = &fx_entries[fx_idx_val];
                             if (fx->accum_hit_x > 0 || fx->accum_hit_y > 0) {
                                 Add_Damage_Indicator_For_Missile(target_center_x, target_center_y, 1, fx->accum_hit_x);
-                                MOX::missile[target_id].quantity -= fx->accum_hit_x;
-                                if (MOX::missile[target_id].quantity <= 0) {
-                                    CMBTMIS::Kill_Missile(target_id);
-                                }
                                 if (fx->accum_hit_x != 0) {
                                     ERICNET::Mox_Play_Sound(0x1c);
                                 }
