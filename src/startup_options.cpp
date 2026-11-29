@@ -16,6 +16,7 @@ namespace startup {
             {"load-save", true},
             {"game-dir", true},
             {"log", false},
+            {"seed", true},
 #if defined(ORION2RE_DEBUG_BUILD)
             {"oracle-record", true},
             {"oracle-replay", true},
@@ -49,9 +50,19 @@ namespace startup {
                 }
                 case 3: options->game_directory = option.value; break;
                 case 4: options->log_requested = true; break;
-                case 5: options->oracle_record = option.value; break;
-                case 6: options->oracle_replay = option.value; break;
-                case 7: {
+                case 5: {
+                    const char* begin = option.value.data();
+                    const char* end = begin + option.value.size();
+                    const auto result = std::from_chars(begin, end, options->seed);
+                    if (result.ec != std::errc() || result.ptr != end || options->seed == 0) {
+                        *error = std::string(1, prefix) + "seed expects a whole number from 1 to 4294967295";
+                        return false;
+                    }
+                    break;
+                }
+                case 6: options->oracle_record = option.value; break;
+                case 7: options->oracle_replay = option.value; break;
+                case 8: {
                     const char* begin = option.value.data();
                     const char* end = begin + option.value.size();
                     const auto result = std::from_chars(begin, end, options->oracle_turns);
@@ -69,7 +80,7 @@ namespace startup {
             return false;
         }
         for (const command_line::s_option& option : parsed) {
-            if (option.definition_index == 7 && options->oracle_record.empty()) {
+            if (option.definition_index == 8 && options->oracle_record.empty()) {
                 *error = "oracle-turns requires oracle-record; replay uses the recorded turn count";
                 return false;
             }

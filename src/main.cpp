@@ -202,6 +202,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     MOX2::skip_intro = startup_options.skip_intro ? 1 : 0;
+    MOX::cmd_line_seed = startup_options.seed;
     MAINMENU::autoload_save_slot = static_cast<int16_t>(startup_options.load_save - 1);
 
     std::string original_game_directory;

@@ -12,6 +12,7 @@ namespace startup {
         bool skip_intro = false;
         bool log_requested = false;
         int32_t load_save = 0; // SAVE<n>.GAM, 1-10; zero means no request.
+        uint32_t seed = 0; // Zero means randomize instead of overriding the seed.
         std::string game_directory;
         std::string oracle_record;
         std::string oracle_replay;

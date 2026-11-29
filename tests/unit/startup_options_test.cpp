@@ -24,6 +24,7 @@ DOCTEST_TEST_CASE("startup defaults do not select a config or save") {
     DOCTEST_CHECK_FALSE(options.skip_intro);
     DOCTEST_CHECK_FALSE(options.log_requested);
     DOCTEST_CHECK(options.load_save == 0);
+    DOCTEST_CHECK(options.seed == 0);
     DOCTEST_CHECK(options.game_directory.empty());
     DOCTEST_CHECK(error.empty());
 #if defined(_WIN32)
@@ -88,6 +89,10 @@ DOCTEST_TEST_CASE("startup rejects malformed unknown and repeated options") {
             {p + "log", p + "log"},
             {p + "config=a.cfg", p + "config", "b.cfg"},
             {p + "load-save=1", p + "load-save=2"},
+            {p + "seed"},
+            {p + "seed="},
+            {p + "seed", p + "skip-intro"},
+            {p + "seed=1", p + "seed=2"},
             {p + "profile", "classic"},
             {p + "no-exit-message"},
             {p + "skip-into"},
@@ -135,6 +140,31 @@ DOCTEST_TEST_CASE("load-save requires a whole save number from one through ten")
             std::string error;
             DOCTEST_REQUIRE(Parse_({p + "load-save=" + std::to_string(slot)}, prefix, &options, &error));
             DOCTEST_CHECK(options.load_save == slot);
+        }
+    }
+}
+
+DOCTEST_TEST_CASE("seed accepts nonzero unsigned 32-bit decimal values with either prefix") {
+    for (char prefix : {'/', '-'}) {
+        const std::string p(1, prefix);
+        startup::s_startup_options options;
+        std::string error;
+        for (uint32_t seed : {1u, 12345u, 2147483648u, 4294967295u}) {
+            DOCTEST_CAPTURE(seed);
+            DOCTEST_REQUIRE(Parse_({p + "seed=" + std::to_string(seed)}, prefix, &options, &error));
+            DOCTEST_CHECK(options.seed == seed);
+            DOCTEST_CHECK(error.empty());
+        }
+        DOCTEST_REQUIRE(Parse_({p + "seed", "42", p + "skip-intro"}, prefix, &options, &error));
+        DOCTEST_CHECK(options.seed == 42);
+        DOCTEST_CHECK(options.skip_intro);
+        DOCTEST_REQUIRE(Parse_({}, prefix, &options, &error));
+        DOCTEST_CHECK(options.seed == 0);
+
+        for (const char* value : {"0", "-1", "+1", " 1", "1 ", "1x", "1.0", "0x10", "4294967296", "999999999999999999999999"}) {
+            DOCTEST_CAPTURE(value);
+            DOCTEST_CHECK_FALSE(Parse_({p + "seed=" + value}, prefix, &options, &error));
+            DOCTEST_CHECK(error == p + "seed expects a whole number from 1 to 4294967295");
         }
     }
 }
