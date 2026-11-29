@@ -1,5 +1,6 @@
 #include "mod_manager.h"
 
+#include <algorithm>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -93,6 +94,68 @@ namespace config {
             t_config_document_loader load_document = nullptr;
             bool restoring_packages = false;
         };
+
+        std::string Mod_List(const std::vector<std::string>& ids) {
+            std::string result;
+            for (const std::string& id : ids) {
+                if (!result.empty()) result += ", ";
+                result += "'" + id + "'";
+            }
+            return result.empty() ? "(none)" : result;
+        }
+
+        std::string Package_List_Mismatch(const std::vector<s_mod_requirement>& required,
+            const s_package_resolver& resolver) {
+            std::vector<std::string> recorded, resolved, additional, missing;
+            for (const auto& package : required) recorded.push_back(package.id);
+            for (const auto& package : resolver.packages) resolved.push_back(package.manifest.id);
+            for (const auto& id : resolved) {
+                if (std::find(recorded.begin(), recorded.end(), id) == recorded.end()) additional.push_back(id);
+            }
+            for (const auto& id : recorded) {
+                if (std::find(resolved.begin(), resolved.end(), id) == resolved.end()) missing.push_back(id);
+            }
+            if (additional.empty() && missing.empty() && recorded.size() == resolved.size()) {
+                return "Mod priority differs from the recorded configuration.\nRequired priority (highest first): " + Mod_List(recorded) +
+                    ".\nResolved priority (highest first): " + Mod_List(resolved) + ".";
+            }
+            std::string message = additional.empty()
+                ? "The recorded and resolved mod lists differ."
+                : "The installed mods activate additional mods not recorded in this game.";
+            message += "\nRecorded mods: " + Mod_List(recorded) +
+                ".\nResolved mods: " + Mod_List(resolved) + ".";
+            if (!missing.empty()) message += "\nMissing mods: " + Mod_List(missing) + ".";
+            if (!additional.empty()) message += "\nAdditional mods: " + Mod_List(additional) + ".";
+            for (const auto& id : additional) {
+                for (const auto& package : resolver.packages) {
+                    const auto& manifest = package.manifest;
+                    bool explained = false;
+                    for (const auto* dependencies : {&manifest.dependencies, &manifest.optional_dependencies}) {
+                        for (const auto& dependency : *dependencies) {
+                            if (dependency.id != id) continue;
+                            message += "\nMod '" + manifest.id + "' activates '" + id +
+                                (dependencies == &manifest.optional_dependencies
+                                        ? "' as an installed optional dependency."
+                                        : "' as a required dependency.");
+                            explained = true;
+                            break;
+                        }
+                        if (explained) break;
+                    }
+                    if (!explained) {
+                        for (const auto& statement : package.document.statements) {
+                            if (statement.kind == CFG_STATEMENT_ENABLE && statement.argument.value == id) {
+                                message += "\nMod '" + manifest.id + "' enables '" + id + "'.";
+                                explained = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (explained) break;
+                }
+            }
+            return message;
+        }
 
         bool Reuse_Active_Packages(const std::vector<s_mod_requirement>* required,
             s_package_resolver* resolver) {
@@ -207,13 +270,14 @@ namespace config {
             return chain;
         }
 
-        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location);
+        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location, const std::string& required_version = {});
 
         bool Resolve_Dependency(s_package_resolver* resolver,
             const s_mod_dependency& dependency,
             bool optional,
             const s_source_location& location) {
-            if (!Resolve_Package(resolver, dependency.id, optional, location)) {
+            const std::string requester = resolver->stack.back();
+            if (!Resolve_Package(resolver, dependency.id, optional, location, dependency.version)) {
                 return false;
             }
             const auto found = resolver->package_indexes.find(dependency.id);
@@ -223,14 +287,15 @@ namespace config {
             const s_mod_manifest& manifest = resolver->packages[found->second].manifest;
             if (!Semantic_Version_Matches(manifest.version, dependency.version)) {
                 resolver->diagnostic->location = location;
-                resolver->diagnostic->message = "package '" + dependency.id + "' version " +
-                    manifest.version_text + " does not satisfy '" + dependency.version + "'";
+                resolver->diagnostic->message = "Cannot enable mod '" + requester +
+                    "': the installed version of '" + dependency.id + "' does not meet its requirements.\nRequired version: " +
+                    dependency.version + ".\nInstalled version: " + manifest.version_text + ".";
                 return false;
             }
             return true;
         }
 
-        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location) {
+        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location, const std::string& required_version) {
             for (size_t index = 0; index < resolver->stack.size(); ++index) {
                 if (resolver->stack[index] == package_id) {
                     resolver->diagnostic->location = location;
@@ -245,11 +310,15 @@ namespace config {
 
             std::string mount_diagnostic;
             if (vfs::Stage_Package_Mount(resolver->mounts, package_id.c_str(), &mount_diagnostic) == 0) {
-                if (optional && mount_diagnostic == "package not found: '" + package_id + "'") {
-                    return true;
-                }
+                const bool missing = mount_diagnostic == "package not found: '" + package_id + "'";
+                if (optional && missing) return true;
                 resolver->diagnostic->location = location;
                 resolver->diagnostic->message = mount_diagnostic;
+                if (missing) {
+                    resolver->diagnostic->message = "Required mod '" + package_id + "' was not found.";
+                    if (!required_version.empty()) resolver->diagnostic->message += "\nRequired version: " + required_version + ".";
+                    if (!resolver->stack.empty()) resolver->diagnostic->message += "\nRequired by mod '" + resolver->stack.back() + "'.";
+                }
                 return false;
             }
 
@@ -403,8 +472,8 @@ namespace config {
                     if (resolver->package_indexes.contains(conflict)) {
                         resolver->diagnostic->location.source =
                             "mods/" + manifest.id + "/mod.json5";
-                        resolver->diagnostic->message = "package '" + manifest.id +
-                            "' conflicts with active package '" + conflict + "'";
+                        resolver->diagnostic->message = "Mods '" + manifest.id + "' and '" + conflict +
+                            "' cannot be active together. Mod '" + manifest.id + "' declares them incompatible.";
                         return false;
                     }
                 }
@@ -414,8 +483,10 @@ namespace config {
                         package_index > found->second) {
                         resolver->diagnostic->location.source =
                             "mods/" + manifest.id + "/mod.json5";
-                        resolver->diagnostic->message = "package '" + manifest.id +
-                            "' must load after '" + lower_priority + "'";
+                        resolver->diagnostic->message = "Mod '" + manifest.id + "' requires higher priority than '" +
+                            lower_priority + "', but the current priority is reversed.\nRequired priority (highest first): '" +
+                            manifest.id + "', '" + lower_priority + "'.\nCurrent priority (highest first): '" +
+                            lower_priority + "', '" + manifest.id + "'.";
                         return false;
                     }
                 }
@@ -443,11 +514,11 @@ namespace config {
                     if (required.id.empty()) {
                         resolver->diagnostic->location = location;
                         resolver->diagnostic->message =
-                            "configuration snapshot contains an invalid package ID";
+                            "The recorded mod configuration contains an empty mod ID.";
                         return false;
                     }
                     Record_Package_Request(resolver, required.id);
-                    if (!Resolve_Package(resolver, required.id, false, location)) {
+                    if (!Resolve_Package(resolver, required.id, false, location, required.version)) {
                         return false;
                     }
                 }
@@ -483,8 +554,7 @@ namespace config {
             if (required_packages != nullptr) {
                 if (resolver->packages.size() != required_packages->size()) {
                     resolver->diagnostic->location.source = "configuration snapshot";
-                    resolver->diagnostic->message =
-                        "configuration snapshot package order does not match installed dependencies";
+                    resolver->diagnostic->message = Package_List_Mismatch(*required_packages, *resolver);
                     return false;
                 }
                 for (size_t index = 0; index < resolver->packages.size(); ++index) {
@@ -493,17 +563,15 @@ namespace config {
                     const s_mod_requirement& required = (*required_packages)[index];
                     if (installed.id != required.id) {
                         resolver->diagnostic->location.source = "configuration snapshot";
-                        resolver->diagnostic->message =
-                            "configuration snapshot package order does not match installed dependencies";
+                        resolver->diagnostic->message = Package_List_Mismatch(*required_packages, *resolver);
                         return false;
                     }
                     if (required.version.empty()) continue;
                     s_semantic_version required_version;
                     if (!Parse_Semantic_Version(required.version, &required_version)) {
                         resolver->diagnostic->location.source = "configuration snapshot";
-                        resolver->diagnostic->message = "configuration snapshot contains invalid "
-                                                        "version '" +
-                            required.version + "' for package '" + required.id + "'";
+                        resolver->diagnostic->message = "The recorded version '" + required.version +
+                            "' for mod '" + required.id + "' is not a valid mod version.";
                         return false;
                     }
                     if (!Semantic_Versions_Equal(
@@ -513,9 +581,10 @@ namespace config {
                                 required_version, installed.compatible_versions))) {
                         resolver->diagnostic->location.source =
                             "mods/" + installed.id + "/mod.json5";
-                        resolver->diagnostic->message = "installed package '" + installed.id +
-                            "' version " + installed.version_text +
-                            " is not compatible with required version " + required.version;
+                        resolver->diagnostic->message = "Mod '" + installed.id +
+                            "' is incompatible with the recorded version.\nRecorded version: " + required.version +
+                            ".\nInstalled version: " + installed.version_text +
+                            ".\nThe installed version does not declare compatibility with the recorded version.";
                         return false;
                     }
                 }

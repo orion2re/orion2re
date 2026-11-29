@@ -1312,11 +1312,15 @@ DOCTEST_TEST_CASE("config snapshots reject every truncated prefix without aborti
         for (size_t length = 0; length < encoded.size(); ++length) {
             config::s_config_snapshot decoded;
             SERIAL::Reader_ reader(encoded.data(), static_cast<uint32_t>(length), "snapshot underflow");
-            DOCTEST_CHECK_FALSE(config::Read_Config_Snapshot(&reader, &config::synchronized_config_snapshot, &decoded));
+            std::string diagnostic;
+            DOCTEST_CHECK_FALSE(config::Read_Config_Snapshot(&reader, &config::synchronized_config_snapshot, &decoded, &diagnostic));
+            DOCTEST_CHECK_FALSE(diagnostic.empty());
         }
         config::s_config_snapshot decoded;
         SERIAL::Reader_ reader(encoded.data(), static_cast<uint32_t>(encoded.size()), "snapshot underflow");
-        DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, &config::synchronized_config_snapshot, &decoded));
+        std::string diagnostic = "stale error";
+        DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, &config::synchronized_config_snapshot, &decoded, &diagnostic));
+        DOCTEST_CHECK(diagnostic.empty());
         DOCTEST_CHECK(reader.Remaining() == 0);
 
         // An inflated entry count must not consume bytes after the declared payload.
@@ -1328,6 +1332,44 @@ DOCTEST_TEST_CASE("config snapshots reject every truncated prefix without aborti
         DOCTEST_CHECK_FALSE(config::Read_Config_Snapshot(&corrupt_reader, &config::synchronized_config_snapshot, &decoded));
         DOCTEST_CHECK(corrupt_reader.Remaining() >= 32);
     }
+}
+
+DOCTEST_TEST_CASE("snapshot diagnostics distinguish unsupported incomplete and duplicate data") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    state.values[Variable_("race.picks.starting")].integer_value = 12;
+    const std::vector<config::s_mod_requirement> mods = {{"alpha", "1"}, {"bravo", "1"}};
+    auto encoded = Encode_(&config::synchronized_config_snapshot, &state, &mods);
+    const uint16_t header_size = encoded[6] | static_cast<uint16_t>(encoded[7]) << 8;
+    std::string expected;
+    DOCTEST_SUBCASE("unsupported format") {
+        const uint16_t version = encoded[4] | static_cast<uint16_t>(encoded[5]) << 8;
+        ++encoded[4];
+        expected = "The recorded game configuration uses an unsupported format.\nRecorded format: " +
+            std::to_string(version + 1) + ".\nSupported format: " + std::to_string(version) + ".";
+    }
+    DOCTEST_SUBCASE("truncated configuration") {
+        encoded.pop_back();
+        expected = "The recorded game configuration is incomplete.";
+    }
+    DOCTEST_SUBCASE("duplicate mod") {
+        const size_t mod_record_size = 4 + mods[0].id.size() + mods[0].version.size();
+        memcpy(encoded.data() + header_size + mod_record_size + 4, mods[0].id.data(), mods[0].id.size());
+        expected = "The recorded mod list contains mod 'alpha' more than once.";
+    }
+    DOCTEST_SUBCASE("unsupported gameplay setting") {
+        size_t setting_offset = header_size;
+        for (const auto& mod : mods) setting_offset += 4 + mod.id.size() + mod.version.size();
+        encoded[setting_offset + 8] = 'z';
+        expected = "A recorded gameplay setting is not supported by this game version.";
+    }
+    config::s_config_snapshot decoded;
+    decoded.required_mods = {{"unchanged", "1"}};
+    SERIAL::Reader_ reader(encoded.data(), static_cast<uint32_t>(encoded.size()), "snapshot underflow");
+    std::string diagnostic;
+    DOCTEST_CHECK_FALSE(config::Read_Config_Snapshot(&reader, &config::synchronized_config_snapshot, &decoded, &diagnostic));
+    DOCTEST_CHECK(diagnostic == expected);
+    DOCTEST_CHECK(decoded.required_mods == std::vector<config::s_mod_requirement>{{"unchanged", "1"}});
 }
 
 DOCTEST_TEST_CASE("saved and synchronized snapshots share the same codec") {

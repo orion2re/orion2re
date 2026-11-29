@@ -89,6 +89,15 @@ namespace orion2re::lua {
             return nullptr;
         }
 
+        std::string Mod_List(const std::vector<s_lua_package_record>& packages) {
+            std::string result;
+            for (const auto& package : packages) {
+                if (!result.empty()) result += ", ";
+                result += "'" + package.id + "'";
+            }
+            return result.empty() ? "(none)" : result;
+        }
+
         bool Build_Configuration_Changes(
             const s_lua_save_snapshot& snapshot,
             const s_lua_registry& active,
@@ -98,7 +107,9 @@ namespace orion2re::lua {
             changes->clear();
             if (saved.packages_high_to_low_priority.size() !=
                 active.packages_high_to_low_priority.size()) {
-                *diagnostic = "Lua package count differs";
+                *diagnostic = "The recorded and loaded mod lists differ.\nRecorded mods: " +
+                    Mod_List(saved.packages_high_to_low_priority) + ".\nLoaded mods: " +
+                    Mod_List(active.packages_high_to_low_priority) + ".";
                 return false;
             }
             try {
@@ -113,24 +124,25 @@ namespace orion2re::lua {
                     const s_lua_package_record& new_package =
                         active.packages_high_to_low_priority[offset - 1];
                     if (old_package.id != new_package.id) {
-                        *diagnostic = "Lua package order differs";
+                        *diagnostic = "The mod at priority position " + std::to_string(offset) + " differs" +
+                            " (highest first).\nRecorded mod: '" + old_package.id +
+                            "'.\nLoaded mod: '" + new_package.id + "'.";
                         return false;
                     }
                     const s_lua_runtime_package_record* old_runtime =
                         Find_Runtime_Package(saved, new_package.id);
                     const s_lua_runtime_package_record* new_runtime =
                         Find_Runtime_Package(active, new_package.id);
-                    if ((old_runtime != nullptr &&
-                            !config::Semantic_Versions_Equal(
-                                old_runtime->package_version,
-                                old_package.version)) ||
-                        (new_runtime != nullptr &&
-                            !config::Semantic_Versions_Equal(
-                                new_runtime->package_version,
-                                new_package.version))) {
-                        *diagnostic =
-                            "Lua package and runtime versions differ for package '" +
-                            new_package.id + "'";
+                    if (old_runtime != nullptr && !config::Semantic_Versions_Equal(old_runtime->package_version, old_package.version)) {
+                        *diagnostic = "The save records inconsistent versions for mod '" + new_package.id +
+                            "'.\nMod version: " + old_package.version + ".\nScript data version: " +
+                            old_runtime->package_version + ".";
+                        return false;
+                    }
+                    if (new_runtime != nullptr && !config::Semantic_Versions_Equal(new_runtime->package_version, new_package.version)) {
+                        *diagnostic = "The loaded configuration has inconsistent versions for mod '" + new_package.id +
+                            "'.\nMod version: " + new_package.version + ".\nScript data version: " +
+                            new_runtime->package_version + ".";
                         return false;
                     }
                     if (config::Semantic_Versions_Equal(
@@ -144,12 +156,14 @@ namespace orion2re::lua {
                     if (old_runtime != nullptr) {
                         const s_lua_saved_storage* old_storage =
                             Find_Saved_Storage(snapshot, new_package.id);
-                        if (old_storage == nullptr ||
-                            old_storage->storage_version !=
-                                old_runtime->storage_version) {
-                            *diagnostic =
-                                "saved Lua storage and registry versions differ for package '" +
-                                new_package.id + "'";
+                        if (old_storage == nullptr) {
+                            *diagnostic = "The save is missing required data for mod '" + new_package.id + "'.";
+                            return false;
+                        }
+                        if (old_storage->storage_version != old_runtime->storage_version) {
+                            *diagnostic = "The save records inconsistent data formats for mod '" + new_package.id +
+                                "'.\nDeclared format: " + std::to_string(old_runtime->storage_version) +
+                                ".\nStored format: " + std::to_string(old_storage->storage_version) + ".";
                             return false;
                         }
                         change.old_storage_version =
@@ -699,19 +713,30 @@ namespace orion2re::lua {
             return false;
         }
         const size_t runtime_count = Get_Mod_Runtime_Count(candidate_runtimes);
-        if (snapshot->storage.size() != runtime_count ||
-            candidate_registry->runtime_packages.size() != runtime_count) {
-            *diagnostic =
-                "Lua storage package count differs from active runtime";
+        if (snapshot->storage.size() != runtime_count || candidate_registry->runtime_packages.size() != runtime_count) {
+            std::vector<s_lua_package_record> saved_mods, loaded_mods, declared_mods;
+            for (const auto& saved : snapshot->storage) saved_mods.push_back({saved.package_id, ""});
+            for (size_t index = 0; index < runtime_count; ++index) {
+                loaded_mods.push_back({Get_Mod_Runtime_Package_Id(Get_Mod_Runtime(candidate_runtimes, index)), ""});
+            }
+            for (const auto& package : candidate_registry->runtime_packages) declared_mods.push_back({package.package_id, ""});
+            *diagnostic = snapshot->storage.size() != runtime_count
+                ? "The saved mod data does not match the loaded scripting mods.\nSaved data for mods: " + Mod_List(saved_mods) + "."
+                : "The loaded scripting mod list does not match its declared configuration.";
+            *diagnostic += "\nLoaded scripting mods: " + Mod_List(loaded_mods) + ".";
+            if (candidate_registry->runtime_packages.size() != runtime_count) {
+                *diagnostic += "\nDeclared scripting mods: " + Mod_List(declared_mods) + ".";
+            }
             return false;
         }
         std::unordered_set<std::string> restored_packages;
         for (const s_lua_saved_storage& saved : snapshot->storage) {
-            if (!restored_packages.insert(saved.package_id).second ||
-                Find_Mod_Runtime(candidate_runtimes,
-                    saved.package_id.c_str()) == nullptr) {
-                *diagnostic = "Lua storage package '" + saved.package_id +
-                    "' is not active or is duplicated";
+            if (!restored_packages.insert(saved.package_id).second) {
+                *diagnostic = "The save contains duplicate data for mod '" + saved.package_id + "'.";
+                return false;
+            }
+            if (Find_Mod_Runtime(candidate_runtimes, saved.package_id.c_str()) == nullptr) {
+                *diagnostic = "The save contains data for mod '" + saved.package_id + "', but that mod has no loaded scripts.";
                 return false;
             }
         }

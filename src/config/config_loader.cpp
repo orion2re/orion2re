@@ -661,9 +661,15 @@ namespace config {
         SERIAL::Reader_ reader(bytes, size, "invalid network configuration snapshot");
         s_config_snapshot snapshot;
         if (!Read_Config_Snapshot(
-                &reader, &synchronized_config_snapshot, &snapshot) ||
-            reader.Remaining() != 0 || !snapshot.has_required_mods) {
-            diagnostic->message = "invalid network configuration snapshot";
+                &reader, &synchronized_config_snapshot, &snapshot, &diagnostic->message)) {
+            return false;
+        }
+        if (reader.Remaining() != 0) {
+            diagnostic->message = "The host's game configuration contains unexpected extra data.";
+            return false;
+        }
+        if (!snapshot.has_required_mods) {
+            diagnostic->message = "The host's game configuration is missing its required mod list.";
             return false;
         }
         s_cfg_document document;

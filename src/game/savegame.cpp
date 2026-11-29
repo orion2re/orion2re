@@ -1846,7 +1846,14 @@ namespace SAVEGAME {
         metadata->stardate = reader->Read_Int32();
         metadata->game_type = reader->Read_Int8();
         metadata->version = metadata->header == LEGACY_HEADER ? LEGACY_VERSION : reader->Read_Uint16();
-        if (metadata->version > CURRENT_VERSION) return false;
+        if (metadata->version > CURRENT_VERSION) {
+            if (error_text != nullptr) {
+                *error_text = "Cannot load this save: its save format is newer than this game supports.\nSave format: " +
+                    std::to_string(metadata->version) + ".\nHighest supported format: " +
+                    std::to_string(CURRENT_VERSION) + ". Use a compatible newer game version.";
+            }
+            return false;
+        }
 
         uint8_t* prior_state = static_cast<uint8_t*>(malloc(BUFFER_CAPACITY));
         if (prior_state == nullptr) return false;
@@ -1910,7 +1917,12 @@ namespace SAVEGAME {
                 if (section.version != SECTION_FORMAT_VERSION) {
                     if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                         if (error_text != nullptr) {
-                            *error_text = "unsupported required save section version";
+                            std::string section_name = "required data";
+                            if (section.type == SECTION_TYPE_CONFIG) section_name = "game configuration";
+                            if (section.type == SECTION_TYPE_LUA) section_name = "mod data";
+                            *error_text = "Cannot load this save: its '" + section_name +
+                                "' section uses an unsupported format.\nSaved format: " + std::to_string(section.version) +
+                                ".\nSupported format: " + std::to_string(SECTION_FORMAT_VERSION) + ".";
                         }
                         return fail_after_native_read();
                     }
@@ -1918,12 +1930,20 @@ namespace SAVEGAME {
                 }
                 SERIAL::Reader_ section_reader(section.data, section.size, "invalid save extension section payload", true);
                 if (section.type == SECTION_TYPE_CONFIG) {
+                    std::string config_diagnostic;
                     if ((section.flags & SECTION_FLAG_REQUIRED) == 0 ||
                         found_config ||
                         !config::Read_Config_Snapshot(&section_reader,
                             &config::saved_config_snapshot,
-                            &snapshot) ||
+                            &snapshot,
+                            &config_diagnostic) ||
                         section_reader.Remaining() != 0) {
+                        if (error_text != nullptr) {
+                            *error_text = found_config
+                                ? "Cannot load this save: it contains duplicate game configuration data."
+                                : "Cannot load this save: its game configuration data is incomplete or unsupported.";
+                            if (!config_diagnostic.empty()) *error_text = "Cannot load this save: " + config_diagnostic;
+                        }
                         return fail_after_native_read();
                     }
                     found_config = true;
@@ -1934,9 +1954,11 @@ namespace SAVEGAME {
                         !orion2re::lua::Read_Lua_Save_Snapshot(
                             &section_reader, &lua_snapshot, &lua_diagnostic) ||
                         section_reader.Remaining() != 0) {
-                        if (error_text != nullptr && !lua_diagnostic.empty()) {
-                            *error_text = "Error loading Lua runtime: " +
-                                lua_diagnostic;
+                        if (error_text != nullptr) {
+                            *error_text = found_lua
+                                ? "Cannot load this save: it contains duplicate mod data."
+                                : "Cannot load this save: its mod data is incomplete or unsupported.";
+                            if (!lua_diagnostic.empty()) *error_text += "\n" + lua_diagnostic;
                         }
                         return fail_after_native_read();
                     }
@@ -1944,22 +1966,30 @@ namespace SAVEGAME {
                     lua_snapshot_ptr = &lua_snapshot;
                 } else if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                     if (error_text != nullptr) {
-                        *error_text = "unknown required save extension section";
+                        *error_text = "Cannot load this save: it contains required data this game does not recognize. Use a compatible game version.";
                     }
                     return fail_after_native_read();
                 }
             }
             if (!found_config || !found_lua || !snapshot.has_required_mods) {
                 if (error_text != nullptr) {
-                    *error_text = "required config or Lua save metadata is missing";
+                    *error_text = "Cannot load this save: required data is missing.";
+                    if (!found_config) *error_text += "\nMissing: game configuration.";
+                    if (!found_lua) *error_text += "\nMissing: mod data.";
+                    if (found_config && !snapshot.has_required_mods) *error_text += "\nMissing: required mod list.";
                 }
                 return fail_after_native_read();
             }
         } else if (metadata->version >= CONFIG_SNAPSHOT_VERSION &&
             reader->Remaining() != 0) {
+            std::string config_diagnostic;
             if (!config::Read_Config_Snapshot(
-                    reader, &config::saved_config_snapshot, &snapshot) ||
+                    reader, &config::saved_config_snapshot, &snapshot, &config_diagnostic) ||
                 reader->Remaining() != 0) {
+                if (error_text != nullptr) {
+                    *error_text = "Cannot load this save: its game configuration data is incomplete or unsupported.";
+                    if (!config_diagnostic.empty()) *error_text = "Cannot load this save: " + config_diagnostic;
+                }
                 return fail_after_native_read();
             }
         }
@@ -1997,9 +2027,9 @@ namespace SAVEGAME {
                       &config::saved_config_snapshot, &snapshot.state, &diagnostic);
             if (!applied) {
                 if (error_text != nullptr) {
-                    *error_text = "Error loading config";
+                    *error_text = "Cannot load this save: its game configuration could not be restored.";
                     if (!diagnostic.message.empty()) {
-                        *error_text += ": ";
+                        *error_text += "\n";
                         *error_text += diagnostic.message;
                     }
                 }

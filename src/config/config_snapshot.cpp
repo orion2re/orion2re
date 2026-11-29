@@ -547,17 +547,23 @@ namespace config {
 
     bool Read_Config_Snapshot(SERIAL::Reader_* reader,
         const s_config_snapshot_descriptor* descriptor,
-        s_config_snapshot* snapshot) {
+        s_config_snapshot* snapshot,
+        std::string* diagnostic) {
+        if (diagnostic != nullptr) diagnostic->clear();
+        const auto fail = [diagnostic](const std::string& message) {
+            if (diagnostic != nullptr) *diagnostic = message;
+            return false;
+        };
         s_descriptor_metadata temporary_metadata;
         const s_descriptor_metadata* metadata =
             Descriptor_Metadata(descriptor, &temporary_metadata);
         if (reader == nullptr || snapshot == nullptr || metadata == nullptr ||
             !metadata->valid) {
-            return false;
+            return fail("This game could not initialize its configuration reader.");
         }
-        if (reader->Failed() || reader->Remaining() < 8) return false;
+        if (reader->Failed() || reader->Remaining() < 8) return fail("The recorded game configuration is incomplete.");
         if (reader->Read_Uint32() != CONFIG_SNAPSHOT_MAGIC) {
-            return false;
+            return fail("The recorded game configuration has an unrecognized header.");
         }
         const uint16_t version = reader->Read_Uint16();
         const uint16_t header_size = reader->Read_Uint16();
@@ -566,54 +572,64 @@ namespace config {
             header_size == CONFIG_SNAPSHOT_HEADER_SIZE_WITH_MOD_VERSIONS;
         const bool has_mod_versions =
             header_size == CONFIG_SNAPSHOT_HEADER_SIZE_WITH_MOD_VERSIONS;
-        if (version != CONFIG_SNAPSHOT_VERSION ||
-            (!has_required_mods &&
-                header_size != CONFIG_SNAPSHOT_HEADER_SIZE_VALUES_ONLY)) {
-            return false;
+        if (version != CONFIG_SNAPSHOT_VERSION) {
+            return fail("The recorded game configuration uses an unsupported format.\nRecorded format: " +
+                std::to_string(version) + ".\nSupported format: " + std::to_string(CONFIG_SNAPSHOT_VERSION) + ".");
         }
-        if (reader->Remaining() < header_size - 8u) return false;
+        if (!has_required_mods && header_size != CONFIG_SNAPSHOT_HEADER_SIZE_VALUES_ONLY) {
+            return fail("The recorded game configuration uses an unsupported header format.");
+        }
+        if (reader->Remaining() < header_size - 8u) return fail("The recorded game configuration is incomplete.");
         const uint32_t payload_size = reader->Read_Uint32();
         const uint32_t entry_count = reader->Read_Uint32();
         const uint32_t mod_count = has_required_mods ? reader->Read_Uint32() : 0;
-        if (has_mod_versions && reader->Read_Uint32() != 0) return false;
+        if (has_mod_versions && reader->Read_Uint32() != 0) return fail("The recorded game configuration uses unsupported options.");
         s_config_state candidate;
-        if (payload_size > CONFIG_MAX_SNAPSHOT_SIZE - header_size ||
-            payload_size > reader->Remaining() ||
-            entry_count > CONFIG_MAX_SNAPSHOT_SIZE / CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE ||
-            mod_count > CONFIG_MAX_SNAPSHOT_MOD_COUNT ||
-            !Initialize_Tracked_Defaults(&candidate)) {
-            return false;
+        if (payload_size > CONFIG_MAX_SNAPSHOT_SIZE - header_size) {
+            return fail("The recorded game configuration is too large.\nRecorded size: " + std::to_string(payload_size) +
+                " bytes.\nMaximum supported: " + std::to_string(CONFIG_MAX_SNAPSHOT_SIZE - header_size) + " bytes.");
         }
+        if (payload_size > reader->Remaining()) return fail("The recorded game configuration is incomplete.");
+        if (entry_count > CONFIG_MAX_SNAPSHOT_SIZE / CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE) {
+            return fail("The recorded game configuration contains too many gameplay settings.\nRecorded settings: " +
+                std::to_string(entry_count) + ".\nMaximum supported: " +
+                std::to_string(CONFIG_MAX_SNAPSHOT_SIZE / CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE) + ".");
+        }
+        if (mod_count > CONFIG_MAX_SNAPSHOT_MOD_COUNT) {
+            return fail("The recorded mod list is too large.\nRecorded mods: " + std::to_string(mod_count) +
+                ".\nMaximum supported: " + std::to_string(CONFIG_MAX_SNAPSHOT_MOD_COUNT) + ".");
+        }
+        if (!Initialize_Tracked_Defaults(&candidate)) return fail("This game could not initialize its default configuration.");
         SERIAL::Reader_ payload_reader(reader->Ptr(), payload_size, "invalid config snapshot payload");
         SERIAL::Reader_* outer_reader = reader;
         reader = &payload_reader;
         std::vector<s_mod_requirement> required_mods;
         required_mods.reserve(mod_count);
         for (uint32_t index = 0; index < mod_count; ++index) {
-            if (reader->Remaining() < (has_mod_versions ? 4u : 2u)) return false;
+            if (reader->Remaining() < (has_mod_versions ? 4u : 2u)) return fail("The recorded mod list is incomplete.");
             const uint16_t mod_id_size = reader->Read_Uint16();
             const uint16_t mod_version_size =
                 has_mod_versions ? reader->Read_Uint16() : 0;
-            if (mod_id_size == 0 || mod_id_size > CONFIG_MAX_SNAPSHOT_MOD_ID_SIZE) {
-                return false;
+            if (mod_id_size == 0) return fail("The recorded mod list contains an empty mod ID.");
+            if (mod_id_size > CONFIG_MAX_SNAPSHOT_MOD_ID_SIZE) {
+                return fail("The recorded mod list contains a mod ID longer than this game supports.");
             }
-            if (has_mod_versions &&
-                (mod_version_size == 0 ||
-                    mod_version_size > CONFIG_MAX_SNAPSHOT_MOD_VERSION_SIZE)) {
-                return false;
+            if (has_mod_versions && mod_version_size == 0) return fail("The recorded mod list is missing a required mod version.");
+            if (has_mod_versions && mod_version_size > CONFIG_MAX_SNAPSHOT_MOD_VERSION_SIZE) {
+                return fail("The recorded mod list contains a version longer than this game supports.");
             }
-            if (static_cast<uint32_t>(mod_id_size) + mod_version_size > reader->Remaining()) return false;
+            if (static_cast<uint32_t>(mod_id_size) + mod_version_size > reader->Remaining()) return fail("The recorded mod list is incomplete.");
             s_mod_requirement required;
             required.id.resize(mod_id_size);
             reader->Read_Bytes(required.id.data(), required.id.size());
             required.version.resize(mod_version_size);
             reader->Read_Bytes(required.version.data(), required.version.size());
-            if (!Valid_Mod_Id(required.id) ||
-                (has_mod_versions && !Valid_Mod_Version(required.version))) {
-                return false;
+            if (!Valid_Mod_Id(required.id)) return fail("The recorded mod list contains an invalid mod ID.");
+            if (has_mod_versions && !Valid_Mod_Version(required.version)) {
+                return fail("The recorded version for mod '" + required.id + "' is not a valid mod version.");
             }
             for (const s_mod_requirement& prior : required_mods) {
-                if (prior.id == required.id) return false;
+                if (prior.id == required.id) return fail("The recorded mod list contains mod '" + required.id + "' more than once.");
             }
             required_mods.push_back(std::move(required));
         }
@@ -621,15 +637,16 @@ namespace config {
         t_variable_id prior_variable = CONFIG_NO_VARIABLE;
         uint32_t prior_leaf = 0;
         for (uint32_t index = 0; index < entry_count; ++index) {
-            if (reader->Remaining() < CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE) return false;
+            if (reader->Remaining() < CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE) return fail("The recorded gameplay settings are incomplete.");
             const uint16_t path_size = reader->Read_Uint16();
             const uint8_t value_type = reader->Read_Uint8();
             const uint8_t flags = reader->Read_Uint8();
             const uint32_t value_size = reader->Read_Uint32();
-            if (path_size == 0 || path_size > CONFIG_MAX_SNAPSHOT_PATH_SIZE ||
-                flags != 0 || path_size > reader->Remaining() ||
-                value_size > reader->Remaining() - path_size) {
-                return false;
+            if (path_size == 0) return fail("A recorded gameplay setting has no name.");
+            if (path_size > CONFIG_MAX_SNAPSHOT_PATH_SIZE) return fail("A recorded gameplay setting has a name longer than this game supports.");
+            if (flags != 0) return fail("A recorded gameplay setting uses unsupported options.");
+            if (path_size > reader->Remaining() || value_size > reader->Remaining() - path_size) {
+                return fail("A recorded gameplay setting is incomplete.");
             }
             char path[CONFIG_MAX_SNAPSHOT_PATH_SIZE + 1];
             reader->Read_Bytes(path, path_size);
@@ -644,14 +661,17 @@ namespace config {
                 memcmp(canonical_path.data(), path, path_size) != 0 ||
                 (descriptor->group_mask &
                     (UINT32_C(1) << Get_Variable_Group(accessor.variable_id))) == 0) {
-                return false;
+                return fail("A recorded gameplay setting is not supported by this game version.");
             }
             const uint32_t ordinal = metadata->ordinals[accessor.variable_id];
             if (ordinal < prior_ordinal ||
                 (ordinal == prior_ordinal &&
                     (accessor.variable_id != prior_variable ||
                         accessor.leaf_index <= prior_leaf))) {
-                return false;
+                if (ordinal == prior_ordinal && accessor.variable_id == prior_variable && accessor.leaf_index == prior_leaf) {
+                    return fail("The recorded game configuration contains a duplicate gameplay setting.");
+                }
+                return fail("The recorded gameplay settings are not in the required order.");
             }
             prior_ordinal = ordinal;
             prior_variable = accessor.variable_id;
@@ -659,16 +679,19 @@ namespace config {
             const s_type_descriptor* type = Get_Variable_Leaf_Type(
                 accessor.variable_id, accessor.leaf_index);
             s_typed_value value;
-            if (type == nullptr || value_type != type->value_type ||
-                !Read_Value(reader, type, value_size, &value) ||
-                !Set_State_Leaf_Value(&candidate, accessor.variable_id, accessor.leaf_index, value)) {
-                return false;
+            if (type == nullptr) return fail("This game could not determine the type of a recorded gameplay setting.");
+            if (value_type != type->value_type) return fail("A recorded gameplay setting uses a different value type than this game expects.");
+            if (!Read_Value(reader, type, value_size, &value)) {
+                return fail("A recorded gameplay setting contains an unsupported value.");
+            }
+            if (!Set_State_Leaf_Value(&candidate, accessor.variable_id, accessor.leaf_index, value)) {
+                return fail("A recorded gameplay setting could not be restored.");
             }
         }
         if (reader->Remaining() != 0) {
-            return false;
+            return fail("The recorded game configuration contains unexpected extra data.");
         }
-        if (!Validate_State(&candidate)) return false;
+        if (!Validate_State(&candidate)) return fail("The recorded gameplay settings contain values outside the supported ranges.");
         snapshot->state = std::move(candidate);
         snapshot->required_mods = std::move(required_mods);
         snapshot->has_required_mods = has_required_mods;

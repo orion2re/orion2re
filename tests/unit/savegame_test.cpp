@@ -1233,7 +1233,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     Clear_State_(actual);
     TEST_CONFIG_SNAPSHOT::reapply_succeeds = false;
     TEST_CONFIG_SNAPSHOT::reapply_error =
-        "package not found: 'saved-balance'";
+        "Required mod 'saved-balance' was not found.";
     SERIAL::Reader_ unavailable_package_reader(
         versioned, writer.Length(), "test save underflow");
     SAVEGAME::s_metadata unavailable_package_metadata = {};
@@ -1244,7 +1244,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         &unavailable_package_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &unavailable_package_error));
     DOCTEST_CHECK(
         unavailable_package_error ==
-        "Error loading config: package not found: 'saved-balance'");
+        "Cannot load this save: its game configuration could not be restored.\nRequired mod 'saved-balance' was not found.");
     DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message().empty());
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     MOX::planet_count = 1;
@@ -1256,13 +1256,57 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
         &legacy_config_failure_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &unavailable_package_error));
     DOCTEST_CHECK(unavailable_package_error ==
-        "Error loading config: unable to activate vanilla config");
+        "Cannot load this save: its game configuration could not be restored.\nunable to activate vanilla config");
     DOCTEST_CHECK(MOX::planet_count == 1);
     DOCTEST_CHECK((actual.planets[0].food_per_farmer == 77));
     DOCTEST_CHECK(MOX::cur_map_x == 321);
     DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     TEST_CONFIG_SNAPSHOT::reapply_succeeds = true;
     TEST_CONFIG_SNAPSHOT::reapply_error.clear();
+
+    struct s_section_error_case {
+        uint32_t index;
+        uint32_t type;
+        uint16_t version;
+        uint16_t flags;
+        const char* message;
+    };
+    const s_section_error_case section_errors[] = {
+        {0, SAVEGAME::SECTION_TYPE_CONFIG, SAVEGAME::SECTION_FORMAT_VERSION + 1, SAVEGAME::SECTION_FLAG_REQUIRED, "Cannot load this save: its 'game configuration' section uses an unsupported format.\nSaved format: 2.\nSupported format: 1."},
+        {1, SAVEGAME::SECTION_TYPE_LUA, SAVEGAME::SECTION_FORMAT_VERSION + 1, SAVEGAME::SECTION_FLAG_REQUIRED, "Cannot load this save: its 'mod data' section uses an unsupported format.\nSaved format: 2.\nSupported format: 1."},
+        {1, SAVEGAME::SECTION_TYPE_CONFIG, SAVEGAME::SECTION_FORMAT_VERSION, SAVEGAME::SECTION_FLAG_REQUIRED, "Cannot load this save: it contains duplicate game configuration data."},
+        {0, 0, SAVEGAME::SECTION_FORMAT_VERSION, 0, "Cannot load this save: required data is missing.\nMissing: game configuration."},
+        {1, 0, SAVEGAME::SECTION_FORMAT_VERSION, 0, "Cannot load this save: required data is missing.\nMissing: mod data."},
+        {0, 0, SAVEGAME::SECTION_FORMAT_VERSION, SAVEGAME::SECTION_FLAG_REQUIRED, "Cannot load this save: it contains required data this game does not recognize. Use a compatible game version."},
+    };
+    for (const auto& failure : section_errors) {
+        DOCTEST_CAPTURE(failure.message);
+        std::vector<uint8_t> changed(versioned, versioned + writer.Length());
+        const uint32_t header_offset = extension_offset + SAVEGAME::EXTENSION_HEADER_SIZE +
+            (failure.index == 0 ? 0 : SAVEGAME::SECTION_HEADER_SIZE + sections[0].size);
+        SERIAL::Writer_ section_writer(changed.data() + header_offset, SAVEGAME::SECTION_HEADER_SIZE, "test section overflow");
+        SAVEGAME::Write_Section_Header(&section_writer, failure.type, failure.version, failure.flags, sections[failure.index].size);
+        SERIAL::Reader_ changed_reader(changed.data(), changed.size(), "test section underflow");
+        std::string error;
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
+        DOCTEST_CHECK(error == failure.message);
+        DOCTEST_CHECK(MOX::planet_count == 1);
+        DOCTEST_CHECK((actual.planets[0].food_per_farmer == 77));
+        DOCTEST_CHECK(MOX::cur_map_x == 321);
+        DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
+    }
+
+    {
+        std::vector<uint8_t> changed(versioned, versioned + writer.Length());
+        const size_t format_offset = static_cast<size_t>(sections[0].data - versioned) + sizeof(uint32_t);
+        const uint16_t format = changed[format_offset] | static_cast<uint16_t>(changed[format_offset + 1]) << 8;
+        ++changed[format_offset];
+        SERIAL::Reader_ changed_reader(changed.data(), changed.size(), "test configuration underflow");
+        std::string error;
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
+        DOCTEST_CHECK(error == "Cannot load this save: The recorded game configuration uses an unsupported format.\nRecorded format: " + std::to_string(format + 1) + ".\nSupported format: " + std::to_string(format) + ".");
+        DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
+    }
 
     Bind_State_(actual);
     Clear_State_(actual);
@@ -1567,6 +1611,11 @@ DOCTEST_TEST_CASE("save reader rejects invalid and unsupported headers") {
         writer.Write_Int8(0);
         writer.Write_Uint16(SAVEGAME::CURRENT_VERSION + 1);
         SERIAL::Reader_ reader(buffer, writer.Length(), "test underflow");
-        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &random_seed));
+        std::string error;
+        DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &random_seed, &error));
+        DOCTEST_CHECK(error ==
+            "Cannot load this save: its save format is newer than this game supports.\nSave format: " +
+                std::to_string(SAVEGAME::CURRENT_VERSION + 1) + ".\nHighest supported format: " +
+                std::to_string(SAVEGAME::CURRENT_VERSION) + ". Use a compatible newer game version.");
     }
 }

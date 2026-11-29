@@ -47,7 +47,8 @@ namespace config {
         const std::vector<s_mod_requirement>* required_mods = nullptr);
     bool Read_Config_Snapshot(SERIAL::Reader_* reader,
         const s_config_snapshot_descriptor* descriptor,
-        s_config_snapshot* snapshot);
+        s_config_snapshot* snapshot,
+        std::string* diagnostic = nullptr);
     bool Read_Config_Snapshot(SERIAL::Reader_* reader,
         const s_config_snapshot_descriptor* descriptor,
         s_config_state* state);

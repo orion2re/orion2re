@@ -580,7 +580,7 @@ namespace config {
                 if (!Validate_Semantic_Version_Range(candidate.engine_range)) {
                     valid = Fail(path, "invalid engine version range '" + candidate.engine_range + "'", diagnostic);
                 } else if (!Semantic_Version_Matches(engine_version, candidate.engine_range)) {
-                    valid = Fail(path, "package requires engine '" + candidate.engine_range + "' but this engine is " + orion2re::ENGINE_VERSION, diagnostic);
+                    valid = Fail(path, "Mod '" + package_id + "' requires a different game version.\nRequired version: " + candidate.engine_range + ".\nInstalled game version: " + orion2re::ENGINE_VERSION + ".", diagnostic);
                 }
             }
         }

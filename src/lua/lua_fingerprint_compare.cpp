@@ -90,6 +90,118 @@ namespace orion2re::lua {
             return false;
         }
 
+        std::string Mod_List_(const std::vector<std::string>& ids) {
+            std::string result;
+            for (const auto& id : ids) {
+                if (!result.empty()) result += ", ";
+                result += Quoted_(id);
+            }
+            return result.empty() ? "(none)" : result;
+        }
+
+        std::string Package_List_Mismatch_(const s_lua_registry* expected,
+            const s_lua_registry* actual) {
+            std::vector<std::string> required, loaded;
+            for (const auto& package : expected->packages_high_to_low_priority) required.push_back(package.id);
+            for (const auto& package : actual->packages_high_to_low_priority) loaded.push_back(package.id);
+            auto sorted_required = required;
+            auto sorted_loaded = loaded;
+            std::sort(sorted_required.begin(), sorted_required.end());
+            std::sort(sorted_loaded.begin(), sorted_loaded.end());
+            if (sorted_required == sorted_loaded) {
+                return "Mod priority differs from the required configuration.\nRequired priority (highest first): " +
+                    Mod_List_(required) + ".\nLoaded priority (highest first): " + Mod_List_(loaded) + ".";
+            }
+            return "The required and loaded mod lists differ.\nRequired mods: " + Mod_List_(required) +
+                ".\nLoaded mods: " + Mod_List_(loaded) + ".";
+        }
+
+        std::string Runtime_Package_Mismatch_(const s_lua_runtime_package_record& left,
+            const s_lua_runtime_package_record& right) {
+            const std::string prefix = "Mod " + Quoted_(left.package_id);
+            const auto versions = [](uint32_t required, uint32_t loaded) {
+                return "\nRequired: " + std::to_string(required) + ".\nLoaded: " + std::to_string(loaded) + ".";
+            };
+            if (left.package_id != right.package_id) {
+                return "The mods providing saved script data differ.\nRequired mod: " + Quoted_(left.package_id) +
+                    ".\nLoaded mod: " + Quoted_(right.package_id) + ".";
+            }
+            if (left.api != right.api) return prefix + " uses a different scripting API." + versions(left.api, right.api);
+            if (left.services.size() != right.services.size()) {
+                return prefix + " provides a different set of scripting services.\nRequired services: " +
+                    std::to_string(left.services.size()) + ".\nLoaded services: " + std::to_string(right.services.size()) + ".";
+            }
+            for (size_t index = 0; index < left.services.size(); ++index) {
+                if (left.services[index].name != right.services[index].name) {
+                    return prefix + " provides a different scripting service.\nRequired service: " +
+                        Quoted_(left.services[index].name) + ".\nLoaded service: " + Quoted_(right.services[index].name) + ".";
+                }
+                if (left.services[index].version != right.services[index].version) {
+                    return prefix + " provides a different version of scripting service " + Quoted_(left.services[index].name) +
+                        "." + versions(left.services[index].version, right.services[index].version);
+                }
+            }
+            if (left.storage_version != right.storage_version) {
+                return prefix + " uses a different save-data format." + versions(left.storage_version, right.storage_version);
+            }
+            if (left.migrations.size() != right.migrations.size()) return prefix + " has different save-data upgrade steps.";
+            for (size_t index = 0; index < left.migrations.size(); ++index) {
+                const auto& a = left.migrations[index];
+                const auto& b = right.migrations[index];
+                if (a.from != b.from || a.to != b.to || a.path != b.path) return prefix + " has different save-data upgrade steps.";
+            }
+            if (!config::Semantic_Versions_Equal(left.package_version, right.package_version)) {
+                return prefix + " version differs.\nRequired version: " + left.package_version +
+                    ".\nLoaded version: " + right.package_version + ".";
+            }
+            return prefix + " registers different script callbacks from the required configuration.";
+        }
+
+        std::string Script_Set_Mismatch_(const std::string& id, size_t required, size_t loaded) {
+            return "Mod " + Quoted_(id) + " loads a different set of scripts.\nRequired script count: " +
+                std::to_string(required) + ".\nLoaded script count: " + std::to_string(loaded) + ".";
+        }
+
+        std::string Script_Content_Mismatch_(const std::string& id) {
+            return "Scripts in mod " + Quoted_(id) +
+                " differ from the required configuration. Use the matching mod files.";
+        }
+
+        std::string Registry_Script_Mismatch_(const s_lua_registry* expected,
+            const s_lua_registry* actual) {
+            for (size_t index = 0; index < expected->runtime_packages.size(); ++index) {
+                const auto& left = expected->runtime_packages[index];
+                const auto& right = actual->runtime_packages[index];
+                if (left.sources.size() != right.sources.size()) {
+                    return Script_Set_Mismatch_(left.package_id, left.sources.size(), right.sources.size());
+                }
+                for (size_t source = 0; source < left.sources.size(); ++source) {
+                    if (left.sources[source].path != right.sources[source].path) {
+                        return Script_Set_Mismatch_(left.package_id, left.sources.size(), right.sources.size());
+                    }
+                    if (left.sources[source].source_hash != right.sources[source].source_hash) {
+                        return Script_Content_Mismatch_(left.package_id);
+                    }
+                }
+            }
+            return "The loaded mod scripts differ from the required configuration.";
+        }
+
+        bool Compare_Runtime_Versions_(const s_lua_registry* expected,
+            const s_lua_registry* actual,
+            std::string* diagnostic) {
+            if (expected->fingerprint_version != actual->fingerprint_version) {
+                return Mismatch_(diagnostic, "The mod compatibility format is not supported.\nRequired format: " + std::to_string(expected->fingerprint_version) + ".\nThis game uses: " + std::to_string(actual->fingerprint_version) + ". Use a compatible game version.");
+            }
+            if (expected->lua_version != actual->lua_version) {
+                return Mismatch_(diagnostic, "The scripting engine version differs.\nRequired version: " + expected->lua_version + ".\nThis game uses: " + actual->lua_version + ". Use a compatible game version.");
+            }
+            if (expected->profile_version != actual->profile_version) {
+                return Mismatch_(diagnostic, "The scripting compatibility profile differs.\nRequired profile: " + std::to_string(expected->profile_version) + ".\nThis game uses: " + std::to_string(actual->profile_version) + ". Use a compatible game version.");
+            }
+            return true;
+        }
+
         bool Equal_Runtime_Package_(const s_lua_runtime_package_record& left,
             const s_lua_runtime_package_record& right) {
             if (left.package_id != right.package_id ||
@@ -214,23 +326,17 @@ namespace orion2re::lua {
                 Package_Sources_(actual, package_id);
             if (left_sources.size() != right_sources.size()) {
                 return Mismatch_(diagnostic,
-                    "loaded Lua file count differs for package " +
-                        Quoted_(package_id));
+                    Script_Set_Mismatch_(package_id, left_sources.size(), right_sources.size()));
             }
             for (size_t index = 0; index < left_sources.size(); ++index) {
                 if (left_sources[index].path != right_sources[index].path) {
                     return Mismatch_(diagnostic,
-                        "loaded Lua file differs for package " +
-                            Quoted_(package_id) + ": save has " +
-                            Quoted_(left_sources[index].path) +
-                            ", active mod has " +
-                            Quoted_(right_sources[index].path));
+                        Script_Set_Mismatch_(package_id, left_sources.size(), right_sources.size()));
                 }
                 if (left_sources[index].source_hash !=
                     right_sources[index].source_hash) {
                     return Mismatch_(diagnostic,
-                        "loaded Lua file content differs: " +
-                            Quoted_(left_sources[index].path));
+                        Script_Content_Mismatch_(package_id));
                 }
             }
         }
@@ -244,33 +350,11 @@ namespace orion2re::lua {
         if (expected == nullptr || actual == nullptr || diagnostic == nullptr) {
             return false;
         }
-        if (expected->fingerprint_version != actual->fingerprint_version) {
-            return Mismatch_(diagnostic,
-                "Lua fingerprint format differs: expected " +
-                    std::to_string(expected->fingerprint_version) + ", got " +
-                    std::to_string(actual->fingerprint_version));
-        }
-        if (expected->lua_version != actual->lua_version) {
-            return Mismatch_(diagnostic,
-                "Lua runtime version differs: expected " +
-                    Quoted_(expected->lua_version) + ", got " +
-                    Quoted_(actual->lua_version));
-        }
-        if (expected->profile_version != actual->profile_version) {
-            return Mismatch_(diagnostic,
-                "Lua runtime profile differs: expected " +
-                    std::to_string(expected->profile_version) + ", got " +
-                    std::to_string(actual->profile_version));
-        }
+        if (!Compare_Runtime_Versions_(expected, actual, diagnostic)) return false;
         if (expected->packages_high_to_low_priority.size() !=
             actual->packages_high_to_low_priority.size()) {
             return Mismatch_(diagnostic,
-                "Lua package count differs: expected " +
-                    std::to_string(
-                        expected->packages_high_to_low_priority.size()) +
-                    ", got " +
-                    std::to_string(
-                        actual->packages_high_to_low_priority.size()));
+                Package_List_Mismatch_(expected, actual));
         }
         for (size_t index = 0;
              index < expected->packages_high_to_low_priority.size();
@@ -281,41 +365,36 @@ namespace orion2re::lua {
                 actual->packages_high_to_low_priority[index];
             if (left.id != right.id) {
                 return Mismatch_(diagnostic,
-                    "Lua package order differs at index " +
-                        std::to_string(index) + ": expected " +
-                        Quoted_(left.id) + ", got " + Quoted_(right.id));
+                    Package_List_Mismatch_(expected, actual));
             }
             if (!config::Semantic_Versions_Equal(
                     left.version, right.version)) {
                 return Mismatch_(diagnostic,
-                    "Lua package " + Quoted_(left.id) +
-                        " version differs: expected " +
-                        Quoted_(left.version) + ", got " +
-                        Quoted_(right.version));
+                    "Mod " + Quoted_(left.id) + " version differs.\nRequired version: " +
+                        left.version + ".\nLoaded version: " + right.version + ".");
             }
         }
         if (expected->runtime_packages.size() != actual->runtime_packages.size()) {
             return Mismatch_(diagnostic,
-                "persistent Lua package/API/storage identity differs");
+                "The mods providing saved script data differ.\nRequired mods: " + Mod_List_(Source_Package_Ids_(expected)) +
+                    ".\nLoaded mods: " + Mod_List_(Source_Package_Ids_(actual)) + ".");
         }
         for (size_t index = 0; index < expected->runtime_packages.size();
              ++index) {
             if (!Equal_Runtime_Package_(expected->runtime_packages[index],
                     actual->runtime_packages[index])) {
                 return Mismatch_(diagnostic,
-                    "persistent Lua package/API/storage identity differs");
+                    Runtime_Package_Mismatch_(expected->runtime_packages[index], actual->runtime_packages[index]));
             }
         }
         if (expected->prototype_identity != actual->prototype_identity) {
             return Mismatch_(diagnostic,
-                "Lua prototype identity differs: expected " +
-                    Quoted_(expected->prototype_identity) + ", got " +
-                    Quoted_(actual->prototype_identity));
+                "Mod-defined gameplay data differs from the required configuration. Use matching mod versions and settings.");
         }
         if (expected->synchronized_config_hash !=
             actual->synchronized_config_hash) {
             return Mismatch_(diagnostic,
-                "synchronized gameplay/technology configuration differs");
+                "Gameplay rules differ from the required configuration. Use matching mod versions and gameplay settings.");
         }
         const std::vector<s_lua_runtime_source_record> left_sources =
             Source_Inventory_(expected);
@@ -323,25 +402,17 @@ namespace orion2re::lua {
             Source_Inventory_(actual);
         if (left_sources.size() != right_sources.size()) {
             return Mismatch_(diagnostic,
-                "Lua source count differs: expected " +
-                    std::to_string(left_sources.size()) + ", got " +
-                    std::to_string(right_sources.size()));
+                Registry_Script_Mismatch_(expected, actual));
         }
         for (size_t index = 0; index < left_sources.size(); ++index) {
             if (left_sources[index].path != right_sources[index].path) {
                 return Mismatch_(diagnostic,
-                    "Lua source path differs at index " +
-                        std::to_string(index) + ": expected " +
-                        Quoted_(left_sources[index].path) + ", got " +
-                        Quoted_(right_sources[index].path));
+                    Registry_Script_Mismatch_(expected, actual));
             }
             if (left_sources[index].source_hash !=
                 right_sources[index].source_hash) {
                 return Mismatch_(diagnostic,
-                    "Lua source hash differs for " +
-                        Quoted_(left_sources[index].path) + ": expected " +
-                        Quoted_(left_sources[index].source_hash) + ", got " +
-                        Quoted_(right_sources[index].source_hash));
+                    Registry_Script_Mismatch_(expected, actual));
             }
         }
         for (size_t package_index = 0;
@@ -352,7 +423,7 @@ namespace orion2re::lua {
             const auto& right = actual->runtime_packages[package_index].sources;
             if (left.size() != right.size()) {
                 return Mismatch_(diagnostic,
-                    "Lua source package ownership differs");
+                    Registry_Script_Mismatch_(expected, actual));
             }
             for (size_t source_index = 0; source_index < left.size();
                  ++source_index) {
@@ -360,13 +431,13 @@ namespace orion2re::lua {
                     left[source_index].source_hash !=
                         right[source_index].source_hash) {
                     return Mismatch_(diagnostic,
-                        "Lua source package ownership differs");
+                        Registry_Script_Mismatch_(expected, actual));
                 }
             }
         }
         if (expected->fingerprint != actual->fingerprint ||
             expected->fingerprint.empty()) {
-            return Mismatch_(diagnostic, "Lua fingerprint differs");
+            return Mismatch_(diagnostic, "Mod compatibility checks failed. Use matching mod files and a compatible game version.");
         }
         diagnostic->clear();
         return true;
@@ -384,29 +455,22 @@ namespace orion2re::lua {
             diagnostic->clear();
             return true;
         }
-        if (expected->fingerprint_version != actual->fingerprint_version) {
-            return Mismatch_(diagnostic, "Lua fingerprint format differs");
-        }
-        if (expected->lua_version != actual->lua_version) {
-            return Mismatch_(diagnostic, "Lua runtime version differs");
-        }
-        if (expected->profile_version != actual->profile_version) {
-            return Mismatch_(diagnostic, "Lua runtime profile differs");
-        }
+        if (!Compare_Runtime_Versions_(expected, actual, diagnostic)) return false;
         if (expected->packages_high_to_low_priority.size() !=
             actual->packages_high_to_low_priority.size()) {
-            return Mismatch_(diagnostic, "Lua package count differs");
+            return Mismatch_(diagnostic, Package_List_Mismatch_(expected, actual));
         }
         for (size_t index = 0;
              index < expected->packages_high_to_low_priority.size(); ++index) {
             if (expected->packages_high_to_low_priority[index].id !=
                 actual->packages_high_to_low_priority[index].id) {
-                return Mismatch_(diagnostic, "Lua package order differs");
+                return Mismatch_(diagnostic, Package_List_Mismatch_(expected, actual));
             }
         }
         if (expected->runtime_packages.size() != actual->runtime_packages.size()) {
             return Mismatch_(diagnostic,
-                "persistent Lua package/API/storage identity differs");
+                "The mods providing saved script data differ.\nRequired mods: " + Mod_List_(Source_Package_Ids_(expected)) +
+                    ".\nLoaded mods: " + Mod_List_(Source_Package_Ids_(actual)) + ".");
         }
         for (size_t index = 0; index < expected->runtime_packages.size();
              ++index) {
@@ -418,24 +482,24 @@ namespace orion2re::lua {
                 left.package_version, right.package_version);
             if (!Equal_Runtime_Package_For_Load_(left, right, upgraded)) {
                 return Mismatch_(diagnostic,
-                    "persistent Lua package/API/storage identity differs");
+                    Runtime_Package_Mismatch_(left, right));
             }
         }
         if (expected->prototype_identity != actual->prototype_identity) {
-            return Mismatch_(diagnostic, "Lua prototype identity differs");
+            return Mismatch_(diagnostic, "Mod-defined gameplay data differs from the required configuration. Use matching mod versions and settings.");
         }
         if (require_synchronized_config_hash &&
             expected->synchronized_config_hash !=
             actual->synchronized_config_hash) {
             return Mismatch_(diagnostic,
-                "synchronized gameplay/technology configuration differs");
+                "Gameplay rules differ from the required configuration. Use matching mod versions and gameplay settings.");
         }
         const std::vector<std::string> expected_packages =
             Source_Package_Ids_(expected);
         const std::vector<std::string> actual_packages =
             Source_Package_Ids_(actual);
         if (expected_packages != actual_packages) {
-            return Mismatch_(diagnostic, "Lua source package set differs");
+            return Mismatch_(diagnostic, "The mods providing scripts differ.\nRequired mods: " + Mod_List_(expected_packages) + ".\nLoaded mods: " + Mod_List_(actual_packages) + ".");
         }
         for (const std::string& package_id : expected_packages) {
             const bool upgraded =
@@ -447,21 +511,18 @@ namespace orion2re::lua {
                     Package_Sources_(actual, package_id);
                 if (left_sources.size() != right_sources.size()) {
                     return Mismatch_(diagnostic,
-                        "loaded Lua file count differs for package " +
-                            Quoted_(package_id));
+                        Script_Set_Mismatch_(package_id, left_sources.size(), right_sources.size()));
                 }
                 for (size_t index = 0; index < left_sources.size(); ++index) {
                     if (left_sources[index].path != right_sources[index].path) {
                         return Mismatch_(diagnostic,
-                            "loaded Lua file differs for package " +
-                                Quoted_(package_id));
+                            Script_Set_Mismatch_(package_id, left_sources.size(), right_sources.size()));
                     }
                     if (!allow_source_hash_mismatch &&
                         left_sources[index].source_hash !=
                             right_sources[index].source_hash) {
                         return Mismatch_(diagnostic,
-                            "loaded Lua file content differs: " +
-                                Quoted_(left_sources[index].path));
+                            Script_Content_Mismatch_(package_id));
                     }
                 }
             }
