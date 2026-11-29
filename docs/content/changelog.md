@@ -4,7 +4,7 @@
 
 ### Interface and startup
 
-- Added project icons for game windows, Windows executables, macOS app bundles, and Linux launchers. The SDL window-icon loading and Linux desktop integration were adapted from [PR #26](https://github.com/orion2re/orion2re/pull/26) by [Tomáš Chvátal (@scarabeusiv)](https://github.com/scarabeusiv), using new project artwork instead of the PR's spacecraft icon.
+- Added project icons for game windows, Windows executables, macOS app bundles, and Linux launchers.
 - Restored numeric-keypad input with Num Lock enabled. Keypad Enter now works like the main Enter key in dialogs and other controls.
 - Made fast screen fade-outs consistently follow the configured screen-fade speed, including diplomacy, council meetings, Antaran visits, and cinematics.
 - Corrected strategic speed in the Ship Scan popup, including speeds for colony, outpost, and transport ships. Ship Scan and Design Dock now account for the configured Phase Shifter travel-speed multiplier.
