@@ -40,6 +40,22 @@ DOCTEST_TEST_CASE("Ship details show nuclear drive speed on support ships") {
     }
 }
 
+DOCTEST_TEST_CASE("Ownerless design FTL speed excludes racial bonuses but retains equipment effects") {
+    s_ship_stats_fixture fixture;
+    SHIPMOVE::phase_shifter_speed_multiplier = {2, 1};
+
+    for (const auto trans_dimensional : {0, 1}) {
+        fixture.player.traits[TRAIT_TRANS_DIMENSIONAL] = trans_dimensional;
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(-1, DRIVE_NUCLEAR_DRIVE, false) == 2);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(-1, DRIVE_NUCLEAR_DRIVE, true) == 4);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(-1, DRIVE_NO_DRIVE, true) == 0);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(0, DRIVE_NUCLEAR_DRIVE, false) ==
+            2 + trans_dimensional * INITSHIP::td_ftl_bonus);
+        DOCTEST_CHECK(SHIPMOVE::Effective_FTL_Speed(0, DRIVE_NUCLEAR_DRIVE, true) ==
+            2 * (2 + trans_dimensional * INITSHIP::td_ftl_bonus));
+    }
+}
+
 DOCTEST_TEST_CASE("Ship details reflect the Phase Shifter strategic speed ratio") {
     s_ship_stats_fixture fixture;
     fixture.ship.d.ship_type = SHIP_TYPE_COMBAT;
