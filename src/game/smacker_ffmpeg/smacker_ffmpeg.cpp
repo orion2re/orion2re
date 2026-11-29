@@ -267,14 +267,7 @@ namespace {
                 const size_t offset = track.samples.size();
                 track.samples.resize(offset + size);
                 memcpy(track.samples.data() + offset, frame->data[0], size);
-                // The decoder's 16-bit samples are native-endian.
-                if (track.bitdepth == 16 && std::endian::native == std::endian::big) {
-                    for (size_t index = offset; index + 1 < offset + size; index += 2) {
-                        const unsigned char high = track.samples[index];
-                        track.samples[index] = track.samples[index + 1];
-                        track.samples[index + 1] = high;
-                    }
-                }
+                // 16-bit samples stay in host order, as libsmacker returns them.
             }
             av_frame_unref(s->frame);
         }

@@ -394,6 +394,11 @@ target_compile_definitions(test_lua_mod_runtime PRIVATE
     LUA_MIGRATION_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/lua"
 )
 
+orion2re_add_unit_test(test_little_endian
+    SOURCES
+        tests/unit/little_endian_test.cpp
+)
+
 orion2re_add_unit_test(test_sha256
     SOURCES
         tests/unit/sha256_test.cpp

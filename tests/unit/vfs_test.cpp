@@ -97,6 +97,8 @@ namespace test_vfs_detail {
                 offsets[i + 1] = next_offset;
             }
 
+            little_endian::Convert_Array<uint32_t>(offsets, std::size(offsets));
+
             std::ofstream output(full_path, std::ios::binary);
             DOCTEST_REQUIRE(output.good());
             output.write((const char*)&header, sizeof(header));

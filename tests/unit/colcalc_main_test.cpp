@@ -105,8 +105,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Phase Shifter grants do not requi
         const uint16_t width = sizeof(MOX::design->name);
         const std::string names(count * width, '\0');
         std::ofstream file(root / "SHIPNAME.LBX" / "000", std::ios::binary);
-        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
-        file.write(reinterpret_cast<const char*>(&width), sizeof(width));
+        const uint16_t disk_count = little_endian::Convert(count);
+        const uint16_t disk_width = little_endian::Convert(width);
+        file.write(reinterpret_cast<const char*>(&disk_count), sizeof(disk_count));
+        file.write(reinterpret_cast<const char*>(&disk_width), sizeof(disk_width));
         file.write(names.data(), names.size());
         DOCTEST_REQUIRE(file.good());
     }

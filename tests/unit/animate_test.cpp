@@ -20,7 +20,8 @@ DOCTEST_TEST_CASE("frame tables support unaligned animations including the termi
         DOCTEST_CHECK(Animation_Frame_Offset_(const_animation, 2) == 56);
         DOCTEST_CHECK(Animation_Frame_Data_(animation, 0) == bytes + offset + 40);
         DOCTEST_CHECK(Animation_Frame_Data_(const_animation, 1) == bytes + offset + 48);
-        const uint32_t expected[] = {40, 48, 56};
+        uint32_t expected[] = {40, 48, 56};
+        little_endian::Convert_Array<uint32_t>(expected, std::size(expected));
         DOCTEST_CHECK(memcmp(Animation_Frame_Table_(animation), expected, sizeof(expected)) == 0);
         const auto* palette = Animation_Palette_Header_(const_animation);
         DOCTEST_CHECK(reinterpret_cast<const uint8_t*>(palette) ==

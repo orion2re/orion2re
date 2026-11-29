@@ -36,6 +36,7 @@ namespace vfs_detail {
         if (vfs::fread(offsets, sizeof(offsets[0]), VFS_LBX_OFFSET_COUNT, file) != VFS_LBX_OFFSET_COUNT) {
             return false;
         }
+        little_endian::Convert_Array<uint32_t>(offsets, VFS_LBX_OFFSET_COUNT);
 
         return true;
     }

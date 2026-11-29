@@ -78,6 +78,8 @@ namespace {
 
         static std::string Record(const std::string& bytes, uint16_t count = 1, uint16_t width = 0) {
             if (width == 0) width = (uint16_t)bytes.size();
+            count = little_endian::Convert(count);
+            width = little_endian::Convert(width);
             std::string result((char*)&count, sizeof(count));
             result.append((char*)&width, sizeof(width));
             result += bytes;
@@ -103,7 +105,7 @@ namespace {
             Write(prefix + "HERODATA.LBX/000", Record(titles, MAX_LEADERS, 59));
             std::string font(64 + sizeof(s_font) + 32, '\0');
             s_font header{};
-            header.font_heights[0] = label == 'M' ? 13 : 8;
+            header.font_heights[0] = little_endian::Convert<int16_t>(label == 'M' ? 13 : 8);
             memcpy(font.data() + 64, &header, sizeof(header));
             Write(prefix + "FONTS.LBX/000", font);
             for (int i = 1; i < 14; ++i) {
