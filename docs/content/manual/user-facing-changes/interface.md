@@ -102,6 +102,7 @@ Open `data/saves` inside your game folder. Backups are grouped into game folders
 named with a date and a short game code, plus player names if you enabled them.
 
 Inside, each ZIP file is labeled with the date it was saved and its turn number.
+The first turn is numbered `000`, followed by `001`, `002`, and so on.
 For example, `2026_11_29_042.zip` is a backup of turn 42 saved on November 29.
 
 On Linux, backups may be in `~/.local/share/orion2re/saves/` instead; see

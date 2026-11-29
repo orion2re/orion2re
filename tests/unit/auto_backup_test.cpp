@@ -129,13 +129,13 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
     std::string error;
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     const fs::path folder = "data/saves/2026_11_29_4ac7c6f8";
-    Check_Zip_(folder / "2026_11_29_001.zip", bytes);
+    Check_Zip_(folder / "2026_11_29_000.zip", bytes);
     DOCTEST_CHECK(Files_(folder) == 1);
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK(Files_(folder) == 1);
     bytes[5] ^= 1;
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
-    Check_Zip_(folder / "2026_11_29_001_002.zip", bytes);
+    Check_Zip_(folder / "2026_11_29_000_002.zip", bytes);
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK(Files_(folder) == 2);
 
@@ -145,10 +145,14 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
     MOX::settings.start_of_game_seed = 123;
     game_origin::state.date = {2030, 1, 1};
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 30}, bytes.data(), bytes.size(), true, &error));
-    Check_Zip_("data/saves/2026_11_29_4ac7c6f8_ir_tom/2026_11_30_001.zip", bytes);
-    bytes = Save_(35999);
-    DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2027, 1, 1}, bytes.data(), bytes.size(), false, &error));
-    Check_Zip_(folder / "2027_01_01_1000.zip", bytes);
+    Check_Zip_("data/saves/2026_11_29_4ac7c6f8_ir_tom/2026_11_30_000.zip", bytes);
+    for (const auto& turn : {std::pair{35001, "2027_01_01_001.zip"},
+             std::pair{35999, "2027_01_01_999.zip"},
+             std::pair{36000, "2027_01_01_1000.zip"}}) {
+        bytes = Save_(turn.first);
+        DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2027, 1, 1}, bytes.data(), bytes.size(), false, &error));
+        Check_Zip_(folder / turn.second, bytes);
+    }
 }
 
 DOCTEST_TEST_CASE("auto-backup rejects invalid sources and preserves corrupt existing archives") {
@@ -159,11 +163,11 @@ DOCTEST_TEST_CASE("auto-backup rejects invalid sources and preserves corrupt exi
     DOCTEST_CHECK_FALSE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), 10, false, &error));
     DOCTEST_CHECK_FALSE(fs::exists("data/saves"));
     fs::create_directories("data/saves/2026_11_29_4ac7c6f8");
-    const fs::path existing = "data/saves/2026_11_29_4ac7c6f8/2026_11_29_001.zip";
+    const fs::path existing = "data/saves/2026_11_29_4ac7c6f8/2026_11_29_000.zip";
     std::ofstream(existing) << "corrupt archive";
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK(fs::file_size(existing) == strlen("corrupt archive"));
-    Check_Zip_("data/saves/2026_11_29_4ac7c6f8/2026_11_29_001_002.zip", bytes);
+    Check_Zip_("data/saves/2026_11_29_4ac7c6f8/2026_11_29_000_002.zip", bytes);
     std::ofstream("blocked") << "not a directory";
     DOCTEST_CHECK_FALSE(auto_backup::Write("blocked/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK_FALSE(error.empty());
@@ -184,7 +188,7 @@ DOCTEST_TEST_CASE("autosave integration honors local preferences and keeps backu
     DOCTEST_REQUIRE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
     const auto today = game_origin::Local_Date();
     char filename[64];
-    snprintf(filename, sizeof(filename), "%04u_%02u_%02u_001.zip", static_cast<unsigned>(today.year), static_cast<unsigned>(today.month), static_cast<unsigned>(today.day));
+    snprintf(filename, sizeof(filename), "%04u_%02u_%02u_000.zip", static_cast<unsigned>(today.year), static_cast<unsigned>(today.month), static_cast<unsigned>(today.day));
     Check_Zip_(fs::path("session/saves/2026_11_29_4ac7c6f8_ir_tom") / filename, bytes);
     const char invalid[] = "invalid serialized save";
     DOCTEST_CHECK(FILEDEF::Write_Autosave(invalid, sizeof(invalid)));
@@ -201,11 +205,11 @@ DOCTEST_TEST_CASE("dangling symlinks occupy backup names without being followed 
     s_directory_scope scope;
     const auto bytes = Save_();
     fs::create_directories("data/saves/2026_11_29_4ac7c6f8");
-    const fs::path path = "data/saves/2026_11_29_4ac7c6f8/2026_11_29_001.zip";
+    const fs::path path = "data/saves/2026_11_29_4ac7c6f8/2026_11_29_000.zip";
     fs::create_symlink("missing.zip", path);
     std::string error;
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error));
     DOCTEST_CHECK(fs::is_symlink(fs::symlink_status(path)));
-    Check_Zip_("data/saves/2026_11_29_4ac7c6f8/2026_11_29_001_002.zip", bytes);
+    Check_Zip_("data/saves/2026_11_29_4ac7c6f8/2026_11_29_000_002.zip", bytes);
 }
 #endif

@@ -63,7 +63,7 @@ namespace auto_backup {
             const int32_t stardate = reader.Read_Int32();
             reader.Skip(1);
             if (reader.Read_Uint16() != SAVEGAME::CURRENT_VERSION || stardate < 35000) return false;
-            *turn = stardate - 35000 + 1;
+            *turn = stardate - 35000;
             reader.Skip(offsetof(s_settings, start_of_game_seed));
             *seed = reader.Read_Uint32();
             // The v8 writer appends origin last, so backing up a checkpoint needs no
