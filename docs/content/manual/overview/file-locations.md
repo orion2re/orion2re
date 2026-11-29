@@ -6,6 +6,10 @@ The native game supports portable installations on Windows, macOS, and Linux. Li
 
 By default, the game keeps saves, settings, the Hall of Fame, and temporary files in the directory containing the executable. Configuration and mods live under `data/`. The game uses this directory regardless of the working directory of the launcher.
 
+Optional backup copies of your turns are kept under `data/saves/`, separate from
+your normal saves. See [Auto-backup](../user-facing-changes/interface.md#auto-backup)
+for how to turn it on, find your backups, and restore an earlier turn.
+
 `ORIONCD.INI` is optional. A readable path in it adds a fallback directory for original game files, such as a CD. If the original files are already in the game directory, no INI is needed.
 
 On Linux, `ORION2RE_XDG=0` forces portable mode, even for a read-only installation. No XDG directories are consulted or created in that mode; the executable directory must be writable to save progress or settings. Windows and macOS keep their existing portable behavior and ignore the XDG mode controls.
@@ -24,7 +28,7 @@ The environment override takes precedence over the marker and automatic detectio
 |---|---|---|
 | Configuration: `ORION2RE.SET`, `language.ini`, `user.cfg`, user `orion2re.cfg` | `$XDG_CONFIG_HOME/orion2re/` | `~/.config/orion2re/` |
 | Saves, `HOF.M2`, last custom race `ORION2RE.RAC` | `$XDG_DATA_HOME/orion2re/` | `~/.local/share/orion2re/` |
-| Optional auto-backup ZIPs | `$XDG_DATA_HOME/orion2re/saves/` | `~/.local/share/orion2re/saves/` |
+| Optional [auto-backup ZIPs](../user-facing-changes/interface.md#auto-backup) | `$XDG_DATA_HOME/orion2re/saves/` | `~/.local/share/orion2re/saves/` |
 | User mods | `$XDG_DATA_HOME/orion2re/mods/` | `~/.local/share/orion2re/mods/` |
 | Debug and sanitizer logs | `$XDG_STATE_HOME/orion2re/logs/` | `~/.local/state/orion2re/logs/` |
 | Temporary file `TEMP.TMP` | `$XDG_CACHE_HOME/orion2re/` | `~/.cache/orion2re/` |

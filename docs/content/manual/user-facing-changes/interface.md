@@ -72,50 +72,52 @@ In Singleplayer, the game autosaves each turn before combat instead of every fou
 
 ### Auto-backup
 
-Enable compressed autosave backups in your configuration:
+Auto-backup keeps a copy of each autosaved turn, so you can return to an earlier
+point in your game. It is off by default.
+
+#### Turn it on
+
+Close the game and open `data/orion2re.cfg` in a text editor. Add this line:
 
 ```cfg
 interface auto_backup = true;
-# Optional, useful for VDC games:
+```
+
+Save the file and restart the game. Keep normal autosaves enabled in Game
+Settings. To turn auto-backup off again, change `true` to `false`.
+
+For multiplayer or VDC games, you can also add this line to include player names
+in the backup folder name, making games easier to recognize:
+
+```cfg
 interface auto_backup_player_names = true;
 ```
 
-Both preferences default to false and remain local when loading saves or joining
-multiplayer. Each successful write to `SAVE10.GAM`, including the initial save
-and multiplayer disconnect checkpoints, can create a ZIP containing exactly that
-file. Periodic backups depend on autosaves being enabled.
+On Linux, your settings may be in your home folder instead. See
+[File locations](../overview/file-locations.md) for where to find them.
 
-Portable installations write backups under
-`data/saves/2026_11_29_4ac7c6f8/2026_11_29_001.zip`, for example. The directory uses
-the game's start date and eight-digit starting seed; the filename uses the local
-backup date and the saved turn number, starting at 001. Turn numbers above 999
-are not truncated. Linux XDG installations use `$XDG_DATA_HOME/orion2re/saves/`
-(normally `~/.local/share/orion2re/saves/`).
+#### Find your backups
 
-The start date is captured when the first playable turn begins, even if
-auto-backup is disabled. Multiplayer uses the creator/host's date. It is stored
-in save format 8 and retained when the game is continued on another day or
-computer. Older saves adopt their first load date in this version; their actual
-historical start date cannot be recovered. Independently loading older saves
-can therefore produce separate directories. Older executables cannot load v8
-saves, and multiplayer participants must use matching builds.
+Open `data/saves` inside your game folder. Backups are grouped into game folders
+named with a date and a short game code, plus player names if you enabled them.
 
-The optional suffix uses original human names in player-slot order: `IR` and
-`Tom` produce `2026_11_29_4ac7c6f8_ir_tom`. Only ASCII letters, digits and
-underscores are kept, letters are lowercased, and empty cleaned names fall back
-to `player1`, `player2`, etc. Names are frozen at game creation (or adoption of
-an older save), so later AI takeovers do not change the suffix. Changing the
-name preference switches directory layouts without moving existing backups.
-Starting the same seed on the same date can reuse a directory.
+Inside, each ZIP file is labeled with the date it was saved and its turn number.
+For example, `2026_11_29_042.zip` is a backup of turn 42 saved on November 29.
 
-Identical backups are skipped. Different saves targeting the same filename are
-preserved as `_002.zip`, `_003.zip`, etc.; existing archives are never replaced.
-Backup errors are logged without interrupting play or invalidating a successful
-autosave. Backups are not pruned automatically: remove old archives manually
-when no longer needed.
-To restore one, exit the game, extract `SAVE10.GAM` into the normal save-file
-location, then load the automatic-save slot. Keep a copy of your current save
-before replacing it.
+On Linux, backups may be in `~/.local/share/orion2re/saves/` instead; see
+[File locations](../overview/file-locations.md).
+
+#### Restore an earlier turn
+
+1. Close the game.
+2. Open the ZIP file for the turn you want and extract `SAVE10.GAM`.
+3. Open your normal [save folder](../overview/file-locations.md). Make a copy of
+   the existing `SAVE10.GAM` first, then replace it with the file you extracted.
+4. Start the game and load the Auto Save slot.
+
+Replaying a turn will not overwrite an earlier backup. Old backups are not
+deleted automatically, so you can remove any you no longer need to free disk
+space.
 
 
 ## SoundFX

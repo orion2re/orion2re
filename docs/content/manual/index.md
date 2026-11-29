@@ -8,6 +8,7 @@ The MOO2 1.50.26 manual remains the foundation of this manual, so its establishe
 
 - [About Orion2 Redone](overview/introduction.md): introduction, current features, and compatibility.
 - [User-facing changes](user-facing-changes/index.md): interface, gameplay, and build queues.
+- [Auto-backup](user-facing-changes/interface.md#auto-backup): keep a copy of each turn and restore an earlier game.
 - [Using mods](legacy-modding/index.md): installing, enabling, disabling, and troubleshooting mods and configuration, including the packages supplied with Orion2 Redone.
 - [Game mechanics](game-mechanics/index.md): formulas and detailed subsystem behavior.
 - [Advanced tools](advanced-tools/debugger.md): optional tools for testing and experimentation.
