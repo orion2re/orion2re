@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.0.3
+
+### Interface and startup
+
+- Restored numeric-keypad input with Num Lock enabled. Keypad Enter now works like the main Enter key in dialogs and other controls.
+- Made fast screen fade-outs consistently follow the configured screen-fade speed, including diplomacy, council meetings, Antaran visits, and cinematics.
+- Corrected strategic speed in the Ship Scan popup, including speeds for colony, outpost, and transport ships and the configured Phase Shifter multiplier. Racial speed bonuses remain included for actual ships.
+- Removed the Trans-Dimensional racial speed bonus from Design Dock's travel-speed display. The Dock shows technology and equipment effects only, keeping designs comparable across races; actual ship speeds are unchanged.
+
+### Fixes
+
+- Fixed a crash when firing at the Antaran homeworld's shield, and corrected planet-size handling in its combat display.
+- Fixed overlapping ship explosions repeatedly triggering destruction of the same ship, which could crash tactical combat.
+- Fixed colony-slot reservations after loading saves so available colony ships can colonize without waiting for another turn.
+- Improved save, mod, and multiplayer compatibility errors to identify missing or incompatible mods, required and installed versions, load-order differences, and mismatched scripts or gameplay settings. Unsupported or incomplete save data now produces more specific explanations.
+
+### Multiplayer
+
+- Added a host prompt when a human player disconnects: continue with AI controlling that empire, or autosave and end the session for everyone. The autosave preserves human control of the disconnected empire; if the drop interrupts turn resolution, it saves from the start of resolution. Failed saves leave the prompt open. Set `multiplayer silent_player_drop = true;` on the host to restore automatic AI takeover without a prompt. See [Multiplayer](manual/multiplayer.md#disconnects-and-recovery).
+- Lost connections now return players to the main menu with a notice instead of leaving them in an interrupted session. When the host chooses to autosave and end after a disconnect, the other players are notified and return to the menu too.
+- Fixed turn synchronization when a player disconnects while orders are being collected, avoiding repeated counting of that player's orders or waiting for data that can no longer arrive.
+
+### Modding and configuration
+
+- Fixed new-game Lua setup and custom galaxy generation on Online multiplayer hosts. The host runs setup and shares the resulting game state with guests.
+- Added `colony lander_tech` lists for colony, outpost, and transport ships. Mods can equip newly created designs with a researched Phase Shifter and the strongest listed stealth device. Existing ships are not retrofitted, and the previous stealth flags remain supported as a fallback. See [Ships and fleets](manual/game-mechanics/ships-and-fleets.md#fleet-maintenance-and-landing-ships).
+
+### Bundled mods
+
+These changes apply when the named mod is enabled, not to every game profile.
+
+- **v1.50 (Basic):** Preserve the player's End of Turn Wait setting in multiplayer, also inherited by mods based on Basic unless overridden.
+- **Improved:** Revised satellite counts, planet placement, and climate-generation tables.
+- **Improved Multiplayer:** Disabled wormhole generation and removed its separate planet-special chance override so it inherits Improved's table.
+- **Improved Multiplayer:** Corrected race-creation text to show the multiplayer limit of -10 negative picks rather than the single-player limit of -12.
+- **ICE:** Increased the population freight limit from 50 to 100.
+- **VDC GM3:** Hid enemy-spy counts on the Races screen.
+- **v1.50 (Basic) and Improved:** Updated bundled help text, including multiplayer controls.
+
 ## 2.0.2
 
 Happy 30th anniversary, MOO2!
