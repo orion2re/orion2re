@@ -94,8 +94,8 @@ namespace CMBTMOV1 {
             }
 
             if (CMBTFIRE::Is_Combat_Ship_Dead(ship_idx) == 0) {
-                int16_t fire_x = screen_x + MOX::cur_combat_x * 20;
-                int16_t fire_y = screen_y + MOX::cur_combat_y * 20;
+                int16_t fire_x = ship->x * 20;
+                int16_t fire_y = ship->y * 20;
                 CMBTFIR2::Defensive_Fire_Check(ship_idx, fire_x, fire_y, fire_x, fire_y);
             }
         }

@@ -1223,11 +1223,6 @@ namespace BEAMS {
         int16_t special_timer[2] = {0, 0};
         int16_t fx_idx = 0;
 
-        // Missile kills are a rule: apply them before the animation, and in super-fast
-        // mode, which only resolves the volley.
-        if (is_non_ship_target != 0) {
-            CMBTMIS::Apply_Beam_Volley_To_Missile(target_id, fx_entries);
-        }
         if (MOX::super_fast_flag != 0) {
             return;
         }

@@ -171,8 +171,7 @@ namespace CMBTFIRE {
                                     MOX::combat_data[source_ship_idx].special_status_flag = 6;
                                 }
 
-                                // Flush queued beams before other weapons fire in every battle:
-                                // Beam_SFX applies their missile kills.
+                                // Resolve queued beams before another weapon can act on the stack.
                                 if (MOX::apply_damage_to_planet == 1) {
                                     bool needs_snap = false;
                                     if (flag == 0) {
@@ -198,15 +197,20 @@ namespace CMBTFIRE {
                                     }
 
                                     if (beam_fx_entries[0].weapon_id != 0 && weapon_type_class != WEAPON_TYPE_BEAM) {
-                                        BEAMS::Beam_SFX(
-                                            source_ship_idx,
-                                            sx + MOX::cur_combat_x * -20,
-                                            sy + MOX::cur_combat_y * -20,
-                                            target_ship_idx,
-                                            tx + MOX::cur_combat_x * -20,
-                                            ty + MOX::cur_combat_y * -20,
-                                            beam_fx_entries,
-                                            flag);
+                                        if (flag != 0) {
+                                            CMBTMIS::Apply_Beam_Volley_To_Missile(target_ship_idx, beam_fx_entries);
+                                        }
+                                        if (MOX::super_fast_flag == 0) {
+                                            BEAMS::Beam_SFX(
+                                                source_ship_idx,
+                                                sx + MOX::cur_combat_x * -20,
+                                                sy + MOX::cur_combat_y * -20,
+                                                target_ship_idx,
+                                                tx + MOX::cur_combat_x * -20,
+                                                ty + MOX::cur_combat_y * -20,
+                                                beam_fx_entries,
+                                                flag);
+                                        }
                                         beam_fx_count = 0;
                                         struct_::Clear_Structure(beam_fx_entries, sizeof(beam_fx_entries));
                                     }
@@ -345,15 +349,20 @@ namespace CMBTFIRE {
         }
 
         if (beam_fx_entries[0].weapon_id != 0) {
-            BEAMS::Beam_SFX(
-                source_ship_idx,
-                sx + MOX::cur_combat_x * -20,
-                sy + MOX::cur_combat_y * -20,
-                target_ship_idx,
-                tx + MOX::cur_combat_x * -20,
-                ty + MOX::cur_combat_y * -20,
-                beam_fx_entries,
-                flag);
+            if (flag != 0) {
+                CMBTMIS::Apply_Beam_Volley_To_Missile(target_ship_idx, beam_fx_entries);
+            }
+            if (MOX::super_fast_flag == 0) {
+                BEAMS::Beam_SFX(
+                    source_ship_idx,
+                    sx + MOX::cur_combat_x * -20,
+                    sy + MOX::cur_combat_y * -20,
+                    target_ship_idx,
+                    tx + MOX::cur_combat_x * -20,
+                    ty + MOX::cur_combat_y * -20,
+                    beam_fx_entries,
+                    flag);
+            }
         }
 
         int16_t src_dead = Is_Combat_Ship_Dead(source_ship_idx);

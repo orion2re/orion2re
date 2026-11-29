@@ -285,6 +285,10 @@ orion2re_add_game_test(test_random
     tests/unit/random_test.cpp
 )
 
+orion2re_add_game_test(test_combat_animation_speed
+    tests/unit/combat_animation_speed_test.cpp
+)
+
 orion2re_add_unit_test(test_config_arena_runtime
     SOURCES
         tests/unit/config_runtime_test.cpp

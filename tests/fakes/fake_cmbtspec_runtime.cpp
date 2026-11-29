@@ -450,14 +450,12 @@ namespace game_random {
         ++random_call_count;
         return use_random_result ? random_result : maximum;
     }
-}
 
-namespace cosmetic_random {
-    uint32_t __cdecl Random(uint32_t maximum) {
+    uint32_t __cdecl Cosmetic_Random(uint32_t maximum) {
         ++cosmetic_random_call_count;
         return maximum;
     }
-} // namespace cosmetic_random
+} // namespace game_random
 
 namespace BEAMS {
     void __cdecl Add_Damage_Indicator_For_Missile(

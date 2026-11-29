@@ -31,19 +31,14 @@ namespace game_random {
      */
     uint32_t __cdecl Random(uint32_t max_val);
 
+    /** Uses an independent, advancing seed for visual and sound choices only.
+     *  Returns 1 through max_val, or one for a zero maximum, without changing
+     *  either the current or saved rules seed.
+     */
+    uint32_t __cdecl Cosmetic_Random(uint32_t max_val);
+
     /** Restores the previously saved random seed.
      *  @param None.
      */
     void __cdecl Restore_Random_Seed();
 } // namespace game_random
-
-namespace cosmetic_random {
-    /** Returns a random value in the range 1 through the supplied maximum from a
-     *  generator kept apart from game_random, seeded from the clock on first use.
-     *  Use it only for choices that change what is drawn or heard, never an
-     *  outcome, so animation settings cannot move the rules seed.
-     *  A zero maximum returns one.
-     *  @param max_val Inclusive upper bound for the generated value.
-     */
-    uint32_t __cdecl Random(uint32_t max_val);
-} // namespace cosmetic_random

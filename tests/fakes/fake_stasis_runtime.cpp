@@ -19,6 +19,8 @@ namespace {
     int16_t destroy_fx_type;
     int16_t destroy_fx_count;
     void (*destroy_fx_hook)();
+    void (*spherical_hook)();
+    int16_t spherical_count;
     int16_t explosion_damage_source;
     int16_t spherical_effect_type;
     int16_t spherical_damage;
@@ -109,6 +111,8 @@ namespace TEST_ENGINE_EXPLOSION {
         destroy_fx_type = -1;
         destroy_fx_count = 0;
         destroy_fx_hook = nullptr;
+        spherical_hook = nullptr;
+        spherical_count = 0;
         explosion_damage_source = -1;
         spherical_effect_type = -1;
         spherical_damage = -1;
@@ -126,6 +130,14 @@ namespace TEST_ENGINE_EXPLOSION {
 
     void Set_Next_Destroy_FX_Hook_(void (*hook)()) {
         destroy_fx_hook = hook;
+    }
+
+    void Set_Next_Spherical_Hook_(void (*hook)()) {
+        spherical_hook = hook;
+    }
+
+    int16_t Spherical_Count_() {
+        return spherical_count;
     }
 
     int16_t Explosion_Damage_Source_() {
@@ -483,5 +495,11 @@ namespace CMBTSPEC {
         spherical_effect_type = effect_type;
         spherical_damage = damage;
         spherical_source_status = MOX::combat_data[source_ship_idx].unit_status;
+        ++spherical_count;
+        if (spherical_hook != nullptr) {
+            auto hook = spherical_hook;
+            spherical_hook = nullptr;
+            hook();
+        }
     }
 }

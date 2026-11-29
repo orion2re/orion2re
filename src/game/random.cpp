@@ -45,22 +45,12 @@ namespace game_random {
         return Next_Random(&random_seed, max_val);
     }
 
+    uint32_t __cdecl Cosmetic_Random(uint32_t max_val) {
+        static uint32_t cosmetic_seed = (uint32_t)time(nullptr);
+        return Next_Random(&cosmetic_seed, max_val);
+    }
+
     void __cdecl Restore_Random_Seed() {
         random_seed = saved_random_seed;
     }
 } // namespace game_random
-
-namespace cosmetic_random {
-    namespace {
-        uint32_t random_seed;
-        bool is_seeded;
-    } // namespace
-
-    uint32_t __cdecl Random(uint32_t max_val) {
-        if (!is_seeded) {
-            random_seed = (uint32_t)time(nullptr);
-            is_seeded = true;
-        }
-        return Next_Random(&random_seed, max_val);
-    }
-} // namespace cosmetic_random
