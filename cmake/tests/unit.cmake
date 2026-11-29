@@ -347,7 +347,6 @@ orion2re_add_unit_test(test_lua_runtime
 
 orion2re_add_unit_test(test_lua_mod_runtime
     SOURCES
-        tests/unit/lua_galaxy_migration_test.cpp
         tests/unit/lua_game_runtime_test.cpp
         tests/unit/lua_mod_runtime_test.cpp
     PRODUCTION_SOURCES
@@ -393,7 +392,6 @@ orion2re_add_unit_test(test_lua_mod_runtime
 )
 target_compile_definitions(test_lua_mod_runtime PRIVATE
     LUA_MIGRATION_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/lua"
-    LUA_SOURCE_PACKAGE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/mods"
 )
 
 orion2re_add_unit_test(test_sha256

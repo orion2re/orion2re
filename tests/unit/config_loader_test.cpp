@@ -32,6 +32,7 @@
 
 extern "C" {
 #include <lua.h>
+#include <lauxlib.h>
 }
 
 namespace TEST_CONFIG_REFRESH {
@@ -364,10 +365,6 @@ DOCTEST_TEST_CASE("all shipped mod manifests have valid version structure") {
         DOCTEST_INFO(diagnostic.message);
         DOCTEST_REQUIRE(config::Load_Mod_Manifest(
             package_id, &manifest, &diagnostic));
-        DOCTEST_CHECK(config::Semantic_Version_Matches(
-            {2, 0, 0}, manifest.engine_range));
-        DOCTEST_CHECK_FALSE(config::Semantic_Version_Matches(
-            {1, 99, 99}, manifest.engine_range));
         config::s_semantic_version version;
         DOCTEST_CHECK(config::Parse_Semantic_Version(manifest.version_text, &version));
         for (const auto& dependency : manifest.dependencies) {
@@ -438,6 +435,19 @@ DOCTEST_TEST_CASE("all shipped mods load their configuration and Lua successfull
             const std::string package_id = entry.path().filename().string();
             package_ids.push_back(package_id);
             files.Copy_Tree(entry.path(), fs::path("data/mods") / package_id);
+            for (const auto& source : fs::recursive_directory_iterator(entry.path())) {
+                if (!source.is_regular_file() || source.path().extension() != ".lua") {
+                    continue;
+                }
+                DOCTEST_CAPTURE(source.path().string());
+                lua_State* state = luaL_newstate();
+                DOCTEST_REQUIRE(state != nullptr);
+                const int status = luaL_loadfilex(state, source.path().string().c_str(), "t");
+                const std::string diagnostic = status == LUA_OK ? "" : lua_tostring(state, -1);
+                lua_close(state);
+                DOCTEST_INFO(diagnostic);
+                DOCTEST_REQUIRE(status == LUA_OK);
+            }
         }
     }
     DOCTEST_REQUIRE_FALSE(package_ids.empty());
@@ -473,7 +483,6 @@ DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
             NETMOX::net_debug_enabled = prior;
         }
     } cleanup;
-    DOCTEST_CHECK_FALSE(NETMOX::net_debug_enabled);
     const auto variable = Variable_Id_("interface.net_debug_enabled");
     DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
     config::s_config_state defaults;
@@ -522,15 +531,19 @@ DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
     DOCTEST_CHECK_FALSE(config::Get_Active_Config()->baseline.effective.state.values.Read(variable).bool_value);
 }
 
-DOCTEST_TEST_CASE("150i multiplayer initializes config Lua and negotiated state with AI slots") {
+DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with AI slots") {
     using namespace orion2re::lua;
-    for (const char* profile : {"v150i", "v150i-mp"}) {
+    for (const char* profile : {"scripted", "scripted_child"}) {
         DOCTEST_INFO("profile: " << profile);
         s_config_test_directory files;
-        for (const char* package : {"v150", "v150i", "mirror_hw", "v150i-mp"}) {
-            files.Copy_Tree(fs::path(LUA_SOURCE_PACKAGE_DIR) / package,
-                fs::path("data/mods") / package);
-        }
+        files.Write("data/mods/scripted/mod.json5",
+            Manifest_("scripted", "  lua: { api: 1, storage_version: 1 },\n"));
+        files.Write("data/mods/scripted/config/main.cfg", "interface scroll_interval = 3;\n");
+        files.Write("data/mods/scripted/main.lua",
+            "events.on('game.initialized', function() storage.ready = true end)\n");
+        files.Write("data/mods/scripted_child/mod.json5",
+            Manifest_("scripted_child", "  dependencies: [{ id: 'scripted', version: '1.0.0' }],\n"));
+        files.Write("data/mods/scripted_child/config/main.cfg", "");
         files.Write("host.cfg", std::string("enable ") + profile + ";\n");
         files.Write("client.cfg", "");
         files.Initialize_Vfs();

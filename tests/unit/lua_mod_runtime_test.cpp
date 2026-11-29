@@ -52,7 +52,6 @@ namespace {
         const fs::path& relative_path,
         const std::string& source);
     std::string Load_Lua_Fixture_(const fs::path& relative_path);
-    std::string Load_Lua_Source_(const fs::path& relative_path);
     config::s_mod_manifest Runtime_Package_(const std::string& id);
     void Shutdown_Module_Files_(s_module_files* files);
 } // namespace
@@ -595,15 +594,6 @@ namespace {
     std::string Load_Lua_Fixture_(const fs::path& relative_path) {
         std::ifstream file(
             fs::path(LUA_MIGRATION_FIXTURE_DIR) / relative_path,
-            std::ios::binary);
-        DOCTEST_REQUIRE(file.good());
-        return {std::istreambuf_iterator<char>(file),
-            std::istreambuf_iterator<char>()};
-    }
-
-    std::string Load_Lua_Source_(const fs::path& relative_path) {
-        std::ifstream file(
-            fs::path(LUA_SOURCE_PACKAGE_DIR) / relative_path,
             std::ios::binary);
         DOCTEST_REQUIRE(file.good());
         return {std::istreambuf_iterator<char>(file),
@@ -2327,13 +2317,17 @@ TEST_CASE("combat beam damage rules use package order and immutable context") {
     Shutdown_Module_Files_(&files);
 }
 
-TEST_CASE("planet generated event implements the legacy deposit behavior") {
+TEST_CASE("planet generated callbacks compose writes in package order") {
     s_module_files files;
     Initialize_Package_Files_(&files, {"high", "low"});
     Write_Package_File_(&files,
         "low",
         "main.lua",
-        Load_Lua_Source_("v150i/content/deposits.lua"));
+        "events.on('planet.generated', function(event)\n"
+        "  local planet = game.planets:get(event.planet_id)\n"
+        "  planet.minerals = defines.minerals.abundant\n"
+        "  planet.gravity = defines.gravity.normal\n"
+        "end)\n");
     Write_Package_File_(&files,
         "high",
         "main.lua",

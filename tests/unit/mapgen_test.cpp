@@ -542,7 +542,7 @@ DOCTEST_TEST_CASE("planet generated event applies after native transformations")
 }
 
 DOCTEST_TEST_CASE(
-    "planet generated event observes finalized VDC home-system edits") {
+    "planet generated event observes finalized home-system callback edits") {
     TEST_MAPGEN::Reset_();
     TEST_MAPGEN::Enable_Home_System_Edits_();
     TEST_MAPGEN::Enable_Deposit_Rules_();
