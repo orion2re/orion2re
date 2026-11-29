@@ -2316,8 +2316,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&changed_reader, &unavailable_package_metadata, &unavailable_package_settings, &unavailable_package_seed, &error));
         DOCTEST_CHECK(error == failure.message);
-        DOCTEST_CHECK(MOX::planet_count == 1);
-        DOCTEST_CHECK((actual.planets[0].food_per_farmer == 77));
+        DOCTEST_CHECK(game::current_state.planets.size() == 1);
+        DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 77));
         DOCTEST_CHECK(MOX::cur_map_x == 321);
         DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 1);
     }
