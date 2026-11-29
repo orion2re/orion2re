@@ -86,8 +86,8 @@ interface auto_backup = true;
 Save the file and restart the game. Keep normal autosaves enabled in Game
 Settings. To turn auto-backup off again, change `true` to `false`.
 
-For multiplayer or VDC games, you can also add this line to include player names
-in the backup folder name, making games easier to recognize:
+To make games easier to recognize, you can also add this line to include player
+names in the backup folder name:
 
 ```cfg
 interface auto_backup_player_names = true;
