@@ -3,6 +3,7 @@
 
 #include "game/netproto.h"
 #include "game/legacy_world.h"
+#include "game/build_queue.h"
 #include "lua/lua_network.h"
 
 namespace NETMOX {
@@ -1664,8 +1665,121 @@ namespace NETMOX {
         return -1;
     }
 
+    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic) {
+        if (diagnostic != nullptr) diagnostic->clear();
+        const auto fail = [&](const char* message) {
+            if (diagnostic != nullptr) *diagnostic = message;
+            return false;
+        };
+        if (data == nullptr || MOX::NUM_PLAYERS < 1 || MOX::NUM_PLAYERS > MAX_PLAYERS ||
+            MOX::NUM_STARS < 0 || MOX::NUM_STARS > MAX_STARS ||
+            MOX::NUM_COLONIES < 0 || MOX::NUM_COLONIES > MAX_COLONIES ||
+            MOX::NUM_SHIPS < 0 || MOX::NUM_SHIPS > MAX_SHIPS) {
+            return fail("Invalid game orders state.");
+        }
+        NETPROTO::Packet_Reader_ reader(data, len, "invalid game orders payload", true);
+        const uint32_t stardate = reader.Read_Uint32();
+        const int player_idx = reader.Read_Uint8();
+        s_player player{};
+        reader.Read_Bytes(&player, sizeof(player));
+        reader.Skip(MOX::NUM_STARS * sizeof(s_net_pack_star_order));
+        if (reader.Failed() || stardate != static_cast<uint32_t>(MOX::stardate) ||
+            player_idx >= MOX::NUM_PLAYERS || player.settlers_freighted < 0 ||
+            player.settlers_freighted > SETTLER::max_pop_freighted ||
+            player.settlers_freighted > MAX_FREIGHTED_SETTLERS) {
+            return fail("Invalid or stale game orders payload.");
+        }
+
+        const int max_colonies = reader.Read_Int16();
+        if (reader.Failed() || max_colonies < 0 || max_colonies > MAX_COLONIES) {
+            return fail("Invalid game orders colony count.");
+        }
+        const int16_t colony_count = std::max<int>(MOX::NUM_COLONIES, max_colonies);
+        std::vector<s_colony> colonies(MOX::colony, MOX::colony + colony_count);
+        int previous_colony = -1;
+        for (;;) {
+            const int colony_idx = reader.Read_Int16();
+            if (reader.Failed()) return fail("Truncated game orders colonies.");
+            if (colony_idx == -1) break;
+            if (colony_idx <= previous_colony || colony_idx >= max_colonies) {
+                return fail("Invalid or duplicate game orders colony index.");
+            }
+            s_colony colony{};
+            reader.Read_Bytes(&colony, sizeof(colony));
+            const s_colony& existing = MOX::colony[colony_idx];
+            if (reader.Failed() || colony.owner != player_idx || colony.planet < 0 ||
+                colony.planet >= MOX::planet_count ||
+                (existing.owner != player_idx &&
+                    (existing.owner != -1 || existing.allocated_to != player_idx))) {
+                return fail("Conflicting game orders colony ownership.");
+            }
+            colonies[colony_idx] = colony;
+            previous_colony = colony_idx;
+        }
+
+        const int max_ships = reader.Read_Int16();
+        if (reader.Failed() || max_ships < 0 || max_ships > MAX_SHIPS) {
+            return fail("Invalid game orders ship count.");
+        }
+        const int16_t ship_count = std::max<int>(MOX::NUM_SHIPS, max_ships);
+        std::vector<s_ship_data> ships(MOX::ship, MOX::ship + ship_count);
+        std::vector<uint8_t> received(ship_count, 0);
+        int previous_ship = -1;
+        for (;;) {
+            const int ship_idx = reader.Read_Int16();
+            if (reader.Failed()) return fail("Truncated game orders ships.");
+            if (ship_idx == -1) break;
+            if (ship_idx <= previous_ship || ship_idx >= max_ships) {
+                return fail("Invalid or duplicate game orders ship index.");
+            }
+            s_ship_data ship{};
+            reader.Read_Bytes(&ship, sizeof(ship));
+            if (reader.Failed() || ship.owner != player_idx ||
+                MOX::ship[ship_idx].owner != player_idx) {
+                return fail("Ship slot collision: game orders overwrite another player's reservation or ship.");
+            }
+            ships[ship_idx] = ship;
+            received[ship_idx] = 1;
+            previous_ship = ship_idx;
+        }
+        for (int ship_idx = 0; ship_idx < ship_count; ++ship_idx) {
+            if (ships[ship_idx].owner == player_idx && received[ship_idx] == 0) {
+                ships[ship_idx].status = 5;
+                ships[ship_idx].location = -1;
+            }
+        }
+
+        int previous_leader = -1;
+        for (;;) {
+            const int leader_idx = reader.Read_Int16();
+            if (reader.Failed()) return fail("Truncated game orders leaders.");
+            if (leader_idx == -1) break;
+            if (leader_idx <= previous_leader || leader_idx >= MAX_LEADERS) {
+                return fail("Invalid or duplicate game orders leader index.");
+            }
+            reader.Skip(sizeof(s_leader_data));
+            previous_leader = leader_idx;
+        }
+        if (reader.Failed() || reader.Remaining() != 0) return fail("Invalid game orders length.");
+
+        game::s_view world = legacy_world::World();
+        world.colonies = colonies.data();
+        world.colony_count = &colony_count;
+        world.ships = ships.data();
+        world.ship_count = &ship_count;
+        return BUILD_QUEUE::Validate_Queued_Ships(&world, diagnostic);
+    }
+
     void __cdecl Decode_Game_Orders(void* data, uint32_t len) {
+        std::string diagnostic;
+        if (!Try_Decode_Game_Orders(data, len, &diagnostic)) {
+            exitm::Exit_With_Message(diagnostic.c_str());
+        }
+    }
+
+    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
+        if (!Validate_Game_Orders(data, len, diagnostic)) return false;
         NETPROTO::Packet_Reader_ reader(data, len, "invalid game orders payload");
 
         reader.Skip(sizeof(uint32_t));
@@ -1853,6 +1967,7 @@ namespace NETMOX {
         }
 
         RUSS::Mox_Update();
+        return true;
     }
 
     s_net_snapshot_cache* __cdecl Open_Net_Snapshot_Cache(uint32_t size) {

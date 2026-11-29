@@ -161,6 +161,25 @@ DOCTEST_TEST_CASE("spare ship slots reserve bounded Antaran capacity before play
     }
 }
 
+DOCTEST_TEST_CASE("reservation restoration ignores invalid colony owners and terminates without living players") {
+    TEST_SHIPMOVE::Reset_();
+    MOX::NUM_PLAYERS = 2;
+    MOX::PLAYER_NUM = 0;
+    MOX::NUM_COLONIES = 1;
+    MOX::colony[0].owner = INT8_MAX;
+    MOX::NUM_SHIPS = 1;
+    MOX::ship[0].status = 0;
+    MOX::ship[0].owner = 1;
+    SHIPMOVE::Allocate_New_Ship_Slots();
+    DOCTEST_CHECK((MOX::ship[0].owner == 1));
+    DOCTEST_CHECK((MOX::ship[0].status == 0));
+    MOX::player[0].eliminated = MOX::player[1].eliminated = 1;
+    SHIPMOVE::Allocate_New_Ship_Slots();
+    DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
+    MOX::NUM_PLAYERS = 0;
+    SHIPMOVE::Allocate_New_Ship_Slots();
+}
+
 DOCTEST_TEST_CASE("whole-turn movement refreshes icons after arrivals and clears idle missions") {
     TEST_SHIPMOVE::Reset_();
     MOX::game_type = 2;

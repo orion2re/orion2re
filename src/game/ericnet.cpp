@@ -184,18 +184,31 @@ namespace ERICNET {
 
         if (civilization_level == STARTING_CIVILIZATION_LEVEL_AVERAGE &&
             is_homeworld != 0 && starting_ships != 0) {
+            // Only sequential game setup may override the next slot's reservation.
+            if (MOX::NUM_SHIPS < MAX_SHIPS) {
+                MOX::ship[MOX::NUM_SHIPS].owner = (int8_t)player_idx;
+            }
             COLBLDG::Create_Ship(player_idx, 0, colony_idx);
 
+            if (MOX::NUM_SHIPS < MAX_SHIPS) {
+                MOX::ship[MOX::NUM_SHIPS].owner = (int8_t)player_idx;
+            }
             COLBLDG::Create_Ship(player_idx, 0, colony_idx);
 
             if (starting_outpost_ship != 0) {
                 s_ship_design outpost_ship_design = {};
                 INITSHIP::Load_Outpost_Ship_Design(player_idx, &outpost_ship_design);
+                if (MOX::NUM_SHIPS < MAX_SHIPS) {
+                    MOX::ship[MOX::NUM_SHIPS].owner = (int8_t)player_idx;
+                }
                 COLBLDG::Create_Ship_From_Design(player_idx, &outpost_ship_design, colony_idx);
             }
 
             s_ship_design colony_ship_design = {};
             INITSHIP::Load_Colony_Ship_Design(player_idx, &colony_ship_design);
+            if (MOX::NUM_SHIPS < MAX_SHIPS) {
+                MOX::ship[MOX::NUM_SHIPS].owner = (int8_t)player_idx;
+            }
             COLBLDG::Create_Ship_From_Design(player_idx, &colony_ship_design, colony_idx);
         }
 

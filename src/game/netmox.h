@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 typedef struct s_net_snapshot_cache s_net_snapshot_cache, *Ps_net_snapshot_cache;
 
 struct s_net_snapshot_cache {
@@ -93,6 +95,8 @@ namespace NETMOX {
 
     int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
 
+    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic);
+    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic);
     void __cdecl Decode_Game_Orders(void* data, uint32_t len);
 
     uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len);

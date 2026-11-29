@@ -481,8 +481,8 @@ namespace COLBLDG {
 
         while (ship_idx < MAX_SHIPS) {
             auto& ship = MOX::ship[ship_idx];
-            if (ship_idx >= MOX::NUM_SHIPS ||
-                (ship.owner == (int8_t)player_idx && ship.status == 5)) {
+            if (ship.owner == (int8_t)player_idx &&
+                (ship.status == 5 || ship_idx >= MOX::NUM_SHIPS)) {
                 break;
             }
             ship_idx++;
