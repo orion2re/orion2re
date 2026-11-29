@@ -239,7 +239,8 @@ class PackagingTests(unittest.TestCase):
                     packaging.check_architecture(synthetic_executable(wrong), platform)
 
     def mac_archive(self, link_target=packaging.LINK_TARGET, mode=0o755,
-                    link_mode=stat.S_IFLNK | 0o755):
+                    link_mode=stat.S_IFLNK | 0o755, include_icon=True,
+                    icon_name="orion2re.icns", icon_data=b"icns\x00\x00\x00\x08"):
         archive = self.root / packaging.archive_filename("osx-arm64")
         with zipfile.ZipFile(archive, "w") as result:
             info = zipfile.ZipInfo("orion2re")
@@ -251,7 +252,10 @@ class PackagingTests(unittest.TestCase):
             link.external_attr = link_mode << 16
             result.writestr(link, link_target)
             result.writestr(f"{packaging.APP}/Contents/Info.plist",
-                            plistlib.dumps({"CFBundleExecutable": "orion2re"}))
+                            plistlib.dumps({"CFBundleExecutable": "orion2re",
+                                            "CFBundleIconFile": icon_name}))
+            if include_icon:
+                result.writestr(f"{packaging.APP}/Contents/Resources/orion2re.icns", icon_data)
             for name in ("base.zip", "mods/one.zip", "mods/two.zip"):
                 result.write(self.build / "data" / name, f"data/{name}")
         return archive
@@ -264,6 +268,12 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
 
+    def test_mac_archive_requires_app_icon(self):
+        for kwargs in ({"include_icon": False}, {"icon_name": "missing.icns"},
+                       {"icon_data": b"not an icon"}, {"icon_data": b"icns\x00\x00\x00\xff"}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "app icon"):
+                packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
+
     @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
     def test_native_ditto_packaging(self):
         exe = self.build / "orion2re"
@@ -273,12 +283,17 @@ class PackagingTests(unittest.TestCase):
         link.parent.mkdir(parents=True)
         link.symlink_to(packaging.LINK_TARGET)
         (link.parent.parent / "Info.plist").write_bytes(
-            plistlib.dumps({"CFBundleExecutable": "orion2re"}))
+            plistlib.dumps({"CFBundleExecutable": "orion2re", "CFBundleIconFile": "orion2re.icns"}))
+        resources = link.parent.parent / "Resources"
+        resources.mkdir()
+        icon = b"icns\x00\x00\x00\x08"
+        (resources / "orion2re.icns").write_bytes(icon)
         for version in (None, "main", "v2.0.0"):
             with self.subTest(version=version):
                 archive = self.package("osx-arm64", version=version)
                 packaging.verify_archive(archive, "osx-arm64", self.mods, version=version)
                 with zipfile.ZipFile(archive) as result:
+                    self.assertEqual(result.read(f"{packaging.APP}/Contents/Resources/orion2re.icns"), icon)
                     if version == "v2.0.0":
                         self.assertEqual(result.read(packaging.CONFIG_PATH),
                                          packaging.SOURCE_CONFIG.read_bytes())

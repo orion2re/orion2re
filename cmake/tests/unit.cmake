@@ -136,6 +136,14 @@ function(orion2re_add_unit_test TARGET_NAME)
     add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
 endfunction()
 
+orion2re_add_unit_test(test_window_icon
+    SOURCES tests/unit/window_icon_test.cpp
+    LINK_SDL
+)
+target_compile_definitions(test_window_icon PRIVATE
+    WINDOW_ICON_PATH="${CMAKE_CURRENT_SOURCE_DIR}/data/base/orion2re.bmp"
+)
+
 # Reuse the real runtime for integration tests and game-data assertions.
 function(orion2re_add_game_test TARGET_NAME)
     orion2re_add_unit_test(${TARGET_NAME}

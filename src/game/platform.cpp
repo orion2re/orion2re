@@ -2,6 +2,7 @@
 
 #include "config/config_runtime.h"
 #include "game/scalers/scaler.h"
+#include "vfs.h"
 
 int16_t g_cached_mouse_x;
 int16_t g_cached_mouse_y;
@@ -24,6 +25,41 @@ namespace platform {
         constexpr int32_t k_cursor_dimension = 24;
         constexpr int32_t k_cursor_pixel_count = k_cursor_dimension * k_cursor_dimension;
         constexpr uint16_t k_input_queue_capacity = 256;
+
+        void Set_Window_Icon(SDL_Window* window) {
+            s_vfs_file* file = vfs::fopen("orion2re.bmp", "rb");
+            if (file == nullptr) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "platform: window icon 'orion2re.bmp' not found");
+                return;
+            }
+            const int32_t size = vfs::fsize(file);
+            if (size <= 0 || size > 1024 * 1024) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "platform: invalid window icon size: %d", size);
+                vfs::fclose(file);
+                return;
+            }
+            std::vector<uint8_t> bytes((size_t)size);
+            const size_t bytes_read = vfs::fread(bytes.data(), 1, bytes.size(), file);
+            vfs::fclose(file);
+            if (bytes_read != bytes.size()) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "platform: failed to read window icon");
+                return;
+            }
+            SDL_IOStream* stream = SDL_IOFromConstMem(bytes.data(), bytes.size());
+            if (stream == nullptr) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "platform: failed to create icon stream: %s", SDL_GetError());
+                return;
+            }
+            SDL_Surface* icon = SDL_LoadBMP_IO(stream, true);
+            if (icon == nullptr) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "platform: failed to load window icon: %s", SDL_GetError());
+                return;
+            }
+            if (!SDL_SetWindowIcon(window, icon)) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "platform: failed to set window icon: %s", SDL_GetError());
+            }
+            SDL_DestroySurface(icon);
+        }
 
         enum e_input_event_type : uint8_t {
             INPUT_EVENT_MOUSE = 0,
@@ -1580,6 +1616,7 @@ namespace platform {
     int Run_Main_Loop(const char* command_line) {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop start cmd='%s'", command_line != nullptr ? command_line : "");
 
+        SDL_SetHint(SDL_HINT_APP_ID, "orion2re");
         if (!SDL_Init(SDL_INIT_VIDEO)) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "platform: SDL_Init(SDL_INIT_VIDEO) failed: %s", SDL_GetError());
             return 0;
@@ -1654,6 +1691,7 @@ namespace platform {
         }
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: hidden window created");
 
+        Set_Window_Icon(g_sdl_window);
         g_main_window = g_sdl_window;
 
         g_sdl_renderer = SDL_CreateRenderer(g_sdl_window, nullptr);

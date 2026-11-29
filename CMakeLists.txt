@@ -248,7 +248,8 @@ function(orion2re_enable_sanitizers TARGET_NAME)
             # A system library is not ours to instrument.
             return()
         endif()
-        target_compile_options(${TARGET_NAME} PRIVATE ${ORION2RE_SANITIZER_COMPILE_OPTIONS})
+        target_compile_options(${TARGET_NAME} PRIVATE
+            "$<$<COMPILE_LANGUAGE:C,CXX>:${ORION2RE_SANITIZER_COMPILE_OPTIONS}>")
         if(TARGET_TYPE STREQUAL "STATIC_LIBRARY")
             target_link_options(${TARGET_NAME} INTERFACE ${ORION2RE_SANITIZER_LINK_OPTIONS})
         else()
@@ -987,12 +988,25 @@ if(ORION2RE_BUILD_GAME)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_definitions(orion2re PRIVATE
             ORION2RE_DATADIR="${CMAKE_INSTALL_FULL_DATADIR}/orion2re")
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/orion2re.desktop"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT Runtime)
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/icons/orion2re.svg"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps" COMPONENT Runtime)
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/icons/orion2re.png"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps" COMPONENT Runtime)
     endif()
     install(TARGETS orion2re RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime)
     install(FILES "${ORION2RE_PACKAGED_BASE_ARCHIVE}" "${ORION2RE_DEFAULT_CONFIG}"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/orion2re/data" COMPONENT Runtime)
     install(FILES ${ORION2RE_SUPPORTED_MOD_ARCHIVES}
         DESTINATION "${CMAKE_INSTALL_DATADIR}/orion2re/data/mods" COMPONENT Runtime)
+    if(WIN32)
+        enable_language(RC)
+        configure_file(cmake/orion2re.rc.in generated/orion2re.rc @ONLY)
+        target_sources(orion2re PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/orion2re.rc")
+        set_property(SOURCE "${CMAKE_CURRENT_BINARY_DIR}/generated/orion2re.rc" APPEND PROPERTY
+            OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/icons/orion2re.ico")
+    endif()
     if(ORION2RE_BUILD_CONFIG_TOOL)
         add_dependencies(orion2re config-regenerate)
     endif()
@@ -1024,9 +1038,13 @@ if(ORION2RE_BUILD_GAME)
             set(ORION2RE_APP_CONTENTS "${ORION2RE_APP_DIR}/Orion2 Redone.app/Contents")
             add_custom_command(TARGET orion2re-app POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${ORION2RE_APP_CONTENTS}/MacOS"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${ORION2RE_APP_CONTENTS}/Resources"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
                     "${CMAKE_CURRENT_BINARY_DIR}/generated/orion2re.Info.plist"
                     "${ORION2RE_APP_CONTENTS}/Info.plist"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${CMAKE_CURRENT_SOURCE_DIR}/data/icons/orion2re.icns"
+                    "${ORION2RE_APP_CONTENTS}/Resources/orion2re.icns"
                 COMMAND ${CMAKE_COMMAND} -E create_symlink
                     "../../../$<TARGET_FILE_NAME:orion2re>"
                     "${ORION2RE_APP_CONTENTS}/MacOS/orion2re"
@@ -1282,7 +1300,8 @@ if(MSVC)
     set(ORION2RE_RELEASE_DEBUG_COMPILE_OPTION
         $<$<AND:$<CONFIG:Release>,$<BOOL:${ORION2RE_RELEASE_DEBUG_INFO}>>:/Z7>)
     if(TARGET orion2re)
-        target_compile_options(orion2re PRIVATE /W3 /permissive- ${ORION2RE_RELEASE_DEBUG_COMPILE_OPTION})
+        target_compile_options(orion2re PRIVATE
+            "$<$<COMPILE_LANGUAGE:C,CXX>:/W3;/permissive-;${ORION2RE_RELEASE_DEBUG_COMPILE_OPTION}>")
     endif()
     target_compile_options(orion2re-router PRIVATE /W3 /permissive-)
     if(TARGET config-tool)
@@ -1319,11 +1338,9 @@ if(MSVC)
 
     if(TARGET orion2re)
         target_compile_options(orion2re PRIVATE
-            $<$<AND:$<CONFIG:Debug>,$<NOT:$<BOOL:${ORION2RE_ENABLE_ASAN}>>>:/RTC1>
-            $<$<CONFIG:Debug>:/GS>
-            $<$<CONFIG:Release>:/Gy>
-            $<$<CONFIG:Release>:/Oi>
-            $<$<CONFIG:Release>:/GS>
+            $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:Debug>,$<NOT:$<BOOL:${ORION2RE_ENABLE_ASAN}>>>:/RTC1>
+            $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:Debug>>:/GS>
+            "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:Release>>:/Gy;/Oi;/GS>"
         )
 
         target_link_options(orion2re PRIVATE

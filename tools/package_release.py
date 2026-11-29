@@ -175,6 +175,12 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
                     "App executable must remain a relative symlink")
             info = plistlib.loads(archive.read(f"{APP}/Contents/Info.plist"))
             require(info.get("CFBundleExecutable") == "orion2re", "Invalid app metadata")
+            require(info.get("CFBundleIconFile") == "orion2re.icns", "Invalid app icon metadata")
+            icon_path = f"{APP}/Contents/Resources/orion2re.icns"
+            require(icon_path in names, "Missing app icon")
+            icon = archive.read(icon_path)
+            require(len(icon) >= 8 and icon[:4] == b"icns" and
+                    int.from_bytes(icon[4:8], "big") == len(icon), "Invalid app icon")
     with tempfile.TemporaryDirectory(prefix="orion2re-extract-") as temporary:
         destination = Path(temporary)
         config = destination / "data" / "orion2re.cfg"
