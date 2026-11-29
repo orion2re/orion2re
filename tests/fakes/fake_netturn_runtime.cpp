@@ -251,8 +251,8 @@ namespace CMBTMOV1 {
 } // namespace CMBTMOV1
 
 namespace netcode {
-    void Net_End_Game_After_Save(int player_idx) {
-        TEST_NETTURN_DROP::ended_for_player = player_idx;
+    void Net_End_Game_After_Save(game::id_player player) {
+        TEST_NETTURN_DROP::ended_for_player = static_cast<int>(player.id);
     }
     void (*g_net_update_hook)() = nullptr;
     void (*g_net_send_hook)(int32_t, int16_t, void*, uint32_t) = nullptr;

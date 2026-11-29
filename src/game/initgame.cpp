@@ -287,7 +287,7 @@ namespace INITGAME {
             COLCALC::All_Colony_Calculations();
         }
         if (!finalization_succeeded) return false;
-        game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());
+        game_origin::state = game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, game_origin::Local_Date());
         FILEDEF::Save_Game(9);
         RUSS::Mox_Update();
 

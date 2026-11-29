@@ -949,7 +949,7 @@ DOCTEST_TEST_CASE("keyed planet records preserve gaps, order, and the next ID") 
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "planet roster underflow");
     auto restored_storage = std::make_unique<game::s_game_state>();
     auto& restored = *restored_storage;
-    DOCTEST_REQUIRE(SERIAL::Read_Planet_Block(restored, reader, 8));
+    DOCTEST_REQUIRE(SERIAL::Read_Planet_Block(restored, reader, SERIAL::KEYED_STATE_VERSION));
     DOCTEST_CHECK(restored == original);
     DOCTEST_CHECK((restored.planet_order == std::vector{*third, *first}));
     const auto created = game::Create_Planet(restored, {});
@@ -961,11 +961,11 @@ DOCTEST_TEST_CASE("keyed planet records preserve gaps, order, and the next ID") 
     std::copy_n(bytes.begin() + header_bytes, sizeof(uint32_t), bytes.begin() + header_bytes + SERIAL::PLANET_BYTES);
     SERIAL::Reader_ duplicate(bytes.data(), bytes.size(), "planet roster underflow", true);
     const auto before = restored;
-    DOCTEST_CHECK_FALSE(SERIAL::Read_Planet_Block(restored, duplicate, 8));
+    DOCTEST_CHECK_FALSE(SERIAL::Read_Planet_Block(restored, duplicate, SERIAL::KEYED_STATE_VERSION));
     DOCTEST_CHECK(restored == before);
 }
 
-DOCTEST_TEST_CASE("pre-v8 planet blocks import their implicit IDs in record order") {
+DOCTEST_TEST_CASE("pre-v9 planet blocks import their implicit IDs in record order") {
     const s_planet_data planet{.colony_id = game::NO_COLONY, .star_id = game::id_star{static_cast<uint32_t>(3)}, .orbit = 2, .id = game::id_planet{0}};
     std::array<uint8_t, sizeof(uint16_t) + sizeof(uint32_t) + SERIAL::PLANET_BYTES> bytes{};
     SERIAL::Writer_ untagged(bytes.data(), bytes.size(), "planet block overflow");
@@ -1342,7 +1342,7 @@ DOCTEST_TEST_CASE("narrow star notices encode roster rows rather than star keys"
     DOCTEST_CHECK(decoded.u.artemis.destination == notice.u.artemis.destination);
 }
 
-DOCTEST_TEST_CASE("version 8 leader records use fixed slot IDs") {
+DOCTEST_TEST_CASE("version 9 leader records use fixed slot IDs") {
     constexpr size_t record_size = SERIAL::LEADER_BYTES;
     std::array<uint8_t, MAX_LEADERS * record_size> bytes{};
     auto original_storage = std::make_unique<game::s_game_state>();
@@ -1414,14 +1414,14 @@ DOCTEST_TEST_CASE("keyed star records rebuild the index from their stored IDs") 
     auto loaded_storage = std::make_unique<game::s_game_state>();
     auto& loaded = *loaded_storage;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "star roster underflow");
-    DOCTEST_REQUIRE(SERIAL::Read_Star_Block(loaded, reader, 8));
+    DOCTEST_REQUIRE(SERIAL::Read_Star_Block(loaded, reader, SERIAL::KEYED_STATE_VERSION));
     DOCTEST_CHECK(reader.Remaining() == 0);
     DOCTEST_CHECK(loaded.stars == original.stars);
     DOCTEST_CHECK(loaded.next_star_id == 70003);
 
     std::copy_n(bytes.begin() + header, sizeof(uint32_t), bytes.begin() + header + SERIAL::KEYED_STAR_BYTES);
     SERIAL::Reader_ duplicate(bytes.data(), bytes.size(), "duplicate stars", true);
-    DOCTEST_CHECK_FALSE(SERIAL::Read_Star_Block(loaded, duplicate, 8));
+    DOCTEST_CHECK_FALSE(SERIAL::Read_Star_Block(loaded, duplicate, SERIAL::KEYED_STATE_VERSION));
     DOCTEST_CHECK(loaded.stars == original.stars);
 }
 
@@ -1438,7 +1438,7 @@ DOCTEST_TEST_CASE("version 0 ship locations migrate to configured ranges") {
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1500) == 1500);
 }
 
-DOCTEST_TEST_CASE("version 8 preserves game origin and failed loads leave it unchanged") {
+DOCTEST_TEST_CASE("version 9 preserves game origin and failed loads leave it unchanged") {
     auto state = std::make_unique<State_>();
     Bind_State_(*state);
     Fill_State_(*state);
@@ -1462,6 +1462,7 @@ DOCTEST_TEST_CASE("version 8 preserves game origin and failed loads leave it unc
     uint32_t seed = 0;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed));
+    DOCTEST_CHECK(metadata.version == 9);
     DOCTEST_CHECK(game_origin::state.date.year == 2026);
     DOCTEST_CHECK(game_origin::state.date.month == 11);
     DOCTEST_CHECK(game_origin::state.date.day == 29);
@@ -1537,8 +1538,8 @@ DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location
     const uint16_t old_version = 5;
     const uint32_t invalid_old_size = Strip_Leader_Ids_(bytes.get(), Strip_Planet_Ids_(bytes.get(),
         Pack_Freight_For_Older_Save_(bytes.get(), writer.Length())));
-    SERIAL::Reader_ wrong_v8_layout(bytes.get(), invalid_old_size, "test save underflow");
-    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&wrong_v8_layout, &metadata, &settings, &seed));
+    SERIAL::Reader_ wrong_v9_layout(bytes.get(), invalid_old_size, "test save underflow");
+    DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&wrong_v9_layout, &metadata, &settings, &seed));
     memcpy(bytes.get() + version_offset, &old_version, sizeof(old_version));
     SERIAL::Reader_ invalid_old_reader(bytes.get(), invalid_old_size, "test save underflow");
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
@@ -2690,7 +2691,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     interim_officer.employer = game::id_player{0};
     interim_officer.location = 0;
     auto interim_size = write();
-    // A live ship must have an explicit ID in v8.
+    // A live ship must have an explicit ID in v9.
     std::array<uint8_t, SERIAL::KEYED_SHIP_RECORD_BYTES> record{};
     SERIAL::Writer_ record_writer(record.data(), record.size(), "test ship record overflow");
     SERIAL::Write_Ship(record_writer, interim_ship);

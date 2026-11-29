@@ -37,7 +37,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
     DOCTEST_REQUIRE(config::Load_Startup_Config(
         "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
-    constexpr uint16_t last_fixture_version = 7;
+    constexpr uint16_t last_fixture_version = 8;
     for (uint16_t version = 0; version <= last_fixture_version; ++version) {
         const std::string name = "savegame_v" + std::to_string(version) + ".sav";
         DOCTEST_INFO(name);
@@ -113,6 +113,29 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message() ==
             (version >= 3 ? "Loaded config: base_game" : ""));
 
+        if (version == 8) {
+            const auto expected = std::make_unique<game::s_game_state>(game_state);
+            const auto origin = game_origin::state;
+            std::vector<uint8_t> current(SAVEGAME::BUFFER_CAPACITY);
+            SERIAL::Writer_ writer(current.data(), current.size(), "v9 conversion overflow");
+            DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, seed, &error));
+            SERIAL::Reader_ converted(current.data(), writer.Length(), "v9 conversion underflow", true);
+            DOCTEST_REQUIRE(SAVEGAME::Read_Game(&converted, &metadata, &settings, &seed, &error));
+            DOCTEST_CHECK(metadata.version == 9);
+            DOCTEST_CHECK(converted.Remaining() == 0);
+            DOCTEST_CHECK(seed == 0xCAFEBABE);
+            DOCTEST_CHECK(game_state.players == expected->players);
+            DOCTEST_CHECK(game_state.leaders == expected->leaders);
+            DOCTEST_CHECK(game_state.stars == expected->stars);
+            DOCTEST_CHECK(game_state.planets == expected->planets);
+            DOCTEST_CHECK(game_state.colonies == expected->colonies);
+            DOCTEST_CHECK(game_state.ships == expected->ships);
+            DOCTEST_CHECK(game_origin::state.date.year == origin.date.year);
+            DOCTEST_CHECK(game_origin::state.date.month == origin.date.month);
+            DOCTEST_CHECK(game_origin::state.date.day == origin.date.day);
+            DOCTEST_CHECK(std::string(game_origin::state.player_names) == origin.player_names);
+        }
+
         const auto saved_extent = version == 0 ? size_t{ORIGINAL_MAX_SHIPS} : game_state.ship_slots.size();
         const game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
         int quota = 0;
@@ -184,9 +207,9 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
                 DOCTEST_CHECK(SERIAL::Ship_Star_References_Are_Valid(ship, game_state));
                 if (location == star_count) DOCTEST_CHECK(ship.position.target == game::e_ship_target::antares);
                 std::vector<uint8_t> current(SAVEGAME::BUFFER_CAPACITY);
-                SERIAL::Writer_ save(current.data(), static_cast<uint32_t>(current.size()), "v8 imported ship overflow");
+                SERIAL::Writer_ save(current.data(), static_cast<uint32_t>(current.size()), "v9 imported ship overflow");
                 DOCTEST_REQUIRE(SAVEGAME::Write_Game(&save, description, seed, &error));
-                SERIAL::Reader_ reload(current.data(), save.Length(), "v8 imported ship underflow", true);
+                SERIAL::Reader_ reload(current.data(), save.Length(), "v9 imported ship underflow", true);
                 DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reload, &metadata, &settings, &seed, &error));
             }
 

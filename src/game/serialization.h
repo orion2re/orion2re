@@ -1,6 +1,9 @@
 #pragma once
 
 namespace SERIAL {
+    // Released v8 retains positional records; keyed native records start at v9.
+    inline constexpr uint16_t KEYED_STATE_VERSION = 9;
+
     class Reader_ {
       public:
         // Recoverable parsers opt in and check Failed() before accepting the result.

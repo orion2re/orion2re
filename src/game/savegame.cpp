@@ -33,7 +33,6 @@ namespace SAVEGAME {
         constexpr uint16_t JUMP_GATE_REDIRECT_STATE_VERSION = 4;
         constexpr uint16_t LUA_SAVE_SNAPSHOT_VERSION = 5;
         constexpr uint16_t EXPANDED_SHIP_CAPACITY_VERSION = 6;
-        constexpr uint16_t GAME_ORIGIN_VERSION = 8;
         constexpr int PREVIOUS_MAX_SHIPS = 9000;
         constexpr size_t SETTINGS_RESERVED_OFFSET = 0xE4;
         const uint8_t ZEROES[512] = {};
@@ -401,7 +400,7 @@ namespace SAVEGAME {
             player->color = reader->Read_Uint8();
             player->personality = reader->Read_Uint8();
             player->objectives = reader->Read_Uint8();
-            player->home_planet_id = version >= 8 ? game::id_planet{reader->Read_Uint32()}
+            player->home_planet_id = version >= SERIAL::KEYED_STATE_VERSION ? game::id_planet{reader->Read_Uint32()}
                 : SERIAL::Decode_Legacy_Planet_Reference(reader->Read_Int16());
             player->network_player_id = reader->Read_Int16();
             player->player_done_flags = reader->Read_Int8();
@@ -416,7 +415,7 @@ namespace SAVEGAME {
             player->food_freighted = reader->Read_Int16();
             player->settlers_freighted = reader->Read_Int16();
             for (int i = 0; i < ORIGINAL_MAX_FREIGHTED_SETTLERS; ++i) {
-                player->settlers[i] = version >= 8 ? SERIAL::Read_Settler(*reader)
+                player->settlers[i] = version >= SERIAL::KEYED_STATE_VERSION ? SERIAL::Read_Settler(*reader)
                     : version == LEGACY_VERSION ? SERIAL::Decode_Classic_Settler(reader->Read_Uint32())
                     : SERIAL::Decode_Packed_Settler(reader->Read_Uint64());
             }
@@ -515,7 +514,7 @@ namespace SAVEGAME {
             Read_Int32_Array(reader, player->diplomacy_proposal_exchange_max_value, MAX_PLAYERS);
             reader->Read_Bytes(player->diplomacy_proposal_exchange_tech, sizeof(player->diplomacy_proposal_exchange_tech));
             for (auto& star : player->diplomacy_proposal_system_bribe) star = game::Star_Key_At_Slot(state, reader->Read_Int16());
-            player->sneak_attack_planet = version >= 8 ? game::id_planet{reader->Read_Uint32()}
+            player->sneak_attack_planet = version >= SERIAL::KEYED_STATE_VERSION ? game::id_planet{reader->Read_Uint32()}
                 : SERIAL::Decode_Legacy_Planet_Reference(reader->Read_Int16());
             player->sneak_attack_message = reader->Read_Int8();
             player->sneak_attack_player = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
@@ -533,7 +532,7 @@ namespace SAVEGAME {
             Read_Int16_Array(reader, player->last_diplomacy_proposal_turn, MAX_PLAYERS);
             Read_Int16_Array(reader, player->diplomacy_proposal_rejection, MAX_PLAYERS);
             for (auto& target : player->opportunity_planet_id) {
-                target = version >= 8 ? game::id_planet{reader->Read_Uint32()}
+                target = version >= SERIAL::KEYED_STATE_VERSION ? game::id_planet{reader->Read_Uint32()}
                     : SERIAL::Decode_Legacy_Planet_Reference(reader->Read_Int16());
             }
             Read_Int16_Array(reader, player->opportunity_planet_value, MAX_PLAYERS);
@@ -856,10 +855,10 @@ namespace SAVEGAME {
             *random_seed = reader->Read_Uint32();
             const auto colony_count = reader->Read_Uint16();
             std::vector<SERIAL::s_colony_queue_key> queue_keys;
-            if (!(version >= 8 ? SERIAL::Read_Keyed_Colony_Block(state, *reader, colony_count, &queue_keys)
+            if (!(version >= SERIAL::KEYED_STATE_VERSION ? SERIAL::Read_Keyed_Colony_Block(state, *reader, colony_count, &queue_keys)
                         : SERIAL::Read_Legacy_Colony_Block(state, *reader, version, colony_count))) return false;
             if (!SERIAL::Read_Planet_Block(state, *reader, version)) return false;
-            if (version < 8) Repair_Legacy_Colony_Links(state);
+            if (version < SERIAL::KEYED_STATE_VERSION) Repair_Legacy_Colony_Links(state);
             if (!SERIAL::Read_Star_Block(state, *reader, version)) return false;
             if (stream == e_state_stream::save && !SERIAL::Read_Leader_State(state, *reader, version)) return false;
             const uint16_t player_count = reader->Read_Uint16();
@@ -874,7 +873,7 @@ namespace SAVEGAME {
                 ? PREVIOUS_MAX_SHIPS
                 : MAX_SHIPS;
             if (extent < 0 || extent > ship_capacity) return false;
-            state.next_ship_id = version >= 8 ? reader->Read_Uint32() : static_cast<uint32_t>(extent);
+            state.next_ship_id = version >= SERIAL::KEYED_STATE_VERSION ? reader->Read_Uint32() : static_cast<uint32_t>(extent);
             const int ship_record_count = version == LEGACY_VERSION ? ORIGINAL_MAX_SHIPS : extent;
             if (extent > ship_record_count) return false;
             state.ship_slots.assign(extent, game::NO_SHIP);
@@ -887,7 +886,7 @@ namespace SAVEGAME {
                     state.spare_ship_owners[i] = ship.owner;
                     continue;
                 }
-                if (version >= 8) {
+                if (version >= SERIAL::KEYED_STATE_VERSION) {
                     const game::id_ship id{reader->Read_Uint32()};
                     if (id != game::NO_SHIP && (id.id >= state.next_ship_id || state.ships.contains(id))) return false;
                     ship.id = id;
@@ -912,7 +911,7 @@ namespace SAVEGAME {
                 }
             }
             if (validate_references) {
-                for (auto& [id, colony] : state.colonies) game::Import_Colony_Queue(state, colony, version < 8);
+                for (auto& [id, colony] : state.colonies) game::Import_Colony_Queue(state, colony, version < SERIAL::KEYED_STATE_VERSION);
                 game::Import_Leader_Ship_Assignments(state);
             }
             if (reader->Failed()) return false;
@@ -957,7 +956,7 @@ namespace SAVEGAME {
             }
             for (auto& msg : MSG_::msgs) {
                 SERIAL::Read_Message(reader, &msg, version, &state);
-                if (validate_references) SERIAL::Import_Notice_Ship_Target(state, msg, version < 8);
+                if (validate_references) SERIAL::Import_Notice_Ship_Target(state, msg, version < SERIAL::KEYED_STATE_VERSION);
             }
             reader->Read_Bytes(MSG_::first_msg, sizeof(MSG_::first_msg));
             reader->Read_Bytes(MSG_::max_msgs, sizeof(MSG_::max_msgs));
@@ -976,7 +975,7 @@ namespace SAVEGAME {
             MOX::cur_map_x = reader->Read_Int16();
             MOX::cur_map_y = reader->Read_Int16();
             auto& system_box = MOX::moveable_box[0];
-            if (version >= 8) {
+            if (version >= SERIAL::KEYED_STATE_VERSION) {
                 system_box.star_id = game::id_star{reader->Read_Uint32()};
                 reader->Skip(1000 - sizeof(uint32_t));
                 if (system_box.star_id.get() != game::NO_STAR && !state.stars.contains(system_box.star_id.get())) return false;
@@ -998,7 +997,7 @@ namespace SAVEGAME {
                     for (int settler_idx = ORIGINAL_MAX_FREIGHTED_SETTLERS;
                          settler_idx < MAX_FREIGHTED_SETTLERS;
                          ++settler_idx) {
-                        state.players[player_idx].settlers[settler_idx] = version >= 8
+                        state.players[player_idx].settlers[settler_idx] = version >= SERIAL::KEYED_STATE_VERSION
                             ? SERIAL::Read_Settler(*reader)
                             : SERIAL::Decode_Packed_Settler(reader->Read_Uint64());
                     }
@@ -1007,7 +1006,7 @@ namespace SAVEGAME {
             if (version >= JUMP_GATE_REDIRECT_STATE_VERSION) {
                 for (int ship_idx = 0; ship_idx < static_cast<int16_t>(state.ship_slots.size()); ++ship_idx) {
                     game::id_star destination = game::NO_STAR;
-                    if (version >= 8) {
+                    if (version >= SERIAL::KEYED_STATE_VERSION) {
                         const game::id_star key{reader->Read_Uint32()};
                         if (key != game::NO_STAR && !state.stars.contains(key)) return false;
                         destination = key;
@@ -1027,7 +1026,7 @@ namespace SAVEGAME {
             if (validate_references) {
                 for (auto& [key, ship] : state.ships) {
                     if (SERIAL::Ship_Star_References_Are_Valid(ship, state)) continue;
-                    if (version >= 8) return false;
+                    if (version >= SERIAL::KEYED_STATE_VERSION) return false;
                     // Legacy numeric locations may fit the capacity without
                     // identifying a saved star. Never publish that hull as active.
                     const auto slot = game::Ship_Slot(state, key);

@@ -895,7 +895,7 @@ namespace NETMOX {
         RUSS::Mox_Update();
 
         {
-            if (!SERIAL::Read_Planet_Block(state, reader, 8)) {
+            if (!SERIAL::Read_Planet_Block(state, reader, SERIAL::KEYED_STATE_VERSION)) {
                 exitm::Exit_With_Message("invalid broadcast planet records");
             }
         }
@@ -1497,12 +1497,12 @@ namespace NETMOX {
         }
     }
 
-    bool Is_Disconnect_Recovery_Host(int player_idx, int32_t sender_network_id) {
-        if (net.is_network_active == 0 || !Is_Connected_Game_Player(player_idx)) {
+    bool Is_Disconnect_Recovery_Host(game::id_player dropped_player, int32_t sender_network_id) {
+        if (net.is_network_active == 0 || !Is_Connected_Game_Player(dropped_player)) {
             return false;
         }
-        const int coordinator = Elect_Disconnect_Recovery_Coordinator(player_idx);
-        return coordinator >= 0 && MOX::player[coordinator].network_player_id == sender_network_id;
+        const auto coordinator = Elect_Disconnect_Recovery_Coordinator(dropped_player);
+        return coordinator != game::NO_PLAYER && game::current_state.players[coordinator.id].network_player_id == sender_network_id;
     }
 
     int __cdecl Decode_Difference_Buffer(s_net_snapshot_cache* cache, uint8_t* out_buffer, int max_out_len, uint8_t* diff_buffer, int diff_len) {
