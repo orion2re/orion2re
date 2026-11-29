@@ -83,6 +83,7 @@ local function repair_primary_choices(player)
         set_available(technologies, "ground_batteries", false)
         set_available(technologies, "powered_armor", true)
     end
+
     local anti_matter_torpedo =
         technologies:is_available("anti_matter_torpedo")
     local proton_torpedo = technologies:is_available("proton_torpedo")
@@ -116,8 +117,7 @@ local function repair_weapons(player)
     if all_unavailable(technologies, {
             "disrupter_cannon", "death_ray", "mauler_device",
         }) then
-        set_available(technologies, "mauler_device", true)
-        set_available(technologies, "phase_shifter", false)
+        set_available(technologies, "death_ray", true)
         set_available(technologies, "death_spores", false)
     end
     local merculite_missile =
@@ -173,6 +173,7 @@ local function repair_spaceport(player)
     if is_unavailable(technologies, "spaceport") then
         set_available(technologies, "spaceport", true)
         set_available(technologies, "alien_management_center", false)
+		set_available(technologies, "xeno_psychology", false)
     end
 end
 
@@ -189,10 +190,10 @@ end
 local function repair_pollution(player)
     local technologies = player.technologies
     if not player:has_trait("tolerant") and
-            all_unavailable(technologies, {
-                "pollution_processor", "atmospheric_renewer",
-                "nano_disassemblers",
-            }) then
+	is_unavailable(technologies,"pollution_processor","atmospheric_renewer") or 
+	is_unavailable(technologies,"pollution_processor","nano_disassemblers") or 
+	is_unavailable(technologies,"atmospheric_renewer","nano_disassemblers")
+        then
         set_available(technologies, "core_waste_dumps", true)
         set_available(technologies, "battlestation", false)
         set_available(technologies, "titan_construction", false)
@@ -262,4 +263,3 @@ return function(event)
     game.rng:set_seed(seed)
     if not succeeded then error(diagnostic, 0) end
 end
-
