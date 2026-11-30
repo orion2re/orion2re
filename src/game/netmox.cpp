@@ -69,12 +69,8 @@ namespace NETMOX {
         }
 
         int Elect_Disconnect_Recovery_Coordinator(int disconnected_player_idx) {
-            for (int i = 0; i < MOX::NUM_PLAYERS && i < MAX_PLAYERS; ++i) {
-                if (i != disconnected_player_idx && MOX::player[i].network_player_id != -1) {
-                    return i;
-                }
-            }
-            return -1;
+            return Determine_Host_Player(MOX::player, MOX::NUM_PLAYERS,
+                net.host_election_id, disconnected_player_idx);
         }
 
         bool Is_Local_Player_Slot(int player_idx) {

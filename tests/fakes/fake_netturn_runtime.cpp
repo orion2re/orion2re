@@ -189,13 +189,19 @@ namespace NEXTTURN {
     }
 } // namespace NEXTTURN
 
+namespace TEST_NETTURN_SYNC {
+    void (*combat_hook)() = nullptr;
+}
+
 namespace COMBFIND {
     s_combfind_star_has_player* current_star_has_player = nullptr;
     uint8_t* current_star_has_nonplayer = nullptr;
     s_combfind_star_has_player (*star_has_player)[MAX_STARS + 1][MAX_PLAYERS] = nullptr;
     uint8_t (*star_has_nonplayer)[MAX_STARS + 1] = nullptr;
 
-    void __cdecl Client_Combat_Loop() {}
+    void __cdecl Client_Combat_Loop() {
+        if (TEST_NETTURN_SYNC::combat_hook != nullptr) TEST_NETTURN_SYNC::combat_hook();
+    }
     void __cdecl Do_Net_Combat_Update(bool) {}
     void __cdecl Copy_Target_Info(s_combfind_target*) {}
     int16_t __cdecl Target_Colony_To_Planet(int16_t colony_idx) {

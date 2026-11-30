@@ -11,6 +11,12 @@ struct s_net_snapshot_cache {
 };
 
 namespace NETMOX {
+    /** Keeps an eligible established host, otherwise chooses the lowest eligible slot, excluding a departing peer. */
+    int32_t Determine_Host_Player(const s_player* players, int32_t num_players, int16_t established_host_id, int32_t excluded_player = -1);
+
+    /** Publishes gameplay authority for routing, snapshots, and Lua without changing this peer's own ID. */
+    void Select_Gameplay_Host(s_network* network, const s_player* players, int32_t num_players);
+
     constexpr uint32_t NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES = 8 * 1024 * 1024;
 
     extern s_network net;
