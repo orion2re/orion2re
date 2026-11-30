@@ -1210,6 +1210,33 @@ namespace BEAMS {
         }
     }
 
+    void Get_Beam_Target_Visuals(int16_t target_id, bool is_non_ship_target, int16_t* facing, int16_t* size_class) {
+        // Projectile impacts stay small and directionless, including after the stack is removed.
+        *facing = 0;
+        *size_class = 0;
+        if (!is_non_ship_target) {
+            *facing = MOX::combat_data[target_id].facing_dir;
+            *size_class = MOX::combat_data[target_id].size_class;
+        }
+    }
+
+    const s_beam_fx_entry* Get_Beam_FX_Entry(const s_beam_fx_entry* fx_entries, int16_t index) {
+        if (fx_entries == nullptr || index < 0 || index >= 16) {
+            return nullptr;
+        }
+        return &fx_entries[index];
+    }
+
+    bool Can_Advance_Beam_FX_Slot(const s_beam_fx_entry* fx_entries, int16_t other_index, int16_t other_frame) {
+        // A waiting slot permits its partner to process the reflected entry.
+        if (other_index == -1000) {
+            return true;
+        }
+        const s_beam_fx_entry* other_entry = Get_Beam_FX_Entry(fx_entries, other_index);
+        return other_entry != nullptr &&
+            (other_entry->weapon_id <= WEAPON_NO_WEAPONS || other_frame >= 9);
+    }
+
     /**
      * Drive the full beam-weapon visual sequence for one attack exchange.
      * @param fx_entries Beam effect entries to play in sequence.
@@ -1235,7 +1262,9 @@ namespace BEAMS {
 
         if (fx_entries[0].weapon_id == 0x2e || TECHDATA::weapons[fx_entries[0].weapon_id].type == 0) {
             int16_t attacker_facing_dir = MOX::combat_data[attacker_ship_id].facing_dir;
-            int16_t target_facing_dir = MOX::combat_data[target_id].facing_dir;
+            int16_t target_facing_dir;
+            int16_t target_size_class;
+            Get_Beam_Target_Visuals(target_id, is_non_ship_target != 0, &target_facing_dir, &target_size_class);
 
             int16_t attacker_center_x, attacker_center_y;
             COMBINIT::Ship_Center_Offsets(attacker_ship_id, &attacker_center_x, &attacker_center_y);
@@ -1369,7 +1398,7 @@ namespace BEAMS {
                                 if (attacker_ship_id > 0) {
                                     FIREPTS::Calc_FP_Offsets(&fp_x, &fp_y, weapon_id, shot_count, attacker_owner, attacker_ship_id, attacker_picture_num, (uint8_t)attacker_facing_dir, (uint8_t)target_bearing, fp_idx_val);
                                 }
-                                Fire_Weapon(attacker_center_x + fp_x, attacker_center_y + fp_y, target_center_x + rand_offsets[i + 2], target_center_y + rand_offsets[i], attacker_facing_dir, target_facing_dir, fx->weapon_id, frame_idx[i], i, MOX::combat_data[target_id].size_class, fx->result_flags, fx->special_flag, is_non_ship_target, fp_idx_val, g_reflection_state_flag, MOX::combat_data[attacker_ship_id].size_class, fx->specials, 1);
+                                Fire_Weapon(attacker_center_x + fp_x, attacker_center_y + fp_y, target_center_x + rand_offsets[i + 2], target_center_y + rand_offsets[i], attacker_facing_dir, target_facing_dir, fx->weapon_id, frame_idx[i], i, target_size_class, fx->result_flags, fx->special_flag, is_non_ship_target, fp_idx_val, g_reflection_state_flag, MOX::combat_data[attacker_ship_id].size_class, fx->specials, 1);
                             }
                         }
                     }
@@ -1379,11 +1408,7 @@ namespace BEAMS {
                         if (current_fx <= -1) {
                             int16_t other_i = (i == 0) ? 1 : 0;
                             int16_t other_fx = current_fx_idx[other_i];
-                            if (other_fx != -1 && other_fx < 16) {
-                                if (fx_entries[other_fx].weapon_id <= WEAPON_NO_WEAPONS || frame_idx[other_i] >= 9) {
-                                    skip_frame_increment = true;
-                                }
-                            }
+                            skip_frame_increment = Can_Advance_Beam_FX_Slot(fx_entries, other_fx, frame_idx[other_i]);
                         } else {
                             int16_t max_frames = Get_Max_Frames();
                             if (frame_idx[i] >= max_frames) {
@@ -1396,14 +1421,15 @@ namespace BEAMS {
                             special_timer[i]--;
                             if (special_timer[i] <= 0) {
                                 special_timer[i] = 0;
-                                s_beam_fx_entry* next_fx = &fx_entries[fx_idx + 1];
-                                if (next_fx->weapon_id <= WEAPON_NO_WEAPONS || fx_idx + 1 >= 16) {
+                                const s_beam_fx_entry* next_fx = Get_Beam_FX_Entry(fx_entries, fx_idx + 1);
+                                if (next_fx == nullptr || next_fx->weapon_id <= WEAPON_NO_WEAPONS) {
                                     current_fx_idx[i] = (int16_t)0xffff;
                                 } else {
                                     if (next_fx->is_damage_entry == 0) {
                                         fx_idx++;
                                         current_fx_idx[i] = fx_idx;
-                                        if (fx_entries[fx_idx + 1].is_damage_entry != 0) {
+                                        const s_beam_fx_entry* following_fx = Get_Beam_FX_Entry(fx_entries, fx_idx + 1);
+                                        if (following_fx != nullptr && following_fx->is_damage_entry != 0) {
                                             g_reflection_state_flag = 1;
                                             reflection_field_display_status = 1;
                                         }

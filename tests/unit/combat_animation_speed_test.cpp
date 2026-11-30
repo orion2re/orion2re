@@ -141,6 +141,32 @@ DOCTEST_TEST_CASE("rotation rules ignore cached screen coordinates after a camer
     }
 }
 
+DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in every mode") {
+    for (int mode = 0; mode < 4; ++mode) {
+        for (int super_fast = 0; super_fast < 2; ++super_fast) {
+            for (int shields = 0; shields < 2; ++shields) {
+                s_combat_state state;
+                state.Set_Mode(mode);
+                MOX::super_fast_flag = (int16_t)super_fast;
+                MOX::shields_flag = (int16_t)shields;
+                MOX::combat_grid[16][10] = 2;
+                const uint32_t seed = game_random::Get_Random_Seed();
+
+                DOCTEST_CAPTURE(mode);
+                DOCTEST_CAPTURE(super_fast);
+                DOCTEST_CAPTURE(shields);
+                DOCTEST_CHECK(CMBTMOV1::Move_Ship(1, 16, 10, 0) == 0);
+                DOCTEST_CHECK(MOX::shields_flag == shields);
+                DOCTEST_CHECK(MOX::dont_draw_ship == -1);
+                DOCTEST_CHECK((state.combat[1].x == 10));
+                DOCTEST_CHECK((state.combat[1].y == 10));
+                DOCTEST_CHECK((state.combat[1].movement_left == 20));
+                DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+            }
+        }
+    }
+}
+
 DOCTEST_TEST_CASE("real movement makes the same defensive fire rolls at every animation speed") {
     for (int mode = 0; mode < 4; ++mode) {
         s_combat_state state;
@@ -156,6 +182,67 @@ DOCTEST_TEST_CASE("real movement makes the same defensive fire rolls at every an
         DOCTEST_CHECK((state.combat[1].y == 10));
         DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
     }
+}
+
+DOCTEST_TEST_CASE("missile beam attacks ignore ship equipment at the matching slot") {
+    test::s_saved_value saved_displacement_chance{CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent};
+    for (int displacement = 0; displacement < 2; ++displacement) {
+        s_combat_state state;
+        state.Set_Target_Stack(3);
+        state.Set_Beam(0, 1);
+        if (displacement != 0) {
+            state.combat[3].special_device_flags[SPECIAL_DISPLACEMENT_DEVICE / 8] |=
+                (uint8_t)(1u << (SPECIAL_DISPLACEMENT_DEVICE % 8));
+        }
+        CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent = 100;
+        const uint32_t expected_seed = state.Seed_After_Rolls(1);
+
+        DOCTEST_CAPTURE(displacement);
+        CMBTFIRE::Fire_Ship(1, 200, 200, 3, 210, 210, TARGET_TYPE_MISSILE);
+
+        DOCTEST_CHECK((state.missiles[3].quantity == 2));
+        DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
+        DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+    }
+}
+
+DOCTEST_TEST_CASE("beam attacks accept missile slots beyond the combat ship array") {
+    s_combat_state state;
+    state.Set_Target_Stack(3);
+    state.Set_Beam(0, 1);
+    constexpr int16_t missile_idx = MAX_COMBAT_FLYERS - 1;
+    static_assert(missile_idx >= MAX_COMBAT_SHIPS);
+    state.missiles[missile_idx] = state.missiles[3];
+    state.missiles[3] = {};
+    const uint32_t expected_seed = state.Seed_After_Rolls(1);
+
+    CMBTFIRE::Fire_Ship(1, 200, 200, missile_idx, 210, 210, TARGET_TYPE_MISSILE);
+
+    DOCTEST_CHECK((state.missiles[missile_idx].quantity == 2));
+    DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+}
+
+DOCTEST_TEST_CASE("beam target visuals distinguish projectile slots from ship slots") {
+    s_combat_state state;
+    state.combat[3].facing_dir = 13;
+    state.combat[3].size_class = 5;
+
+    for (int16_t target : {int16_t{3}, int16_t{MAX_COMBAT_FLYERS - 1}}) {
+        int16_t facing = -1;
+        int16_t size_class = -1;
+        BEAMS::Get_Beam_Target_Visuals(target, true, &facing, &size_class);
+        DOCTEST_CHECK(facing == 0);
+        DOCTEST_CHECK(size_class == 0);
+    }
+
+    state.combat[2].facing_dir = 7;
+    state.combat[2].size_class = 4;
+    int16_t facing = -1;
+    int16_t size_class = -1;
+    BEAMS::Get_Beam_Target_Visuals(2, false, &facing, &size_class);
+    DOCTEST_CHECK(facing == 7);
+    DOCTEST_CHECK(size_class == 4);
 }
 
 DOCTEST_TEST_CASE("real ship firing applies queued beam kills exactly once without rendering") {
@@ -229,6 +316,44 @@ DOCTEST_TEST_CASE("real point defence destroys an incoming missile stack without
     DOCTEST_CHECK((state.missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((state.combat[1].weapons[0].shots_left == 0));
     DOCTEST_CHECK((state.combat[1].weapons[0].active == 1));
+}
+
+DOCTEST_TEST_CASE("beam FX lookup handles a full reflected volley without a spare terminator") {
+    s_beam_fx_entry volley[16] = {};
+    for (int16_t slot = 0; slot < 8; ++slot) {
+        volley[slot * 2].weapon_id = WEAPON_LASER_CANNON;
+        volley[slot * 2].shot_count = 1;
+        volley[slot * 2 + 1] = volley[slot * 2];
+        volley[slot * 2 + 1].is_damage_entry = 1;
+    }
+
+    for (int16_t index = 0; index < 16; ++index) {
+        const s_beam_fx_entry* entry = BEAMS::Get_Beam_FX_Entry(volley, index);
+        DOCTEST_REQUIRE(entry == &volley[index]);
+        DOCTEST_CHECK((entry->weapon_id == WEAPON_LASER_CANNON));
+        DOCTEST_CHECK((entry->is_damage_entry == index % 2));
+    }
+
+    DOCTEST_CHECK(BEAMS::Get_Beam_FX_Entry(volley, 16) == nullptr);
+    DOCTEST_CHECK(BEAMS::Get_Beam_FX_Entry(volley, -1) == nullptr);
+    DOCTEST_CHECK(BEAMS::Get_Beam_FX_Entry(volley, -1000) == nullptr);
+    DOCTEST_CHECK(BEAMS::Get_Beam_FX_Entry(nullptr, 0) == nullptr);
+}
+
+DOCTEST_TEST_CASE("beam FX waiting slots advance reflections without indexing the waiting marker") {
+    s_beam_fx_entry volley[16] = {};
+    for (auto& entry : volley) {
+        entry.weapon_id = WEAPON_LASER_CANNON;
+    }
+
+    DOCTEST_CHECK(BEAMS::Can_Advance_Beam_FX_Slot(volley, -1000, 0));
+    DOCTEST_CHECK_FALSE(BEAMS::Can_Advance_Beam_FX_Slot(volley, -1, 20));
+    DOCTEST_CHECK_FALSE(BEAMS::Can_Advance_Beam_FX_Slot(volley, 16, 20));
+    DOCTEST_CHECK_FALSE(BEAMS::Can_Advance_Beam_FX_Slot(volley, 15, 8));
+    DOCTEST_CHECK(BEAMS::Can_Advance_Beam_FX_Slot(volley, 15, 9));
+
+    volley[15].weapon_id = WEAPON_NO_WEAPONS;
+    DOCTEST_CHECK(BEAMS::Can_Advance_Beam_FX_Slot(volley, 15, 0));
 }
 
 DOCTEST_TEST_CASE("beam presentation does not apply missile damage") {

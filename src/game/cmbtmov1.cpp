@@ -201,11 +201,11 @@ namespace CMBTMOV1 {
             int16_t center_x, center_y;
             COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
 
-            MOX::shields_flag = 0;
-
             if (MOX::combat_grid[dest_x][dest_y] != 2000) {
                 return 0;
             }
+
+            MOX::shields_flag = 0;
 
             int16_t start_x_px = ship->x * 20;
             int16_t start_y_px = ship->y * 20;
