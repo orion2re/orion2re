@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mutex>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -87,8 +88,10 @@ namespace vfs_detail {
         char user_config_path[VFS_MAX_PATH];
         char user_mods_path[VFS_MAX_PATH];
         std::vector<std::string> raw_search_paths;
+        std::mutex diagnostics_mutex;
         std::unordered_set<std::string> warned_missing;
         bool warned_missing_paths = false;
+        std::unordered_set<std::string> logged_lbx_overrides;
         std::vector<s_vfs_zip_archive> zip_archives;
         std::vector<s_vfs_zip_cache_entry> zip_entries;
         std::vector<s_vfs_package_layer> package_layers;

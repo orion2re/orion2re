@@ -37,7 +37,13 @@ namespace vfs {
     int8_t Commit_Mount_Transaction(s_vfs_mount_transaction* transaction);
     void Discard_Mount_Transaction(s_vfs_mount_transaction* transaction);
 
-    s_vfs_file* fopen(const char* path, const char* mode);
+    enum e_vfs_missing_policy {
+        VFS_WARN_IF_MISSING,
+        VFS_ALLOW_MISSING,
+    };
+
+    // Optional probes do not log or consume missing-file diagnostics.
+    s_vfs_file* fopen(const char* path, const char* mode, e_vfs_missing_policy missing_policy = VFS_WARN_IF_MISSING);
     s_vfs_file* fopen_lbx(const char* lbx_name, int32_t entry_idx);
 
     // Start cursor at zero; close each returned file. Do not change mounts while

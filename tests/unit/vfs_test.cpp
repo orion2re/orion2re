@@ -17,6 +17,35 @@
 namespace test_vfs_detail {
     namespace fs = std::filesystem;
 
+    class Scoped_Vfs_Log_Capture {
+      public:
+        Scoped_Vfs_Log_Capture() {
+            SDL_GetLogOutputFunction(&previous_output_, &previous_userdata_);
+            previous_priority_ = SDL_GetLogPriority(SDL_LOG_CATEGORY_APPLICATION);
+            SDL_SetLogPriority(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO);
+            SDL_SetLogOutputFunction([](void* userdata, int category, SDL_LogPriority priority, const char* message) {
+                if (category != SDL_LOG_CATEGORY_APPLICATION) return;
+                auto* capture = static_cast<Scoped_Vfs_Log_Capture*>(userdata);
+                if (priority == SDL_LOG_PRIORITY_WARN) capture->warnings += std::string(message) + "\n";
+                if (priority == SDL_LOG_PRIORITY_INFO) capture->info += std::string(message) + "\n";
+            },
+                this);
+        }
+
+        ~Scoped_Vfs_Log_Capture() {
+            SDL_SetLogOutputFunction(previous_output_, previous_userdata_);
+            SDL_SetLogPriority(SDL_LOG_CATEGORY_APPLICATION, previous_priority_);
+        }
+
+        std::string warnings;
+        std::string info;
+
+      private:
+        SDL_LogOutputFunction previous_output_ = nullptr;
+        void* previous_userdata_ = nullptr;
+        SDL_LogPriority previous_priority_;
+    };
+
     std::string Read_Vfs_File_(const char* path) {
         s_vfs_file* file = vfs::fopen(path, "rb");
         if (file == nullptr) return {};
@@ -256,6 +285,31 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         DOCTEST_CHECK(first.find(cd) != std::string::npos);
         DOCTEST_CHECK(second.find("other.lbx") != std::string::npos);
         DOCTEST_CHECK(second.find(base) == std::string::npos);
+    }
+
+    DOCTEST_TEST_CASE("optional opens preserve required-file warnings and search path diagnostics") {
+        test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
+        test_dir.Write_File("present.dat", "payload");
+        const std::string base = test_dir.root_path().string();
+        DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
+        test_vfs_detail::Scoped_Vfs_Log_Capture log;
+
+        DOCTEST_CHECK(vfs::fopen("missing.dat", "rb", vfs::VFS_ALLOW_MISSING) == nullptr);
+        DOCTEST_CHECK(vfs::fopen("another.dat", "rb", vfs::VFS_ALLOW_MISSING) == nullptr);
+        DOCTEST_CHECK(log.warnings.empty());
+        s_vfs_file* file = vfs::fopen("PRESENT.DAT", "rb", vfs::VFS_ALLOW_MISSING);
+        DOCTEST_REQUIRE(file != nullptr);
+        char contents[8] = {};
+        DOCTEST_CHECK(vfs::fread(contents, 1, 7, file) == 7);
+        DOCTEST_CHECK(std::string(contents) == "payload");
+        DOCTEST_CHECK(vfs::fclose(file) == 0);
+
+        DOCTEST_CHECK(vfs::fopen("MISSING.DAT", "rb") == nullptr);
+        DOCTEST_CHECK(vfs::fopen("missing.dat", "rb") == nullptr);
+        DOCTEST_CHECK(std::count(log.warnings.begin(), log.warnings.end(), '\n') == 1);
+        DOCTEST_CHECK(log.warnings.find("MISSING.DAT") != std::string::npos);
+        DOCTEST_CHECK(log.warnings.find(base) != std::string::npos);
+        DOCTEST_CHECK(log.info.empty());
     }
 
     DOCTEST_TEST_CASE("vfs requires initialization before assets can be opened") {
@@ -640,6 +694,160 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         DOCTEST_CHECK(vfs::fread(buffer.data(), 1, 9, file) == 9);
         DOCTEST_CHECK(std::string(buffer.data(), 9) == "zip-theme");
         DOCTEST_CHECK(vfs::fclose(file) == 0);
+    }
+
+    DOCTEST_TEST_CASE("LBX fallback reads do not report absent optional entry overrides") {
+        test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
+        test_dir.Write_Lbx_File("TEST.LBX", {"payload"});
+        DOCTEST_SUBCASE("raw LBX") {}
+        DOCTEST_SUBCASE("ZIP LBX") {
+            std::ifstream input(test_dir.root_path() / "TEST.LBX", std::ios::binary);
+            const std::string contents((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+            test_dir.Write_Zip_File("data/base.zip", {{"TEST.LBX", contents}});
+        }
+        const std::string base = test_dir.root_path().string();
+        DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
+        test_vfs_detail::Scoped_Vfs_Log_Capture log;
+        for (const char* name : {"test.lbx", "TEST.LBX"}) {
+            s_vfs_file* file = vfs::fopen_lbx(name, 0);
+            DOCTEST_REQUIRE(file != nullptr);
+            char contents[8] = {};
+            DOCTEST_CHECK(vfs::fread(contents, 1, 7, file) == 7);
+            DOCTEST_CHECK(std::string(contents) == "payload");
+            DOCTEST_CHECK(vfs::fclose(file) == 0);
+        }
+        DOCTEST_CHECK(log.warnings.empty());
+        DOCTEST_CHECK(log.info.empty());
+
+        DOCTEST_CHECK(vfs::fopen_lbx("missing.lbx", 0) == nullptr);
+        DOCTEST_CHECK(vfs::fopen_lbx("MISSING.LBX", 0) == nullptr);
+        DOCTEST_CHECK(std::count(log.warnings.begin(), log.warnings.end(), '\n') == 1);
+        DOCTEST_CHECK(log.warnings.find("'missing.lbx' not found") != std::string::npos);
+        DOCTEST_CHECK(log.warnings.find("/000") == std::string::npos);
+        DOCTEST_CHECK(log.warnings.find(base) != std::string::npos);
+    }
+
+    DOCTEST_TEST_CASE("LBX entry overrides log each canonical entry and source once at info priority") {
+        test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
+        const std::string base = test_dir.root_path().string();
+        bool package = false;
+        std::string expected_source;
+        DOCTEST_SUBCASE("development override") {
+            test_dir.Write_File("data/overrides/TEST.LBX/000", "payload");
+            expected_source = "'data/overrides'";
+        }
+        DOCTEST_SUBCASE("directory package") {
+            test_dir.Write_File("data/mods/sample/data/TEST.LBX/000", "payload");
+            package = true;
+            expected_source = "package 'sample'";
+        }
+        DOCTEST_SUBCASE("ZIP package") {
+            test_dir.Write_Zip_File("data/mods/sample.zip", {{"data/TEST.LBX/000", "payload"}});
+            package = true;
+            expected_source = "package 'sample'";
+        }
+        DOCTEST_SUBCASE("base archive") {
+            test_dir.Write_Zip_File("data/base.zip", {{"TEST.LBX/000", "payload"}});
+            expected_source = "archive '" + base + "/data/base.zip'";
+        }
+        DOCTEST_SUBCASE("shared data") {
+            test_dir.Write_File("data/TEST.LBX/000", "payload");
+            expected_source = "'data/' under '" + base + "/'";
+        }
+        DOCTEST_SUBCASE("base game folder") {
+            test_dir.Write_File("TEST.LBX/000", "payload");
+            expected_source = "game folder '" + base + "/'";
+        }
+        DOCTEST_SUBCASE("extra game folder") {
+            test_dir.Write_File("game/TEST.LBX/000", "payload");
+            expected_source = "game folder '" + base + "/game/'";
+        }
+        DOCTEST_SUBCASE("fallback game folder") {
+            test_dir.Write_File("cd/TEST.LBX/000", "payload");
+            expected_source = "fallback game folder '" + base + "/cd/'";
+        }
+        DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
+        DOCTEST_REQUIRE(vfs::Add_Raw_Search_Path((base + "/game").c_str()) == 1);
+        DOCTEST_REQUIRE(vfs::Set_Raw_Fallback_Path((base + "/cd").c_str()) == 1);
+        if (package) {
+            auto* transaction = vfs::Begin_Mount_Transaction();
+            DOCTEST_REQUIRE(transaction != nullptr);
+            std::string diagnostic;
+            DOCTEST_REQUIRE(vfs::Stage_Package_Mount(transaction, "sample", &diagnostic) == 1);
+            DOCTEST_REQUIRE(vfs::Commit_Mount_Transaction(transaction) == 1);
+        }
+        test_vfs_detail::Scoped_Vfs_Log_Capture log;
+        for (const char* name : {"test.lbx", "TEST.LBX", "TeSt.LbX"}) {
+            s_vfs_file* file = vfs::fopen_lbx(name, 0);
+            DOCTEST_REQUIRE(file != nullptr);
+            char contents[8] = {};
+            DOCTEST_CHECK(vfs::fread(contents, 1, 7, file) == 7);
+            DOCTEST_CHECK(std::string(contents) == "payload");
+            DOCTEST_CHECK(vfs::fclose(file) == 0);
+        }
+        DOCTEST_CHECK(log.warnings.empty());
+        DOCTEST_CHECK(log.info == "vfs: 'test.lbx/000' replaced by a single-entry override from " + expected_source + "\n");
+    }
+
+    DOCTEST_TEST_CASE("LBX override diagnostics distinguish entries and reset on initialization") {
+        test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
+        test_dir.Write_File("data/overrides/TEST.LBX/000", "zero");
+        test_dir.Write_File("data/overrides/TEST.LBX/001", "one");
+        const std::string base = test_dir.root_path().string();
+        test_vfs_detail::Scoped_Vfs_Log_Capture log;
+        for (int session = 0; session < 2; ++session) {
+            DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
+            for (int entry : {0, 1, 0, 1}) {
+                s_vfs_file* file = vfs::fopen_lbx("test.lbx", entry);
+                DOCTEST_REQUIRE(file != nullptr);
+                DOCTEST_CHECK(vfs::fclose(file) == 0);
+            }
+            DOCTEST_CHECK(std::count(log.info.begin(), log.info.end(), '\n') == (session + 1) * 2);
+        }
+        DOCTEST_CHECK(log.info.find("test.lbx/000") != std::string::npos);
+        DOCTEST_CHECK(log.info.find("test.lbx/001") != std::string::npos);
+        DOCTEST_CHECK(log.warnings.empty());
+    }
+
+    DOCTEST_TEST_CASE("LBX override diagnostics use the current staged or committed package identity") {
+        test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
+        test_dir.Write_File("data/mods/active/data/TEST.LBX/000", "active");
+        DOCTEST_SUBCASE("staged directory") {
+            test_dir.Write_File("data/mods/staged/data/TEST.LBX/000", "staged");
+        }
+        DOCTEST_SUBCASE("staged ZIP") {
+            test_dir.Write_Zip_File("data/mods/staged.zip", {{"data/TEST.LBX/000", "staged"}});
+        }
+        const std::string base = test_dir.root_path().string();
+        DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
+        std::string diagnostic;
+        auto* transaction = vfs::Begin_Mount_Transaction();
+        DOCTEST_REQUIRE(transaction != nullptr);
+        DOCTEST_REQUIRE(vfs::Stage_Package_Mount(transaction, "active", &diagnostic) == 1);
+        DOCTEST_REQUIRE(vfs::Commit_Mount_Transaction(transaction) == 1);
+        transaction = vfs::Begin_Mount_Transaction();
+        DOCTEST_REQUIRE(transaction != nullptr);
+        DOCTEST_REQUIRE(vfs::Stage_Package_Mount(transaction, "staged", &diagnostic) == 1);
+        test_vfs_detail::Scoped_Vfs_Log_Capture log;
+        s_vfs_file* file = vfs::fopen_lbx("test.lbx", 0);
+        DOCTEST_REQUIRE(file != nullptr);
+        DOCTEST_CHECK(vfs::fclose(file) == 0);
+        DOCTEST_CHECK(log.info.find("package 'staged'") != std::string::npos);
+        DOCTEST_CHECK(log.info.find("package 'active'") == std::string::npos);
+
+        DOCTEST_REQUIRE(vfs::Begin_Mount_Transaction_Commit(transaction));
+        file = vfs::fopen_lbx("TEST.LBX", 0);
+        DOCTEST_REQUIRE(file != nullptr);
+        DOCTEST_CHECK(vfs::fclose(file) == 0);
+        DOCTEST_CHECK(std::count(log.info.begin(), log.info.end(), '\n') == 1);
+        vfs::Rollback_Mount_Transaction_Commit(transaction);
+        vfs::Discard_Mount_Transaction(transaction);
+        file = vfs::fopen_lbx("test.lbx", 0);
+        DOCTEST_REQUIRE(file != nullptr);
+        DOCTEST_CHECK(vfs::fclose(file) == 0);
+        DOCTEST_CHECK(log.info.find("package 'active'") != std::string::npos);
+        DOCTEST_CHECK(std::count(log.info.begin(), log.info.end(), '\n') == 2);
+        DOCTEST_CHECK(log.warnings.empty());
     }
 
     DOCTEST_TEST_CASE("vfs fopen_lbx returns an entry-relative stream from a raw lbx") {
