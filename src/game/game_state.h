@@ -16,6 +16,18 @@
 #include "star_data.h"
 
 namespace game {
+    struct s_creation_allowances {
+        bool enabled = false;
+        id_player peer = NO_PLAYER;
+        uint32_t ship_id_floor = 0;
+        uint32_t colony_id_floor = 0;
+        std::array<uint16_t, MAX_PLAYERS> ships{};
+        uint16_t nonplayer_ships = 0;
+        std::array<uint16_t, MAX_PLAYERS> colonies{};
+
+        bool operator==(const s_creation_allowances&) const = default;
+    };
+
     struct s_game_state {
         // Slots stay assigned even when a participant is eliminated.
         std::array<s_player, MAX_PLAYERS> players = player_roster::Make_Roster();
@@ -51,6 +63,8 @@ namespace game {
         std::array<owner_slot, MAX_SHIPS> spare_ship_owners{};
         uint32_t next_ship_id = 0;
         std::array<uint64_t, MAX_SHIPS> ship_generations{};
+
+        s_creation_allowances creation;
 
         bool operator==(const s_game_state&) const = default;
     };

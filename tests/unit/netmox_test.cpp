@@ -19,6 +19,7 @@
 #include "game/game_origin.h"
 #include "game/build_queue.h"
 #include "game/netproto.h"
+#include "game/creation_serialization.h"
 #include "game/ship_ids.h"
 #include "game/leader_serialization.h"
 #include "game/planet_serialization.h"
@@ -153,8 +154,8 @@ namespace {
             sizeof(uint16_t) +
             sizeof(uint32_t) + MAX_COLONIES * SERIAL::COLONY_PACKET_BYTES + sizeof(uint16_t) +
             MAX_COLONIES * SERIAL::COLONY_RESERVATION_BYTES +
-            sizeof(int16_t) + sizeof(uint32_t) +
-            MAX_SHIPS * SERIAL::SHIP_PACKET_BYTES +
+            sizeof(int16_t) + sizeof(uint32_t) + sizeof(uint16_t) +
+            MAX_SHIPS * (sizeof(uint16_t) + SERIAL::SHIP_PACKET_BYTES) +
             SERIAL::LEADER_STATE_BYTES +
             sizeof(uint16_t) +
             sizeof(REPORT::reports) +
@@ -170,7 +171,23 @@ namespace {
             MAX_NEBULAS * sizeof(s_nebula) +
             sizeof(EVENTS::last_event_year) +
             sizeof(EVENTS::event_delay_count) +
-            sizeof(MOX::bill_savegame) + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE;
+            sizeof(MOX::bill_savegame) + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
+    }
+
+    size_t Snapshot_Ships_Offset_(const std::vector<uint8_t>& bytes) {
+        SERIAL::Reader_ reader(bytes.data(), bytes.size(), "snapshot layout underflow", true);
+        reader.Skip(sizeof(int16_t) + sizeof(uint32_t) + 8 + sizeof(uint32_t));
+        const auto players = reader.Read_Uint16();
+        reader.Skip(players * NETPROTO::PLAYER_BYTES);
+        const auto stars = reader.Read_Uint16();
+        reader.Skip(sizeof(uint32_t) + stars * SERIAL::KEYED_STAR_BYTES + SERIAL::STAR_BYTES);
+        const auto planets = reader.Read_Uint16();
+        reader.Skip(sizeof(uint32_t) + planets * SERIAL::PLANET_BYTES);
+        const auto colonies = reader.Read_Uint16();
+        const auto state = std::make_unique<game::s_game_state>();
+        DOCTEST_REQUIRE(SERIAL::Read_Keyed_Colony_Block(*state, reader, colonies, nullptr, SERIAL::e_colony_block_layout::packet));
+        DOCTEST_REQUIRE_FALSE(reader.Failed());
+        return reader.Length();
     }
 
     struct Scoped_Netmox_Roundtrip_State_ {
@@ -512,6 +529,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
         sizeof(int16_t);
 
     constexpr uint32_t you_are_target_remote_payload_bytes =
+        combat_ship_sync::HOST_ALLOCATION_MAX_BYTES +
         sizeof(NETMOX::s_packet_0x12) +
         MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
         sizeof(uint8_t) +
@@ -525,6 +543,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
         sizeof(int16_t);
 
     constexpr uint32_t pick_target_remote_payload_bytes =
+        combat_ship_sync::HOST_ALLOCATION_MAX_BYTES +
         NETMOX::COMBAT_DESTINATION_BYTES +
         NETMOX::TARGET_LIST_BYTES +
         MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
@@ -848,10 +867,12 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     ship_slots::Put(state, empty_row, ship_slots::Vacant(game::owner_slot{2}));
     const auto expected_stars = game::current_state.stars;
     const auto expected_colonies = game::current_state.colonies;
-    const auto expected_ships = test_ships::Rows(game::current_state).Copy_Rows();
+    auto expected_ships = test_ships::Rows(game::current_state).Copy_Rows();
+    expected_ships[empty_row] = ship_slots::Vacant();
     state.colony_reservations[0] = {game::id_colony{79998}, game::id_colony{80002}};
     state.colony_reservations[1] = {game::id_colony{80001}};
     auto expected_state_storage = std::make_unique<game::s_game_state>(game::current_state);
+    expected_state_storage->spare_ship_owners.fill({});
     const auto& expected_state = *expected_state_storage;
     std::array<s_report, 50> expected_reports = {};
     std::array<s_event_data, 36> expected_events = {};
@@ -952,7 +973,8 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(expected_colonies == game::current_state.colonies);
     DOCTEST_CHECK(state.ship_slots[empty_row] == game::NO_SHIP);
     DOCTEST_CHECK_FALSE(state.ships.contains(removed_ship));
-    DOCTEST_CHECK(ship_slots::Owner(state, empty_row) == game::owner_slot{2});
+    // Empty-row owners are single-player compatibility data, not network records.
+    DOCTEST_CHECK(ship_slots::Owner(state, empty_row) == game::owner_slot{});
     DOCTEST_CHECK(test_ships::Rows(game::current_state).Copy_Rows() == expected_ships);
     DOCTEST_CHECK(game::current_state == expected_state);
     DOCTEST_CHECK(std::memcmp(REPORT::reports, expected_reports.data(), sizeof(REPORT::reports)) == 0);
@@ -1110,6 +1132,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     const auto expected_colonies = game::current_state.colonies;
     const auto expected_ships = test_ships::Rows(game::current_state).Copy_Rows();
     auto expected_state_storage = std::make_unique<game::s_game_state>(game::current_state);
+    expected_state_storage->spare_ship_owners.fill({});
     const auto& expected_state = *expected_state_storage;
     std::array<s_report, 50> expected_reports = {};
     std::array<s_event_data, 36> expected_events = {};
@@ -1659,6 +1682,185 @@ DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable
     DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(g_game_orders_payload.data(), bytes, game::id_player{1}));
     DOCTEST_CHECK(state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].id == peer_ship);
+}
+
+DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and bind allowances to the guest") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_();
+    auto& state = game::current_state;
+    entity_allocation::Refresh_Ships(state, game::id_player{0}, MOX::stardate, 2);
+    std::array<size_t, MAX_PLAYERS> demand{};
+    entity_allocation::Refresh_Colonies(state, game::id_player{0}, MOX::stardate, demand);
+    std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    const auto small_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(bytes.data(), bytes.size());
+    DOCTEST_CHECK(small_size < MAX_SHIPS * SERIAL::SHIP_PACKET_BYTES / 2);
+    ship_slots::Grow(state, MAX_SHIPS);
+    const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(bytes.data(), bytes.size());
+    DOCTEST_CHECK(size == small_size);
+    bytes.resize(size);
+    const auto ships_offset = Snapshot_Ships_Offset_(bytes);
+    SERIAL::Reader_ ships(bytes.data() + ships_offset, bytes.size() - ships_offset, "compact ships underflow", true);
+    DOCTEST_CHECK(ships.Read_Uint16() == MAX_SHIPS);
+    DOCTEST_CHECK(ships.Read_Uint32() == state.next_ship_id);
+    DOCTEST_CHECK(ships.Read_Uint16() == state.ships.size());
+    const auto expected = std::make_unique<game::s_game_state>(state);
+    DOCTEST_SUBCASE("restore the host projection without materializing vacancies") {
+        MOX::local_player = game::id_player{2};
+        state = {};
+        DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+        DOCTEST_CHECK(state.ships == expected->ships);
+        DOCTEST_CHECK(state.ship_slots == expected->ship_slots);
+        DOCTEST_CHECK(state.creation.ships == expected->creation.ships);
+        DOCTEST_CHECK(state.creation.colonies == expected->creation.colonies);
+        DOCTEST_CHECK(state.creation.peer == game::id_player{2});
+        DOCTEST_CHECK(state.colony_reservations[0].empty());
+        DOCTEST_CHECK(ship_slots::First_Available_Reservation(state, game::owner_slot{2}) == 7);
+    }
+    DOCTEST_SUBCASE("reject more records than projected slots") {
+        bytes[ships_offset + 6] = 0xff;
+        bytes[ships_offset + 7] = 0xff;
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject repeated row positions") {
+        const auto second = ships_offset + 8 + sizeof(uint16_t) + SERIAL::SHIP_PACKET_BYTES;
+        bytes[second] = bytes[ships_offset + 8];
+        bytes[second + 1] = bytes[ships_offset + 9];
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject a record outside the projection") {
+        bytes[ships_offset + 8] = 0xff;
+        bytes[ships_offset + 9] = 0xff;
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject vacant records disguised as real ships") {
+        const auto key = ships_offset + 8 + sizeof(uint16_t) + SERIAL::SHIP_RECORD_BYTES;
+        std::fill_n(bytes.begin() + key, sizeof(uint32_t), 0xff);
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+    }
+    DOCTEST_SUBCASE("reject overcommitted creation allowances") {
+        const auto credit = bytes.size() - SERIAL::CREATION_ALLOWANCES_BYTES + 1 + 2 * sizeof(uint32_t);
+        bytes[credit] = bytes[credit + 1] = 0xff;
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
+    }
+}
+
+DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-issued allowances") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_();
+    auto& state = game::current_state;
+    MOX::game_type = 3;
+    MOX::local_player = game::id_player{1};
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+    ship_slots::Resize(state, 0);
+    for (auto& [key, colony] : state.colonies) {
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.just_produced = COLONY_PRODUCTION_NONE;
+    }
+    const auto site = game::Create_Planet(state, {.star_id = game::id_star{0}});
+    DOCTEST_REQUIRE(site.has_value());
+    state.stars.at(game::id_star{0}).orbit_planet_ids[4] = *site;
+    state.stars.at(game::id_star{0}).colonize_player = game::owner_slot{1};
+    state.next_ship_id = 90000;
+    state.next_colony_id = 80000;
+    state.creation.enabled = true;
+    state.creation.peer = game::id_player{0};
+    state.creation.ship_id_floor = state.next_ship_id;
+    state.creation.colony_id_floor = state.next_colony_id;
+    state.creation.ships[1] = 2;
+    state.creation.colonies[1] = 1;
+    const auto host = std::make_unique<game::s_game_state>(state);
+    state.creation.peer = game::id_player{1};
+    auto ship_key = ship_slots::Allocate_Key(state, {});
+    s_ship_data ship{};
+    ship.id = ship_key;
+    ship.owner = game::owner_slot{1};
+    ship.status = 4;
+    ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ship_slots::Grow(state, 1);
+    ship_slots::Put(state, 0, ship);
+    const auto colony = game::Create_Colony(state, {.owner = game::id_player{1}, .planet_id = *site});
+    DOCTEST_REQUIRE(colony.has_value());
+    state.planets.at(*site).colony_id = *colony;
+    state.colonies.at(*colony).producing[0] = game::Queued_Ship_Product(ship_key);
+    bool valid = true;
+    bool replaces_retired = false;
+    DOCTEST_SUBCASE("valid creations and repeated packets consume credits only once") {}
+    DOCTEST_SUBCASE("a new ship cannot use another player's identity lane") {
+        ship_key = game::id_ship{90000};
+        ship.id = ship_key;
+        ship_slots::Put(state, 0, ship);
+        state.colonies.at(*colony).producing[0] = game::Queued_Ship_Product(ship_key);
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a new colony cannot use another player's identity lane") {
+        auto moved = state.colonies.at(*colony);
+        state.colonies.erase(*colony);
+        moved.id = game::id_colony{80000};
+        state.colonies.emplace(moved.id, moved);
+        state.planets.at(*site).colony_id = moved.id;
+        valid = false;
+    }
+    g_game_orders_payload.clear();
+    netcode::g_net_send_hook = &Capture_Game_Orders_;
+    NETMOX::Send_Game_Orders();
+    netcode::g_net_send_hook = nullptr;
+    DOCTEST_REQUIRE(!g_game_orders_payload.empty());
+    state = *host;
+    DOCTEST_SUBCASE("scrapping an existing hull can fund its replacement with zero remaining credit") {
+        const auto creation = state.creation;
+        state.creation.enabled = false;
+        ship_slots::Grow(state, 1);
+        auto old = ship;
+        old.id = game::id_ship{1};
+        ship_slots::Put(state, 0, old);
+        state.creation = creation;
+        state.creation.ships[1] = 0;
+        replaces_retired = true;
+    }
+    DOCTEST_SUBCASE("ship creation cannot exceed the host's allowance") {
+        state.creation.ships[1] = 0;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("colony creation cannot exceed the host's allowance") {
+        state.creation.colonies[1] = 0;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a matching ship lane does not admit identities older than the issued floor") {
+        state.next_ship_id = 90032;
+        state.creation.ship_id_floor = 90016;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a matching colony lane does not admit identities older than the issued floor") {
+        state.next_colony_id = 80032;
+        state.creation.colony_id_floor = 80016;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("an old turn packet cannot spend a later turn's credits") {
+        ++MOX::stardate;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("colonization priority is independent of the creation allowance") {
+        state.stars.at(game::id_star{0}).colonize_player = game::owner_slot{2};
+        valid = false;
+    }
+    const auto before = std::make_unique<game::s_game_state>(state);
+    const auto decode = [&]() {
+        return NETMOX::Decode_Game_Orders(g_game_orders_payload.data(), g_game_orders_payload.size(), game::id_player{1});
+    };
+    DOCTEST_CHECK(decode() == valid);
+    if (valid) {
+        DOCTEST_CHECK(state.creation.ships[1] == (replaces_retired ? 0 : 1));
+        DOCTEST_CHECK(state.creation.colonies[1] == 0);
+        DOCTEST_CHECK(state.ships.contains(ship_key));
+        DOCTEST_CHECK(state.colonies.contains(*colony));
+        const auto accepted = std::make_unique<game::s_game_state>(state);
+        DOCTEST_REQUIRE(decode());
+        DOCTEST_CHECK(state == *accepted);
+    } else DOCTEST_CHECK(state == *before);
 }
 
 DOCTEST_TEST_CASE("combat colony records retain refit keys across row collisions and missing participants") {

@@ -25,6 +25,7 @@ namespace TEST_COLONIZE {
         last_msg = {};
         last_msg_player = -1;
         msg_count = 0;
+        game::current_state.creation = {};
         planet_worth = 0;
         colonies.Reset();
         test_planets::Reset(0);
@@ -67,6 +68,11 @@ namespace ERICNET {
 
 namespace INITGAME {
     game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet id, game::id_player player) {
+        if (colony_id == game::NO_COLONY && state.creation.enabled) {
+            const auto created = game::Create_Colony(state, {.owner = player, .planet_id = id});
+            if (!created) return game::NO_COLONY;
+            colony_id = *created;
+        }
         if (colony_id == game::NO_COLONY) colony_id = game::id_colony{state.next_colony_id};
         const auto colony_idx = colony_id.id;
         test_colonies::Record(colony_idx).owner = player;
