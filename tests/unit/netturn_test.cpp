@@ -10,6 +10,7 @@
 #include "game/mainscr.h"
 #include "game/netmox.h"
 #include "game/netturn.h"
+#include "game/netstart.h"
 #include "game/game_origin.h"
 #include "lua/lua_network.h"
 #include "../fixtures/game_state.h"
@@ -85,6 +86,23 @@ namespace {
     };
 
 #ifdef TEST_REAL_MAIN_RECEIVE
+    DOCTEST_TEST_CASE_FIXTURE(Network_Flags_Fixture_, "new and loaded multiplayer setup reject the previous compatibility timestamp") {
+        test::s_saved_value lua_enabled(TEST_LUA_NETWORK::network_lua_enabled);
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
+        const s_network before = NETMOX::net;
+        s_net_pack_start_game new_game{};
+        s_load_net_screen_packet loaded_game{};
+        strcpy(new_game.version_string, "Nov 22 2026");
+        strcpy(loaded_game.version_string, "Nov 22 2026");
+        DOCTEST_CHECK_THROWS_WITH_AS(MAINSCR::Main_Receive_Message(
+            0, 100, NET_PACKET_START_GAME, sizeof(new_game), &new_game),
+            "Incompatible network version", std::runtime_error);
+        DOCTEST_CHECK_THROWS_WITH_AS(MAINSCR::Main_Receive_Message(
+            0, 100, NET_PACKET_LOAD_GAME_START, sizeof(loaded_game), &loaded_game),
+            "Incompatible network version", std::runtime_error);
+        DOCTEST_CHECK(memcmp(&before, &NETMOX::net, sizeof(before)) == 0);
+    }
+
     struct s_turn_snapshot_fixture {
         Network_Flags_Fixture_ network;
         std::vector<s_star_data> stars{MAX_STARS + 1};
