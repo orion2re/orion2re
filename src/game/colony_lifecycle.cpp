@@ -76,7 +76,7 @@ namespace BOMB {
         COLBLDG::Clear_Colony_Queue(state, colony_id);
 
         planet.colony_id = game::NO_COLONY;
-        state.colonies.erase(it);
+        entity_allocation::Erase_Colony(state, colony_id);
         COLCALC::Compute_Star_Colony_Stuff(state, star);
     }
 } // namespace BOMB

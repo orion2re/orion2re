@@ -21,7 +21,7 @@ namespace SHIPS {
 
         // Keep the retired record for reports and preserve the 1.31 state fields.
         ship.position.Set(game::NO_SHIP_LOCATION);
-        ship.status = 5;
+        entity_allocation::Retire_Ship(state, ship);
     }
 
     bool Kill_Ship(game::id_ship key) {

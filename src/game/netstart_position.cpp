@@ -55,6 +55,7 @@ namespace NETSTART {
             }
         }
 
+        if (game::current_state.creation.enabled) game::current_state.creation.peer = MOX::local_player;
         NETMOX::net.sync_state = NET_SYNC_STATE_READY;
         MOX2::Init_Map_Pictures_Default_();
         fields::Clear_Fields();

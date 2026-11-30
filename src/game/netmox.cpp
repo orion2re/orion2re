@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "game/game_origin.h"
+#include "creation_serialization.h"
 #include "ship_location_queries.h"
 #include "player_roster.h"
 #include "ship_slots.h"
@@ -691,10 +692,15 @@ namespace NETMOX {
 
         writer.Write_Int16(static_cast<int16_t>(state.ship_slots.size()));
         writer.Write_Uint32(state.next_ship_id);
-
-        for (int i = 0; i < MAX_SHIPS; ++i) {
-            if (ship_slots::Occupied(state, i)) SERIAL::Write_Ship_Packet(writer, ship_slots::At(state, i));
-            else SERIAL::Write_Ship_Packet(writer, ship_slots::Vacant(state.spare_ship_owners[i]));
+        if (state.ships.size() > MAX_SHIPS || state.ships.size() != std::ranges::count_if(state.ship_slots,
+                [](auto id) { return id != game::NO_SHIP; }) || !entity_allocation::Valid(state, state.creation)) {
+            exitm::Exit_With_Message("invalid snapshot ship allocation");
+        }
+        writer.Write_Uint16(static_cast<uint16_t>(state.ships.size()));
+        for (int i = 0; i < std::ssize(state.ship_slots); ++i) {
+            if (!ship_slots::Occupied(state, i)) continue;
+            writer.Write_Uint16(static_cast<uint16_t>(i));
+            SERIAL::Write_Ship_Packet(writer, ship_slots::At(state, i));
         }
 
         RUSS::Mox_Update();
@@ -734,6 +740,7 @@ namespace NETMOX {
         writer.Write_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
         writer.Write_Uint32(MOX::settings.start_of_game_seed);
         game_origin::Write(&writer, &game_origin::state);
+        SERIAL::Write_Creation_Allowances(writer, state.creation);
 
         RUSS::Mox_Update();
 
@@ -912,25 +919,26 @@ namespace NETMOX {
             exitm::Exit_With_Message("invalid broadcast ship count");
         }
 
-        reader.Require(MAX_SHIPS * SERIAL::SHIP_PACKET_BYTES);
+        const auto record_count = reader.Read_Uint16();
+        if (record_count > received_ship_count || !reader.Require(record_count * (sizeof(uint16_t) + SERIAL::SHIP_PACKET_BYTES))) {
+            exitm::Exit_With_Message("invalid broadcast ship record count");
+        }
         std::map<game::id_ship, s_ship_data> received_ships;
         std::vector<game::id_ship> received_slots(received_ship_count, game::NO_SHIP);
-        decltype(state.spare_ship_owners) received_spare_owners{};
-        for (int i = 0; i < MAX_SHIPS; ++i) {
+        int previous_row = -1;
+        for (int i = 0; i < record_count; ++i) {
+            const auto row = reader.Read_Uint16();
             s_ship_data ship{};
-            const bool decoded = i < received_ship_count ? SERIAL::Read_Ship_Packet(reader, ship, state)
-                                                         : SERIAL::Read_Ship_Packet(reader, ship);
-            if (!decoded) exitm::Exit_With_Message("invalid broadcast ship record");
+            if (row >= received_ship_count || row <= previous_row || !SERIAL::Read_Ship_Packet(reader, ship, state)) {
+                exitm::Exit_With_Message("invalid broadcast ship record");
+            }
+            previous_row = row;
             const auto id = ship.id;
-            if (id == game::NO_SHIP ? (i < received_ship_count && ship.status != 5)
-                                  : (i >= received_ship_count || id.id >= next_ship_id || received_ships.contains(id))) {
+            if (id == game::NO_SHIP || id.id >= next_ship_id || received_ships.contains(id)) {
                 exitm::Exit_With_Message("invalid broadcast ship identity");
             }
-            if (id == game::NO_SHIP) received_spare_owners[i] = ship.owner;
-            else {
-                received_ships.emplace(id, ship);
-                received_slots[i] = id;
-            }
+            received_ships.emplace(id, ship);
+            received_slots[row] = id;
         }
 
         if (!SERIAL::Read_Leader_State(state, reader)) {
@@ -992,6 +1000,12 @@ namespace NETMOX {
         if (!game_origin::Read(&reader, &game_origin::state)) {
             exitm::Exit_With_Message("invalid broadcast game origin");
         }
+        game::s_creation_allowances creation;
+        const auto active_ships = std::ranges::count_if(received_ships, [](const auto& entry) { return entry.second.status != 5; });
+        if (!SERIAL::Read_Creation_Allowances(reader, MOX::local_player, creation) ||
+            !entity_allocation::Valid_Counts(creation, active_ships, state.colonies.size(), next_ship_id, state.next_colony_id)) {
+            exitm::Exit_With_Message("invalid broadcast creation allowances");
+        }
 
         if (reader.Remaining() != 0) {
             exitm::Exit_With_Message("invalid trailing broadcast game data");
@@ -999,8 +1013,9 @@ namespace NETMOX {
 
         state.ships = std::move(received_ships);
         state.ship_slots = std::move(received_slots);
-        state.spare_ship_owners = received_spare_owners;
+        state.spare_ship_owners.fill({});
         state.next_ship_id = next_ship_id;
+        state.creation = creation;
         game::received_combat_order.reset();
         game::Import_Leader_Ship_Assignments(state);
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Import_Event_Ship_Target(state, EVENTS::event_data[i], i);
@@ -1745,6 +1760,7 @@ namespace NETMOX {
             freight_count > MAX_FREIGHTED_SETTLERS) return false;
 
         auto& state = game::current_state;
+        if (!entity_allocation::Valid(state, state.creation)) return false;
         const auto star_count = reader.Read_Uint16();
         if (star_count != state.stars.size() || !reader.Require(star_count * (sizeof(uint32_t) + sizeof(s_net_pack_star_order)))) return false;
         std::map<game::id_star, std::array<uint8_t, sizeof(s_net_pack_star_order)>> star_updates;
@@ -1762,6 +1778,7 @@ namespace NETMOX {
         std::vector<s_colony> colony_orders;
         std::set<game::id_planet> colony_sites;
         auto colony_count = state.colonies.size();
+        size_t new_colonies = 0;
         for (;;) {
             s_colony colony{};
             if (!SERIAL::Read_Colony_Packet_Update(reader, colony)) return false;
@@ -1774,6 +1791,13 @@ namespace NETMOX {
             const auto existing = state.colonies.find(id);
             if (existing == state.colonies.end()) {
                 if (++colony_count > MAX_COLONIES) return false;
+                ++new_colonies;
+                if (state.creation.enabled && (id.id < state.creation.colony_id_floor ||
+                    id.id % MAX_PLAYERS != player_idx || new_colonies > state.creation.colonies[player_idx])) return false;
+                if (state.creation.enabled) {
+                    const auto priority = factions::Player(state.stars.at(planet->second.star_id).colonize_player);
+                    if (priority != game::NO_PLAYER && priority.id != player_idx) return false;
+                }
             } else if (existing->second.planet_id != colony.planet_id || legacy_world::Encode_Player_Slot(existing->second.owner) != player_idx) {
                 return false;
             }
@@ -1813,9 +1837,16 @@ namespace NETMOX {
                 if (factions::Legacy_Code(ship_slots::At(game::current_state, row).owner) != player_idx || ship_slots::At(game::current_state, row).status == 5) return false;
                 local_rows[sender_row] = row;
                 claimed[row] = true;
-            } else if (key.id % MAX_PLAYERS != player_idx) {
+            } else if (key.id % MAX_PLAYERS != player_idx ||
+                       (state.creation.enabled && key.id < state.creation.ship_id_floor)) {
                 return false;
             }
+        }
+        if (state.creation.enabled) {
+            const auto owned = std::ranges::count_if(state.ships, [&](const auto& entry) {
+                return entry.second.owner.code == player_idx && entry.second.status != 5;
+            });
+            if (ship_orders.size() > owned + state.creation.ships[player_idx]) return false;
         }
         auto next_ship_id = state.next_ship_id;
         int16_t free_row = 0;
@@ -1938,6 +1969,7 @@ namespace NETMOX {
         RUSS::Mox_Update();
 
         state.next_colony_id = std::max(state.next_colony_id, next_id);
+        if (state.creation.enabled) state.creation.colonies[player_idx] -= static_cast<uint16_t>(new_colonies);
         for (const auto& colony : colony_orders) {
             const auto id = colony.id;
             state.colonies.insert_or_assign(id, colony);
@@ -2159,11 +2191,18 @@ namespace NETMOX {
             RUSS::Mox_Update();
 
             // 7. Read Ships
+            std::optional<combat_ship_sync::s_host_allocation> host_allocation;
+            if (state.creation.enabled) {
+                host_allocation.emplace();
+                if (!combat_ship_sync::Read_Host_Allocation(reader, state.creation.peer, *host_allocation))
+                    exitm::Exit_With_Message("invalid host allocation state");
+            }
             combat_ship_sync::s_batch participants;
-            if (!combat_ship_sync::Read_Batch(reader, state, participants))
+            if (!combat_ship_sync::Read_Batch(reader, state, participants, {}, host_allocation ? &host_allocation->ships : nullptr))
                 exitm::Exit_With_Message("invalid combat ship list");
             auto order = combat_ship_sync::Participant_Order(participants, *destination);
-            combat_ship_sync::Apply_Batch(state, participants);
+            if (host_allocation) combat_ship_sync::Apply_Host_Batch(state, participants, *host_allocation);
+            else combat_ship_sync::Apply_Batch(state, participants);
             game::received_combat_order = std::move(order);
         }
 
@@ -2269,11 +2308,18 @@ namespace NETMOX {
             }
 
             // 6. Read Ships
+            std::optional<combat_ship_sync::s_host_allocation> host_allocation;
+            if (state.creation.enabled) {
+                host_allocation.emplace();
+                if (!combat_ship_sync::Read_Host_Allocation(reader, state.creation.peer, *host_allocation))
+                    exitm::Exit_With_Message("invalid host allocation state");
+            }
             combat_ship_sync::s_batch participants;
-            if (!combat_ship_sync::Read_Batch(reader, state, participants))
+            if (!combat_ship_sync::Read_Batch(reader, state, participants, {}, host_allocation ? &host_allocation->ships : nullptr))
                 exitm::Exit_With_Message("invalid combat ship list");
             auto order = combat_ship_sync::Participant_Order(participants, *destination);
-            combat_ship_sync::Apply_Batch(state, participants);
+            if (host_allocation) combat_ship_sync::Apply_Host_Batch(state, participants, *host_allocation);
+            else combat_ship_sync::Apply_Batch(state, participants);
             game::received_combat_order = std::move(order);
         }
 
@@ -2382,6 +2428,10 @@ namespace NETMOX {
                         if (existing == state.colonies.end() && old_colony == game::NO_COLONY && state.colonies.size() >= MAX_COLONIES) return;
                         if (!SERIAL::Read_Colony_Packet_With_Id(reader, colony, new_colony)) return;
                         if (colony.planet_id != combat_planet_idx) return;
+                        if (state.creation.enabled && existing == state.colonies.end() && old_colony == game::NO_COLONY &&
+                            (reporting_player_id < 0 || reporting_player_id >= state.player_count ||
+                             new_colony.id < state.creation.colony_id_floor || new_colony.id % MAX_PLAYERS != static_cast<uint32_t>(reporting_player_id) ||
+                             colony.owner.id >= state.player_count || !state.creation.colonies[colony.owner.id])) return;
                     }
 
                     state.next_colony_id = std::max(state.next_colony_id, next_colony_id);
@@ -2393,6 +2443,9 @@ namespace NETMOX {
                             BOMB::Destroy_Colony(state, old_colony, 1);
                         }
                     } else {
+                        if (state.creation.enabled && old_colony == game::NO_COLONY && !state.colonies.contains(new_colony)) {
+                            --state.creation.colonies[colony.owner.id];
+                        }
                         if (old_colony != new_colony) state.colonies.erase(old_colony);
                         state.colonies.insert_or_assign(colony.id, colony);
                         for (auto& queue : state.colony_reservations) std::erase(queue, new_colony);
@@ -2404,8 +2457,14 @@ namespace NETMOX {
 
                 // 6. Unpack Ships and Process Casualties
                 auto& ship_state = game::current_state;
+                std::set<game::id_ship> replaceable;
+                for (const auto key : game::Ships_In_Battle_Orbit(ship_state, combat_star_id, nullptr)) {
+                    const auto owner = ship_state.ships.at(key).owner;
+                    if (owner == factions::From_Legacy(attacker_id) || owner == factions::From_Legacy(defender_id)) replaceable.insert(key);
+                }
                 combat_ship_sync::s_batch survivors;
-                if (!combat_ship_sync::Read_Batch(reader, ship_state, survivors))
+                if (!combat_ship_sync::Read_Batch(reader, ship_state, survivors,
+                        game::id_player{static_cast<uint32_t>(reporting_player_id)}, nullptr, &replaceable))
                     exitm::Exit_With_Message("invalid combat survivor list");
                 for (const auto key : combat_ship_sync::Casualty_Keys(ship_state, survivors, combat_star_id, factions::From_Legacy(attacker_id), factions::From_Legacy(defender_id))) {
                     if (const auto ship_entry = ship_state.ships.find(key); ship_entry != ship_state.ships.end()) {
@@ -2460,6 +2519,7 @@ namespace NETMOX {
     }
 
     void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target, game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result) {
+        Scoped_Net_Update_Suspension_ suspend_net_updates;
         const auto attacking_player = factions::Player(attacker);
         const auto target_player = factions::Player(target);
         bool include_remote_state =
@@ -2562,6 +2622,7 @@ namespace NETMOX {
         game::owner_slot defender,
         game::id_colony colony_id,
         game::s_star_destination destination) {
+        Scoped_Net_Update_Suspension_ suspend_net_updates;
         const auto star_idx = game::Destination_Row(game::current_state, destination);
         if (target.id >= MAX_PLAYERS || star_idx < 0) return;
         const auto target_player_idx = target.id;
@@ -2631,6 +2692,7 @@ namespace NETMOX {
 
             RUSS::Mox_Update();
 
+            if (state.creation.enabled) combat_ship_sync::Write_Host_Allocation(writer, state);
             writer.Write_Int16((int16_t)static_cast<int16_t>(game::current_state.ship_slots.size()));
 
             if (static_cast<int16_t>(game::current_state.ship_slots.size()) > 0) {
@@ -2659,6 +2721,7 @@ namespace NETMOX {
     }
 
     void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination, s_combfind_target* target_info) {
+        Scoped_Net_Update_Suspension_ suspend_net_updates;
         const auto star_idx = game::Destination_Row(game::current_state, destination);
         if (player.id >= MAX_PLAYERS || star_idx < 0) return;
         const auto player_idx = player.id;
@@ -2724,6 +2787,7 @@ namespace NETMOX {
 
             RUSS::Mox_Update();
 
+            if (state.creation.enabled) combat_ship_sync::Write_Host_Allocation(writer, state);
             writer.Write_Int16((int16_t)static_cast<int16_t>(game::current_state.ship_slots.size()));
 
             if (static_cast<int16_t>(game::current_state.ship_slots.size()) > 0) {
