@@ -198,6 +198,9 @@ namespace orion2re::lua {
     bool Has_Active_Galaxy_Generator();
     bool Dispatch_Active_Galaxy_Generator(
         bool* invoked, std::string* diagnostic);
+    bool Has_Active_New_Game_Postprocess();
+    bool Dispatch_Active_New_Game_Postprocess(
+        bool* invoked, std::string* diagnostic);
     bool Dispatch_Loaded_Event(s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic);
     s_lua_game_traits* Get_Game_Traits(

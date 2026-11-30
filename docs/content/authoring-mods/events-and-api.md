@@ -25,6 +25,7 @@ Packages set up from lowest to highest package priority. Callbacks dispatch in t
 | `new_game.technology_setup` | `setup_sequence` | May change supported global technology source state before player technology assignment. Not run when loading a save. |
 | `new_game.player_setup` | `player_id` | May change supported initial player technology state. Runs once per player. Not run on load. |
 | `new_game.home_system_generated` | `player_id`, `system_id` | May change supported staged home-system planet state. Not run on load. |
+| `new_game.postprocess` | Empty | May transform staged galaxy topology after native map transformations and generated-planet events. Runs once on the setup host, before the initial save. Not run on load. |
 | `planet.generated` | `planet_id` | May change supported staged planet fields. Runs once per generated planet and is not rerun on load. |
 | `ship.destroyed` | `destroyed_ship`, optional `killer`, `phase`, `sequence` | May use supported mutable game operations. Current network games reject this event. |
 
@@ -97,9 +98,21 @@ services.register("galaxy_generator", 1, function()
 end)
 ```
 
-The callback takes no arguments. It runs after native new-game construction and can use the topology operations listed below. Only one active package may register the service. The engine validates and atomically installs the completed candidate; callback or topology validation failure discards it, although completed RNG draws remain consumed. The service is not invoked when loading a save.
+The callback takes no arguments. It runs after initial native galaxy construction, before configured map transformations and generated-planet events, and can use the topology operations listed below. Only one active package may register the service. The engine validates and atomically installs the completed candidate; callback or topology validation failure discards it, although completed RNG draws remain consumed. The service is not invoked when loading a save.
 
 In multiplayer, the host runs the provider and clients install the authoritative result.
+
+## New-game postprocessing
+
+```lua
+events.on("new_game.postprocess", function(event)
+    -- Transform the completed galaxy after configured native transformations.
+end)
+```
+
+This late hook runs after native transformations (including removal of marooned heroes), home-system and generated-planet callbacks, and initial area revelation. Unlike the exclusive generator service, multiple packages may register callbacks; normal package and registration ordering applies. All callbacks share one disposable galaxy candidate. The engine validates, compacts, and atomically installs it after all callbacks succeed, then recalculates colony state before the initial save. Failure discards the candidate, but does not undo RNG draws or Lua storage writes. In multiplayer only the setup host runs it; guests receive the resulting state.
+
+Use this hook for legacy `newgame_postprocessor_script` behavior such as map mirroring. Both `galaxy_generator` and `new_game.postprocess` permit the topology operations below. Handles into either candidate expire when it is installed or discarded.
 
 ## `game` collections and objects
 
@@ -117,7 +130,7 @@ Most collections provide `get(id)` and `all()`. `all()` is a deterministic one-b
 | `technologies` | Player technology interface. |
 | `has_trait(id)` | Test a built-in or custom trait. |
 | `add_research(amount)` | Add research when the current mutable lifecycle permits it. |
-| `set_home_planet(planet)` | Galaxy-generator operation requiring an owned colony. |
+| `set_home_planet(planet)` | Galaxy-topology operation requiring an owned colony. |
 
 `player.technologies` provides:
 
@@ -137,7 +150,7 @@ Mutation requires a compatible mutable lifecycle. `replace_available` is restric
 
 ### Ships
 
-`game.ships:get(id)` and `game.ships:all()` return proxies with `kind`, `id`, `valid`, `owner`, `owner_id`, `status`, `system`, `x`, and `y`. `set_system(system)` and `delete()` are structural galaxy-generator operations. `game.ships:copy(source, system)` creates a candidate generated ship during that service.
+`game.ships:get(id)` and `game.ships:all()` return proxies with `kind`, `id`, `valid`, `owner`, `owner_id`, `status`, `system`, `x`, and `y`. `set_system(system)` and `delete()` are structural galaxy-topology operations. `game.ships:copy(source, system)` creates a candidate generated ship during galaxy generation or postprocessing.
 
 ### Planets
 
@@ -149,7 +162,7 @@ system, orbit, planet_type
 size, gravity, climate, minerals, special
 ```
 
-Validated assignment to `size`, `gravity`, `climate`, and `minerals` is available in planet-mutable generation lifecycles. Use `set_special(value)` for specials. `set_orbit(system, orbit)` and `delete()` are structural galaxy-generator operations. `game.planets:copy(source, system, orbit)` creates an uncolonized candidate planet during that service.
+Validated assignment to `size`, `gravity`, `climate`, and `minerals` is available in planet-mutable generation lifecycles. Use `set_special(value)` for specials. `set_orbit(system, orbit)` and `delete()` are structural galaxy-topology operations. `game.planets:copy(source, system, orbit)` creates an uncolonized candidate planet during galaxy generation or postprocessing.
 
 ### Systems
 
@@ -161,7 +174,7 @@ x, y, spectral_class, special, size, picture, visited
 wormhole, planets
 ```
 
-`system.planets:all()` returns planets in orbit order. During `galaxy_generator`, validated assignment is supported for `x`, `y`, `spectral_class`, `special`, and `visited`; use `set_wormhole(system_or_nil)` for reciprocal links and `delete()` for an eligible non-home system. `game.systems:copy(source)` creates a candidate system.
+`system.planets:all()` returns planets in orbit order. During `galaxy_generator` or `new_game.postprocess`, validated assignment is supported for `x`, `y`, `spectral_class`, `special`, and `visited`; use `set_wormhole(system_or_nil)` for reciprocal links and `delete()` for an eligible non-home system. `game.systems:copy(source)` creates a candidate system.
 
 `game.map_width` and `game.map_height` are read-only map bounds.
 
@@ -173,16 +186,16 @@ Applications expose `id` and `field`. Fields expose `id`, `cost`, `previous`, `n
 
 ### Leaders and nebulas
 
-`game.leaders:get(id)` and `game.leaders:all()` return leader proxies with `kind`, `id`, `valid`, `name`, `status`, and `system` where applicable. `game.leaders:copy(source, unused_target, system)` places a copied marooned leader during `galaxy_generator`.
+`game.leaders:get(id)` and `game.leaders:all()` return leader proxies with `kind`, `id`, `valid`, `name`, `status`, and `system` where applicable. `game.leaders:copy(source, unused_target, system)` places a copied marooned leader during `galaxy_generator` or `new_game.postprocess`.
 
-`game.nebulas:get(id)` and `game.nebulas:all()` return proxies with `kind`, `id`, `valid`, `x`, `y`, and `type`. During `galaxy_generator`, `x`, `y`, and `type` are writable, `delete()` removes a candidate nebula, and `game.nebulas:create(x, y, type)` creates one.
+`game.nebulas:get(id)` and `game.nebulas:all()` return proxies with `kind`, `id`, `valid`, `x`, `y`, and `type`. During `galaxy_generator` or `new_game.postprocess`, `x`, `y`, and `type` are writable, `delete()` removes a candidate nebula, and `game.nebulas:create(x, y, type)` creates one.
 
 ## Capability and lifetime rules
 
 - Event payloads and rule contexts reject assignment.
 - A mutable event permits only operations implemented for its current native owner.
 - Rule callbacks are read-only regardless of the ordinary object's wider API.
-- Topology creation, deletion, movement, and link changes are restricted to `galaxy_generator`.
+- Topology creation, deletion, movement, and link changes are restricted to `galaxy_generator` and `new_game.postprocess`.
 - Setup technology mutations are restricted to `new_game.technology_setup`.
 - Handles from a disposable galaxy candidate expire when that candidate is installed or discarded.
 - Stored player references remain stable; stored ship references use a slot and generation so reuse expires old references.

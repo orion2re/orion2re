@@ -27,7 +27,7 @@ namespace orion2re::lua {
         constexpr uint32_t LUOF_MAGIC = 0x464F554C;
         constexpr uint32_t LURS_MAGIC = 0x5352554C;
         constexpr uint16_t LUA_NETWORK_PROTOCOL_VERSION = 1;
-        constexpr uint32_t LUA_NETWORK_HOOK_ALLOWLIST_VERSION = 3;
+        constexpr uint32_t LUA_NETWORK_HOOK_ALLOWLIST_VERSION = 4;
         constexpr uint32_t LUA_NETWORK_RESULT_HEADER_BYTES = 60;
         constexpr uint32_t LUA_NETWORK_OFFER_HEADER_BYTES = 24;
         constexpr uint32_t LUA_NETWORK_COMMIT_MAGIC = 0x434E554C;
@@ -94,6 +94,7 @@ namespace orion2re::lua {
                 name == "new_game.technology_setup" ||
                 name == "new_game.player_setup" ||
                 name == "new_game.home_system_generated" ||
+                name == "new_game.postprocess" ||
                 name == "planet.generated";
         }
 

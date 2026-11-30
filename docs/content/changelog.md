@@ -24,6 +24,7 @@
 
 ### Modding and configuration
 
+- Added the host-only `new_game.postprocess` Lua event after native map transformations. Bundled mirror mods now use it, restoring 1.50 ordering and preventing removed marooned heroes from becoming duplicate hiring candidates. Existing duplicated leaders in saves are not repaired.
 - Fixed new-game Lua setup and custom galaxy generation on Online multiplayer hosts. The host runs setup and shares the resulting game state with guests.
 - Added `colony lander_tech` lists for colony, outpost, and transport ships. Mods can equip newly created designs with a researched Phase Shifter and the strongest listed stealth device. Existing ships are not retrofitted, and the previous stealth flags remain supported as a fallback. See [Ships and fleets](manual/game-mechanics/ships-and-fleets.md#fleet-maintenance-and-landing-ships).
 

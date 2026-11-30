@@ -2,11 +2,13 @@
   id: "mirror_hw",
   name: "Home Systems Mirrored",
   description: "Copies one randomly selected player's unoccupied home-system orbits to every other home system.",
-  version: "26.10",
+  version: "26.11",
 
   requires: {
-    engine: ">=2.0.0 <3.0.0",
+    engine: ">=2.0.3 <3.0.0",
   },
+
+  conflicts: ["mirror", "mirror_exhw"],
 
   config: "config/main.cfg",
 

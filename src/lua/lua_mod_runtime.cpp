@@ -193,6 +193,7 @@ namespace orion2re::lua {
             {"new_game.technology_setup", 1, LUA_GAME_STATE_TECHNOLOGY_MUTABLE},
             {"new_game.player_setup", 1, LUA_GAME_STATE_PLAYER_SETUP_MUTABLE},
             {"new_game.home_system_generated", 1, LUA_GAME_STATE_PLANET_MUTABLE},
+            {"new_game.postprocess", 1, LUA_GAME_STATE_GALAXY_MUTABLE},
             {"planet.generated", 1, LUA_GAME_STATE_PLANET_MUTABLE},
             {"ship.destroyed", 1, LUA_GAME_STATE_MUTABLE},
         };
@@ -208,6 +209,7 @@ namespace orion2re::lua {
                 name == "new_game.technology_setup" ||
                 name == "new_game.player_setup" ||
                 name == "new_game.home_system_generated" ||
+                name == "new_game.postprocess" ||
                 name == "planet.generated";
         }
 
@@ -2041,6 +2043,19 @@ namespace orion2re::lua {
             return 1;
         }
 
+        int Build_New_Game_Postprocess_Event(lua_State* lua_state, void*) {
+            lua_newtable(lua_state);
+            const int event = lua_gettop(lua_state);
+            lua_newtable(lua_state);
+            const int values = lua_gettop(lua_state);
+            Seal_Immutable_Event_Object(lua_state,
+                event,
+                values,
+                "new_game.postprocess event payload is immutable",
+                false);
+            return 1;
+        }
+
         bool Dispatch_Loaded_Event_Impl(
             s_lua_mod_runtime_set* runtime_set,
             std::string* diagnostic) {
@@ -2188,6 +2203,46 @@ namespace orion2re::lua {
             }
         }
         return false;
+    }
+
+    bool Has_Active_New_Game_Postprocess() {
+        for (const s_lua_mod_runtime* runtime : active_runtimes_.runtimes) {
+            for (const s_registered_callback& callback : runtime->callbacks) {
+                if (callback.info.kind == LUA_CALLBACK_EVENT &&
+                    callback.info.extension_name == "new_game.postprocess") {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool Dispatch_Active_New_Game_Postprocess(
+        bool* invoked, std::string* diagnostic) {
+        if (invoked == nullptr || diagnostic == nullptr) return false;
+        *invoked = false;
+        diagnostic->clear();
+        for (s_lua_mod_runtime* runtime : active_runtimes_.runtimes) {
+            for (const s_registered_callback& callback : runtime->callbacks) {
+                if (callback.info.kind == LUA_CALLBACK_EVENT &&
+                    callback.info.extension_name == "new_game.postprocess") {
+                    *invoked = true;
+                    break;
+                }
+            }
+            s_lua_result result;
+            if (!Dispatch_Mod_Event(runtime,
+                    "new_game.postprocess",
+                    Build_New_Game_Postprocess_Event,
+                    nullptr,
+                    &result)) {
+                *diagnostic = runtime->package_id +
+                    ": new_game.postprocess callback failed: " +
+                    result.diagnostic;
+                return false;
+            }
+        }
+        return true;
     }
 
     size_t Get_Mod_Service_Count(const s_lua_mod_runtime* runtime) {

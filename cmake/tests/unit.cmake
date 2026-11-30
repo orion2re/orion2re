@@ -985,6 +985,10 @@ orion2re_add_game_test(test_colgcbt
     tests/unit/colgcbt_test.cpp
 )
 
+orion2re_add_game_test(test_new_game_postprocess
+    tests/unit/new_game_postprocess_test.cpp
+)
+
 orion2re_add_unit_test(test_ground_commando
     SOURCES
         tests/unit/invasion_test.cpp
