@@ -278,17 +278,22 @@ namespace COLONIZE {
         auto& player = state.players[owner.id];
         auto* planet = &target->second;
         const bool is_reused = planet->colony_id != game::NO_COLONY;
+        if (state.creation.enabled && !is_reused) {
+            const auto priority = factions::Player(state.stars.at(planet->star_id).colonize_player);
+            if (priority != game::NO_PLAYER && priority != owner) return false;
+        }
         if (is_reused) {
             const auto existing = state.colonies.find(planet->colony_id);
             if (is_outpost || existing == state.colonies.end() || existing->second.owner != owner ||
                 !existing->second.outpost_flag || existing->second.planet_id != planet_id) return false;
         }
         auto& reservations = state.colony_reservations[owner.id];
-        if (!is_reused && require_reservation && reservations.empty()) return false;
-        const auto reserved = is_reused ? planet->colony_id : require_reservation ? reservations.front() : game::NO_COLONY;
+        const bool legacy_reservation = require_reservation && !state.creation.enabled;
+        if (!is_reused && legacy_reservation && reservations.empty()) return false;
+        const auto reserved = is_reused ? planet->colony_id : legacy_reservation ? reservations.front() : game::NO_COLONY;
         const auto colony_id = INITGAME::Init_Colony(state, reserved, planet_id, owner);
         if (colony_id == game::NO_COLONY) return false;
-        if (!is_reused && require_reservation) reservations.erase(reservations.begin());
+        if (!is_reused && legacy_reservation) reservations.erase(reservations.begin());
         auto* colony = &state.colonies.at(colony_id);
 
         colony->allocated_to = game::NO_PLAYER;
@@ -364,7 +369,7 @@ namespace COLONIZE {
             !state.stars.contains(source) || planet == state.planets.end() || planet->second.star_id != source) return false;
         if (!Make_New_Colony_Or_Outpost(site, player_key, outpost)) return false;
         // The main-screen flow marks the consumed hull for later cleanup.
-        ship->status = 5;
+        entity_allocation::Retire_Ship(state, *ship);
         return true;
     }
 

@@ -3,11 +3,12 @@
 #include <span>
 
 #include "game_state.h"
+#include "entity_allocation.h"
 
 namespace game {
     // Fill unmet demand using the existing star priorities and reservations.
     inline void Fill_Colony_Reservations(s_game_state& state, int players, uint32_t stardate) {
-        if (players < 1 || players > MAX_PLAYERS || state.colonies.size() >= MAX_COLONIES) return;
+        if (players < 1 || players > MAX_PLAYERS || (!state.creation.enabled && state.colonies.size() >= MAX_COLONIES)) return;
 
         std::array<size_t, MAX_PLAYERS> demand{};
         for (const auto& [id, star] : state.stars) {
@@ -17,6 +18,11 @@ namespace game {
                 const auto planet = state.planets.find(link);
                 if (planet != state.planets.end() && planet->second.colony_id == NO_COLONY) ++demand[colonizer.id];
             }
+        }
+
+        if (state.creation.enabled) {
+            entity_allocation::Refresh_Colonies(state, state.creation.peer, stardate, demand);
+            return;
         }
 
         auto free = MAX_COLONIES - state.colonies.size();

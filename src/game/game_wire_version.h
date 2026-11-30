@@ -4,7 +4,7 @@
 #include <cstring>
 
 namespace NETPROTO {
-    // Keep this handshake stable during the keyed protocol refactor.
+    // Keep this handshake stable during the unreleased keyed protocol refactor.
     inline constexpr char GAME_WIRE_VERSION[] = "orion2re-keyed/1";
 
     template <std::size_t N>

@@ -489,14 +489,17 @@ namespace COLBLDG {
         const auto star_id = world.planets.at(planet_idx).star_id;
         const auto& star = world.stars.at(star_id);
 
-        while (ship_idx < MAX_SHIPS) {
+        if (world.creation.enabled) {
+            ship_idx = static_cast<int16_t>(ship_slots::First_Available_Reservation(world, owner));
+        }
+        while (!world.creation.enabled && ship_idx < MAX_SHIPS) {
             if (ship_slots::Available(world, ship_idx) && ship_slots::Owner(world, ship_idx) == owner) {
                 break;
             }
             ship_idx++;
         }
 
-        if (ship_idx >= MAX_SHIPS) {
+        if (ship_idx < 0 || ship_idx >= MAX_SHIPS) {
             return game::NO_SHIP;
         }
         const bool live = &world == &game::current_state;
@@ -2038,7 +2041,7 @@ namespace COLBLDG {
             }
         }
         ship.officer_id = game::NO_LEADER;
-        ship.status = 5;
+        entity_allocation::Retire_Ship(state, ship);
         ship.position.Set(game::NO_SHIP_LOCATION);
     }
 

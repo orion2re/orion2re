@@ -248,6 +248,55 @@ DOCTEST_TEST_CASE("founding rejects a player ID whose low bits name an existing 
     DOCTEST_CHECK(state.colony_reservations[0] == previous_reservations);
 }
 
+DOCTEST_TEST_CASE("online founding uses a creation allowance rather than a reserved colony ID") {
+    TEST_COLONIZE::Reset_();
+    auto& state = game::current_state;
+    state.player_count = 2;
+    constexpr game::id_ship hull{90001};
+    constexpr game::id_star star{0};
+    constexpr game::id_planet site{0};
+    test_planets::Record(site.id).star_id = star;
+    test_planets::Record(site.id).planet_type = PLANET_TYPE_PLANET;
+    test_planets::Record(site.id).colony_id = game::NO_COLONY;
+    test_stars::Record(star.id).colonize_player = game::owner_slot{1};
+    s_ship_data ship{};
+    ship.id = hull;
+    ship.owner = game::owner_slot{1};
+    ship.d.ship_type = SHIP_TYPE_OUTPOST;
+    ship.position.Set({game::e_ship_location::at_star, star});
+    test_ships::Rows(state).Replace_Row(0, ship);
+    state.next_ship_id = hull.id + 1;
+    state.next_colony_id = 70000;
+    state.creation.enabled = true;
+    state.creation.peer = game::id_player{1};
+    state.creation.colony_id_floor = state.next_colony_id;
+    state.creation.colonies[1] = 1;
+    for (auto& queue : state.colony_reservations) queue.clear();
+    bool valid = true;
+    DOCTEST_SUBCASE("successful founding consumes the colony grant and releases the hull's capacity") {}
+    DOCTEST_SUBCASE("exhaustion does not consume the colony ship") {
+        state.creation.colonies[1] = 0;
+        valid = false;
+    }
+    DOCTEST_SUBCASE("a grant does not override another empire's colonization priority") {
+        test_stars::Record(star.id).colonize_player = game::owner_slot{0};
+        valid = false;
+    }
+    const auto before = std::make_unique<game::s_game_state>(state);
+    DOCTEST_CHECK(COLONIZE::Found_From_Ship(hull, star, site, game::id_player{1}, true) == valid);
+    if (!valid) {
+        DOCTEST_CHECK(state == *before);
+        return;
+    }
+    DOCTEST_CHECK(state.planets.at(site).colony_id == game::id_colony{70001});
+    DOCTEST_CHECK(state.creation.colonies[1] == 0);
+    DOCTEST_CHECK(state.creation.ships[1] == 1);
+    DOCTEST_CHECK(state.ships.at(hull).status == 5);
+    DOCTEST_CHECK(state.colony_reservations[1].empty());
+    DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(hull, star, site, game::id_player{1}, true));
+    DOCTEST_CHECK(state.creation.ships[1] == 1);
+}
+
 DOCTEST_TEST_CASE("new colony populations use semantic identity and assignment fields") {
     TEST_COLONIZE::Reset_();
     constexpr game::id_player player{3};
