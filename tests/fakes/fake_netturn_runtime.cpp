@@ -279,7 +279,11 @@ namespace sound {
 } // namespace sound
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data&) {}
+    void Kill_Ship(s_ship_data& ship) {
+        entity_allocation::Retire_Ship(game::current_state, ship);
+        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.officer_id = game::NO_LEADER;
+    }
     void __cdecl Build_Ship_Icons() {}
     void __cdecl Set_Ship_Icon_XYs() {}
 } // namespace SHIPS

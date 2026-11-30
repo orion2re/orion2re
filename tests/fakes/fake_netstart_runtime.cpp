@@ -45,6 +45,7 @@ namespace NETMOX {
 
 namespace TEST_NETSTART {
     void Reset_() {
+        game::current_state.creation = {};
         players_ = ::player_roster::Make_Roster();
         game_data_ = 0;
         selected_position_ = -1;

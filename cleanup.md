@@ -275,6 +275,43 @@ Keep roster order for deterministic traversal, and numeric positions for
 rebuilt stack nodes, UI slots, tactical units, and historical codecs. Those
 positions are not ship identities and do not need to become IDs.
 
+## Multiplayer creation and capacity
+
+- [x] Allocate new online colony IDs in the same interleaved peer lanes as ship
+      IDs. Keep existing keys, advance high-water marks on receive, and reject
+      wrong-lane and pre-grant IDs. Rebind the local allocator after loaded-game
+      position selection; the peer binding is not transmitted as world data.
+- [x] Separate identity from capacity with host-issued ship and colony creation
+      allowances. Count queued/refitting hulls as occupied capacity and retired
+      status-5 hulls as reusable. Reserve nonplayer headroom separately and retain
+      demand priorities and stardate rotation when distributing grants.
+- [x] Consume allowances only on successful creation and refund capacity once
+      on retirement/destruction. Accept valid scrap-and-replace orders without
+      allowing a player to spend another peer's grant. Keep colonization priority
+      independent of ID lanes and capacity admission.
+- [x] Remove online allocation's dependency on unused-row owners and colony ID
+      reservation queues. Retain the legacy single-player allocation, traversal,
+      retired payloads, and first-eligible-slot reuse for oracle verification.
+      Reusing a row erases the old ship key; do not retain an unbounded history
+      of ship entities or count the ID high-water mark as occupied capacity.
+- [x] Send compact native snapshots containing real keyed ship records and row
+      ordering hints, not `MAX_SHIPS` synthesized vacant packets. Preserve gaps
+      without allocating placeholder records. Keep the unreleased handshake at
+      `orion2re-keyed/1` while this protocol is being developed.
+- [x] Synchronize host liveness and allowance metadata before combat so guests
+      can retire stale records and accept replacements at capacity without
+      spending their own grants. Reconcile participants and casualties by key,
+      not row identity. Validate guest-created combat keys against the sender's
+      lane; do not trust a guest to issue new capacity grants.
+- [x] Persist remaining online allowances in the required `ALLO` v9 extension,
+      before the origin section used by auto-backup. Restore them on failed-load
+      rollback. Import older online saves by deriving allowances once, rather
+      than retaining unused-record reservations. Single-player save bytes keep
+      their existing native layout.
+- [x] Validate the complete allocation checkpoint with all configured tests and
+      the unchanged 100-turn, five 150-turn, and 10-turn v7 oracle histories;
+      verify that the corrupt history still fails at turn 3.
+
 ## Stars
 
 - [x] Move the live star roster into `s_game_state::stars`. Use unpacked
@@ -370,12 +407,11 @@ positions are not ship identities and do not need to become IDs.
       including failed-load rollback. Founding only consumes ships and colony
       bases on success. Check reciprocal colony links on load; repair stale
       links in historical slot-based saves at import.
-- [ ] Give each player a disjoint colony ID sequence so clients can assign
-      keys without reserving them in advance. Consider a fixed `MAX_PLAYERS`
-      stride: `base + player_slot + MAX_PLAYERS * local_sequence`. Keep
-      existing IDs, persist allocator counters, and guard against overflow and
-      `NO_COLONY`. Enforce colonization priority and shared colony capacity
-      separately from ID allocation.
+- [x] Give online peers disjoint colony ID lanes so clients can assign keys
+      without reserving individual IDs. Keep existing IDs and allocator counters,
+      guard overflow and `NO_COLONY`, and enforce colonization priority and shared
+      capacity separately. Single-player retains its legacy reservation policy
+      and traversal order for oracle verification.
 - Stable-key traversal intentionally does not reproduce reuse of a vacant
   historical slot. This can change traversal-dependent choices after deletion
   and refounding; do not use a slot number as an identity to emulate it.

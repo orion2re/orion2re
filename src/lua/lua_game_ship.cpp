@@ -165,7 +165,7 @@ namespace orion2re::lua::game::internal {
             }
             const auto row = ship_slots::Row_Of(current_state, ship);
             if (row < 0 || !Advance_Ship_Generation(row)) return luaL_error(lua_state, "unable to expire deleted ship identity");
-            ship.status = 5;
+            entity_allocation::Retire_Ship(current_state, ship);
             ship.position.Set(NO_SHIP_LOCATION);
             ship.officer_id = ::game::NO_LEADER;
             return 0;
@@ -184,13 +184,15 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state,
                     "invalid ship copy source or destination");
             }
-            if (static_cast<int16_t>(current_state.ship_slots.size()) >= MAX_SHIPS) {
+            const auto row = current_state.creation.enabled
+                ? ship_slots::First_Available_Reservation(current_state, source->owner)
+                : static_cast<int>(current_state.ship_slots.size());
+            if (row < 0 || row >= MAX_SHIPS) {
                 return luaL_error(lua_state, "ship capacity exceeded");
             }
             const auto id = ship_slots::Allocate_Key(current_state,
             MOX::game_type == 2 || MOX::game_type == 3 ? std::optional{MOX::local_player} : std::nullopt);
             if (id == NO_SHIP) return luaL_error(lua_state, "ship identity capacity exhausted");
-            const auto row = static_cast<int16_t>(current_state.ship_slots.size());
             auto copy = *source;
             copy.id = id;
             const auto& star = current_state.stars.at(system_id);

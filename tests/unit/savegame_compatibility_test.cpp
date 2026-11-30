@@ -151,9 +151,15 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
                 if (slot < saved_extent) ++saved_reservations;
             }
         }
-        DOCTEST_REQUIRE(total_reservations == std::max(quota, saved_reservations));
+        if (game_state.creation.enabled) {
+            DOCTEST_CHECK(game_state.creation.nonplayer_ships == quota);
+            first = ship_slots::First_Available_Reservation(game_state, antaran);
+            DOCTEST_CHECK(entity_allocation::Valid(game_state, game_state.creation));
+        } else {
+            DOCTEST_REQUIRE(total_reservations == std::max(quota, saved_reservations));
+            if (saved_reservations < quota) DOCTEST_CHECK(ship_slots::Owner(game_state, saved_extent) == antaran);
+        }
         DOCTEST_REQUIRE(first < MAX_SHIPS);
-        if (saved_reservations < quota) DOCTEST_CHECK(ship_slots::Owner(game_state, saved_extent) == antaran);
         const auto& star = game_state.stars.at(game_state.star_order.front());
         const auto spawned = SHIPMOVE::Create_Nonplayer_Ship(antaran, nullptr, star.x, star.y);
         DOCTEST_REQUIRE(spawned != game::NO_SHIP);
@@ -161,6 +167,9 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK(game_state.ship_slots[first] == spawned);
 
         if (version == 7) {
+            // Exercise the old single-player reservation policy separately from
+            // the online fixture's conversion to allowance pools.
+            bytes[45] = 0; // game_type in the frozen versioned header.
             constexpr size_t colony_count_offset = sizeof(uint32_t) + sizeof(metadata.description) +
                 sizeof(int32_t) + sizeof(int8_t) + sizeof(uint16_t) + sizeof(s_settings) + sizeof(uint32_t);
             SERIAL::Reader_ layout(bytes.data(), bytes.size(), "invalid v7 colony fixture", true);

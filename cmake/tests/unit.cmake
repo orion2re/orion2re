@@ -227,6 +227,11 @@ orion2re_add_unit_test(test_allocate
         src/game/allocate.cpp
 )
 
+orion2re_add_unit_test(test_entity_allocation
+    SOURCES tests/unit/entity_allocation_test.cpp tests/fakes/fake_exitm.cpp tests/fakes/fake_fields_helpers_runtime.cpp
+    PRODUCTION_SOURCES src/game/ship_reservations.cpp src/game/serialization.cpp
+)
+
 orion2re_add_unit_test(test_score
     SOURCES tests/unit/score_test.cpp
     PRODUCTION_SOURCES
@@ -1436,6 +1441,7 @@ orion2re_add_unit_test(test_netmox_packet_limits
         tests/fakes/fake_video.cpp
     LINK_SDL
 )
+target_compile_definitions(test_netmox_packet_limits PRIVATE TEST_THROW_FATAL_EXIT=1)
 
 orion2re_add_unit_test(test_video_scan_bounds
     SOURCES

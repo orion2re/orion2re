@@ -31,6 +31,7 @@ namespace debug_game_editors {
             requested != entry->second.officer_id && !assign_captain) return game::NO_SHIP;
         merged.id = key;
         if (reactivated) {
+            if (entry->second.status == 5 && !entity_allocation::Can_Create_Ship(state, merged.owner)) return game::NO_SHIP;
             merged.id = ship_slots::Allocate_Key(state,
                 MOX::game_type == 2 || MOX::game_type == 3 ? std::optional{MOX::local_player} : std::nullopt);
             if (merged.id == game::NO_SHIP || !orion2re::lua::game::Advance_Ship_Generation(slot)) return game::NO_SHIP;

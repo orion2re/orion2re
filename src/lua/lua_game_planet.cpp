@@ -157,7 +157,7 @@ namespace orion2re::lua::game::internal {
                 }
             }
             planet->colony_id = NO_COLONY;
-            current_state.colonies.erase(colony_id);
+            entity_allocation::Erase_Colony(current_state, colony_id);
             return true;
         }
 
@@ -581,7 +581,7 @@ namespace orion2re::lua::game::internal {
                         leader.status = 0;
                         leader.Clear_Location();
                     }
-                    ship_slots::At(current_state, ship_id).status = 5;
+                    entity_allocation::Retire_Ship(current_state, ship_slots::At(current_state, ship_id));
                     ship_slots::At(current_state, ship_id).position.Set(NO_SHIP_LOCATION);
                     ship_slots::At(current_state, ship_id).officer_id = ::game::NO_LEADER;
                     if (!Advance_Ship_Generation(ship_id)) {

@@ -14,6 +14,8 @@
 
 #include "game/savegame.h"
 #include "game/game_origin.h"
+#include "creation_serialization.h"
+#include "colony_reservations.h"
 
 #include "config/config_loader.h"
 #include "config/config_snapshot.h"
@@ -1089,6 +1091,11 @@ namespace SAVEGAME {
             if (error_text != nullptr) *error_text = "invalid ship count";
             return false;
         }
+        const bool save_allowances = game::current_state.creation.enabled && (MOX::game_type == 2 || MOX::game_type == 3);
+        if (save_allowances && !entity_allocation::Valid(game::current_state, game::current_state.creation)) {
+            if (error_text) *error_text = "invalid creation allowances";
+            return false;
+        }
         const config::s_active_config* active_config = config::Get_Active_Config();
         const config::s_prepared_config_snapshot* config_snapshot = nullptr;
         config::s_cfg_diagnostic config_diagnostic;
@@ -1140,9 +1147,11 @@ namespace SAVEGAME {
             }
             return false;
         }
-        const uint32_t payload_size = config_snapshot_size + lua_snapshot_size + game_origin::SERIALIZED_SIZE;
+        const uint32_t payload_size = config_snapshot_size + lua_snapshot_size + game_origin::SERIALIZED_SIZE +
+            (save_allowances ? SERIAL::CREATION_ALLOWANCES_BYTES : 0);
         if (payload_size < config_snapshot_size + lua_snapshot_size) return false;
-        const uint32_t extension_size = Extension_Size(payload_size, 3);
+        const uint32_t section_count = save_allowances ? 4 : 3;
+        const uint32_t extension_size = Extension_Size(payload_size, section_count);
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
         writer->Write_Int32(MOX::stardate);
@@ -1156,7 +1165,7 @@ namespace SAVEGAME {
             }
             return false;
         }
-        Write_Extension_Header(writer, payload_size, 3);
+        Write_Extension_Header(writer, payload_size, section_count);
         Write_Section_Header(writer,
             SECTION_TYPE_CONFIG,
             SECTION_FORMAT_VERSION,
@@ -1169,6 +1178,11 @@ namespace SAVEGAME {
             SECTION_FLAG_REQUIRED,
             lua_snapshot_size);
         orion2re::lua::Write_Lua_Save_Snapshot(writer, &lua_snapshot);
+        if (save_allowances) {
+            Write_Section_Header(writer, SECTION_TYPE_ALLOCATION, SECTION_FORMAT_VERSION,
+                SECTION_FLAG_REQUIRED, SERIAL::CREATION_ALLOWANCES_BYTES);
+            SERIAL::Write_Creation_Allowances(*writer, game::current_state.creation);
+        }
         Write_Section_Header(writer, SECTION_TYPE_ORIGIN, SECTION_FORMAT_VERSION,
             SECTION_FLAG_REQUIRED, game_origin::SERIALIZED_SIZE);
         game_origin::Write(writer, &game_origin::state);
@@ -1203,6 +1217,7 @@ namespace SAVEGAME {
         Write_Game_State(game::current_state, &prior_writer, &MOX::settings, 0, e_state_stream::rollback);
         const uint32_t prior_state_size = prior_writer.Length();
         const auto prior_spare_ship_owners = game::current_state.spare_ship_owners;
+        const auto prior_creation = game::current_state.creation;
         // A load from the menu can replace a world with no leader catalog yet.
         const auto prior_leaders = game::current_state.leaders;
         orion2re::lua::game::s_semantic_state_replacement
@@ -1222,6 +1237,7 @@ namespace SAVEGAME {
                 exitm::Exit_With_Message("unable to restore native load checkpoint");
             }
             prior->spare_ship_owners = prior_spare_ship_owners;
+            prior->creation = prior_creation;
             prior->leaders = prior_leaders;
             publish_state(std::move(*prior));
         };
@@ -1272,6 +1288,8 @@ namespace SAVEGAME {
         bool config_snapshot_applied = false;
         game_origin::s_origin loaded_origin;
         bool found_origin = false;
+        game::s_creation_allowances loaded_creation;
+        bool found_creation = false;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot_ptr = nullptr;
@@ -1348,6 +1366,17 @@ namespace SAVEGAME {
                     }
                     found_lua = true;
                     lua_snapshot_ptr = &lua_snapshot;
+                } else if (section.type == SECTION_TYPE_ALLOCATION) {
+                    if (found_creation || metadata->version < SERIAL::KEYED_STATE_VERSION ||
+                        (metadata->game_type != 2 && metadata->game_type != 3) ||
+                        section.flags != SECTION_FLAG_REQUIRED || section.size != SERIAL::CREATION_ALLOWANCES_BYTES ||
+                        !SERIAL::Read_Creation_Allowances(section_reader, MOX::local_player, loaded_creation) ||
+                        !loaded_creation.enabled || !entity_allocation::Valid(game::current_state, loaded_creation) ||
+                        section_reader.Remaining() != 0) {
+                        if (error_text) *error_text = "Cannot load this save: invalid creation allowances.";
+                        return fail_after_native_read();
+                    }
+                    found_creation = true;
                 } else if (section.type == SECTION_TYPE_ORIGIN) {
                     if (found_origin || (section.flags & SECTION_FLAG_REQUIRED) == 0 ||
                         section.size != game_origin::SERIALIZED_SIZE ||
@@ -1445,8 +1474,16 @@ namespace SAVEGAME {
         // V0 stores a fixed block; versioned saves store only the live extent.
         const auto saved_ship_extent = metadata->version == LEGACY_VERSION
             ? size_t{ORIGINAL_MAX_SHIPS} : game::current_state.ship_slots.size();
-        ship_slots::Allocate_Reservations(game::current_state, MOX::local_player,
-            metadata->game_type, metadata->stardate, MOX::antarans, saved_ship_extent);
+        if (found_creation) {
+            game::current_state.creation = loaded_creation;
+            for (auto& queue : game::current_state.colony_reservations) queue.clear();
+        } else {
+            ship_slots::Allocate_Reservations(game::current_state, MOX::local_player,
+                metadata->game_type, metadata->stardate, MOX::antarans, saved_ship_extent);
+            if (game::current_state.creation.enabled) {
+                game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);
+            }
+        }
         free(prior_state);
         return true;
     }

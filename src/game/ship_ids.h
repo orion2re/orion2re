@@ -192,6 +192,7 @@ namespace ship_slots {
     inline game::id_ship Allocate_Key(game::s_game_state& state, std::optional<game::id_player> peer) {
         // Leave implicit historical row keys alone.
         state.next_ship_id = std::max(state.next_ship_id, static_cast<uint32_t>(state.ship_slots.size()));
+        if (state.creation.enabled) peer = state.creation.peer;
         return game::Allocate_Ship_Id(state, peer ? std::optional<unsigned>{peer->id} : std::nullopt);
     }
 }

@@ -13,6 +13,12 @@ namespace ship_slots {
         for (int i = 0; i < 9; ++i) antaran_slots += antarans.offensive_ships[i];
         antaran_slots = antaran_slots > 20 ? 20 : std::max(antaran_slots, 0) + 2;
 
+        if (game_type == 2 || game_type == 3) {
+            entity_allocation::Refresh_Ships(state, local, stardate, antaran_slots);
+            return;
+        }
+        state.creation = {};
+
         int demand[MAX_PLAYERS] = {};
         for (const auto& [id, colony] : state.colonies) {
             if (colony.owner.id >= state.player_count || colony.outpost_flag != 0) continue;

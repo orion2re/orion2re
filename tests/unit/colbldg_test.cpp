@@ -584,6 +584,40 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation fails when capacity
     DOCTEST_CHECK(game::current_state.ship_slots.size() == MAX_SHIPS);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "detached online hull creation consumes and refunds its own allowance") {
+    const auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 2;
+    const auto star = game::Create_Star(*world);
+    DOCTEST_REQUIRE(star.has_value());
+    const auto planet = game::Create_Planet(*world, {.star_id = *star});
+    DOCTEST_REQUIRE(planet.has_value());
+    const auto colony = game::Create_Colony(*world, {.owner = game::id_player{1}, .planet_id = *planet});
+    DOCTEST_REQUIRE(colony.has_value());
+    world->next_ship_id = 90000;
+    world->creation.enabled = true;
+    world->creation.peer = game::id_player{1};
+    world->creation.ship_id_floor = 90000;
+    world->creation.ships[1] = 1;
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    s_ship_design design{};
+    design.ship_type = SHIP_TYPE_OUTPOST;
+    const auto first = COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false);
+    DOCTEST_REQUIRE(first != game::NO_SHIP);
+    DOCTEST_CHECK(first.id % MAX_PLAYERS == 1);
+    DOCTEST_CHECK(world->creation.ships[1] == 0);
+    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false) == game::NO_SHIP);
+    COLBLDG::Delete_Ship(*world, world->ships.at(first));
+    COLBLDG::Delete_Ship(*world, world->ships.at(first));
+    DOCTEST_CHECK(world->creation.ships[1] == 1);
+    const auto second = COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false);
+    DOCTEST_REQUIRE(second != game::NO_SHIP);
+    DOCTEST_CHECK(second.id == first.id + MAX_PLAYERS);
+    DOCTEST_CHECK(world->ship_slots.size() == 1);
+    DOCTEST_CHECK(world->ships.size() == 1);
+    DOCTEST_CHECK_FALSE(world->ships.contains(first));
+    DOCTEST_CHECK(game::current_state == *live);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "moving a Repeat pair forward preserves unrelated queue entries") {
     TEST_COLBLDG::Reset_();
     const game::colony_product initial[7] = {

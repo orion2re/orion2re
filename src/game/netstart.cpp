@@ -375,6 +375,7 @@ namespace NETSTART {
             users,
             NETMOX::net.num_connected_players,
             NETMOX::net.net_host_id);
+        if (game::current_state.creation.enabled) game::current_state.creation.peer = MOX::local_player;
 
         Dump_Users();
 
@@ -643,6 +644,7 @@ namespace NETSTART {
         game::current_state.players[player_0].network_player_id = NETMOX::net.net_host_id;
         NETMOX::net.joining_net_id = -1;
         MOX::local_player = legacy_world::Decode_Player_Slot(player_0);
+        if (game::current_state.creation.enabled) game::current_state.creation.peer = MOX::local_player;
 
         payload.begin_state = 0;
 
