@@ -131,7 +131,7 @@ The current network allowlist supports:
 - lifecycle and new-game setup events other than `ship.destroyed`;
 - `planet.generated`;
 - the `population.growth` rule on the authoritative gameplay host; and
-- `galaxy_generator` version 1 on the setup host.
+- `galaxy_generator` version 1 and `new_game.postprocess` on the setup host.
 
 `ship.destroyed` and `combat.beam_damage` are currently rejected in network games. Future events are not multiplayer-safe merely because they are deterministic in single-player; their native owner and complete state-transfer path must also be implemented.
 

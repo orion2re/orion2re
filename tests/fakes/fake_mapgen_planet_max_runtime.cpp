@@ -5,6 +5,7 @@
 #include "lua/lua_game.h"
 #include "lua/lua_game_internal.h"
 #include "lua/lua_game_ship_identity.h"
+#include "lua/lua_mod_runtime.h"
 
 namespace {
     alignas(std::max_align_t) uint8_t allocation_pool[512 * 1024];
@@ -34,6 +35,8 @@ namespace {
     int16_t home_system_player_order[MAX_PLAYERS];
     int16_t generated_planet_order[MAX_PLANETS];
     bool galaxy_provider_active;
+    bool postprocess_active;
+    bool postprocess_observed_finalization;
     bool galaxy_provider_fails;
     bool galaxy_provider_invalid;
     int galaxy_provider_calls;
@@ -116,6 +119,8 @@ namespace TEST_MAPGEN {
             sizeof(home_system_player_order));
         memset(generated_planet_order, -1, sizeof(generated_planet_order));
         galaxy_provider_active = false;
+        postprocess_active = false;
+        postprocess_observed_finalization = false;
         galaxy_provider_fails = false;
         galaxy_provider_invalid = false;
         galaxy_provider_calls = 0;
@@ -202,6 +207,16 @@ namespace TEST_MAPGEN {
         galaxy_provider_invalid = invalid;
     }
 
+    void Enable_Postprocess_(bool fails, bool invalid) {
+        Enable_Galaxy_Provider_(fails, invalid);
+        galaxy_provider_active = false;
+        postprocess_active = true;
+    }
+
+    bool Postprocess_Observed_Finalization_() {
+        return postprocess_observed_finalization;
+    }
+
     int Galaxy_Provider_Calls_() {
         return galaxy_provider_calls;
     }
@@ -220,6 +235,25 @@ namespace TEST_MAPGEN {
 }
 
 namespace orion2re::lua {
+    bool Has_Active_New_Game_Postprocess() {
+        return postprocess_active;
+    }
+
+    bool Dispatch_Active_New_Game_Postprocess(
+        bool* invoked, std::string* diagnostic) {
+        postprocess_observed_finalization =
+            MOX::leaders[0].status == -1 &&
+            MOX::leaders[0].location == -1 &&
+            MOX::star[0].system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
+            home_system_event_calls == MOX::NUM_PLAYERS &&
+            generated_planet_event_calls == MOX::planet_count;
+        galaxy_provider_active = postprocess_active;
+        const bool succeeded =
+            Dispatch_Active_Galaxy_Generator(invoked, diagnostic);
+        galaxy_provider_active = false;
+        return succeeded;
+    }
+
     bool Has_Active_Galaxy_Generator() {
         return galaxy_provider_active;
     }

@@ -2,11 +2,13 @@
   id: "mirror_exhw",
   name: "Full Mirror except home systems",
   description: "Splits the galaxy into mirrored sectors while preserving each player's native home system.",
-  version: "26.10",
+  version: "26.11",
 
   requires: {
-    engine: ">=2.0.0 <3.0.0",
+    engine: ">=2.0.3 <3.0.0",
   },
+
+  conflicts: ["mirror", "mirror_hw"],
 
   config: "config/main.cfg",
 

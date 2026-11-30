@@ -1506,17 +1506,28 @@ namespace MAPGEN {
         colony_state_changed |= Transform_Lua_Home_Systems(&lua_succeeded);
         if (!lua_succeeded) return false;
         Reveal_Starting_Area();
+        bool invoked = false;
+        std::string diagnostic;
+        if (!Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic)) {
+            const std::string message =
+                "Lua new_game.postprocess failed: " + diagnostic;
+            exitm::Exit_With_Message(message.c_str());
+        }
         *succeeded = true;
-        return colony_state_changed;
+        return colony_state_changed || invoked;
     }
 
-    bool __cdecl Apply_Lua_Galaxy_Generator(std::string* diagnostic) {
+    static bool Apply_Lua_Galaxy_Changes(bool postprocess,
+        bool* invoked, std::string* diagnostic) {
+        *invoked = false;
         std::string local_diagnostic;
         if (diagnostic == nullptr) diagnostic = &local_diagnostic;
         diagnostic->clear();
         if (!orion2re::lua::game::s_network_new_game_host_scope::Allows_Setup(
                 MOX::game_type) ||
-            !orion2re::lua::Has_Active_Galaxy_Generator()) {
+            !(postprocess
+                    ? orion2re::lua::Has_Active_New_Game_Postprocess()
+                    : orion2re::lua::Has_Active_Galaxy_Generator())) {
             return true;
         }
 
@@ -1550,7 +1561,6 @@ namespace MAPGEN {
             generation = generation == 0 ? 1 : generation + 1;
         }
 
-        bool invoked = false;
         int16_t candidate_planet_count = MOX::planet_count;
         int16_t candidate_star_count = MOX::NUM_STARS;
         int16_t candidate_colony_count = MOX::NUM_COLONIES;
@@ -1568,13 +1578,17 @@ namespace MAPGEN {
                 nebulas.data());
             orion2re::lua::game::s_ship_generation_scope generation_scope(
                 ship_generations);
-            if (!orion2re::lua::Dispatch_Active_Galaxy_Generator(
-                    &invoked, diagnostic)) {
+            const bool succeeded = postprocess
+                ? orion2re::lua::Dispatch_Active_New_Game_Postprocess(
+                      invoked, diagnostic)
+                : orion2re::lua::Dispatch_Active_Galaxy_Generator(
+                      invoked, diagnostic);
+            if (!succeeded) {
                 orion2re::lua::game::internal::Restore_Topology_Generation(
                     topology_generation);
                 return false;
             }
-            valid = invoked && Compact_Galaxy_Candidate() &&
+            valid = *invoked && Compact_Galaxy_Candidate() &&
                 Valid_Galaxy_Candidate();
             if (valid) {
                 for (int16_t planet_idx = 0;
@@ -1594,8 +1608,10 @@ namespace MAPGEN {
             topology_generation);
         if (!valid) {
             if (diagnostic->empty()) {
-                *diagnostic =
-                    "galaxy_generator produced invalid construction state";
+                *diagnostic = std::string(postprocess
+                        ? "new_game.postprocess"
+                        : "galaxy_generator") +
+                    " produced invalid construction state";
             }
             return false;
         }
@@ -1632,5 +1648,16 @@ namespace MAPGEN {
         orion2re::lua::game::internal::Advance_Topology_Generation();
         orion2re::lua::game::internal::Advance_Topology_Generation();
         return true;
+    }
+
+    bool __cdecl Apply_Lua_Galaxy_Generator(std::string* diagnostic) {
+        bool invoked = false;
+        return Apply_Lua_Galaxy_Changes(false, &invoked, diagnostic);
+    }
+
+    bool __cdecl Apply_Lua_New_Game_Postprocess(
+        bool* invoked, std::string* diagnostic) {
+        if (invoked == nullptr) return false;
+        return Apply_Lua_Galaxy_Changes(true, invoked, diagnostic);
     }
 } // namespace MAPGEN

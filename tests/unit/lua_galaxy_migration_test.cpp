@@ -203,7 +203,7 @@ TEST_CASE("home-system mirror package copies the selected native orbit layout") 
     bool invoked = false;
     std::string diagnostic;
     CAPTURE(diagnostic);
-    REQUIRE(orion2re::lua::Dispatch_Active_Galaxy_Generator(
+    REQUIRE(orion2re::lua::Dispatch_Active_New_Game_Postprocess(
         &invoked, &diagnostic));
 
     CHECK(invoked);
@@ -413,7 +413,7 @@ TEST_CASE("full mirror package rebuilds destination home systems") {
     bool invoked = false;
     std::string diagnostic;
     CAPTURE(diagnostic);
-    REQUIRE(orion2re::lua::Dispatch_Active_Galaxy_Generator(
+    REQUIRE(orion2re::lua::Dispatch_Active_New_Game_Postprocess(
         &invoked, &diagnostic));
 
     CHECK(invoked);
@@ -694,7 +694,7 @@ TEST_CASE("full mirror package preserves native home systems") {
     bool invoked = false;
     std::string diagnostic;
     CAPTURE(diagnostic);
-    REQUIRE(orion2re::lua::Dispatch_Active_Galaxy_Generator(
+    REQUIRE(orion2re::lua::Dispatch_Active_New_Game_Postprocess(
         &invoked, &diagnostic));
 
     CHECK(invoked);

@@ -333,6 +333,8 @@ DOCTEST_TEST_CASE("engine version components and menu label agree") {
 
 DOCTEST_TEST_CASE("all shipped mod manifests have valid version structure") {
     s_config_test_directory files;
+    config::s_semantic_version engine_version;
+    DOCTEST_REQUIRE(config::Parse_Semantic_Version(GAME_VERSION, &engine_version));
     std::vector<std::string> package_ids;
     for (const auto& entry : fs::directory_iterator(LUA_SOURCE_PACKAGE_DIR)) {
         if (entry.is_directory() && fs::is_regular_file(entry.path() / "mod.json5")) {
@@ -365,7 +367,7 @@ DOCTEST_TEST_CASE("all shipped mod manifests have valid version structure") {
         DOCTEST_REQUIRE(config::Load_Mod_Manifest(
             package_id, &manifest, &diagnostic));
         DOCTEST_CHECK(config::Semantic_Version_Matches(
-            {2, 0, 0}, manifest.engine_range));
+            engine_version, manifest.engine_range));
         DOCTEST_CHECK_FALSE(config::Semantic_Version_Matches(
             {1, 99, 99}, manifest.engine_range));
         config::s_semantic_version version;
