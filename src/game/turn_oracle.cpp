@@ -45,13 +45,14 @@ namespace turn_oracle {
                 if (error->empty()) *error = "invalid initial oracle save";
                 return false;
             }
-            if (metadata.game_type != 0 || metadata.version < 7 || metadata.version > SAVEGAME::CURRENT_VERSION) {
-                *error = "oracle requires a v7, v8, or current-version single-player save";
+            if (metadata.game_type != 0 || (metadata.version != SAVEGAME::GAME_ORIGIN_VERSION && metadata.version != SAVEGAME::CURRENT_VERSION)) {
+                *error = "oracle requires a v8 or current-version single-player save";
                 return false;
             }
             MOX::settings = settings;
             MOX::stardate = metadata.stardate;
             MOX::game_type = metadata.game_type;
+            SHIPMOVE::Allocate_New_Ship_Slots();
             RUSS::all_ai_game = 1;
             BILL::Cache_Player_Scientist_Anim();
             if (MOX::NUM_NEBULAS != 0) MAPGEN::Load_Nebula_Pictures();

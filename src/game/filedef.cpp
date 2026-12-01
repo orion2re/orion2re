@@ -124,7 +124,7 @@ namespace FILEDEF {
 
     bool Read_Game_For_Play(SERIAL::Reader_* reader, SAVEGAME::s_metadata* metadata,
         s_settings* settings, uint32_t* random_seed, std::string* error) {
-        if (!SAVEGAME::Read_Game(reader, metadata, settings, random_seed, error, true)) return false;
+        if (!SAVEGAME::Read_Game(reader, metadata, settings, random_seed, error)) return false;
         if (metadata->version < SERIAL::KEYED_STATE_VERSION) {
             auto& state = game::current_state;
             const int players = state.player_count;

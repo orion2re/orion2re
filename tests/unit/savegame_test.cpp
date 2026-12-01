@@ -2750,7 +2750,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     interim_ship.officer_id = game::id_leader{2};
     test_ships::Rows(roster).Replace_Row(0, interim_ship);
     ship_slots::Reserve(roster, 1, game::owner_slot{3});
-    roster.colonies.at(game::id_colony{0}).producing[0] = COLONY_PRODUCTION_QUEUED_SHIP_BASE;
+    roster.colonies.at(game::id_colony{0}).producing[0] = game::Queued_Ship_Product(interim_ship.id);
     const game::id_ship completed{90999};
     roster.colonies.at(game::id_colony{0}).just_produced = game::Queued_Ship_Product(completed);
     auto& interim_officer = roster.leaders[2];
@@ -2801,12 +2801,12 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.players[0].bc == 1000);
     DOCTEST_REQUIRE(load(repair_size));
     const auto& repaired = roster.colonies.at(game::id_colony{0});
-    DOCTEST_CHECK(roster.players[0].bc == 1100);
-    DOCTEST_CHECK(static_cast<int>(repaired.bought_outright) == 0);
+    DOCTEST_CHECK(roster.players[0].bc == 1000);
+    DOCTEST_CHECK(static_cast<int>(repaired.bought_outright) == 50);
     DOCTEST_CHECK(static_cast<int>(repaired.production_spent) == 50);
-    DOCTEST_CHECK(repaired.producing[0] == BUILDING_AUTOMATED_FACTORY);
-    DOCTEST_CHECK(repaired.producing[1] == BUILDING_RESEARCH_LAB);
-    DOCTEST_CHECK(repaired.producing[2] == COLONY_PRODUCTION_NONE);
+    DOCTEST_CHECK(repaired.producing[0] == game::colony_product{COLONY_PRODUCTION_QUEUED_SHIP_BASE});
+    DOCTEST_CHECK(repaired.producing[1] == BUILDING_AUTOMATED_FACTORY);
+    DOCTEST_CHECK(repaired.producing[2] == BUILDING_RESEARCH_LAB);
     DOCTEST_CHECK(repaired.just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
     DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, notice.u.scrap_ship) == nullptr);
@@ -2817,7 +2817,8 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     // Even an old completion code passed to the current writer is no longer bound by slot.
     roster.colonies.at(game::id_colony{0}).just_produced = COLONY_PRODUCTION_QUEUED_SHIP_BASE;
     DOCTEST_REQUIRE(load(write()));
-    DOCTEST_CHECK(roster.players[0].bc == 1100);
+    DOCTEST_CHECK(roster.players[0].bc == 1000);
+    DOCTEST_CHECK(game::Queued_Ship_Key(roster.colonies.at(game::id_colony{0}).producing[0]) == game::NO_SHIP);
     DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
     DOCTEST_CHECK(accident.ship_target.get() == game::NO_SHIP);
@@ -2844,13 +2845,13 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.players[0].bc == 1000);
     DOCTEST_CHECK(roster.ships.at(reused) == old_hull);
     DOCTEST_REQUIRE(load(stale_size));
-    DOCTEST_CHECK(roster.players[0].bc == 1100);
-    DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).producing[0] == BUILDING_AUTOMATED_FACTORY);
-    DOCTEST_CHECK(static_cast<int>(roster.colonies.at(game::id_colony{0}).bought_outright) == 0);
+    DOCTEST_CHECK(roster.players[0].bc == 1000);
+    DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).producing[0] == game::Queued_Ship_Product(stale));
+    DOCTEST_CHECK(static_cast<int>(roster.colonies.at(game::id_colony{0}).bought_outright) == 50);
     DOCTEST_CHECK(static_cast<int>(roster.colonies.at(game::id_colony{0}).production_spent) == 50);
     DOCTEST_CHECK(roster.ships.at(reused) == old_hull);
     DOCTEST_REQUIRE(load(write()));
-    DOCTEST_CHECK(roster.players[0].bc == 1100);
+    DOCTEST_CHECK(roster.players[0].bc == 1000);
 
     for (const auto [keyed, fault] : {std::pair{false, 0}, {false, 1}, {false, 2}, {true, 0}, {true, 1}, {true, 2}}) {
         DOCTEST_CAPTURE(keyed);
@@ -2875,15 +2876,15 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         order.bought_outright = 50;
         DOCTEST_REQUIRE(load(write()));
         const auto& imported = roster.colonies.at(game::id_colony{0});
-        DOCTEST_CHECK(imported.producing[0] == BUILDING_AUTOMATED_FACTORY);
-        DOCTEST_CHECK(imported.producing[1] == COLONY_PRODUCTION_NONE);
-        DOCTEST_CHECK(static_cast<int>(imported.bought_outright) == 0);
+        DOCTEST_CHECK(imported.producing[0] == (keyed ? game::Queued_Ship_Product(reused) : game::colony_product{COLONY_PRODUCTION_QUEUED_SHIP_BASE}));
+        DOCTEST_CHECK(imported.producing[1] == BUILDING_AUTOMATED_FACTORY);
+        DOCTEST_CHECK(static_cast<int>(imported.bought_outright) == 50);
         DOCTEST_CHECK(static_cast<int>(imported.production_spent) == 50);
-        DOCTEST_CHECK(roster.players[0].bc == 1100);
+        DOCTEST_CHECK(roster.players[0].bc == 1000);
         DOCTEST_CHECK(game::Queued_Ship_Key(imported.just_produced) == reused);
         DOCTEST_CHECK(roster.ships.at(reused) == hull);
         DOCTEST_REQUIRE(load(write()));
-        DOCTEST_CHECK(roster.players[0].bc == 1100);
+        DOCTEST_CHECK(roster.players[0].bc == 1000);
     }
 
     setup();
