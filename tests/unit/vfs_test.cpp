@@ -748,23 +748,23 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         }
         DOCTEST_SUBCASE("base archive") {
             test_dir.Write_Zip_File("data/base.zip", {{"TEST.LBX/000", "payload"}});
-            expected_source = "archive '" + base + "/data/base.zip'";
+            expected_source = "archive '" + (test_dir.root_path() / "data" / "base.zip").make_preferred().string() + "'";
         }
         DOCTEST_SUBCASE("shared data") {
             test_dir.Write_File("data/TEST.LBX/000", "payload");
-            expected_source = "'data/' under '" + base + "/'";
+            expected_source = "'data/' under '" + (test_dir.root_path() / "").make_preferred().string() + "'";
         }
         DOCTEST_SUBCASE("base game folder") {
             test_dir.Write_File("TEST.LBX/000", "payload");
-            expected_source = "game folder '" + base + "/'";
+            expected_source = "game folder '" + (test_dir.root_path() / "").make_preferred().string() + "'";
         }
         DOCTEST_SUBCASE("extra game folder") {
             test_dir.Write_File("game/TEST.LBX/000", "payload");
-            expected_source = "game folder '" + base + "/game/'";
+            expected_source = "game folder '" + (test_dir.root_path() / "game" / "").make_preferred().string() + "'";
         }
         DOCTEST_SUBCASE("fallback game folder") {
             test_dir.Write_File("cd/TEST.LBX/000", "payload");
-            expected_source = "fallback game folder '" + base + "/cd/'";
+            expected_source = "fallback game folder '" + (test_dir.root_path() / "cd" / "").make_preferred().string() + "'";
         }
         DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
         DOCTEST_REQUIRE(vfs::Add_Raw_Search_Path((base + "/game").c_str()) == 1);
