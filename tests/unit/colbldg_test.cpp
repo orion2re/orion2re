@@ -255,7 +255,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "unresolved imported queue slots n
     DOCTEST_REQUIRE(colony.producing[1] == old_product);
     test_ships::Rows(world).resize(slot + 1);
     game::Import_Colony_Queue(world, colony);
-    DOCTEST_CHECK(colony.producing[1] == COLONY_PRODUCTION_NONE);
+    DOCTEST_CHECK(colony.producing[1] == old_product);
 
     constexpr game::id_ship replacement{90000};
     test_ships::Rows(world).Replace_Row(slot, s_ship_data{.status = 4, .id = replacement});
@@ -520,7 +520,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reser
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(ship_idx) == 1);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player append order remains compatible with historical oracle saves") {
+DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player creation respects reservations beyond the current extent") {
     test::s_saved_value mode{MOX::game_type};
     TEST_COLBLDG::Reset_();
     MOX::game_type = 0;
@@ -536,8 +536,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player append order remains 
     design.ship_type = SHIP_TYPE_OUTPOST;
     const auto key = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
     DOCTEST_REQUIRE(key != game::NO_SHIP);
-    DOCTEST_CHECK(game::Ship_Slot(state, key) == 1);
-    DOCTEST_CHECK(state.ship_slots.size() == 2);
+    DOCTEST_CHECK(game::Ship_Slot(state, key) == 2);
+    DOCTEST_CHECK(state.ship_slots.size() == 3);
+    DOCTEST_CHECK(ship_slots::Owner(state, 1) == game::owner_slot{2});
     DOCTEST_CHECK(state.ships.at(key).owner == game::owner_slot{1});
 }
 

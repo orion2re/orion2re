@@ -166,30 +166,17 @@ namespace game {
             state.stars.contains(ship.position.star_id);
     }
 
-    inline void Import_Colony_Queue(s_game_state& state, s_colony& colony, bool legacy_completion = true,
-        bool preserve_invalid = false) {
-        for (size_t slot = 0; slot < std::size(colony.producing);) {
-            auto& product = colony.producing[slot];
+    inline void Import_Colony_Queue(s_game_state& state, s_colony& colony, bool legacy_rows = true) {
+        for (auto& product : colony.producing) {
             const int row = Legacy_Queued_Ship_Row(product);
-            if (row >= 0 || product.type == colony_product::kind::ship) {
-                const auto key = row >= 0 ? Ship_Key_At_Slot(state, row) : Queued_Ship_Key(product);
-                const auto entry = state.ships.find(key);
-                if (entry == state.ships.end() || !Can_Complete_Queued_Hull(state, colony, entry->second)) {
-                    if (preserve_invalid) {
-                        if (entry != state.ships.end()) product = Queued_Ship_Product(key);
-                        ++slot;
-                        continue;
-                    }
-                    production::Cancel_Queue_Order(state, colony, slot);
-                    continue;
-                }
-                product = Queued_Ship_Product(key);
+            if (legacy_rows && row >= 0) {
+                const auto key = Ship_Key_At_Slot(state, row);
+                if (key != NO_SHIP) product = Queued_Ship_Product(key);
             }
-            ++slot;
         }
         // Only historical formats can supply a slot in lieu of a completion key.
         if (const auto slot = Legacy_Queued_Ship_Row(colony.just_produced); slot >= 0) {
-            colony.just_produced = Queued_Ship_Product(legacy_completion ? Ship_Key_At_Slot(state, slot) : NO_SHIP);
+            colony.just_produced = Queued_Ship_Product(legacy_rows ? Ship_Key_At_Slot(state, slot) : NO_SHIP);
         }
     }
 }
