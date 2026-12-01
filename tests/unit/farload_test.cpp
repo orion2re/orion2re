@@ -65,6 +65,8 @@ namespace test_farload_buffer_detail {
                 offsets[i + 1] = next_offset;
             }
 
+            little_endian::Convert_Array<uint32_t>(offsets, std::size(offsets));
+
             std::ofstream output(full_path, std::ios::binary);
             DOCTEST_REQUIRE(output.good());
             output.write((const char*)&header, sizeof(header));
@@ -114,9 +116,10 @@ namespace test_farload_buffer_detail {
     }
 
     std::string Records(const std::vector<std::string>& strings, uint16_t size) {
-        const uint16_t count = (uint16_t)strings.size();
+        const uint16_t count = little_endian::Convert((uint16_t)strings.size());
+        const uint16_t record_size = little_endian::Convert(size);
         std::string result((const char*)&count, sizeof(count));
-        result.append((const char*)&size, sizeof(size));
+        result.append((const char*)&record_size, sizeof(record_size));
         for (const auto& text : strings) {
             DOCTEST_REQUIRE(text.size() <= size);
             result += text;
@@ -956,8 +959,8 @@ DOCTEST_TEST_SUITE("farload buffer vfs") {
         test_farload_buffer_detail::Scoped_Test_Directory test_dir;
 
         std::string structured_entry;
-        uint16_t total_count = 3;
-        uint16_t element_size = 2;
+        uint16_t total_count = little_endian::Convert<uint16_t>(3);
+        uint16_t element_size = little_endian::Convert<uint16_t>(2);
         structured_entry.append((const char*)&total_count, sizeof(total_count));
         structured_entry.append((const char*)&element_size, sizeof(element_size));
         structured_entry.push_back('A');

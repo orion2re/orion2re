@@ -1,4 +1,5 @@
 #include <cstddef>
+#include "little_endian.h"
 #include "unaligned.h"
 
 #pragma pack(push, 1)
@@ -56,11 +57,12 @@ struct s_alloc_header {
 
 typedef struct s_animation_header s_animation_header, *Ps_animation_header;
 
+// Mirrors the animation file layout, so multi-byte members stay little-endian.
 struct s_animation_header {
-    int16_t width;
-    int16_t height;
-    int16_t current_frame;
-    int16_t frame_count;
+    le_int16_t width;
+    le_int16_t height;
+    le_int16_t current_frame;
+    le_int16_t frame_count;
     int8_t loop_frame;
     int8_t keyframe_interval;
     uint8_t unknown_0xa;
@@ -79,11 +81,11 @@ inline const uint8_t* Animation_Frame_Table_(const s_animation_header* header) {
 }
 
 inline uint32_t Animation_Frame_Offset_(const s_animation_header* header, int32_t frame) {
-    return unaligned::Load<uint32_t>(Animation_Frame_Table_(header) + frame * sizeof(uint32_t));
+    return little_endian::Load<uint32_t>(Animation_Frame_Table_(header) + frame * sizeof(uint32_t));
 }
 
 inline void Set_Animation_Frame_Offset_(s_animation_header* header, int32_t frame, uint32_t offset) {
-    unaligned::Store<uint32_t>(Animation_Frame_Table_(header) + frame * sizeof(uint32_t), offset);
+    little_endian::Store<uint32_t>(Animation_Frame_Table_(header) + frame * sizeof(uint32_t), offset);
 }
 
 inline uint8_t* Animation_Frame_Data_(s_animation_header* header, int32_t frame) {
@@ -847,9 +849,9 @@ typedef struct s_help_record s_help_record, *Ps_help_record;
 struct s_help_record {
     char title[80];
     char anim_lbx[14];
-    uint32_t anim_info;
+    le_uint32_t anim_info;
     uint8_t unknown_0x62;
-    uint32_t next_help_idx;
+    le_uint32_t next_help_idx;
     char body[1300];
 };
 #pragma pack(pop)
@@ -858,7 +860,7 @@ typedef struct s_help_topic_record s_help_topic_record, *Ps_help_topic_record;
 
 struct s_help_topic_record {
     char text[80];
-    uint32_t id;
+    le_uint32_t id;
 };
 
 typedef struct s_hiscore_pop s_hiscore_pop, *Ps_hiscore_pop;
@@ -2983,8 +2985,8 @@ struct s_wormhole_data {
 };
 
 struct s_palette_header {
-    int16_t start_index;
-    int16_t count;
+    le_int16_t start_index;
+    le_int16_t count;
 };
 
 inline s_palette_header* Animation_Palette_Header_(s_animation_header* header) {
@@ -2996,18 +2998,18 @@ inline const s_palette_header* Animation_Palette_Header_(const s_animation_heade
 }
 
 struct s_packed_frame_header {
-    uint16_t unknown_0;
-    uint16_t start_y;
+    le_uint16_t unknown_0;
+    le_uint16_t start_y;
 };
 
 struct s_packed_frame_run {
-    int16_t pixel_count;
-    int16_t skip_count;
+    le_int16_t pixel_count;
+    le_int16_t skip_count;
 };
 
 struct s_packed_screen_background_run32 {
-    uint32_t skip_count;
-    uint32_t pixel_count;
+    le_uint32_t skip_count;
+    le_uint32_t pixel_count;
 };
 
 struct s_packed_screen_background_run8 {

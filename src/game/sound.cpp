@@ -304,6 +304,18 @@ namespace sound {
 
     } // namespace
 
+    void Convert_Wave_Header_Byte_Order(s_sound_wav_header_disk* header) {
+        header->chunk_size = little_endian::Convert(header->chunk_size);
+        header->fmt_size = little_endian::Convert(header->fmt_size);
+        header->audio_format = little_endian::Convert(header->audio_format);
+        header->num_channels = little_endian::Convert(header->num_channels);
+        header->sample_rate = little_endian::Convert(header->sample_rate);
+        header->byte_rate = little_endian::Convert(header->byte_rate);
+        header->block_align = little_endian::Convert(header->block_align);
+        header->bits_per_sample = little_endian::Convert(header->bits_per_sample);
+        header->data_size = little_endian::Convert(header->data_size);
+    }
+
     /**
      * @brief Iterates through active sound channels and updates their SDL stream gain.
      * Stops and removes channels if the volume delta is out of bounds.
@@ -507,8 +519,12 @@ namespace sound {
             return false;
         }
 
+        s_sound_wav_header_disk disk_header;
+        memcpy(&disk_header, src_data, sizeof(disk_header));
+        Convert_Wave_Header_Byte_Order(&disk_header);
+
         memset(header, 0, sizeof(s_sound_wav_header));
-        memcpy(header, src_data, sizeof(s_sound_wav_header_disk));
+        memcpy(header, &disk_header, sizeof(disk_header));
 
         // Set data pointer to the start of raw audio data in the source buffer
         header->data_ptr = (uint8_t*)src_data + sizeof(s_sound_wav_header_disk);
@@ -860,6 +876,7 @@ namespace sound {
             return 0;
         }
 
+        Convert_Wave_Header_Byte_Order(&disk_header);
         memcpy(stream, &disk_header, sizeof(disk_header));
         stream->data_start_offset = (uint32_t)sizeof(s_sound_wav_header_disk);
 

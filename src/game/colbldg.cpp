@@ -2474,9 +2474,9 @@ namespace COLBLDG {
         strlcpy(buf1, ESTRINGS::E_Strings(0xC), sizeof(buf1));
         strlcpy(buf3, ESTRINGS::E_Strings(0xC), sizeof(buf3));
 
-        uint8_t* mods_ptr = (uint8_t*)&weapon->specials;
+        const uint16_t mods = weapon->specials;
         for (int16_t bit = 0; bit < WEAPON_MOD_COUNT; bit++) {
-            if (struct_::Test_Bit_Field(mods_ptr, bit)) {
+            if ((mods >> bit) & 1) {
                 if (bit == 1 || bit == 2) {
                     strlcat(buf1, TECHDATA::weapon_modifications[bit].name_plural, sizeof(buf1));
                     strlcat(buf1, " ", sizeof(buf1));

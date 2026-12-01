@@ -663,7 +663,8 @@ DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location
     constexpr size_t version_offset = sizeof(uint32_t) +
         sizeof(SAVEGAME::s_metadata::description) + sizeof(int32_t) + sizeof(int8_t);
     const uint16_t old_version = 5;
-    memcpy(bytes.get() + version_offset, &old_version, sizeof(old_version));
+    const uint16_t old_version_bytes = little_endian::Convert(old_version);
+    memcpy(bytes.get() + version_offset, &old_version_bytes, sizeof(old_version_bytes));
     SERIAL::Reader_ invalid_old_reader(bytes.get(), writer.Length(), "test save underflow");
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(
         &invalid_old_reader, &metadata, &settings, &seed));
@@ -673,7 +674,7 @@ DOCTEST_TEST_CASE("save versions 5 and 6 preserve ship limits and fixed location
     MOX::NUM_COLONIES = 0;
     SERIAL::Writer_ old_writer(bytes.get(), SAVEGAME::BUFFER_CAPACITY, "test save overflow");
     DOCTEST_REQUIRE(SAVEGAME::Write_Game(&old_writer, description, 0x12345678));
-    memcpy(bytes.get() + version_offset, &old_version, sizeof(old_version));
+    memcpy(bytes.get() + version_offset, &old_version_bytes, sizeof(old_version_bytes));
 
     Bind_State_(*actual);
     Clear_State_(*actual);
@@ -1043,7 +1044,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     constexpr uint32_t version_offset =
         sizeof(uint32_t) + sizeof(SAVEGAME::s_metadata::description) +
         sizeof(int32_t) + sizeof(int8_t);
-    const uint16_t version_one_number = 1;
+    const uint16_t version_one_number = little_endian::Convert<uint16_t>(1);
     memcpy(version_one + version_offset, &version_one_number, sizeof(version_one_number));
 
     uint8_t* short_nebula_save = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
@@ -1075,7 +1076,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_REQUIRE(fread(legacy, 1, legacy_size, legacy_file) == legacy_size);
     fclose(legacy_file);
 
-    const SETTLER::legacy_value_type first_legacy_settler = 0x7C17F2EAu;
+    const SETTLER::legacy_value_type first_legacy_settler = little_endian::Convert<SETTLER::legacy_value_type>(0x7C17F2EAu);
     uint8_t* first_legacy_settler_ptr = nullptr;
     for (uint32_t offset = 0;
          offset + sizeof(first_legacy_settler) <= legacy_size;
@@ -1091,7 +1092,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     uint8_t* version_zero = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
     DOCTEST_REQUIRE(version_zero != nullptr);
     memcpy(version_zero, legacy, version_offset);
-    const uint32_t versioned_header = SAVEGAME::VERSIONED_HEADER;
+    const uint32_t versioned_header = little_endian::Convert(SAVEGAME::VERSIONED_HEADER);
     const uint16_t legacy_version = 0;
     memcpy(version_zero, &versioned_header, sizeof(versioned_header));
     memcpy(version_zero + version_offset, &legacy_version, sizeof(legacy_version));
@@ -1101,7 +1102,10 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     const uint32_t version_zero_size = legacy_size + sizeof(legacy_version);
 
     TEST_CONFIG_SNAPSHOT::commit_count = 0;
-    for (int format = 0; format < 3; ++format) {
+    // The version 0 fixture is the little-endian memory image of the expected
+    // state, so comparing it byte for byte only holds on little-endian hosts.
+    const int format_count = little_endian::k_native ? 3 : 1;
+    for (int format = 0; format < format_count; ++format) {
         Bind_State_(actual);
         Clear_State_(actual);
         orion2re::lua::game::Reset_Ship_Generations();
@@ -1262,8 +1266,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(MOX::cur_map_x == -144);
         DOCTEST_CHECK(MOX::cur_map_y == 155);
     }
-    DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 3);
-    const uint16_t version_six_number = 6;
+    DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == format_count);
+    const uint16_t version_six_number = little_endian::Convert<uint16_t>(6);
     memcpy(previous_colony_format + version_offset, &version_six_number, sizeof(version_six_number));
     Bind_State_(actual);
     Clear_State_(actual);
@@ -1281,7 +1285,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK((version_six_metadata.version == 6));
     DOCTEST_CHECK((actual.colonies[0].buildings_scrapped_this_turn ==
         (actual.colonies[0].last_turn_building_destroyed != 0 ? 1 : 0)));
-    DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == 4);
+    DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::commit_count == format_count + 1);
     TEST_CONFIG_SNAPSHOT::commit_count = 1;
 
     Bind_State_(actual);
@@ -1421,7 +1425,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     uint8_t* version_three = static_cast<uint8_t*>(malloc(previous_version_three_size));
     DOCTEST_REQUIRE(version_three != nullptr);
     memcpy(version_three, previous_colony_format, previous_version_three_size);
-    const uint16_t version_three_number = 3;
+    const uint16_t version_three_number = little_endian::Convert<uint16_t>(3);
     memcpy(version_three + version_offset, &version_three_number, sizeof(version_three_number));
     Bind_State_(actual);
     Clear_State_(actual);
@@ -1494,7 +1498,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
             sizeof(actual.players[0].settlers[0]))));
 
-    const uint16_t version_two_number = 2;
+    const uint16_t version_two_number = little_endian::Convert<uint16_t>(2);
     memcpy(version_one + version_offset, &version_two_number, sizeof(version_two_number));
     Bind_State_(actual);
     Clear_State_(actual);

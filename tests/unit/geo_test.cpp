@@ -41,8 +41,7 @@ namespace {
         animation->header.width = 3;
         animation->header.height = 2;
         animation->header.frame_count = 1;
-        animation->frame_offsets[0] =
-            static_cast<uint32_t>(offsetof(s_nebula_animation, pixels));
+        Set_Animation_Frame_Offset_(&animation->header, 0, static_cast<uint32_t>(offsetof(s_nebula_animation, pixels)));
 
         s_nebula* nebula = test_geo_runtime::Nebula_(0);
         nebula->x = 100;

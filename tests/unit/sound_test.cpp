@@ -40,6 +40,7 @@ DOCTEST_TEST_CASE("long sound effects queue their complete sample") {
         {'d', 'a', 't', 'a'},
         sample_size,
     };
+    sound::Convert_Wave_Header_Byte_Order(&header);
     memcpy(wave_data.data(), &header, sizeof(header));
 
     SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
@@ -133,6 +134,7 @@ DOCTEST_TEST_CASE("rapid animation updates do not accelerate sound fades") {
         {'d', 'a', 't', 'a'},
         sample_size,
     };
+    sound::Convert_Wave_Header_Byte_Order(&header);
     memcpy(wave_data.data(), &header, sizeof(header));
 
     SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
