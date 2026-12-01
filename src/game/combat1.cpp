@@ -1180,7 +1180,7 @@ namespace COMBAT1 {
 
             // Turning to the side's map edge is a rule (missile hits and defensive
             // fire), so it happens in super-fast mode too.
-            const int16_t exit_facing = (MOX::combat_attacker_player == ship->owner) ? 8 : 0;
+            const int16_t exit_facing = (MOX::attacking_faction == ship->owner) ? 8 : 0;
             if (ship->facing_dir != exit_facing) {
                 CMBTMOV1::Rotate_Ship(
                     ship_idx, exit_facing, MOX::cur_combat_x * -20 + ship->x * 20, MOX::cur_combat_y * -20 + ship->y * 20);

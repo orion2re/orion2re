@@ -166,7 +166,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK(game_state.ships.at(spawned).owner == antaran);
         DOCTEST_CHECK(game_state.ship_slots[first] == spawned);
 
-        if (version == 7) {
+        if (version == 7 || version == 8) {
             // Exercise the old single-player reservation policy separately from
             // the online fixture's conversion to allowance pools.
             bytes[45] = 0; // game_type in the frozen versioned header.
@@ -187,7 +187,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             DOCTEST_REQUIRE(colony_count == 249);
             DOCTEST_REQUIRE(game_state.player_count >= 2);
 
-            // Walk the frozen v7 sections; the player disk record is 0xf0e bytes.
+            // Released v7/v8 share positional sections; player records are 0xf0e bytes.
             layout.Skip(star_count * star_bytes + MAX_LEADERS * SERIAL::LEGACY_LEADER_BYTES);
             DOCTEST_REQUIRE(layout.Read_Uint16() == game_state.player_count);
             layout.Skip(MAX_PLAYERS * 0xf0e);

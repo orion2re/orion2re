@@ -1406,20 +1406,19 @@ namespace MAPGEN {
         *succeeded = false;
         auto draft = std::make_unique<game::s_game_state>(current_state);
         auto& staged = *draft;
-        bool colony_state_changed = Transform_Generated_Planets(staged);
-        Transform_Marooned_Heroes();
-        colony_state_changed |= Transform_Monster_Guarded_Planets(staged);
-        Transform_Home_Systems(staged);
-        bool lua_succeeded = false;
-        colony_state_changed |= Transform_Lua_Home_Systems(staged, &lua_succeeded);
-        if (!lua_succeeded) return false;
-        Reveal_Starting_Area(staged);
-        current_state.stars = std::move(staged.stars);
-        current_state.star_order = std::move(staged.star_order);
-        current_state.star_order_sorted = staged.star_order_sorted;
-        current_state.planets = std::move(staged.planets);
-        current_state.planet_order = std::move(staged.planet_order);
-        current_state.next_planet_id = staged.next_planet_id;
+        bool colony_state_changed = false;
+        {
+            s_galaxy_candidate_scope scope(staged, MOX::nebula);
+            colony_state_changed = Transform_Generated_Planets(current_state);
+            Transform_Marooned_Heroes();
+            colony_state_changed |= Transform_Monster_Guarded_Planets(current_state);
+            Transform_Home_Systems(current_state);
+            bool lua_succeeded = false;
+            colony_state_changed |= Transform_Lua_Home_Systems(current_state, &lua_succeeded);
+            if (!lua_succeeded) return false;
+            Reveal_Starting_Area(current_state);
+        }
+        current_state = std::move(staged);
         bool invoked = false;
         std::string diagnostic;
         if (!Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic)) {

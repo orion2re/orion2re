@@ -175,7 +175,7 @@ TEST_CASE("Lua new-game postprocessing composes ordered callbacks with topology 
     REQUIRE(orion2re::lua::Dispatch_Active_New_Game_Postprocess(
         &invoked, &diagnostic));
     CHECK(invoked);
-    CHECK((MOX::star[0].x == 33));
+    CHECK(test_stars::Record(0).x == 33);
     orion2re::lua::Reset_Mod_Runtimes();
     Shutdown_Module_Files_(&files);
 }

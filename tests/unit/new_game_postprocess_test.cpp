@@ -40,10 +40,10 @@ namespace {
             MOX::MAP_MAX_Y = 400;
             MOX::NUM_NEBULAS = 0;
             MOX::nebula = nebula_storage.data();
-            MOX::NUM_PLAYERS = 2;
-            MOX::NUM_STARS = 4;
-            MOX::planet_count = 4;
-            MOX::NUM_COLONIES = 2;
+            auto& world = game::current_state;
+            world.player_count = 2;
+            test_stars::Resize(4);
+            test_planets::Resize_Dense(4);
             const int16_t positions[4][2] = {
                 {100, 100},
                 {400, 100},
@@ -51,43 +51,46 @@ namespace {
                 {370, 130},
             };
             for (int16_t index = 0; index < 4; ++index) {
-                auto& star = MOX::star[index];
+                auto& star = world.stars.at(game::id_star{static_cast<uint32_t>(index)});
                 star.x = positions[index][0];
                 star.y = positions[index][1];
                 star.spectral_class = STAR_CLASS_G;
-                star.owner = index < 2 ? index : -1;
-                star.wormhole_star_id = -1;
-                star.next_wfi_in_list = -1;
-                memset(star.planet_index, 0xff, sizeof(star.planet_index));
-                memset(star.officer_index, 0xff, sizeof(star.officer_index));
-                memset(star.relocate_ship_to, 0xff, sizeof(star.relocate_ship_to));
-                star.planet_index[0] = index;
-                auto& planet = MOX::planet[index];
-                planet.star_index = index;
+                star.owner = factions::From_Legacy(index < 2 ? index : -1);
+                star.wormhole_star_id = game::NO_STAR;
+                star.next_wfi_in_list = game::NO_STAR;
+                std::ranges::fill(star.orbit_planet_ids, game::NO_PLANET);
+                std::ranges::fill(star.officer_id, game::NO_LEADER);
+                std::ranges::fill(star.relocate_ship_to, game::NO_STAR);
+                star.orbit_planet_ids[0] = game::id_planet{static_cast<uint32_t>(index)};
+                auto& planet = test_planets::Record(index);
+                planet.star_id = star.id;
                 planet.orbit = 0;
-                planet.colony_index = index < 2 ? index : -1;
+                planet.colony_id = index < 2 ? game::id_colony{static_cast<uint32_t>(index)} : game::NO_COLONY;
                 planet.planet_type = PLANET_TYPE_PLANET;
                 planet.size = PLANET_SIZE_MEDIUM;
                 planet.gravity_class = PLANET_GRAVITY_NORMAL_G;
                 planet.climate = PLANET_CLIMATE_TERRAN;
                 planet.mineral_class = MINERAL_RESOURCE_ABUNDANT;
                 if (index < 2) {
-                    MOX::player[index].home_planet_id = index;
-                    MOX::colony[index].planet = index;
-                    MOX::colony[index].owner = index;
+                    world.players[index].home_planet_id = planet.id;
+                    const auto colony = game::Create_Colony(world, {
+                        .owner = game::id_player{static_cast<uint32_t>(index)}, .planet_id = planet.id});
+                    REQUIRE(colony == planet.colony_id);
                 }
             }
             for (int16_t index = 0; index < MAX_LEADERS; ++index) {
-                snprintf(MOX::leaders[index].name,
-                    sizeof(MOX::leaders[index].name),
+                auto& leader = world.leaders[index];
+                leader.id = game::id_leader{static_cast<uint32_t>(index)};
+                snprintf(leader.name,
+                    sizeof(leader.name),
                     "Leader %d",
                     index);
-                MOX::leaders[index].location = -1;
+                leader.Clear_Location();
             }
-            strcpy(MOX::leaders[34].name, "Source Hero");
-            MOX::leaders[34].status = 5;
-            MOX::leaders[34].location = 2;
-            MOX::star[2].system_special = SYSTEM_SPECIAL_MAROONED_HERO;
+            strcpy(world.leaders[34].name, "Source Hero");
+            world.leaders[34].status = 5;
+            world.leaders[34].Set_Star_Location(game::id_star{2});
+            test_stars::Record(2).system_special = SYSTEM_SPECIAL_MAROONED_HERO;
             std::array<std::array<char, 15>, MAPGEN::STAR_NAME_COUNT> names{};
             std::array<uint16_t, MAPGEN::STAR_NAME_COUNT> indices{};
             for (int index = 0; index < MAPGEN::STAR_NAME_COUNT; ++index) {
@@ -165,8 +168,7 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
         s_postprocess_state state;
         state.Install_Postprocessor();
         MAPGEN::special_generation_config.remove_marooned_heroes = remove_heroes;
-        const std::vector<s_leader_data> before(
-            MOX::leaders, MOX::leaders + MAX_LEADERS);
+        const auto before = game::current_state.leaders;
         CHECK_FALSE(orion2re::lua::Has_Active_Galaxy_Generator());
         REQUIRE(orion2re::lua::Has_Active_New_Game_Postprocess());
         bool succeeded = false;
@@ -174,30 +176,29 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
         CHECK(MAPGEN::Finalize_Configured_New_Game(&succeeded));
 
         REQUIRE(succeeded);
-        CHECK(MOX::NUM_STARS == 5);
+        CHECK(game::current_state.stars.size() == 5);
         int source_hero_count = 0;
         int marooned_count = 0;
         int cache_count = 0;
         for (int16_t index = 0; index < MAX_LEADERS; ++index) {
-            source_hero_count += strcmp(MOX::leaders[index].name, "Source Hero") == 0;
-            marooned_count += MOX::leaders[index].status == 5;
+            const auto& leader = game::current_state.leaders[index];
+            source_hero_count += strcmp(leader.name, "Source Hero") == 0;
+            marooned_count += leader.status == 5;
             if (remove_heroes && index != 34) {
-                CHECK(memcmp(&before[index],
-                          &MOX::leaders[index],
-                          sizeof(s_leader_data)) == 0);
+                CHECK(before[index] == leader);
             }
         }
-        for (int16_t index = 0; index < MOX::NUM_STARS; ++index) {
-            cache_count += MOX::star[index].system_special ==
+        for (const auto& [key, star] : game::current_state.stars) {
+            cache_count += star.system_special ==
                 SYSTEM_SPECIAL_PIRATE_CACHE;
         }
         CHECK(source_hero_count == (remove_heroes ? 1 : 2));
         CHECK(marooned_count == (remove_heroes ? 0 : 2));
         CHECK(cache_count == (remove_heroes ? 2 : 0));
         if (remove_heroes) {
-            CHECK(MOX::leaders[34].status == -1);
-            CHECK(MOX::leaders[34].player_index == -1);
-            CHECK((MOX::leaders[34].location == -1));
+            CHECK(game::current_state.leaders[34].status == -1);
+            CHECK(game::current_state.leaders[34].employer == game::NO_PLAYER);
+            CHECK(game::current_state.leaders[34].star_location == game::NO_STAR);
         }
     }
 }

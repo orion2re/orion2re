@@ -249,15 +249,11 @@ namespace INITGAME {
         MAINSCR::Update_Star_Owners();
         RUSS::Mox_Update();
 
-        if (MOX::game_type == 2 || MOX::game_type == 3) {
-            game::current_state.creation.enabled = true;
-            game::current_state.creation.peer = MOX::local_player;
-        }
-        COLONIZE::Allocate_New_Colony_Slots();
+        if (MOX::game_type != 2 && MOX::game_type != 3) COLONIZE::Allocate_New_Colony_Slots();
         RUSS::Mox_Update();
         COLCALC::Twiddle_Initial_Homeworlds();
         RUSS::Mox_Update();
-        SHIPMOVE::Allocate_New_Ship_Slots();
+        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
         RUSS::Mox_Update();
         COLCALC::Compute_All_Star_Colony_Stuff();
         RUSS::Mox_Update();
@@ -293,6 +289,12 @@ namespace INITGAME {
             COLCALC::All_Colony_Calculations();
         }
         if (!finalization_succeeded) return false;
+        if (MOX::game_type == 2 || MOX::game_type == 3) {
+            game::current_state.creation.enabled = true;
+            game::current_state.creation.peer = MOX::local_player;
+            COLONIZE::Allocate_New_Colony_Slots();
+            SHIPMOVE::Allocate_New_Ship_Slots();
+        }
         game_origin::state = game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, game_origin::Local_Date());
         FILEDEF::Save_Game(9);
         RUSS::Mox_Update();

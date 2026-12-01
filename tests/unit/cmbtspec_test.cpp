@@ -484,7 +484,7 @@ DOCTEST_TEST_CASE("missile launch flight steps do not depend on the animation sp
 DOCTEST_TEST_CASE("ship explosion sound choice leaves the rules generator alone") {
     TEST_CMBTSPEC::Reset_();
     TEST_CMBTSPEC::Set_Frames_(2);
-    MOX::combat_data[1].officer_idx = -1;
+    MOX::combat_data[1].officer_id = game::NO_LEADER;
 
     CMBTSPEC::Destroy_Ship_FX(1, 100, 120, 1);
 

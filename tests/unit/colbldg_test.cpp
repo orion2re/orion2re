@@ -493,7 +493,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "refit design selection follows the 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reservations beyond the saved records") {
+    test::s_saved_value mode{MOX::game_type};
     TEST_COLBLDG::Reset_();
+    MOX::game_type = 2;
     test_colonies::Record(0).planet_id = game::id_planet{0};
     test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
     ship_slots::Resize(game::current_state, 1);
@@ -518,32 +520,53 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reser
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(ship_idx) == 1);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders allocate disjoint reserved ship slots") {
+DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player append order remains compatible with historical oracle saves") {
+    test::s_saved_value mode{MOX::game_type};
+    TEST_COLBLDG::Reset_();
+    MOX::game_type = 0;
+    auto& state = game::current_state;
+    test_colonies::Record(0).planet_id = game::id_planet{0};
+    test_planets::Record(0).star_id = game::id_star{0};
+    ship_slots::Resize(state, 1);
+    test_ships::Rows(state)[0].owner = game::owner_slot{0};
+    test_ships::Rows(state)[0].status = 0;
+    ship_slots::Reserve(state, 1, game::owner_slot{2});
+    ship_slots::Reserve(state, 2, game::owner_slot{1});
+    s_ship_design design{};
+    design.ship_type = SHIP_TYPE_OUTPOST;
+    const auto key = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
+    DOCTEST_REQUIRE(key != game::NO_SHIP);
+    DOCTEST_CHECK(game::Ship_Slot(state, key) == 1);
+    DOCTEST_CHECK(state.ship_slots.size() == 2);
+    DOCTEST_CHECK(state.ships.at(key).owner == game::owner_slot{1});
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders allocate disjoint ship identities") {
     test::s_saved_value<int8_t> saved_game_type{MOX::game_type};
     test::s_saved_value<s_antaran> saved_antarans{MOX::antarans};
     TEST_COLBLDG::Reset_();
-    MOX::NUM_PLAYERS = 3;
-    MOX::NUM_COLONIES = 0;
-    MOX::NUM_SHIPS = 0;
+    auto& state = game::current_state;
+    state.player_count = 3;
+    ship_slots::Resize(state, 0);
     MOX::game_type = 2;
-    MOX::planet[0].star_index = 0;
-    for (int i = 0; i < MAX_SHIPS; ++i) MOX::ship[i].status = 5;
+    test_planets::Record(0).star_id = game::id_star{0};
+    test_colonies::Record(0).planet_id = game::id_planet{0};
     memset(&MOX::antarans, 0, sizeof(MOX::antarans));
     SHIPMOVE::Allocate_New_Ship_Slots();
-    const std::vector<s_ship_data> reserved(MOX::ship, MOX::ship + MAX_SHIPS);
+    const auto reserved = std::make_unique<game::s_game_state>(state);
     s_ship_design design{};
-    int16_t allocated[2][2];
+    game::id_ship allocated[2][2];
     for (int player = 1; player <= 2; ++player) {
-        memcpy(MOX::ship, reserved.data(), reserved.size() * sizeof(s_ship_data));
-        MOX::NUM_SHIPS = 0;
+        state = *reserved;
+        state.creation.peer = game::id_player{static_cast<uint32_t>(player)};
         for (int q = 0; q < 2; ++q) {
-            allocated[player - 1][q] = COLBLDG::Create_Ship_From_Design(player, &design, 0);
-            DOCTEST_CHECK(allocated[player - 1][q] >= 0);
-            DOCTEST_CHECK((reserved[allocated[player - 1][q]].owner == player));
+            allocated[player - 1][q] = COLBLDG::Create_Ship_From_Design(game::id_player{static_cast<uint32_t>(player)}, &design, game::id_colony{0});
+            DOCTEST_REQUIRE(allocated[player - 1][q] != game::NO_SHIP);
+            DOCTEST_CHECK(allocated[player - 1][q].id % MAX_PLAYERS == player);
         }
     }
-    for (int first : allocated[0]) {
-        for (int second : allocated[1]) DOCTEST_CHECK(first != second);
+    for (auto first : allocated[0]) {
+        for (auto second : allocated[1]) DOCTEST_CHECK(first != second);
     }
 }
 

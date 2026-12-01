@@ -124,8 +124,8 @@ namespace FILEDEF {
 
     bool Read_Game_For_Play(SERIAL::Reader_* reader, SAVEGAME::s_metadata* metadata,
         s_settings* settings, uint32_t* random_seed, std::string* error) {
-        if (!SAVEGAME::Read_Game(reader, metadata, settings, random_seed, error)) return false;
-        if (metadata->version < 8) {
+        if (!SAVEGAME::Read_Game(reader, metadata, settings, random_seed, error, true)) return false;
+        if (metadata->version < SERIAL::KEYED_STATE_VERSION) {
             auto& state = game::current_state;
             const int players = state.player_count;
             const int first = (metadata->stardate % players + players) % players;
@@ -211,9 +211,9 @@ namespace FILEDEF {
         MOX::stardate = metadata.stardate;
         MOX::game_type = metadata.game_type;
         std::string queue_problem;
-        const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current, &queue_problem);
+        const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current_state, &queue_problem);
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.
-        SHIPMOVE::Allocate_New_Ship_Slots();
+        if (!game::current_state.creation.enabled) SHIPMOVE::Allocate_New_Ship_Slots();
 
         if (MOX::nebula_screen_seg == 0) {
             MOX::NUM_NEBULAS = 0;

@@ -851,7 +851,8 @@ namespace SAVEGAME {
         }
 
         bool Read_Game_State(game::s_game_state& state, SERIAL::Reader_* reader, uint16_t version, s_settings* settings,
-                             uint32_t* random_seed, e_state_stream stream = e_state_stream::save) {
+                             uint32_t* random_seed, e_state_stream stream = e_state_stream::save,
+                             bool preserve_queued_ships = false) {
             const bool validate_references = stream == e_state_stream::save;
             Read_Settings(reader, settings);
             *random_seed = reader->Read_Uint32();
@@ -913,7 +914,7 @@ namespace SAVEGAME {
                 }
             }
             if (validate_references) {
-                for (auto& [id, colony] : state.colonies) game::Import_Colony_Queue(state, colony, version < SERIAL::KEYED_STATE_VERSION);
+                for (auto& [id, colony] : state.colonies) game::Import_Colony_Queue(state, colony, version < SERIAL::KEYED_STATE_VERSION, preserve_queued_ships);
                 game::Import_Leader_Ship_Assignments(state);
             }
             if (reader->Failed()) return false;
@@ -1189,7 +1190,8 @@ namespace SAVEGAME {
         return true;
     }
 
-    bool Read_Game(SERIAL::Reader_* reader, s_metadata* metadata, s_settings* saved_settings, uint32_t* random_seed, std::string* error_text) {
+    bool Read_Game(SERIAL::Reader_* reader, s_metadata* metadata, s_settings* saved_settings, uint32_t* random_seed,
+        std::string* error_text, bool preserve_queued_ships) {
         pending_loaded_config_message = false;
         if (error_text != nullptr) error_text->clear();
         if (reader == nullptr || metadata == nullptr || saved_settings == nullptr || random_seed == nullptr) return false;
@@ -1254,7 +1256,8 @@ namespace SAVEGAME {
         {
             auto storage = std::make_unique<game::s_game_state>();
             auto& loaded = *storage;
-            if (!Read_Game_State(loaded, reader, metadata->version, saved_settings, random_seed) ||
+            if (!Read_Game_State(loaded, reader, metadata->version, saved_settings, random_seed,
+                    e_state_stream::save, preserve_queued_ships) ||
                 reader->Failed()) {
                 return fail_after_native_read();
             }

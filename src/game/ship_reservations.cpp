@@ -8,7 +8,8 @@ namespace ship_slots {
         for (int i = 0; i < state.player_count; ++i) {
             if (state.players[i].eliminated == 0) has_living_player = true;
         }
-        if (!has_living_player) return;
+        // Disk import still restores historical metadata for eliminated rosters.
+        if (!has_living_player && saved_extent == 0) return;
         int antaran_slots = 0;
         for (int i = 0; i < 9; ++i) antaran_slots += antarans.offensive_ships[i];
         antaran_slots = antaran_slots > 20 ? 20 : std::max(antaran_slots, 0) + 2;

@@ -489,10 +489,14 @@ namespace COLBLDG {
         const auto star_id = world.planets.at(planet_idx).star_id;
         const auto& star = world.stars.at(star_id);
 
+        const bool live = &world == &game::current_state;
+        // Historical single-player append order is part of the v7 oracle contract.
+        const bool legacy_online = live && (MOX::game_type == 2 || MOX::game_type == 3);
+        const auto search_extent = legacy_online ? MAX_SHIPS : static_cast<int>(world.ship_slots.size());
         if (world.creation.enabled) {
             ship_idx = static_cast<int16_t>(ship_slots::First_Available_Reservation(world, owner));
         }
-        while (!world.creation.enabled && ship_idx < MAX_SHIPS) {
+        while (!world.creation.enabled && ship_idx < search_extent) {
             if (ship_slots::Available(world, ship_idx) && ship_slots::Owner(world, ship_idx) == owner) {
                 break;
             }
@@ -502,7 +506,6 @@ namespace COLBLDG {
         if (ship_idx < 0 || ship_idx >= MAX_SHIPS) {
             return game::NO_SHIP;
         }
-        const bool live = &world == &game::current_state;
         const auto id = ship_slots::Allocate_Key(world,
             live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
         if (id == game::NO_SHIP) return game::NO_SHIP;

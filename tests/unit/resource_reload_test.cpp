@@ -658,8 +658,6 @@ DOCTEST_TEST_CASE("session settings recover missing and short files without losi
 
 DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting damaged build queues") {
     Fixture fixture;
-    std::vector<s_colony> colonies(MAX_COLONIES);
-    std::vector<s_star_data> stars(MAX_STARS);
     std::vector<s_nebula> nebulas(MAX_NEBULAS);
     MOX::nebula = nebulas.data();
     MOX::global_data_seg = allocate::Allocate_Space(0x2800 + MAX_SHIPS - ORIGINAL_MAX_SHIPS);
@@ -667,62 +665,69 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     test_stars::Resize(0);
     ship_slots::Resize(game::current_state, 0);
     MOX::NUM_NEBULAS = 0;
-    MOX::NUM_PLAYERS = 3;
-    MOX::PLAYER_NUM = 0;
+    auto& world = game::current_state;
+    world = {};
+    world.player_count = 3;
+    MOX::local_player = game::id_player{0};
     MOX::game_type = 2;
     MOX::max_map_scale = 30;
     MOX::cur_map_scale = 10;
-    MOX::player[0].objectives = PLAYER_OBJECTIVE_HUMAN;
-    MOX::player[0].surrender_to = -1;
-    strcpy(MOX::player[0].name, "Tom");
-    for (int player_idx = 1; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
-        MOX::player[player_idx] = {};
-        MOX::player[player_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
-        MOX::player[player_idx].surrender_to = -1;
+    strcpy(world.players[0].name, "Tom");
+    for (int player_idx = 0; player_idx < world.player_count; ++player_idx) {
+        world.players[player_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[player_idx].surrender_to = game::NO_PLAYER;
     }
-    memset(stars[0].planet_index, 0xff, sizeof(stars[0].planet_index));
-    stars[0].planet_index[3] = 0;
-    stars[0].planet_index[1] = 1;
-    stars[0].colonize_player = 0;
-    strcpy(stars[0].name, "Jacob");
+    test_stars::Resize(1);
+    auto& star = test_stars::Record(0);
+    star.orbit_planet_ids[3] = game::id_planet{0};
+    star.orbit_planet_ids[1] = game::id_planet{1};
+    star.colonize_player = game::owner_slot{0};
+    strcpy(star.name, "Jacob");
     test_planets::Record(0).planet_type = PLANET_TYPE_PLANET;
     test_planets::Record(0).orbit = 3;
-    test_planets::Record(0).colony_index = 0;
+    test_planets::Record(0).star_id = star.id;
+    test_planets::Record(0).colony_id = game::id_colony{0};
     test_planets::Record(1).planet_type = PLANET_TYPE_PLANET;
     test_planets::Record(1).orbit = 1;
-    test_planets::Record(1).colony_index = -1;
+    test_planets::Record(1).star_id = star.id;
+    test_planets::Record(1).colony_id = game::NO_COLONY;
     test_planets::Record(1).food_per_farmer = 2;
     test_planets::Record(1).max_population = 8;
-    colonies[0].allocated_to = -1;
-    colonies[0].officer = -1;
-    colonies[1].allocated_to = 0; // Reserved, but outside the v7 saved colony records.
-    for (int slot = 0; slot < 7; ++slot) colonies[0].producing[slot] = COLONY_PRODUCTION_NONE;
-    colonies[0].producing[0] = COLBLDG::Colony_Production_From_Ship_Index(0);
-    colonies[0].producing[1] = COLONY_PRODUCTION_REPEAT;
-    colonies[0].producing[2] = BUILDING_RESEARCH_LAB;
-    colonies[0].production_spent = 565;
-    colonies[0].bought_outright = 85;
-    colonies[0].auto_building = 1;
-    const int32_t saved_bc = MOX::player[0].bc;
-    MOX::ship[0].d.ship_type = SHIP_TYPE_COLONY;
-    MOX::ship[0].d.cost = 650;
-    MOX::ship[0].owner = 0;
-    MOX::ship[0].status = 6;
-    MOX::ship[0].officer_index = -1;
+    auto& colony = test_colonies::Record(0);
+    colony.owner = game::id_player{0};
+    colony.planet_id = game::id_planet{0};
+    colony.allocated_to = game::NO_PLAYER;
+    std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+    colony.producing[0] = game::Queued_Ship_Product(game::id_ship{0});
+    colony.producing[1] = COLONY_PRODUCTION_REPEAT;
+    colony.producing[2] = BUILDING_RESEARCH_LAB;
+    colony.production_spent = 565;
+    colony.bought_outright = 85;
+    colony.auto_building = 1;
+    const int32_t saved_bc = world.players[0].bc;
+    ship_slots::Grow(world, 1);
+    s_ship_data ship{};
+    ship.id = game::id_ship{0};
+    ship.d.ship_type = SHIP_TYPE_COLONY;
+    ship.d.cost = 650;
+    ship.owner = game::owner_slot{0};
+    ship.status = 6;
+    ship.position.Set({game::e_ship_location::at_star, star.id});
+    ship_slots::Put(world, 0, ship);
+    world.next_ship_id = 1;
     bool expect_warning = false;
     DOCTEST_SUBCASE("healthy build needs no warning") {}
     DOCTEST_SUBCASE("foreign completed ship warns without repairing") {
-        MOX::ship[0].owner = 1;
-        MOX::ship[0].status = 0;
+        ship_slots::At(world, 0).owner = game::owner_slot{1};
+        ship_slots::At(world, 0).status = 0;
         expect_warning = true;
     }
     DOCTEST_SUBCASE("overlapping queue slots warn without repairing") {
-        colonies[0].producing[3] = COLBLDG::Colony_Production_From_Ship_Index(0);
+        colony.producing[3] = colony.producing[0];
         expect_warning = true;
     }
-    const s_ship_data saved_ship = MOX::ship[0];
-    int16_t saved_queue[7];
-    memcpy(saved_queue, colonies[0].producing, sizeof(saved_queue));
+    const auto saved_ship = ship_slots::At(world, 0);
+    const std::vector<game::colony_product> saved_queue(std::begin(colony.producing), std::end(colony.producing));
     for (int zoom = 0; zoom < 4; ++zoom) {
         fixture.Write("data/BUFFER0.LBX/" + std::to_string(205 + zoom),
             std::string(sizeof(s_animation_header), '\0'));
@@ -742,19 +747,27 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     const bool written = SAVEGAME::Write_Game(&writer, description, 123, &error);
     DOCTEST_INFO(error);
     DOCTEST_REQUIRE(written);
-    DOCTEST_REQUIRE(game::current_state.stars.empty());
+    const auto saved_world = std::make_unique<game::s_game_state>(world);
+    world = {};
+    world.player_count = saved_world->player_count;
+    world.players = saved_world->players;
+    world.leaders = saved_world->leaders;
+    std::vector<uint8_t> empty_bytes(SAVEGAME::BUFFER_CAPACITY);
+    SERIAL::Writer_ empty_writer(empty_bytes.data(), empty_bytes.size(), "empty save overflow");
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(&empty_writer, description, 123, &error));
     const auto prior_off_flag = MOX::box_off_flag[0];
     MOX::box_off_flag[0] = -1;
     HAROLD::Init_Moving_Boxes();
     MOX::box_off_flag[0] = prior_off_flag;
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == game::NO_STAR);
-    SERIAL::Reader_ rejected(bytes.data(), writer.Length() - 1, "truncated save", true);
+    SERIAL::Reader_ rejected(empty_bytes.data(), empty_writer.Length() - 1, "truncated save", true);
     SAVEGAME::s_metadata rejected_metadata{};
     s_settings rejected_settings{};
     uint32_t rejected_seed = 0;
     DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&rejected, &rejected_metadata, &rejected_settings, &rejected_seed));
     DOCTEST_CHECK(game::current_state.stars.empty());
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == game::NO_STAR);
+    world = *saved_world;
     fixture.Write("SAVE1.GAM", std::string((char*)bytes.data(), writer.Length()));
     const auto prior = fs::current_path();
     struct Restore_Directory {
@@ -774,37 +787,32 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         DOCTEST_CHECK(warning.find("start a new game") != std::string::npos);
         DOCTEST_CHECK(warning.find("No build queues or production were changed") != std::string::npos);
     }
-    DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
-    DOCTEST_CHECK(memcmp(&saved_ship, &MOX::ship[0], sizeof(saved_ship)) == 0);
-    DOCTEST_CHECK(memcmp(saved_queue, colonies[0].producing, sizeof(saved_queue)) == 0);
-    DOCTEST_CHECK((colonies[0].producing[0] == COLBLDG::Colony_Production_From_Ship_Index(0)));
-    DOCTEST_CHECK((colonies[0].producing[1] == COLONY_PRODUCTION_REPEAT));
-    DOCTEST_CHECK((colonies[0].producing[2] == BUILDING_RESEARCH_LAB));
-    DOCTEST_CHECK((colonies[0].production_spent == 565));
-    DOCTEST_CHECK((colonies[0].bought_outright == 85));
-    DOCTEST_CHECK((colonies[0].auto_building == 1));
-    DOCTEST_CHECK((MOX::player[0].bc == saved_bc));
-    const std::vector<s_ship_data> reservations(MOX::ship, MOX::ship + MAX_SHIPS);
+    DOCTEST_CHECK(world.ships.size() == 1);
+    DOCTEST_CHECK(saved_ship == ship_slots::At(world, 0));
+    const auto& loaded_colony = world.colonies.at(game::id_colony{0});
+    DOCTEST_CHECK(std::equal(saved_queue.begin(), saved_queue.end(), std::begin(loaded_colony.producing)));
+    DOCTEST_CHECK((loaded_colony.production_spent == 565));
+    DOCTEST_CHECK((loaded_colony.bought_outright == 85));
+    DOCTEST_CHECK((loaded_colony.auto_building == 1));
+    DOCTEST_CHECK(world.players[0].bc == saved_bc);
+    const auto reservations = std::make_unique<game::s_game_state>(world);
     s_ship_design design{};
     design.ship_type = SHIP_TYPE_COLONY;
-    const int16_t first_ship = COLBLDG::Create_Ship_From_Design(1, &design, 0);
-    DOCTEST_REQUIRE(first_ship >= 1);
-    DOCTEST_CHECK((reservations[first_ship].owner == 1));
-    memcpy(MOX::ship, reservations.data(), reservations.size() * sizeof(s_ship_data));
-    MOX::NUM_SHIPS = 1;
-    const int16_t second_ship = COLBLDG::Create_Ship_From_Design(2, &design, 0);
-    DOCTEST_REQUIRE(second_ship >= 1);
-    DOCTEST_CHECK((reservations[second_ship].owner == 2));
+    world.creation.peer = game::id_player{1};
+    const auto first_ship = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
+    DOCTEST_REQUIRE(first_ship != game::NO_SHIP);
+    DOCTEST_CHECK(first_ship.id % MAX_PLAYERS == 1);
+    world = *reservations;
+    world.creation.peer = game::id_player{2};
+    const auto second_ship = COLBLDG::Create_Ship_From_Design(game::id_player{2}, &design, game::id_colony{0});
+    DOCTEST_REQUIRE(second_ship != game::NO_SHIP);
+    DOCTEST_CHECK(second_ship.id % MAX_PLAYERS == 2);
     DOCTEST_CHECK(first_ship != second_ship);
-    memcpy(MOX::ship, reservations.data(), reservations.size() * sizeof(s_ship_data));
-    MOX::NUM_SHIPS = 1;
-    DOCTEST_CHECK((MOX::NUM_COLONIES == 1));
-    DOCTEST_CHECK((test_planets::Record(1).colony_index == -1));
-    DOCTEST_CHECK((colonies[0].allocated_to == -1));
-    DOCTEST_REQUIRE((colonies[1].allocated_to == 0));
-    COLONIZE::Make_New_Colony(1, 0);
-    DOCTEST_CHECK((test_planets::Record(1).colony_index == 1));
-    DOCTEST_CHECK((colonies[1].planet == 1));
+    world = *reservations;
+    DOCTEST_CHECK(world.colonies.size() == 1);
+    DOCTEST_CHECK(test_planets::Record(1).colony_id == game::NO_COLONY);
+    DOCTEST_REQUIRE(COLONIZE::Make_New_Colony(game::id_planet{1}, game::id_player{0}));
+    DOCTEST_CHECK(test_planets::Record(1).colony_id != game::NO_COLONY);
     DOCTEST_CHECK(CONFIG_REFRESH::Resource_Reload_Pending());
     CONFIG_REFRESH::Reload_Resources_Between_Screens();
     DOCTEST_CHECK_FALSE(CONFIG_REFRESH::Resource_Reload_Pending());
@@ -990,6 +998,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     }
     DOCTEST_SUBCASE("failed retreat reports retain the origin for multiple casualties including owner zero") {
         auto& world = game::current_state;
+        world = {};
+        for (int i = 0; i < 2; ++i) world.players[i].objectives = PLAYER_OBJECTIVE_HUMAN;
         const auto origin = game::Create_Star(world);
         DOCTEST_REQUIRE(origin);
         world.player_count = 2;
