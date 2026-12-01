@@ -245,11 +245,11 @@ namespace orion2re::lua {
     bool Dispatch_Active_New_Game_Postprocess(
         bool* invoked, std::string* diagnostic) {
         postprocess_observed_finalization =
-            MOX::leaders[0].status == -1 &&
-            MOX::leaders[0].location == -1 &&
-            MOX::star[0].system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
-            home_system_event_calls == MOX::NUM_PLAYERS &&
-            generated_planet_event_calls == MOX::planet_count;
+            ::game::current_state.leaders[0].status == -1 &&
+            ::game::current_state.leaders[0].star_location == ::game::NO_STAR &&
+            test_stars::Record(0).system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
+            home_system_event_calls == ::game::current_state.player_count &&
+            generated_planet_event_calls == ::game::current_state.planets.size();
         galaxy_provider_active = postprocess_active;
         const bool succeeded =
             Dispatch_Active_Galaxy_Generator(invoked, diagnostic);

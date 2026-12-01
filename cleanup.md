@@ -503,6 +503,25 @@ positions are not ship identities and do not need to become IDs.
 
 ## Remaining world-state ownership
 
+### Main integration checkpoint
+
+- [x] Integrate main through `3b0a782`: retain animation-independent combat,
+      cosmetic RNG isolation, host retention, VFS diagnostics, and late Lua
+      new-game postprocessing while adapting their tests to keyed world state.
+- [x] Preserve paid/damaged queues on player-facing loads and report problems
+      with a read-only keyed validator. Keep the raw historical oracle load
+      boundary separate; released positional saves include v8, not just v7.
+- [x] Validate proposed network orders before publishing any world changes,
+      including duplicate or foreign construction references across colonies.
+- [x] Preserve historical single-player append/reuse ordering. Legacy online
+      setup enforces unused-tail reservations; keyed online games use creation
+      allowances instead. Import still restores saved reservation metadata for
+      eliminated rosters, while runtime allocation terminates safely.
+- [x] Run late galaxy finalization against a complete staged world and issue
+      online allowances only after host-only postprocessing has finished.
+- [x] Verify the final integration with the full suite and all unchanged v7
+      oracle histories before committing and replacing the remote branch.
+
 The source audit covered all 650 files under `src/game/` (366 implementations,
 282 headers, the font-data include, and the scaler build file). It checked
 namespace, file-local, and function-static variables against save/load, network
