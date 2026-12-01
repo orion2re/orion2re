@@ -490,13 +490,10 @@ namespace COLBLDG {
         const auto& star = world.stars.at(star_id);
 
         const bool live = &world == &game::current_state;
-        // Historical single-player append order is part of the v7 oracle contract.
-        const bool legacy_online = live && (MOX::game_type == 2 || MOX::game_type == 3);
-        const auto search_extent = legacy_online ? MAX_SHIPS : static_cast<int>(world.ship_slots.size());
         if (world.creation.enabled) {
             ship_idx = static_cast<int16_t>(ship_slots::First_Available_Reservation(world, owner));
         }
-        while (!world.creation.enabled && ship_idx < search_extent) {
+        while (!world.creation.enabled && ship_idx < MAX_SHIPS) {
             if (ship_slots::Available(world, ship_idx) && ship_slots::Owner(world, ship_idx) == owner) {
                 break;
             }
