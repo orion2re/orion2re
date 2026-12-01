@@ -14,11 +14,12 @@ origin extension, and use the keyed codecs only from v9 onward. Do not infer the
 two layouts from a shared version number or silently accept the old branch v8
 layout as a released save.
 
-Keep the v7 oracle comparison projection, allowing only validated origin metadata
-and the explicitly verified local-only configuration schema hash changes to
-normalize across versions. Keep gameplay, RNG, synchronized configuration, and
-Lua source differences visible. Do not rewrite oracle histories for the version
-bump.
+The current oracle suite uses ten positional-v8 histories recorded by main with
+seeds 1-10, 100 turns each. Compare these with keyed v9 using representation-only
+projection. Do not accept old v7 fingerprint substitutions or strip origin
+metadata: origin, gameplay, RNG, configuration, and Lua-source differences remain
+visible. Empty keyed rows have no redirect history; project only their validated
+`NO_STAR`/zero payload to the positional format's zero-filled metadata.
 
 ## Leaders
 
@@ -49,8 +50,8 @@ bump.
       messages, Lua and debug UI, resource reload, and the save/network entry points.
       Remove the temporary singleton swap for staged Lua galaxy generation when
       its callbacks can use the candidate state directly.
-- Keep the oracle's v7-to-v8 normalization until baselines no longer use
-  v7. It adds implicit planet and leader IDs without changing record values.
+- Keep positional-v8/keyed-v9 identity projection independent of historical save
+  importing. The oracle no longer promotes v7 recordings for comparison.
 
 ## Other game records
 
@@ -290,8 +291,9 @@ positions are not ship identities and do not need to become IDs.
       allowing a player to spend another peer's grant. Keep colonization priority
       independent of ID lanes and capacity admission.
 - [x] Remove online allocation's dependency on unused-row owners and colony ID
-      reservation queues. Retain the legacy single-player allocation, traversal,
-      retired payloads, and first-eligible-slot reuse for oracle verification.
+      reservation queues. Single-player uses main's strict reservation checks,
+      not a separate historical append-order policy. Keep bounded retired payloads
+      and reuse storage rows independently of entity identity.
       Reusing a row erases the old ship key; do not retain an unbounded history
       of ship entities or count the ID high-water mark as occupied capacity.
 - [x] Send compact native snapshots containing real keyed ship records and row
@@ -308,9 +310,10 @@ positions are not ship identities and do not need to become IDs.
       rollback. Import older online saves by deriving allowances once, rather
       than retaining unused-record reservations. Single-player save bytes keep
       their existing native layout.
-- [x] Validate the complete allocation checkpoint with all configured tests and
-      the unchanged 100-turn, five 150-turn, and 10-turn v7 oracle histories;
-      verify that the corrupt history still fails at turn 3.
+- [x] Historical allocation checkpoint passed the previous v7 histories. Those
+      recordings and their behavior-preservation exceptions are now retired.
+- [x] Validate the simplified implementation against all ten v8 histories
+      (1,000 turns), preserving all baseline hashes and distinct initial saves.
 
 ## Stars
 
@@ -424,8 +427,8 @@ positions are not ship identities and do not need to become IDs.
       uses a shared field codec for saves and multiplayer snapshots.
 - [x] Save v8 and full multiplayer snapshots write a tagged planet count,
       the next ID, and an ID before each planet record. Both readers still
-      accept the earlier untagged form. The oracle normalizes v7 and early v8
-      saves that use implicit dense IDs.
+      accept the earlier untagged form. The oracle projects positional-v8 implicit
+      IDs into the keyed comparison view.
 - [x] Remove dense-ID scratch indexing for planet exploration, settler
       arrivals, advanced starts, and Lua planet generations. Generation rules
       take records directly; regeneration no longer borrows the count as an ID.
@@ -509,18 +512,19 @@ positions are not ship identities and do not need to become IDs.
       cosmetic RNG isolation, host retention, VFS diagnostics, and late Lua
       new-game postprocessing while adapting their tests to keyed world state.
 - [x] Preserve paid/damaged queues on player-facing loads and report problems
-      with a read-only keyed validator. Keep the raw historical oracle load
-      boundary separate; released positional saves include v8, not just v7.
+      with a read-only keyed validator. All save imports now preserve queues and
+      payments; the old raw-oracle cancellation policy and opt-in flag are removed.
 - [x] Validate proposed network orders before publishing any world changes,
       including duplicate or foreign construction references across colonies.
-- [x] Preserve historical single-player append/reuse ordering. Legacy online
-      setup enforces unused-tail reservations; keyed online games use creation
-      allowances instead. Import still restores saved reservation metadata for
+- [x] Remove historical single-player append-order emulation. All non-allowance
+      creation enforces tail reservations; keyed online games use creation
+      allowances. Import still restores saved reservation metadata for
       eliminated rosters, while runtime allocation terminates safely.
 - [x] Run late galaxy finalization against a complete staged world and issue
       online allowances only after host-only postprocessing has finished.
-- [x] Verify the final integration with the full suite and all unchanged v7
-      oracle histories before committing and replacing the remote branch.
+- [x] Historical main-integration checkpoint passed the old v7 suite. Current
+      validation uses the v8 recordings described above, with main's oracle
+      reservation-rebuild boundary and its seed override behavior.
 
 The source audit covered all 650 files under `src/game/` (366 implementations,
 282 headers, the font-data include, and the scaler build file). It checked

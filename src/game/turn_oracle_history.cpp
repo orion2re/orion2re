@@ -18,7 +18,7 @@
 
 namespace turn_oracle {
     namespace {
-        // Internal markers for the staged v7 comparison transforms. They are
+        // Internal markers for positional-v8/keyed-v9 comparison transforms. They are
         // never read as flags from, or written to, a current save.
         namespace comparison_layout {
             using namespace ::SERIAL;
@@ -57,7 +57,7 @@ namespace turn_oracle {
         namespace SERIAL = comparison_layout;
         constexpr size_t SAVE_VERSION_OFFSET = sizeof(uint32_t) +
             sizeof(SAVEGAME::s_metadata::description) + sizeof(int32_t) + sizeof(int8_t);
-        constexpr uint16_t VERSION_BEFORE_LEADER_IDS = 7;
+        constexpr uint16_t POSITIONAL_SAVE_VERSION = SAVEGAME::GAME_ORIGIN_VERSION;
         constexpr uint16_t VERSION_WITH_LEADER_IDS = ::SERIAL::KEYED_STATE_VERSION;
 
         bool Has_Save_Version(const std::vector<uint8_t>& bytes, uint16_t version) {
@@ -76,8 +76,8 @@ namespace turn_oracle {
             return ok;
         }
 
-        bool Normalize_V7_Ids(std::vector<uint8_t>& bytes) {
-            // Frozen v7 widths, not sizeof() of the live game records.
+        bool Upgrade_Positional_Ids(std::vector<uint8_t>& bytes) {
+            // Released v8 retains positional widths, independent of native structs.
             constexpr size_t settings_bytes = 0x229;
             constexpr size_t colony_bytes = 0x16a;
             constexpr size_t planet_bytes = 0x12;
@@ -134,7 +134,7 @@ namespace turn_oracle {
         }
 
         std::optional<size_t> Planet_Count_Offset(const std::vector<uint8_t>& bytes) {
-            constexpr size_t colonies = 605; // Header, settings, and seed in v7-v9.
+            constexpr size_t colonies = 605; // Header, settings, and seed in v8/v9.
             if (bytes.size() < colonies + 2) return std::nullopt;
             const uint16_t field = bytes[colonies] | (bytes[colonies + 1] << 8);
             const bool keyed = field & SERIAL::KEYED_COLONY_COUNT_FLAG;
@@ -418,7 +418,7 @@ namespace turn_oracle {
         }
 
         bool Upgrade_Attack_Planet_References(std::vector<uint8_t>& bytes, size_t player_count_offset) {
-            // Frozen offsets in the v7 player record. Freight and home IDs
+            // Frozen offsets in the positional player record. Freight and home IDs
             // may already have been widened by the earlier normalization passes.
             constexpr size_t legacy_player_bytes = 0xf0e;
             constexpr size_t sneak_offset = 0x82c;
@@ -551,8 +551,8 @@ namespace turn_oracle {
         }
 
         // Mark the fixed v9 fields for the comparison transforms. Reservation
-        // and queue-key data have no v7 counterpart, so omit them in this view.
-        bool Project_V9_For_Legacy_Comparison(std::vector<uint8_t>& bytes) {
+        // and queue-key data have no positional-v8 counterpart in this view.
+        bool Project_V9_For_Legacy_Comparison(std::vector<uint8_t>& bytes, std::vector<bool>* vacant_rows) {
             constexpr size_t colonies = 605;
             size_t offset = colonies;
             const auto take = [&](size_t width) {
@@ -586,6 +586,12 @@ namespace turn_oracle {
             if (!count(MAX_PLAYERS) || !take(MAX_PLAYERS * Player_Record_Bytes(player_flags))) return false;
             const size_t ships = offset;
             if (!roster(SERIAL::KEYED_SHIP_RECORD_BYTES, MAX_SHIPS) || !take(164)) return false;
+            const auto ship_count = bytes[ships] | (bytes[ships + 1] << 8);
+            vacant_rows->assign(ship_count, false);
+            for (size_t row = 0; row < vacant_rows->size(); ++row) {
+                const auto key = ships + 6 + row * SERIAL::KEYED_SHIP_RECORD_BYTES + SERIAL::SHIP_RECORD_BYTES;
+                (*vacant_rows)[row] = std::all_of(bytes.begin() + key, bytes.begin() + key + sizeof(uint32_t), [](uint8_t value) { return value == 0xff; });
+            }
             const auto nebulas = bytes[offset - 1];
             if (nebulas > MAX_NEBULAS || !take(nebulas * 5 + 12)) return false;
             const size_t notices = offset;
@@ -610,11 +616,11 @@ namespace turn_oracle {
                 MAX_PLAYERS * (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) * Freight_Record_Bytes(player_flags);
         }
 
-        bool Project_Legacy_Redirect_History(std::vector<uint8_t>& bytes, size_t notices,
-            size_t stars, size_t players, size_t ships) {
+        bool Project_Legacy_Redirect_History(std::vector<uint8_t>& bytes, size_t notices, size_t stars, size_t players, size_t ships, const std::vector<bool>& vacant_rows) {
             const auto flags = static_cast<uint16_t>(bytes[players + 1] << 8);
             const uint16_t ship_field = bytes[ships] | (bytes[ships + 1] << 8);
             const auto ship_count = SERIAL::Ship_Count(ship_field);
+            if (ship_count != vacant_rows.size()) return false;
             if (ship_count == 0) {
                 bytes[notices + 1] &= ~(SERIAL::KEYED_REDIRECT_HISTORY_FLAG >> 8);
                 return true;
@@ -630,10 +636,18 @@ namespace turn_oracle {
             SERIAL::Writer_ writer(projected.data(), projected.size(), "oracle redirect history overflow");
             for (int i = 0; i < ship_count; ++i) {
                 const game::id_star key{reader.Read_Uint32()};
+                const auto stardate = reader.Read_Int32();
+                if (vacant_rows[i]) {
+                    // Positional records zero-filled this metadata for unmaterialized rows.
+                    if (key != game::NO_STAR || stardate != 0) return false;
+                    writer.Write_Int16(0);
+                    writer.Write_Int32(0);
+                    continue;
+                }
                 const auto row = game::Star_Row(roster, key);
                 if (key != game::NO_STAR && row < 0) return false;
                 writer.Write_Int16(row);
-                writer.Write_Int32(reader.Read_Int32());
+                writer.Write_Int32(stardate);
             }
             bytes.erase(bytes.begin() + begin, bytes.begin() + end);
             bytes.insert(bytes.begin() + begin, projected.begin(), projected.end());
@@ -858,7 +872,7 @@ namespace turn_oracle {
             bytes[count + 1] |= SERIAL::WIDE_NOTICE_STARS_FLAG >> 8;
             return true;
         }
-        std::optional<size_t> Comparison_Extension_Offset(const std::vector<uint8_t>& bytes, uint16_t* saved_ship_count = nullptr) {
+        std::optional<size_t> Comparison_Extension_Offset(const std::vector<uint8_t>& bytes) {
             const auto players = Player_Count_Offset(bytes);
             if (!players) return std::nullopt;
             const auto ships = Ship_Count_Offset(bytes, *players);
@@ -876,14 +890,13 @@ namespace turn_oracle {
             const size_t extension = Redirect_History_Offset(*notices, player_flags) +
                 ship_count * (sizeof(int16_t) + sizeof(int32_t));
             if (extension > bytes.size()) return std::nullopt;
-            if (saved_ship_count) *saved_ship_count = ship_count;
             return extension;
         }
 
-        bool Remove_Comparison_Origin(std::vector<uint8_t>& bytes) {
+        bool Validate_Comparison_Extension(const std::vector<uint8_t>& bytes) {
             const auto extension = Comparison_Extension_Offset(bytes);
             if (!extension) return false;
-            if (*extension == bytes.size()) return true;
+            if (*extension == bytes.size()) return false;
             SERIAL::Reader_ reader(bytes.data() + *extension, bytes.size() - *extension, "oracle extension underflow", true);
             SAVEGAME::s_section_view sections[SAVEGAME::MAX_EXTENSION_SECTIONS];
             uint32_t count = 0;
@@ -891,13 +904,9 @@ namespace turn_oracle {
             if (!SAVEGAME::Read_Extension(&reader, sections, std::size(sections), &count, &diagnostic) ||
                 reader.Remaining() != 0) return false;
             bool found = false;
-            uint32_t payload = 0;
             for (uint32_t i = 0; i < count; ++i) {
                 const auto& section = sections[i];
-                if (section.type != SAVEGAME::SECTION_TYPE_ORIGIN) {
-                    payload += section.size;
-                    continue;
-                }
+                if (section.type != SAVEGAME::SECTION_TYPE_ORIGIN) continue;
                 SERIAL::Reader_ origin_reader(section.data, section.size, "oracle origin underflow", true);
                 game_origin::s_origin origin;
                 if (found || section.version != SAVEGAME::SECTION_FORMAT_VERSION ||
@@ -905,82 +914,7 @@ namespace turn_oracle {
                     !game_origin::Read(&origin_reader, &origin) || origin_reader.Remaining() != 0) return false;
                 found = true;
             }
-            if (!found) return true;
-            // Origin is wall-clock/backup metadata absent from v7, not simulation state.
-            std::vector<uint8_t> normalized(bytes.size());
-            std::copy_n(bytes.begin(), *extension, normalized.begin());
-            SERIAL::Writer_ writer(normalized.data() + *extension, normalized.size() - *extension, "oracle extension overflow");
-            SAVEGAME::Write_Extension_Header(&writer, payload, count - 1);
-            for (uint32_t i = 0; i < count; ++i) {
-                const auto& section = sections[i];
-                if (section.type == SAVEGAME::SECTION_TYPE_ORIGIN) continue;
-                SAVEGAME::Write_Section_Header(&writer, section.type, section.version, section.flags, section.size);
-                writer.Write_Bytes(section.data, section.size);
-            }
-            normalized.resize(*extension + writer.Length());
-            bytes = std::move(normalized);
-            return true;
-        }
-
-        std::optional<size_t> Oracle_Config_Hash_Offset(const std::vector<uint8_t>& bytes, std::string_view hash) {
-            uint16_t ship_count = 0;
-            const auto offset = Comparison_Extension_Offset(bytes, &ship_count);
-            if (!offset || *offset == bytes.size()) return std::nullopt;
-            const size_t extension = *offset;
-
-            SERIAL::Reader_ reader(bytes.data() + extension, bytes.size() - extension, "oracle extension underflow", true);
-            SAVEGAME::s_section_view sections[2];
-            uint32_t count = 0;
-            std::string diagnostic;
-            if (!SAVEGAME::Read_Extension(&reader, sections, std::size(sections), &count, &diagnostic) ||
-                reader.Remaining() != 0 || count != std::size(sections) ||
-                sections[0].type != SAVEGAME::SECTION_TYPE_CONFIG || sections[1].type != SAVEGAME::SECTION_TYPE_LUA) return std::nullopt;
-            for (const auto& section : sections) {
-                if (section.version != SAVEGAME::SECTION_FORMAT_VERSION || section.flags != SAVEGAME::SECTION_FLAG_REQUIRED) return std::nullopt;
-            }
-
-            // This rule is for the package-free snapshot format used by the verified baseline.
-            SERIAL::Reader_ lua(sections[1].data, sections[1].size, "oracle Lua snapshot underflow", true);
-            const auto snapshot_size = lua.Read_Uint32();
-            if (snapshot_size != lua.Remaining() || lua.Read_Uint32() != 0x554c324f || // O2LU
-                lua.Read_Uint32() != 6 || lua.Read_Uint32() != 3) return std::nullopt;
-            const auto string = [&]() -> std::string_view {
-                const auto size = lua.Read_Uint32();
-                if (!lua.Require(size)) return {};
-                const auto* start = reinterpret_cast<const char*>(lua.Ptr());
-                lua.Skip(size);
-                return {start, size};
-            };
-            if (string().empty()) return std::nullopt; // Lua version.
-            lua.Read_Uint32(); // Profile version.
-            if (lua.Read_Uint32() != 0 || lua.Read_Uint32() != 0 || string().empty()) return std::nullopt;
-            const auto fingerprint = string();
-            if (fingerprint != hash || string().size() != 64 || // Lua source fingerprint.
-                lua.Read_Uint32() != 0 || lua.Read_Uint32() != ship_count) return std::nullopt;
-            lua.Skip(ship_count * sizeof(uint64_t));
-            if (lua.Read_Uint32() != 0 || lua.Failed() || lua.Remaining() != 0) return std::nullopt;
-            return reinterpret_cast<const uint8_t*>(fingerprint.data()) - bytes.data();
-        }
-
-        void Normalize_Known_Config_Hashes(std::vector<uint8_t>& legacy, const std::vector<uint8_t>& keyed) {
-            // 83836df added defaulted colony.lander_tech entries before the ID migrations.
-            // The local multiplayer.silent_player_drop schema entry also changes the
-            // sparse digest, but leaves the canonical synchronized values identical.
-            // Main's two local-only auto-backup preferences have the same effect.
-            constexpr std::string_view old_hash = "v2:749ecf84cbd3e18efd2463e5a4a38ebaa92803fe0ec8d725f7992280809fd410";
-            constexpr std::string_view current_hashes[] = {
-                "v2:123f0f92c4c3ef6d631284a57d7ff801ee151722e14ceb5628cea8d213e540f9",
-                "v2:cd2b12d94b7db38586fec595fc31d011e795a3682596d3b04ba8d1e4bf345e38",
-                "v2:15950b9d29e49a6033fd1df8cd6c53cafb3462dfbaf9c2350a991e84520d4a0a",
-            };
-            const auto old_offset = Oracle_Config_Hash_Offset(legacy, old_hash);
-            if (!old_offset) return;
-            for (const auto hash : current_hashes) {
-                if (hash.size() == old_hash.size() && Oracle_Config_Hash_Offset(keyed, hash) == old_offset) {
-                    std::copy(hash.begin(), hash.end(), legacy.begin() + *old_offset);
-                    return;
-                }
-            }
+            return found;
         }
     } // namespace
 
@@ -1016,13 +950,14 @@ namespace turn_oracle {
         std::vector<uint8_t> expected_bytes;
         std::vector<uint8_t> actual_bytes;
         if (!Read_File(canonical, &expected_bytes, error) || !Read_File(actual, &actual_bytes, error)) return false;
-        const bool expected_legacy = Has_Save_Version(expected_bytes, VERSION_BEFORE_LEADER_IDS) || Has_Save_Version(expected_bytes, SAVEGAME::GAME_ORIGIN_VERSION);
-        const bool actual_legacy = Has_Save_Version(actual_bytes, VERSION_BEFORE_LEADER_IDS) || Has_Save_Version(actual_bytes, SAVEGAME::GAME_ORIGIN_VERSION);
+        const bool expected_legacy = Has_Save_Version(expected_bytes, POSITIONAL_SAVE_VERSION);
+        const bool actual_legacy = Has_Save_Version(actual_bytes, POSITIONAL_SAVE_VERSION);
         const bool expected_keyed = Has_Save_Version(expected_bytes, VERSION_WITH_LEADER_IDS);
         const bool actual_keyed = Has_Save_Version(actual_bytes, VERSION_WITH_LEADER_IDS);
         if ((expected_legacy && actual_keyed) || (actual_legacy && expected_keyed)) {
-            if (!Normalize_V7_Ids(expected_legacy ? expected_bytes : actual_bytes) ||
-                !Project_V9_For_Legacy_Comparison(expected_keyed ? expected_bytes : actual_bytes)) {
+            std::vector<bool> vacant_rows;
+            if (!Upgrade_Positional_Ids(expected_legacy ? expected_bytes : actual_bytes) ||
+                !Project_V9_For_Legacy_Comparison(expected_keyed ? expected_bytes : actual_bytes, &vacant_rows)) {
                 *error = "invalid save prefix, planet section, or leader section: " + canonical.string() + " / " + actual.string();
                 return false;
             }
@@ -1168,9 +1103,9 @@ namespace turn_oracle {
                         const bool actual_redirect_keys = actual_keyed && (actual_bytes[*actual_notices + 1] & redirect_flag);
                         if (expected_redirect_keys != actual_redirect_keys &&
                             !(expected_stars && actual_stars &&
-                              (expected_redirect_keys
-                                ? Project_Legacy_Redirect_History(expected_bytes, *expected_notices, *expected_stars, *expected_offset, *expected_ships)
-                                : Project_Legacy_Redirect_History(actual_bytes, *actual_notices, *actual_stars, *actual_offset, *actual_ships)))) {
+                                (expected_redirect_keys
+                                        ? Project_Legacy_Redirect_History(expected_bytes, *expected_notices, *expected_stars, *expected_offset, *expected_ships, vacant_rows)
+                                        : Project_Legacy_Redirect_History(actual_bytes, *actual_notices, *actual_stars, *actual_offset, *actual_ships, vacant_rows)))) {
                             *error = "invalid keyed jump-gate history";
                             return false;
                         }
@@ -1221,12 +1156,10 @@ namespace turn_oracle {
                     }
                 }
             }
-            if (!Remove_Comparison_Origin(expected_bytes) || !Remove_Comparison_Origin(actual_bytes)) {
+            if (!Validate_Comparison_Extension(expected_bytes) || !Validate_Comparison_Extension(actual_bytes)) {
                 *error = "invalid oracle save extension or game origin";
                 return false;
             }
-            Normalize_Known_Config_Hashes(expected_legacy ? expected_bytes : actual_bytes,
-                expected_keyed ? expected_bytes : actual_bytes);
         }
         size_t offset = 0;
         while (offset < expected_bytes.size() && offset < actual_bytes.size() && expected_bytes[offset] == actual_bytes[offset]) ++offset;
