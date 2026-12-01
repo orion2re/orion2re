@@ -38,6 +38,19 @@ Linux is supported, but we don't currently provide prebuilt Linux packages.
 To run the game natively on Linux, you'll need to [build it from source](#build).
 The ZIP instructions above are for Windows and macOS.
 
+Linux users who want to simply run the Windows version in Wine can do so as follows.
+
+1. You should have win32:i386 installed
+2. If the folder ~/.wine32 does not exist, you will need to run wine32 from a terminal, e.g. `wine32 notepad`, to set up the folder and its subfolders
+3. Decide where you want the game, e.g. ~/.wine32/drive_c/Games/Orion2re.  Create the folder, then create a subfolder within it for the CD data
+4. Copy the contents of the MoO II CD to that subfolder
+5. Open a terminal in the subfolder, and enter `wine32 setup.exe`
+6. Install the game as normal; do not install DirectX
+7. Update the game with the 1.31 patch
+8. Download the 32-bit Orion2redone, and unzip into your Orion2re folder
+9. Run the game from there with `wine32 orion2re.exe`
+10. Create a launcher to open the game more easily next time, if your desktop environment supports them
+
 ### Development builds
 
 To try a development build, select a successful `main` run under
