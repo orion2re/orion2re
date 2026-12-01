@@ -39,6 +39,7 @@ namespace NETTURN {
     }
 
     const s_player* __cdecl Determine_Lowest_Active_Host_Player(const s_player* players, int32_t num_players) {
+        if (players == nullptr || num_players <= 0 || num_players > MAX_PLAYERS) return nullptr;
         const auto slot = NETMOX::Determine_Host_Player(players, num_players, -1);
         return slot < 0 ? nullptr : &players[slot];
     }

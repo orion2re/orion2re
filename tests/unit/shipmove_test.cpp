@@ -267,20 +267,20 @@ DOCTEST_TEST_CASE("spare ship slots reserve bounded Antaran capacity before play
 
 DOCTEST_TEST_CASE("reservation restoration ignores invalid colony owners and terminates without living players") {
     TEST_SHIPMOVE::Reset_();
-    MOX::NUM_PLAYERS = 2;
-    MOX::PLAYER_NUM = 0;
-    MOX::NUM_COLONIES = 1;
-    MOX::colony[0].owner = INT8_MAX;
-    MOX::NUM_SHIPS = 1;
-    MOX::ship[0].status = 0;
-    MOX::ship[0].owner = 1;
+    auto& state = game::current_state;
+    state.player_count = 2;
+    MOX::local_player = game::id_player{0};
+    test_colonies::Record(0).owner = game::id_player{INT8_MAX};
+    ship_slots::Resize(state, 1);
+    test_ships::Rows(state)[0].status = 0;
+    test_ships::Rows(state)[0].owner = game::owner_slot{1};
     SHIPMOVE::Allocate_New_Ship_Slots();
-    DOCTEST_CHECK((MOX::ship[0].owner == 1));
-    DOCTEST_CHECK((MOX::ship[0].status == 0));
-    MOX::player[0].eliminated = MOX::player[1].eliminated = 1;
+    DOCTEST_CHECK(ship_slots::Owner(state, 0) == game::owner_slot{1});
+    DOCTEST_CHECK(ship_slots::At(state, 0).status == 0);
+    state.players[0].eliminated = state.players[1].eliminated = 1;
     SHIPMOVE::Allocate_New_Ship_Slots();
-    DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
-    MOX::NUM_PLAYERS = 0;
+    DOCTEST_CHECK(state.ship_slots.size() == 1);
+    state.player_count = 0;
     SHIPMOVE::Allocate_New_Ship_Slots();
 }
 

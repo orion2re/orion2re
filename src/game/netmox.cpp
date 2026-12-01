@@ -1732,8 +1732,10 @@ namespace NETMOX {
         return -1;
     }
 
-    bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player) {
+    static bool Process_Game_Orders(const void* data, uint32_t len, game::id_player expected_player,
+        bool apply, std::string* diagnostic) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
+        if (data == nullptr) return false;
         NETPROTO::Packet_Reader_ reader(data, len, "invalid game orders payload", true);
 
         const auto stardate = reader.Read_Uint32();
@@ -1834,7 +1836,10 @@ namespace NETMOX {
         for (const auto& [sender_row, ship] : ship_orders) {
             const auto key = ship.id;
             if (const auto row = game::Ship_Row(state, key); row >= 0) {
-                if (factions::Legacy_Code(ship_slots::At(game::current_state, row).owner) != player_idx || ship_slots::At(game::current_state, row).status == 5) return false;
+                if (factions::Legacy_Code(ship_slots::At(game::current_state, row).owner) != player_idx || ship_slots::At(game::current_state, row).status == 5) {
+                    if (diagnostic) *diagnostic = "Ship identity collision: orders overwrite a foreign or retired ship.";
+                    return false;
+                }
                 local_rows[sender_row] = row;
                 claimed[row] = true;
             } else if (key.id % MAX_PLAYERS != player_idx ||
@@ -1868,13 +1873,6 @@ namespace NETMOX {
             next_ship_id = std::max(next_ship_id, key.id + 1);
         }
 
-        for (const auto& colony : colony_orders) {
-            for (const auto product : colony.producing) {
-                const auto key = game::Queued_Ship_Key(product);
-                if (key != game::NO_SHIP && !ordered_ids.contains(key)) return false;
-            }
-        }
-
         std::vector<s_leader_data> leader_orders;
         for (;;) {
             s_leader_data leader{};
@@ -1896,6 +1894,15 @@ namespace NETMOX {
             leader_orders.push_back(leader);
         }
         if (reader.Remaining() != 0) return false;
+
+        auto proposed = std::make_unique<game::s_game_state>(state);
+        for (const auto& colony : colony_orders) proposed->colonies.insert_or_assign(colony.id, colony);
+        for (auto& [key, ship] : proposed->ships) {
+            if (ship.owner.code == player_idx && !ordered_ids.contains(key)) ship.status = 5;
+        }
+        for (const auto& [row, ship] : ship_orders) proposed->ships.insert_or_assign(ship.id, ship);
+        if (!BUILD_QUEUE::Validate_Queued_Ships(proposed.get(), diagnostic)) return false;
+        if (!apply) return true;
 
         // Nothing above changes the live game. Apply only after all sections validate.
         player_roster::Install(state, player_idx, player);
@@ -2021,6 +2028,29 @@ namespace NETMOX {
 
         RUSS::Mox_Update();
         return true;
+    }
+
+    bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player) {
+        return Process_Game_Orders(data, len, expected_player, true, nullptr);
+    }
+
+    static bool Process_Reported_Game_Orders(const void* data, uint32_t len, bool apply, std::string* diagnostic) {
+        if (diagnostic) *diagnostic = "Invalid game orders payload.";
+        if (data == nullptr || len < sizeof(uint32_t) + sizeof(uint8_t)) return false;
+        SERIAL::Reader_ reader(data, len, "invalid game orders header", true);
+        reader.Read_Uint32();
+        const game::id_player player{reader.Read_Uint8()};
+        const bool valid = Process_Game_Orders(data, len, player, apply, diagnostic);
+        if (valid && diagnostic) diagnostic->clear();
+        return valid;
+    }
+
+    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic) {
+        return Process_Reported_Game_Orders(data, len, false, diagnostic);
+    }
+
+    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic) {
+        return Process_Reported_Game_Orders(data, len, true, diagnostic);
     }
 
     s_net_snapshot_cache* __cdecl Open_Net_Snapshot_Cache(uint32_t size) {

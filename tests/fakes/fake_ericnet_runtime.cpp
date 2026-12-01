@@ -113,8 +113,7 @@ namespace COLBLDG {
         const s_ship_design* design, game::id_colony, bool) {
         int16_t ship_idx = 0;
         while (ship_idx < 8) {
-            if (ship_slots::Owner(world, ship_idx) == factions::From_Player(player) &&
-                (ship_idx >= std::ssize(world.ship_slots) || ship_slots::At(world, ship_idx).status == 5)) {
+            if (ship_slots::Available(world, ship_idx) && ship_slots::Owner(world, ship_idx) == factions::From_Player(player)) {
                 break;
             }
             ++ship_idx;

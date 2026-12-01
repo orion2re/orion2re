@@ -36,6 +36,7 @@ namespace exitm {
 #endif
 
 namespace MOX {
+    s_current_design* design = nullptr;
     int16_t return_screen = 0;
     int8_t previous_screen = 0;
     int16_t current_screen = 0;

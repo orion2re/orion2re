@@ -178,13 +178,13 @@ namespace ERICNET {
         if (civilization_level == STARTING_CIVILIZATION_LEVEL_AVERAGE &&
             is_homeworld != 0 && starting_ships != 0) {
             // Only sequential game setup may override the next slot's reservation.
-            if (game::current_state.ship_count < MAX_SHIPS) {
-                ship_slots::Reserve(game::current_state, game::current_state.ship_count, factions::From_Player(player_key));
+            if (game::current_state.ship_slots.size() < MAX_SHIPS) {
+                ship_slots::Reserve(game::current_state, game::current_state.ship_slots.size(), factions::From_Player(player_key));
             }
             COLBLDG::Create_Ship(player_key, 0, colony_idx);
 
-            if (game::current_state.ship_count < MAX_SHIPS) {
-                ship_slots::Reserve(game::current_state, game::current_state.ship_count, factions::From_Player(player_key));
+            if (game::current_state.ship_slots.size() < MAX_SHIPS) {
+                ship_slots::Reserve(game::current_state, game::current_state.ship_slots.size(), factions::From_Player(player_key));
             }
             COLBLDG::Create_Ship(player_key, 0, colony_idx);
 
