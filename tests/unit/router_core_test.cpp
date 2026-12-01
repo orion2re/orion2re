@@ -435,7 +435,7 @@ DOCTEST_TEST_CASE("session owner can disable and re-enable new joins like Direct
     DOCTEST_CHECK(output[0].message.header.kind == ROUTER_MESSAGE_JOINED_SESSION);
 }
 
-DOCTEST_TEST_CASE("tactical rules revision rejects pre-fix peers but admits matching peers") {
+DOCTEST_TEST_CASE("multiplayer compatibility rejects older timestamps but admits matching peers") {
     s_router_core_state core;
     Router_Core_Init(&core, "router-test");
     Router_Core_Open_Connection(&core, 1);
@@ -444,16 +444,20 @@ DOCTEST_TEST_CASE("tactical rules revision rejects pre-fix peers but admits matc
     Handle_Message_(&core, 2, Make_Hello_("guest", 2));
     Handle_Message_(&core, 1, Make_Register_Build_(GAME_BUILD_DATE, 3));
 
-    auto output = Handle_Message_(&core, 2, Make_Join_Build_(1, "Nov 22 2026", 4));
-    DOCTEST_REQUIRE(output.size() == 1);
-    DOCTEST_CHECK(output[0].message.header.kind == ROUTER_MESSAGE_ERROR);
-    s_router_error_payload error_payload;
-    std::string error;
-    DOCTEST_REQUIRE(Decode_Error_Payload(&output[0].message.payload, &error_payload, &error));
-    DOCTEST_CHECK(error_payload.code == ROUTER_ERROR_BUILD_MISMATCH);
-    DOCTEST_CHECK(Router_Core_Client_Session_Id(&core, 2) == 0);
+    uint32_t request_id = 4;
+    for (const char* build : {"Nov 22 2026", "Nov 29 2026"}) {
+        DOCTEST_CAPTURE(build);
+        auto output = Handle_Message_(&core, 2, Make_Join_Build_(1, build, request_id++));
+        DOCTEST_REQUIRE(output.size() == 1);
+        DOCTEST_CHECK(output[0].message.header.kind == ROUTER_MESSAGE_ERROR);
+        s_router_error_payload error_payload;
+        std::string error;
+        DOCTEST_REQUIRE(Decode_Error_Payload(&output[0].message.payload, &error_payload, &error));
+        DOCTEST_CHECK(error_payload.code == ROUTER_ERROR_BUILD_MISMATCH);
+        DOCTEST_CHECK(Router_Core_Client_Session_Id(&core, 2) == 0);
+    }
 
-    output = Handle_Message_(&core, 2, Make_Join_Build_(1, GAME_BUILD_DATE, 5));
+    auto output = Handle_Message_(&core, 2, Make_Join_Build_(1, GAME_BUILD_DATE, request_id));
     DOCTEST_REQUIRE(output.size() == 3);
     DOCTEST_CHECK(output[0].message.header.kind == ROUTER_MESSAGE_JOINED_SESSION);
     DOCTEST_CHECK(Router_Core_Client_Session_Id(&core, 2) == 1);

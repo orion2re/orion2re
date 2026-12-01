@@ -149,6 +149,31 @@ DOCTEST_TEST_CASE("starting ships can be disabled without changing civilization 
     ERICNET::starting_ships = 1;
 }
 
+DOCTEST_TEST_CASE("starting outposts prepare reservations for the final player slot in Average and Post-Warp games") {
+    for (uint8_t civilization_level : {STARTING_CIVILIZATION_LEVEL_AVERAGE,
+                                       STARTING_CIVILIZATION_LEVEL_POST_WARP}) {
+        Reset_Homeworld_(civilization_level);
+        ERICNET::starting_outpost_ship = 1;
+        const int player_idx = MAX_PLAYERS - 1;
+        MOX::player[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_UNIFICATION;
+        ERICNET::Init_Homeworld_Colony(0, player_idx);
+        DOCTEST_CHECK((MOX::NUM_SHIPS == 4));
+        for (int i = 0; i < 4; ++i) DOCTEST_CHECK((MOX::ship[i].owner == player_idx));
+        DOCTEST_CHECK((MOX::ship[2].d.ship_type == SHIP_TYPE_OUTPOST));
+        DOCTEST_CHECK((MOX::ship[3].d.ship_type == SHIP_TYPE_COLONY));
+    }
+    ERICNET::starting_outpost_ship = 0;
+}
+
+DOCTEST_TEST_CASE("starting ship reservation preparation does not write beyond full ship storage") {
+    Reset_Homeworld_(STARTING_CIVILIZATION_LEVEL_AVERAGE);
+    MOX::NUM_SHIPS = MAX_SHIPS;
+    ERICNET::starting_outpost_ship = 1;
+    ERICNET::Init_Homeworld_Colony(0, 0);
+    DOCTEST_CHECK((MOX::NUM_SHIPS == MAX_SHIPS));
+    ERICNET::starting_outpost_ship = 0;
+}
+
 DOCTEST_TEST_CASE("configured starting population stays within colony storage") {
     const INITGAME::s_start saved = INITGAME::start;
     const uint8_t populations[] = {0, 42};

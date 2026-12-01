@@ -52,7 +52,6 @@ namespace {
         const fs::path& relative_path,
         const std::string& source);
     std::string Load_Lua_Fixture_(const fs::path& relative_path);
-    std::string Load_Lua_Source_(const fs::path& relative_path);
     config::s_mod_manifest Runtime_Package_(const std::string& id);
     void Shutdown_Module_Files_(s_module_files* files);
 } // namespace
@@ -132,7 +131,50 @@ TEST_CASE("Lua galaxy generator is exclusive versioned and uses ordinary game ob
     Shutdown_Module_Files_(&files);
 }
 
-TEST_CASE("Lua save restoration does not dispatch galaxy generation") {
+TEST_CASE("Lua new-game postprocessing composes ordered callbacks with topology capability") {
+    s_module_files files;
+    Initialize_Package_Files_(&files, {"early", "late"});
+    Write_Package_File_(&files, "early", "main.lua",
+        "events.on('new_game.postprocess', function(event)\n"
+        "  assert(not pcall(function() event.changed = true end))\n"
+        "  game.systems:get(0).x = 11\n"
+        "end)\n"
+        "events.on('new_game.postprocess', function()\n"
+        "  assert(game.systems:get(0).x == 11)\n"
+        "  game.systems:get(0).x = 22\n"
+        "end)\n");
+    Write_Package_File_(&files, "late", "main.lua",
+        "events.on('new_game.postprocess', function()\n"
+        "  assert(game.systems:get(0).x == 22)\n"
+        "  game.systems:get(0).x = 33\n"
+        "end)\n");
+    const std::vector<config::s_mod_manifest> packages = {
+        Runtime_Package_("late"), Runtime_Package_("early"),
+    };
+    orion2re::lua::s_lua_mod_limits limits;
+    orion2re::lua::s_lua_registry registry;
+    orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
+    config::s_cfg_diagnostic config_diagnostic;
+    REQUIRE(orion2re::lua::Stage_Mod_Runtimes(&packages, &limits,
+        &registry, &runtimes, &config_diagnostic));
+    std::string diagnostic;
+    REQUIRE(orion2re::lua::Check_Network_Mod_Runtime_Compatibility(
+        runtimes, &diagnostic));
+    orion2re::lua::Commit_Mod_Runtimes(&runtimes);
+    TEST_LUA_GAME::Reset_();
+    CHECK_FALSE(orion2re::lua::Has_Active_Galaxy_Generator());
+    REQUIRE(orion2re::lua::Has_Active_New_Game_Postprocess());
+    bool invoked = false;
+    CAPTURE(diagnostic);
+    REQUIRE(orion2re::lua::Dispatch_Active_New_Game_Postprocess(
+        &invoked, &diagnostic));
+    CHECK(invoked);
+    CHECK((MOX::star[0].x == 33));
+    orion2re::lua::Reset_Mod_Runtimes();
+    Shutdown_Module_Files_(&files);
+}
+
+TEST_CASE("Lua save restoration does not dispatch galaxy generation or postprocessing") {
     s_module_files files;
     Initialize_Package_Files_(&files, {"load_observer"});
     Write_Package_File_(&files,
@@ -595,15 +637,6 @@ namespace {
     std::string Load_Lua_Fixture_(const fs::path& relative_path) {
         std::ifstream file(
             fs::path(LUA_MIGRATION_FIXTURE_DIR) / relative_path,
-            std::ios::binary);
-        DOCTEST_REQUIRE(file.good());
-        return {std::istreambuf_iterator<char>(file),
-            std::istreambuf_iterator<char>()};
-    }
-
-    std::string Load_Lua_Source_(const fs::path& relative_path) {
-        std::ifstream file(
-            fs::path(LUA_SOURCE_PACKAGE_DIR) / relative_path,
             std::ios::binary);
         DOCTEST_REQUIRE(file.good());
         return {std::istreambuf_iterator<char>(file),
@@ -1312,7 +1345,8 @@ TEST_CASE("Lua network setup records are bounded and exact") {
     Initialize_Module_Files_(&files);
     Write_Module_(&files,
         "main.lua",
-        "events.on('game.initialized', function() end)\n");
+        "events.on('game.initialized', function() end)\n"
+        "events.on('new_game.postprocess', function() end)\n");
     const std::vector<config::s_mod_manifest> packages = {
         Runtime_Package_("example"),
     };
@@ -1399,7 +1433,7 @@ TEST_CASE("Lua network setup records are bounded and exact") {
     orion2re::lua::s_lua_registry reordered =
         *orion2re::lua::Get_Active_Registry();
     REQUIRE(reordered.runtime_packages.size() == 1);
-    REQUIRE(reordered.runtime_packages[0].callbacks.size() == 1);
+    REQUIRE(reordered.runtime_packages[0].callbacks.size() == 2);
     reordered.runtime_packages[0].callbacks[0].registration_ordinal = 1;
     CHECK_FALSE(orion2re::lua::Validate_Lua_Network_Setup_Offer(&offer,
         &reordered,
@@ -2327,13 +2361,17 @@ TEST_CASE("combat beam damage rules use package order and immutable context") {
     Shutdown_Module_Files_(&files);
 }
 
-TEST_CASE("planet generated event implements the legacy deposit behavior") {
+TEST_CASE("planet generated callbacks compose writes in package order") {
     s_module_files files;
     Initialize_Package_Files_(&files, {"high", "low"});
     Write_Package_File_(&files,
         "low",
         "main.lua",
-        Load_Lua_Source_("v150i/content/deposits.lua"));
+        "events.on('planet.generated', function(event)\n"
+        "  local planet = game.planets:get(event.planet_id)\n"
+        "  planet.minerals = defines.minerals.abundant\n"
+        "  planet.gravity = defines.gravity.normal\n"
+        "end)\n");
     Write_Package_File_(&files,
         "high",
         "main.lua",

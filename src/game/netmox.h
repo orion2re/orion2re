@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 typedef struct s_net_snapshot_cache s_net_snapshot_cache, *Ps_net_snapshot_cache;
 
 struct s_net_snapshot_cache {
@@ -9,6 +11,12 @@ struct s_net_snapshot_cache {
 };
 
 namespace NETMOX {
+    /** Keeps an eligible established host, otherwise chooses the lowest eligible slot, excluding a departing peer. */
+    int32_t Determine_Host_Player(const s_player* players, int32_t num_players, int16_t established_host_id, int32_t excluded_player = -1);
+
+    /** Publishes gameplay authority for routing, snapshots, and Lua without changing this peer's own ID. */
+    void Select_Gameplay_Host(s_network* network, const s_player* players, int32_t num_players);
+
     constexpr uint32_t NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES = 8 * 1024 * 1024;
 
     extern s_network net;
@@ -93,6 +101,8 @@ namespace NETMOX {
 
     int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
 
+    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic);
+    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic);
     void __cdecl Decode_Game_Orders(void* data, uint32_t len);
 
     uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len);

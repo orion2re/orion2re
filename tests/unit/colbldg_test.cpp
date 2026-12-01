@@ -170,24 +170,60 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "pending refit design owns an indepe
     DOCTEST_CHECK(COLBLDG::Pending_Refit_Design() == nullptr);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation appends without a pre-seeded owner") {
+DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reservations beyond the saved records") {
     TEST_COLBLDG::Reset_();
     MOX::colony[0].planet = 0;
     MOX::planet[0].star_index = 0;
     MOX::NUM_SHIPS = 1;
     MOX::ship[0].owner = 0;
     MOX::ship[0].status = 0;
+    MOX::ship[1].owner = 2;
+    MOX::ship[1].status = 5;
+    MOX::ship[2].owner = 1;
+    MOX::ship[2].status = 5;
     s_ship_design design = {};
     design.ship_type = SHIP_TYPE_OUTPOST;
 
     const int16_t ship_idx =
         COLBLDG::Create_Ship_From_Design(1, &design, 0);
 
-    DOCTEST_REQUIRE(ship_idx == 1);
-    DOCTEST_CHECK(MOX::NUM_SHIPS == 2);
+    DOCTEST_REQUIRE(ship_idx == 2);
+    DOCTEST_CHECK(MOX::NUM_SHIPS == 3);
+    DOCTEST_CHECK((MOX::ship[1].owner == 2));
+    DOCTEST_CHECK((MOX::ship[1].status == 5));
+    DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(1) == 0);
     DOCTEST_CHECK(MOX::ship[ship_idx].owner == 1);
     DOCTEST_CHECK(MOX::ship[ship_idx].d.ship_type == SHIP_TYPE_OUTPOST);
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(ship_idx) == 1);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders allocate disjoint reserved ship slots") {
+    test::s_saved_value<int8_t> saved_game_type{MOX::game_type};
+    test::s_saved_value<s_antaran> saved_antarans{MOX::antarans};
+    TEST_COLBLDG::Reset_();
+    MOX::NUM_PLAYERS = 3;
+    MOX::NUM_COLONIES = 0;
+    MOX::NUM_SHIPS = 0;
+    MOX::game_type = 2;
+    MOX::planet[0].star_index = 0;
+    for (int i = 0; i < MAX_SHIPS; ++i) MOX::ship[i].status = 5;
+    memset(&MOX::antarans, 0, sizeof(MOX::antarans));
+    SHIPMOVE::Allocate_New_Ship_Slots();
+    const std::vector<s_ship_data> reserved(MOX::ship, MOX::ship + MAX_SHIPS);
+    s_ship_design design{};
+    int16_t allocated[2][2];
+    for (int player = 1; player <= 2; ++player) {
+        memcpy(MOX::ship, reserved.data(), reserved.size() * sizeof(s_ship_data));
+        MOX::NUM_SHIPS = 0;
+        for (int q = 0; q < 2; ++q) {
+            allocated[player - 1][q] = COLBLDG::Create_Ship_From_Design(player, &design, 0);
+            DOCTEST_CHECK(allocated[player - 1][q] >= 0);
+            DOCTEST_CHECK((reserved[allocated[player - 1][q]].owner == player));
+        }
+    }
+    for (int first : allocated[0]) {
+        for (int second : allocated[1]) DOCTEST_CHECK(first != second);
+    }
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation reuses only an owner-matched destroyed slot") {

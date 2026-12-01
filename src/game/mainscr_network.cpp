@@ -151,6 +151,12 @@ namespace MAINSCR {
             case NET_PACKET_GAME_DATA_PAYLOAD: {
                 if (sender_net_id_or_host_id !=
                     NETMOX::net.host_election_id) {
+                    NETMOX::Net_Debug_Log(
+                        "Main_Receive_Message_: ignoring GAME_DATA_PAYLOAD sender_net_id=%d expected_host_id=%d turn_host_id=%d sync=%u",
+                        (int)sender_net_id_or_host_id,
+                        (int)NETMOX::net.host_election_id,
+                        (int)NETMOX::net.local_net_id,
+                        (unsigned int)NETMOX::net.sync_state);
                     break;
                 }
                 NETMOX::Net_Debug_Log(

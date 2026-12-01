@@ -28,6 +28,10 @@ See [Ships and fleets](../game-mechanics/ships-and-fleets.md), [Satellites and g
 
 Colony population is capped at 42. Production and maintenance changes take effect consistently, unavailable queue products are discarded safely, and removing a building cannot leave purchased production attached to an invalid product. Optional multibuild can complete several queued products from one turn's production, while configurable queue presets provide a separate human-colony autobuild system.
 
+Multiplayer ship construction respects each player's reserved ship slots, including after loading a saved game. Conflicting ship orders are rejected before they can overwrite another player's ship or reservation; all participants should use the same updated build.
+
+This prevents new allocation collisions; it does not repair saves already damaged by them. When loading a damaged save, the host receives a warning identifying an affected player and colony, without changing build queues or production. Load an earlier clean save and requeue the intended ship there, or start a new game: cancelling a shared build in a damaged save may affect another player's ship, and overwritten designs or earlier production losses cannot be reconstructed reliably.
+
 Zero-population colonies remain only while buildings or incoming colonists keep them viable. They can be bombarded, and can be invaded while at least one building remains.
 
 See [Colonies and production](../game-mechanics/colonies-and-production.md), [Population growth](../game-mechanics/population-growth.md), [Build queue management](build-queue.md), and [AI production rules](../game-mechanics/ai-production-rules.md).

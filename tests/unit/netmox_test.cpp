@@ -3,6 +3,9 @@
 #include "doctest/doctest.h"
 #include "game/world_view.h"
 #include "game/game_origin.h"
+#include "game/build_queue.h"
+#include "game/legacy_world.h"
+#include "game/netproto.h"
 
 #include <array>
 #include <cstring>
@@ -28,6 +31,68 @@ namespace {
     int g_net_update_hook_invocations = 0;
     std::vector<uint8_t> g_game_orders_payload;
     std::vector<uint8_t> g_pick_position_payload;
+
+    std::vector<uint8_t> Ship_Orders_(int player_idx,
+                                     std::initializer_list<int16_t> colony_ids,
+                                     std::initializer_list<int16_t> ship_ids) {
+        std::vector<uint8_t> bytes(65536);
+        NETPROTO::Packet_Writer_ writer(bytes.data(), bytes.size(), "test orders overflow");
+        writer.Write_Uint32(MOX::stardate);
+        writer.Write_Uint8(player_idx);
+        writer.Write_Bytes(&MOX::player[player_idx], sizeof(s_player));
+        const std::vector<s_net_pack_star_order> stars(MOX::NUM_STARS);
+        writer.Write_Bytes(stars.data(), stars.size() * sizeof(s_net_pack_star_order));
+        writer.Write_Int16(MOX::NUM_COLONIES);
+        for (int16_t colony_idx : colony_ids) {
+            writer.Write_Int16(colony_idx);
+            writer.Write_Bytes(&MOX::colony[colony_idx], sizeof(s_colony));
+        }
+        writer.Write_Int16(-1);
+        writer.Write_Int16(MOX::NUM_SHIPS);
+        for (int16_t ship_idx : ship_ids) {
+            writer.Write_Int16(ship_idx);
+            writer.Write_Bytes(&MOX::ship[ship_idx], sizeof(s_ship_data));
+        }
+        writer.Write_Int16(-1);
+        writer.Write_Int16(-1);
+        bytes.resize(writer.Length());
+        return bytes;
+    }
+
+    void Prepare_Ship_Orders_State_() {
+        MOX::PLAYER_NUM = 0;
+        MOX::NUM_PLAYERS = 3;
+        MOX::NUM_STARS = 1;
+        MOX::planet_count = 2;
+        MOX::NUM_COLONIES = 2;
+        MOX::NUM_SHIPS = 2;
+        MOX::stardate = 35073;
+        MOX::game_type = 3;
+        NETMOX::net = {};
+        SETTLER::max_pop_freighted = MAX_FREIGHTED_SETTLERS;
+        memset(MOX::player, 0, MAX_PLAYERS * sizeof(s_player));
+        memset(MOX::ship, 0, MAX_SHIPS * sizeof(s_ship_data));
+        memset(MOX::star, 0, sizeof(s_star_data));
+        memset(MOX::colony, 0, 2 * sizeof(s_colony));
+        memset(MOX::planet, 0, 2 * sizeof(s_planet_data));
+        strcpy(MOX::player[1].name, "Tom");
+        strcpy(MOX::player[2].name, "Moz");
+        strcpy(MOX::star[0].name, "Jacob");
+        MOX::planet[0].orbit = 3;
+        MOX::planet[1].orbit = 1;
+        for (int i = 0; i < MAX_LEADERS; ++i) MOX::leaders[i].player_index = -1;
+        for (int i = 0; i < MAX_SHIPS; ++i) MOX::ship[i].status = 5;
+        for (int i = 0; i < 2; ++i) {
+            MOX::colony[i].owner = i + 1;
+            MOX::colony[i].planet = i;
+            MOX::planet[i].colony_index = i;
+            MOX::ship[i].owner = i + 1;
+            MOX::ship[i].status = 6;
+            MOX::ship[i].location = 0;
+            for (int q = 0; q < 7; ++q) MOX::colony[i].producing[q] = COLONY_PRODUCTION_NONE;
+            MOX::colony[i].producing[0] = COLBLDG::Colony_Production_From_Ship_Index(i);
+        }
+    }
 
     void Snapshot_Encode_Mutation_Hook_() {
         ++g_net_update_hook_invocations;
@@ -959,6 +1024,166 @@ DOCTEST_TEST_CASE("broadcast snapshot encode suppresses live network updates whi
     DOCTEST_CHECK(MOX::player[1].bc == expected_bc);
 
     netcode::g_net_update_hook = nullptr;
+}
+
+DOCTEST_TEST_CASE("client snapshots retain host ship reservations beyond NUM_SHIPS regardless of local player") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_();
+    MOX::ship[81].owner = 1;
+    MOX::ship[81].status = 5;
+    MOX::ship[82].owner = 2;
+    MOX::ship[82].status = 5;
+    const int16_t count = MOX::NUM_SHIPS;
+    std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
+    const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+    MOX::PLAYER_NUM = 2;
+    MOX::ship[81].owner = 0;
+    MOX::ship[82].owner = 0;
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), size, 1) == 1);
+    DOCTEST_CHECK((MOX::NUM_SHIPS == count));
+    DOCTEST_CHECK((MOX::ship[81].owner == 1));
+    DOCTEST_CHECK((MOX::ship[82].owner == 2));
+}
+
+DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing either colony queue") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    for (int i = 0; i < 2; ++i) {
+        MOX::ship[i].status = 5;
+        MOX::colony[i].producing[0] = COLONY_PRODUCTION_NONE;
+    }
+    MOX::NUM_SHIPS = 0;
+    const auto base_ships = scope.ships;
+    const auto base_colonies = scope.colonies;
+    MOX::NUM_SHIPS = 1;
+    MOX::ship[0].status = 6;
+    MOX::colony[0].producing[0] = -100;
+    auto first = Ship_Orders_(1, {0}, {0});
+    memcpy(MOX::ship, base_ships.data(), base_ships.size() * sizeof(s_ship_data));
+    memcpy(MOX::colony, base_colonies.data(), base_colonies.size() * sizeof(s_colony));
+    MOX::NUM_SHIPS = 2;
+    MOX::ship[1].status = 6;
+    MOX::colony[1].producing[0] = -101;
+    auto second = Ship_Orders_(2, {1}, {1});
+    memcpy(MOX::ship, base_ships.data(), base_ships.size() * sizeof(s_ship_data));
+    memcpy(MOX::colony, base_colonies.data(), base_colonies.size() * sizeof(s_colony));
+    MOX::NUM_SHIPS = 0;
+    std::string diagnostic;
+    DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(first.data(), first.size(), &diagnostic));
+    NETMOX::Decode_Game_Orders(first.data(), first.size());
+    DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(second.data(), second.size(), &diagnostic));
+    NETMOX::Decode_Game_Orders(second.data(), second.size());
+    DOCTEST_CHECK((MOX::colony[0].producing[0] == -100));
+    DOCTEST_CHECK((MOX::colony[1].producing[0] == -101));
+    DOCTEST_CHECK((MOX::ship[0].owner == 1));
+    DOCTEST_CHECK((MOX::ship[1].owner == 2));
+    const game::s_view world = legacy_world::World();
+    DOCTEST_CHECK(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
+}
+
+DOCTEST_TEST_CASE("ship slot collisions are rejected before any orders mutate host state") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    DOCTEST_SUBCASE("existing foreign ship") {}
+    DOCTEST_SUBCASE("foreign reservation beyond NUM_SHIPS") {
+        MOX::NUM_SHIPS = 3;
+        MOX::ship[2].owner = 2;
+        MOX::ship[2].status = 5;
+    }
+    const int target = MOX::NUM_SHIPS == 3 ? 2 : 0;
+    const int sender = target == 2 ? 1 : 2;
+    const int colony_idx = sender - 1;
+    const s_ship_data before_ship = MOX::ship[target];
+    const int16_t before_product = MOX::colony[colony_idx].producing[0];
+    MOX::colony[colony_idx].producing[0] = COLBLDG::Colony_Production_From_Ship_Index(target);
+    MOX::ship[target].owner = sender;
+    MOX::ship[target].status = 6;
+    auto orders = Ship_Orders_(sender, {static_cast<int16_t>(colony_idx)}, {static_cast<int16_t>(target)});
+    MOX::ship[target] = before_ship;
+    MOX::colony[colony_idx].producing[0] = before_product;
+    if (target == 2) MOX::NUM_SHIPS = 2;
+    const auto before_players = scope.players;
+    const auto before_colonies = scope.colonies;
+    const auto before_ships = scope.ships;
+    std::string diagnostic;
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK(diagnostic.find("collision") != std::string::npos);
+    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK(memcmp(before_players.data(), MOX::player, before_players.size() * sizeof(s_player)) == 0);
+    DOCTEST_CHECK(memcmp(before_colonies.data(), MOX::colony, before_colonies.size() * sizeof(s_colony)) == 0);
+    DOCTEST_CHECK(memcmp(before_ships.data(), MOX::ship, before_ships.size() * sizeof(s_ship_data)) == 0);
+}
+
+DOCTEST_TEST_CASE("queued ship orders require a live unique owned construction record at the colony star") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    std::string diagnostic;
+    DOCTEST_SUBCASE("valid refit") {
+        MOX::ship[0].status = 4;
+        const auto orders = Ship_Orders_(1, {0}, {0});
+        DOCTEST_CHECK(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+        return;
+    }
+    DOCTEST_SUBCASE("missing ship") {
+        const auto orders = Ship_Orders_(1, {0}, {});
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+        return;
+    }
+    DOCTEST_SUBCASE("already completed ship") { MOX::ship[0].status = 0; }
+    DOCTEST_SUBCASE("wrong location") { MOX::ship[0].location = 1; }
+    DOCTEST_SUBCASE("out of range queue reference") { MOX::colony[0].producing[0] = INT16_MIN; }
+    DOCTEST_SUBCASE("duplicate queue reference") { MOX::colony[0].producing[1] = -100; }
+    const auto orders = Ship_Orders_(1, {0}, {0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(diagnostic.empty());
+    DOCTEST_CHECK(diagnostic.find("Tom - Jacob IV") != std::string::npos);
+}
+
+DOCTEST_TEST_CASE("overlapping ship diagnostics identify both colonies without changing their records") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    MOX::colony[1].owner = 1;
+    MOX::colony[1].producing[0] = -100;
+    const auto before_colonies = scope.colonies;
+    const auto before_ships = scope.ships;
+    const game::s_view world = legacy_world::World();
+    std::string diagnostic;
+    DOCTEST_CHECK_FALSE(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
+    DOCTEST_CHECK(diagnostic.find("Tom - Jacob IV") != std::string::npos);
+    DOCTEST_CHECK(diagnostic.find("Tom - Jacob II") != std::string::npos);
+    DOCTEST_CHECK(diagnostic.find("same ship build") != std::string::npos);
+    DOCTEST_CHECK(memcmp(before_colonies.data(), MOX::colony, before_colonies.size() * sizeof(s_colony)) == 0);
+    DOCTEST_CHECK(memcmp(before_ships.data(), MOX::ship, before_ships.size() * sizeof(s_ship_data)) == 0);
+}
+
+DOCTEST_TEST_CASE("ship warning labels bound unterminated saved names") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    memset(MOX::player[1].name, 'T', sizeof(MOX::player[1].name));
+    memset(MOX::star[0].name, 'J', sizeof(MOX::star[0].name));
+    MOX::colony[0].producing[1] = -100;
+    const game::s_view world = legacy_world::World();
+    std::string diagnostic;
+    DOCTEST_CHECK_FALSE(BUILD_QUEUE::Validate_Queued_Ships(&world, &diagnostic));
+    DOCTEST_CHECK(diagnostic.find(std::string(20, 'T') + " - " + std::string(15, 'J') + " IV") != std::string::npos);
+}
+
+DOCTEST_TEST_CASE("game orders preflight rejects truncated and duplicate records without mutation") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    const auto orders = Ship_Orders_(1, {0}, {0});
+    std::string diagnostic;
+    for (uint32_t length : {0u, 4u, 5u, static_cast<uint32_t>(5 + sizeof(s_player)),
+                            static_cast<uint32_t>(orders.size() - 1)}) {
+        DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(orders.data(), length, &diagnostic));
+        DOCTEST_CHECK_FALSE(diagnostic.empty());
+    }
+    const auto duplicate_ships = Ship_Orders_(1, {0}, {0, 0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_ships.data(), duplicate_ships.size(), &diagnostic));
+    const auto duplicate_colonies = Ship_Orders_(1, {0, 0}, {0});
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
+    DOCTEST_CHECK((MOX::ship[0].status == 6));
+    DOCTEST_CHECK((MOX::colony[0].producing[0] == -100));
 }
 
 DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {

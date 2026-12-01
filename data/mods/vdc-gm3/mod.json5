@@ -1,8 +1,8 @@
 {
   id: "vdc-gm3",
   name: "VDC-GM3",
-  description: "Very Difficult Choice mod with rebalanced picks and technology tree.",
-  version: "72.10",
+  description: "Very Difficult Choice mod with new tech tree and rebalanced picks.",
+  version: "203.75.1",
 
   requires: {
     engine: ">=2.0.0 <3.0.0",
@@ -10,9 +10,8 @@
 
   dependencies: [
     { id: "v150", version: "26.11" },
-    { id: "mirror_exhw", version: "26.10" },
   ],
-  conflicts: ["v150i", "ice", "ice-x", "mirror", "mirror_hw"],
+  conflicts: ["v150i", "ice", "ice-x", "mirror"],
 
   config: "config/main.cfg",
 

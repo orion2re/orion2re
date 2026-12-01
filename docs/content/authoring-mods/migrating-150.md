@@ -51,7 +51,7 @@ If no current configuration path represents a legacy behavior, do not invent an 
 | 1.50 mechanism | Orion2 Redone direction |
 | --- | --- |
 | `pregame_script` | Setup-time prototype work or a supported semantic new-game event. |
-| `newgame_postprocessor_script` | Supported generated-object events or `galaxy_generator`. |
+| `newgame_postprocessor_script` | `new_game.postprocess` for late galaxy transformations; supported generated-object events for earlier scoped changes. |
 | Semicolon-separated paths | One `main.lua`, private modules, dependencies, and registrations. |
 | `MAIN0.LUA` through `MAIN9.LUA` | No Lua migration; presentation and reports belong to native UI. |
 | Configurable `main.lua` filename template | Fixed package-root `main.lua`. |
@@ -132,7 +132,7 @@ The version 2.00 API was checked against all Lua files shipped with the audited 
 - player technology repairs use `new_game.player_setup` and semantic technology methods;
 - homeworld changes use `new_game.home_system_generated`;
 - RandomTech-style global tree changes use `new_game.technology_setup`;
-- mirror variants use the exclusive `galaxy_generator` service; and
+- mirror variants use the late `new_game.postprocess` event; and
 - interactive `MAIN*.LUA` reports remain native-UI concerns rather than simulation Lua.
 
 This mapping proves those categories can be migrated; it does not make the old source API-compatible.

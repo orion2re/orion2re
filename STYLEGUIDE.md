@@ -61,5 +61,6 @@ Do not add a dependency when a small purpose-built component is required anyway 
 
 - Use the repository's existing doctest setup for C++ unit tests.
 - Test public behavior and diagnostics rather than private implementation details.
+- Check shipped mods for successful loading and Lua syntax, not specific gameplay or balance decisions. Use synthetic fixtures to test engine APIs and callback behavior independently of shipped mod content.
 - Keep tests for distinct processing phases separate so failures identify the responsible phase.
 - Include limits and malformed-input cases for parser entry points.

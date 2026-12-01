@@ -135,6 +135,7 @@ namespace {
         // Match FILEDEF::Load_Game without its presentation/resource refreshes.
         MOX::stardate = metadata.stardate;
         MOX::game_type = metadata.game_type;
+        SHIPMOVE::Allocate_New_Ship_Slots();
         MOX2::Init_Map_Defaults();
         MOX::Apply_Save_Settings(&settings);
         MOX::settings.auto_saves = 0;

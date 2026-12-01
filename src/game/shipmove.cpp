@@ -203,6 +203,15 @@ namespace SHIPMOVE {
      * Reserves available ship slots for Antarans and players based on current production demand.
      */
     void __cdecl Allocate_New_Ship_Slots() {
+        if (MOX::NUM_PLAYERS < 1 || MOX::NUM_PLAYERS > MAX_PLAYERS ||
+            MOX::PLAYER_NUM < 0 || MOX::PLAYER_NUM >= MOX::NUM_PLAYERS) {
+            return;
+        }
+        bool has_living_player = false;
+        for (int i = 0; i < MOX::NUM_PLAYERS; ++i) {
+            if (MOX::player[i].eliminated == 0) has_living_player = true;
+        }
+        if (!has_living_player) return;
         int antaran_max_slots = 0;
         for (int i = 0; i < 9; ++i) {
             antaran_max_slots += MOX::antarans.offensive_ships[i];
@@ -217,7 +226,7 @@ namespace SHIPMOVE {
         int colony_production_slots[MAX_PLAYERS] = {0};
         for (int16_t i = 0; i < MOX::NUM_COLONIES; ++i) {
             s_colony* col = &MOX::colony[i];
-            if (col->owner != -1 && col->outpost_flag == 0) {
+            if (col->owner >= 0 && col->owner < MOX::NUM_PLAYERS && col->outpost_flag == 0) {
                 for (int j = 0; j < 7; ++j) {
                     if (!COLBLDG::Colony_Production_Is_Queued_Ship(col->producing[j])) {
                         int owner = col->owner;

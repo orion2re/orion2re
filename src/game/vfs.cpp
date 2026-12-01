@@ -70,8 +70,12 @@ namespace vfs {
         vfs_detail::g_vfs_state.user_config_path[0] = '\0';
         vfs_detail::g_vfs_state.user_mods_path[0] = '\0';
         vfs_detail::g_vfs_state.raw_search_paths.clear();
-        vfs_detail::g_vfs_state.warned_missing.clear();
-        vfs_detail::g_vfs_state.warned_missing_paths = false;
+        {
+            const std::lock_guard<std::mutex> lock(vfs_detail::g_vfs_state.diagnostics_mutex);
+            vfs_detail::g_vfs_state.warned_missing.clear();
+            vfs_detail::g_vfs_state.warned_missing_paths = false;
+            vfs_detail::g_vfs_state.logged_lbx_overrides.clear();
+        }
     }
 
     int8_t Set_Raw_Fallback_Path(const char* path) {
@@ -394,7 +398,7 @@ namespace vfs {
         delete transaction;
     }
 
-    s_vfs_file* fopen(const char* path, const char* mode) {
+    s_vfs_file* fopen(const char* path, const char* mode, e_vfs_missing_policy missing_policy) {
         char asset_path[vfs_detail::VFS_MAX_PATH];
         char resolved_path[vfs_detail::VFS_MAX_PATH];
         vfs_detail::s_vfs_zip_entry zip_entry{};
@@ -452,12 +456,24 @@ namespace vfs {
                 raw_layer);
         }
 
+        if (missing_policy == VFS_ALLOW_MISSING) {
+            return nullptr;
+        }
+
         char asset_key[vfs_detail::VFS_MAX_PATH];
-        if (vfs_detail::Build_Asset_Key_(asset_path, asset_key, sizeof(asset_key)) &&
-            vfs_detail::g_vfs_state.warned_missing.insert(asset_key).second) {
-            std::string searched;
-            if (!vfs_detail::g_vfs_state.warned_missing_paths) {
+        bool log_missing = false;
+        bool include_search_paths = false;
+        if (vfs_detail::Build_Asset_Key_(asset_path, asset_key, sizeof(asset_key))) {
+            const std::lock_guard<std::mutex> lock(vfs_detail::g_vfs_state.diagnostics_mutex);
+            log_missing = vfs_detail::g_vfs_state.warned_missing.insert(asset_key).second;
+            if (log_missing && !vfs_detail::g_vfs_state.warned_missing_paths) {
                 vfs_detail::g_vfs_state.warned_missing_paths = true;
+                include_search_paths = true;
+            }
+        }
+        if (log_missing) {
+            std::string searched;
+            if (include_search_paths) {
                 searched = "; original-file directories:";
                 for (const std::string& directory : Get_Data_Search_Paths()) {
                     searched += " '" + directory + "'";

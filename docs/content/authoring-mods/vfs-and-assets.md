@@ -86,6 +86,12 @@ The override file contains only that entry's payload, not an LBX header or table
 
 An entry override therefore wins for its one entry even when another visible layer provides a complete replacement LBX. Unchanged entries continue to come from the highest-priority complete file.
 
+With logging enabled, the first use of each entry override from a source emits an
+INFO message naming the package, directory, or archive that supplied it. Entry
+paths are deduplicated case-insensitively, and diagnostic tracking resets when
+the VFS is reinitialized. Absent entry overrides are normal and do not warn;
+missing complete LBX files still use the normal missing-file diagnostics.
+
 ## Development overrides
 
 `data/overrides/` is useful for discovering paths and testing a replacement quickly. It is not a package:

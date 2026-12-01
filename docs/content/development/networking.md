@@ -79,6 +79,8 @@ Higher layers still decide:
 
 The client layer reports membership events but does not manufacture game-state changes.
 
+Turn selection retains the established gameplay host while its player is human, connected, and not eliminated. It falls back to the lowest eligible player slot only when that host is no longer eligible. The legacy fields have misleading names: `net_host_id` is this peer's own network ID, `local_net_id` routes the current turn, and `host_election_id` authorizes snapshot senders. Host selection publishes the same elected ID to the routing, snapshot-authority, and winner fields before servicing packets or preparing Lua authority; it never changes this peer's own ID.
+
 ## Network debug logging
 
 Add this setting to `orion2re.cfg` on both peers:
@@ -99,11 +101,13 @@ accepted the message, not that the peer processed it. Lua waits log their
 membership and report missing player slots once per second and at timeout.
 No packet payloads are dumped.
 
+Rejected game-data snapshots log the sender, expected host, current turn host, and sync state instead of being discarded without a diagnostic.
+
 ## Disconnect and host recovery
 
 Voluntary departure can send the normal game-level dropout packet before leaving. An abrupt TCP disconnect cannot.
 
-When the router reports that a member left, each remaining game maps the departed network id to a player and removes it from the connected-human candidates. If the gameplay host was lost, the clients independently choose the same recovery coordinator using shared game state. The current rule selects the first remaining connected game player. Only that coordinator broadcasts the game-level dropout and AI-takeover state; every peer applies the normal decode path.
+When the router reports that a member left, each remaining game maps the departed network id to a player and removes it from the connected-human candidates. A still-eligible gameplay host remains the recovery coordinator when another client leaves. If the gameplay host was lost, the clients independently choose the lowest remaining connected, non-eliminated human player slot using shared game state. Only that coordinator broadcasts the game-level dropout and AI-takeover state; every peer applies the normal decode path.
 
 This election is game-owned and does not require a final packet from the lost host. Router membership only supplies the fact that a connection disappeared.
 
@@ -124,5 +128,6 @@ Those formats can be simplified independently of the router. Keeping them initia
 - `src/network/router_session_browser.cpp` implements LAN discovery and session browsing.
 - `src/game/netadapter.cpp` adapts router operations to the legacy game-facing networking calls and owns embedded-router lifecycle.
 - `src/game/netcode.cpp`, `src/game/netmox.cpp`, and `src/game/netturn.cpp` own gameplay integration, disconnect recovery, and turn synchronization.
+- `src/game/net_host_selection.cpp` shares the established-host preference and authority publication policy between turn processing and disconnect recovery.
 
 When changing the stack, keep the router packet-opaque, validate all lengths and connection-owned identities, and keep gameplay authority decisions out of the transport layer.

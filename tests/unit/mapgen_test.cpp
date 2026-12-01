@@ -29,6 +29,8 @@ namespace TEST_MAPGEN {
     int Generated_Planet_Event_Calls_();
     int16_t Generated_Planet_Event_Planet_(int index);
     void Enable_Galaxy_Provider_(bool fails, bool invalid);
+    void Enable_Postprocess_(bool fails, bool invalid);
+    bool Postprocess_Observed_Finalization_();
     int Galaxy_Provider_Calls_();
     bool Galaxy_Provider_Isolated_();
     uint64_t Galaxy_Provider_Topology_Generation_();
@@ -542,7 +544,7 @@ DOCTEST_TEST_CASE("planet generated event applies after native transformations")
 }
 
 DOCTEST_TEST_CASE(
-    "planet generated event observes finalized VDC home-system edits") {
+    "planet generated event observes finalized home-system callback edits") {
     TEST_MAPGEN::Reset_();
     TEST_MAPGEN::Enable_Home_System_Edits_();
     TEST_MAPGEN::Enable_Deposit_Rules_();
@@ -759,6 +761,88 @@ DOCTEST_TEST_CASE("home-system events dispatch in ascending player order") {
     REQUIRE(TEST_MAPGEN::Home_System_Event_Calls_() == 2);
     DOCTEST_CHECK(TEST_MAPGEN::Home_System_Event_Player_(0) == 0);
     DOCTEST_CHECK(TEST_MAPGEN::Home_System_Event_Player_(1) == 1);
+}
+
+DOCTEST_TEST_CASE("new-game postprocessing observes native hero removal and planet events") {
+    TEST_MAPGEN::Reset_();
+    Set_Valid_Galaxy_Candidate_();
+    TEST_MAPGEN::Enable_Postprocess_(false, false);
+    MOX::star[0].system_special = SYSTEM_SPECIAL_MAROONED_HERO;
+    MOX::leaders[0].status = 5;
+    MOX::leaders[0].location = 0;
+    MOX::leaders[0].player_index = -1;
+    const auto prior_specials = MAPGEN::special_generation_config;
+    MAPGEN::special_generation_config.remove_marooned_heroes = 1;
+    bool succeeded = false;
+
+    DOCTEST_CHECK(MAPGEN::Finalize_Configured_New_Game(&succeeded));
+
+    MAPGEN::special_generation_config = prior_specials;
+    DOCTEST_CHECK(succeeded);
+    DOCTEST_CHECK(TEST_MAPGEN::Postprocess_Observed_Finalization_());
+    DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
+    DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Isolated_());
+    DOCTEST_CHECK((MOX::star[0].x == 77));
+}
+
+DOCTEST_TEST_CASE("new-game postprocessing requires LAN and Online host authority") {
+    for (const int8_t game_type : {int8_t{2}, int8_t{3}}) {
+        TEST_MAPGEN::Reset_();
+        Set_Valid_Galaxy_Candidate_();
+        TEST_MAPGEN::Enable_Postprocess_(false, false);
+        MOX::game_type = game_type;
+        const s_galaxy_snapshot before = Capture_Galaxy_();
+        bool invoked = true;
+        std::string diagnostic;
+        DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
+            &invoked, &diagnostic));
+        DOCTEST_CHECK_FALSE(invoked);
+        Check_Galaxy_Equals_(before);
+        DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 0);
+        {
+            orion2re::lua::game::s_network_new_game_host_scope host_setup;
+            DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
+                &invoked, &diagnostic));
+        }
+        DOCTEST_CHECK(invoked);
+        DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
+        DOCTEST_CHECK((MOX::star[0].x == 77));
+    }
+}
+
+DOCTEST_TEST_CASE("new-game postprocessing discards failed and invalid candidates") {
+    for (bool invalid : {false, true}) {
+        TEST_MAPGEN::Reset_();
+        Set_Valid_Galaxy_Candidate_();
+        TEST_MAPGEN::Enable_Postprocess_(!invalid, invalid);
+        const s_galaxy_snapshot before = Capture_Galaxy_();
+        bool invoked = false;
+        std::string diagnostic;
+
+        DOCTEST_CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(
+            &invoked, &diagnostic));
+
+        DOCTEST_CHECK(invoked);
+        DOCTEST_CHECK(diagnostic.find(invalid
+                ? "new_game.postprocess produced invalid construction state"
+                : "provider failed") != std::string::npos);
+        DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
+        Check_Galaxy_Equals_(before);
+    }
+}
+
+DOCTEST_TEST_CASE("new-game postprocessing without callbacks leaves state untouched") {
+    TEST_MAPGEN::Reset_();
+    Set_Valid_Galaxy_Candidate_();
+    const s_galaxy_snapshot before = Capture_Galaxy_();
+    bool invoked = true;
+    std::string diagnostic = "stale";
+    DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
+        &invoked, &diagnostic));
+    DOCTEST_CHECK_FALSE(invoked);
+    DOCTEST_CHECK(diagnostic.empty());
+    DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 0);
+    Check_Galaxy_Equals_(before);
 }
 
 DOCTEST_TEST_CASE("planet generated event failure leaves native planets unchanged") {

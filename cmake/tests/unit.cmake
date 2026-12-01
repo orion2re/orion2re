@@ -351,7 +351,6 @@ orion2re_add_unit_test(test_lua_runtime
 
 orion2re_add_unit_test(test_lua_mod_runtime
     SOURCES
-        tests/unit/lua_galaxy_migration_test.cpp
         tests/unit/lua_game_runtime_test.cpp
         tests/unit/lua_mod_runtime_test.cpp
     PRODUCTION_SOURCES
@@ -397,7 +396,6 @@ orion2re_add_unit_test(test_lua_mod_runtime
 )
 target_compile_definitions(test_lua_mod_runtime PRIVATE
     LUA_MIGRATION_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/lua"
-    LUA_SOURCE_PACKAGE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/mods"
 )
 
 orion2re_add_unit_test(test_sha256
@@ -530,6 +528,7 @@ orion2re_add_unit_test(test_config_loader
         src/config/mod_manifest.cpp
         src/config/mod_manager.cpp
         src/game/netturn.cpp
+        src/game/net_host_selection.cpp
         src/lua/lua_fingerprint.cpp
         src/lua/lua_fingerprint_compare.cpp
         src/lua/lua_mod_runtime.cpp
@@ -991,6 +990,10 @@ orion2re_add_game_test(test_colgcbt
     tests/unit/colgcbt_test.cpp
 )
 
+orion2re_add_game_test(test_new_game_postprocess
+    tests/unit/new_game_postprocess_test.cpp
+)
+
 orion2re_add_unit_test(test_ground_commando
     SOURCES
         tests/unit/invasion_test.cpp
@@ -1373,9 +1376,11 @@ orion2re_add_unit_test(test_netturn_host_selection
     SOURCES
         tests/unit/netturn_test.cpp
     PRODUCTION_SOURCES
+        src/game/build_queue_validation.cpp
         src/game/legacy_world.cpp
         src/game/mainscr_network.cpp
         src/game/netturn.cpp
+        src/game/net_host_selection.cpp
         src/game/netmox.cpp
         src/game/game_origin.cpp
         src/game/netproto.cpp
@@ -1398,8 +1403,10 @@ orion2re_add_unit_test(test_netmox_packet_limits
     SOURCES
         tests/unit/netmox_test.cpp
     PRODUCTION_SOURCES
+        src/game/build_queue_validation.cpp
         src/game/legacy_world.cpp
         src/game/netmox.cpp
+        src/game/net_host_selection.cpp
         src/game/game_origin.cpp
         src/game/netproto.cpp
         src/game/random.cpp
