@@ -243,6 +243,13 @@ orion2re_add_unit_test(test_score
 orion2re_add_game_test(test_resource_reload
     tests/unit/resource_reload_test.cpp
 )
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Leave room for nested loaders and sanitizer instrumentation on a 1 MiB stack.
+    target_compile_options(test_resource_reload PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wframe-larger-than=262144>
+        $<$<COMPILE_LANGUAGE:CXX>:-Werror=frame-larger-than>
+    )
+endif()
 
 orion2re_add_game_test(test_original_game_assets
     tests/unit/original_game_assets_test.cpp

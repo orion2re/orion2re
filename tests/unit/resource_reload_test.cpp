@@ -666,7 +666,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     ship_slots::Resize(game::current_state, 0);
     MOX::NUM_NEBULAS = 0;
     auto& world = game::current_state;
-    world = {};
+    world = std::move(*std::make_unique<game::s_game_state>());
     world.player_count = 3;
     MOX::local_player = game::id_player{0};
     MOX::game_type = 2;
@@ -748,7 +748,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     DOCTEST_INFO(error);
     DOCTEST_REQUIRE(written);
     const auto saved_world = std::make_unique<game::s_game_state>(world);
-    world = {};
+    world = std::move(*std::make_unique<game::s_game_state>());
     world.player_count = saved_world->player_count;
     world.players = saved_world->players;
     world.leaders = saved_world->leaders;
@@ -998,7 +998,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     }
     DOCTEST_SUBCASE("failed retreat reports retain the origin for multiple casualties including owner zero") {
         auto& world = game::current_state;
-        world = {};
+        world = std::move(*std::make_unique<game::s_game_state>());
         for (int i = 0; i < 2; ++i) world.players[i].objectives = PLAYER_OBJECTIVE_HUMAN;
         const auto origin = game::Create_Star(world);
         DOCTEST_REQUIRE(origin);
