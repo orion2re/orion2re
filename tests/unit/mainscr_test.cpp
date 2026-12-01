@@ -36,7 +36,6 @@ namespace MOX {
     int16_t mid_star_y;
     int16_t far_star_x;
     int16_t far_star_y;
-    s_star_data* star;
 } // namespace MOX
 
 namespace fields {
@@ -75,8 +74,8 @@ namespace HAROLD {
         return (static_cast<int32_t>(value) * MOX::cur_map_scale) / 10;
     }
 
-    uint8_t __cdecl Player_Has_Visited(int16_t player_idx, int16_t star_idx) {
-        return MOX::star[star_idx].visited & (1u << player_idx);
+    bool __cdecl Player_Has_Visited(game::id_player player, int16_t star_idx) {
+        return test_stars::Record(star_idx).visited.test(player);
     }
 
     int16_t __cdecl User_Box(uint8_t*, const char* message, int16_t) {
@@ -294,27 +293,32 @@ DOCTEST_TEST_CASE("main-screen relocation mode uses the restored destination cur
 }
 
 DOCTEST_TEST_CASE("bulk relocation confirmations hide destinations the current player has not visited") {
-    s_star_data stars[2]{};
-    strcpy(stars[1].name, "Orion");
-    stars[1].visited = 1u << 0;
-    s_star_data* saved_stars = MOX::star;
-    const int16_t saved_player = MOX::PLAYER_NUM;
-    MOX::star = stars;
+    auto& world = game::current_state;
+    auto saved_stars = std::exchange(world.stars, {});
+    auto saved_order = std::exchange(world.star_order, {});
+    const auto saved_next_star_id = world.next_star_id;
+    const auto saved_player = MOX::local_player;
+    test_stars::Resize(2);
+    auto& destination = test_stars::Record(1);
+    strcpy(destination.name, "Orion");
+    destination.visited.set(game::id_player{0});
 
-    MOX::PLAYER_NUM = 1;
+    MOX::local_player = game::id_player{1};
     MAINSCR::Show_Relocation_Confirmation(1, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All new ships built will be sent to (unexplored)");
     MAINSCR::Show_Relocation_Confirmation(1, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All Ships will be relocated to (unexplored)");
 
-    MOX::PLAYER_NUM = 0;
+    MOX::local_player = game::id_player{0};
     MAINSCR::Show_Relocation_Confirmation(1, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All new ships built will be sent to Orion");
     MAINSCR::Show_Relocation_Confirmation(1, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_main_screen_to_back);
     DOCTEST_CHECK(user_box_message == "All Ships will be relocated to Orion");
 
-    MOX::star = saved_stars;
-    MOX::PLAYER_NUM = saved_player;
+    world.stars = std::move(saved_stars);
+    world.star_order = std::move(saved_order);
+    world.next_star_id = saved_next_star_id;
+    MOX::local_player = saved_player;
 }
 
 DOCTEST_TEST_CASE("main-screen RI registration reloads without consuming R") {

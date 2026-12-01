@@ -17,8 +17,8 @@ namespace {
         test::s_saved_value<decltype(MOX::cur_combat_y)> saved_view_y{MOX::cur_combat_y};
         test::s_saved_value<decltype(MOX::combat_grid_width)> saved_width{MOX::combat_grid_width};
         test::s_saved_value<decltype(MOX::combat_grid_height)> saved_height{MOX::combat_grid_height};
-        test::s_saved_value<decltype(MOX::combat_attacker_player)> saved_attacker{MOX::combat_attacker_player};
-        test::s_saved_value<decltype(MOX::combat_defender_player)> saved_defender{MOX::combat_defender_player};
+        test::s_saved_value<decltype(MOX::attacking_faction)> saved_attacker{MOX::attacking_faction};
+        test::s_saved_value<decltype(MOX::defending_faction)> saved_defender{MOX::defending_faction};
         test::s_saved_value<decltype(MOX::combat_init)> saved_initiative{MOX::combat_init};
         test::s_saved_value<decltype(MOX::combat_turn)> saved_turn{MOX::combat_turn};
         test::s_saved_value<decltype(MOX::dont_draw_ship)> saved_hidden{MOX::dont_draw_ship};
@@ -50,15 +50,15 @@ namespace {
             MOX::cur_combat_x = MOX::cur_combat_y = 0;
             MOX::combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
             MOX::combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
-            MOX::combat_attacker_player = 0;
-            MOX::combat_defender_player = 1;
+            MOX::attacking_faction = game::owner_slot{0};
+            MOX::defending_faction = game::owner_slot{1};
             MOX::combat_init = 0;
             MOX::combat_turn = 1;
             MOX::dont_draw_ship = -1;
             MOX::missile_warning = 0;
             MOX::auto_msl_warning_off = 1;
             MOX::order_info_flag = 0;
-            MOX::NUM_PLAYERS = 2;
+            game::current_state.player_count = 2;
             memset(MOX::combat_grid, -1, sizeof(MOX::combat_grid));
             for (auto& ship : combat) {
                 ship.x = ship.y = 10;
@@ -70,12 +70,12 @@ namespace {
                 ship.stasis_source_idx = COMBAT_SHIP_NONE;
                 ship.black_hole_source_idx = COMBAT_SHIP_NONE;
                 ship.special_cooldown = COMBAT_SHIP_NONE;
-                ship.officer_idx = -1;
+                ship.officer_id = game::NO_LEADER;
                 ship.movement_left = 20;
             }
             combat[0].unit_status = 5;
-            combat[1].owner = 0;
-            combat[2].owner = 1;
+            combat[1].owner = game::owner_slot{0};
+            combat[2].owner = game::owner_slot{1};
             combat[2].x = 17;
             combat[2].ai_range_tactic = 8;
             CMBTFIR2::defensive_fire.maximum_range = 8;
@@ -120,7 +120,7 @@ namespace {
         void Set_Target_Stack(int quantity) {
             missiles[3].type = WEAPON_NUCLEAR_MISSILE;
             missiles[3].quantity = (int16_t)quantity;
-            missiles[3].owner = 1;
+            missiles[3].owner = game::owner_slot{1};
             missiles[3].source_unit_idx = 2;
             missiles[3].target_unit_idx = 1;
             missiles[3].x = missiles[3].y = 210;
@@ -288,7 +288,7 @@ DOCTEST_TEST_CASE("real beam kills retarget missiles tracking the destroyed stac
     auto* tracker = &state.missiles[4];
     tracker->type = WEAPON_NUCLEAR_MISSILE;
     tracker->quantity = 1;
-    tracker->owner = 1;
+    tracker->owner = game::owner_slot{1};
     tracker->source_unit_idx = 2;
     tracker->target_unit_idx = 3;
     tracker->target_is_missile = 1;
@@ -389,7 +389,7 @@ DOCTEST_TEST_CASE("real missile launch flight is independent of fast and network
         weapon->weapon_id = WEAPON_MERCULITE_MISSILE;
         weapon->count = 2;
         TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
-        const int32_t speed = CMBTMIS::Missile_Speed(WEAPON_MERCULITE_MISSILE, 0, 0);
+        const int32_t speed = CMBTMIS::Missile_Speed(WEAPON_MERCULITE_MISSILE, 0, game::owner_slot{0});
 
         CMBTMIS::Fire_Missile(1, 2, 0, 0);
 
@@ -443,7 +443,7 @@ DOCTEST_TEST_CASE("plasma web selects the damaged ship even when damage feedback
     s_combat_state state;
     state.combat[2].plasma_web_damage = 2;
 
-    COMBINIT::Plasma_Web_Damage(1);
+    COMBINIT::Plasma_Web_Damage(game::owner_slot{1});
 
     DOCTEST_CHECK(MOX::cur_ship == 2);
     DOCTEST_CHECK((state.combat[2].armor_remaining == 992));

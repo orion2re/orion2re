@@ -166,7 +166,8 @@ namespace game {
             state.stars.contains(ship.position.star_id);
     }
 
-    inline void Import_Colony_Queue(s_game_state& state, s_colony& colony, bool legacy_completion = true) {
+    inline void Import_Colony_Queue(s_game_state& state, s_colony& colony, bool legacy_completion = true,
+        bool preserve_invalid = false) {
         for (size_t slot = 0; slot < std::size(colony.producing);) {
             auto& product = colony.producing[slot];
             const int row = Legacy_Queued_Ship_Row(product);
@@ -174,6 +175,11 @@ namespace game {
                 const auto key = row >= 0 ? Ship_Key_At_Slot(state, row) : Queued_Ship_Key(product);
                 const auto entry = state.ships.find(key);
                 if (entry == state.ships.end() || !Can_Complete_Queued_Hull(state, colony, entry->second)) {
+                    if (preserve_invalid) {
+                        if (entry != state.ships.end()) product = Queued_Ship_Product(key);
+                        ++slot;
+                        continue;
+                    }
                     production::Cancel_Queue_Order(state, colony, slot);
                     continue;
                 }

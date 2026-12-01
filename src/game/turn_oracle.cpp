@@ -52,7 +52,6 @@ namespace turn_oracle {
             MOX::settings = settings;
             MOX::stardate = metadata.stardate;
             MOX::game_type = metadata.game_type;
-            SHIPMOVE::Allocate_New_Ship_Slots();
             RUSS::all_ai_game = 1;
             BILL::Cache_Player_Scientist_Anim();
             if (MOX::NUM_NEBULAS != 0) MAPGEN::Load_Nebula_Pictures();

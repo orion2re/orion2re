@@ -191,7 +191,7 @@ DOCTEST_TEST_CASE("super fast drive explosions resolve spherical damage") {
 DOCTEST_TEST_CASE("super fast drive explosions hit nearby ships before the source is destroyed") {
     TEST_ENGINE_EXPLOSION::Reset_();
     MOX::super_fast_flag = 1;
-    MOX::combat_data[1].previous_owner = 0;
+    MOX::combat_data[1].previous_owner = game::owner_slot{0};
 
     CMBTFIRE::Destroy_Ship(1, 20, 20, 3);
 

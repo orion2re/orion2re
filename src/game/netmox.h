@@ -102,6 +102,8 @@ namespace NETMOX {
     int32_t __cdecl Mox_Send_Message(int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
 
     bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player);
+    bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic);
+    bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic);
 
     uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len);
 

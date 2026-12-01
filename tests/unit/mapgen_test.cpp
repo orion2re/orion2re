@@ -883,10 +883,10 @@ DOCTEST_TEST_CASE("new-game postprocessing observes native hero removal and plan
     TEST_MAPGEN::Reset_();
     Set_Valid_Galaxy_Candidate_();
     TEST_MAPGEN::Enable_Postprocess_(false, false);
-    MOX::star[0].system_special = SYSTEM_SPECIAL_MAROONED_HERO;
-    MOX::leaders[0].status = 5;
-    MOX::leaders[0].location = 0;
-    MOX::leaders[0].player_index = -1;
+    test_stars::Record(0).system_special = SYSTEM_SPECIAL_MAROONED_HERO;
+    game::current_state.leaders[0].status = 5;
+    game::current_state.leaders[0].Set_Star_Location(game::id_star{0});
+    game::current_state.leaders[0].employer = game::NO_PLAYER;
     const auto prior_specials = MAPGEN::special_generation_config;
     MAPGEN::special_generation_config.remove_marooned_heroes = 1;
     bool succeeded = false;
@@ -898,7 +898,7 @@ DOCTEST_TEST_CASE("new-game postprocessing observes native hero removal and plan
     DOCTEST_CHECK(TEST_MAPGEN::Postprocess_Observed_Finalization_());
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Isolated_());
-    DOCTEST_CHECK((MOX::star[0].x == 77));
+    DOCTEST_CHECK(test_stars::Record(0).x == 77);
 }
 
 DOCTEST_TEST_CASE("new-game postprocessing requires LAN and Online host authority") {
@@ -922,7 +922,7 @@ DOCTEST_TEST_CASE("new-game postprocessing requires LAN and Online host authorit
         }
         DOCTEST_CHECK(invoked);
         DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
-        DOCTEST_CHECK((MOX::star[0].x == 77));
+        DOCTEST_CHECK(test_stars::Record(0).x == 77);
     }
 }
 
