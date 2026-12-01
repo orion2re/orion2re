@@ -70,7 +70,7 @@ namespace turn_oracle {
                 memset(MOX::player, 0, MAX_PLAYERS * sizeof(*MOX::player));
                 MOX::settings.strategic_combat_flag = 1;
                 MOX::settings.auto_saves = 0;
-                MOX::cmd_line_seed = 1;
+                if (MOX::cmd_line_seed == 0) MOX::cmd_line_seed = 1;
                 if (!INITGAME::Init_New_Game(MOX::settings.game_difficulty, MOX::settings.galaxy_size, MOX::settings.galaxy_age, MOX::settings.number_of_players, 1, MOX::settings.starting_civilization_level)) {
                     *error = "oracle new-game initialization failed";
                     return false;

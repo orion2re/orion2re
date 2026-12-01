@@ -200,6 +200,10 @@ DOCTEST_TEST_CASE("oracle switches are debug-only and validate conflicting modes
     DOCTEST_REQUIRE(Parse_({"-oracle-record=.oracle/baseline", "-oracle-turns=12"}, '-', &options, &error));
     DOCTEST_CHECK(options.oracle_record == ".oracle/baseline");
     DOCTEST_CHECK(options.oracle_turns == 12);
+    DOCTEST_REQUIRE(Parse_({"-oracle-record=.oracle/seeded", "-oracle-turns=100", "-seed=42"}, '-', &options, &error));
+    DOCTEST_CHECK(options.oracle_record == ".oracle/seeded");
+    DOCTEST_CHECK(options.oracle_turns == 100);
+    DOCTEST_CHECK(options.seed == 42);
     DOCTEST_REQUIRE(Parse_({"/oracle-replay=some path"}, '/', &options, &error));
     DOCTEST_CHECK(options.oracle_replay == "some path");
     for (const auto& arguments : std::vector<std::vector<std::string>>{
