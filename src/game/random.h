@@ -31,6 +31,12 @@ namespace game_random {
      */
     uint32_t __cdecl Random(uint32_t max_val);
 
+    /** Uses an independent, advancing seed for visual and sound choices only.
+     *  Returns 1 through max_val, or one for a zero maximum, without changing
+     *  either the current or saved rules seed.
+     */
+    uint32_t __cdecl Cosmetic_Random(uint32_t max_val);
+
     /** Restores the previously saved random seed.
      *  @param None.
      */

@@ -561,31 +561,40 @@ namespace CMBTSPEC {
         int16_t saved_dont_draw;
         int32_t sound_handle = 0;
 
-        if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-            if (!CMBTDRW1::Ship_Completely_On_Screen(target_idx)) {
-                COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[target_idx].x, MOX::combat_data[target_idx].y);
-            }
-
+        // The spin is a rule: it is rolled and applied whether or not the battle is
+        // drawn. The target always ends as the normal-speed animation left it: eight
+        // facings turned by the beam effect, then the rolled spin.
+        if (MOX::apply_damage_to_planet == 1) {
+            const int16_t start_facing = MOX::combat_data[target_idx].facing_dir;
+            int16_t screen_x = 0;
+            int16_t screen_y = 0;
             saved_dont_draw = MOX::dont_draw_ship;
-            MOX::dont_draw_ship = target_idx;
 
-            video::Set_Page_Back();
-            CMBTDRW1::Full_Draw_Combat_Screen();
-            CMBTDRW1::Draw_Main_Combat_Screen();
-            video::Copy_Back_To_Off();
-            video::Set_Page_Off();
-            graphics::Set_Window(0, 0, 639, 350);
-            video::Clip_On();
+            if (MOX::super_fast_flag == 0) {
+                if (!CMBTDRW1::Ship_Completely_On_Screen(target_idx)) {
+                    COMBINIT::Snap_Center_Combat_Screen(MOX::combat_data[target_idx].x, MOX::combat_data[target_idx].y);
+                }
 
-            int16_t screen_x = (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
-            int16_t screen_y = (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
+                MOX::dont_draw_ship = target_idx;
 
-            CMBTDRW1::Draw_Ship(target_idx, screen_x, screen_y);
-            video::Clip_Off();
-            graphics::Reset_Window();
+                video::Set_Page_Back();
+                CMBTDRW1::Full_Draw_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen();
+                video::Copy_Back_To_Off();
+                video::Set_Page_Off();
+                graphics::Set_Window(0, 0, 639, 350);
+                video::Clip_On();
 
-            RUSS::Mox_Sync_Update();
-            CMBTSPEC::Draw_Gyro_Special_Effect(source_idx, target_idx);
+                screen_x = (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
+                screen_y = (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
+
+                CMBTDRW1::Draw_Ship(target_idx, screen_x, screen_y);
+                video::Clip_Off();
+                graphics::Reset_Window();
+
+                RUSS::Mox_Sync_Update();
+                CMBTSPEC::Draw_Gyro_Special_Effect(source_idx, target_idx);
+            }
 
             for (int i = 0; i < 19; ++i) {
                 rotations_left += (int16_t)game_random::Random(13);
@@ -597,9 +606,17 @@ namespace CMBTSPEC {
                 rotations_left += (int16_t)game_random::Random(13);
             }
 
-            graphics::Set_Window(0, 0, 639, 350);
-            video::Clip_On();
-            sound_handle = ERICNET::Mox_Play_Sound(3);
+            const int16_t final_facing = (int16_t)((start_facing + 8 + rotations_left) % 16);
+            if (MOX::super_fast_flag != 0) {
+                rotations_left = 0;
+            } else {
+                // The beam effect turns the target only four facings at x2 speed; the spin
+                // animation turns the rest.
+                rotations_left += (int16_t)((start_facing + 8 - MOX::combat_data[target_idx].facing_dir + 32) % 16);
+                graphics::Set_Window(0, 0, 639, 350);
+                video::Clip_On();
+                sound_handle = ERICNET::Mox_Play_Sound(3);
+            }
 
             if (rotations_left > 0) {
                 do {
@@ -621,11 +638,14 @@ namespace CMBTSPEC {
                 } while (rotations_left != 0);
             }
 
-            video::Clip_Off();
-            graphics::Reset_Window();
-            video::Set_Page_Back();
-            CMBTDRW1::Full_Draw_Combat_Screen();
-            video::Set_Page_Off();
+            MOX::combat_data[target_idx].facing_dir = (int8_t)final_facing;
+            if (MOX::super_fast_flag == 0) {
+                video::Clip_Off();
+                graphics::Reset_Window();
+                video::Set_Page_Back();
+                CMBTDRW1::Full_Draw_Combat_Screen();
+                video::Set_Page_Off();
+            }
             MOX::dont_draw_ship = saved_dont_draw;
         }
 
@@ -893,11 +913,11 @@ namespace CMBTSPEC {
         missile = &MOX::missile[missile_idx];
         target_unit_idx = missile->target_unit_idx;
 
-        if (MOX::speedx2_flag == 1 || MOX::net_flag != 0) {
-            step = 9;
-        } else {
-            step = 3;
-        }
+        // The flight always takes normal-speed steps, because each step moves and hit-tests
+        // the missile. Faster animation settings draw every third step instead.
+        step = 3;
+        const int16_t draw_interval = (MOX::speedx2_flag == 1 || MOX::net_flag != 0) ? 3 : 1;
+        int16_t step_count = 0;
 
         if ((missile->type == WEAPON_PROTON_TORPEDO &&
                 CMBTMIS::proton_torpedo_apply_speed_base == 0) ||
@@ -946,8 +966,9 @@ namespace CMBTSPEC {
                 }
 
                 hit_flag = (uint8_t)CMBTMIS::Move_Missile(missile_idx, tx, ty, step << 2);
+                ++step_count;
 
-                if (MOX::super_fast_flag == 0) {
+                if (MOX::super_fast_flag == 0 && (step_count % draw_interval == 0 || hit_flag != 0)) {
                     video::Set_Page_Off();
                     CMBTDRW1::Draw_Main_Combat_Screen();
                     RUSS::Mox_Sync_Update();
@@ -1449,7 +1470,7 @@ namespace CMBTSPEC {
     }
 
     void __cdecl Play_Ship_Explosion_SFX(int16_t size_class) {
-        int32_t random_val = game_random::Random(3);
+        int32_t random_val = game_random::Cosmetic_Random(3);
         int16_t switch_idx = (int16_t)(random_val + size_class - 1);
 
         switch (switch_idx) {
@@ -1782,9 +1803,9 @@ namespace CMBTSPEC {
                                 (frame > 8 && ship_dist_ratios[j] == 4))) {
                             int16_t ship_idx = ship_indices[j];
                             int16_t cx = MOX::combat_data[ship_idx].x - MOX::cur_combat_x;
-                            cx = cx * 20 - 3 + (int16_t)game_random::Random(5);
+                            cx = cx * 20 - 3 + (int16_t)game_random::Cosmetic_Random(5);
                             int16_t cy = MOX::combat_data[ship_idx].y - MOX::cur_combat_y;
-                            cy = cy * 20 - 3 + (int16_t)game_random::Random(5);
+                            cy = cy * 20 - 3 + (int16_t)game_random::Cosmetic_Random(5);
                             CMBTDRW1::Draw_Ship(ship_idx, cx, cy);
                             draw_ship = false;
                         } else if (sfx_type != 0 && sfx_type != 1) {
@@ -1796,9 +1817,9 @@ namespace CMBTSPEC {
                                 if (frame_val < 85 || (frame_val >= 85 && dist_sq <= frame_val_sq - 625)) {
                                     int16_t ship_idx = ship_indices[j];
                                     int16_t cx = MOX::combat_data[ship_idx].x - MOX::cur_combat_x;
-                                    cx = cx * 20 - 3 + (int16_t)game_random::Random(5);
+                                    cx = cx * 20 - 3 + (int16_t)game_random::Cosmetic_Random(5);
                                     int16_t cy = MOX::combat_data[ship_idx].y - MOX::cur_combat_y;
-                                    cy = cy * 20 - 3 + (int16_t)game_random::Random(5);
+                                    cy = cy * 20 - 3 + (int16_t)game_random::Cosmetic_Random(5);
                                     CMBTDRW1::Draw_Ship(ship_idx, cx, cy);
                                     draw_ship = false;
                                 }

@@ -8,11 +8,14 @@ namespace {
     s_missile missiles[MAX_COMBAT_FLYERS];
     s_animation_header animation;
     int32_t random_call_count;
+    int32_t cosmetic_random_call_count;
     int32_t apply_ship_damage_call_count;
     int32_t applied_ship_damage;
     int32_t cloak_frame_count;
     int16_t damage_indicator_total;
     int32_t missile_move_call_count;
+    int16_t missile_move_distance;
+    char missile_move_result;
     int32_t missile_resolve_call_count;
     uint32_t random_result;
     bool use_random_result;
@@ -75,6 +78,7 @@ namespace TEST_CMBTSPEC {
         memcpy(window, initial_window, sizeof(window));
         memcpy(saved_window, window, sizeof(window));
         random_call_count = 0;
+        cosmetic_random_call_count = 0;
         apply_ship_damage_call_count = 0;
         applied_ship_damage = 0;
         CMBTFIR2::combat_bonus = {};
@@ -82,6 +86,8 @@ namespace TEST_CMBTSPEC {
         cloak_frame_count = 0;
         damage_indicator_total = 0;
         missile_move_call_count = 0;
+        missile_move_distance = 0;
+        missile_move_result = 1;
         missile_resolve_call_count = 0;
         random_result = 0;
         use_random_result = false;
@@ -107,6 +113,10 @@ namespace TEST_CMBTSPEC {
         return random_call_count;
     }
 
+    int32_t Cosmetic_Random_Call_Count_() {
+        return cosmetic_random_call_count;
+    }
+
     int32_t Apply_Ship_Damage_Call_Count_() {
         return apply_ship_damage_call_count;
     }
@@ -125,6 +135,14 @@ namespace TEST_CMBTSPEC {
 
     int32_t Missile_Move_Call_Count_() {
         return missile_move_call_count;
+    }
+
+    int16_t Missile_Move_Distance_() {
+        return missile_move_distance;
+    }
+
+    void Set_Missile_Move_Result_(char result) {
+        missile_move_result = result;
     }
 
     int32_t Missile_Resolve_Call_Count_() {
@@ -401,9 +419,10 @@ namespace CMBTFIRE {
 }
 
 namespace CMBTMIS {
-    char __cdecl Move_Missile(int16_t, int16_t, int16_t, int16_t) {
+    char __cdecl Move_Missile(int16_t, int16_t, int16_t, int16_t distance) {
         ++missile_move_call_count;
-        return 1;
+        missile_move_distance = distance;
+        return missile_move_result;
     }
 
     int16_t __cdecl Resolve_Missile(int16_t, int16_t, int16_t, bool) {
@@ -431,7 +450,12 @@ namespace game_random {
         ++random_call_count;
         return use_random_result ? random_result : maximum;
     }
-}
+
+    uint32_t __cdecl Cosmetic_Random(uint32_t maximum) {
+        ++cosmetic_random_call_count;
+        return maximum;
+    }
+} // namespace game_random
 
 namespace BEAMS {
     void __cdecl Add_Damage_Indicator_For_Missile(

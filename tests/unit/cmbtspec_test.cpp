@@ -24,11 +24,14 @@ namespace TEST_CMBTSPEC {
     extern int16_t window[4];
     void Reset_();
     int32_t Random_Call_Count_();
+    int32_t Cosmetic_Random_Call_Count_();
     int32_t Apply_Ship_Damage_Call_Count_();
     int32_t Applied_Ship_Damage_();
     int32_t Cloak_Frame_Count_();
     int16_t Damage_Indicator_Total_();
     int32_t Missile_Move_Call_Count_();
+    int16_t Missile_Move_Distance_();
+    void Set_Missile_Move_Result_(char result);
     int32_t Missile_Resolve_Call_Count_();
     void Set_Random_Result_(uint32_t value);
     int16_t Bitmap_Line_X1_();
@@ -416,4 +419,95 @@ DOCTEST_TEST_CASE("Spatial Compressor damage saturates at remaining structure") 
     DOCTEST_CHECK(MOX::combat_data[1].structure_damage == INT16_MAX);
     DOCTEST_CHECK(TEST_CMBTSPEC::Random_Call_Count_() == 13);
     DOCTEST_CHECK(TEST_CMBTSPEC::Apply_Ship_Damage_Call_Count_() == 0);
+}
+
+DOCTEST_TEST_CASE("Gyro Destabilizer spin does not depend on the animation speed") {
+    struct s_case {
+        int16_t super_fast;
+        int16_t speedx2;
+        int16_t net;
+    };
+    const s_case cases[] = {
+        {1, 0, 0},
+        {0, 0, 0},
+        {0, 1, 0},
+        {0, 0, 1},
+    };
+
+    for (const s_case& test_case : cases) {
+        TEST_CMBTSPEC::Reset_();
+        TEST_CMBTSPEC::Set_Frames_(3);
+        MOX::apply_damage_to_planet = 1;
+        MOX::super_fast_flag = test_case.super_fast;
+        MOX::speedx2_flag = test_case.speedx2;
+        MOX::net_flag = test_case.net;
+        MOX::combat_data[1].facing_dir = 3;
+
+        CMBTSPEC::Gyro_Destablizer(0, 1, 0);
+
+        // Nineteen rolls of 13 spin 247 facings after the beam effect's eight.
+        DOCTEST_CHECK(MOX::combat_data[1].facing_dir == (3 + 8 + 247) % 16);
+        DOCTEST_CHECK(TEST_CMBTSPEC::Random_Call_Count_() == 19);
+        DOCTEST_CHECK(MOX::dont_draw_ship == -1);
+    }
+}
+
+DOCTEST_TEST_CASE("missile launch flight steps do not depend on the animation speed") {
+    struct s_case {
+        int16_t super_fast;
+        int16_t speedx2;
+        int16_t net;
+    };
+    const s_case cases[] = {
+        {1, 0, 0},
+        {0, 0, 0},
+        {0, 1, 0},
+        {0, 0, 1},
+    };
+
+    for (const s_case& test_case : cases) {
+        TEST_CMBTSPEC::Reset_();
+        TEST_CMBTSPEC::Set_Missile_Move_Result_(0);
+        MOX::super_fast_flag = test_case.super_fast;
+        MOX::speedx2_flag = test_case.speedx2;
+        MOX::net_flag = test_case.net;
+        MOX::missile[0].type = WEAPON_MERCULITE_MISSILE;
+
+        CMBTSPEC::Missile_Launch_FX(0, 0, 0, 0);
+
+        DOCTEST_CHECK(TEST_CMBTSPEC::Missile_Move_Call_Count_() == 3);
+        DOCTEST_CHECK(TEST_CMBTSPEC::Missile_Move_Distance_() == 12);
+        DOCTEST_CHECK(TEST_CMBTSPEC::Missile_Resolve_Call_Count_() == 0);
+    }
+}
+
+DOCTEST_TEST_CASE("ship explosion sound choice leaves the rules generator alone") {
+    TEST_CMBTSPEC::Reset_();
+    TEST_CMBTSPEC::Set_Frames_(2);
+    MOX::combat_data[1].officer_idx = -1;
+
+    CMBTSPEC::Destroy_Ship_FX(1, 100, 120, 1);
+
+    DOCTEST_CHECK(TEST_CMBTSPEC::Random_Call_Count_() == 0);
+    DOCTEST_CHECK(TEST_CMBTSPEC::Cosmetic_Random_Call_Count_() == 1);
+}
+
+DOCTEST_TEST_CASE("drawing a spherical blast draws no rules random numbers") {
+    int32_t rules_draws[2] = {0, 0};
+    int32_t cosmetic_draws[2] = {0, 0};
+    for (int16_t super_fast = 0; super_fast < 2; ++super_fast) {
+        TEST_CMBTSPEC::Reset_();
+        TEST_CMBTSPEC::Set_Frames_(12);
+        MOX::apply_damage_to_planet = 1;
+        MOX::super_fast_flag = super_fast;
+
+        CMBTSPEC::Do_Spherical_SFX(0, 0, 0, 3, 42);
+
+        rules_draws[super_fast] = TEST_CMBTSPEC::Random_Call_Count_();
+        cosmetic_draws[super_fast] = TEST_CMBTSPEC::Cosmetic_Random_Call_Count_();
+    }
+
+    DOCTEST_CHECK(rules_draws[0] == rules_draws[1]);
+    DOCTEST_CHECK(cosmetic_draws[0] > 0);
+    DOCTEST_CHECK(cosmetic_draws[1] == 0);
 }

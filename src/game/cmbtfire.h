@@ -113,7 +113,7 @@ namespace CMBTFIRE {
     void __cdecl Energy_Absorber_Attack(int16_t unit_idx, int16_t target_idx);
 
     /** Resolves a beam weapon shot against a ship or missile target. */
-    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t weapon_flags, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
+    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
 
     /** Computes beam hit and damage modifiers for the given range and special flags. */
     void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);

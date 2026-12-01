@@ -414,12 +414,18 @@ namespace CMBTFIRE {
                     CMBTSPEC::Destroy_Ship_FX(
                         ship_idx, draw_x, draw_y, destruction_type);
                 } else {
-                    ship.unit_status = 5;
+                    // The same state changes as Destroy_Ship_FX, in its order: a blast
+                    // hits nearby ships before its source counts as destroyed.
                     if (destruction_type > 1 && ship.previous_owner < 10) {
                         int16_t damage =
                             CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
                         CMBTSPEC::Do_Spherical_SFX(
                             ship_idx, draw_x, draw_y, destruction_type, damage);
+                        ship.unit_status = 5;
+                    } else {
+                        ship.plasma_web_damage = 0;
+                        ship.unit_status = 5;
+                        COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
                     }
                 }
             }
@@ -1249,7 +1255,7 @@ namespace CMBTFIRE {
         return shield_hit_flag;
     }
 
-    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t weapon_flags, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
+    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
         int16_t shield_arc = 0;
         *hit_x = 0;
         *damage = 0;
@@ -1272,7 +1278,7 @@ namespace CMBTFIRE {
         int16_t min_damage = TECHDATA::weapons[weapon_id].min_damage;
 
         int16_t range;
-        if (weapon_flags == 0) {
+        if (target_type == TARGET_TYPE_SHIP) {
             shield_arc = CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(target, source));
             range = CMBTAI::Range_To_Ship(source, target);
         } else {
@@ -1283,7 +1289,7 @@ namespace CMBTFIRE {
         CMBTFIRE::Get_Beam_Weapon_Modifiers(source, range, specials, weapon_id, &hit_modifier, &weapon_dmg_bonus);
 
         int64_t hit_chance;
-        if (weapon_flags == 0) {
+        if (target_type == TARGET_TYPE_SHIP) {
             hit_chance = MOX::combat_data[source].tac_val_attack - MOX::combat_data[target].tac_val_defense;
         } else {
             int16_t missile_type = MOX::missile[target].type;
@@ -1350,7 +1356,8 @@ namespace CMBTFIRE {
                 if (roll > 100) roll = 100;
             }
 
-            if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE)) {
+            if (target_type == TARGET_TYPE_SHIP &&
+                COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE)) {
                 if (game_random::Random(100) <=
                     CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent) {
                     roll = -1000;
@@ -1372,7 +1379,7 @@ namespace CMBTFIRE {
             }
             int16_t current_damage = (int16_t)current_damage_calc;
 
-            if (weapon_flags == 0) {
+            if (target_type == TARGET_TYPE_SHIP) {
                 if (target == 0) {
                     current_damage /= 2;
                 }

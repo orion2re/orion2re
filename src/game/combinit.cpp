@@ -2096,8 +2096,10 @@ namespace COMBINIT {
                 struct_damage_total += arc_struct_damage;
             }
 
-            if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
+            if (MOX::apply_damage_to_planet == 1) {
                 MOX::cur_ship = i;
+            }
+            if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                 if (CMBTDRW1::Ship_Completely_On_Screen(i) == 0) {
                     COMBINIT::Snap_Center_Combat_Screen(ship->x, ship->y);
                 }

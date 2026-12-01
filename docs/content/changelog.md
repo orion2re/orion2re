@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- Decoupled tactical movement, missile launch steps, beam missile kills, gyro spins, and retreat turns from animation speed, including super-fast resolution and network combat. Cosmetic explosion and teleport effects no longer advance the gameplay random seed. These changes can alter battle outcomes, including at normal speed; existing saves remain loadable, but multiplayer peers must use the updated build.
 - Fixed a crash when firing beam weapons at the unshielded Antaran homeworld, caused by an invalid colony lookup in the shield-effect code. Corrected the same invalid lookup in its combat-map display.
 - Fixed overlapping ship explosions repeatedly triggering destruction of the same ship, which could crash tactical combat.
 - Fixed colony-slot reservations after loading saves so available colony ships can colonize without waiting for another turn.

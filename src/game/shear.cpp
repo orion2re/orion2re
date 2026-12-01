@@ -781,7 +781,8 @@ namespace shear {
         // reads Vanish_Bitmap_Pixels's saved incoming ESI, which holds the source pointer.
         const uint32_t random_max =
             static_cast<uint32_t>(reinterpret_cast<uintptr_t>(src));
-        uint32_t rand_val = game_random::Random(random_max);
+        // Only the teleport animation dissolves ships, so the noise must not move the rules seed.
+        uint32_t rand_val = game_random::Cosmetic_Random(random_max);
         noise_start_index = (rand_val - 1) & 0xFFFE;
 
         uint32_t total_pixels = width * height;

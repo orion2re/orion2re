@@ -14,6 +14,7 @@ namespace {
     s_planet_data planets[1];
     s_player players[MAX_PLAYERS];
     s_ship_data ships[MAX_COMBAT_SHIPS];
+    int16_t last_interpolation_step;
 
     const game::s_view* AI_World_() {
         static const game::s_view world{
@@ -586,7 +587,8 @@ namespace special {
         int16_t,
         int16_t x2,
         int16_t y2,
-        int16_t) {
+        int16_t step) {
+        last_interpolation_step = step;
         *x_ptr = x2;
         *y_ptr = y2;
     }
@@ -2243,4 +2245,27 @@ DOCTEST_TEST_CASE("simulated movement restores missile bearing") {
     DOCTEST_CHECK((MOX::missile[0].y == 50));
     DOCTEST_CHECK((MOX::missile[0].travel_dist == 60));
     DOCTEST_CHECK(MOX::missile[0].facing_dir == 3);
+}
+
+DOCTEST_TEST_CASE("simulated movement steps do not depend on the animation speed") {
+    const int16_t settings[][2] = {
+        {0, 0},
+        {1, 0},
+        {0, 1},
+    };
+
+    for (const auto& setting : settings) {
+        TEST_MISSILE_BEARING::Reset_();
+        MOX::speedx2_flag = setting[0];
+        MOX::net_flag = setting[1];
+        last_interpolation_step = 0;
+
+        int16_t destination_x = 40;
+        int16_t destination_y = 0;
+        int16_t destination_facing = 0;
+        CMBTMOV1::Test_Move_Until_Impact(
+            0, &destination_x, &destination_y, &destination_facing);
+
+        DOCTEST_CHECK(last_interpolation_step == 2);
+    }
 }

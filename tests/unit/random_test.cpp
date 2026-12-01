@@ -28,6 +28,27 @@ DOCTEST_TEST_CASE("global RNG preserves classic draws and seed advancement") {
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 3256818826u);
 }
 
+DOCTEST_TEST_CASE("cosmetic draws stay in range and leave the rules seed alone") {
+    s_random_seed_scope scope;
+    game_random::Set_Random_Seed(12345);
+    const uint32_t saved_seed = game_random::saved_random_seed;
+    game_random::Save_Random_Seed();
+    DOCTEST_CHECK(game_random::Cosmetic_Random(0) == 1);
+    uint32_t first = game_random::Cosmetic_Random(UINT32_MAX);
+    DOCTEST_CHECK(game_random::Cosmetic_Random(UINT32_MAX) != first);
+    for (int i = 0; i < 100; ++i) {
+        const uint32_t value = game_random::Cosmetic_Random(5);
+        DOCTEST_CHECK(value >= 1);
+        DOCTEST_CHECK(value <= 5);
+    }
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 12345);
+    DOCTEST_CHECK(game_random::saved_random_seed == 12345);
+    game_random::Set_Random_Seed(42);
+    game_random::Restore_Random_Seed();
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 12345);
+    game_random::saved_random_seed = saved_seed;
+}
+
 DOCTEST_TEST_CASE("weighted choices use the global RNG with explicit absence and fixed-width positions") {
     s_random_seed_scope scope;
     game_random::Set_Random_Seed(0);
