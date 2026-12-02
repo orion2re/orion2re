@@ -1406,6 +1406,7 @@ orion2re_add_unit_test(test_netturn_host_selection
         tests/unit/netturn_test.cpp
     PRODUCTION_SOURCES
         src/game/build_queue_validation.cpp
+        src/game/combfind_results.cpp
         src/game/mainscr_network.cpp
         src/game/netturn.cpp
         src/game/net_host_selection.cpp
