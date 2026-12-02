@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <ostream>
 #include <stdexcept>
 
 #include "doctest/doctest.h"
