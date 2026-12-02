@@ -5,6 +5,7 @@
 #include "config/config_loader.h"
 #include "game/savegame.h"
 #include "game/game_origin.h"
+#include "lua/lua_mod_runtime.h"
 #include "lua/lua_registry.h"
 #include "../fixtures/game_state.h"
 
@@ -19,6 +20,7 @@ namespace {
         fs::path temp_path;
 
         ~Config_Scope_() {
+            orion2re::lua::Shutdown_Lua();
             config::Shutdown_Config_Loader();
             vfs::Shutdown();
             if (!temp_path.empty()) {
