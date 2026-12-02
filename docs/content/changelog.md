@@ -19,6 +19,7 @@
 
 ### Multiplayer
 
+- Fixed mixed 32-bit and 64-bit multiplayer battle results, which could show a false colony mind-control message after a retreat. Lobby sync status now uses the same packet size on both builds. All players must update to the new multiplayer build.
 - Added a host prompt when a human player disconnects: continue with AI controlling that empire, or autosave and end the session for everyone. The autosave preserves human control of the disconnected empire; if the drop interrupts turn resolution, it saves from the start of resolution. Failed saves leave the prompt open. Set `multiplayer silent_player_drop = true;` on the host to restore automatic AI takeover without a prompt. See [Multiplayer](manual/multiplayer.md#disconnects-and-recovery).
 - Lost connections now return players to the main menu with a notice instead of leaving them in an interrupted session. When the host chooses to autosave and end after a disconnect, the other players are notified and return to the menu too.
 - Fixed turn synchronization when a player disconnects while orders are being collected, avoiding repeated counting of that player's orders or waiting for data that can no longer arrive.

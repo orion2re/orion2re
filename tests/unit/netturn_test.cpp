@@ -90,7 +90,7 @@ namespace {
         test::s_saved_value lua_enabled(TEST_LUA_NETWORK::network_lua_enabled);
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
         const s_network before = NETMOX::net;
-        for (const char* version : {"Nov 22 2026", "Nov 29 2026"}) {
+        for (const char* version : {"Nov 22 2026", "Nov 29 2026", "Nov 30 2026"}) {
             DOCTEST_CAPTURE(version);
             s_net_pack_start_game new_game{};
             s_load_net_screen_packet loaded_game{};

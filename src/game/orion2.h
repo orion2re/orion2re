@@ -153,8 +153,6 @@ struct s_invasion_side_info {
     int8_t round_hit_unit_type;
     int8_t round_killed_unit_type;
     int16_t colony_id;
-    int16_t* ship_list;
-    int16_t n_ships;
     int16_t opponent_player_id;
     struct s_invasion_player_bonuses combat_modifiers;
 };
@@ -1808,6 +1806,10 @@ struct s_net_pack_combat_target_chosen {
     int16_t combat_defender_id;
     int16_t combat_planet_id;
     int16_t combat_target_player_id;
+};
+
+struct s_net_pack_network_sync_status {
+    uint32_t nebula_screen_available;
 };
 
 typedef struct s_net_pack_req_human_diplomacy s_net_pack_req_human_diplomacy, *Ps_net_pack_req_human_diplomacy;

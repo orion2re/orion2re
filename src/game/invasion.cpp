@@ -185,18 +185,14 @@ namespace invasion {
     void __cdecl Get_Boarding_Info(int16_t attacker_player_id, int16_t attacker_unit_count, int16_t attacker_additional_modifier, int16_t defender_player_id, int16_t defender_unit_count, int16_t defender_additional_modifier, s_invasion_side_info* side_a, s_invasion_side_info* side_b) {
         memset(side_a, 0, sizeof(s_invasion_side_info));
         side_a->colony_id = -1;
-        side_a->ship_list = nullptr;
         side_a->player_id = attacker_player_id;
         side_a->opponent_player_id = defender_player_id;
-        side_a->n_ships = 0;
         side_a->unit_counts[1] = attacker_unit_count;
 
         memset(side_b, 0, sizeof(s_invasion_side_info));
         side_b->colony_id = -1;
-        side_b->ship_list = nullptr;
         side_b->player_id = defender_player_id;
         side_b->opponent_player_id = attacker_player_id;
-        side_b->n_ships = 0;
         side_b->unit_counts[1] = defender_unit_count;
 
         invasion::Compute_Player_Ground_Combat_Bonuses(side_a->player_id, &side_a->combat_modifiers, 0);
@@ -410,8 +406,6 @@ namespace invasion {
 
         side_a->player_id = attacker_player_id;
         side_a->opponent_player_id = (int16_t)colony->owner;
-        side_a->ship_list = nullptr;
-        side_a->n_ships = 0;
         side_a->colony_id = (int16_t)(colony - MOX::colony);
         side_a->unit_counts[3] = marines_count;
 
@@ -419,8 +413,6 @@ namespace invasion {
 
         side_b->player_id = (int16_t)colony->owner;
         side_b->opponent_player_id = side_a->player_id;
-        side_b->ship_list = nullptr;
-        side_b->n_ships = 0;
         side_b->colony_id = (int16_t)(colony - MOX::colony);
         side_b->unit_counts[0] = colony->military[1]; // Tanks
         side_b->unit_counts[1] = colony->military[0]; // Infantry
@@ -453,22 +445,20 @@ namespace invasion {
         COLCALC::Compute_Star_Colony_Stuff(&MOX::star[MOX::planet[colony->planet].star_index]);
     }
 
-    void __cdecl Resolve_Invasion_Troops(s_invasion_side_info info) {
+    static void Resolve_Invasion_Troops(const s_invasion_side_info& info, const int16_t* ship_list, int16_t n_ships) {
         s_colony* colony = &MOX::colony[info.colony_id];
         int16_t limit = (int16_t)Colony_Infantry_Limit(colony);
 
         colony->military[0] = 1;
         int16_t remaining_infantry = info.unit_counts[1] - 1;
 
-        if (info.n_ships > 0) {
-            for (int16_t i = 0; i < info.n_ships; ++i) {
-                int16_t ship_idx = info.ship_list[i];
-                if (MOX::ship[ship_idx].d.ship_type == SHIP_TYPE_TRANSPORT) {
-                    if (remaining_infantry < 4) {
-                        SHIPS::Kill_Ship(ship_idx);
-                    } else {
-                        remaining_infantry -= 4;
-                    }
+        for (int16_t i = 0; i < n_ships; ++i) {
+            int16_t ship_idx = ship_list[i];
+            if (MOX::ship[ship_idx].d.ship_type == SHIP_TYPE_TRANSPORT) {
+                if (remaining_infantry < 4) {
+                    SHIPS::Kill_Ship(ship_idx);
+                } else {
+                    remaining_infantry -= 4;
                 }
             }
         }
@@ -771,8 +761,6 @@ namespace invasion {
         attacker_side->player_id = MOX::ship[ship_list[0]].owner;
         attacker_side->opponent_player_id = colony->owner;
         attacker_side->colony_id = (int16_t)(colony - MOX::colony);
-        attacker_side->ship_list = ship_list;
-        attacker_side->n_ships = n_ships;
 
         for (int16_t i = 0; i < n_ships; ++i) {
             if (MOX::ship[ship_list[i]].d.ship_type == SHIP_TYPE_TRANSPORT) {
@@ -785,8 +773,6 @@ namespace invasion {
         defender_side->player_id = colony->owner;
         defender_side->opponent_player_id = attacker_side->player_id;
         defender_side->colony_id = (int16_t)(colony - MOX::colony);
-        defender_side->ship_list = ship_list;
-        defender_side->n_ships = n_ships;
 
         defender_side->unit_counts[0] = colony->military[1];
         defender_side->unit_counts[1] = colony->military[0];
@@ -821,7 +807,7 @@ namespace invasion {
 
         if ((uint8_t)local_attacker.current_troop_type_idx < 4) {
             invasion::Change_Colony_Ownership(colony, (uint32_t)local_attacker.player_id, battle_results);
-            invasion::Resolve_Invasion_Troops(local_attacker);
+            Resolve_Invasion_Troops(local_attacker, ship_list, n_ships);
         } else {
             colony->military[1] = local_defender.unit_counts[0];
             colony->military[0] = local_defender.unit_counts[1];
@@ -852,8 +838,6 @@ namespace invasion {
 
         side_info->opponent_player_id = -1;
         side_info->player_id = colony->owner;
-        side_info->ship_list = nullptr;
-        side_info->n_ships = 0;
 
         side_info->colony_id = (int16_t)(colony - MOX::colony);
 

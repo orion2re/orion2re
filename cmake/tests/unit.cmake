@@ -1374,9 +1374,11 @@ target_compile_definitions(test_auto_backup PRIVATE
 
 orion2re_add_unit_test(test_netturn_host_selection
     SOURCES
+        tests/unit/netturn_combat_popup_test.cpp
         tests/unit/netturn_test.cpp
     PRODUCTION_SOURCES
         src/game/build_queue_validation.cpp
+        src/game/combfind_results.cpp
         src/game/legacy_world.cpp
         src/game/mainscr_network.cpp
         src/game/netturn.cpp

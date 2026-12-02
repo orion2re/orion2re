@@ -345,6 +345,12 @@ namespace MAINSCR {
             }
             case NET_PACKET_STRATEGIC_BATTLE_RESULTS:
             case NET_PACKET_STRATEGIC_RESULTS_READY: {
+                if (payload == nullptr || payload_len != sizeof(s_battle_results)) {
+                    exitm::Exit_With_Message("Invalid network battle results packet size");
+                }
+                if (NETMOX::net.combat_results_data == nullptr) {
+                    exitm::Exit_With_Message("Unexpected network battle results outside combat");
+                }
                 memcpy(NETMOX::net.combat_results_data, payload, sizeof(s_battle_results));
                 if (msg_type == NET_PACKET_STRATEGIC_BATTLE_RESULTS) {
                     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_RESULTS_DISPLAY;
@@ -625,7 +631,15 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_NETWORK_SYNC_STATUS: {
-                if (*(int32_t*)payload == 0) {
+                s_net_pack_network_sync_status status;
+                if (payload == nullptr || payload_len != sizeof(status)) {
+                    exitm::Exit_With_Message("Invalid network sync status packet size");
+                }
+                memcpy(&status, payload, sizeof(status));
+                if (status.nebula_screen_available > 1) {
+                    exitm::Exit_With_Message("Invalid network sync status value");
+                }
+                if (status.nebula_screen_available == 0) {
                     NETMOX::net.network_sync_complete_flag = 0;
                 }
                 break;
