@@ -293,25 +293,23 @@ namespace CMBTDRW1 {
                 uint8_t shots_left = MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].shots_left;
                 uint8_t status = MOX::combat_data[MOX::cur_ship].weapons[weapon_slot_idx].status;
 
-                if (display_color_mode != 3 &&
-                    (((weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_BOMB || weapon_type_class == WEAPON_TYPE_FIGHTER) && ammo == 0) ||
-                        (weapon_type_class == WEAPON_TYPE_TORPEDO && ammo > 0) ||
-                        (shots_left == 0 && status != 1))) {
-                    display_color_mode = 2;
-                }
-
-                s_colors* font_color;
+                const s_colors* label_color;
                 if (display_color_mode == 0) {
-                    font_color = &color_b8;
+                    label_color = &color_b8;
                 } else if (display_color_mode == 1) {
-                    font_color = &color_b0;
+                    label_color = &color_b0;
                 } else if (display_color_mode == 2) {
-                    font_color = &color_a8;
+                    label_color = &color_a8;
                 } else {
-                    font_color = &color_6c;
+                    label_color = &color_6c;
                 }
 
-                fonts::Set_Font_Style_Shadow_Down(1, font_color);
+                // The spent-state highlight applies only to the count; disabled slots stay red.
+                const bool count_is_unavailable =
+                    ((weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_BOMB || weapon_type_class == WEAPON_TYPE_FIGHTER) && ammo == 0) ||
+                    (weapon_type_class == WEAPON_TYPE_TORPEDO && ammo > 0) ||
+                    (shots_left == 0 && status != 1);
+                fonts::Set_Font_Style_Shadow_Down(1, display_color_mode != 3 && count_is_unavailable ? &color_a8 : label_color);
                 fonts::Set_Outline_Color(0, 0);
                 fonts::Set_Font_Spacing(1);
 
@@ -340,14 +338,6 @@ namespace CMBTDRW1 {
                     strlcat(weapon_label, TECHDATA::weapons[w_id].name, sizeof(weapon_label));
                 } else {
                     strlcat(weapon_label, TECHDATA::weapons[w_id].name_plural, sizeof(weapon_label));
-                }
-
-                if (display_color_mode == 0) {
-                    fonts::Set_Font_Style_Shadow_Down(1, &color_b8);
-                } else if (display_color_mode == 1) {
-                    fonts::Set_Font_Style_Shadow_Down(1, &color_b0);
-                } else if (display_color_mode == 2) {
-                    fonts::Set_Font_Style_Shadow_Down(1, &color_a8);
                 }
 
                 if (weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_BOMB || weapon_type_class == WEAPON_TYPE_FIGHTER || w_id == WEAPON_ANTI_MISSILE_ROCKET) {
@@ -388,6 +378,7 @@ namespace CMBTDRW1 {
                     strlcat(weapon_label, ")", sizeof(weapon_label));
                 }
 
+                fonts::Set_Font_Style_Shadow_Down(1, label_color);
                 fonts::Set_Outline_Color(0, 0);
                 fonts::Set_Font_Spacing(1);
                 fonts::Print(131, y_pos, weapon_label);

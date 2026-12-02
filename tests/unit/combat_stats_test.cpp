@@ -43,7 +43,9 @@ namespace {
     int16_t ship_center_offset_x;
     int16_t ship_center_offset_y;
     bool font_style_selected;
-    s_colors selected_font_colors;
+    uint8_t selected_font_color;
+    uint8_t printed_count_color;
+    uint8_t printed_label_color;
     std::string last_hotkey;
     int16_t next_hotkey_field;
     int16_t sent_net_id;
@@ -519,9 +521,7 @@ namespace replace {
 namespace fonts {
     void __cdecl Set_Font_Style_Shadow_Down(int16_t, const s_colors* colors) {
         font_style_selected = colors != nullptr;
-        if (colors != nullptr) {
-            selected_font_colors = *colors;
-        }
+        selected_font_color = colors != nullptr ? colors->colors[0] : 0;
     }
 
     void __cdecl Set_Outline_Color(uint16_t, uint16_t) {
@@ -531,9 +531,11 @@ namespace fonts {
     }
 
     void __cdecl Print_Integer_Right(int16_t, int16_t, int32_t) {
+        printed_count_color = selected_font_color;
     }
 
     void __cdecl Print(int16_t, int16_t, const char*) {
+        printed_label_color = selected_font_color;
     }
 } // namespace fonts
 
@@ -679,12 +681,12 @@ DOCTEST_TEST_CASE("ground defense AI hits retain the full configured structure v
     planet_defenses = 0;
 }
 
-DOCTEST_TEST_CASE("disabled spent weapons remain red") {
+DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
     memset(combat_data, 0, sizeof(combat_data));
     memset(players, 0, sizeof(players));
     memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
 
-    MOX::combat_total_ship_count = 1;
+    MOX::combat_total_ship_count = 2;
     MOX::cur_ship = 0;
     MOX::auto_combat = 0;
     MOX::take_control_flag = 0;
@@ -695,33 +697,51 @@ DOCTEST_TEST_CASE("disabled spent weapons remain red") {
     slot->weapon_id = WEAPON_LASER_CANNON;
     slot->count = 1;
     slot->arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-    slot->active = -1;
-    slot->shots_left = 0;
-    slot->status = 0;
-
     TECHDATA::weapons[slot->weapon_id].name = weapon_name;
     TECHDATA::weapons[slot->weapon_id].name_plural = weapon_name_plural;
-    TECHDATA::weapons[slot->weapon_id].type = WEAPON_TYPE_BEAM;
+    target_is_legal = true;
+    weapon_in_range = true;
 
-    font_style_selected = false;
-    memset(&selected_font_colors, 0, sizeof(selected_font_colors));
-
-    CMBTDRW1::Draw_Weapon_Status_Display(-1, -1);
-
-    const uint8_t expected_colors[8] = {
-        0x48,
-        0x4a,
-        0x4a,
-        0x4a,
-        0x4a,
-        0x4a,
-        0x4a,
-        0x4a,
+    constexpr uint8_t normal = 0x50;
+    constexpr uint8_t highlighted = 0x53;
+    constexpr uint8_t yellow = 0xdf;
+    constexpr uint8_t red = 0x48;
+    const struct {
+        const char* description;
+        uint8_t weapon_type;
+        int8_t active;
+        uint8_t shots_left;
+        int16_t ammo;
+        int16_t target;
+        uint8_t count_color;
+        uint8_t label_color;
+    } cases[] = {
+        {"ready", WEAPON_TYPE_BEAM, 1, 1, 0, -1, normal, normal},
+        {"spent", WEAPON_TYPE_BEAM, 1, 0, 0, -1, yellow, normal},
+        {"spent with valid target", WEAPON_TYPE_BEAM, 1, 0, 0, 1, yellow, highlighted},
+        {"out of ammo", WEAPON_TYPE_MISSILE, 1, 1, 0, -1, yellow, normal},
+        {"recharging", WEAPON_TYPE_TORPEDO, 1, 1, 1, -1, yellow, normal},
+        {"inactive", WEAPON_TYPE_BEAM, 0, 0, 0, -1, yellow, yellow},
+        {"disabled and spent", WEAPON_TYPE_BEAM, -1, 0, 0, -1, red, red},
     };
-    DOCTEST_REQUIRE(font_style_selected);
-    for (int i = 0; i < 8; ++i) {
-        DOCTEST_CHECK(selected_font_colors.colors[i] == expected_colors[i]);
+
+    for (const auto& test_case : cases) {
+        DOCTEST_INFO(std::string(test_case.description));
+        TECHDATA::weapons[slot->weapon_id].type = test_case.weapon_type;
+        slot->active = test_case.active;
+        slot->shots_left = test_case.shots_left;
+        slot->ammo = test_case.ammo;
+        printed_count_color = 0;
+        printed_label_color = 0;
+
+        CMBTDRW1::Draw_Weapon_Status_Display(test_case.target, -1);
+
+        DOCTEST_CHECK(printed_count_color == test_case.count_color);
+        DOCTEST_CHECK(printed_label_color == test_case.label_color);
     }
+
+    target_is_legal = false;
+    weapon_in_range = false;
 }
 
 DOCTEST_TEST_CASE("weapon status is empty without a selected ship") {
