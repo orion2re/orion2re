@@ -5,7 +5,7 @@ namespace COMBFIND {
         if (res->outpost_destroyed_flag == 0) {
             if (res->info.planet_destroyed_flag == 0) {
                 if (res->bomb.damage_occurred != 0) {
-                    if (res->bomb.attacker_idx == 10) {
+                    if (res->bomb.attacker.get().code == NONPLAYER_SHIP_TYPE_AMOEBA) {
                         ERIC::Play_Amoeba_Flic();
                     }
                     COLBOMB::Colony_Bombing_Screen(&res->bomb);
@@ -28,7 +28,7 @@ namespace COMBFIND {
                 &res->info.attacker_invasion,
                 &res->info.defender_invasion,
                 res->info.ground_defense_strength,
-                MOX::planet[res->player_info.combat_planet_id].colony_index);
+                game::current_state.planets.at(res->player_info.combat_planet_id.get()).colony_id);
 
             MULTPLAY::Load_Net_Next_Turn_Screen(1);
             game_random::Set_Random_Seed(seed);
