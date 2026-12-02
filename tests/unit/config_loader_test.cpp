@@ -1327,6 +1327,73 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(manifest.description == "A package description.");
     }
 
+    DOCTEST_TEST_CASE("enable resolves nested mod aliases to a single canonical ZIP package") {
+        s_config_test_directory files;
+        files.Write("orion2re.cfg", "enable parent;\nenable improved;\nenable older_improved;\n");
+        files.Write("data/mods/parent/mod.json5", Manifest_("parent"));
+        files.Write("data/mods/parent/config/main.cfg",
+            "enable v150i;\ninterface scroll_interval = 8;\n");
+        files.Write_Zip("user_mods/improved.zip", {
+            {"mod.json5", Manifest_("improved", "  aliases: ['v150i', 'older_improved'],\n")},
+            {"config/main.cfg", "interface scroll_interval = 7;\n"},
+        });
+        files.Initialize_Vfs();
+        DOCTEST_REQUIRE(vfs::Set_User_Mods_Path((files.Root_Path() / "user_mods").string().c_str()));
+        Set_Native_Defaults_();
+        config::s_effective_config effective;
+        config::s_cfg_diagnostic diagnostic;
+        DOCTEST_INFO(diagnostic.message);
+        bool loaded = false;
+        DOCTEST_REQUIRE(config::Load_Startup_Config(
+            "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        const std::vector<std::string> expected_order = {"parent", "improved"};
+        DOCTEST_CHECK(config::Get_Active_Config()->package_order == expected_order);
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 8);
+        DOCTEST_CHECK(vfs::File_Exists("mods/v150i/mod.json5") == 0);
+
+        const std::vector<config::s_mod_requirement> wrong_version = {{"parent", "1.0.0"}, {"v150i", "2.0.0"}};
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(wrong_version,
+            &config::saved_config_snapshot, &effective.state, &diagnostic));
+        DOCTEST_CHECK(diagnostic.message.find("Mod 'improved' is incompatible with the recorded version") != std::string::npos);
+    }
+
+    DOCTEST_TEST_CASE("an exact mod ID wins over aliases and ambiguous aliases fail") {
+        s_config_test_directory files;
+        files.Write("main.cfg", "enable old_id;\n");
+        files.Write("data/mods/alpha/mod.json5", Manifest_("alpha", "  aliases: ['old_id'],\n"));
+        files.Write("data/mods/beta/mod.json5", Manifest_("beta", "  aliases: ['old_id'],\n"));
+        files.Initialize_Vfs();
+        config::s_effective_config effective;
+        config::s_cfg_diagnostic diagnostic;
+        DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK(diagnostic.message == "Mod alias 'old_id' is ambiguous. Claimed by: 'alpha', 'beta'.");
+
+        files.Write("data/mods/old_id/mod.json5", Manifest_("old_id"));
+        files.Write("data/mods/old_id/config/main.cfg", "");
+        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Get_Loaded_Mods().size() == 1);
+        DOCTEST_CHECK(config::Get_Loaded_Mods().front().manifest.id == "old_id");
+    }
+
+    DOCTEST_TEST_CASE("invalid aliases are rejected when loading a mod manifest") {
+        s_config_test_directory files;
+        files.Write("main.cfg", "enable current_id;\n");
+        files.Initialize_Vfs();
+        const std::vector<std::pair<std::string, std::string>> invalid = {
+            {"'old_id'", "manifest property 'aliases' must be an array"},
+            {"['../old_id']", "invalid package ID '../old_id'"},
+            {"['old_id', 'old_id']", "duplicate 'aliases' entry 'old_id'"},
+            {"['current_id']", "mod alias 'current_id' matches its own package ID"},
+        };
+        for (const auto& [aliases, message] : invalid) {
+            files.Write("data/mods/current_id/mod.json5", Manifest_("current_id", "  aliases: " + aliases + ",\n"));
+            config::s_effective_config effective;
+            config::s_cfg_diagnostic diagnostic;
+            DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+            DOCTEST_CHECK(diagnostic.message == message);
+        }
+    }
+
     DOCTEST_TEST_CASE("removed Lua integration manifest is rejected") {
         s_config_test_directory files;
         files.Write("main.cfg", "enable scripted;\n");

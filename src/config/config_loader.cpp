@@ -578,7 +578,8 @@ namespace config {
         const s_config_snapshot_descriptor* descriptor,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic,
-        const orion2re::lua::s_lua_save_snapshot* lua_snapshot) {
+        const orion2re::lua::s_lua_save_snapshot* lua_snapshot,
+        t_lua_save_stager stage_lua_save) {
         s_config_profile profile("restore-snapshot");
         if (descriptor == nullptr || state == nullptr || diagnostic == nullptr) {
             return false;
@@ -617,7 +618,7 @@ namespace config {
         std::vector<std::string> package_order;
         std::vector<s_mod_requirement> resolved_packages;
         if (!Apply_Config_With_Mods(
-                document, active_config.base_package.c_str(), &effective, diagnostic, Load_Document, &package_order, nullptr, &required_mods, descriptor, state, &resolved_packages, lua_snapshot, &active_config.baseline.effective.state)) {
+                document, active_config.base_package.c_str(), &effective, diagnostic, Load_Document, &package_order, nullptr, &required_mods, descriptor, state, &resolved_packages, lua_snapshot, &active_config.baseline.effective.state, nullptr, stage_lua_save)) {
             return false;
         }
         if (preserve_hash_mismatch_override) {

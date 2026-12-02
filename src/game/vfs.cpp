@@ -16,6 +16,27 @@ namespace {
         }
         return file;
     }
+
+    SDL_EnumerationResult SDLCALL Collect_Package_Ids_(void* userdata,
+        const char* directory, const char* name) {
+        SDL_PathInfo info{};
+        const std::string path = std::string(directory) + "/" + name;
+        if (!SDL_GetPathInfo(path.c_str(), &info)) return SDL_ENUM_CONTINUE;
+        std::string id = name;
+        for (char& ch : id) {
+            if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+        }
+        if (info.type == SDL_PATHTYPE_FILE && id.ends_with(".zip")) {
+            id.resize(id.size() - 4);
+        } else if (info.type != SDL_PATHTYPE_DIRECTORY) {
+            return SDL_ENUM_CONTINUE;
+        }
+        if (!id.empty() && id.front() >= 'a' && id.front() <= 'z' &&
+            id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") == std::string::npos) {
+            static_cast<std::vector<std::string>*>(userdata)->push_back(std::move(id));
+        }
+        return SDL_ENUM_CONTINUE;
+    }
 } // namespace
 
 namespace vfs {
@@ -125,6 +146,26 @@ namespace vfs {
         return paths;
     }
 
+    std::vector<std::string> List_Installed_Package_Ids() {
+        std::vector<std::string> ids;
+        const auto& state = vfs_detail::g_vfs_state;
+        if (!state.initialized) return ids;
+        char candidate[vfs_detail::VFS_MAX_PATH];
+        char resolved[vfs_detail::VFS_MAX_PATH];
+        const auto list = [&](const char* root, const char* path) {
+            if (root[0] != '\0' &&
+                vfs_detail::Build_Candidate_Path_(root, "", path, candidate, sizeof(candidate)) &&
+                vfs_detail::Resolve_Candidate_Path_(candidate, resolved, sizeof(resolved), vfs_detail::VFS_CANDIDATE_DIRECTORY)) {
+                SDL_EnumerateDirectory(resolved, Collect_Package_Ids_, &ids);
+            }
+        };
+        list(state.user_mods_path, ".");
+        list(state.base_path, "data/mods");
+        std::sort(ids.begin(), ids.end());
+        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+        return ids;
+    }
+
     s_vfs_mount_transaction* Begin_Mount_Transaction() {
         if (!vfs_detail::g_vfs_state.initialized ||
             vfs_detail::g_vfs_staged_transaction != nullptr) {
@@ -223,7 +264,6 @@ namespace vfs {
             }
             if (file_stat.m_is_encrypted || !file_stat.m_is_supported ||
                 file_stat.m_uncomp_size > INT32_MAX) {
-                vfs_detail::Close_Package_Layers_(&transaction->layers);
                 mz_zip_reader_end(&layer.zip_archive->archive);
                 delete layer.zip_archive;
                 *diagnostic = "unsupported entry in package ZIP: '" + std::string(package_id) + "'";
@@ -303,6 +343,33 @@ namespace vfs {
         }
         transaction->layers.push_back(std::move(layer));
         return 1;
+    }
+
+    bool Read_Installed_Package_Manifest(s_vfs_mount_transaction* transaction,
+        const std::string& package_id, size_t max_size, std::string* source) {
+        if (transaction == nullptr || source == nullptr) return false;
+        const size_t previous_count = transaction->layers.size();
+        std::string ignored;
+        if (Stage_Package_Mount(transaction, package_id.c_str(), &ignored) == 0) return false;
+
+        bool read = false;
+        const std::string path = "mods/" + package_id + "/mod.json5";
+        if (auto* file = fopen(path.c_str(), "rb", VFS_ALLOW_MISSING)) {
+            const int32_t size = fsize(file);
+            if (size >= 0 && static_cast<size_t>(size) <= max_size) {
+                source->resize(static_cast<size_t>(size));
+                read = source->empty() || fread(source->data(), 1, source->size(), file) == source->size();
+            }
+            read = fclose(file) == 0 && read;
+        }
+        if (transaction->layers.size() != previous_count) {
+            // A discovery probe must not leave a package mounted.
+            auto& layer = transaction->layers.back();
+            if (layer.archive_open) mz_zip_reader_end(&layer.zip_archive->archive);
+            delete layer.zip_archive;
+            transaction->layers.pop_back();
+        }
+        return read;
     }
 
     int8_t Commit_Mount_Transaction(s_vfs_mount_transaction* transaction) {

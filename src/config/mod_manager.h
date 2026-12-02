@@ -29,6 +29,7 @@ namespace config {
         s_cfg_document* document,
         s_cfg_diagnostic* diagnostic);
     using t_mount_transaction_commit = int8_t (*)(s_vfs_mount_transaction* transaction);
+    using t_lua_save_stager = bool (*)(const orion2re::lua::s_lua_save_snapshot*, std::string*);
 
     bool Apply_Config_With_Mods(const s_cfg_document& base_document,
         const char* package_id,
@@ -43,7 +44,8 @@ namespace config {
         std::vector<s_mod_requirement>* resolved_packages = nullptr,
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot = nullptr,
         const s_config_state* prior_state = nullptr,
-        const s_effective_config* prepared_base = nullptr);
+        const s_effective_config* prepared_base = nullptr,
+        t_lua_save_stager stage_lua_save = nullptr);
     bool Stage_Config_With_Mods(const s_cfg_document& base_document,
         const char* package_id,
         s_effective_config* candidate,

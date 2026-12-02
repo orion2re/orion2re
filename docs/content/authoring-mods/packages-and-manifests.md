@@ -13,7 +13,7 @@ data/mods/<id>/
 data/mods/<id>.zip
 ```
 
-Do not install both forms for one ID. The directory name or ZIP filename, the manifest `id`, dependency references, and the `enable` ID must match exactly.
+Do not install both forms for one ID. The directory name or ZIP filename must match the manifest `id`. Manifest relationships such as dependencies use that canonical ID; `enable` and save loading can also resolve declared aliases.
 
 The package ID must match:
 
@@ -44,6 +44,7 @@ In a ZIP, `mod.json5` must be at archive root. Do not wrap these files in anothe
 ```json5
 {
   id: "example_mod",
+  aliases: ["old_example_mod"],
   name: "Example Mod",
   description: "Changes selected rules and assets.",
   version: "1.2.0",
@@ -134,6 +135,12 @@ Packages activate only once per evaluation. Repeating an `enable`, explicitly or
 Earlier builds gave the first explicit enable highest priority and applied all package CFG after main/user assignments. Existing configurations may need independent enable lines reversed and assignments repositioned to preserve that behavior.
 
 Use manifest dependencies for required relationships. An `enable` statement can appear in a package CFG, but it lacks the clear versioned relationship expressed by `dependencies`.
+
+## Renaming a package
+
+After renaming a package and its manifest `id`, list its former IDs in the optional `aliases` array. For example, `improved` can declare `aliases: ["v150i"]` to support `enable v150i;` and saves that require `v150i`. Aliases must use the same syntax as package IDs and cannot repeat the canonical ID or each other.
+
+An exact installed ID takes precedence. If there is no exact match and multiple installed packages claim the alias, resolution fails. New saves use the canonical ID. An alias does not bypass package version or Lua compatibility checks.
 
 ## Save-version substitution
 

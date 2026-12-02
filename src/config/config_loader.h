@@ -48,7 +48,8 @@ namespace config {
         const s_config_snapshot_descriptor* descriptor,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic,
-        const orion2re::lua::s_lua_save_snapshot* lua_snapshot = nullptr);
+        const orion2re::lua::s_lua_save_snapshot* lua_snapshot = nullptr,
+        bool (*stage_lua_save)(const orion2re::lua::s_lua_save_snapshot*, std::string*) = nullptr);
     bool Stage_Network_Config_Snapshot(const void* bytes,
         uint32_t size,
         s_network_config_candidate** candidate,

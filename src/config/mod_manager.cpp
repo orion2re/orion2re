@@ -1,6 +1,8 @@
 #include "mod_manager.h"
 
 #include <algorithm>
+#include <map>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -90,10 +92,41 @@ namespace config {
             std::unordered_map<std::string, size_t> package_indexes;
             std::vector<std::string> stack;
             std::vector<std::string> requested_packages;
+            std::map<std::string, std::string> resolved_aliases;
+            std::unordered_map<std::string, std::vector<std::string>> alias_claims;
+            bool aliases_discovered = false;
             s_cfg_diagnostic* diagnostic = nullptr;
             t_config_document_loader load_document = nullptr;
             bool restoring_packages = false;
         };
+
+        const std::string& Canonical_Package_Id(const s_package_resolver& resolver,
+            const std::string& id) {
+            const auto alias = resolver.resolved_aliases.find(id);
+            return alias == resolver.resolved_aliases.end() ? id : alias->second;
+        }
+
+        void Canonicalize_Lua_Save_Packages(const s_package_resolver& resolver,
+            orion2re::lua::s_lua_save_snapshot* snapshot) {
+            for (auto& package : snapshot->registry.packages_high_to_low_priority) {
+                package.id = Canonical_Package_Id(resolver, package.id);
+            }
+            for (auto& package : snapshot->registry.runtime_packages) {
+                const auto& canonical_id = Canonical_Package_Id(resolver, package.package_id);
+                if (canonical_id == package.package_id) continue;
+                const std::string prefix = "mods/" + package.package_id + "/";
+                const std::string canonical_prefix = "mods/" + canonical_id + "/";
+                const auto remap_path = [&](std::string& path) {
+                    if (path.starts_with(prefix)) path.replace(0, prefix.size(), canonical_prefix);
+                };
+                for (auto& source : package.sources) remap_path(source.path);
+                for (auto& migration : package.migrations) remap_path(migration.path);
+                package.package_id = canonical_id;
+            }
+            for (auto& saved : snapshot->storage) {
+                saved.package_id = Canonical_Package_Id(resolver, saved.package_id);
+            }
+        }
 
         std::string Mod_List(const std::vector<std::string>& ids) {
             std::string result;
@@ -107,7 +140,7 @@ namespace config {
         std::string Package_List_Mismatch(const std::vector<s_mod_requirement>& required,
             const s_package_resolver& resolver) {
             std::vector<std::string> recorded, resolved, additional, missing;
-            for (const auto& package : required) recorded.push_back(package.id);
+            for (const auto& package : required) recorded.push_back(Canonical_Package_Id(resolver, package.id));
             for (const auto& package : resolver.packages) resolved.push_back(package.manifest.id);
             for (const auto& id : resolved) {
                 if (std::find(recorded.begin(), recorded.end(), id) == recorded.end()) additional.push_back(id);
@@ -144,7 +177,7 @@ namespace config {
                     }
                     if (!explained) {
                         for (const auto& statement : package.document.statements) {
-                            if (statement.kind == CFG_STATEMENT_ENABLE && statement.argument.value == id) {
+                            if (statement.kind == CFG_STATEMENT_ENABLE && Canonical_Package_Id(resolver, statement.argument.value) == id) {
                                 message += "\nMod '" + manifest.id + "' enables '" + id + "'.";
                                 explained = true;
                                 break;
@@ -188,6 +221,8 @@ namespace config {
 
         void Cache_Active_Packages(const s_package_resolver& resolver) {
             active_package_cache_ready = false;
+            // An alias target may be shadowed or become ambiguous between loads.
+            if (!resolver.resolved_aliases.empty()) return;
             active_packages = resolver.packages;
             active_package_stamps.clear();
             active_manifest_sources.clear();
@@ -270,7 +305,18 @@ namespace config {
             return chain;
         }
 
-        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location, const std::string& required_version = {});
+        void Discover_Mod_Aliases(s_package_resolver* resolver) {
+            if (resolver->aliases_discovered) return;
+            resolver->aliases_discovered = true;
+            for (const auto& id : vfs::List_Installed_Package_Ids()) {
+                std::vector<std::string> aliases;
+                if (Read_Installed_Mod_Aliases(resolver->mounts, id, &aliases)) {
+                    for (const auto& alias : aliases) resolver->alias_claims[alias].push_back(id);
+                }
+            }
+        }
+
+        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location, const std::string& required_version = {}, bool allow_alias = false);
 
         bool Resolve_Dependency(s_package_resolver* resolver,
             const s_mod_dependency& dependency,
@@ -295,7 +341,13 @@ namespace config {
             return true;
         }
 
-        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location, const std::string& required_version) {
+        bool Resolve_Package(s_package_resolver* resolver, const std::string& package_id, bool optional, const s_source_location& location, const std::string& required_version, bool allow_alias) {
+            if (allow_alias) {
+                const auto alias = resolver->resolved_aliases.find(package_id);
+                if (alias != resolver->resolved_aliases.end()) {
+                    return Resolve_Package(resolver, alias->second, optional, location, required_version);
+                }
+            }
             for (size_t index = 0; index < resolver->stack.size(); ++index) {
                 if (resolver->stack[index] == package_id) {
                     resolver->diagnostic->location = location;
@@ -311,6 +363,19 @@ namespace config {
             std::string mount_diagnostic;
             if (vfs::Stage_Package_Mount(resolver->mounts, package_id.c_str(), &mount_diagnostic) == 0) {
                 const bool missing = mount_diagnostic == "package not found: '" + package_id + "'";
+                if (missing && allow_alias) {
+                    Discover_Mod_Aliases(resolver);
+                    const auto claim = resolver->alias_claims.find(package_id);
+                    if (claim != resolver->alias_claims.end()) {
+                        if (claim->second.size() != 1) {
+                            resolver->diagnostic->location = location;
+                            resolver->diagnostic->message = "Mod alias '" + package_id + "' is ambiguous. Claimed by: " + Mod_List(claim->second) + ".";
+                            return false;
+                        }
+                        resolver->resolved_aliases.emplace(package_id, claim->second.front());
+                        return Resolve_Package(resolver, claim->second.front(), optional, location, required_version);
+                    }
+                }
                 if (optional && missing) return true;
                 resolver->diagnostic->location = location;
                 resolver->diagnostic->message = mount_diagnostic;
@@ -423,7 +488,8 @@ namespace config {
                 if (statement.kind == CFG_STATEMENT_ENABLE) {
                     if (!flush()) return false;
                     if (!execute_enables) continue;
-                    const auto found = execution->resolver->package_indexes.find(statement.argument.value);
+                    const auto found = execution->resolver->package_indexes.find(
+                        Canonical_Package_Id(*execution->resolver, statement.argument.value));
                     if (found == execution->resolver->package_indexes.end() ||
                         !Execute_Package(found->second, statement.argument.location, execution)) return false;
                 } else if (execution->candidate != nullptr) {
@@ -501,8 +567,7 @@ namespace config {
             if (required_packages == nullptr) {
                 for (const s_cfg_statement& statement : base_document.statements) {
                     if (statement.kind == CFG_STATEMENT_ENABLE) {
-                        Record_Package_Request(resolver, statement.argument.value);
-                        if (!Resolve_Package(resolver, statement.argument.value, false, statement.argument.location)) {
+                        if (!Resolve_Package(resolver, statement.argument.value, false, statement.argument.location, {}, true)) {
                             return false;
                         }
                     }
@@ -517,10 +582,10 @@ namespace config {
                             "The recorded mod configuration contains an empty mod ID.";
                         return false;
                     }
-                    Record_Package_Request(resolver, required.id);
-                    if (!Resolve_Package(resolver, required.id, false, location, required.version)) {
+                    if (!Resolve_Package(resolver, required.id, false, location, required.version, true)) {
                         return false;
                     }
+                    Record_Package_Request(resolver, Canonical_Package_Id(*resolver, required.id));
                 }
             }
 
@@ -543,10 +608,10 @@ namespace config {
                 }
                 resolver->packages[package_index].document = std::move(document);
                 for (const auto& enable : nested_enables) {
-                    Record_Package_Request(resolver, enable.first);
-                    if (!Resolve_Package(resolver, enable.first, false, enable.second)) {
+                    if (!Resolve_Package(resolver, enable.first, false, enable.second, {}, true)) {
                         return false;
                     }
+                    Record_Package_Request(resolver, Canonical_Package_Id(*resolver, enable.first));
                 }
             }
 
@@ -561,7 +626,7 @@ namespace config {
                     const s_mod_manifest& installed =
                         resolver->packages[index].manifest;
                     const s_mod_requirement& required = (*required_packages)[index];
-                    if (installed.id != required.id) {
+                    if (installed.id != Canonical_Package_Id(*resolver, required.id)) {
                         resolver->diagnostic->location.source = "configuration snapshot";
                         resolver->diagnostic->message = Package_List_Mismatch(*required_packages, *resolver);
                         return false;
@@ -631,6 +696,7 @@ namespace config {
             s_config_profile profile("build-candidate");
             std::string key = package_id;
             key += resolver.restoring_packages ? ":snapshot;" : ":script;";
+            for (const auto& [alias, id] : resolver.resolved_aliases) key += "alias:" + alias + ":" + id + ";";
             Append_Document_Key(base_document, &key);
             for (const auto& package : resolver.packages) {
                 key += package.manifest.id + ":" + package.manifest.version_text + ";";
@@ -714,7 +780,8 @@ namespace config {
         std::vector<s_mod_requirement>* resolved_packages,
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot,
         const s_config_state* prior_state,
-        const s_effective_config* prepared_base) {
+        const s_effective_config* prepared_base,
+        t_lua_save_stager stage_lua_save) {
         if (package_id == nullptr || effective == nullptr || diagnostic == nullptr ||
             load_document == nullptr) {
             return false;
@@ -783,10 +850,17 @@ namespace config {
             return false;
         }
         if (lua_snapshot != nullptr) {
+            std::optional<orion2re::lua::s_lua_save_snapshot> canonical_snapshot;
+            if (!resolver.resolved_aliases.empty()) {
+                canonical_snapshot.emplace(*lua_snapshot);
+                Canonicalize_Lua_Save_Packages(resolver, &*canonical_snapshot);
+                lua_snapshot = &*canonical_snapshot;
+            }
             if (!orion2re::lua::Restore_Lua_Save_Snapshot(lua_snapshot,
                     &lua_registry,
                     lua_runtimes,
-                    &fingerprint_diagnostic)) {
+                    &fingerprint_diagnostic) ||
+                (stage_lua_save != nullptr && !stage_lua_save(lua_snapshot, &fingerprint_diagnostic))) {
                 diagnostic->message = fingerprint_diagnostic.empty()
                     ? "unable to restore Lua save snapshot"
                     : fingerprint_diagnostic;

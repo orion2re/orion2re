@@ -1,5 +1,6 @@
 #include "mod_manifest.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <string_view>
@@ -12,6 +13,9 @@
 namespace config {
     namespace {
         constexpr size_t MOD_MANIFEST_MAX_SIZE = 1024 * 1024;
+        constexpr yyjson_read_flag MANIFEST_JSON_FLAGS = YYJSON_READ_ALLOW_TRAILING_COMMAS |
+            YYJSON_READ_ALLOW_COMMENTS | YYJSON_READ_ALLOW_EXT_NUMBER |
+            YYJSON_READ_ALLOW_SINGLE_QUOTED_STR | YYJSON_READ_ALLOW_UNQUOTED_KEY;
 
         bool Fail(const std::string& path, const std::string& message, s_cfg_diagnostic* diagnostic);
 
@@ -218,6 +222,15 @@ namespace config {
             return true;
         }
 
+        bool Read_Aliases(yyjson_val* root, const std::string& id, const std::string& path,
+            std::vector<std::string>* aliases, s_cfg_diagnostic* diagnostic) {
+            if (!Read_String_Array(root, "aliases", path, aliases, diagnostic)) return false;
+            if (std::find(aliases->begin(), aliases->end(), id) != aliases->end()) {
+                return Fail(path, "mod alias '" + id + "' matches its own package ID", diagnostic);
+            }
+            return true;
+        }
+
         bool Read_Required_U32(yyjson_val* object, const char* name,
             const std::string& property_path, const std::string& path,
             uint32_t* output, s_cfg_diagnostic* diagnostic) {
@@ -364,6 +377,7 @@ namespace config {
         bool Validate_Properties(yyjson_val* object, const std::string& path, s_cfg_diagnostic* diagnostic) {
             static constexpr const char* known[] = {
                 "id",
+                "aliases",
                 "name",
                 "description",
                 "version",
@@ -490,13 +504,8 @@ namespace config {
             return false;
         }
 
-        const yyjson_read_flag flags = YYJSON_READ_ALLOW_TRAILING_COMMAS |
-            YYJSON_READ_ALLOW_COMMENTS |
-            YYJSON_READ_ALLOW_EXT_NUMBER |
-            YYJSON_READ_ALLOW_SINGLE_QUOTED_STR |
-            YYJSON_READ_ALLOW_UNQUOTED_KEY;
         yyjson_read_err error{};
-        yyjson_doc* document = yyjson_read_opts(source.data(), source.size(), flags, nullptr, &error);
+        yyjson_doc* document = yyjson_read_opts(source.data(), source.size(), MANIFEST_JSON_FLAGS, nullptr, &error);
         if (document == nullptr) {
             size_t line = 1;
             size_t column = 1;
@@ -586,7 +595,8 @@ namespace config {
         }
 
         if (valid) {
-            valid = Read_Dependencies(root, "dependencies", path, &candidate.dependencies, diagnostic) &&
+            valid = Read_Aliases(root, candidate.id, path, &candidate.aliases, diagnostic) &&
+                Read_Dependencies(root, "dependencies", path, &candidate.dependencies, diagnostic) &&
                 Read_Dependencies(root, "optional_dependencies", path, &candidate.optional_dependencies, diagnostic) &&
                 Read_String_Array(root, "conflicts", path, &candidate.conflicts, diagnostic) &&
                 Read_String_Array(root, "load_after", path, &candidate.load_after, diagnostic);
@@ -612,6 +622,25 @@ namespace config {
         if (valid) {
             *manifest = std::move(candidate);
         }
+        return valid;
+    }
+
+    bool Read_Installed_Mod_Aliases(s_vfs_mount_transaction* mounts,
+        const std::string& package_id, std::vector<std::string>* aliases) {
+        std::string source;
+        if (!vfs::Read_Installed_Package_Manifest(mounts, package_id, MOD_MANIFEST_MAX_SIZE, &source)) return false;
+        yyjson_doc* document = yyjson_read_opts(source.data(), source.size(), MANIFEST_JSON_FLAGS, nullptr, nullptr);
+        if (document == nullptr) return false;
+        yyjson_val* root = yyjson_doc_get_root(document);
+        s_cfg_diagnostic ignored;
+        std::string id;
+        const std::string path = "mods/" + package_id + "/mod.json5";
+        // Only read identity here. The selected package is fully validated on activation.
+        const bool valid = yyjson_is_obj(root) && yyjson_obj_get(root, "aliases") != nullptr &&
+            Validate_Unique_Keys(root, path, "", &ignored, 0) &&
+            Get_Required_String(root, "id", path, &id, &ignored) && id == package_id &&
+            Read_Aliases(root, id, path, aliases, &ignored);
+        yyjson_doc_free(document);
         return valid;
     }
 

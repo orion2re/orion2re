@@ -2025,15 +2025,8 @@ namespace SAVEGAME {
             }
             snapshot.has_required_mods = true;
         }
-        if (lua_snapshot_ptr != nullptr &&
-            (MOX::game_type == 2 || MOX::game_type == 3)) {
-            std::string lua_diagnostic;
-            if (!orion2re::lua::Queue_Lua_Network_Load_State(
-                    lua_snapshot_ptr, &lua_diagnostic)) {
-                return fail_after_native_read();
-            }
-            queued_network_lua_state = true;
-        }
+        queued_network_lua_state = lua_snapshot_ptr != nullptr &&
+            (MOX::game_type == 2 || MOX::game_type == 3);
         {
             config::s_cfg_diagnostic diagnostic;
             const bool applied = snapshot.has_required_mods
@@ -2042,7 +2035,8 @@ namespace SAVEGAME {
                       &config::saved_config_snapshot,
                       &snapshot.state,
                       &diagnostic,
-                      lua_snapshot_ptr)
+                      lua_snapshot_ptr,
+                      queued_network_lua_state ? &orion2re::lua::Queue_Lua_Network_Load_State : nullptr)
                 : config::Commit_Config_Snapshot(
                       &config::saved_config_snapshot, &snapshot.state, &diagnostic);
             if (!applied) {

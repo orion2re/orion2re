@@ -5,15 +5,26 @@
 #include "config/config_loader.h"
 #include "game/savegame.h"
 #include "game/game_origin.h"
+#include "lua/lua_registry.h"
 #include "../fixtures/game_state.h"
 
+#include <chrono>
+#include <filesystem>
 #include <fstream>
 
 namespace {
+    namespace fs = std::filesystem;
+
     struct Config_Scope_ {
+        fs::path temp_path;
+
         ~Config_Scope_() {
             config::Shutdown_Config_Loader();
             vfs::Shutdown();
+            if (!temp_path.empty()) {
+                std::error_code error;
+                fs::remove_all(temp_path, error);
+            }
         }
     };
 } // namespace
@@ -94,4 +105,87 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message() ==
             (version >= 3 ? "Loaded config: base_game" : ""));
     }
+}
+
+DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID") {
+    Config_Scope_ config_scope;
+    test::s_saved_value saved_origin(game_origin::state);
+    test::s_game_state state;
+    s_nebula nebulas[MAX_NEBULAS] = {};
+    test::s_saved_value saved_nebula(MOX::nebula);
+    test::s_saved_value saved_nebula_count(MOX::NUM_NEBULAS);
+    MOX::nebula = nebulas;
+    MOX::NUM_NEBULAS = 0;
+    DOCTEST_REQUIRE(vfs::Init(SAVEGAME_TEST_DATA_DIR));
+
+    config::s_effective_config effective;
+    config::s_cfg_diagnostic diagnostic;
+    bool loaded = false;
+    DOCTEST_INFO(diagnostic.message);
+    DOCTEST_REQUIRE(config::Load_Startup_Config(
+        "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+    std::ifstream fixture(SAVEGAME_TEST_DATA_DIR "/savegame_v8.sav", std::ios::binary);
+    DOCTEST_REQUIRE(fixture.is_open());
+    const std::vector<uint8_t> fixture_bytes((std::istreambuf_iterator<char>(fixture)), {});
+    SAVEGAME::s_metadata metadata{};
+    s_settings settings{};
+    uint32_t seed = 0;
+    std::string error;
+    DOCTEST_INFO(error);
+    const auto read_game = [&](const std::vector<uint8_t>& bytes) {
+        SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(bytes.size()), "invalid save fixture", true);
+        return SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed, &error);
+    };
+    const auto write_game = [&]() {
+        std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+        SERIAL::Writer_ writer(bytes.data(), static_cast<uint32_t>(bytes.size()), "test save overflow");
+        constexpr char description[sizeof(metadata.description)] = "Mod alias round trip";
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, seed));
+        bytes.resize(writer.Length());
+        return bytes;
+    };
+    DOCTEST_REQUIRE(read_game(fixture_bytes));
+
+    config_scope.temp_path = fs::temp_directory_path() / ("orion2re-save-alias-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto mods = config_scope.temp_path / "mods";
+    const auto write = [](const fs::path& path, const std::string& contents) {
+        fs::create_directories(path.parent_path());
+        std::ofstream file(path, std::ios::binary);
+        file << contents;
+        file.close();
+        DOCTEST_REQUIRE(file.good());
+    };
+    const auto manifest = [](const std::string& id, const std::string& extra = {}) {
+        return "{ id: '" + id + "', name: 'Improved', version: '1.0.0',"
+            " requires: { engine: '>=2.0.0 <3.0.0' }, config: 'main.cfg',"
+            " lua: { api: 1, storage_version: 1 }, " + extra + " }";
+    };
+    write(config_scope.temp_path / "orion2re.cfg", "enable v150i;\n");
+    write(mods / "v150i/mod.json5", manifest("v150i"));
+    write(mods / "v150i/main.cfg", "");
+    write(mods / "v150i/main.lua", "local saved_value = 5\n");
+    DOCTEST_REQUIRE(vfs::Set_User_Config_Path(config_scope.temp_path.string().c_str()));
+    DOCTEST_REQUIRE(vfs::Set_User_Mods_Path(mods.string().c_str()));
+    DOCTEST_REQUIRE(config::Load_Startup_Config(
+        "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+    const std::vector<config::s_mod_requirement> original = {{"v150i", "1.0.0"}};
+    DOCTEST_REQUIRE(config::Get_Active_Config()->required_mods == original);
+    const auto original_save = write_game();
+
+    fs::rename(mods / "v150i", mods / "improved");
+    write(mods / "improved/mod.json5", manifest("improved", "aliases: ['v150i'],"));
+    DOCTEST_REQUIRE(read_game(original_save));
+    const std::vector<config::s_mod_requirement> canonical = {{"improved", "1.0.0"}};
+    DOCTEST_CHECK(config::Get_Active_Config()->required_mods == canonical);
+    const auto& runtimes = orion2re::lua::Get_Active_Registry()->runtime_packages;
+    DOCTEST_REQUIRE(runtimes.size() == 1);
+    DOCTEST_CHECK(runtimes.front().package_id == "improved");
+    const auto new_save = write_game();
+
+    write(mods / "improved/mod.json5", manifest("improved"));
+    DOCTEST_CHECK_FALSE(read_game(original_save));
+    DOCTEST_CHECK(error.find("Required mod 'v150i' was not found") != std::string::npos);
+    DOCTEST_REQUIRE(read_game(new_save));
+    DOCTEST_CHECK(config::Get_Active_Config()->required_mods == canonical);
 }

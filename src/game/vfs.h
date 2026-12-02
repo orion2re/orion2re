@@ -18,11 +18,14 @@ namespace vfs {
     // Original-file search directories, after the base and before the CD path.
     int8_t Add_Raw_Search_Path(const char* path);
     std::vector<std::string> Get_Data_Search_Paths();
+    std::vector<std::string> List_Installed_Package_Ids();
 
     s_vfs_mount_transaction* Begin_Mount_Transaction();
     int8_t Stage_Package_Mount(s_vfs_mount_transaction* transaction,
         const char* package_id,
         std::string* diagnostic);
+    bool Read_Installed_Package_Manifest(s_vfs_mount_transaction* transaction,
+        const std::string& package_id, size_t max_size, std::string* source);
     int8_t Order_Package_Mounts(s_vfs_mount_transaction* transaction,
         const std::vector<std::string>& package_ids,
         std::string* diagnostic);
