@@ -156,34 +156,40 @@ DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID"
         file.close();
         DOCTEST_REQUIRE(file.good());
     };
-    const auto manifest = [](const std::string& id, const std::string& extra = {}) {
-        return "{ id: '" + id + "', name: 'Improved', version: '1.0.0',"
-            " requires: { engine: '>=2.0.0 <3.0.0' }, config: 'main.cfg',"
-            " lua: { api: 1, storage_version: 1 }, " + extra + " }";
+    const auto manifest = [](const std::string& id, const std::string& name, const std::string& extra = {}) {
+        return "{ id: '" + id + "', name: '" + name + "', version: '1.0.0',"
+            " requires: { engine: '>=2.0.0 <3.0.0' }, config: 'main.cfg', " + extra + " }";
     };
+    const std::string improved_manifest_fields = "lua: { api: 1, storage_version: 1 },"
+        " dependencies: [{ id: 'v150', version: '1.0.0' }],";
     write(config_scope.temp_path / "orion2re.cfg", "enable v150i;\n");
-    write(mods / "v150i/mod.json5", manifest("v150i"));
+    write(mods / "v150/mod.json5", manifest("v150", "Basic"));
+    write(mods / "v150/main.cfg", "");
+    write(mods / "v150i/mod.json5", manifest("v150i", "Improved", improved_manifest_fields));
     write(mods / "v150i/main.cfg", "");
     write(mods / "v150i/main.lua", "local saved_value = 5\n");
     DOCTEST_REQUIRE(vfs::Set_User_Config_Path(config_scope.temp_path.string().c_str()));
     DOCTEST_REQUIRE(vfs::Set_User_Mods_Path(mods.string().c_str()));
     DOCTEST_REQUIRE(config::Load_Startup_Config(
         "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
-    const std::vector<config::s_mod_requirement> original = {{"v150i", "1.0.0"}};
+    const std::vector<config::s_mod_requirement> original = {{"v150i", "1.0.0"}, {"v150", "1.0.0"}};
     DOCTEST_REQUIRE(config::Get_Active_Config()->required_mods == original);
     const auto original_save = write_game();
+    DOCTEST_REQUIRE(read_game(original_save));
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message() == "Loaded config: Improved, Basic");
 
     fs::rename(mods / "v150i", mods / "improved");
-    write(mods / "improved/mod.json5", manifest("improved", "aliases: ['v150i'],"));
+    write(mods / "improved/mod.json5", manifest("improved", "Improved", improved_manifest_fields + " aliases: ['v150i'],"));
     DOCTEST_REQUIRE(read_game(original_save));
-    const std::vector<config::s_mod_requirement> canonical = {{"improved", "1.0.0"}};
+    DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message() == "Loaded config: Improved, Basic");
+    const std::vector<config::s_mod_requirement> canonical = {{"improved", "1.0.0"}, {"v150", "1.0.0"}};
     DOCTEST_CHECK(config::Get_Active_Config()->required_mods == canonical);
     const auto& runtimes = orion2re::lua::Get_Active_Registry()->runtime_packages;
     DOCTEST_REQUIRE(runtimes.size() == 1);
     DOCTEST_CHECK(runtimes.front().package_id == "improved");
     const auto new_save = write_game();
 
-    write(mods / "improved/mod.json5", manifest("improved"));
+    write(mods / "improved/mod.json5", manifest("improved", "Improved", improved_manifest_fields));
     DOCTEST_CHECK_FALSE(read_game(original_save));
     DOCTEST_CHECK(error.find("Required mod 'v150i' was not found") != std::string::npos);
     DOCTEST_REQUIRE(read_game(new_save));

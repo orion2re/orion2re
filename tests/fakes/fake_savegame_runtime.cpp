@@ -1,5 +1,13 @@
 #include "pch.h"
 
+#include "config/mod_manager.h"
+
+namespace config {
+    const s_loaded_mod* Find_Loaded_Mod(std::string_view) {
+        return nullptr;
+    }
+} // namespace config
+
 namespace MOX {
     int16_t NUM_STARS = 0;
     int16_t cur_map_scale = 0;

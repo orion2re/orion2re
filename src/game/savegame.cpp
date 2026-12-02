@@ -5,6 +5,7 @@
 
 #include "config/config_loader.h"
 #include "config/config_snapshot.h"
+#include "config/mod_manager.h"
 #include "game/save_sections.h"
 #include "lua/lua_game.h"
 #include "lua/lua_game_ship_identity.h"
@@ -1724,7 +1725,9 @@ namespace SAVEGAME {
             message += ": ";
             for (size_t i = 0; i < active_config->required_mods.size(); ++i) {
                 if (i != 0) message += ", ";
-                message += active_config->required_mods[i].id;
+                const auto& id = active_config->required_mods[i].id;
+                const auto* mod = config::Find_Loaded_Mod(id);
+                message += mod != nullptr ? mod->manifest.name : id;
             }
         } else if (!active_config->base_package.empty()) {
             message += ": ";
