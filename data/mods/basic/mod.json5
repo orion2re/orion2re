@@ -1,5 +1,6 @@
 {
-  id: "v150",
+  id: "basic",
+  aliases: ["v150"],
   name: "Basic",
   description: "Basic mod",
   version: "26.11",

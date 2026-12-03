@@ -1,5 +1,6 @@
 {
-  id: "v150i-mp",
+  id: "improved-mp",
+  aliases: ["v150i-mp"],
   name: "Improved Multiplayer",
   description: "Multiplayer race-pick, map, diplomacy, and interface overrides for 1.50 Improved.",
   version: "26.10",
@@ -9,7 +10,7 @@
   },
 
   dependencies: [
-    { id: "v150i", version: "26.12" },
+    { id: "improved", version: "26.12" },
     { id: "mirror_hw", version: "26.11" },
   ],
 

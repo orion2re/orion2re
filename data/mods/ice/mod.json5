@@ -9,7 +9,7 @@
   },
 
   dependencies: [
-    { id: "v150", version: "26.11" },
+    { id: "basic", version: "26.11" },
   ],
 
   config: "config/main.cfg",
