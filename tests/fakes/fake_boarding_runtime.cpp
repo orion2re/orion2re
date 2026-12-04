@@ -21,11 +21,12 @@ namespace {
     std::string last_raid_message;
     bool last_result_was_timed;
     int boarding_init_count;
+    int16_t boarding_popup_action;
+    int16_t boarding_popup_marines;
     int warning_count;
     char last_warning[80];
     int network_message_count;
-    int16_t network_marines;
-    int16_t network_action;
+    s_net_tactical_combat_message last_network_message;
     int network_wait_count;
     char weapon_names[8][1024] = {
         "Weapon zero with a deliberately long raid report name",
@@ -88,6 +89,7 @@ namespace TEST_BOARDING {
         MOX::auto_combat = 0;
         MOX::auto_combat_flag[0] = 0;
         MOX::auto_combat_flag[1] = 0;
+        MOX::net_flag = 0;
         MOX::super_fast_flag = 0;
         MOX::in_nebula_flag = 0;
         MOX::ken_trace = 0;
@@ -103,11 +105,12 @@ namespace TEST_BOARDING {
         last_raid_message.clear();
         last_result_was_timed = false;
         boarding_init_count = 0;
+        boarding_popup_action = 0;
+        boarding_popup_marines = 0;
         warning_count = 0;
         last_warning[0] = '\0';
         network_message_count = 0;
-        network_marines = -1;
-        network_action = -1;
+        last_network_message = {};
         network_wait_count = 0;
         BOARDING::telepathic_multiple_capture = 0;
         BOARDING::kill_excess_marines_after_capture = 0;
@@ -239,6 +242,11 @@ namespace TEST_BOARDING {
         return boarding_init_count;
     }
 
+    void Set_Boarding_Popup_(int16_t action, int16_t marines) {
+        boarding_popup_action = action;
+        boarding_popup_marines = marines;
+    }
+
     int Warning_Count_() {
         return warning_count;
     }
@@ -251,12 +259,8 @@ namespace TEST_BOARDING {
         return network_message_count;
     }
 
-    int16_t Network_Marines_() {
-        return network_marines;
-    }
-
-    int16_t Network_Action_() {
-        return network_action;
+    const s_net_tactical_combat_message& Last_Network_Message_() {
+        return last_network_message;
     }
 
     int Network_Wait_Count_() {
@@ -447,9 +451,10 @@ namespace CMBTDRW1 {
         return 0;
     }
 
-    int16_t __cdecl Board_Popup(int16_t, int16_t, char*, int16_t*) {
+    int16_t __cdecl Board_Popup(int16_t, int16_t, char*, int16_t* marines) {
         boarding_init_count++;
-        return 0;
+        *marines = boarding_popup_marines;
+        return boarding_popup_action;
     }
 }
 
@@ -499,8 +504,7 @@ namespace NETMOX {
             const s_net_tactical_combat_message* combat_message =
                 (const s_net_tactical_combat_message*)message;
             network_message_count++;
-            network_marines = combat_message->arg2;
-            network_action = combat_message->arg3;
+            last_network_message = *combat_message;
         }
         return 0;
     }
