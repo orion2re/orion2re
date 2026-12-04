@@ -29,4 +29,14 @@ namespace DIP_SCRN {
             sizeof(net_diplomacy_message));
         RUSS::Mox_Update();
     }
+
+    void __cdecl Handle_Net_Diplomacy_Surrender(int16_t speaker_player_id, int16_t listener_player_id) {
+        if (COLCALC::May_Surrender_Empire(speaker_player_id, listener_player_id)) {
+            COLCALC::Surrender_Empire(speaker_player_id, listener_player_id);
+        }
+        response_message = 0;
+        old_response_message = 0;
+        Get_Human_Surrender_Message(speaker_player_id);
+        Diplomacy_Display_Response();
+    }
 } // namespace DIP_SCRN

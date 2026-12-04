@@ -1754,10 +1754,7 @@ namespace DIP_SCRN {
                                 break;
                             }
                             case DIP_NET_MSG_SURRENDER: {
-                                response_message = 0;
-                                old_response_message = 0;
-                                Get_Human_Surrender_Message(talker_ambassador);
-                                Diplomacy_Display_Response();
+                                Handle_Net_Diplomacy_Surrender(talker_ambassador, listen_ambassador);
                                 done_flag = 1;
                                 break;
                             }

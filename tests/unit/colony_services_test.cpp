@@ -124,7 +124,13 @@ DOCTEST_TEST_CASE("empire surrender transfers assets caps spies and recalculates
     services.spies[1][1] = 50;
     services.spies[0][0] = 10;
     services.spies[0][1] = 20;
-    COLCALC::Do_Surrender_Empire(0, 1);
+    COLCALC::Init_Surrenders();
+    DOCTEST_REQUIRE(COLCALC::May_Surrender_Empire(0, 1));
+    COLCALC::Surrender_Empire(0, 1);
+    DOCTEST_CHECK(MOX::ship[0].owner == 0);
+    DOCTEST_CHECK(MOX::colony[0].owner == 0);
+
+    COLCALC::Do_Surrenders();
     DOCTEST_CHECK((MOX::ship[0].owner == 1));
     DOCTEST_CHECK((MOX::ship[0].officer_index == -1));
     DOCTEST_CHECK((services.deassigned == std::vector<int16_t>{0}));
