@@ -15,6 +15,7 @@
 - Fixed a crash when firing beam weapons at the unshielded Antaran homeworld, caused by an invalid colony lookup in the shield-effect code. Corrected the same invalid lookup in its combat-map display.
 - Fixed overlapping ship explosions repeatedly triggering destruction of the same ship, which could crash tactical combat.
 - Fixed colony-slot reservations after loading saves so available colony ships can colonize without waiting for another turn.
+- Fixed research help lists omitting unlocked Hyper-advanced technologies for Uncreative empires.
 - Improved save, mod, and multiplayer compatibility errors to identify missing or incompatible mods, required and installed versions, load-order differences, and mismatched scripts or gameplay settings. Unsupported or incomplete save data now produces more specific explanations.
 
 ### Multiplayer
