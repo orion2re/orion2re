@@ -122,3 +122,30 @@ DOCTEST_TEST_CASE("race statistics layout shrinks as the trait list grows") {
     DOCTEST_CHECK(layout.font_style == 0);
     DOCTEST_CHECK(layout.line_step == 7);
 }
+
+DOCTEST_TEST_CASE("government upgrades preserve the race score modifier") {
+    s_player player = {};
+    s_player* const saved_player = MOX::player;
+    MOX::player = &player;
+
+    constexpr struct {
+        GOVERNMENT base;
+        GOVERNMENT upgraded;
+        int16_t modifier;
+    } cases[] = {
+        {GOVERNMENT_FEUDAL, GOVERNMENT_CONFEDERATION, 240},
+        {GOVERNMENT_DICTATORSHIP, GOVERNMENT_IMPERIUM, 200},
+        {GOVERNMENT_DEMOCRACY, GOVERNMENT_FEDERATION, 130},
+        {GOVERNMENT_UNIFICATION, GOVERNMENT_GALACTIC_UNIFICATION, 140},
+    };
+
+    for (const auto& test : cases) {
+        DOCTEST_CAPTURE(test.upgraded);
+        player.traits[TRAIT_CURRENT_GOVERNMENT] = test.base;
+        DOCTEST_CHECK(raceopt::Player_Score_Modifier(0) == test.modifier);
+        player.traits[TRAIT_CURRENT_GOVERNMENT] = test.upgraded;
+        DOCTEST_CHECK(raceopt::Player_Score_Modifier(0) == test.modifier);
+    }
+
+    MOX::player = saved_player;
+}

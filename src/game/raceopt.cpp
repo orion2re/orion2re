@@ -31,8 +31,9 @@ namespace raceopt {
         }
 
         int Government_Pick_From_Value(int8_t government) {
+            const int base_government = government & ~1; // The low bit marks a government upgrade.
             for (int pick = 0; pick < GOVERNMENT_PICK_COUNT; ++pick) {
-                if (selectable_governments[pick] == government) {
+                if (selectable_governments[pick] == base_government) {
                     return pick;
                 }
             }
