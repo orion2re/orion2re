@@ -2913,7 +2913,7 @@ namespace CMBTDRW1 {
         snprintf(line_text, sizeof(line_text), "%d%s", static_cast<int32_t>(MOX::global_combat_data.tac_val_evade), "%");
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
-        if (MOX::global_combat_data.owner <= 9) {
+        if (static_cast<uint8_t>(MOX::global_combat_data.owner) < NONPLAYER_SHIP_TYPE_GUARDIAN) {
             fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
             Copy_Crew_Quality_Without_Parenthetical(
                 line_text,
