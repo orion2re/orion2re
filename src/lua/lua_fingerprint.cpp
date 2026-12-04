@@ -112,11 +112,15 @@ namespace orion2re::lua {
         }
 
         registry->fingerprint_serialization = std::move(serialization);
-        const bool sparse_identity = configuration_identity->size() >= 8 &&
+        const bool versioned_identity = configuration_identity->size() >= 8 &&
             (*configuration_identity)[0] == 'O' && (*configuration_identity)[1] == '2' &&
             (*configuration_identity)[2] == 'C' && (*configuration_identity)[3] == 'I' &&
-            (*configuration_identity)[7] == config::CONFIG_SPARSE_IDENTITY_FORMAT_VERSION;
-        registry->synchronized_config_hash = (sparse_identity ? "v2:" : "") + crypto::sha256_hex(config_digest);
+            (*configuration_identity)[4] == 0 && (*configuration_identity)[5] == 0 &&
+            (*configuration_identity)[6] == 0;
+        const uint8_t version = versioned_identity ? (*configuration_identity)[7] : 0;
+        const char* prefix = version == config::CONFIG_SPARSE_IDENTITY_FORMAT_VERSION ? "v3:" :
+            version == config::CONFIG_LEGACY_SPARSE_IDENTITY_FORMAT_VERSION ? "v2:" : "";
+        registry->synchronized_config_hash = prefix + crypto::sha256_hex(config_digest);
         registry->fingerprint = crypto::sha256_hex(std::string_view(
             reinterpret_cast<const char*>(registry->fingerprint_serialization.data()),
             registry->fingerprint_serialization.size()));

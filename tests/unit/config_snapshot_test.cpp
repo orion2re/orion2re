@@ -626,7 +626,7 @@ DOCTEST_TEST_CASE("sparse identities canonicalize defaults and aggregate edits")
     const auto* descriptor = &config::synchronized_config_snapshot;
     DOCTEST_REQUIRE(config::Build_Sparse_Config_Identity(descriptor, &defaults, &base_identity, &diagnostic));
     DOCTEST_CHECK(base_identity.size() < 100);
-    DOCTEST_CHECK(base_identity[7] == 2);
+    DOCTEST_CHECK(base_identity[7] == 3);
     const auto leaf = Accessor_("ai.autobuild_rules.candidates.7.weight.base");
     config::s_typed_value value;
     DOCTEST_REQUIRE(config::Read_State_Leaf_Value(&defaults, leaf.variable_id, leaf.leaf_index, &value));
@@ -639,6 +639,13 @@ DOCTEST_TEST_CASE("sparse identities canonicalize defaults and aggregate edits")
     DOCTEST_REQUIRE(config::Build_Sparse_Config_Identity(descriptor, &repeated, &repeated_identity, &diagnostic));
     DOCTEST_CHECK(changed_identity == repeated_identity);
     DOCTEST_CHECK(changed_identity != base_identity);
+    const auto local = Accessor_("interface.scroll_interval");
+    config::s_typed_value local_value;
+    DOCTEST_REQUIRE(config::Read_State_Leaf_Value(&changed, local.variable_id, local.leaf_index, &local_value));
+    local_value.integer_value = local_value.integer_value == 1 ? 2 : 1;
+    DOCTEST_REQUIRE(config::Set_State_Leaf_Value(&changed, local.variable_id, local.leaf_index, local_value));
+    DOCTEST_REQUIRE(config::Build_Sparse_Config_Identity(descriptor, &changed, &repeated_identity, &diagnostic));
+    DOCTEST_CHECK(changed_identity == repeated_identity);
     DOCTEST_CHECK(changed_identity.size() < 150);
     DOCTEST_REQUIRE(config::Read_State_Leaf_Value(&defaults, leaf.variable_id, leaf.leaf_index, &value));
     DOCTEST_REQUIRE(config::Set_State_Leaf_Value(&changed, leaf.variable_id, leaf.leaf_index, value));

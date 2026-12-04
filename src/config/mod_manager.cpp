@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "config/mod_manifest.h"
+#include "config/config_identity.h"
 #include "config/config_profile.h"
 #include "game/config_refresh.h"
 #include "game/vfs.h"
@@ -1055,6 +1056,28 @@ namespace config {
         // The loader owns the authoritative state, including recorded native
         // writes. Retain a sparse copy across candidate callbacks and rollback.
         const s_config_state prior = *prior_state;
+        const auto& saved_hash = snapshot->registry.synchronized_config_hash;
+        const auto* registry = &transaction->lua_registry;
+        std::optional<orion2re::lua::s_lua_registry> legacy_registry;
+        // Reconstruct the saved identity format only for exact save restore.
+        // Admission and the committed runtime still use the current identity.
+        const bool legacy_v1 = saved_hash.size() == 64;
+        const bool legacy_v2 = saved_hash.size() == 67 && saved_hash.starts_with("v2:");
+        if ((legacy_v1 || legacy_v2) && saved_hash != registry->synchronized_config_hash &&
+            !registry->runtime_packages.empty()) {
+            std::vector<uint8_t> identity;
+            const bool built = legacy_v1
+                ? Build_Canonical_Config_Identity(&synchronized_config_snapshot,
+                    &transaction->effective.state, &identity, diagnostic)
+                : Build_Sparse_Config_Identity(&synchronized_config_snapshot,
+                    &transaction->effective.state, &identity, diagnostic,
+                    CONFIG_LEGACY_SPARSE_IDENTITY_FORMAT_VERSION);
+            if (!built) return false;
+            legacy_registry = *registry;
+            if (!orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(
+                    &*legacy_registry, &identity, diagnostic)) return false;
+            registry = &*legacy_registry;
+        }
         static_assert(CONFIG_GROUP_COUNT <= 32);
         const uint32_t group_mask = CONFIG_GROUP_COUNT == 32
             ? UINT32_MAX
@@ -1066,7 +1089,7 @@ namespace config {
             return false;
         }
         const bool restored = orion2re::lua::Restore_Lua_Save_Snapshot(snapshot,
-            &transaction->lua_registry,
+            registry,
             transaction->lua_runtimes,
             diagnostic,
             false,

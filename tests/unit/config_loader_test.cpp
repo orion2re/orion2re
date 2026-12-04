@@ -3396,14 +3396,28 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(candidate == nullptr);
     }
 
-    DOCTEST_TEST_CASE("network finalization restores recorded native writes on failure") {
+    DOCTEST_TEST_CASE("network finalization verifies current and historical save identities") {
         s_config_test_directory files;
         files.Write("orion2re.cfg", "enable restore_runtime;\n");
         files.Write("data/mods/restore_runtime/mod.json5", Manifest_("restore_runtime", "lua: { api: 1, storage_version: 1 },\n"));
         files.Write("data/mods/restore_runtime/config/main.cfg", "");
         bool reject = false;
+        bool config_mismatch = false;
+        bool legacy_v1 = false;
+        bool legacy_v2 = false;
         DOCTEST_SUBCASE("successful finalization") {}
         DOCTEST_SUBCASE("failed callback") { reject = true; }
+        DOCTEST_SUBCASE("legacy unprefixed identity") { legacy_v1 = true; }
+        DOCTEST_SUBCASE("legacy unprefixed identity with different gameplay settings") {
+            legacy_v1 = true;
+            config_mismatch = true;
+        }
+        DOCTEST_SUBCASE("pre-v3 v8 identity") { legacy_v2 = true; }
+        DOCTEST_SUBCASE("pre-v3 v8 identity with different gameplay settings") {
+            legacy_v2 = true;
+            config_mismatch = true;
+        }
+        DOCTEST_SUBCASE("current identity with different gameplay settings") { config_mismatch = true; }
         files.Write("data/mods/restore_runtime/main.lua", reject
             ? "events.on('game.loaded', function() error('reject network restore') end)\n"
             : "events.on('game.loaded', function() end)\n");
@@ -3423,7 +3437,27 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string error;
         DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(&lua_snapshot, &error));
-        DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint(&lua_snapshot.registry, &target, &error));
+        auto recorded = target;
+        if (config_mismatch) {
+            value.integer_value = 103;
+            DOCTEST_REQUIRE(config::Set_State_Value(&recorded, maximum, value));
+        }
+        if (legacy_v1 || legacy_v2) {
+            std::vector<uint8_t> identity;
+            const bool built = legacy_v1
+                ? config::Build_Canonical_Config_Identity(&config::synchronized_config_snapshot,
+                    &recorded, &identity, &error)
+                : config::Build_Sparse_Config_Identity(&config::synchronized_config_snapshot,
+                    &recorded, &identity, &error, config::CONFIG_LEGACY_SPARSE_IDENTITY_FORMAT_VERSION);
+            DOCTEST_REQUIRE(built);
+            DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(
+                &lua_snapshot.registry, &identity, &error));
+            DOCTEST_CHECK(lua_snapshot.registry.synchronized_config_hash.size() == (legacy_v1 ? 64 : 67));
+            if (legacy_v2) DOCTEST_CHECK(lua_snapshot.registry.synchronized_config_hash.starts_with("v2:"));
+        } else {
+            DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint(&lua_snapshot.registry, &recorded, &error));
+            DOCTEST_CHECK(lua_snapshot.registry.synchronized_config_hash.starts_with("v3:"));
+        }
         std::vector<uint8_t> lua_bytes(orion2re::lua::Lua_Save_Snapshot_Size(&lua_snapshot));
         SERIAL::Writer_ writer(lua_bytes.data(), static_cast<uint32_t>(lua_bytes.size()), "test Lua overflow");
         orion2re::lua::Write_Lua_Save_Snapshot(&writer, &lua_snapshot);
@@ -3434,14 +3468,16 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         MAPGEN::maximum_star_count = 102;
         DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
         const auto prior = config::Get_Active_Config()->baseline.effective;
-        DOCTEST_CHECK(config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error) == !reject);
-        DOCTEST_CHECK(MAPGEN::maximum_star_count == (reject ? 102 : 101));
-        if (reject) {
+        const bool success = !reject && !config_mismatch;
+        DOCTEST_CHECK(config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error) == success);
+        DOCTEST_CHECK(MAPGEN::maximum_star_count == (success ? 101 : 102));
+        if (!success) {
             Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, prior);
-            DOCTEST_CHECK(error.find("reject network restore") != std::string::npos);
+            DOCTEST_CHECK(error.find(config_mismatch ? "Gameplay rules differ" : "reject network restore") != std::string::npos);
         } else {
             DOCTEST_CHECK(candidate == nullptr);
             DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[maximum].integer_value == 101);
+            DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->synchronized_config_hash.starts_with("v3:"));
         }
         config::Discard_Network_Config_Snapshot(&candidate);
     }

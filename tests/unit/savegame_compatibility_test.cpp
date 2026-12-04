@@ -9,6 +9,7 @@
 #include "lua/lua_registry.h"
 #include "../fixtures/game_state.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -106,6 +107,27 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK((state.colonies[0].buildings_scrapped_this_turn == (version >= 7 ? 3 : 1)));
         DOCTEST_CHECK(SAVEGAME::Consume_Loaded_Config_Message() ==
             (version >= 3 ? "Loaded config: base_game" : ""));
+        if (version == 8) {
+            const std::vector<uint8_t>* identity = nullptr;
+            DOCTEST_REQUIRE(config::Get_Canonical_Active_Config_Identity(&identity, &diagnostic));
+            auto registry = *orion2re::lua::Get_Active_Registry();
+            DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(
+                &registry, identity, &error));
+            const auto& hash = registry.synchronized_config_hash;
+            DOCTEST_REQUIRE(hash.starts_with("v3:"));
+            DOCTEST_CHECK(std::search(bytes.begin(), bytes.end(), hash.begin(), hash.end()) == bytes.end());
+
+            std::vector<uint8_t> resaved(SAVEGAME::BUFFER_CAPACITY);
+            SERIAL::Writer_ writer(resaved.data(), static_cast<uint32_t>(resaved.size()), "v8 resave overflow");
+            DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, seed, &error));
+            resaved.resize(writer.Length());
+            DOCTEST_CHECK(std::search(resaved.begin(), resaved.end(), hash.begin(), hash.end()) != resaved.end());
+            SERIAL::Reader_ resaved_reader(resaved.data(), writer.Length(), "invalid v8 resave", true);
+            DOCTEST_REQUIRE(SAVEGAME::Read_Game(&resaved_reader, &metadata, &settings, &seed, &error));
+            DOCTEST_CHECK((metadata.version == 8));
+            DOCTEST_CHECK(seed == 0xCAFEBABE);
+            DOCTEST_CHECK(resaved_reader.Remaining() == 0);
+        }
     }
 }
 
