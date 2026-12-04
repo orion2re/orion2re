@@ -2373,24 +2373,6 @@ namespace DIP_SCRN {
         }
     }
 
-    void __cdecl Send_Diplomacy_Handshake(int16_t sender_player_id, int16_t target_player_id) {
-        DIP_SCRN::net_diplomacy_message.sender_player_id = (uint8_t)sender_player_id;
-        DIP_SCRN::net_diplomacy_message.target_player_id = (uint8_t)target_player_id;
-
-        // Note: net_diplomacy_message.arg1 is left uninitialized by this function.
-
-        DIP_SCRN::net_diplomacy_message.arg2 = -1;
-        DIP_SCRN::net_diplomacy_message.msg_type = DIP_NET_MSG_HANDSHAKE;
-
-        NETMOX::Mox_Send_Message(
-            MOX::player[sender_player_id].network_player_id,
-            DIP_NET_PACKET_MESSAGE,
-            &DIP_SCRN::net_diplomacy_message,
-            sizeof(DIP_SCRN::net_diplomacy_message));
-
-        RUSS::Mox_Update();
-    }
-
     /**
      * @brief Redraws the diplomacy system selection list and current system details.
      */

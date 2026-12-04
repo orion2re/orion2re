@@ -1055,6 +1055,11 @@ orion2re_add_game_test(test_diplomac
     tests/fakes/fake_diplomac_runtime.cpp
 )
 
+orion2re_add_unit_test(test_dip_scrn_network
+    SOURCES tests/unit/dip_scrn_network_test.cpp
+    PRODUCTION_SOURCES src/game/dip_scrn_network.cpp
+)
+
 orion2re_add_unit_test(test_npcdiplo
     SOURCES
         tests/unit/npcdiplo_test.cpp
