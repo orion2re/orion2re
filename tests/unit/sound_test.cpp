@@ -18,7 +18,7 @@ namespace sound {
     extern uint8_t musicActive;
     extern int32_t currentStreamId;
 
-    int32_t __cdecl Play_Sound_File(int32_t channel_idx, void* wave_data, uint32_t wave_data_size);
+    int32_t __cdecl Play_Sound_File(int32_t channel_idx, int32_t resource_id, void* wave_data, uint32_t wave_data_size);
 } // namespace sound
 
 DOCTEST_TEST_CASE("long sound effects queue their complete sample") {
@@ -51,7 +51,7 @@ DOCTEST_TEST_CASE("long sound effects queue their complete sample") {
     sound::soundOn = 1;
     memset(sound::soundChannels, 0, sizeof(sound::soundChannels));
 
-    DOCTEST_CHECK(sound::Play_Sound_File(0, wave_data.data(), (uint32_t)wave_data.size()) == 0);
+    DOCTEST_CHECK(sound::Play_Sound_File(0, 42, wave_data.data(), (uint32_t)wave_data.size()) == 0);
     DOCTEST_CHECK(sound::soundChannels[0].sample_offset == sample_size);
     DOCTEST_CHECK((sound::soundChannels[0].flags & 0x02) == 0);
 
@@ -62,6 +62,56 @@ DOCTEST_TEST_CASE("long sound effects queue their complete sample") {
     SDL_DestroyMutex(sound::soundStateMutex);
     sound::soundStateMutex = nullptr;
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
+}
+
+DOCTEST_TEST_CASE("sound effect stream failures report the resource, WAV format and failure reason") {
+    const s_sound_wav_header_disk header = {
+        {'R', 'I', 'F', 'F'},
+        (uint32_t)(sizeof(s_sound_wav_header_disk) - 8 + 1),
+        {'W', 'A', 'V', 'E'},
+        {'f', 'm', 't', ' '},
+        16,
+        1,
+        1,
+        8000,
+        8000,
+        1,
+        8,
+        {'d', 'a', 't', 'a'},
+        1,
+    };
+    uint8_t wave_data[sizeof(header) + 1] = {};
+    platform::Reset_Exit();
+
+    DOCTEST_SUBCASE("unsupported WAV format does not report a stale SDL error") {
+        s_sound_wav_header_disk unsupported = header;
+        unsupported.audio_format = 3;
+        memcpy(wave_data, &unsupported, sizeof(unsupported));
+
+        SDL_SetError("stale audio error");
+        DOCTEST_CHECK_THROWS_AS(sound::Play_Sound_File(2, 42, wave_data, sizeof(wave_data)), platform::process_exit_requested);
+
+        const char* message = platform::Exit_Message();
+        DOCTEST_CHECK(strstr(message, "sound.lbx entry=42 channel=2") != nullptr);
+        DOCTEST_CHECK(strstr(message, "wav_format=3 channels=1 sample_rate=8000 bits_per_sample=8") != nullptr);
+        DOCTEST_CHECK(strstr(message, "unsupported WAV format (SDL open not attempted)") != nullptr);
+        DOCTEST_CHECK(strstr(message, "stale audio error") == nullptr);
+    }
+
+    DOCTEST_SUBCASE("SDL open failure reports the SDL error") {
+        DOCTEST_CHECK(SDL_WasInit(SDL_INIT_AUDIO) == 0);
+        memcpy(wave_data, &header, sizeof(header));
+
+        DOCTEST_CHECK_THROWS_AS(sound::Play_Sound_File(2, 42, wave_data, sizeof(wave_data)), platform::process_exit_requested);
+
+        const char* message = platform::Exit_Message();
+        DOCTEST_CHECK(strstr(message, "driver=<none>") != nullptr);
+        DOCTEST_CHECK(strstr(message, "wav_format=1 channels=1 sample_rate=8000 bits_per_sample=8") != nullptr);
+        DOCTEST_CHECK(strstr(message, "SDL_OpenAudioDeviceStream failed: Audio subsystem is not initialized") != nullptr);
+    }
+
+    SDL_ClearError();
+    platform::Shutdown_Exit();
 }
 
 DOCTEST_TEST_CASE("effect cache reset clears every channel even when sound is disabled and preserves music") {
@@ -145,7 +195,7 @@ DOCTEST_TEST_CASE("rapid animation updates do not accelerate sound fades") {
     memset(sound::soundChannels, 0, sizeof(sound::soundChannels));
 
     DOCTEST_REQUIRE(
-        sound::Play_Sound_File(0, wave_data.data(), (uint32_t)wave_data.size()) == 0);
+        sound::Play_Sound_File(0, 42, wave_data.data(), (uint32_t)wave_data.size()) == 0);
     sound::Fadeout_Sound(0, 10);
 
     for (int i = 0; i < 10; ++i) {

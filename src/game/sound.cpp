@@ -13,7 +13,6 @@ namespace sound {
     void __cdecl Remove_Sound_Instance(int32_t instance_id);
     int8_t __cdecl Find_Free_Channel();
     void __cdecl Merge_Free_Sound_Blocks();
-    int32_t __cdecl Play_Sound_File(int32_t channel_idx, void* wave_data, uint32_t wave_data_size);
     void* __cdecl Allocate_Sound_Block(int8_t channel_idx, int32_t resource_id, int32_t size);
     void __cdecl Stop_Stream_Loop();
 
@@ -176,27 +175,6 @@ namespace sound {
                 }
             }
 
-            return true;
-        }
-
-        bool Create_SDL_Channel_Stream(s_sound_channel& channel, const s_sound_wav_header& info) {
-            SDL_AudioSpec spec = {};
-            spec.format = Get_SDL_Audio_Format(info.audio_format, info.bits_per_sample);
-            spec.channels = info.num_channels;
-            spec.freq = (int)info.sample_rate;
-
-            if (spec.format == SDL_AUDIO_UNKNOWN) {
-                return false;
-            }
-
-            channel.buffer = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-            if (channel.buffer == nullptr) {
-                return false;
-            }
-
-            channel.sample_rate = info.sample_rate;
-            channel.current_volume = masterVolume;
-            Set_SDL_Stream_Gain(channel.buffer, channel.current_volume);
             return true;
         }
 
@@ -1149,11 +1127,9 @@ namespace sound {
         }
     }
 
-    int32_t __cdecl Play_Sound_File(int32_t channel_idx, void* wave_data, uint32_t wave_data_size) {
+    int32_t __cdecl Play_Sound_File(int32_t channel_idx, int32_t resource_id, void* wave_data, uint32_t wave_data_size) {
         Sound_State_Guard_ guard;
         s_sound_wav_header info;
-
-        (void)wave_data_size;
 
         if (!Init_Wave_Header_From_Memory(wave_data, wave_data_size, &info)) {
             exitm::Exit_With_Message("SOUND ERROR: Reading Wave");
@@ -1163,28 +1139,50 @@ namespace sound {
         Destroy_SDL_Stream(soundChannels[channel_idx].buffer);
         Reset_Sound_Channel(channel_idx);
 
-        if (!Create_SDL_Channel_Stream(soundChannels[channel_idx], info)) {
-            exitm::Exit_With_Message("SOUND ERROR: Unable to open SDL audio stream.");
+        SDL_AudioSpec spec = {};
+        spec.format = Get_SDL_Audio_Format(info.audio_format, info.bits_per_sample);
+        spec.channels = info.num_channels;
+        spec.freq = (int)info.sample_rate;
+
+        s_sound_channel& channel = soundChannels[channel_idx];
+        const bool unsupported_format = spec.format == SDL_AUDIO_UNKNOWN;
+        if (!unsupported_format) {
+            channel.buffer = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        }
+        if (channel.buffer == nullptr) {
+            const char* sdl_error = unsupported_format ? "" : SDL_GetError();
+            const char* driver = SDL_GetCurrentAudioDriver();
+            char message[512];
+            snprintf(message, sizeof(message),
+                "SOUND ERROR: Unable to open SDL audio stream (sound.lbx entry=%d channel=%d driver=%s "
+                "wav_format=%u channels=%u sample_rate=%u bits_per_sample=%u): %s%s",
+                (int)resource_id, (int)channel_idx, driver != nullptr ? driver : "<none>",
+                (unsigned int)info.audio_format, (unsigned int)info.num_channels,
+                (unsigned int)info.sample_rate, (unsigned int)info.bits_per_sample,
+                unsupported_format ? "unsupported WAV format (SDL open not attempted)" : "SDL_OpenAudioDeviceStream failed: ",
+                !unsupported_format && sdl_error[0] == '\0' ? "<no SDL error>" : sdl_error);
+            exitm::Exit_With_Message(message);
         }
 
-        soundChannels[channel_idx].sample_size = info.data_size;
-        soundChannels[channel_idx].sample_data = (uint8_t*)info.data_ptr;
-        soundChannels[channel_idx].sample_rate = info.sample_rate;
-        soundChannels[channel_idx].volume_index = 0;
-        soundChannels[channel_idx].current_volume = masterVolume;
+        channel.sample_size = info.data_size;
+        channel.sample_data = (uint8_t*)info.data_ptr;
+        channel.sample_rate = info.sample_rate;
+        channel.volume_index = 0;
+        channel.current_volume = masterVolume;
+        Set_SDL_Stream_Gain(channel.buffer, channel.current_volume);
 
-        if (!Queue_Channel_Data(soundChannels[channel_idx], soundChannels[channel_idx].sample_size)) {
+        if (!Queue_Channel_Data(channel, channel.sample_size)) {
             exitm::Exit_With_Message("SOUND ERROR: Unable to queue SDL channel audio.");
         }
 
-        soundChannels[channel_idx].flags |= 0x1;
+        channel.flags |= 0x1;
 
-        if (soundChannels[channel_idx].sample_offset >= soundChannels[channel_idx].sample_size && !Channel_Loop_Enabled(soundChannels[channel_idx])) {
-            Flush_SDL_Stream(soundChannels[channel_idx].buffer);
+        if (channel.sample_offset >= channel.sample_size && !Channel_Loop_Enabled(channel)) {
+            Flush_SDL_Stream(channel.buffer);
         }
 
-        SDL_SetAudioStreamFrequencyRatio(soundChannels[channel_idx].buffer, 1.0f);
-        Resume_SDL_Stream(soundChannels[channel_idx].buffer);
+        SDL_SetAudioStreamFrequencyRatio(channel.buffer, 1.0f);
+        Resume_SDL_Stream(channel.buffer);
 
         return channel_idx;
     }
@@ -1247,7 +1245,7 @@ namespace sound {
                 }
 
                 void* buffer = (uint8_t*)soundBuffer + index.buffer_offset;
-                return Play_Sound_File(channel_id, buffer, index.buffer_size);
+                return Play_Sound_File(channel_id, resource_id, buffer, index.buffer_size);
             }
         }
 
@@ -1277,7 +1275,7 @@ namespace sound {
         }
 
         vfs::fclose(sound_file);
-        return Play_Sound_File(channel_id, buffer, length);
+        return Play_Sound_File(channel_id, resource_id, buffer, length);
     }
 
     /**
