@@ -1327,6 +1327,73 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(manifest.description == "A package description.");
     }
 
+    DOCTEST_TEST_CASE("enable resolves nested mod aliases to a single canonical ZIP package") {
+        s_config_test_directory files;
+        files.Write("orion2re.cfg", "enable parent;\nenable improved;\nenable older_improved;\n");
+        files.Write("data/mods/parent/mod.json5", Manifest_("parent"));
+        files.Write("data/mods/parent/config/main.cfg",
+            "enable v150i;\ninterface scroll_interval = 8;\n");
+        files.Write_Zip("user_mods/improved.zip", {
+            {"mod.json5", Manifest_("improved", "  aliases: ['v150i', 'older_improved'],\n")},
+            {"config/main.cfg", "interface scroll_interval = 7;\n"},
+        });
+        files.Initialize_Vfs();
+        DOCTEST_REQUIRE(vfs::Set_User_Mods_Path((files.Root_Path() / "user_mods").string().c_str()));
+        Set_Native_Defaults_();
+        config::s_effective_config effective;
+        config::s_cfg_diagnostic diagnostic;
+        DOCTEST_INFO(diagnostic.message);
+        bool loaded = false;
+        DOCTEST_REQUIRE(config::Load_Startup_Config(
+            "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        const std::vector<std::string> expected_order = {"parent", "improved"};
+        DOCTEST_CHECK(config::Get_Active_Config()->package_order == expected_order);
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 8);
+        DOCTEST_CHECK(vfs::File_Exists("mods/v150i/mod.json5") == 0);
+
+        const std::vector<config::s_mod_requirement> wrong_version = {{"parent", "1.0.0"}, {"v150i", "2.0.0"}};
+        DOCTEST_CHECK_FALSE(config::Reapply_Config_Snapshot(wrong_version,
+            &config::saved_config_snapshot, &effective.state, &diagnostic));
+        DOCTEST_CHECK(diagnostic.message.find("Mod 'improved' is incompatible with the recorded version") != std::string::npos);
+    }
+
+    DOCTEST_TEST_CASE("an exact mod ID wins over aliases and ambiguous aliases fail") {
+        s_config_test_directory files;
+        files.Write("main.cfg", "enable old_id;\n");
+        files.Write("data/mods/alpha/mod.json5", Manifest_("alpha", "  aliases: ['old_id'],\n"));
+        files.Write("data/mods/beta/mod.json5", Manifest_("beta", "  aliases: ['old_id'],\n"));
+        files.Initialize_Vfs();
+        config::s_effective_config effective;
+        config::s_cfg_diagnostic diagnostic;
+        DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK(diagnostic.message == "Mod alias 'old_id' is ambiguous. Claimed by: 'alpha', 'beta'.");
+
+        files.Write("data/mods/old_id/mod.json5", Manifest_("old_id"));
+        files.Write("data/mods/old_id/config/main.cfg", "");
+        DOCTEST_REQUIRE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_REQUIRE(config::Get_Loaded_Mods().size() == 1);
+        DOCTEST_CHECK(config::Get_Loaded_Mods().front().manifest.id == "old_id");
+    }
+
+    DOCTEST_TEST_CASE("invalid aliases are rejected when loading a mod manifest") {
+        s_config_test_directory files;
+        files.Write("main.cfg", "enable current_id;\n");
+        files.Initialize_Vfs();
+        const std::vector<std::pair<std::string, std::string>> invalid = {
+            {"'old_id'", "manifest property 'aliases' must be an array"},
+            {"['../old_id']", "invalid package ID '../old_id'"},
+            {"['old_id', 'old_id']", "duplicate 'aliases' entry 'old_id'"},
+            {"['current_id']", "mod alias 'current_id' matches its own package ID"},
+        };
+        for (const auto& [aliases, message] : invalid) {
+            files.Write("data/mods/current_id/mod.json5", Manifest_("current_id", "  aliases: " + aliases + ",\n"));
+            config::s_effective_config effective;
+            config::s_cfg_diagnostic diagnostic;
+            DOCTEST_CHECK_FALSE(config::Load_Config_File("main.cfg", "base_game", &effective, &diagnostic));
+            DOCTEST_CHECK(diagnostic.message == message);
+        }
+    }
+
     DOCTEST_TEST_CASE("removed Lua integration manifest is rejected") {
         s_config_test_directory files;
         files.Write("main.cfg", "enable scripted;\n");
@@ -3329,14 +3396,28 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(candidate == nullptr);
     }
 
-    DOCTEST_TEST_CASE("network finalization restores recorded native writes on failure") {
+    DOCTEST_TEST_CASE("network finalization verifies current and historical save identities") {
         s_config_test_directory files;
         files.Write("orion2re.cfg", "enable restore_runtime;\n");
         files.Write("data/mods/restore_runtime/mod.json5", Manifest_("restore_runtime", "lua: { api: 1, storage_version: 1 },\n"));
         files.Write("data/mods/restore_runtime/config/main.cfg", "");
         bool reject = false;
+        bool config_mismatch = false;
+        bool legacy_v1 = false;
+        bool legacy_v2 = false;
         DOCTEST_SUBCASE("successful finalization") {}
         DOCTEST_SUBCASE("failed callback") { reject = true; }
+        DOCTEST_SUBCASE("legacy unprefixed identity") { legacy_v1 = true; }
+        DOCTEST_SUBCASE("legacy unprefixed identity with different gameplay settings") {
+            legacy_v1 = true;
+            config_mismatch = true;
+        }
+        DOCTEST_SUBCASE("pre-v3 v8 identity") { legacy_v2 = true; }
+        DOCTEST_SUBCASE("pre-v3 v8 identity with different gameplay settings") {
+            legacy_v2 = true;
+            config_mismatch = true;
+        }
+        DOCTEST_SUBCASE("current identity with different gameplay settings") { config_mismatch = true; }
         files.Write("data/mods/restore_runtime/main.lua", reject
             ? "events.on('game.loaded', function() error('reject network restore') end)\n"
             : "events.on('game.loaded', function() end)\n");
@@ -3356,7 +3437,27 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string error;
         DOCTEST_REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(&lua_snapshot, &error));
-        DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint(&lua_snapshot.registry, &target, &error));
+        auto recorded = target;
+        if (config_mismatch) {
+            value.integer_value = 103;
+            DOCTEST_REQUIRE(config::Set_State_Value(&recorded, maximum, value));
+        }
+        if (legacy_v1 || legacy_v2) {
+            std::vector<uint8_t> identity;
+            const bool built = legacy_v1
+                ? config::Build_Canonical_Config_Identity(&config::synchronized_config_snapshot,
+                    &recorded, &identity, &error)
+                : config::Build_Sparse_Config_Identity(&config::synchronized_config_snapshot,
+                    &recorded, &identity, &error, config::CONFIG_LEGACY_SPARSE_IDENTITY_FORMAT_VERSION);
+            DOCTEST_REQUIRE(built);
+            DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(
+                &lua_snapshot.registry, &identity, &error));
+            DOCTEST_CHECK(lua_snapshot.registry.synchronized_config_hash.size() == (legacy_v1 ? 64 : 67));
+            if (legacy_v2) DOCTEST_CHECK(lua_snapshot.registry.synchronized_config_hash.starts_with("v2:"));
+        } else {
+            DOCTEST_REQUIRE(orion2re::lua::Finalize_Registry_Fingerprint(&lua_snapshot.registry, &recorded, &error));
+            DOCTEST_CHECK(lua_snapshot.registry.synchronized_config_hash.starts_with("v3:"));
+        }
         std::vector<uint8_t> lua_bytes(orion2re::lua::Lua_Save_Snapshot_Size(&lua_snapshot));
         SERIAL::Writer_ writer(lua_bytes.data(), static_cast<uint32_t>(lua_bytes.size()), "test Lua overflow");
         orion2re::lua::Write_Lua_Save_Snapshot(&writer, &lua_snapshot);
@@ -3367,14 +3468,16 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         MAPGEN::maximum_star_count = 102;
         DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
         const auto prior = config::Get_Active_Config()->baseline.effective;
-        DOCTEST_CHECK(config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error) == !reject);
-        DOCTEST_CHECK(MAPGEN::maximum_star_count == (reject ? 102 : 101));
-        if (reject) {
+        const bool success = !reject && !config_mismatch;
+        DOCTEST_CHECK(config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error) == success);
+        DOCTEST_CHECK(MAPGEN::maximum_star_count == (success ? 101 : 102));
+        if (!success) {
             Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, prior);
-            DOCTEST_CHECK(error.find("reject network restore") != std::string::npos);
+            DOCTEST_CHECK(error.find(config_mismatch ? "Gameplay rules differ" : "reject network restore") != std::string::npos);
         } else {
             DOCTEST_CHECK(candidate == nullptr);
             DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[maximum].integer_value == 101);
+            DOCTEST_CHECK(orion2re::lua::Get_Active_Registry()->synchronized_config_hash.starts_with("v3:"));
         }
         config::Discard_Network_Config_Snapshot(&candidate);
     }

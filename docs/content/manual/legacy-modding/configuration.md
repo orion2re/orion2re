@@ -21,7 +21,7 @@ Use `/` before option names on Windows and a single `-` on Linux and macOS:
 
 Options with values also accept `=`, for example `/config=configs/test.cfg`, `-load-save=1`, or `-seed=12345`. Quote an entire path argument if it contains spaces. Unknown options, repeated options, missing values, and out-of-range numbers are errors.
 
-Without `seed`, new games use a time-based random seed. The override applies to each new game started during that process; loading a save restores its saved RNG state instead. Reproducing a game also requires the same game settings, mods, and engine version. The debug oracle recorder uses its own fixed seed instead of this override.
+Without `seed`, new games use a time-based random seed. The override applies to each new game started during that process; loading a save restores its saved RNG state instead. Reproducing a game also requires the same game settings, mods, and engine version. The debug oracle recorder also accepts this override, defaulting to seed `1` when it is omitted; replay restores the recorded save's RNG state.
 
 Configuration paths use forward slashes on all platforms and are VFS paths, not absolute filesystem paths; for example, `configs/test.cfg` normally selects `data/configs/test.cfg`. An explicitly selected configuration must exist. The implicit `orion2re.cfg` may be missing; `user.cfg` is still loaded if present. Configuration selection does not create separate saved games or `ORION2RE.SET` files. Reloading configuration uses the selected file followed by the optional `user.cfg` at the VFS root, not beside the selected file.
 

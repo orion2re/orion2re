@@ -160,6 +160,11 @@ namespace BEAMS {
 
     void __cdecl Add_Damage_Indicator_For_Biological(int16_t x, int16_t y, uint8_t side_flag, int16_t damage);
 
+    void Get_Beam_Target_Visuals(int16_t target_id, bool is_non_ship_target, int16_t* facing, int16_t* size_class);
+
+    const s_beam_fx_entry* Get_Beam_FX_Entry(const s_beam_fx_entry* fx_entries, int16_t index);
+    bool Can_Advance_Beam_FX_Slot(const s_beam_fx_entry* fx_entries, int16_t other_index, int16_t other_frame);
+
     void __cdecl Beam_SFX(int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target);
 
     void __cdecl Rob_Interpolate_Line(int16_t* p_x, int16_t* p_y, int16_t target_x, int16_t target_y, int16_t step);

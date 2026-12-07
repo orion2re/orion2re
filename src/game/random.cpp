@@ -1,5 +1,24 @@
 #include "pch.h"
 
+namespace {
+    uint32_t Next_Random(uint32_t* seed_io, uint32_t max_val) {
+        if (max_val == 0) {
+            return 1;
+        }
+
+        uint32_t quotient = 0xFFFFFFFFu / max_val;
+        uint32_t limit = max_val * quotient;
+
+        uint32_t seed = *seed_io;
+        do {
+            seed = seed * 0x41C64E6D + 0x3039;
+        } while (limit <= seed);
+
+        *seed_io = seed;
+        return (seed / quotient) + 1;
+    }
+} // namespace
+
 namespace game_random {
     uint32_t random_seed;
     uint32_t saved_random_seed;
@@ -23,20 +42,12 @@ namespace game_random {
     }
 
     uint32_t __cdecl Random(uint32_t max_val) {
-        if (max_val == 0) {
-            return 1;
-        }
+        return Next_Random(&random_seed, max_val);
+    }
 
-        uint32_t quotient = 0xFFFFFFFFu / max_val;
-        uint32_t limit = max_val * quotient;
-
-        uint32_t seed = random_seed;
-        do {
-            seed = seed * 0x41C64E6D + 0x3039;
-        } while (limit <= seed);
-
-        random_seed = seed;
-        return (seed / quotient) + 1;
+    uint32_t __cdecl Cosmetic_Random(uint32_t max_val) {
+        static uint32_t cosmetic_seed = (uint32_t)time(nullptr);
+        return Next_Random(&cosmetic_seed, max_val);
     }
 
     void __cdecl Restore_Random_Seed() {

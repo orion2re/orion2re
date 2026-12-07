@@ -117,8 +117,9 @@ local function repair_weapons(player)
     if all_unavailable(technologies, {
             "disrupter_cannon", "death_ray", "mauler_device",
         }) then
-        set_available(technologies, "death_ray", true)
-        set_available(technologies, "death_spores", false)
+        set_available(technologies, "mauler_device", true)
+        set_available(technologies, "stasis_field", false)
+        set_available(technologies, "time_warp_facilitator", false)
     end
     local merculite_missile =
         technologies:is_available("merculite_missile")

@@ -201,6 +201,9 @@ namespace MAPGEN {
     bool __cdecl Apply_Lua_Galaxy_Generator(
         std::string* diagnostic = nullptr);
 
+    bool __cdecl Apply_Lua_New_Game_Postprocess(
+        bool* invoked, std::string* diagnostic = nullptr);
+
     /** Recomputes dependent farm, food, and colony fields for a generated planet. */
     void __cdecl Set_Secondary_Planet_Data(int16_t star_idx, int16_t planet_idx);
 

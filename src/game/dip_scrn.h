@@ -165,6 +165,8 @@ namespace DIP_SCRN {
     void __cdecl Setup_Diplomacy_Help(int16_t count, int16_t* help_ids);
 
     void __cdecl Send_Diplomacy_Handshake(int16_t sender_player_id, int16_t target_player_id);
+    void __cdecl Send_Repulsive_Diplomacy_Goodbye(int16_t speaker_player_id, int16_t listener_player_id);
+    void __cdecl Handle_Net_Diplomacy_Surrender(int16_t speaker_player_id, int16_t listener_player_id);
 
     void __cdecl Diplomacy_Synch_Mode(int16_t p1, int16_t p2);
 

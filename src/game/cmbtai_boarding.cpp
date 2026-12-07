@@ -124,12 +124,6 @@ namespace CMBTAI {
                 }
             }
 
-            if (MOX::net_flag != 0) {
-                if ((action_type == 1 || action_type == 2) && (MOX::PLAYER_NUM != MOX::net_destination)) {
-                    COMBAT1::Send_Tactical_Combat_Message(MOX::net_destination, TACTICAL_NET_MSG_BOARDING_ACTION, target_idx, marines_to_send, action_type);
-                }
-            }
-
             if (action_type == 1 /* RAID */) {
                 CMBTFIR2::Set_Boarded_Flag(attacker_idx);
                 CMBTFIR2::Resolve_Raid(attacker_idx, target_idx, &marines_to_send);

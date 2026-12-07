@@ -107,9 +107,8 @@ namespace COLBLDG {
         int16_t ship_idx = 0;
         while (ship_idx < 8) {
             const s_ship_data& ship = MOX::ship[ship_idx];
-            if (ship_idx >= MOX::NUM_SHIPS ||
-                (ship.owner == static_cast<int8_t>(player_idx) &&
-                    ship.status == 5)) {
+            if (ship.owner == static_cast<int8_t>(player_idx) &&
+                (ship.status == 5 || ship_idx >= MOX::NUM_SHIPS)) {
                 break;
             }
             ++ship_idx;

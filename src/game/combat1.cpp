@@ -1170,13 +1170,24 @@ namespace COMBAT1 {
 
         s_combat_data* ship = &MOX::combat_data[ship_idx];
 
-        if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-            if (CMBTDRW1::Ship_On_Screen(ship_idx) == 0) {
+        if (MOX::apply_damage_to_planet == 1) {
+            if (MOX::super_fast_flag == 0) {
                 COMBINIT::Snap_Center_Combat_Screen(ship->x, ship->y);
             }
-            CMBTDRW1::Draw_Retreating_Ship(ship_idx);
+
+            // Turning to the side's map edge is a rule (missile hits and defensive
+            // fire), so it happens in super-fast mode too.
+            const int16_t exit_facing = (MOX::combat_attacker_player == ship->owner) ? 8 : 0;
+            if (ship->facing_dir != exit_facing) {
+                CMBTMOV1::Rotate_Ship(
+                    ship_idx, exit_facing, MOX::cur_combat_x * -20 + ship->x * 20, MOX::cur_combat_y * -20 + ship->y * 20);
+            }
             if (!Validate_Retreating_Ship(ship_idx)) {
                 return;
+            }
+
+            if (MOX::super_fast_flag == 0) {
+                CMBTDRW1::Draw_Retreating_Ship(ship_idx);
             }
         }
 

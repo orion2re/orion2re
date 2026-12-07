@@ -168,50 +168,68 @@ namespace config {
     }
 
     bool Build_Sparse_Config_Identity(const s_config_snapshot_descriptor* descriptor,
-        const s_config_state* state, std::vector<uint8_t>* output, std::string* diagnostic) {
+        const s_config_state* state, std::vector<uint8_t>* output, std::string* diagnostic,
+        uint32_t format_version) {
         s_config_profile profile("sparse-identity");
+        const bool legacy = format_version == CONFIG_LEGACY_SPARSE_IDENTITY_FORMAT_VERSION;
         if (state == nullptr || output == nullptr ||
+            (!legacy && format_version != CONFIG_SPARSE_IDENTITY_FORMAT_VERSION) ||
             (descriptor != &synchronized_config_snapshot && descriptor != &saved_config_snapshot) ||
             !Validate_State(state)) return fail("invalid sparse configuration identity", diagnostic);
         const auto* defaults = Get_Default_State();
         struct s_baseline_identity {
             s_config_values<s_typed_value> values;
             orion2re::crypto::Sha256Digest digest;
+            std::vector<uint32_t> ordinals;
         };
-        static s_baseline_identity saved, synchronized;
-        auto& baseline = descriptor == &saved_config_snapshot ? saved : synchronized;
+        static s_baseline_identity baselines[2][2];
+        auto& baseline = baselines[descriptor == &saved_config_snapshot][legacy];
         if (!baseline.values.Shares_Baseline(defaults->values)) {
             std::vector<uint8_t> bytes;
             CanonicalWriter writer(&bytes);
-            writer.write_u32(descriptor->group_mask);
-            writer.write_u32(static_cast<uint32_t>(schema_node_count));
-            for (uint32_t index = 0; index < schema_node_count; ++index) {
-                const auto& node = schema_nodes[index];
-                writer.write_bytes(node.id, std::char_traits<char>::length(node.id));
-                writer.write_u32(static_cast<uint32_t>(node.kind));
-                writer.write_u32(node.parent);
-                writer.write_u32(node.first_child);
-                writer.write_u32(node.next_sibling);
-                writer.write_u32(node.first_variable);
-                writer.write_u32(node.last_variable);
-                writer.write_u32(node.first_leaf);
-                writer.write_u32(node.last_leaf);
-                writer.write_u32(node.leaf_index);
-                writer.write_u32(static_cast<uint32_t>(node.array_index_base));
-                writer.write_u32(node.array_element_count);
-                writer.write_u32(node.array_element_variable_count);
+            if (legacy) {
+                writer.write_u32(descriptor->group_mask);
+                writer.write_u32(static_cast<uint32_t>(schema_node_count));
+                for (uint32_t index = 0; index < schema_node_count; ++index) {
+                    const auto& node = schema_nodes[index];
+                    writer.write_bytes(node.id, std::char_traits<char>::length(node.id));
+                    writer.write_u32(static_cast<uint32_t>(node.kind));
+                    writer.write_u32(node.parent);
+                    writer.write_u32(node.first_child);
+                    writer.write_u32(node.next_sibling);
+                    writer.write_u32(node.first_variable);
+                    writer.write_u32(node.last_variable);
+                    writer.write_u32(node.first_leaf);
+                    writer.write_u32(node.last_leaf);
+                    writer.write_u32(node.leaf_index);
+                    writer.write_u32(static_cast<uint32_t>(node.array_index_base));
+                    writer.write_u32(node.array_element_count);
+                    writer.write_u32(node.array_element_variable_count);
+                }
+            } else {
+                writer.write_u32(descriptor->variable_count);
+                baseline.ordinals.assign(variable_count, UINT32_MAX);
             }
             for (uint32_t index = 0; index < descriptor->variable_count; ++index) {
                 const auto id = descriptor->variables[index];
                 const auto& value = defaults->values[id];
                 const auto& runtime = runtime_variables[id];
-                writer.write_u32(id);
-                writer.write_bytes(runtime.name, std::char_traits<char>::length(runtime.name));
+                if (legacy) writer.write_u32(id);
+                if (!writer.write_bytes(runtime.name, std::char_traits<char>::length(runtime.name))) return false;
                 const uint32_t count = static_cast<uint32_t>(value.type == CONFIG_VALUE_AGGREGATE ? value.aggregate_values.size() : 1);
                 writer.write_u32(count);
-                for (uint32_t leaf = 0; leaf < count; ++leaf) {
-                    const auto* type = Get_Variable_Leaf_Type(id, leaf);
-                    if (type == nullptr || !write_value(&writer, value.type == CONFIG_VALUE_AGGREGATE ? value.aggregate_values[leaf] : value, *type)) return false;
+                if (legacy) {
+                    for (uint32_t leaf = 0; leaf < count; ++leaf) {
+                        const auto* type = Get_Variable_Leaf_Type(id, leaf);
+                        if (type == nullptr || !write_value(&writer, value.type == CONFIG_VALUE_AGGREGATE ? value.aggregate_values[leaf] : value, *type)) return false;
+                    }
+                } else {
+                    // Generated descriptors are ordered by canonical path; their
+                    // ordinals do not change when unrelated settings are added.
+                    baseline.ordinals[id] = index;
+                    writer.write_u8(static_cast<uint8_t>(value.type));
+                    writer.write_u8(runtime.vector ? 1 : 0);
+                    if (!Write_Identity_Variable(&writer, id, value)) return false;
                 }
             }
             baseline.digest = orion2re::crypto::sha256(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
@@ -220,6 +238,9 @@ namespace config {
         struct s_entry { t_variable_id id; uint32_t leaf; const s_typed_value* value; };
         std::vector<s_entry> entries;
         std::vector<std::pair<t_variable_id, uint32_t>> shapes;
+        const auto key = [&](t_variable_id id) {
+            return legacy ? id : baseline.ordinals[id];
+        };
         const auto collect = [&](size_t index, const s_typed_value& value) {
             const auto id = static_cast<t_variable_id>(index);
             if (!Snapshot_Contains_Variable(descriptor, id)) return true;
@@ -239,20 +260,22 @@ namespace config {
         };
         if (state->values.Shares_Baseline(defaults->values)) state->values.Visit_Stored(collect);
         else for (size_t id = 0; id < variable_count; ++id) collect(id, state->values[id]);
-        std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-            return left.id < right.id || (left.id == right.id && left.leaf < right.leaf);
+        std::sort(entries.begin(), entries.end(), [&](const auto& left, const auto& right) {
+            return key(left.id) < key(right.id) || (left.id == right.id && left.leaf < right.leaf);
         });
-        std::sort(shapes.begin(), shapes.end());
+        std::sort(shapes.begin(), shapes.end(), [&](const auto& left, const auto& right) {
+            return key(left.first) < key(right.first);
+        });
         std::vector<uint8_t> bytes;
         CanonicalWriter writer(&bytes);
         bytes.insert(bytes.end(), {'O', '2', 'C', 'I'});
-        writer.write_u32(CONFIG_SPARSE_IDENTITY_FORMAT_VERSION);
+        writer.write_u32(format_version);
         writer.write_bytes(baseline.digest.data(), baseline.digest.size());
         writer.write_u32(static_cast<uint32_t>(shapes.size()));
-        for (const auto& shape : shapes) { writer.write_u32(shape.first); writer.write_u32(shape.second); }
+        for (const auto& shape : shapes) { writer.write_u32(key(shape.first)); writer.write_u32(shape.second); }
         writer.write_u32(static_cast<uint32_t>(entries.size()));
         for (const auto& entry : entries) {
-            writer.write_u32(entry.id);
+            writer.write_u32(key(entry.id));
             writer.write_u32(entry.leaf);
             if (!write_value(&writer, *entry.value, *Get_Variable_Leaf_Type(entry.id, entry.leaf))) return false;
         }

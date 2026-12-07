@@ -39,17 +39,7 @@ namespace NETTURN {
     }
 
     int32_t __cdecl Determine_Lowest_Active_Host_Player(const s_player* players, int32_t num_players) {
-        if (players == nullptr || num_players <= 0) {
-            return -1;
-        }
-
-        for (int32_t i = 0; i < num_players; ++i) {
-            if (players[i].objectives == PLAYER_OBJECTIVE_HUMAN && players[i].network_player_id != -1 && players[i].eliminated == 0) {
-                return i;
-            }
-        }
-
-        return -1;
+        return NETMOX::Determine_Host_Player(players, num_players, -1);
     }
 
     void Confirm_Player_Drop(int player_idx) {
@@ -128,11 +118,7 @@ namespace NETTURN {
         }
 
         while (true) {
-            int elected_host_player_idx = Determine_Lowest_Active_Host_Player(MOX::player, MOX::NUM_PLAYERS);
-
-            if (elected_host_player_idx != -1) {
-                NETMOX::net.local_net_id = MOX::player[elected_host_player_idx].network_player_id;
-            }
+            NETMOX::Select_Gameplay_Host(&NETMOX::net, MOX::player, MOX::NUM_PLAYERS);
 
             MULTPLAY::Chat_Box_Input_Loop();
 

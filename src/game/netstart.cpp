@@ -268,11 +268,12 @@ namespace NETSTART {
             return 0;
         }
 
+        s_net_pack_network_sync_status sync_status{MOX::nebula_screen_seg != nullptr};
         if (NETMOX::net.sync_state == NET_SYNC_STATE_CLIENT_SELECT_RACE) {
-            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, &MOX::nebula_screen_seg, sizeof(MOX::nebula_screen_seg));
+            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, &sync_status, sizeof(sync_status));
             result = (uint8_t)NETSTART::Net_Select_Race();
         } else if (NETMOX::net.sync_state == NET_SYNC_STATE_CLIENT_PICK_POSITION) {
-            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, &MOX::nebula_screen_seg, sizeof(MOX::nebula_screen_seg));
+            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, &sync_status, sizeof(sync_status));
             result = (uint8_t)NETSTART::Net_Pick_Position();
             if (!result) {
                 NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;

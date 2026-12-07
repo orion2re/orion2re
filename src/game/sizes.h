@@ -71,7 +71,10 @@ static_assert(offsetof(s_network, sync_state) ==
         offsetof(s_network, player_net_info) + sizeof(((s_network*)nullptr)->player_net_info),
     "s_network combat participant records overlap sync state");
 ORION2RE_STATIC_SIZE_ASSERT(s_net_tactical_combat_message, 0x10);
-ORION2RE_STATIC_SIZE_ASSERT_PTR(s_battle_results, 0x6d6, 0x6de);
+ORION2RE_STATIC_SIZE_ASSERT(s_battle_results, 1738);
+static_assert(offsetof(s_battle_results, info) + offsetof(s_battle_results_info, is_mind_controlled) == 1737,
+    "s_battle_results mind-control flag offset mismatch");
+ORION2RE_STATIC_SIZE_ASSERT(s_net_pack_network_sync_status, 4);
 ORION2RE_STATIC_SIZE_ASSERT(s_load_net_screen_packet, 0x60);
 
 ORION2RE_STATIC_SIZE_ASSERT(s_npcdiplo_tech, 5);

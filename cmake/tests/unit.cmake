@@ -285,6 +285,10 @@ orion2re_add_game_test(test_random
     tests/unit/random_test.cpp
 )
 
+orion2re_add_game_test(test_combat_animation_speed
+    tests/unit/combat_animation_speed_test.cpp
+)
+
 orion2re_add_unit_test(test_config_arena_runtime
     SOURCES
         tests/unit/config_runtime_test.cpp
@@ -529,6 +533,7 @@ orion2re_add_unit_test(test_config_loader
         src/config/mod_manifest.cpp
         src/config/mod_manager.cpp
         src/game/netturn.cpp
+        src/game/net_host_selection.cpp
         src/lua/lua_fingerprint.cpp
         src/lua/lua_fingerprint_compare.cpp
         src/lua/lua_mod_runtime.cpp
@@ -990,6 +995,10 @@ orion2re_add_game_test(test_colgcbt
     tests/unit/colgcbt_test.cpp
 )
 
+orion2re_add_game_test(test_new_game_postprocess
+    tests/unit/new_game_postprocess_test.cpp
+)
+
 orion2re_add_unit_test(test_ground_commando
     SOURCES
         tests/unit/invasion_test.cpp
@@ -1049,6 +1058,11 @@ orion2re_add_unit_test(test_missile_defense
 orion2re_add_game_test(test_diplomac
     tests/unit/diplomac_test.cpp
     tests/fakes/fake_diplomac_runtime.cpp
+)
+
+orion2re_add_unit_test(test_dip_scrn_network
+    SOURCES tests/unit/dip_scrn_network_test.cpp
+    PRODUCTION_SOURCES src/game/dip_scrn_network.cpp
 )
 
 orion2re_add_unit_test(test_npcdiplo
@@ -1370,11 +1384,15 @@ target_compile_definitions(test_auto_backup PRIVATE
 
 orion2re_add_unit_test(test_netturn_host_selection
     SOURCES
+        tests/unit/netturn_combat_popup_test.cpp
         tests/unit/netturn_test.cpp
     PRODUCTION_SOURCES
+        src/game/build_queue_validation.cpp
+        src/game/combfind_results.cpp
         src/game/legacy_world.cpp
         src/game/mainscr_network.cpp
         src/game/netturn.cpp
+        src/game/net_host_selection.cpp
         src/game/netmox.cpp
         src/game/game_origin.cpp
         src/game/netproto.cpp
@@ -1397,8 +1415,10 @@ orion2re_add_unit_test(test_netmox_packet_limits
     SOURCES
         tests/unit/netmox_test.cpp
     PRODUCTION_SOURCES
+        src/game/build_queue_validation.cpp
         src/game/legacy_world.cpp
         src/game/netmox.cpp
+        src/game/net_host_selection.cpp
         src/game/game_origin.cpp
         src/game/netproto.cpp
         src/game/random.cpp

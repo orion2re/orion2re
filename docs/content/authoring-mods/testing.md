@@ -119,7 +119,7 @@ Use the exact same engine build, ordered packages, package versions, Lua sources
 - a deliberate package-order mismatch;
 - a deliberate source mismatch with the same visible version;
 - disconnect or setup rejection before play;
-- host execution of `population.growth` or `galaxy_generator` when used; and
+- host execution of `population.growth`, `galaxy_generator`, or `new_game.postprocess` when used; and
 - rejection of `ship.destroyed`, `combat.beam_damage`, or any other network-disabled hook.
 
 A successful single-player test does not establish multiplayer support. The hook must appear in the current network allowlist and all of its permitted state must follow an authoritative transfer path.

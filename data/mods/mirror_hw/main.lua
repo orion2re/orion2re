@@ -1,4 +1,4 @@
-services.register("galaxy_generator", 1, function()
+events.on("new_game.postprocess", function()
   local players = game.players:all()
   if #players == 0 then
     return

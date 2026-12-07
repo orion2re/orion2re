@@ -127,6 +127,8 @@ The session list refreshes periodically. If a game is not shown, wait for anothe
 
 The host chooses Load Game from Multiplayer and selects the saved game. Other players join the host's new session in the same way as for a new game. The host sends the saved game state, configuration, and script state to the participants; only the host needs to select the save file.
 
+The loading host may take any available human position. That player remains the gameplay host while connected and active; choosing a higher-numbered position does not transfer turn processing to player 0.
+
 Keep compatible versions of the required mods installed on every computer. A missing or incompatible mod or script can prevent the save from loading. Human positions without a connected player become AI-controlled when the loaded session begins.
 
 ## End turns

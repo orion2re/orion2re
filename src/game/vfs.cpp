@@ -16,6 +16,27 @@ namespace {
         }
         return file;
     }
+
+    SDL_EnumerationResult SDLCALL Collect_Package_Ids_(void* userdata,
+        const char* directory, const char* name) {
+        SDL_PathInfo info{};
+        const std::string path = std::string(directory) + "/" + name;
+        if (!SDL_GetPathInfo(path.c_str(), &info)) return SDL_ENUM_CONTINUE;
+        std::string id = name;
+        for (char& ch : id) {
+            if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+        }
+        if (info.type == SDL_PATHTYPE_FILE && id.ends_with(".zip")) {
+            id.resize(id.size() - 4);
+        } else if (info.type != SDL_PATHTYPE_DIRECTORY) {
+            return SDL_ENUM_CONTINUE;
+        }
+        if (!id.empty() && id.front() >= 'a' && id.front() <= 'z' &&
+            id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") == std::string::npos) {
+            static_cast<std::vector<std::string>*>(userdata)->push_back(std::move(id));
+        }
+        return SDL_ENUM_CONTINUE;
+    }
 } // namespace
 
 namespace vfs {
@@ -70,8 +91,12 @@ namespace vfs {
         vfs_detail::g_vfs_state.user_config_path[0] = '\0';
         vfs_detail::g_vfs_state.user_mods_path[0] = '\0';
         vfs_detail::g_vfs_state.raw_search_paths.clear();
-        vfs_detail::g_vfs_state.warned_missing.clear();
-        vfs_detail::g_vfs_state.warned_missing_paths = false;
+        {
+            const std::lock_guard<std::mutex> lock(vfs_detail::g_vfs_state.diagnostics_mutex);
+            vfs_detail::g_vfs_state.warned_missing.clear();
+            vfs_detail::g_vfs_state.warned_missing_paths = false;
+            vfs_detail::g_vfs_state.logged_lbx_overrides.clear();
+        }
     }
 
     int8_t Set_Raw_Fallback_Path(const char* path) {
@@ -119,6 +144,26 @@ namespace vfs {
             paths.emplace_back(fallback);
         }
         return paths;
+    }
+
+    std::vector<std::string> List_Installed_Package_Ids() {
+        std::vector<std::string> ids;
+        const auto& state = vfs_detail::g_vfs_state;
+        if (!state.initialized) return ids;
+        char candidate[vfs_detail::VFS_MAX_PATH];
+        char resolved[vfs_detail::VFS_MAX_PATH];
+        const auto list = [&](const char* root, const char* path) {
+            if (root[0] != '\0' &&
+                vfs_detail::Build_Candidate_Path_(root, "", path, candidate, sizeof(candidate)) &&
+                vfs_detail::Resolve_Candidate_Path_(candidate, resolved, sizeof(resolved), vfs_detail::VFS_CANDIDATE_DIRECTORY)) {
+                SDL_EnumerateDirectory(resolved, Collect_Package_Ids_, &ids);
+            }
+        };
+        list(state.user_mods_path, ".");
+        list(state.base_path, "data/mods");
+        std::sort(ids.begin(), ids.end());
+        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+        return ids;
     }
 
     s_vfs_mount_transaction* Begin_Mount_Transaction() {
@@ -219,7 +264,6 @@ namespace vfs {
             }
             if (file_stat.m_is_encrypted || !file_stat.m_is_supported ||
                 file_stat.m_uncomp_size > INT32_MAX) {
-                vfs_detail::Close_Package_Layers_(&transaction->layers);
                 mz_zip_reader_end(&layer.zip_archive->archive);
                 delete layer.zip_archive;
                 *diagnostic = "unsupported entry in package ZIP: '" + std::string(package_id) + "'";
@@ -299,6 +343,33 @@ namespace vfs {
         }
         transaction->layers.push_back(std::move(layer));
         return 1;
+    }
+
+    bool Read_Installed_Package_Manifest(s_vfs_mount_transaction* transaction,
+        const std::string& package_id, size_t max_size, std::string* source) {
+        if (transaction == nullptr || source == nullptr) return false;
+        const size_t previous_count = transaction->layers.size();
+        std::string ignored;
+        if (Stage_Package_Mount(transaction, package_id.c_str(), &ignored) == 0) return false;
+
+        bool read = false;
+        const std::string path = "mods/" + package_id + "/mod.json5";
+        if (auto* file = fopen(path.c_str(), "rb", VFS_ALLOW_MISSING)) {
+            const int32_t size = fsize(file);
+            if (size >= 0 && static_cast<size_t>(size) <= max_size) {
+                source->resize(static_cast<size_t>(size));
+                read = source->empty() || fread(source->data(), 1, source->size(), file) == source->size();
+            }
+            read = fclose(file) == 0 && read;
+        }
+        if (transaction->layers.size() != previous_count) {
+            // A discovery probe must not leave a package mounted.
+            auto& layer = transaction->layers.back();
+            if (layer.archive_open) mz_zip_reader_end(&layer.zip_archive->archive);
+            delete layer.zip_archive;
+            transaction->layers.pop_back();
+        }
+        return read;
     }
 
     int8_t Commit_Mount_Transaction(s_vfs_mount_transaction* transaction) {
@@ -394,7 +465,7 @@ namespace vfs {
         delete transaction;
     }
 
-    s_vfs_file* fopen(const char* path, const char* mode) {
+    s_vfs_file* fopen(const char* path, const char* mode, e_vfs_missing_policy missing_policy) {
         char asset_path[vfs_detail::VFS_MAX_PATH];
         char resolved_path[vfs_detail::VFS_MAX_PATH];
         vfs_detail::s_vfs_zip_entry zip_entry{};
@@ -452,12 +523,24 @@ namespace vfs {
                 raw_layer);
         }
 
+        if (missing_policy == VFS_ALLOW_MISSING) {
+            return nullptr;
+        }
+
         char asset_key[vfs_detail::VFS_MAX_PATH];
-        if (vfs_detail::Build_Asset_Key_(asset_path, asset_key, sizeof(asset_key)) &&
-            vfs_detail::g_vfs_state.warned_missing.insert(asset_key).second) {
-            std::string searched;
-            if (!vfs_detail::g_vfs_state.warned_missing_paths) {
+        bool log_missing = false;
+        bool include_search_paths = false;
+        if (vfs_detail::Build_Asset_Key_(asset_path, asset_key, sizeof(asset_key))) {
+            const std::lock_guard<std::mutex> lock(vfs_detail::g_vfs_state.diagnostics_mutex);
+            log_missing = vfs_detail::g_vfs_state.warned_missing.insert(asset_key).second;
+            if (log_missing && !vfs_detail::g_vfs_state.warned_missing_paths) {
                 vfs_detail::g_vfs_state.warned_missing_paths = true;
+                include_search_paths = true;
+            }
+        }
+        if (log_missing) {
+            std::string searched;
+            if (include_search_paths) {
                 searched = "; original-file directories:";
                 for (const std::string& directory : Get_Data_Search_Paths()) {
                     searched += " '" + directory + "'";

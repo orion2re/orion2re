@@ -1056,11 +1056,19 @@ namespace TECH {
                 }
 
                 if (status >= 1) {
+                    // The picker offers unlocked hyper tech even when its app flag is unavailable.
+                    const bool selectable_hyper_field = field_id >= TECH_FIELD_BIOLOGY &&
+                        (status == 2 || status == 4);
+                    const int app_slots = selectable_hyper_field ? 1 : 4;
                     uint8_t app_count = 0;
-                    for (int i = 0; i < 4; ++i) {
-                        int16_t tech_id = TECHDATA::technology_fields[field_id].tech[i];
+                    for (int i = 0; i < app_slots; ++i) {
+                        const int16_t tech_id = selectable_hyper_field ? Get_Hyper_Tech_App_ID(field_id) :
+                            TECHDATA::technology_fields[field_id].tech[i];
 
                         uint8_t app_status = MOX::cur_plyr_ptr->tech_applications[tech_id];
+                        if (selectable_hyper_field && app_status == TECH_RESEARCH_STATUS_UNAVAILABLE) {
+                            app_status = TECH_RESEARCH_STATUS_AVAILABLE;
+                        }
 
                         if (app_status >= 1) {
                             if (status == 4) {

@@ -32,7 +32,7 @@ namespace SMACK {
 }
 
 namespace vfs {
-    s_vfs_file* fopen(const char*, const char*) {
+    s_vfs_file* fopen(const char*, const char*, e_vfs_missing_policy) {
         return reinterpret_cast<s_vfs_file*>(uintptr_t{1});
     }
 

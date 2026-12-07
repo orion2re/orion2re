@@ -5,6 +5,7 @@
 #include "game/savegame.h"
 #include "game/auto_backup.h"
 #include "game/config_refresh.h"
+#include "game/build_queue.h"
 
 namespace FILEDEF {
     const char s_Auto_Save_00556938[12] = "(Auto Save)";
@@ -119,7 +120,8 @@ namespace FILEDEF {
         return true;
     }
 
-    uint32_t __cdecl Load_Game(int16_t slot_index) {
+    uint32_t __cdecl Load_Game(int16_t slot_index, std::string* warning) {
+        if (warning != nullptr) warning->clear();
         char filename[256];
         char error_message[128] = {};
         uint32_t random_seed;
@@ -195,7 +197,11 @@ namespace FILEDEF {
         memcpy(MOX::save_game_description[description_slot_index].description, metadata.description, sizeof(metadata.description));
         MOX::stardate = metadata.stardate;
         MOX::game_type = metadata.game_type;
+        std::string queue_problem;
+        const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current, &queue_problem);
         COLONIZE::Restore_Colony_Slot_Reservations();
+        // Disk loads are authoritative; clients receive these reservations in the host snapshot.
+        SHIPMOVE::Allocate_New_Ship_Slots();
 
         if (MOX::nebula_screen_seg == 0) {
             MOX::NUM_NEBULAS = 0;
@@ -240,6 +246,19 @@ namespace FILEDEF {
         HAROLD::Restore_Mouse_List();
         RUSS::Release_All_Blocks(MOX::screen_seg);
         CONFIG_REFRESH::Request_Resource_Reload();
+
+        if (!queues_valid) {
+            const std::string message = "Warning: this save has damaged or overlapping ship builds.\n\n" +
+                queue_problem + "\n\nLoad an earlier clean save and requeue the intended ship there, "
+                "or start a new game. Cancelling or requeuing in this damaged save may affect another "
+                "player's ship and cannot restore earlier losses.\n\nNo build queues or production were changed.";
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", message.c_str());
+            if (warning != nullptr) {
+                *warning = message;
+            } else {
+                GENDRAW::Warning_Box(message.c_str());
+            }
+        }
 
         return 1;
     }

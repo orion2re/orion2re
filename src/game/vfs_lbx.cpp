@@ -4,6 +4,64 @@
 
 #include "vfs_detail.h"
 
+namespace {
+    void Log_Lbx_Override_(const char* entry_path, const s_vfs_file* file) {
+        auto& state = vfs_detail::g_vfs_state;
+        char asset_key[vfs_detail::VFS_MAX_PATH];
+        if (!vfs::Canonicalize_Asset_Path(entry_path, asset_key, sizeof(asset_key))) {
+            return;
+        }
+
+        std::string source;
+        std::string source_path;
+        switch (file->source_kind) {
+            case vfs_detail::VFS_SOURCE_PACKAGE: {
+                const auto* transaction = vfs_detail::g_vfs_staged_transaction;
+                const auto& layers = transaction != nullptr && !transaction->commit_in_progress
+                    ? transaction->layers
+                    : state.package_layers;
+                if (file->source_layer >= layers.size()) return;
+                source = "package '" + layers[file->source_layer].package_id + "'";
+                source_path = layers[file->source_layer].source_path;
+                break;
+            }
+            case vfs_detail::VFS_SOURCE_OVERRIDE:
+                source = "'data/overrides'";
+                source_path = state.base_path;
+                break;
+            case vfs_detail::VFS_SOURCE_BASE_ZIP:
+                if (file->source_layer >= state.zip_archives.size()) return;
+                source = "archive '" + std::string(state.zip_archives[file->source_layer].archive_path) + "'";
+                break;
+            case vfs_detail::VFS_SOURCE_DATA:
+                source = "'data/' under '" + std::string(state.base_path) + "'";
+                break;
+            case vfs_detail::VFS_SOURCE_RAW: {
+                if (file->source_layer > state.raw_search_paths.size()) return;
+                const char* path = file->source_layer == 0
+                    ? state.base_path
+                    : state.raw_search_paths[file->source_layer - 1].c_str();
+                source = "game folder '" + std::string(path) + "'";
+                break;
+            }
+            case vfs_detail::VFS_SOURCE_FALLBACK:
+                source = "fallback game folder '" + std::string(state.fallback_path) + "'";
+                break;
+            case vfs_detail::VFS_SOURCE_USER_CONFIG:
+                source = "user configuration folder '" + std::string(state.user_config_path) + "'";
+                break;
+        }
+
+        {
+            const std::lock_guard<std::mutex> lock(state.diagnostics_mutex);
+            if (!state.logged_lbx_overrides.insert(std::string(asset_key) + "\n" + source + "\n" + source_path).second) {
+                return;
+            }
+        }
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "vfs: '%s' replaced by a single-entry override from %s", asset_key, source.c_str());
+    }
+} // namespace
+
 namespace vfs_detail {
     constexpr uint16_t VFS_LBX_MAX_ENTRIES = 509;
     constexpr uint16_t VFS_LBX_OFFSET_COUNT = 510;
@@ -237,8 +295,9 @@ namespace vfs {
         }
 
         if (vfs_detail::Build_Lbx_Entry_Path_(lbx_name, entry_idx, entry_path, sizeof(entry_path))) {
-            entry_override_file = vfs::fopen(entry_path, "rb");
+            entry_override_file = vfs::fopen(entry_path, "rb", VFS_ALLOW_MISSING);
             if (entry_override_file != nullptr) {
+                Log_Lbx_Override_(entry_path, entry_override_file);
                 return entry_override_file;
             }
         }

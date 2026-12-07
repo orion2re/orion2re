@@ -26,7 +26,8 @@ namespace config {
         const s_config_snapshot_descriptor*,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic,
-        const orion2re::lua::s_lua_save_snapshot*) {
+        const orion2re::lua::s_lua_save_snapshot*,
+        bool (*)(const orion2re::lua::s_lua_save_snapshot*, std::string*)) {
         if (!TEST_CONFIG_SNAPSHOT::reapply_succeeds) {
             diagnostic->message = TEST_CONFIG_SNAPSHOT::reapply_error;
             return false;

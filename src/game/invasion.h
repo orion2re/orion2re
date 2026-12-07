@@ -115,9 +115,6 @@ namespace invasion {
     /// Resolves a full colony invasion and applies the result.
     void __cdecl Invade(int16_t* ship_list, int16_t n_ships, int16_t colony_idx, s_battle_results_info* results);
 
-    /// Restores surviving invasion troops to a captured colony.
-    void __cdecl Resolve_Invasion_Troops(s_invasion_side_info info);
-
     /// Returns whether the invasion setup yields any defending troops.
     bool __cdecl Has_Defending_Troops(int8_t unused_attacker_id, int16_t* ship_list, int n_ships, int16_t colony_idx);
 

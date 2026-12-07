@@ -23,11 +23,11 @@ namespace TEST_BOARDING {
     bool Last_Result_Was_Timed_();
     void Set_Random_Value_(uint32_t value);
     int Boarding_Init_Count_();
+    void Set_Boarding_Popup_(int16_t action, int16_t marines);
     int Warning_Count_();
     const char* Last_Warning_();
     int Network_Message_Count_();
-    int16_t Network_Marines_();
-    int16_t Network_Action_();
+    const s_net_tactical_combat_message& Last_Network_Message_();
     int Network_Wait_Count_();
 }
 
@@ -149,6 +149,29 @@ DOCTEST_TEST_CASE("manual black-hole warning precedes the no-marines rejection")
     DOCTEST_CHECK(TEST_BOARDING::Boarding_Init_Count_() == 0);
 }
 
+DOCTEST_TEST_CASE("manual network boarding sends one boarding action") {
+    TEST_BOARDING::Reset_();
+    MOX::cur_ship = 0;
+    MOX::combat_data[0].owner = 0;
+    MOX::combat_data[0].marine_count = 6;
+    MOX::combat_data[1].owner = 1;
+    MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
+    MOX::combat_data[1].x = 1;
+    MOX::PLAYER_NUM = 0;
+    MOX::net_flag = 1;
+    TEST_BOARDING::Set_Boarding_Popup_(2, 3);
+
+    COMBAT1::Initiate_Boarding_Action(0, 1);
+
+    DOCTEST_REQUIRE(TEST_BOARDING::Network_Message_Count_() == 1);
+    const auto& message = TEST_BOARDING::Last_Network_Message_();
+    DOCTEST_CHECK(message.message_code == TACTICAL_NET_MSG_BOARDING_ACTION);
+    DOCTEST_CHECK(message.arg1 == 1);
+    DOCTEST_CHECK(message.arg2 == 3);
+    DOCTEST_CHECK(message.arg3 == 2);
+    DOCTEST_CHECK(TEST_BOARDING::Network_Wait_Count_() == 1);
+}
+
 DOCTEST_TEST_CASE("AI boarding silently rejects phased-out targets") {
     TEST_BOARDING::Reset_();
     MOX::cur_ship = 0;
@@ -185,32 +208,32 @@ DOCTEST_TEST_CASE("AI rejects transporter-only Damper boarding when divisor is z
     DOCTEST_CHECK(CMBTAI::Boarding_Action_Type(0, 1) == 1);
 }
 
-DOCTEST_TEST_CASE("AI uses the configured positive Damper survival divisor") {
+DOCTEST_TEST_CASE("AI boarding applies Damper attrition without sending a network action") {
     TEST_BOARDING::Reset_();
     MOX::cur_ship = 0;
-    MOX::combat_data[0].owner = 8;
+    MOX::combat_data[0].owner = 0;
     MOX::combat_data[0].marine_count = 12;
     MOX::combat_data[0].x = 0;
     MOX::combat_data[1].owner = 1;
     MOX::combat_data[1].current_speed = 1;
+    MOX::combat_data[1].computer_current_hits = 400;
     MOX::combat_data[1].x = 6;
     struct_::Set_Bit_Field(
         MOX::combat_data[0].special_device_flags, SPECIAL_TRANSPORTERS);
     struct_::Set_Bit_Field(
         MOX::combat_data[1].special_device_flags, SPECIAL_DAMPER_FIELD);
     BOARDING::boarding.damper_survival_divisor = 2;
-    MOX::PLAYER_NUM = 8;
+    MOX::PLAYER_NUM = 0;
     MOX::net_destination = 1;
     MOX::net_flag = 1;
-    MOX::combat_data[1].owner = 8;
+    TEST_BOARDING::Set_Raid_Choice_(1);
 
     CMBTAI::Resolve_Ai_Boarding(0, 1, 1);
 
-    DOCTEST_CHECK(TEST_BOARDING::Network_Message_Count_() == 1);
-    DOCTEST_CHECK(TEST_BOARDING::Network_Marines_() == 3);
-    DOCTEST_CHECK(TEST_BOARDING::Network_Action_() == 1);
+    DOCTEST_CHECK(TEST_BOARDING::Network_Message_Count_() == 0);
     DOCTEST_CHECK(TEST_BOARDING::Network_Wait_Count_() == 1);
     DOCTEST_CHECK(MOX::combat_data[0].marine_count == 9);
+    DOCTEST_CHECK(CMBTFIR2::Already_Boarded(0) != 0);
 }
 
 DOCTEST_TEST_CASE("AI cancels boarding when positive Damper attrition leaves no survivor") {
