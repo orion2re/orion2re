@@ -1575,6 +1575,14 @@ namespace COLCALC {
                 STRBUILD::Sprintf(debug_out, "\t%s\t%s\r", Format_Quotient(breakdown.officer_bonus, 20), leader_bonus_msg);
             }
 
+            if (bonus_robotic_factory != 0) {
+                STRBUILD::Sprintf(debug_out, "\t%+d\t%s %s\r", (int)bonus_robotic_factory, TECHDATA::buildings[BUILDING_ROBOTIC_FACTORY].name, used_msg);
+            }
+
+            if (breakdown.pollution_penalty != 0) {
+                STRBUILD::Sprintf(debug_out, "\t%s\t%s\r", Format_Quotient(breakdown.pollution_penalty, 20), pollution_penalty_msg);
+            }
+
             if (bonus_recycling != 0) {
                 STRBUILD::Sprintf(debug_out, "\t%+d\t%s\r", (int)bonus_recycling, TECHDATA::buildings[BUILDING_RECYCLOTRON].name);
             }
@@ -1586,13 +1594,6 @@ namespace COLCALC {
             }
             if (bonus_deep_core != 0) {
                 STRBUILD::Sprintf(debug_out, "\t%+d\t%s\r", (int)bonus_deep_core, TECHDATA::buildings[BUILDING_DEEP_CORE_MINE].name);
-            }
-            if (bonus_robotic_factory != 0) {
-                STRBUILD::Sprintf(debug_out, "\t%+d\t%s %s\r", (int)bonus_robotic_factory, TECHDATA::buildings[BUILDING_ROBOTIC_FACTORY].name, used_msg);
-            }
-
-            if (breakdown.pollution_penalty != 0) {
-                STRBUILD::Sprintf(debug_out, "\t%s\t%s\r", Format_Quotient(breakdown.pollution_penalty, 20), pollution_penalty_msg);
             }
 
             if (colony->n_food_replicated != 0) {
