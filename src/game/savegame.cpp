@@ -1019,7 +1019,12 @@ namespace SAVEGAME {
                 writer->Write_Int16(report->d.enemy_sabotage.planet_idx);
                 writer->Write_Uint8(report->d.enemy_sabotage.building_id);
             } else {
-                writer->Write_Bytes(&report->d, sizeof(report->d));
+                s_report_data data = report->d;
+                if (report->type == 3) {
+                    data.artifacts.planet_idx = little_endian::Convert(data.artifacts.planet_idx);
+                    data.artifacts.tech_app_id = little_endian::Convert(data.artifacts.tech_app_id);
+                }
+                writer->Write_Bytes(&data, sizeof(data));
             }
             writer->Write_Bytes(report->reserved, sizeof(report->reserved));
         }
@@ -1049,6 +1054,10 @@ namespace SAVEGAME {
                 report->d.enemy_sabotage.building_id = reader->Read_Uint8();
             } else {
                 reader->Read_Bytes(&report->d, version == LEGACY_VERSION ? 4 : sizeof(report->d));
+                if (report->type == 3) {
+                    report->d.artifacts.planet_idx = little_endian::Convert(report->d.artifacts.planet_idx);
+                    report->d.artifacts.tech_app_id = little_endian::Convert(report->d.artifacts.tech_app_id);
+                }
             }
             reader->Read_Bytes(report->reserved, sizeof(report->reserved));
         }

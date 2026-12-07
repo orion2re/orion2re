@@ -349,6 +349,14 @@ namespace INITGAME {
         void* leader_records = farload::Far_Reload_Data(lbx_filename, 0, MOX::screen_seg, 0, MAX_LEADERS, sizeof(s_leader_data));
 
         memcpy(MOX::leaders, leader_records, MAX_LEADERS * sizeof(s_leader_data));
+        for (int16_t i = 0; i < MAX_LEADERS; ++i) {
+            s_leader_data* leader = &MOX::leaders[i];
+            leader->xp = little_endian::Convert(leader->xp);
+            leader->general_skills = little_endian::Convert(leader->general_skills);
+            leader->special_skills = little_endian::Convert(leader->special_skills);
+            leader->skill_value = little_endian::Convert(leader->skill_value);
+            leader->location = little_endian::Convert(leader->location);
+        }
 
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
             // Skill masks are misaligned in the packed leader record, so

@@ -62,7 +62,8 @@ namespace smckplay {
         }
 
         if (bitdepth == 16) {
-            return SDL_AUDIO_S16LE;
+            // libsmacker decodes compressed 16-bit tracks to host-order samples.
+            return SDL_AUDIO_S16;
         }
 
         return SDL_AUDIO_UNKNOWN;

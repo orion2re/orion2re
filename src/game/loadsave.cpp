@@ -691,7 +691,7 @@ namespace LOADSAVE {
             fclose(file_ptr);
         }
 
-        return magic_number;
+        return little_endian::Convert(magic_number);
     }
 
     void __cdecl _Draw_Main_Game_Popup_To_Bitmap(s_animation_header* bitmap_ptr) {
@@ -731,7 +731,7 @@ namespace LOADSAVE {
         if (file != nullptr) {
             uint32_t game_type_header;
             if (fread(&game_type_header, sizeof(game_type_header), 1, file) == 1 &&
-                Is_Valid_Game_Type(game_type_header)) {
+                Is_Valid_Game_Type(little_endian::Convert(game_type_header))) {
                 is_valid = true;
             }
 

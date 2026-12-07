@@ -292,6 +292,8 @@ namespace FILEDEF {
                         fread(description, sizeof(description), 1, fp) == 1 &&
                         fread(&save_time, sizeof(save_time), 1, fp) == 1;
                     fclose(fp);
+                    type = little_endian::Convert(type);
+                    save_time = little_endian::Convert(save_time);
 
                     if (loaded && LOADSAVE::Is_Valid_Game_Type(type)) {
                         description[sizeof(description) - 1] = '\0';
