@@ -218,10 +218,12 @@ namespace RACESCRN {
         fonts::Set_Font_Style(3, &race_normal_color);
         spy::Compute_Spy_Bonuses(MOX::cur_plyr_ptr, &spy_bonus, &agent_bonus);
 
-        snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), "%s%hi%%", spy_bonus_str, spy_bonus);
+        const char* spy_sign = (spy_bonus < 0) ? "" : "+";
+        snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), "%s%s%hi", spy_bonus_str, spy_sign, spy_bonus);
         BILL::Squeeze_Centered_Print(0x1A1, 0x174, treaty_segment_buffer, 0x62);
 
-        snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), "%s%hi%%", agent_bonus_str, agent_bonus);
+        const char* agent_sign = (agent_bonus < 0) ? "" : "+";
+        snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), "%s%s%hi", agent_bonus_str, agent_sign, agent_bonus);
         BILL::Squeeze_Centered_Print(0x207, 0x174, treaty_segment_buffer, 0x61);
     }
 
