@@ -8,7 +8,53 @@
 // instead of binding references to the packed members.
 
 namespace TEST_COLONIZE {
+    extern s_MSG last_msg;
+    extern int16_t last_msg_player;
+    extern int msg_count;
+
     void Reset_();
+}
+
+DOCTEST_TEST_CASE("scrapping a colony base refunds half its cost and posts the scrapped message") {
+    TEST_COLONIZE::Reset_();
+    MOX::NUM_PLAYERS = 2;
+    MOX::colony[0].owner = 1;
+    MOX::colony[0].planet = 3;
+    MOX::colony[0].buildings[BUILDING_COLONY_BASE] = 1;
+    MOX::player[1].bc = 10;
+    TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 200;
+
+    COLONIZE::Scrap_Colony_Base(&MOX::colony[0]);
+
+    DOCTEST_CHECK((MOX::colony[0].buildings[BUILDING_COLONY_BASE] == 0));
+    DOCTEST_CHECK((MOX::player[1].bc == 110));
+    DOCTEST_CHECK(TEST_COLONIZE::msg_count == 1);
+    DOCTEST_CHECK(TEST_COLONIZE::last_msg_player == 1);
+    const s_MSG& msg = TEST_COLONIZE::last_msg;
+    DOCTEST_CHECK((msg.msg_type == MSG_TYPE_COLONY));
+    DOCTEST_CHECK((msg.u.colony.subtype == MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED));
+    DOCTEST_CHECK((msg.u.colony.planet_idx == 3));
+    DOCTEST_CHECK((msg.u.colony.c.scrap.building_id == BUILDING_COLONY_BASE));
+    DOCTEST_CHECK((msg.u.colony.c.scrap.bc == 100));
+}
+
+DOCTEST_TEST_CASE("a colony base with no planet left at its star is scrapped with a message") {
+    TEST_COLONIZE::Reset_();
+    MOX::NUM_SHIPS = 0;
+    MOX::star[0].planet_index[0] = 0;
+    MOX::planet[0].star_index = 0;
+    MOX::planet[0].planet_type = PLANET_TYPE_PLANET;
+    MOX::planet[0].colony_index = 0;
+    MOX::colony[0].owner = 0;
+    MOX::colony[0].planet = 0;
+    MOX::colony[0].buildings[BUILDING_COLONY_BASE] = 1;
+    TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 100;
+
+    COLONIZE::Find_Colonize_Players();
+
+    DOCTEST_CHECK((MOX::colony[0].buildings[BUILDING_COLONY_BASE] == 0));
+    DOCTEST_CHECK((MOX::player[0].bc == 50));
+    DOCTEST_CHECK(TEST_COLONIZE::msg_count == 1);
 }
 
 DOCTEST_TEST_CASE("same-owner outpost ship does not suppress colony ship priority") {
