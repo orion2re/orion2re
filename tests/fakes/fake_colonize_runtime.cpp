@@ -9,7 +9,14 @@ namespace {
 }
 
 namespace TEST_COLONIZE {
+    s_MSG last_msg;
+    int16_t last_msg_player;
+    int msg_count;
+
     void Reset_() {
+        last_msg = {};
+        last_msg_player = -1;
+        msg_count = 0;
         memset(colonies, 0, sizeof(colonies));
         memset(planets, 0, sizeof(planets));
         memset(stars, 0xff, sizeof(stars));
@@ -67,7 +74,10 @@ namespace MAINSCR {
 }
 
 namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG, int16_t) {
+    void __cdecl Add_Msg(s_MSG msg, int16_t player_idx) {
+        TEST_COLONIZE::last_msg = msg;
+        TEST_COLONIZE::last_msg_player = player_idx;
+        ++TEST_COLONIZE::msg_count;
     }
 }
 

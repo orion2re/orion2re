@@ -27,6 +27,8 @@ namespace TEST_REPORT {
     extern int16_t moved_ship, moved_destination;
     extern int16_t colonizable_planet_count;
     extern int16_t confirmation_result;
+    extern int16_t selected_planet;
+    extern int scrapped_bases;
     extern bool accept_officer_offer;
     extern s_ship_data* cleared_auto_colonization_ship;
 
@@ -374,4 +376,26 @@ DOCTEST_TEST_CASE("filtered colony prompt retains its ship for assignment cleanu
 
     DOCTEST_CHECK(REPORT::Colonization(0, 1) == 1);
     DOCTEST_CHECK(TEST_REPORT::cleared_auto_colonization_ship == &MOX::ship[1]);
+    DOCTEST_CHECK(TEST_REPORT::scrapped_bases == 1);
+}
+
+DOCTEST_TEST_CASE("colony bases left with no planet after a colony base settles are scrapped with a message") {
+    TEST_REPORT::Reset_();
+    MOX::NUM_SHIPS = 0;
+    MOX::NUM_COLONIES = 2;
+    TEST_REPORT::Add_Colony_Base_();
+    MOX::star[0].planet_index[1] = 1;
+    MOX::planet[1].colony_index = 1;
+    MOX::colony[1].owner = 0;
+    MOX::colony[1].buildings[BUILDING_COLONY_BASE] = 1;
+    MOX::star[0].planet_index[2] = 2;
+    MOX::planet[2].colony_index = -1;
+    TEST_REPORT::selected_planet = 2;
+    TEST_REPORT::colonizable_planet_count = 0; // the base took the last free planet
+
+    REPORT::Colonization(0, 1);
+
+    DOCTEST_CHECK((MOX::colony[0].buildings[BUILDING_COLONY_BASE] == 0));
+    DOCTEST_CHECK((MOX::colony[1].buildings[BUILDING_COLONY_BASE] == 0));
+    DOCTEST_CHECK(TEST_REPORT::scrapped_bases == 1);
 }
