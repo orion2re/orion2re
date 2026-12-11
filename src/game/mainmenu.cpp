@@ -652,6 +652,29 @@ namespace MAINMENU {
         MOX::save_game_stardates = (char*)allocate::Allocate_Next_Block(MOX::global_data_seg, 1000);
         RUSS::Mox_Update();
 
+        // A startup save request loads before the menu draws anything; if it fails, the menu
+        // comes up as usual (the Antares one when it is active).
+        if (autoload_save_slot >= 0) {
+            const int16_t slot = autoload_save_slot;
+            autoload_save_slot = -1;
+            if (FILEDEF::Load_Game(slot) != 0) {
+                if (MOX::game_type != 2 && MOX::game_type != 3) {
+                    MOX::current_screen = (MOX::game_type == 1) ? SCREEN_HOTSEAT_SELECT_PLAYER : SCREEN_REPORTS;
+                    // The menu's first pass, which plays its opening, is skipped: quitting the
+                    // game back to the menu redraws it as usual.
+                    MOX2::pan_main_menu_panel = 0;
+                } else {
+                    GENDRAW::Warning_Box(HAROLD::H_Message(207));
+                    MOX::current_screen = SCREEN_MAIN_MENU;
+                }
+            } else {
+                MOX::current_screen = SCREEN_MAIN_MENU;
+            }
+            MAINSCR2::main_screen_fade_in_flag = 1;
+            MOX::FULL_DRAW_SCREEN_FLAG = 0;
+            return;
+        }
+
         if (MOX2::pan_main_menu_panel != 0) {
             Reload_Main_Menu_Screen();
             MOX2::pan_main_menu_panel = 0;
@@ -707,11 +730,9 @@ namespace MAINMENU {
             MOX::scanned_field = fields::Scan_Input();
             timer::Mark_Time();
 
-            const int16_t autoload_slot = autoload_save_slot;
-            autoload_save_slot = -1;
-            // Continue (SAVE10.GAM), or a one-shot startup save request.
-            if (autoload_slot >= 0 || input_field == mainmenu->fields[MAIN_MENU_BTN_CONTINUE].field || (last_input_scan == 0x43 && mainmenu->fields[MAIN_MENU_BTN_CONTINUE].field != -1000)) {
-                if (FILEDEF::Load_Game(autoload_slot >= 0 ? autoload_slot : 9) != 0) {
+            // Continue (SAVE10.GAM)
+            if (input_field == mainmenu->fields[MAIN_MENU_BTN_CONTINUE].field || (last_input_scan == 0x43 && mainmenu->fields[MAIN_MENU_BTN_CONTINUE].field != -1000)) {
+                if (FILEDEF::Load_Game(9) != 0) {
                     if (MOX::game_type != 2 && MOX::game_type != 3) {
                         MOX::current_screen = (MOX::game_type == 1) ? SCREEN_HOTSEAT_SELECT_PLAYER : SCREEN_REPORTS;
                     } else {
