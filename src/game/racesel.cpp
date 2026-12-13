@@ -845,13 +845,14 @@ namespace RACESEL {
                 if (RACESEL::color_flag[flag_index] == 0) {
                     const int16_t row_offset = static_cast<int16_t>((flag_index / 4) * 0x88);
                     const int16_t column_offset = static_cast<int16_t>((flag_index % 4) * 0x7C + column_adjust);
+                    const char hotkey[2] = {static_cast<char>('1' + flag_index), '\0'};
 
                     field_ids[flag_index] = fields::Add_Hidden_Field(
                         static_cast<int16_t>(column_offset + 0x60),
                         static_cast<int16_t>(row_offset + 0x90),
                         static_cast<int16_t>(column_offset + 0xB3),
                         static_cast<int16_t>(row_offset + 0xF2),
-                        "",
+                        hotkey,
                         0x29);
                 } else {
                     field_ids[flag_index] = -1000;
