@@ -148,7 +148,7 @@ DOCTEST_TEST_CASE("empire surrender transfers assets caps spies and recalculates
     services.spies[0][1] = 20;
     COLCALC::Init_Surrenders();
     DOCTEST_REQUIRE(COLCALC::May_Surrender_Empire(game::id_player{0}, game::id_player{1}));
-    COLCALC::Surrender_Empire(game::id_player{0}, game::id_player{1});
+    COLCALC::Surrender_Empire(game::current_state, game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(game::current_state)[0].owner) == 0);
     DOCTEST_CHECK(test_colonies::Record(0).owner == game::id_player{0});
 

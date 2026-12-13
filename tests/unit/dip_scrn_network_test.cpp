@@ -3,20 +3,18 @@
 #include "doctest/doctest.h"
 
 namespace {
-    s_player players[2];
+    auto& players = game::current_state.players;
+    constexpr game::id_player speaker{0};
+    constexpr game::id_player listener{1};
     s_dipscrn_net_message sent_message;
     int16_t sent_recipient;
     uint16_t sent_type;
     uint32_t sent_length;
     int send_count;
     int update_count;
-    int16_t surrender_recipient_at_display;
-    int16_t displayed_surrender_player;
+    game::id_player surrender_recipient_at_display;
+    game::id_player displayed_surrender_player;
     int surrender_count;
-}
-
-namespace MOX {
-    s_player* player = players;
 }
 
 namespace DIP_SCRN {
@@ -25,7 +23,7 @@ namespace DIP_SCRN {
     int16_t response_message;
     int16_t old_response_message;
 
-    void __cdecl Get_Human_Surrender_Message(int16_t player_id) {
+    void __cdecl Get_Human_Surrender_Message(game::id_player player_id) {
         displayed_surrender_player = player_id;
     }
 
@@ -35,13 +33,13 @@ namespace DIP_SCRN {
 }
 
 namespace COLCALC {
-    bool __cdecl May_Surrender_Empire(int16_t player_id, int16_t target_id) {
-        return players[player_id].surrender_to != target_id && players[target_id].surrender_to == -1;
+    bool __cdecl May_Surrender_Empire(game::id_player player, game::id_player target) {
+        return players[player.id].surrender_to != target && players[target.id].surrender_to == game::NO_PLAYER;
     }
 
-    void __cdecl Surrender_Empire(int16_t player_id, int16_t target_id) {
+    void Surrender_Empire(game::s_game_state& state, game::id_player player, game::id_player target) {
         ++surrender_count;
-        players[player_id].surrender_to = static_cast<int8_t>(target_id);
+        state.players[player.id].surrender_to = target;
     }
 }
 
@@ -72,7 +70,7 @@ DOCTEST_TEST_CASE("restricted diplomacy Good Bye sends the farewell to the liste
     send_count = 0;
     update_count = 0;
 
-    DIP_SCRN::Send_Repulsive_Diplomacy_Goodbye(0, 1);
+    DIP_SCRN::Send_Repulsive_Diplomacy_Goodbye(speaker, listener);
 
     DOCTEST_REQUIRE(send_count == 1);
     DOCTEST_CHECK(sent_recipient == listener_net_id);
@@ -87,30 +85,30 @@ DOCTEST_TEST_CASE("restricted diplomacy Good Bye sends the farewell to the liste
 }
 
 DOCTEST_TEST_CASE("the listener records a diplomatic surrender before showing the response") {
-    players[0].surrender_to = -1;
-    players[1].surrender_to = -1;
+    players[0].surrender_to = game::NO_PLAYER;
+    players[1].surrender_to = game::NO_PLAYER;
     surrender_count = 0;
-    displayed_surrender_player = -1;
-    surrender_recipient_at_display = -1;
+    displayed_surrender_player = game::NO_PLAYER;
+    surrender_recipient_at_display = game::NO_PLAYER;
     DIP_SCRN::response_message = DIP_NET_MSG_SURRENDER;
     DIP_SCRN::old_response_message = 1;
 
-    DIP_SCRN::Handle_Net_Diplomacy_Surrender(0, 1);
+    DIP_SCRN::Handle_Net_Diplomacy_Surrender(speaker, listener);
 
     DOCTEST_CHECK(surrender_count == 1);
-    DOCTEST_CHECK(surrender_recipient_at_display == 1);
-    DOCTEST_CHECK(displayed_surrender_player == 0);
+    DOCTEST_CHECK(surrender_recipient_at_display == listener);
+    DOCTEST_CHECK(displayed_surrender_player == speaker);
     DOCTEST_CHECK(DIP_SCRN::response_message == 0);
     DOCTEST_CHECK(DIP_SCRN::old_response_message == 0);
 }
 
 DOCTEST_TEST_CASE("the listener does not record a surrender a second time") {
-    players[0].surrender_to = 1;
-    players[1].surrender_to = -1;
+    players[0].surrender_to = listener;
+    players[1].surrender_to = game::NO_PLAYER;
     surrender_count = 0;
 
-    DIP_SCRN::Handle_Net_Diplomacy_Surrender(0, 1);
+    DIP_SCRN::Handle_Net_Diplomacy_Surrender(speaker, listener);
 
     DOCTEST_CHECK(surrender_count == 0);
-    DOCTEST_CHECK(players[0].surrender_to == 1);
+    DOCTEST_CHECK(players[0].surrender_to == listener);
 }

@@ -124,9 +124,8 @@ DOCTEST_TEST_CASE("race statistics layout shrinks as the trait list grows") {
 }
 
 DOCTEST_TEST_CASE("government upgrades preserve the race score modifier") {
-    s_player player = {};
-    s_player* const saved_player = MOX::player;
-    MOX::player = &player;
+    auto& player = game::current_state.players[0];
+    const auto saved_government = player.traits[TRAIT_CURRENT_GOVERNMENT];
 
     constexpr struct {
         GOVERNMENT base;
@@ -142,10 +141,10 @@ DOCTEST_TEST_CASE("government upgrades preserve the race score modifier") {
     for (const auto& test : cases) {
         DOCTEST_CAPTURE(test.upgraded);
         player.traits[TRAIT_CURRENT_GOVERNMENT] = test.base;
-        DOCTEST_CHECK(raceopt::Player_Score_Modifier(0) == test.modifier);
+        DOCTEST_CHECK(raceopt::Player_Score_Modifier(game::id_player{0}) == test.modifier);
         player.traits[TRAIT_CURRENT_GOVERNMENT] = test.upgraded;
-        DOCTEST_CHECK(raceopt::Player_Score_Modifier(0) == test.modifier);
+        DOCTEST_CHECK(raceopt::Player_Score_Modifier(game::id_player{0}) == test.modifier);
     }
 
-    MOX::player = saved_player;
+    player.traits[TRAIT_CURRENT_GOVERNMENT] = saved_government;
 }
