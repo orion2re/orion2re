@@ -815,11 +815,11 @@ namespace OFFICER {
         } else {
             int16_t star_idx = game::Star_Row(current_state, MOX::screen_handoff_star);
             if (star_idx == -1) {
-                star_idx = game::Star_Row(current_state, current_state.planets.at(game::current_state.players.at(MOX::local_player.id).home_planet_id).star_id);
+                star_idx = MAINSCR::Get_Star_Id_For_Officers_Screen();
             }
             officer_star_displayed = game::Star_Key_At_Row(current_state, star_idx);
             officer_star_chosen = game::Star_Key_At_Row(current_state, star_idx);
-            SYS::Init_System_Display(star_idx);
+            if (star_idx >= 0) SYS::Init_System_Display(star_idx);
         }
 
         MOX::draw_officer_to_back = 1;
@@ -1785,7 +1785,8 @@ namespace OFFICER {
                 }
             }
 
-            SYS::Init_System_Display(game::Star_Row(current_state, officer_star_displayed));
+            const auto star_idx = game::Star_Row(current_state, officer_star_displayed);
+            if (star_idx >= 0) SYS::Init_System_Display(star_idx);
             MOX::draw_officer_to_back = 1;
             OFFICER::officer_star_chosen = OFFICER::officer_star_displayed;
             OFFICER::Reload_Officer_Screen_Pictures();
@@ -1848,10 +1849,9 @@ namespace OFFICER {
     }
 
     void __cdecl Wrapper_For_Offscrn_System_Popup(int16_t system_id) {
-        if (system_id > -1) {
-            if (SYS::Ok_To_View_System(system_id, MOX::local_player)) {
-                SYS::Init_System_Display(system_id);
-            }
+        if (system_id < 0) return;
+        if (SYS::Ok_To_View_System(system_id, MOX::local_player)) {
+            SYS::Init_System_Display(system_id);
         }
 
         SYS::Draw_System_Display_Popup(

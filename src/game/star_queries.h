@@ -23,6 +23,13 @@ namespace game {
     inline id_star Star_Key_At_Row(const s_game_state& state, int slot) { return Star_Key_At_Slot(state, slot); }
     inline int Star_Row(const s_game_state& state, id_star key) { return Star_Slot(state, key); }
 
+    inline id_star Home_Star(const s_game_state& state, id_player player) {
+        if (player.id >= state.players.size()) return NO_STAR;
+        const auto planet = state.planets.find(state.players[player.id].home_planet_id);
+        if (planet == state.planets.end() || !state.stars.contains(planet->second.star_id)) return NO_STAR;
+        return planet->second.star_id;
+    }
+
     inline std::optional<id_star> Find_Star_At_Coordinates(const s_game_state& state, int16_t x, int16_t y) {
         for (const auto key : state.star_order) {
             const auto& star = state.stars.at(key);

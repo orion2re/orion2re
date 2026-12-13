@@ -122,6 +122,14 @@ namespace COLSUM {
     }
 
     void __cdecl Colony_Summary_Screen() {
+        if (COLXPORT::N_Colonies(MOX::local_player) == 0) {
+            Clear_List_Col_Array();
+            COLONY::g_colony_n = game::NO_COLONY;
+            MOX::galaxy_map_scanned_star = game::NO_STAR;
+            MOX::current_screen = MOX::return_screen == SCREEN_COLONY_SUMMARY ? SCREEN_MAIN : MOX::return_screen;
+            return;
+        }
+
         MOX2::action_func_t saved_auto_fn = nullptr;
         int16_t input_val = 0;
         int16_t scan_val = 0;

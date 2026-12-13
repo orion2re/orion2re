@@ -588,6 +588,54 @@ DOCTEST_TEST_CASE("colony screen resolves its selected colony key instead of the
     DOCTEST_CHECK(COLONY::colony_handle == colony_id);
 }
 
+DOCTEST_TEST_CASE("empty colony summary returns to the map without loading screen resources") {
+    test::s_game_state fixture;
+    test::s_saved_value screen{MOX::current_screen};
+    test::s_saved_value return_screen{MOX::return_screen};
+    test::s_saved_value selected{COLONY::g_colony_n};
+    test::s_saved_value scanned{MOX::galaxy_map_scanned_star};
+    test::s_saved_value count_override{COLXPORT::cheezy_hack_col_count_state};
+    test::s_saved_array rows{COLSUM::list_col};
+    COLXPORT::cheezy_hack_col_count_state = 0;
+    MOX::current_screen = SCREEN_COLONY_SUMMARY;
+    MOX::return_screen = SCREEN_MAIN;
+    COLONY::g_colony_n = game::id_colony{42};
+    MOX::galaxy_map_scanned_star = game::id_star{42};
+
+    COLSUM::Colony_Summary_Screen();
+
+    DOCTEST_CHECK(MOX::current_screen == SCREEN_MAIN);
+    DOCTEST_CHECK(COLONY::g_colony_n == game::NO_COLONY);
+    DOCTEST_CHECK(MOX::galaxy_map_scanned_star == game::NO_STAR);
+    DOCTEST_CHECK(COLSUM::list_col[0] == game::NO_COLONY);
+}
+
+DOCTEST_TEST_CASE("officer system selection tolerates a missing home planet") {
+    test::s_game_state fixture;
+    test::s_saved_value box{MOX::moveable_box[0]};
+    MOX::moveable_box[0].star_id = game::NO_STAR;
+    auto& state = game::current_state;
+    const auto player = MOX::local_player;
+    state.players[player.id].home_planet_id = game::NO_PLANET;
+    DOCTEST_CHECK(game::Home_Star(state, player) == game::NO_STAR);
+    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen() == -1);
+
+    test_stars::Resize(2);
+    auto& colony_star = test_stars::Record(1);
+    colony_star.has_colony.set(player);
+    state.players[player.id].home_planet_id = game::id_planet{60000};
+    DOCTEST_CHECK(game::Home_Star(state, player) == game::NO_STAR);
+    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen() == 1);
+
+    auto& home = test_planets::Record(60000);
+    home.star_id = game::id_star{60000};
+    DOCTEST_CHECK(game::Home_Star(state, player) == game::NO_STAR);
+    home.star_id = test_stars::Record(0).id;
+    DOCTEST_CHECK(game::Home_Star(state, player) == home.star_id);
+    colony_star.has_colony.reset(player);
+    DOCTEST_CHECK(MAINSCR::Get_Star_Id_For_Officers_Screen() == 0);
+}
+
 DOCTEST_TEST_CASE("colony auto-select preserves a remembered orbit owned by the player") {
     test::s_game_state state;
     test_stars::Resize(1);
@@ -1108,6 +1156,50 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         }
         for (uint32_t i = 0; i < 4; ++i) DOCTEST_CHECK(world.ships.at(game::id_ship{90000 + i}).status == 5);
         DOCTEST_CHECK(world.ships.at(monster.id).status == 0);
+    }
+    DOCTEST_SUBCASE("Antares retreat distinguishes portal row 72 from no portal") {
+        auto& world = game::current_state;
+        world = std::move(*std::make_unique<game::s_game_state>());
+        world.player_count = 2;
+        for (auto& player : world.players) player.objectives = PLAYER_OBJECTIVE_HUMAN;
+        test_stars::Resize(73);
+        auto& portal = test_stars::Record(72);
+        portal.has_dimensional_portal.set_slot(0);
+        portal.x = 120;
+        portal.y = 80;
+        test::s_saved_array saved_first{MSG_::first_msg};
+        test::s_saved_array saved_max{MSG_::max_msgs};
+        test::s_saved_array saved_n{MSG_::n_msgs};
+        test::s_saved_array saved_msgs{MSG_::msgs};
+        for (int i = 0; i < 2; ++i) {
+            MSG_::first_msg[i] = 10 * i;
+            MSG_::max_msgs[i] = 10;
+            MSG_::n_msgs[i] = 0;
+        }
+        ship_slots::Resize(world, 3);
+        for (int i = 0; i < 3; ++i) {
+            s_ship_data ship{.id = game::id_ship{static_cast<uint32_t>(i)}};
+            ship.owner = game::owner_slot{i == 0 ? 1 : 0};
+            ship.position.Set({game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares});
+            ship_slots::Put(world, i, ship);
+        }
+        world.next_ship_id = 3;
+
+        COMBFIND::Process_Retreating_Ships();
+
+        for (int i : {1, 2}) {
+            const auto& ship = ship_slots::At(world, i);
+            DOCTEST_CHECK(ship.status == 0);
+            DOCTEST_CHECK(ship.position.star_id == portal.id);
+            DOCTEST_CHECK(ship.x == portal.x);
+            DOCTEST_CHECK(ship.y == portal.y);
+        }
+        DOCTEST_CHECK(MSG_::n_msgs[0] == 0);
+        DOCTEST_CHECK(ship_slots::At(world, 0).status == 5);
+        DOCTEST_REQUIRE(MSG_::n_msgs[1] == 1);
+        const auto& report = MSG_::msgs[MSG_::first_msg[1]];
+        DOCTEST_CHECK(report.msg_type == MSG_TYPE_FAILED_RETREAT);
+        DOCTEST_CHECK(report.u.retreat.destination.kind == game::e_star_destination::antares);
     }
     free((allocate::s_alloc_header*)MOX::global_data_seg - 1);
     MOX::global_data_seg = nullptr;
