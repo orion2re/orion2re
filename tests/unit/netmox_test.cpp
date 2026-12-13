@@ -122,11 +122,11 @@ namespace {
             colony.producing[0] = game::Queued_Ship_Product(ship.id);
         }
         state.next_ship_id = 1000;
-        state.creation.enabled = true;
-        state.creation.peer = game::id_player{0};
-        state.creation.ship_id_floor = 1000;
-        state.creation.colony_id_floor = state.next_colony_id;
-        state.creation.ships[1] = state.creation.ships[2] = 4;
+        state.creation_budget.enabled = true;
+        state.creation_budget.peer = game::id_player{0};
+        state.creation_budget.ship_id_floor = 1000;
+        state.creation_budget.colony_id_floor = state.next_colony_id;
+        state.creation_budget.ships[1] = state.creation_budget.ships[2] = 4;
     }
 
     void Snapshot_Encode_Mutation_Hook_() {
@@ -1324,38 +1324,38 @@ DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless o
     Fill_Netmox_Roundtrip_State_();
     auto& state = game::current_state;
     entity_allocation::Refresh_Ships(state, game::id_player{0}, MOX::stardate, 2);
-    const auto expected = state.creation;
+    const auto expected = state.creation_budget;
     const auto count = state.ship_slots.size();
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
     MOX::local_player = game::id_player{2};
-    state.creation.ships.fill(0);
+    state.creation_budget.ships.fill(0);
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), size, 1) == 1);
     DOCTEST_CHECK(state.ship_slots.size() == count);
-    DOCTEST_CHECK(state.creation.ships == expected.ships);
-    DOCTEST_CHECK(state.creation.nonplayer_ships == expected.nonplayer_ships);
-    DOCTEST_CHECK(state.creation.peer == game::id_player{2});
+    DOCTEST_CHECK(state.creation_budget.ships == expected.ships);
+    DOCTEST_CHECK(state.creation_budget.nonplayer_ships == expected.nonplayer_ships);
+    DOCTEST_CHECK(state.creation_budget.peer == game::id_player{2});
 }
 
 DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing either colony queue") {
     Scoped_Netmox_Roundtrip_State_ scope;
     Prepare_Ship_Orders_State_();
     auto& state = game::current_state;
-    state.creation = {};
+    state.creation_budget = {};
     ship_slots::Resize(state, 0);
     for (int i = 0; i < 2; ++i) {
         test_colonies::Record(i).producing[0] = COLONY_PRODUCTION_NONE;
     }
-    state.creation.enabled = true;
-    state.creation.peer = game::id_player{0};
-    state.creation.ship_id_floor = state.next_ship_id;
-    state.creation.ships[1] = state.creation.ships[2] = 1;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = game::id_player{0};
+    state.creation_budget.ship_id_floor = state.next_ship_id;
+    state.creation_budget.ships[1] = state.creation_budget.ships[2] = 1;
     const auto base = std::make_unique<game::s_game_state>(state);
     std::array<std::vector<uint8_t>, 2> orders;
     std::array<game::id_ship, 2> keys;
     for (uint32_t peer = 1; peer <= 2; ++peer) {
         state = *base;
-        state.creation.peer = game::id_player{peer};
+        state.creation_budget.peer = game::id_player{peer};
         s_ship_data ship{};
         ship.id = ship_slots::Allocate_Key(state, {});
         keys[peer - 1] = ship.id;
@@ -1733,9 +1733,9 @@ DOCTEST_TEST_CASE("compact snapshots scale with records, preserve ordering, and 
         DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(bytes.data(), bytes.size(), 1));
         DOCTEST_CHECK(state.ships == expected->ships);
         DOCTEST_CHECK(state.ship_slots == expected->ship_slots);
-        DOCTEST_CHECK(state.creation.ships == expected->creation.ships);
-        DOCTEST_CHECK(state.creation.colonies == expected->creation.colonies);
-        DOCTEST_CHECK(state.creation.peer == game::id_player{2});
+        DOCTEST_CHECK(state.creation_budget.ships == expected->creation_budget.ships);
+        DOCTEST_CHECK(state.creation_budget.colonies == expected->creation_budget.colonies);
+        DOCTEST_CHECK(state.creation_budget.peer == game::id_player{2});
         DOCTEST_CHECK(state.colony_reservations[0].empty());
         DOCTEST_CHECK(ship_slots::First_Available_Reservation(state, game::owner_slot{2}) == 7);
     }
@@ -1789,14 +1789,14 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     state.stars.at(game::id_star{0}).colonize_player = game::owner_slot{1};
     state.next_ship_id = 90000;
     state.next_colony_id = 80000;
-    state.creation.enabled = true;
-    state.creation.peer = game::id_player{0};
-    state.creation.ship_id_floor = state.next_ship_id;
-    state.creation.colony_id_floor = state.next_colony_id;
-    state.creation.ships[1] = 2;
-    state.creation.colonies[1] = 1;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = game::id_player{0};
+    state.creation_budget.ship_id_floor = state.next_ship_id;
+    state.creation_budget.colony_id_floor = state.next_colony_id;
+    state.creation_budget.ships[1] = 2;
+    state.creation_budget.colonies[1] = 1;
     const auto host = std::make_unique<game::s_game_state>(state);
-    state.creation.peer = game::id_player{1};
+    state.creation_budget.peer = game::id_player{1};
     auto ship_key = ship_slots::Allocate_Key(state, {});
     s_ship_data ship{};
     ship.id = ship_key;
@@ -1834,32 +1834,32 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     DOCTEST_REQUIRE(!g_game_orders_payload.empty());
     state = *host;
     DOCTEST_SUBCASE("scrapping an existing hull can fund its replacement with zero remaining credit") {
-        const auto creation = state.creation;
-        state.creation.enabled = false;
+        const auto creation = state.creation_budget;
+        state.creation_budget.enabled = false;
         ship_slots::Grow(state, 1);
         auto old = ship;
         old.id = game::id_ship{1};
         ship_slots::Put(state, 0, old);
-        state.creation = creation;
-        state.creation.ships[1] = 0;
+        state.creation_budget = creation;
+        state.creation_budget.ships[1] = 0;
         replaces_retired = true;
     }
     DOCTEST_SUBCASE("ship creation cannot exceed the host's allowance") {
-        state.creation.ships[1] = 0;
+        state.creation_budget.ships[1] = 0;
         valid = false;
     }
     DOCTEST_SUBCASE("colony creation cannot exceed the host's allowance") {
-        state.creation.colonies[1] = 0;
+        state.creation_budget.colonies[1] = 0;
         valid = false;
     }
     DOCTEST_SUBCASE("a matching ship lane does not admit identities older than the issued floor") {
         state.next_ship_id = 90032;
-        state.creation.ship_id_floor = 90016;
+        state.creation_budget.ship_id_floor = 90016;
         valid = false;
     }
     DOCTEST_SUBCASE("a matching colony lane does not admit identities older than the issued floor") {
         state.next_colony_id = 80032;
-        state.creation.colony_id_floor = 80016;
+        state.creation_budget.colony_id_floor = 80016;
         valid = false;
     }
     DOCTEST_SUBCASE("an old turn packet cannot spend a later turn's credits") {
@@ -1876,8 +1876,8 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     };
     DOCTEST_CHECK(decode() == valid);
     if (valid) {
-        DOCTEST_CHECK(state.creation.ships[1] == (replaces_retired ? 0 : 1));
-        DOCTEST_CHECK(state.creation.colonies[1] == 0);
+        DOCTEST_CHECK(state.creation_budget.ships[1] == (replaces_retired ? 0 : 1));
+        DOCTEST_CHECK(state.creation_budget.colonies[1] == 0);
         DOCTEST_CHECK(state.ships.contains(ship_key));
         DOCTEST_CHECK(state.colonies.contains(*colony));
         const auto accepted = std::make_unique<game::s_game_state>(state);

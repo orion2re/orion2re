@@ -490,10 +490,10 @@ namespace COLBLDG {
         const auto& star = world.stars.at(star_id);
 
         const bool live = &world == &game::current_state;
-        if (world.creation.enabled) {
+        if (world.creation_budget.enabled) {
             ship_idx = static_cast<int16_t>(ship_slots::First_Available_Reservation(world, owner));
         }
-        while (!world.creation.enabled && ship_idx < MAX_SHIPS) {
+        while (!world.creation_budget.enabled && ship_idx < MAX_SHIPS) {
             if (ship_slots::Available(world, ship_idx) && ship_slots::Owner(world, ship_idx) == owner) {
                 break;
             }

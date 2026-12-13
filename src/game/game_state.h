@@ -16,7 +16,7 @@
 #include "star_data.h"
 
 namespace game {
-    struct s_creation_allowances {
+    struct s_multiplayer_creation_budget {
         bool enabled = false;
         id_player peer = NO_PLAYER;
         uint32_t ship_id_floor = 0;
@@ -25,7 +25,7 @@ namespace game {
         uint16_t nonplayer_ships = 0;
         std::array<uint16_t, MAX_PLAYERS> colonies{};
 
-        bool operator==(const s_creation_allowances&) const = default;
+        bool operator==(const s_multiplayer_creation_budget&) const = default;
     };
 
     struct s_game_state {
@@ -64,7 +64,7 @@ namespace game {
         uint32_t next_ship_id = 0;
         std::array<uint64_t, MAX_SHIPS> ship_generations{};
 
-        s_creation_allowances creation;
+        s_multiplayer_creation_budget creation_budget;
 
         bool operator==(const s_game_state&) const = default;
     };

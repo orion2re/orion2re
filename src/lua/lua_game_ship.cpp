@@ -298,7 +298,7 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state,
                     "invalid ship copy source or destination");
             }
-            const auto row = current_state.creation.enabled
+            const auto row = current_state.creation_budget.enabled
                 ? ship_slots::First_Available_Reservation(current_state, source->owner)
                 : static_cast<int>(current_state.ship_slots.size());
             if (row < 0 || row >= MAX_SHIPS) {
