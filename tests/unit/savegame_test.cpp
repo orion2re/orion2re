@@ -322,7 +322,7 @@ namespace {
     }
 
     void Bind_State_(State_& state) {
-        game::current_state.creation = {};
+        game::current_state.creation_budget = {};
         for (uint32_t i = 0; i < MAX_PLAYERS; ++i) {
             game::current_state.players[i] = state.players[i];
             game::current_state.players[i].id = game::id_player{i};
@@ -1504,14 +1504,14 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
     TEST_CONFIG_SNAPSHOT::active_config.required_mods.clear();
     auto& state = game::current_state;
     for (auto& queue : state.colony_reservations) queue.clear();
-    state.creation.enabled = true;
-    state.creation.peer = MOX::local_player;
-    state.creation.ship_id_floor = state.next_ship_id;
-    state.creation.colony_id_floor = state.next_colony_id;
-    state.creation.ships[1] = 3;
-    state.creation.nonplayer_ships = 2;
-    state.creation.colonies[1] = 4;
-    const auto expected = state.creation;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = MOX::local_player;
+    state.creation_budget.ship_id_floor = state.next_ship_id;
+    state.creation_budget.colony_id_floor = state.next_colony_id;
+    state.creation_budget.ships[1] = 3;
+    state.creation_budget.nonplayer_ships = 2;
+    state.creation_budget.colonies[1] = 4;
+    const auto expected = state.creation_budget;
     const char description[37] = "Online allowances";
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "allowance save overflow");
@@ -1521,10 +1521,10 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
     SAVEGAME::s_metadata metadata{};
     s_settings settings{};
     uint32_t seed = 0;
-    state.creation.ships[1] = 1;
+    state.creation_budget.ships[1] = 1;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "allowance save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed, &error));
-    DOCTEST_CHECK(state.creation == expected);
+    DOCTEST_CHECK(state.creation_budget == expected);
     DOCTEST_CHECK(reader.Remaining() == 0);
     DOCTEST_CHECK(seed == 123);
     const auto allocation = bytes.size() - SAVEGAME::SECTION_HEADER_SIZE - game_origin::SERIALIZED_SIZE -
@@ -1539,11 +1539,11 @@ DOCTEST_TEST_CASE("multiplayer saves preserve remaining creation allowances and 
         } else {
             invalid[allocation] = 2;
         }
-        state.creation.ships[1] = 1;
-        const auto before = state.creation;
+        state.creation_budget.ships[1] = 1;
+        const auto before = state.creation_budget;
         SERIAL::Reader_ bad(invalid.data(), invalid.size(), "allowance save underflow", true);
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&bad, &metadata, &settings, &seed, &error));
-        DOCTEST_CHECK(state.creation == before);
+        DOCTEST_CHECK(state.creation_budget == before);
         DOCTEST_CHECK(error.find("creation allowances") != std::string::npos);
     }
 }
@@ -2104,7 +2104,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         uint32_t loaded_seed = 0;
 
         DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &loaded_settings, &loaded_seed));
-        if (format == 0 && !game::current_state.creation.enabled) {
+        if (format == 0 && !game::current_state.creation_budget.enabled) {
             const auto& loaded = game::current_state;
             DOCTEST_REQUIRE(loaded.ship_slots.size() < MAX_SHIPS);
             constexpr game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
@@ -2126,9 +2126,9 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             if (saved_reservations == 0) DOCTEST_CHECK(first_spawn == loaded.ship_slots.size());
         } else if (format == 0) {
             const auto& loaded = game::current_state;
-            DOCTEST_CHECK(loaded.creation.enabled);
-            DOCTEST_CHECK(loaded.creation.nonplayer_ships > 0);
-            DOCTEST_CHECK(entity_allocation::Valid(loaded, loaded.creation));
+            DOCTEST_CHECK(loaded.creation_budget.enabled);
+            DOCTEST_CHECK(loaded.creation_budget.nonplayer_ships > 0);
+            DOCTEST_CHECK(entity_allocation::Valid(loaded, loaded.creation_budget));
             const auto row = ship_slots::First_Available_Reservation(loaded, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
             DOCTEST_REQUIRE(row >= 0);
             DOCTEST_CHECK(ship_slots::Available(loaded, row));
@@ -2641,7 +2641,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     game::current_state.colony_reservations[1] = {game::id_colony{70010}, game::id_colony{70011}};
     // This case exercises legacy reservation persistence; online games use allowances.
     MOX::game_type = 0;
-    game::current_state.creation = {};
+    game::current_state.creation_budget = {};
     const auto queues = game::current_state.colony_reservations;
     const auto valid_size = write();
     Clear_State_(*state);

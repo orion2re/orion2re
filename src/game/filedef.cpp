@@ -210,7 +210,7 @@ namespace FILEDEF {
         std::string queue_problem;
         const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current_state, &queue_problem);
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.
-        if (!game::current_state.creation.enabled) SHIPMOVE::Allocate_New_Ship_Slots();
+        if (!game::current_state.creation_budget.enabled) SHIPMOVE::Allocate_New_Ship_Slots();
 
         if (MOX::nebula_screen_seg == 0) {
             MOX::NUM_NEBULAS = 0;

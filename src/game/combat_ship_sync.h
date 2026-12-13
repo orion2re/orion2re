@@ -17,7 +17,7 @@ namespace combat_ship_sync {
         uint32_t next_colony_id = 0;
         std::set<game::id_ship> ships;
         std::set<game::id_colony> colonies;
-        game::s_creation_allowances creation;
+        game::s_multiplayer_creation_budget creation_budget;
     };
 
     inline void Write_Host_Allocation(SERIAL::Writer_& writer, const game::s_game_state& state) {
@@ -27,7 +27,7 @@ namespace combat_ship_sync {
         for (const auto& [key, ship] : state.ships) if (ship.status != 5) writer.Write_Uint32(key.id);
         writer.Write_Uint16(static_cast<uint16_t>(state.colonies.size()));
         for (const auto& [key, colony] : state.colonies) writer.Write_Uint32(key.id);
-        SERIAL::Write_Creation_Allowances(writer, state.creation);
+        SERIAL::Write_Creation_Allowances(writer, state.creation_budget);
     }
 
     inline bool Read_Host_Allocation(SERIAL::Reader_& reader, game::id_player peer, s_host_allocation& result) {
@@ -46,8 +46,8 @@ namespace combat_ship_sync {
             const game::id_colony key{reader.Read_Uint32()};
             if (key.id >= host.next_colony_id || !host.colonies.insert(key).second) return false;
         }
-        if (!SERIAL::Read_Creation_Allowances(reader, peer, host.creation) || !host.creation.enabled ||
-            !entity_allocation::Valid_Counts(host.creation, ships, colonies, host.next_ship_id, host.next_colony_id)) return false;
+        if (!SERIAL::Read_Creation_Allowances(reader, peer, host.creation_budget) || !host.creation_budget.enabled ||
+            !entity_allocation::Valid_Counts(host.creation_budget, ships, colonies, host.next_ship_id, host.next_colony_id)) return false;
         result = std::move(host);
         return true;
     }
@@ -91,8 +91,8 @@ namespace combat_ship_sync {
             const auto key = update.ship.id;
             if (key == game::NO_SHIP || !received_keys.insert(key).second) return false;
             if (host_live && !host_live->contains(key)) return false;
-            if (state.creation.enabled && creator && !state.ships.contains(key) &&
-                (creator->id >= state.player_count || key.id < state.creation.ship_id_floor || key.id % MAX_PLAYERS != creator->id)) return false;
+            if (state.creation_budget.enabled && creator && !state.ships.contains(key) &&
+                (creator->id >= state.player_count || key.id < state.creation_budget.ship_id_floor || key.id % MAX_PLAYERS != creator->id)) return false;
             batch.next_key = std::max(batch.next_key, key.id + 1);
             update.local_row = game::Ship_Row(state, key);
             if (update.local_row >= 0) {
@@ -126,7 +126,7 @@ namespace combat_ship_sync {
     }
 
     inline void Apply_Batch(game::s_game_state& state, const s_batch& batch) {
-        auto creation = state.creation;
+        auto creation = state.creation_budget;
         auto active = entity_allocation::Ship_Count(state);
         for (const auto& update : batch.updates) {
             if (!creation.enabled || !ship_slots::Available(state, update.local_row)) continue;
@@ -142,20 +142,20 @@ namespace combat_ship_sync {
         for (int row = old_extent; row < batch.extent; ++row) {
             if (!batch.updated_rows[row]) state.spare_ship_owners[row] = {};
         }
-        state.creation.enabled = false;
+        state.creation_budget.enabled = false;
         for (const auto& update : batch.updates) ship_slots::Put(state, update.local_row, update.ship);
-        state.creation = creation;
+        state.creation_budget = creation;
         state.next_ship_id = batch.next_key;
     }
 
     inline void Apply_Host_Batch(game::s_game_state& state, const s_batch& batch, const s_host_allocation& host) {
-        if (!entity_allocation::Valid_Counts(host.creation, host.ships.size(), host.colonies.size(), host.next_ship_id, host.next_colony_id)) {
+        if (!entity_allocation::Valid_Counts(host.creation_budget, host.ships.size(), host.colonies.size(), host.next_ship_id, host.next_colony_id)) {
             throw std::logic_error("invalid host creation allowances");
         }
         for (const auto& update : batch.updates) {
             if (!host.ships.contains(update.ship.id)) throw std::logic_error("invalid host participant");
         }
-        state.creation.enabled = false;
+        state.creation_budget.enabled = false;
         for (auto& [key, ship] : state.ships) {
             if (ship.status == 5 || host.ships.contains(key)) continue;
             ship.status = 5;
@@ -171,7 +171,7 @@ namespace combat_ship_sync {
         Apply_Batch(state, batch);
         state.next_ship_id = std::max(state.next_ship_id, host.next_ship_id);
         state.next_colony_id = std::max(state.next_colony_id, host.next_colony_id);
-        state.creation = host.creation;
+        state.creation_budget = host.creation_budget;
         for (auto& queue : state.colony_reservations) queue.clear();
     }
 

@@ -49,16 +49,16 @@ namespace game {
         state.colonies.clear();
         state.next_colony_id = 0;
         for (auto& reservations : state.colony_reservations) reservations.clear();
-        state.creation.colonies.fill(0);
-        state.creation.colony_id_floor = 0;
+        state.creation_budget.colonies.fill(0);
+        state.creation_budget.colony_id_floor = 0;
     }
 
     inline std::optional<id_colony> Create_Colony(s_game_state& state, const s_colony& colony) {
         uint64_t next = state.next_colony_id;
-        if (state.creation.enabled) {
-            const auto peer = state.creation.peer.id;
+        if (state.creation_budget.enabled) {
+            const auto peer = state.creation_budget.peer.id;
             if (state.player_count < 1 || state.player_count > MAX_PLAYERS ||
-                peer >= state.player_count || colony.owner.id >= state.player_count || !state.creation.colonies[colony.owner.id]) return std::nullopt;
+                peer >= state.player_count || colony.owner.id >= state.player_count || !state.creation_budget.colonies[colony.owner.id]) return std::nullopt;
             next += (peer + MAX_PLAYERS - next % MAX_PLAYERS) % MAX_PLAYERS;
         }
         if (next >= NO_COLONY.id) return std::nullopt;
@@ -68,7 +68,7 @@ namespace game {
         if (!inserted) return std::nullopt;
         it->second.id = key;
         state.next_colony_id = key.id + 1;
-        if (state.creation.enabled) --state.creation.colonies[colony.owner.id];
+        if (state.creation_budget.enabled) --state.creation_budget.colonies[colony.owner.id];
         return key;
     }
 

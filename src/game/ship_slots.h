@@ -33,11 +33,11 @@ namespace ship_slots {
         auto& slot = state.ship_slots.at(row);
         const bool old_active = slot != game::NO_SHIP && At(state, row).status != 5;
         const bool new_active = ship.id != game::NO_SHIP && ship.status != 5;
-        if (state.creation.enabled && new_active && !old_active &&
+        if (state.creation_budget.enabled && new_active && !old_active &&
             !entity_allocation::Can_Create_Ship(state, ship.owner)) throw std::logic_error("ship allowance exhausted");
         const auto account = [&]() {
-            if (!state.creation.enabled) return;
-            if (new_active && !old_active) --*entity_allocation::Ship_Allowance(state.creation, ship.owner);
+            if (!state.creation_budget.enabled) return;
+            if (new_active && !old_active) --*entity_allocation::Ship_Allowance(state.creation_budget, ship.owner);
         };
         if (slot == ship.id && ship.id != game::NO_SHIP) {
             if (old_active && !new_active) entity_allocation::Retire_Ship(state, At(state, row));
@@ -104,7 +104,7 @@ namespace ship_slots {
     }
 
     inline int First_Available_Reservation(const game::s_game_state& state, game::owner_slot owner) {
-        if (state.creation.enabled) {
+        if (state.creation_budget.enabled) {
             if (!entity_allocation::Can_Create_Ship(state, owner)) return -1;
             for (int slot = 0; slot < std::ssize(state.ship_slots); ++slot) if (Available(state, slot)) return slot;
             return state.ship_slots.size() < MAX_SHIPS ? static_cast<int>(state.ship_slots.size()) : -1;

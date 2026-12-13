@@ -900,12 +900,12 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     const auto reservations = std::make_unique<game::s_game_state>(world);
     s_ship_design design{};
     design.ship_type = SHIP_TYPE_COLONY;
-    world.creation.peer = game::id_player{1};
+    world.creation_budget.peer = game::id_player{1};
     const auto first_ship = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
     DOCTEST_REQUIRE(first_ship != game::NO_SHIP);
     DOCTEST_CHECK(first_ship.id % MAX_PLAYERS == 1);
     world = *reservations;
-    world.creation.peer = game::id_player{2};
+    world.creation_budget.peer = game::id_player{2};
     const auto second_ship = COLBLDG::Create_Ship_From_Design(game::id_player{2}, &design, game::id_colony{0});
     DOCTEST_REQUIRE(second_ship != game::NO_SHIP);
     DOCTEST_CHECK(second_ship.id % MAX_PLAYERS == 2);

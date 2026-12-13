@@ -1093,8 +1093,8 @@ namespace SAVEGAME {
             if (error_text != nullptr) *error_text = "invalid ship count";
             return false;
         }
-        const bool save_allowances = game::current_state.creation.enabled && (MOX::game_type == 2 || MOX::game_type == 3);
-        if (save_allowances && !entity_allocation::Valid(game::current_state, game::current_state.creation)) {
+        const bool save_allowances = game::current_state.creation_budget.enabled && (MOX::game_type == 2 || MOX::game_type == 3);
+        if (save_allowances && !entity_allocation::Valid(game::current_state, game::current_state.creation_budget)) {
             if (error_text) *error_text = "invalid creation allowances";
             return false;
         }
@@ -1183,7 +1183,7 @@ namespace SAVEGAME {
         if (save_allowances) {
             Write_Section_Header(writer, SECTION_TYPE_ALLOCATION, SECTION_FORMAT_VERSION,
                 SECTION_FLAG_REQUIRED, SERIAL::CREATION_ALLOWANCES_BYTES);
-            SERIAL::Write_Creation_Allowances(*writer, game::current_state.creation);
+            SERIAL::Write_Creation_Allowances(*writer, game::current_state.creation_budget);
         }
         Write_Section_Header(writer, SECTION_TYPE_ORIGIN, SECTION_FORMAT_VERSION,
             SECTION_FLAG_REQUIRED, game_origin::SERIALIZED_SIZE);
@@ -1219,7 +1219,7 @@ namespace SAVEGAME {
         Write_Game_State(game::current_state, &prior_writer, &MOX::settings, 0, e_state_stream::rollback);
         const uint32_t prior_state_size = prior_writer.Length();
         const auto prior_spare_ship_owners = game::current_state.spare_ship_owners;
-        const auto prior_creation = game::current_state.creation;
+        const auto prior_creation = game::current_state.creation_budget;
         // A load from the menu can replace a world with no leader catalog yet.
         const auto prior_leaders = game::current_state.leaders;
         orion2re::lua::game::s_semantic_state_replacement
@@ -1239,7 +1239,7 @@ namespace SAVEGAME {
                 exitm::Exit_With_Message("unable to restore native load checkpoint");
             }
             prior->spare_ship_owners = prior_spare_ship_owners;
-            prior->creation = prior_creation;
+            prior->creation_budget = prior_creation;
             prior->leaders = prior_leaders;
             publish_state(std::move(*prior));
         };
@@ -1290,7 +1290,7 @@ namespace SAVEGAME {
         bool config_snapshot_applied = false;
         game_origin::s_origin loaded_origin;
         bool found_origin = false;
-        game::s_creation_allowances loaded_creation;
+        game::s_multiplayer_creation_budget loaded_creation;
         bool found_creation = false;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
@@ -1471,12 +1471,12 @@ namespace SAVEGAME {
         const auto saved_ship_extent = metadata->version == LEGACY_VERSION
             ? size_t{ORIGINAL_MAX_SHIPS} : game::current_state.ship_slots.size();
         if (found_creation) {
-            game::current_state.creation = loaded_creation;
+            game::current_state.creation_budget = loaded_creation;
             for (auto& queue : game::current_state.colony_reservations) queue.clear();
         } else {
             ship_slots::Allocate_Reservations(game::current_state, MOX::local_player,
                 metadata->game_type, metadata->stardate, MOX::antarans, saved_ship_extent);
-            if (game::current_state.creation.enabled) {
+            if (game::current_state.creation_budget.enabled) {
                 game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);
             }
         }

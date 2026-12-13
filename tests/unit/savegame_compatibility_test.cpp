@@ -186,10 +186,10 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
                 if (slot < saved_extent) ++saved_reservations;
             }
         }
-        if (game_state.creation.enabled) {
-            DOCTEST_CHECK(game_state.creation.nonplayer_ships == quota);
+        if (game_state.creation_budget.enabled) {
+            DOCTEST_CHECK(game_state.creation_budget.nonplayer_ships == quota);
             first = ship_slots::First_Available_Reservation(game_state, antaran);
-            DOCTEST_CHECK(entity_allocation::Valid(game_state, game_state.creation));
+            DOCTEST_CHECK(entity_allocation::Valid(game_state, game_state.creation_budget));
         } else {
             DOCTEST_REQUIRE(total_reservations == std::max(quota, saved_reservations));
             if (saved_reservations < quota) DOCTEST_CHECK(ship_slots::Owner(game_state, saved_extent) == antaran);

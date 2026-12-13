@@ -278,7 +278,7 @@ namespace COLONIZE {
         auto& player = state.players[owner.id];
         auto* planet = &target->second;
         const bool is_reused = planet->colony_id != game::NO_COLONY;
-        if (state.creation.enabled && !is_reused) {
+        if (state.creation_budget.enabled && !is_reused) {
             const auto priority = factions::Player(state.stars.at(planet->star_id).colonize_player);
             if (priority != game::NO_PLAYER && priority != owner) return false;
         }
@@ -288,7 +288,7 @@ namespace COLONIZE {
                 !existing->second.outpost_flag || existing->second.planet_id != planet_id) return false;
         }
         auto& reservations = state.colony_reservations[owner.id];
-        const bool legacy_reservation = require_reservation && !state.creation.enabled;
+        const bool legacy_reservation = require_reservation && !state.creation_budget.enabled;
         if (!is_reused && legacy_reservation && reservations.empty()) return false;
         const auto reserved = is_reused ? planet->colony_id : legacy_reservation ? reservations.front() : game::NO_COLONY;
         const auto colony_id = INITGAME::Init_Colony(state, reserved, planet_id, owner);
