@@ -6,18 +6,18 @@
 
 - Added project icons for game windows, Windows executables, macOS app bundles, and Linux launchers.
 - Restored numeric-keypad input with Num Lock enabled. Keypad Enter now works like the main Enter key in dialogs and other controls.
+- Added number-key shortcuts for choosing a banner color during race selection.
 - Made fast screen fade-outs consistently follow the configured screen-fade speed, including diplomacy, council meetings, Antaran visits, and cinematics.
 - Corrected strategic speed in the Ship Scan popup, including speeds for colony, outpost, and transport ships. Ship Scan and Design Dock now account for the configured Phase Shifter travel-speed multiplier.
-- Added number-key shortcuts for choosing a banner color during race selection.
 - Startup save loading (`-load-save`, or `/load-save` on Windows) now skips the main-menu animation. If the save is unavailable, the game opens the menu without waiting on an invisible prompt.
 - Added a `-seed` startup option (`/seed` on Windows) to reproduce new-game generation with the same settings, mods, and engine version. Loading a save still restores its saved random state. See [Startup options](manual/legacy-modding/configuration.md#startup-options).
 - Added [opt-in compressed autosave backups](manual/user-facing-changes/interface.md#auto-backup), kept separately for each game. Old backups are not removed automatically.
-- The shipped configuration now opens a 1280×960 window instead of 640×480, without changing the game's internal resolution.
 - The colony industry breakdown now lists Robotic Factory output and pollution before recycling and mining bonuses.
 - Spy, Agent, Telepath, and Spy Master bonuses now display as flat values; Ordnance bonuses display as percentages. These are display changes only.
 - Restored yellow highlighting for the count, rather than the entire weapon label, when a tactical weapon is out of ammo or cannot fire again yet. Disabled weapons still display in red.
 - Removed the crew rank from the Guardian's ship info panel.
 - The configuration popup shown after loading a save now uses mod names instead of package IDs.
+- The shipped configuration now opens a 1280×960 window instead of 640×480, without changing the game's internal resolution.
 
 ### Fixes
 
@@ -54,15 +54,24 @@
 
 These changes apply when the named mod is enabled, not to every game profile.
 
-- **v1.50 (Basic):** Preserve the player's End of Turn Wait setting in multiplayer, also inherited by mods based on Basic unless overridden.
-- **Improved:** Revised satellite counts, planet placement, and climate-generation tables.
-- **Improved:** Raised the tactical flyer limit to 1,000 per side (2,000 total) and updated Sakkra AI race variants on Hard and Impossible.
-- **Improved Multiplayer:** Disabled wormhole generation and removed its separate planet-special chance override so it inherits Improved's table.
-- **Improved Multiplayer:** Corrected race-creation text to show the multiplayer limit of -10 negative picks rather than the single-player limit of -12.
-- **ICE:** Increased the population freight limit from 50 to 100.
-- **VDC GM3:** Hid enemy-spy counts on the Races screen.
-- **VDC GM3:** Raised starting cash to 100 BC, allowed colonies to finish multiple ships, freighters, spies, or androids per turn, and rebalanced galaxy generation, fighter behavior, defenses, and ship systems. Cryogen now grants the Mauler Device as a fallback when none of its three late-game beam weapons are available.
-- **v1.50 (Basic) and Improved:** Updated bundled help text, including multiplayer controls.
+- **Basic:**
+  - Preserve the player's End of Turn Wait setting in multiplayer, also inherited by mods based on Basic unless overridden.
+  - Updated bundled help text, including multiplayer controls.
+- **Improved:**
+  - Updated mapmod: Revised satellite counts, planet placement, and climate-generation tables.
+  - Raised the tactical flyer limit to 1,000 per side (2,000 total)
+  - Updated Sakkra AI race variants on Hard and Impossible.
+  - Updated bundled help text, including multiplayer controls.
+- **Improved Multiplayer:**
+  - Corrected race-creation text to show the multiplayer limit of -10 negative picks rather than the single-player limit of -12.
+- **ICE:**
+  - Increased the population freight limit from 50 to 100.
+- **VDC GM3:**
+  - Hid enemy-spy counts on the Races screen.
+  - Raised starting cash to 100 BC.
+  - Allowed colonies to finish multiple ships, freighters, spies, or androids per turn.
+  - Rebalanced galaxy generation, fighter behavior, defenses, and ship systems.
+  - Cryogen now grants the Mauler Device as a fallback when none of its three late-game beam weapons are available.
 
 ### Installation and documentation
 
@@ -105,13 +114,22 @@ Happy 30th anniversary, MOO2!
 
 These changes apply when the named mod is enabled, not to every game profile.
 
-- **v1.50 (Basic) and Improved:** Broadened the package compatibility declarations to accept older versions recorded in saves. Improved is now 26.12, and Improved multiplayer uses that version.
-- **Improved:** Set starting cash to 20 BC in Pre-Warp and 100 BC in Post-Warp games. Increased the population freight limit from 50 to 100. Allowed two buildings to be scrapped per colony per turn, with matching message text.
-- **Improved:** Updated Sakkra and Trilarian AI race variants on Hard and Impossible. Revised star, satellite, and planet climate generation.
-- **Improved Multiplayer and VDC GM3:** Apply the base gameplay package before the mirroring dependency so the mirroring settings take precedence over conflicting base settings.
-- **Full Mirror and Full Mirror except home systems:** Fixed stationary space monsters not being copied to the corresponding systems in mirrored sectors.
-- **v1.20 and Improved:** Corrected the package conflicts so neither can be enabled together with VDC GM3.
-- **VDC GM3:** Fixed Cryogen technology cleanup so the Bomber Bays and Heavy Fighter Bays combination no longer leaves Ground Batteries available alongside Powered Armor.
+- **v1.50 (Basic) and Improved:**
+  - Broadened the package compatibility declarations to accept older versions recorded in saves. Improved is now 26.12, and Improved multiplayer uses that version.
+- **Improved:**
+  - Set starting cash to 20 BC in Pre-Warp and 100 BC in Post-Warp games.
+  - Allowed two buildings to be scrapped per colony per turn, with matching message text.
+  - Increased the population freight limit from 50 to 100.
+  - Updated Sakkra and Trilarian AI race variants on Hard and Impossible.
+  - Updated mapmod: Revised star, satellite, and planet climate generation.
+- **Improved Multiplayer and VDC GM3:**
+  - Apply the base gameplay package before the mirroring dependency so the mirroring settings take precedence over conflicting base settings.
+- **Full Mirror and Full Mirror except home systems:**
+  - Fixed stationary space monsters not being copied to the corresponding systems in mirrored sectors.
+- **v1.20 and Improved:**
+  - Corrected the package conflicts so neither can be enabled together with VDC GM3.
+- **VDC GM3:**
+  - Fixed Cryogen technology cleanup so the Bomber Bays and Heavy Fighter Bays combination no longer leaves Ground Batteries available alongside Powered Armor.
 
 ### Installation and documentation
 
@@ -181,21 +199,29 @@ These changes apply when the named mod is enabled, not to every game profile.
 
 These changes apply when the named mod is enabled, not to every game profile.
 
-- **v1.50 (Basic):** Now puts serious turn reports first, disables VSync, uses faster screen fades, and leaves history graphs unsmoothed; several of these preferences were previously set only by Improved.
-- **v1.50 (Basic):** Ship Design's Design button now preserves the chosen shield and computer, while Clear updates them to the best available models.
-- **v1.50 (Basic):** Now selects classic Maximum-galaxy display and zoom behavior, also inherited by mods based on Basic unless overridden.
-- **v1.50 (Basic):** Set the earliest comet, supernova, and time-space-anomaly events to turn 150.
-- **v1.50 (Basic):** Converted the bundled English text replacements to editable JSON5 files and refreshed event, interface, and help wording.
-- **Improved:** Revised Elerian and Trilarian AI race choices on Impossible difficulty.
-- **Improved:** Delayed the earliest Antaran attacks to turn 150 in Pre-Warp games and turn 120 in Average-start games, and reduced attack frequency.
-- **Improved:** Maximum galaxies now use 90 stars; disabled satellite trimming on smaller maps and revised climate-generation chances in young and average-age galaxies.
-- **Improved:** Aquatic races now treat Tundra as Swamp rather than Terran, with matching help text.
-- **Improved:** Increased stationary Dragon structure to 600 and event Dragon structure to 3,000, and removed their Class I shields.
-- **Improved:** Adjusted the Colony Tech Review order for Recyclotron and Robotic Factory.
-- **ICE:** Removed custom main-menu version-label placement to use the shared layout.
-- Shortened the displayed name of Only Home Systems Mirrored to Home Systems Mirrored; its behavior is unchanged.
-- Updated bundled galaxy-size and enemy-presence filter help, and refreshed Improved's race-creation wording.
-- Removed the standalone No Diplomacy Reports mod; Improved multiplayer and VDC GM3 retain that restriction in their own settings, while single-player Improved leaves reports available.
+- **v1.50 (Basic):**
+  - Disables VSync and uses faster screen fades
+  - Now puts serious turn reports first.
+  - Leaves history graphs unsmoothed.
+  - Ship Design's Design button now preserves the chosen shield and computer, while Clear updates them to the best available models.
+  - Now selects classic Maximum-galaxy display and zoom behavior, also inherited by mods based on Basic unless overridden.
+  - Set the earliest comet, supernova, and time-space-anomaly events to turn 150.
+  - Converted the bundled English text replacements to editable JSON5 files and refreshed event, interface, and help wording.
+  - Updated bundled galaxy-size and enemy-presence filter help text.
+- **Improved:**
+  - Revised Elerian and Trilarian AI race choices on Impossible difficulty.
+  - Delayed the earliest Antaran attacks to turn 150 in Pre-Warp games and turn 120 in Average-start games, and reduced attack frequency.
+  - Maximum galaxies now use 90 stars; disabled satellite trimming on smaller maps and revised climate-generation chances in young and average-age galaxies.
+  - Aquatic races now treat Tundra as Swamp rather than Terran, with matching help text.
+  - Increased stationary Dragon structure to 600 and event Dragon structure to 3,000, and removed their Class I shields.
+  - Adjusted the Colony Tech Review order for Recyclotron and Robotic Factory.
+  - Updated bundled galaxy-size and enemy-presence filter help text, and refreshed race-creation wording.
+- **ICE:**
+  - Removed custom main-menu version-label placement to use the shared layout.
+- **Mirror:**
+  - Shortened the displayed name of Only Home Systems Mirrored to Home Systems Mirrored; its behavior is unchanged.
+- **noreport:**
+  - Removed the standalone No Diplomacy Reports mod; the Improved-multiplayer and VDC-GM3 mods retain that restriction in their own settings, while single-player Improved leaves reports available.
 
 ### Installation and documentation
 
