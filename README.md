@@ -38,6 +38,25 @@ Linux is supported, but we don't currently provide prebuilt Linux packages.
 To run the game natively on Linux, you'll need to [build it from source](#build).
 The ZIP instructions above are for Windows and macOS.
 
+### Verify a download
+
+New releases and `main` builds include GitHub build provenance attestations for
+the game ZIPs, documentation ZIP, and PDF. To check a release file before
+extracting or opening it, sign in with the [GitHub CLI](https://cli.github.com/)
+using `gh auth login`, then run this with the actual tag and filename:
+
+```sh
+TAG=YOUR_RELEASE_TAG
+gh attestation verify "orion2re-win-win64-${TAG}.zip" \
+  --repo orion2re/orion2re \
+  --signer-workflow orion2re/orion2re/.github/workflows/ci.yml \
+  --source-ref "refs/tags/${TAG}"
+```
+
+For development downloads, use `--source-ref refs/heads/main` instead. This
+checks the downloaded file against the signed workflow provenance; it does not
+replace platform code signing. Older releases may not have attestations.
+
 ### Development builds
 
 To try a development build, select a successful `main` run under
