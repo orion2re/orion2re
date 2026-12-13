@@ -8,6 +8,16 @@
 - Restored numeric-keypad input with Num Lock enabled. Keypad Enter now works like the main Enter key in dialogs and other controls.
 - Made fast screen fade-outs consistently follow the configured screen-fade speed, including diplomacy, council meetings, Antaran visits, and cinematics.
 - Corrected strategic speed in the Ship Scan popup, including speeds for colony, outpost, and transport ships. Ship Scan and Design Dock now account for the configured Phase Shifter travel-speed multiplier.
+- Added number-key shortcuts for choosing a banner color during race selection.
+- Startup save loading (`-load-save`, or `/load-save` on Windows) now skips the main-menu animation. If the save is unavailable, the game opens the menu without waiting on an invisible prompt.
+- Added a `-seed` startup option (`/seed` on Windows) to reproduce new-game generation with the same settings, mods, and engine version. Loading a save still restores its saved random state. See [Startup options](manual/legacy-modding/configuration.md#startup-options).
+- Added [opt-in compressed autosave backups](manual/user-facing-changes/interface.md#auto-backup), kept separately for each game. Old backups are not removed automatically.
+- The shipped configuration now opens a 1280×960 window instead of 640×480, without changing the game's internal resolution.
+- The colony industry breakdown now lists Robotic Factory output and pollution before recycling and mining bonuses.
+- Spy, Agent, Telepath, and Spy Master bonuses now display as flat values; Ordnance bonuses display as percentages. These are display changes only.
+- Restored yellow highlighting for the count, rather than the entire weapon label, when a tactical weapon is out of ammo or cannot fire again yet. Disabled weapons still display in red.
+- Removed the crew rank from the Guardian's ship info panel.
+- The configuration popup shown after loading a save now uses mod names instead of package IDs.
 
 ### Fixes
 
@@ -16,7 +26,10 @@
 - Fixed overlapping ship explosions repeatedly triggering destruction of the same ship, which could crash tactical combat.
 - Fixed colony-slot reservations after loading saves so available colony ships can colonize without waiting for another turn.
 - Fixed research help lists omitting unlocked Hyper-advanced technologies for Uncreative empires.
+- Fixed race score modifiers being lost after a government upgrade.
+- Restored ship reservations after loading saves so queued builds use the correct ship slots. Multiplayer hosts now receive a warning about damaged or overlapping saved ship queues; the game does not repair those queues automatically.
 - Improved save, mod, and multiplayer compatibility errors to identify missing or incompatible mods, required and installed versions, load-order differences, and mismatched scripts or gameplay settings. Unsupported or incomplete save data now produces more specific explanations.
+- Sound-effect stream errors now identify the sound entry, audio driver, and WAV format, and distinguish unsupported formats from audio-device failures.
 
 ### Multiplayer
 
@@ -24,12 +37,18 @@
 - Added a host prompt when a human player disconnects: continue with AI controlling that empire, or autosave and end the session for everyone. The autosave preserves human control of the disconnected empire; if the drop interrupts turn resolution, it saves from the start of resolution. Failed saves leave the prompt open. Set `multiplayer silent_player_drop = true;` on the host to restore automatic AI takeover without a prompt. See [Multiplayer](manual/multiplayer.md#disconnects-and-recovery).
 - Lost connections now return players to the main menu with a notice instead of leaving them in an interrupted session. When the host chooses to autosave and end after a disconnect, the other players are notified and return to the menu too.
 - Fixed turn synchronization when a player disconnects while orders are being collected, avoiding repeated counting of that player's orders or waiting for data that can no longer arrive.
+- If only one connected player remains, the session and subsequent saves stay in multiplayer mode by default. Set `multiplayer auto_single_player_change = true;` to switch to single-player at the end of the turn instead.
+- The current host stays in charge across turns as long as they remain eligible, including when a resumed game's host is not in the first player slot.
+- Fixed a desync caused by sending duplicate AI boarding actions during Auto combat.
+- Fixed human-to-human diplomacy so restricted farewells reach the other player and accepted surrenders transfer the empire during normal turn processing.
+- Multiplayer configuration checks no longer reject a match solely because of unrelated local-only configuration schema changes. Synchronized gameplay settings are still checked, and older save identities remain supported.
 
 ### Modding and configuration
 
 - Added the host-only `new_game.postprocess` Lua event after native map transformations. Bundled mirror mods now use it, restoring 1.50 ordering and preventing removed marooned heroes from becoming duplicate hiring candidates. Existing duplicated leaders in saves are not repaired.
 - Fixed new-game Lua setup and custom galaxy generation on Online multiplayer hosts. The host runs setup and shares the resulting game state with guests.
 - Added `colony lander_tech` lists for colony, outpost, and transport ships. Mods can equip newly created designs with a researched Phase Shifter and the strongest listed stealth device. Existing ships are not retrofitted, and the previous stealth flags remain supported as a fallback. See [Ships and fleets](manual/game-mechanics/ships-and-fleets.md#fleet-maintenance-and-landing-ships).
+- Mods can declare [aliases for former package IDs](authoring-mods/packages-and-manifests.md#renaming-a-package). Basic, Improved, and Improved Multiplayer now use `basic`, `improved`, and `improved-mp`; `v150`, `v150i`, and `v150i-mp` still work in `enable` commands and existing saves. New saves record the canonical IDs.
 
 ### Bundled mods
 
@@ -37,11 +56,18 @@ These changes apply when the named mod is enabled, not to every game profile.
 
 - **v1.50 (Basic):** Preserve the player's End of Turn Wait setting in multiplayer, also inherited by mods based on Basic unless overridden.
 - **Improved:** Revised satellite counts, planet placement, and climate-generation tables.
+- **Improved:** Raised the tactical flyer limit to 1,000 per side (2,000 total) and updated Sakkra AI race variants on Hard and Impossible.
 - **Improved Multiplayer:** Disabled wormhole generation and removed its separate planet-special chance override so it inherits Improved's table.
 - **Improved Multiplayer:** Corrected race-creation text to show the multiplayer limit of -10 negative picks rather than the single-player limit of -12.
 - **ICE:** Increased the population freight limit from 50 to 100.
 - **VDC GM3:** Hid enemy-spy counts on the Races screen.
+- **VDC GM3:** Raised starting cash to 100 BC, allowed colonies to finish multiple ships, freighters, spies, or androids per turn, and rebalanced galaxy generation, fighter behavior, defenses, and ship systems. Cryogen now grants the Mauler Device as a fallback when none of its three late-game beam weapons are available.
 - **v1.50 (Basic) and Improved:** Updated bundled help text, including multiplayer controls.
+
+### Installation and documentation
+
+- New release and `main` game ZIPs, documentation ZIPs, and PDFs include GitHub build attestations so downloads can be verified against the publishing workflow.
+- Added [guidance for forks on optional save extensions](development/save-extensions.md) that do not affect gameplay or multiplayer compatibility.
 
 ## 2.0.2
 
