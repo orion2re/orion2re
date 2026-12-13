@@ -25,6 +25,7 @@
 #include "game/save_sections.h"
 #include "game/game_origin.h"
 #include "game/creation_serialization.h"
+#include "game/history_serialization.h"
 #include "lua/lua_game_ship_identity.h"
 
 #include <cstdio>
@@ -110,7 +111,7 @@ namespace {
             + 2 * (1 + MAX_PLAYERS);
         const size_t ships = player_count_offset + 2 + MAX_PLAYERS * player_size;
         const size_t report_count = ships + sizeof(uint16_t) + sizeof(uint32_t) +
-            game::current_state.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 + MOX::NUM_NEBULAS * 5 + 12;
+            game::current_state.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 + MOX::NUM_NEBULAS * 5 + SERIAL::HISTORY_METADATA_BYTES;
         constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
         const size_t tail = report_count + 2 + MAX_REPORTS * SERIAL::REPORT_BYTES + 1 + MAX_PLAYERS + BITMAP(MAX_STARS) +
             EVENT_COUNT * SERIAL::EVENT_BYTES + MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
@@ -599,7 +600,7 @@ namespace {
         MOX::moveable_box[0].id = 0;
         MOX::moveable_box[0].star_id = game::id_star{0};
         Fill_Bytes_(MOX::moveable_box_order, sizeof(MOX::moveable_box_order), 11);
-        Fill_Bytes_(MOX::bill_savegame, sizeof(MOX::bill_savegame), 12);
+        game::current_state.history_metadata = {12, 7, 21, 24, 27, 30};
         Fill_Bytes_(REPORT::something_interesting_happened, sizeof(REPORT::something_interesting_happened), 13);
         Fill_Bytes_(REPORT::done_colonize_check, sizeof(REPORT::done_colonize_check), 14);
         std::array<uint8_t, EVENT_COUNT * SERIAL::LEGACY_EVENT_BYTES> events{};
@@ -670,7 +671,7 @@ namespace {
         memset(&MOX::antarans, 0, sizeof(MOX::antarans));
         std::ranges::fill(MOX::moveable_box, s_movable_box{});
         memset(MOX::moveable_box_order, 0, sizeof(MOX::moveable_box_order));
-        memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
+        game::current_state.history_metadata = {};
         memset(REPORT::reports, 0, sizeof(REPORT::reports));
         memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
         memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
@@ -1441,7 +1442,7 @@ DOCTEST_TEST_CASE("version 0 ship locations migrate to configured ranges") {
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1500) == 1500);
 }
 
-DOCTEST_TEST_CASE("version 9 preserves game origin and failed loads leave it unchanged") {
+DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back history metadata on a failed load") {
     auto state = std::make_unique<State_>();
     Bind_State_(*state);
     Fill_State_(*state);
@@ -1483,10 +1484,13 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and failed loads leave it unc
             changed[changed.size() - game_origin::SERIALIZED_SIZE + 2] = 13;
         }
         game_origin::state.date = {2027, 1, 2};
+        const game::s_history_metadata prior_history{19, 345, 12, 23, 34, 45};
+        game::current_state.history_metadata = prior_history;
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&invalid, &metadata, &settings, &seed, &error));
         DOCTEST_CHECK(error.find("game origin") != std::string::npos);
+        DOCTEST_CHECK(game::current_state.history_metadata == prior_history);
         DOCTEST_CHECK(game_origin::state.date.year == 2027);
         DOCTEST_CHECK(game_origin::state.date.month == 1);
         DOCTEST_CHECK(game_origin::state.date.day == 2);
@@ -1806,7 +1810,6 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     s_antaran expected_antarans = MOX::antarans;
     s_movable_box expected_boxes[5] = {};
     int16_t expected_box_order[5] = {};
-    int16_t expected_bill[6] = {};
     s_report expected_reports[MAX_REPORTS] = {};
     s_report expected_legacy_reports[MAX_REPORTS] = {};
     s_event_data expected_events[36] = {};
@@ -1931,7 +1934,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
 
     memcpy(expected_boxes, MOX::moveable_box, sizeof(MOX::moveable_box));
     memcpy(expected_box_order, MOX::moveable_box_order, sizeof(MOX::moveable_box_order));
-    memcpy(expected_bill, MOX::bill_savegame, sizeof(MOX::bill_savegame));
+    const auto expected_history = game::current_state.history_metadata;
     memcpy(expected_reports, REPORT::reports, sizeof(REPORT::reports));
     memcpy(expected_events, EVENTS::event_data, sizeof(EVENTS::event_data));
     memcpy(expected_messages, MSG_::msgs, sizeof(MSG_::msgs));
@@ -2094,6 +2097,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         legacy + version_offset,
         legacy_size - version_offset);
     const uint32_t version_zero_size = legacy_size + sizeof(legacy_version);
+    // The frozen v0 fixture uses patterned metadata, unlike the v9 test world.
+    const game::s_history_metadata expected_legacy_history{23869, 7177, -26527, -23932, 17820, -3011};
 
     TEST_CONFIG_SNAPSHOT::commit_count = 0;
     for (int format = 0; format < 3; ++format) {
@@ -2257,7 +2262,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(memcmp(&MOX::moveable_box[0], &expected_system_box, sizeof(expected_system_box)) == 0);
         DOCTEST_CHECK(memcmp(MOX::moveable_box + 1, expected_boxes + 1, 4 * sizeof(s_movable_box)) == 0);
         DOCTEST_CHECK(memcmp(MOX::moveable_box_order, expected_box_order, sizeof(MOX::moveable_box_order)) == 0);
-        DOCTEST_CHECK(memcmp(MOX::bill_savegame, expected_bill, sizeof(MOX::bill_savegame)) == 0);
+        DOCTEST_CHECK(game::current_state.history_metadata == (format == 0 ? expected_history : expected_legacy_history));
         Check_Reports_(format == 0 ? expected_reports : expected_legacy_reports);
         for (int type = 0; type < EVENT_COUNT; ++type) {
             DOCTEST_CAPTURE(type);

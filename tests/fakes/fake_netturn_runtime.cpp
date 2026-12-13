@@ -56,7 +56,6 @@ namespace MOX {
 
 
     s_colony* colony = nullptr;
-    int16_t bill_savegame[6] = {};
     uint16_t FULL_DRAW_SCREEN_FLAG;
     s_save_game_description save_game_description[10];
 } // namespace MOX

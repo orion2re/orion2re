@@ -20,6 +20,7 @@
 #include "game/build_queue.h"
 #include "game/netproto.h"
 #include "game/creation_serialization.h"
+#include "game/history_serialization.h"
 #include "game/ship_ids.h"
 #include "game/leader_serialization.h"
 #include "game/planet_serialization.h"
@@ -188,7 +189,7 @@ namespace {
             MAX_NEBULAS * sizeof(s_nebula) +
             sizeof(EVENTS::last_event_year) +
             sizeof(EVENTS::event_delay_count) +
-            sizeof(MOX::bill_savegame) + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
+            SERIAL::HISTORY_METADATA_BYTES + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
     }
 
     size_t Snapshot_Ships_Offset_(const std::vector<uint8_t>& bytes) {
@@ -222,7 +223,6 @@ namespace {
         s_antaran saved_antarans = MOX::antarans;
         uint32_t saved_random_seed = game_random::Get_Random_Seed();
         int16_t saved_report_count = REPORT::n_reports;
-        std::array<int16_t, 6> saved_bill_savegame = {};
         std::array<s_report, 50> saved_reports = {};
         std::array<s_event_data, 36> saved_event_data = {};
         std::array<uint8_t, MAX_PLAYERS> saved_first_msg = {};
@@ -243,7 +243,6 @@ namespace {
         std::vector<s_nebula> nebulas = std::vector<s_nebula>(MAX_NEBULAS);
 
         Scoped_Netmox_Roundtrip_State_() {
-            std::memcpy(saved_bill_savegame.data(), MOX::bill_savegame, sizeof(MOX::bill_savegame));
             std::memcpy(saved_reports.data(), REPORT::reports, sizeof(REPORT::reports));
             std::memcpy(saved_event_data.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
             std::memcpy(saved_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
@@ -281,7 +280,6 @@ namespace {
             netcode::g_net_send_hook = saved_net_send_hook;
             game_random::Set_Random_Seed(saved_random_seed);
             REPORT::n_reports = saved_report_count;
-            std::memcpy(MOX::bill_savegame, saved_bill_savegame.data(), sizeof(MOX::bill_savegame));
             std::memcpy(REPORT::reports, saved_reports.data(), sizeof(REPORT::reports));
             std::memcpy(EVENTS::event_data, saved_event_data.data(), sizeof(EVENTS::event_data));
             std::memcpy(MSG_::first_msg, saved_first_msg.data(), sizeof(MSG_::first_msg));
@@ -338,7 +336,7 @@ namespace {
         std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
         std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
         std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
-        std::memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
+        game::current_state.history_metadata = {};
         std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
 
         for (int i = 0; i < game::current_state.player_count; ++i) {
@@ -444,9 +442,7 @@ namespace {
             MOX::nebula[i].type = (int8_t)(9 + i);
         }
 
-        for (int i = 0; i < 6; ++i) {
-            MOX::bill_savegame[i] = (int16_t)(600 + i);
-        }
+        game::current_state.history_metadata = {600, 61, 602, 603, 604, 605};
 
         MOX::antarans.attack_notified_mask = game::player_bitmap::From_Byte(3);
         MOX::antarans.attack_pressure = 4;
@@ -588,7 +584,7 @@ DOCTEST_TEST_CASE("broadcast differential layout still matches legacy fixed-size
     DOCTEST_CHECK(sizeof(MSG_::first_msg) == MAX_PLAYERS * sizeof(MSG_::first_msg[0]));
     DOCTEST_CHECK(sizeof(MSG_::max_msgs) == MAX_PLAYERS * sizeof(MSG_::max_msgs[0]));
     DOCTEST_CHECK(sizeof(MSG_::n_msgs) == MAX_PLAYERS * sizeof(MSG_::n_msgs[0]));
-    DOCTEST_CHECK(sizeof(MOX::bill_savegame) == 6 * sizeof(MOX::bill_savegame[0]));
+    DOCTEST_CHECK(SERIAL::HISTORY_METADATA_BYTES == 12);
 }
 
 DOCTEST_TEST_CASE("broadcast snapshot maximum fits the shared network payload limit") {
@@ -897,7 +893,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::array<uint8_t, MAX_PLAYERS> expected_max_msgs = {};
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
     std::array<s_MSG, 100> expected_msgs = {};
-    std::array<int16_t, 6> expected_bill = {};
+    const auto expected_history = game::current_state.history_metadata;
     std::vector<s_nebula> expected_nebulas(MOX::nebula, MOX::nebula + MAX_NEBULAS);
     const s_antaran expected_antarans = MOX::antarans;
 
@@ -907,7 +903,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::memcpy(expected_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
     std::memcpy(expected_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
     std::memcpy(expected_msgs.data(), MSG_::msgs, sizeof(MSG_::msgs));
-    std::memcpy(expected_bill.data(), MOX::bill_savegame, sizeof(MOX::bill_savegame));
 
     std::vector<uint8_t> payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), (uint32_t)payload.size());
@@ -938,7 +933,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
     std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
     std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
-    std::memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
+    game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
     // A fresh guest has never run local new-game or save-load initialization.
@@ -1010,7 +1005,7 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     }
     DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
     DOCTEST_CHECK(std::memcmp(MOX::nebula, expected_nebulas.data(), MAX_NEBULAS * sizeof(s_nebula)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::bill_savegame, expected_bill.data(), sizeof(MOX::bill_savegame)) == 0);
+    DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());
@@ -1122,7 +1117,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     MOX::nebula[0].x = 44;
     EVENTS::last_event_year = 654321u;
     EVENTS::event_delay_count = 4;
-    MOX::bill_savegame[1] = 777;
+    game::current_state.history_metadata.next_sample = 77;
 
     DOCTEST_SUBCASE("unchanged snapshot length") {}
     DOCTEST_SUBCASE("snapshot grows") {
@@ -1157,7 +1152,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::array<uint8_t, MAX_PLAYERS> expected_max_msgs = {};
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
     std::array<s_MSG, 100> expected_msgs = {};
-    std::array<int16_t, 6> expected_bill = {};
+    const auto expected_history = game::current_state.history_metadata;
     std::vector<s_nebula> expected_nebulas(MOX::nebula, MOX::nebula + MAX_NEBULAS);
     const s_antaran expected_antarans = MOX::antarans;
 
@@ -1167,7 +1162,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::memcpy(expected_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
     std::memcpy(expected_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
     std::memcpy(expected_msgs.data(), MSG_::msgs, sizeof(MSG_::msgs));
-    std::memcpy(expected_bill.data(), MOX::bill_savegame, sizeof(MOX::bill_savegame));
 
     std::vector<uint8_t> next_payload(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t next_payload_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(next_payload.data(), (uint32_t)next_payload.size());
@@ -1203,7 +1197,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
     std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
     std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
-    std::memset(MOX::bill_savegame, 0, sizeof(MOX::bill_savegame));
+    game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(diff_payload.data(), (size_t)diff_payload_len, 0) == 1);
@@ -1240,7 +1234,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(std::memcmp(MSG_::msgs, expected_msgs.data(), sizeof(MSG_::msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
     DOCTEST_CHECK(std::memcmp(MOX::nebula, expected_nebulas.data(), MAX_NEBULAS * sizeof(s_nebula)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::bill_savegame, expected_bill.data(), sizeof(MOX::bill_savegame)) == 0);
+    DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
     const uint32_t payload_roundtrip_len = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload_roundtrip.data(), (uint32_t)payload_roundtrip.size());

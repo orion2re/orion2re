@@ -13,6 +13,7 @@
 #include "game/ship_serialization.h"
 #include "game/ship_slots.h"
 #include "game/turn_oracle_history.h"
+#include "game/history_serialization.h"
 
 namespace {
     struct s_history_fixture {
@@ -124,7 +125,7 @@ namespace {
             bytes.insert(bytes.end(), record.begin(), record.end());
         }
         bytes.insert(bytes.end(), {0, 0, 0xff, 0xff}); // Closed system box.
-        zeroes(164 + 12 - 4);
+        zeroes(164 + SERIAL::HISTORY_METADATA_BYTES - 4);
         zeroes(2 + MAX_REPORTS * (keyed ? SERIAL::REPORT_BYTES : SERIAL::LEGACY_REPORT_BYTES) + 1 + MAX_PLAYERS + 128);
         const auto roster = std::make_unique<game::s_game_state>();
         for (int type = 0; type < EVENT_COUNT; ++type) {

@@ -36,7 +36,7 @@ namespace turn_oracle {
             KEN::Ken_Init();
             HAROLD::Harold_Init();
             ERIC::Eric_Init();
-            BILL::Bill_Init();
+            BILL::Bill_Init(game::current_state);
             SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(bytes.size()), "invalid oracle save", true);
             SAVEGAME::s_metadata metadata = {};
             s_settings settings = {};

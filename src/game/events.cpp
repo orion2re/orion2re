@@ -2611,7 +2611,7 @@ namespace EVENTS {
 
             int32_t bldg_costs[MAX_PLAYERS];
             if (event_subtype == 0) {
-                COLCALC::Compute_Total_Building_Costs(bldg_costs);
+                COLCALC::Compute_Total_Building_Costs(game::current_state, bldg_costs);
             }
 
             int16_t player_indices[MAX_PLAYERS];

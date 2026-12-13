@@ -245,7 +245,7 @@ namespace INITGAME {
         KEN::Ken_Init();
         HAROLD::Harold_Init();
         ERIC::Eric_Init();
-        BILL::Bill_Init();
+        BILL::Bill_Init(game::current_state);
         MAINSCR::Update_Star_Owners();
         RUSS::Mox_Update();
 
