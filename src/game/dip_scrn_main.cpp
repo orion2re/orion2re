@@ -2145,7 +2145,7 @@ namespace DIP_SCRN {
                     case 4:
                         done = 1;
                         if (net_mode == 1) {
-                            Send_Repulsive_Diplomacy_Goodbye(speaker_player_id, listener_player_id);
+                            Send_Repulsive_Diplomacy_Goodbye(speaker, listener);
                         }
                         break;
                 }
