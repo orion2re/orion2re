@@ -295,7 +295,7 @@ namespace COLCALC {
     void __cdecl Resolve_Research_Completion(s_player*, bool, int64_t) {
     }
 
-    void __cdecl Compute_Total_Building_Costs(int32_t* player_costs) {
+    void Compute_Total_Building_Costs(const game::s_game_state&, int32_t* player_costs) {
         memset(player_costs, 0, MAX_PLAYERS * sizeof(*player_costs));
     }
 }

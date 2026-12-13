@@ -15,6 +15,7 @@
 #include "game/savegame.h"
 #include "game/game_origin.h"
 #include "creation_serialization.h"
+#include "history_serialization.h"
 #include "colony_reservations.h"
 
 #include "config/config_loader.h"
@@ -802,7 +803,7 @@ namespace SAVEGAME {
             writer->Write_Uint16(MOX::fleet_icon_button_count);
             writer->Write_Uint8(MOX::NUM_NEBULAS);
             for (int i = 0; i < MOX::NUM_NEBULAS; ++i) Write_Nebula(writer, &MOX::nebula[i]);
-            Write_Int16_Array(writer, MOX::bill_savegame, 6);
+            SERIAL::Write_History_Metadata(*writer, state.history_metadata);
             writer->Write_Uint16(REPORT::n_reports);
             for (int i = 0; i < MAX_REPORTS; ++i) SERIAL::Write_Report(writer, &REPORT::reports[i]);
             writer->Write_Uint8(REPORT::done_player_reports.To_Byte());
@@ -941,7 +942,7 @@ namespace SAVEGAME {
                     if (MOX::nebula[i].type < 0 || MOX::nebula[i].type >= 12) return false;
                 }
             }
-            Read_Int16_Array(reader, MOX::bill_savegame, 6);
+            if (!SERIAL::Read_History_Metadata(*reader, state.history_metadata)) return false;
             const uint16_t report_count = reader->Read_Uint16();
             if (report_count > MAX_REPORTS) return false;
             REPORT::n_reports = report_count;

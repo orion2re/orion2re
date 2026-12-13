@@ -639,7 +639,6 @@ namespace MOX {
 
     extern int8_t black_hole_anim_count[MAX_STARS];
 
-    extern int16_t bill_savegame[6];
     extern uint16_t antaran_resource_level;
     extern s_crew_data crew_data[CREW_QUALITY_COUNT];
     extern uint16_t chance_for_antaran_invasion;

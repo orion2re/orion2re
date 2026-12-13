@@ -5,6 +5,7 @@
 #include <type_traits>
 
 #include "consts.h"
+#include "history_metadata.h"
 #include "object_ids.h"
 #include "player_bitmap.h"
 #include "orion2_consts.h"
@@ -161,10 +162,10 @@ struct s_player {
     int8_t evolutionary_upgrade_traits[TRAIT_COUNT];
     int8_t picked_evolutionary_upgrade;
     int8_t applied_evolutionary_upgrade;
-    int8_t fleet_history[350];
-    int8_t tech_history[350];
-    int8_t population_history[350];
-    int8_t production_history[350];
+    int8_t fleet_history[game::HISTORY_SAMPLE_CAPACITY];
+    int8_t tech_history[game::HISTORY_SAMPLE_CAPACITY];
+    int8_t population_history[game::HISTORY_SAMPLE_CAPACITY];
+    int8_t production_history[game::HISTORY_SAMPLE_CAPACITY];
     uint8_t spies[MAX_PLAYERS];
     int8_t history_btns;
     game::player_bitmap ignoring;

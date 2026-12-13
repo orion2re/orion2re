@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "game/game_origin.h"
 #include "creation_serialization.h"
+#include "history_serialization.h"
 #include "ship_location_queries.h"
 #include "player_roster.h"
 #include "ship_slots.h"
@@ -737,7 +738,7 @@ namespace NETMOX {
 
         writer.Write_Uint16(EVENTS::event_delay_count);
 
-        writer.Write_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
+        SERIAL::Write_History_Metadata(writer, state.history_metadata);
         writer.Write_Uint32(MOX::settings.start_of_game_seed);
         game_origin::Write(&writer, &game_origin::state);
         SERIAL::Write_Creation_Allowances(writer, state.creation_budget);
@@ -995,7 +996,9 @@ namespace NETMOX {
 
         EVENTS::event_delay_count = reader.Read_Int16();
 
-        reader.Read_Bytes(MOX::bill_savegame, sizeof(MOX::bill_savegame));
+        if (!SERIAL::Read_History_Metadata(reader, state.history_metadata)) {
+            exitm::Exit_With_Message("invalid broadcast history metadata");
+        }
         MOX::settings.start_of_game_seed = reader.Read_Uint32();
         if (!game_origin::Read(&reader, &game_origin::state)) {
             exitm::Exit_With_Message("invalid broadcast game origin");

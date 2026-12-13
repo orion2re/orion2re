@@ -27,7 +27,6 @@ namespace MOX {
 
 
     s_colony* colony = nullptr;
-    int16_t bill_savegame[6] = {};
     uint16_t antaran_resource_level = 0;
     uint16_t chance_for_antaran_invasion = 0;
     uint16_t disallow_saves_code = 0;

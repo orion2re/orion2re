@@ -746,7 +746,6 @@ namespace MOX {
     int16_t fleet_box_ship_stack;
     s_ship_icon ship_icon[SHIP_ICON_COUNT];
     int8_t black_hole_anim_count[MAX_STARS];
-    int16_t bill_savegame[6] = {2, 0, 0, 0, 0, 0};
     uint16_t antaran_resource_level;
     s_crew_data crew_data[CREW_QUALITY_COUNT] = {
         {0, 0, 0, 0},

@@ -8,6 +8,7 @@
 
 #include "colony_data.h"
 #include "consts.h"
+#include "history_metadata.h"
 #include "leader_data.h"
 #include "object_ids.h"
 #include "planet_data.h"
@@ -32,6 +33,7 @@ namespace game {
         // Players
         std::array<s_player, MAX_PLAYERS> players = player_roster::Make_Roster();
         int16_t player_count = 0;
+        s_history_metadata history_metadata;
 
         // Planets
         std::map<id_planet, s_planet_data> planets;

@@ -5,10 +5,10 @@ struct s_animation_header;
 
 namespace BILL {
     /** Initializes the bill-history scaling defaults for a new session. */
-    void __cdecl Bill_Init();
+    void Bill_Init(game::s_game_state& state);
 
     void __cdecl Cache_Player_Scientist_Anim();
-    void __cdecl Record_History();
+    void Record_History(game::s_game_state& state);
 
     /** Returns the selected player's scientist animation filename.
      *  @param player_index Player whose race selects the animation file.
@@ -18,7 +18,7 @@ namespace BILL {
     /** Returns the visible history window start and writes the history span.
      *  @param out_history_length Receives the number of history entries to show.
      */
-    int16_t __cdecl Get_History_Params(int16_t* out_history_length);
+    int16_t Get_History_Params(const game::s_game_state& state, int32_t stardate, int16_t* out_history_length);
 
     void __cdecl Bill_Default(void);
 
@@ -137,8 +137,6 @@ namespace BILL {
      *  @param adjust_y True to vertically recenter after font changes.
      */
     void __cdecl _Squeeze_Print(int16_t x, int16_t y, const char* str, int16_t limit_w, s_animation_header* bitmap, int16_t alignment, bool adjust_y);
-
-    void __cdecl Record_History();
 
     void __cdecl Set_Plyr_Info_Btns(int16_t btn_val);
 
