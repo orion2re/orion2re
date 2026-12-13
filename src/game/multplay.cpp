@@ -413,9 +413,10 @@ namespace MULTPLAY {
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
             Restore_Hotseat_Map_Info();
 
-            const auto home_planet_id = game::current_state.players.at(MOX::local_player.id).home_planet_id;
-            s_star_data* star = &game::current_state.stars.at(game::current_state.planets.at(home_planet_id).star_id);
-            MAINSCR::Center_Map(star->x, star->y);
+            const auto& state = game::current_state;
+            if (const auto star = state.stars.find(game::Home_Star(state, MOX::local_player)); star != state.stars.end()) {
+                MAINSCR::Center_Map(star->second.x, star->second.y);
+            }
         } else {
             MOX::current_screen = SCREEN_MAIN_NEXT_TURN;
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;

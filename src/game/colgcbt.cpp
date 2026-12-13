@@ -178,12 +178,13 @@ namespace COLGCBT {
         N_ATK_UNIT_ROWS = 3;
         N_DEF_UNIT_ROWS = 3;
 
+        // The colony resource loader uses the star handle to load officer art.
+        COLONY::Set_Colony_Globals(colony_idx);
         COLONY::Set_Colony_Font();
         COLONY::Load_Colony_Screen_Seg();
         Load_Combat_Anims();
 
         COLONY::using_colony_screen_palette = 1;
-        COLONY::Set_Colony_Globals(colony_idx);
         COLONY::sys_disp_star_handle = COLONY::star_handle;
         COLONY::drawing_display = 0;
         COLONY::valid_colony = 1;

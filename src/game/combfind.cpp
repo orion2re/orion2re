@@ -257,13 +257,13 @@ namespace COMBFIND {
 
         constexpr int16_t retreat_location_count = MAX_STARS + 1;
         s_retreat_report report[MAX_PLAYERS * retreat_location_count];
-        int16_t player_retreat_target[MAX_PLAYERS];
+        // Unset means not yet searched; NO_STAR means no return portal was found.
+        std::array<std::optional<game::id_star>, MAX_PLAYERS> player_retreat_target{};
         std::vector<game::id_ship> retreating;
         auto& world = current_state;
         s_ship_move_info move_info;
 
         memset(report, 0, sizeof(report));
-        memset(player_retreat_target, 0xFF, sizeof(player_retreat_target));
 
         for (int16_t i = static_cast<int16_t>(game::current_state.ship_slots.size()) - 1; i >= 0; --i) {
             if (game::current_state.ship_slots[i] == game::NO_SHIP) continue;
@@ -272,21 +272,21 @@ namespace COMBFIND {
             if (game::Ship_Orbit_Row(current_state, ship->position) == game::ANTARES_POSITION) {
                 int8_t owner = factions::Legacy_Code(ship->owner);
                 if (owner < 0 || owner >= MAX_PLAYERS) continue;
-                if (player_retreat_target[owner] == -1) {
-                    player_retreat_target[owner] = 0x48; /* 'H' */
+                auto& retreat_target = player_retreat_target[owner];
+                if (!retreat_target) {
+                    retreat_target = game::NO_STAR;
                     uint32_t valid_star_count = 0;
-                    for (int16_t j = 0; j < std::ssize(current_state.star_order); ++j) {
-                        const auto target_id = current_state.star_order[j];
+                    for (const auto target_id : current_state.star_order) {
                         if (game::current_state.stars.at(target_id).has_dimensional_portal.test_slot(owner)) {
                             valid_star_count++;
                             if (game_random::Random(valid_star_count) == 1) {
-                                player_retreat_target[owner] = j;
+                                retreat_target = target_id;
                             }
                         }
                     }
                 }
 
-                if (player_retreat_target[owner] == 0x48) {
+                if (*retreat_target == game::NO_STAR) {
                     const auto leader_idx = ship->officer_id;
                     if (leader_idx != game::NO_LEADER) {
                         auto& leader = current_state.leaders.at(leader_idx.id);
@@ -303,10 +303,10 @@ namespace COMBFIND {
                     report[owner * retreat_location_count + game::ANTARES_POSITION].reason = 0;
                     SHIPS::Kill_Ship(*ship);
                 } else {
-                    int16_t target_loc = player_retreat_target[owner];
-                    game::Set_Ship_Orbit_At_Row(current_state, ship->position, target_loc, game::ANTARES_POSITION);
-                    ship->x = game::current_state.stars.at(game::Star_Key_At_Row(current_state, target_loc)).x;
-                    ship->y = game::current_state.stars.at(game::Star_Key_At_Row(current_state, target_loc)).y;
+                    const auto& star = current_state.stars.at(*retreat_target);
+                    ship->position.Set({game::e_ship_location::at_star, *retreat_target});
+                    ship->x = star.x;
+                    ship->y = star.y;
                     ship->status = 0;
                 }
             } else if (ship->status == 9) {
