@@ -2248,9 +2248,9 @@ namespace MAINSCR {
     }
 
     void __cdecl Change_Home_Star_Name() {
-        int16_t player_idx = MOX::Legacy_Local_Player_Slot();
-        s_player* player = &game::current_state.players[player_idx];
-        int16_t star_idx = game::Star_Row(game::current_state, game::current_state.planets.at(player->home_planet_id).star_id);
+        const auto& state = game::current_state;
+        const int16_t star_idx = game::Star_Row(state, game::Home_Star(state, MOX::local_player));
+        if (star_idx < 0) return;
 
         int16_t center_y = namestar::Star_Name_Popup_Map_Center_Y();
         int16_t center_x = namestar::Star_Name_Popup_Map_Center_X();
@@ -2336,13 +2336,11 @@ namespace MAINSCR {
     }
 
     int16_t __cdecl Get_Star_Id_For_Officers_Screen() {
-        int16_t player_num = MOX::Legacy_Local_Player_Slot();
-        const auto home_planet_id = game::current_state.players[player_num].home_planet_id;
-        int16_t star_idx = -1;
+        const auto& state = game::current_state;
 
         // Check if a specific system is selected in the UI
         if (MOVEBOX::Moveable_Box_Selected(0) != 0) {
-            star_idx = game::Star_Row(game::current_state, MOX::moveable_box[0].star_id.get());
+            const int16_t star_idx = game::Star_Row(state, MOX::moveable_box[0].star_id.get());
             if (star_idx != -1) {
                 if (HAROLD::Player_Has_Colony(MOX::local_player, star_idx)) {
                     return star_idx;
@@ -2350,23 +2348,17 @@ namespace MAINSCR {
             }
         }
 
-        // Search for the first star system where the player has a colony, starting from home
-        int16_t home_star_idx = game::Star_Row(game::current_state, game::current_state.planets.at(home_planet_id).star_id);
-        star_idx = home_star_idx;
-
-        for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
+        const int16_t home_star_idx = game::Star_Row(state, game::Home_Star(state, MOX::local_player));
+        int16_t star_idx = std::max<int16_t>(0, home_star_idx);
+        const auto star_count = std::ssize(state.star_order);
+        for (int16_t i = 0; i < star_count; ++i) {
             if (HAROLD::Player_Has_Colony(MOX::local_player, star_idx)) {
                 return star_idx;
             }
-            star_idx = (star_idx + 1) % std::ssize(game::current_state.stars);
+            star_idx = (star_idx + 1) % star_count;
         }
 
-        // Fallback to home star if no colony found or galaxy has no stars
-        if (star_idx == -1) {
-            star_idx = home_star_idx;
-        }
-
-        return star_idx;
+        return home_star_idx;
     }
 
     /**
