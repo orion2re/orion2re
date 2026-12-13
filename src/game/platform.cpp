@@ -1121,6 +1121,7 @@ namespace platform {
     e_present_scaler g_present_scaler = PRESENT_SCALER_PIXELART;
     int32_t g_window_width = 640;
     int32_t g_window_height = 480;
+    uint8_t g_window_resizable = 1;
     uint8_t g_fullscreen = 0;
     uint8_t* offscreen_surface;
     float g_raw_mouse_x;
@@ -1673,7 +1674,10 @@ namespace platform {
             return 0;
         }
 
-        SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+        SDL_WindowFlags window_flags = SDL_WINDOW_HIDDEN;
+        if (g_window_resizable != 0) {
+            window_flags |= SDL_WINDOW_RESIZABLE;
+        }
         if (g_fullscreen != 0) {
             window_flags |= SDL_WINDOW_FULLSCREEN;
         }

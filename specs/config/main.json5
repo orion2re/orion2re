@@ -4089,9 +4089,21 @@
       bind_root: { header: "game/platform.h", symbol: "platform::g_window_height" },
     },
 
+    window_resizable: {
+      title: "Resizable window",
+      description: "Allows the game window to be resized in windowed mode.",
+      remarks: "Set to false to prevent resizing. Changes take effect the next time the game starts. Alt+Enter still toggles fullscreen.",
+      examples: ["interface window_resizable = false;"],
+      group: "interface",
+      namespace: "interface",
+      type: "bool",
+      default: true,
+      bind_root: { header: "game/platform.h", symbol: "platform::g_window_resizable" },
+    },
+
     fullscreen: {
       title: "Start in fullscreen",
-      description: "Starts the game in fullscreen instead of a resizable window.",
+      description: "Starts the game in fullscreen instead of windowed mode.",
       remarks: "Changes take effect the next time the game starts. Fullscreen uses the desktop resolution. Alt+Enter still toggles fullscreen without changing this setting.",
       examples: ["interface fullscreen = true;"],
       group: "interface",
