@@ -153,12 +153,12 @@ DOCTEST_TEST_CASE("manual black-hole warning precedes the no-marines rejection")
 DOCTEST_TEST_CASE("manual network boarding sends one boarding action") {
     TEST_BOARDING::Reset_();
     MOX::cur_ship = 0;
-    MOX::combat_data[0].owner = 0;
+    MOX::combat_data[0].owner = game::owner_slot{0};
     MOX::combat_data[0].marine_count = 6;
-    MOX::combat_data[1].owner = 1;
+    MOX::combat_data[1].owner = game::owner_slot{1};
     MOX::combat_data[1].ftl_type = DRIVE_NO_DRIVE;
     MOX::combat_data[1].x = 1;
-    MOX::PLAYER_NUM = 0;
+    MOX::local_player = game::id_player{0};
     MOX::net_flag = 1;
     TEST_BOARDING::Set_Boarding_Popup_(2, 3);
 
