@@ -26,6 +26,30 @@ namespace platform {
         constexpr int32_t k_cursor_pixel_count = k_cursor_dimension * k_cursor_dimension;
         constexpr uint16_t k_input_queue_capacity = 256;
 
+        SDL_Window* Create_Main_Window() {
+            const SDL_PropertiesID props = SDL_CreateProperties();
+            if (props == 0) {
+                return nullptr;
+            }
+
+            const bool auto_x = g_window_x == k_window_position_auto;
+            const bool auto_y = g_window_y == k_window_position_auto;
+            // Center a missing axis when the other is set so SDL requests an explicit position.
+            const int32_t auto_position = auto_x && auto_y ? SDL_WINDOWPOS_UNDEFINED : SDL_WINDOWPOS_CENTERED;
+            const bool configured =
+                SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Orion2 Redone") &&
+                SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, g_window_width) &&
+                SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, g_window_height) &&
+                SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, auto_x ? auto_position : g_window_x) &&
+                SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, auto_y ? auto_position : g_window_y) &&
+                SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true) &&
+                SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, g_window_resizable != 0) &&
+                SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, g_fullscreen != 0);
+            SDL_Window* window = configured ? SDL_CreateWindowWithProperties(props) : nullptr;
+            SDL_DestroyProperties(props);
+            return window;
+        }
+
         void Set_Window_Icon(SDL_Window* window) {
             s_vfs_file* file = vfs::fopen("orion2re.bmp", "rb");
             if (file == nullptr) {
@@ -1121,6 +1145,8 @@ namespace platform {
     e_present_scaler g_present_scaler = PRESENT_SCALER_PIXELART;
     int32_t g_window_width = 640;
     int32_t g_window_height = 480;
+    int32_t g_window_x = k_window_position_auto;
+    int32_t g_window_y = k_window_position_auto;
     uint8_t g_window_resizable = 1;
     uint8_t g_fullscreen = 0;
     uint8_t* offscreen_surface;
@@ -1674,17 +1700,9 @@ namespace platform {
             return 0;
         }
 
-        SDL_WindowFlags window_flags = SDL_WINDOW_HIDDEN;
-        if (g_window_resizable != 0) {
-            window_flags |= SDL_WINDOW_RESIZABLE;
-        }
-        if (g_fullscreen != 0) {
-            window_flags |= SDL_WINDOW_FULLSCREEN;
-        }
-
-        g_sdl_window = SDL_CreateWindow("Orion2 Redone", g_window_width, g_window_height, window_flags);
+        g_sdl_window = Create_Main_Window();
         if (g_sdl_window == nullptr) {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "platform: SDL_CreateWindow failed: %s", SDL_GetError());
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "platform: window creation failed: %s", SDL_GetError());
             SDL_DestroyMutex(g_present_cursor_mutex);
             g_present_cursor_mutex = nullptr;
             SDL_DestroyMutex(g_input_queue_mutex);

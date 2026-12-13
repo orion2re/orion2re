@@ -4089,6 +4089,32 @@
       bind_root: { header: "game/platform.h", symbol: "platform::g_window_height" },
     },
 
+    window_x: {
+      title: "Window X position",
+      description: "Sets the initial horizontal desktop coordinate of the game window.",
+      remarks: "Negative coordinates are allowed. The default, 32768, means automatic placement. Changes take effect after restarting. The window manager may ignore the requested position, notably on Wayland.",
+      examples: ["interface window_x = 100;"],
+      group: "interface",
+      namespace: "interface",
+      type: "int32",
+      constraints: { min: -32768, max: 32768 },
+      default: 32768,
+      bind_root: { header: "game/platform.h", symbol: "platform::g_window_x" },
+    },
+
+    window_y: {
+      title: "Window Y position",
+      description: "Sets the initial vertical desktop coordinate of the game window.",
+      remarks: "Negative coordinates are allowed. The default, 32768, means automatic placement. Changes take effect after restarting. The window manager may ignore the requested position, notably on Wayland.",
+      examples: ["interface window_y = 100;"],
+      group: "interface",
+      namespace: "interface",
+      type: "int32",
+      constraints: { min: -32768, max: 32768 },
+      default: 32768,
+      bind_root: { header: "game/platform.h", symbol: "platform::g_window_y" },
+    },
+
     window_resizable: {
       title: "Resizable window",
       description: "Allows the game window to be resized in windowed mode.",

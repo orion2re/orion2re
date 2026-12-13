@@ -95,6 +95,37 @@ DOCTEST_TEST_CASE("startup display settings preserve defaults and accept overrid
     DOCTEST_CHECK(platform::g_fullscreen == 0);
 }
 
+DOCTEST_TEST_CASE("startup window coordinates are optional and signed") {
+    const auto x = Variable_Id_("interface.window_x");
+    const auto y = Variable_Id_("interface.window_y");
+    DOCTEST_REQUIRE(x != config::CONFIG_NO_VARIABLE);
+    DOCTEST_REQUIRE(y != config::CONFIG_NO_VARIABLE);
+    config::s_effective_config effective;
+    DOCTEST_REQUIRE(config::Initialize_Effective_Config(&effective));
+    DOCTEST_CHECK(effective.state.values[x].integer_value == platform::k_window_position_auto);
+    DOCTEST_CHECK(effective.state.values[y].integer_value == platform::k_window_position_auto);
+
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Apply_("interface window_x = -800;", "base_game", &effective, &diagnostic));
+    DOCTEST_CHECK(platform::g_window_x == -800);
+    DOCTEST_CHECK(platform::g_window_y == platform::k_window_position_auto);
+
+    DOCTEST_REQUIRE(Apply_("interface window_y = 0;", "base_game", &effective, &diagnostic));
+    DOCTEST_CHECK(platform::g_window_x == -800);
+    DOCTEST_CHECK(platform::g_window_y == 0);
+
+    const config::s_config_state prior = effective.state;
+    for (const char* source : {"interface window_x = -32769;", "interface window_y = 32769;"}) {
+        DOCTEST_CHECK_FALSE(Apply_(source, "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK(States_Equal_(effective.state, prior));
+    }
+
+    DOCTEST_REQUIRE(Apply_("interface window_x = 32768; interface window_y = 32768;",
+                           "base_game", &effective, &diagnostic));
+    DOCTEST_CHECK(platform::g_window_x == platform::k_window_position_auto);
+    DOCTEST_CHECK(platform::g_window_y == platform::k_window_position_auto);
+}
+
 DOCTEST_TEST_CASE("effective state initializes from defaults or current native values") {
     const config::t_variable_id scroll_interval =
         Variable_Id_("interface.scroll_interval");

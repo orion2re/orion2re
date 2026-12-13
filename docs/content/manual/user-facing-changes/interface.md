@@ -6,7 +6,9 @@ Orion2 Redone retains the original 640 by 480 game interface while presenting it
 
 The game starts in a resizable 640 by 480 window by default. Set `interface window_width` and `interface window_height` in `data/orion2re.cfg` to change the initial window dimensions (each from 1 through 16384). Set `interface window_resizable = false;` to prevent resizing in windowed mode. Set `interface fullscreen = true;` to start in full-screen display at the desktop resolution. These settings take effect after restarting the game.
 
-Press Alt+Enter to switch between windowed and full-screen display without changing the config file. The internal game image remains 640 by 480: resizing the window changes how that image is scaled, not the game interface resolution.
+Set `interface window_x` and `interface window_y` to request a startup position in desktop coordinates. For example, `interface window_x = 100;` and `interface window_y = 100;` request a position near the upper-left of the primary display. Negative coordinates are allowed for displays to the left or above. Leave both settings commented out to keep automatic placement. If you set only one, SDL centers the window on the other axis. Some window managers, notably Wayland compositors, may ignore the requested position.
+
+You can still move the window when resizing is disabled. Press Alt+Enter to switch between windowed and full-screen display without changing the config file. The internal game image remains 640 by 480: resizing the window changes how that image is scaled, not the game interface resolution.
 
 Vertical synchronization is enabled by default. Set `interface vsync_enabled = false;` if it causes a problem with the display; disabling it may cause visible tearing.
 

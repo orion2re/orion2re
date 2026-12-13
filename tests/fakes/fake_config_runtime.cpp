@@ -137,6 +137,8 @@ namespace platform {
     e_present_scaler g_present_scaler = PRESENT_SCALER_PIXELART;
     int32_t g_window_width = 640;
     int32_t g_window_height = 480;
+    int32_t g_window_x = k_window_position_auto;
+    int32_t g_window_y = k_window_position_auto;
     uint8_t g_window_resizable = 1;
     uint8_t g_fullscreen = 0;
 } // namespace platform

@@ -16,6 +16,7 @@ extern uint32_t g_last_scan_code;
 namespace platform {
     constexpr bool k_keep_rendering_when_unfocused = true;
     constexpr int32_t k_exit_message_size = 4000;
+    constexpr int32_t k_window_position_auto = 32768;
 
     using e_present_scaler = scalers::e_scaler;
     constexpr e_present_scaler PRESENT_SCALER_PIXELART = scalers::SCALER_PIXELART;
@@ -61,6 +62,8 @@ namespace platform {
     extern e_present_scaler g_present_scaler;
     extern int32_t g_window_width;
     extern int32_t g_window_height;
+    extern int32_t g_window_x;
+    extern int32_t g_window_y;
     extern uint8_t g_window_resizable;
     extern uint8_t g_fullscreen;
 
