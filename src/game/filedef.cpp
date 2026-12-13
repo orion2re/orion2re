@@ -127,8 +127,6 @@ namespace FILEDEF {
         uint32_t random_seed;
         s_settings saved_settings;
 
-        HAROLD::Save_Mouse_List();
-
         snprintf(filename, sizeof(filename), "SAVE%d.GAM", slot_index + 1);
 
         RUSS::Mox_Update();
@@ -136,11 +134,10 @@ namespace FILEDEF {
 
         FILE* file = fopen_case(filename, "rb");
         if (file == nullptr) {
-            RUSS::PFMT(0, 0, "File read error");
-            key::Wait_For_Key();
             return 0;
         }
 
+        HAROLD::Save_Mouse_List();
         if (fseek(file, 0, SEEK_END) != 0) {
             fclose(file);
             return 0;
