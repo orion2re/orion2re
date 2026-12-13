@@ -54,11 +54,7 @@ namespace NETTURN {
                 save_failed ? "Autosave failed.\n\n" : "",
                 (int)sizeof(name), name[0] != '\0' ? name : "(unnamed)",
                 mid_turn ? "autosave from the start of turn resolution" : "autosave");
-            int choice = platform::Show_Yes_No_Message("Player disconnected", message);
-            if (choice < 0) {
-                choice = GENDRAW::Confirmation_Box(message);
-            }
-            if (choice != 0) {
+            if (GENDRAW::Confirmation_Box(message) != 0) {
                 return;
             }
             std::vector<uint8_t> current_save;

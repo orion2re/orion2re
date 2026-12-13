@@ -98,13 +98,6 @@ namespace SAVEGAME {
     }
 }
 
-namespace platform {
-    int Show_Yes_No_Message(const char*, const char* message) {
-        TEST_NETTURN_DROP::prompt = message;
-        return TEST_NETTURN_DROP::confirm_hook != nullptr ? TEST_NETTURN_DROP::confirm_hook(message) : 1;
-    }
-}
-
 #ifndef TEST_REAL_MAIN_RECEIVE
 namespace NETTURN {
     void Confirm_Player_Drop(int) {}
@@ -244,7 +237,10 @@ namespace diplomac {
 
 namespace GENDRAW {
     void __cdecl Message_Box(char const*) {}
-    int16_t __cdecl Confirmation_Box(const char*) { return 1; }
+    int16_t __cdecl Confirmation_Box(const char* message) {
+        TEST_NETTURN_DROP::prompt = message;
+        return TEST_NETTURN_DROP::confirm_hook != nullptr ? TEST_NETTURN_DROP::confirm_hook(message) : 1;
+    }
 } // namespace GENDRAW
 
 namespace DIP_SCRN {

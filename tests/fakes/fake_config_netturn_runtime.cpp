@@ -82,10 +82,6 @@ namespace game_random {
     uint32_t __cdecl Get_Random_Seed() { return 0; }
 }
 
-namespace platform {
-    int Show_Yes_No_Message(const char*, const char*) { return 1; }
-}
-
 namespace GENDRAW {
     int16_t __cdecl Confirmation_Box(const char*) { return 1; }
 }
