@@ -19,7 +19,6 @@ namespace MAINSCR {
         int16_t ship_idx = 0;
 
         int16_t ship_ids[SHIP_LIST_CAPACITY];
-        char text_buffer[256];
         char msg_buffer[512];
 
         bool is_main_palette = MAINSCR::Is_Main_Screen_Palette();
@@ -213,10 +212,7 @@ namespace MAINSCR {
                     merging_relocations = 0;
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     HACCESS::Set_All_Star_Relocations(selected_target_id, MOX::PLAYER_NUM);
-
-                    const char* msg = HAROLD::H_Message(HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI);
-                    snprintf(text_buffer, sizeof(text_buffer), msg, &MOX::star[selected_target_id]);
-                    HAROLD::User_Box(&MOX::draw_main_screen_to_back, text_buffer, 0);
+                    Show_Relocation_Confirmation(selected_target_id, HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI, &MOX::draw_main_screen_to_back);
                 } else {
                     if (mouse_status == 0 && selected_target_id >= 0) {
                         if (!icon_selected_flag) {

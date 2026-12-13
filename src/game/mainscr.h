@@ -134,6 +134,8 @@ namespace MAINSCR {
 
     void __cdecl Draw_Relocation_Links();
 
+    void Show_Relocation_Confirmation(int16_t target_star_idx, int16_t message_id, uint8_t* redraw);
+
     void __cdecl Draw_Black_Holes();
 
     void __cdecl Draw_Main_Main_Screen();

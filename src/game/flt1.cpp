@@ -601,9 +601,7 @@ namespace FLT1 {
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     relocate_button_mode = 0;
                     HACCESS::Set_All_Star_Relocations(clicked_star_id, MOX::PLAYER_NUM);
-                    char msg_buf_77[80];
-                    snprintf(msg_buf_77, sizeof(msg_buf_77), HAROLD::H_Message(0x77), MOX::star[clicked_star_id].name);
-                    HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, msg_buf_77, 0);
+                    MAINSCR::Show_Relocation_Confirmation(clicked_star_id, HESTR_077_ALL_SHIPS_WILL_BE_RELO, &MOX::draw_fleet_screen_to_back);
                     scan_val.words[1] = -1;
                     relocate_target_star_idx = -1;
                 }

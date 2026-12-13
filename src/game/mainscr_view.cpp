@@ -16,6 +16,21 @@ namespace MAINSCR {
         {18, 0, 22, 22, 526, 420},
     };
 
+    void Show_Relocation_Confirmation(int16_t target_star_idx, int16_t message_id, uint8_t* redraw) {
+        char unexplored_label[80];
+        const char* destination;
+        if (HAROLD::Player_Has_Visited(MOX::PLAYER_NUM, target_star_idx)) {
+            destination = MOX::star[target_star_idx].name;
+        } else {
+            snprintf(unexplored_label, sizeof(unexplored_label), "(%s)", HAROLD::H_Message(HESTR_094_UNEXPLORED));
+            destination = unexplored_label;
+        }
+
+        char message[256];
+        snprintf(message, sizeof(message), HAROLD::H_Message(message_id), destination);
+        HAROLD::User_Box(redraw, message, 0);
+    }
+
     bool Use_Classic_Maximum_Galaxy_Display() {
         return maximum_galaxy_display == MAXIMUM_GALAXY_DISPLAY_CLASSIC &&
             MOX::settings.galaxy_size == GALAXY_SIZE_MAXIMUM &&

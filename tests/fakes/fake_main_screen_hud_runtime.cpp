@@ -116,8 +116,13 @@ namespace HAROLD {
         strcpy(buffer, MOX::settings.language == 1 ? "MC" : "BC");
     }
 
-    const char* __cdecl H_Message(int16_t, int, const s_save_game_description*) {
-        return "%d turns";
+    const char* __cdecl H_Message(int16_t id, int, const s_save_game_description*) {
+        switch (id) {
+            case HESTR_077_ALL_SHIPS_WILL_BE_RELO: return "All Ships will be relocated to %s";
+            case HESTR_094_UNEXPLORED: return "unexplored";
+            case HESTR_0DD_ALL_NEW_SHIPS_BUILT_WI: return "All new ships built will be sent to %s";
+            default: return "%d turns";
+        }
     }
 }
 
