@@ -520,6 +520,60 @@ DOCTEST_TEST_CASE("session settings recover missing and short files without losi
     DOCTEST_CHECK(memcmp(&live, &MOX::settings, sizeof(live)) == 0);
 }
 
+DOCTEST_TEST_CASE("missing startup save returns to the menu without drawing or waiting for input") {
+    Fixture fixture;
+    struct Restore_Menu_State {
+        fs::path path = fs::current_path();
+        void* global_data_seg = MOX::global_data_seg;
+        s_main_menu* menu = MAINMENU::mainmenu;
+        s_animation_header* first_seg = MAINMENU::mainmenu_first_seg;
+        void* game_type_buffer = MAINMENU::_gametype;
+        s_game_popup_fields* popup_fields = LOADSAVE::game_popup_fields;
+        char* save_dates = MOX::save_game_dates;
+        char* save_stardates = MOX::save_game_stardates;
+        int8_t game_type = MOX::game_type;
+        bool show_mod_list = MAINMENU::show_mod_list;
+        int16_t slot = MAINMENU::autoload_save_slot;
+        int16_t screen = MOX::current_screen;
+        uint8_t pan = MOX2::pan_main_menu_panel;
+        uint8_t fade_in = MAINSCR2::main_screen_fade_in_flag;
+        uint16_t full_draw = MOX::FULL_DRAW_SCREEN_FLAG;
+
+        ~Restore_Menu_State() {
+            fs::current_path(path);
+            free((allocate::s_alloc_header*)MOX::global_data_seg - 1);
+            MOX::global_data_seg = global_data_seg;
+            MAINMENU::mainmenu = menu;
+            MAINMENU::mainmenu_first_seg = first_seg;
+            MAINMENU::_gametype = game_type_buffer;
+            LOADSAVE::game_popup_fields = popup_fields;
+            MOX::save_game_dates = save_dates;
+            MOX::save_game_stardates = save_stardates;
+            MOX::game_type = game_type;
+            MAINMENU::show_mod_list = show_mod_list;
+            MAINMENU::autoload_save_slot = slot;
+            MOX::current_screen = screen;
+            MOX2::pan_main_menu_panel = pan;
+            MAINSCR2::main_screen_fade_in_flag = fade_in;
+            MOX::FULL_DRAW_SCREEN_FLAG = full_draw;
+        }
+    } restore;
+    MOX::global_data_seg = allocate::Allocate_Space(0x2800 + MAX_SHIPS - ORIGINAL_MAX_SHIPS);
+    fs::current_path(fixture.root);
+    // Provide only the asset read by menu setup, not the assets needed to draw the menu.
+    fixture.Write("data/MAINMENU.LBX/001", std::string(sizeof(s_animation_header), '\0'));
+    MAINMENU::show_mod_list = true;
+    MAINMENU::autoload_save_slot = 9;
+    MOX::current_screen = SCREEN_MAIN_MENU;
+    MOX2::pan_main_menu_panel = 1;
+
+    MAINMENU::Main_Menu_Screen();
+
+    DOCTEST_CHECK(MAINMENU::autoload_save_slot == -1);
+    DOCTEST_CHECK(MOX::current_screen == SCREEN_MAIN_MENU);
+    DOCTEST_CHECK(MOX2::pan_main_menu_panel == 1);
+}
+
 DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting damaged build queues") {
     Fixture fixture;
     std::vector<s_colony> colonies(MAX_COLONIES);
