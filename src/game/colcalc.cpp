@@ -3413,11 +3413,11 @@ namespace COLCALC {
         return SETTLER::Room_For_Another(colony, (int16_t)race_idx, 0);
     }
 
-    void __cdecl Compute_Total_Building_Costs(int32_t* player_costs) {
+    void Compute_Total_Building_Costs(const game::s_game_state& state, int32_t* player_costs) {
         memset(player_costs, 0, MAX_PLAYERS * sizeof(int32_t));
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
-            s_colony* colony = &roster_colony;
+        for (const auto& [id, record] : state.colonies) {
+            const auto* colony = &record;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
                 for (int b = 0; b < BUILDING_COUNT; ++b) {

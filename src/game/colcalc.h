@@ -360,7 +360,7 @@ namespace COLCALC {
      * Sums building construction costs for each player's completed colonies.
      * @param player_costs Output array indexed by player.
      */
-    void __cdecl Compute_Total_Building_Costs(int32_t* player_costs);
+    void Compute_Total_Building_Costs(const game::s_game_state& state, int32_t* player_costs);
 
     extern int8_t difficulty_bc_lookup_table[8];
     extern int8_t size_climate_max_pop_lookup[PLANET_CLIMATE_COUNT];

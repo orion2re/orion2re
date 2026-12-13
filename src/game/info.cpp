@@ -1230,7 +1230,7 @@ namespace INFO {
 
     void __cdecl Draw_Histories(int16_t offset_x) {
         int16_t btns[4];
-        int32_t history_data[MAX_PLAYERS][350];
+        int32_t history_data[MAX_PLAYERS][game::HISTORY_SAMPLE_CAPACITY];
         int16_t n_points;
         char buffer[32];
 
@@ -1256,28 +1256,29 @@ namespace INFO {
             const auto player_idx = MOX::active_player[p].id;
             s_player* plr = &game::current_state.players[player_idx];
 
-            int16_t hist_idx = BILL::Get_History_Params(&n_points);
+            const auto& history = game::current_state.history_metadata;
+            int16_t hist_idx = BILL::Get_History_Params(game::current_state, MOX::stardate, &n_points);
             if (n_points > 0) {
                 for (int16_t t = 0; t < n_points; ++t) {
                     int32_t val = 0;
 
                     if (use_pop != 0) {
-                        val += static_cast<uint8_t>(plr->population_history[hist_idx]) * MOX::bill_savegame[2];
+                        val += static_cast<uint8_t>(plr->population_history[hist_idx]) * history.population_scale;
                     }
                     if (use_tech != 0) {
-                        val += static_cast<uint8_t>(plr->tech_history[hist_idx]) * MOX::bill_savegame[5];
+                        val += static_cast<uint8_t>(plr->tech_history[hist_idx]) * history.technology_scale;
                     }
                     if (use_fleet != 0) {
-                        val += static_cast<uint8_t>(plr->fleet_history[hist_idx]) * MOX::bill_savegame[4];
+                        val += static_cast<uint8_t>(plr->fleet_history[hist_idx]) * history.fleet_scale;
                     }
                     if (use_prod != 0) {
-                        val += static_cast<uint8_t>(plr->production_history[hist_idx]) * MOX::bill_savegame[3];
+                        val += static_cast<uint8_t>(plr->production_history[hist_idx]) * history.production_scale;
                     }
 
                     history_data[player_idx][t] = val;
 
                     hist_idx++;
-                    if (hist_idx >= 350) {
+                    if (hist_idx >= game::HISTORY_SAMPLE_CAPACITY) {
                         hist_idx = 0;
                     }
                 }
@@ -1615,7 +1616,7 @@ namespace INFO {
         } else {
             return_val = 1;
             step = 50 /* 0x32 */;
-            if (check_date > 0x15e /* 350 */) {
+            if (check_date > game::HISTORY_SAMPLE_CAPACITY) {
                 current_val = ((stardate - 0x159 /* 345 */) / 10) * 10;
             }
         }

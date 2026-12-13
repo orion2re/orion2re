@@ -287,7 +287,7 @@ namespace capture {
 }
 
 namespace BILL {
-    void __cdecl Record_History() {}
+    void Record_History(game::s_game_state&) {}
 }
 
 namespace mouse {

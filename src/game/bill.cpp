@@ -15,13 +15,13 @@ namespace BILL {
     const char s_SR_R_x_SC_LBX[14] = "SR_R%x_SC.LBX";
     const char s_SR_R_wildcard_SC_LBX[13] = "SR_R?_SC.LBX";
 
-    void __cdecl Bill_Init() {
-        MOX::bill_savegame[0] = 2;
-        MOX::bill_savegame[1] = 0;
-        MOX::bill_savegame[2] = 1;
-        MOX::bill_savegame[3] = 1;
-        MOX::bill_savegame[4] = 1;
-        MOX::bill_savegame[5] = 1;
+    void Bill_Init(game::s_game_state& state) {
+        state.history_metadata = {
+            .population_scale = 1,
+            .production_scale = 1,
+            .fleet_scale = 1,
+            .technology_scale = 1,
+        };
     }
 
     char* __cdecl Cache_Player_Spy_Anim() {
@@ -444,110 +444,82 @@ namespace BILL {
         }
     }
 
-    void __cdecl Record_History() {
-        uint32_t building_costs[MAX_PLAYERS];
-        uint32_t fleet_history_tmp[350];
-        uint32_t pop_history_tmp[350];
-        uint32_t prod_history_tmp[350];
-        uint32_t tech_history_tmp[350];
+    void Record_History(game::s_game_state& state) {
+        int32_t building_costs[MAX_PLAYERS];
+        uint32_t fleet_history_tmp[MAX_PLAYERS]{};
+        uint32_t pop_history_tmp[MAX_PLAYERS];
+        uint32_t prod_history_tmp[MAX_PLAYERS];
+        uint32_t tech_history_tmp[MAX_PLAYERS];
 
-        COLCALC::Compute_Total_Building_Costs((int32_t*)building_costs);
+        COLCALC::Compute_Total_Building_Costs(state, building_costs);
 
-        if (MOX::bill_savegame[2] == 0) {
-            MOX::bill_savegame[2] = 1;
-        }
-        if (MOX::bill_savegame[3] == 0) {
-            MOX::bill_savegame[3] = 1;
-        }
-        if (MOX::bill_savegame[4] == 0) {
-            MOX::bill_savegame[4] = 1;
-        }
-        if (MOX::bill_savegame[5] == 0) {
-            MOX::bill_savegame[5] = 1;
-        }
+        auto& history = state.history_metadata;
+        if (history.population_scale == 0) history.population_scale = 1;
+        if (history.production_scale == 0) history.production_scale = 1;
+        if (history.fleet_scale == 0) history.fleet_scale = 1;
+        if (history.technology_scale == 0) history.technology_scale = 1;
 
-        uint16_t savegame2 = MOX::bill_savegame[2];
-        uint16_t savegame3 = MOX::bill_savegame[3];
-        uint16_t savegame4 = MOX::bill_savegame[4];
-        uint16_t savegame5 = MOX::bill_savegame[5];
+        uint16_t population_scale = history.population_scale;
+        uint16_t production_scale = history.production_scale;
+        uint16_t fleet_scale = history.fleet_scale;
+        uint16_t technology_scale = history.technology_scale;
 
-        memset(fleet_history_tmp, 0, sizeof(fleet_history_tmp));
-
-        auto& state = game::current_state;
         ship_slots::Visit_Records(state, [&](const s_ship_data& ship) {
-            if (ship.status < 2 && factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < std::ssize(fleet_history_tmp)) {
-                fleet_history_tmp[factions::Legacy_Code(ship.owner)] += (10 << (ship.d.size + 1));
+            const auto owner = factions::Player(ship.owner);
+            if (ship.status < 2 && owner != game::NO_PLAYER) {
+                fleet_history_tmp[owner.id] += (10 << (ship.d.size + 1));
             }
         });
 
-        if (game::current_state.player_count > 0) {
-            for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-                pop_history_tmp[i] = game::current_state.players[i].total_pop + game::current_state.players[i].settlers_freighted;
-                prod_history_tmp[i] = building_costs[i];
-                tech_history_tmp[i] = game::current_state.players[i].total_known_tech_cost;
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& player = state.players[i];
+            pop_history_tmp[i] = player.total_pop + player.settlers_freighted;
+            prod_history_tmp[i] = building_costs[i];
+            tech_history_tmp[i] = player.total_known_tech_cost;
 
-                while (pop_history_tmp[i] / (uint32_t)savegame2 > 250) {
-                    savegame2++;
-                }
-                while (prod_history_tmp[i] / (uint32_t)savegame3 > 250) {
-                    savegame3++;
-                }
-                while (tech_history_tmp[i] / (uint32_t)savegame5 > 250) {
-                    savegame5++;
-                }
-                while (fleet_history_tmp[i] / (uint32_t)savegame4 > 250) {
-                    savegame4++;
-                }
-            }
+            while (pop_history_tmp[i] / population_scale > 250) ++population_scale;
+            while (prod_history_tmp[i] / production_scale > 250) ++production_scale;
+            while (tech_history_tmp[i] / technology_scale > 250) ++technology_scale;
+            while (fleet_history_tmp[i] / fleet_scale > 250) ++fleet_scale;
         }
 
-        if (game::current_state.player_count > 0) {
-            for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-                pop_history_tmp[i] /= (uint32_t)savegame2;
-                prod_history_tmp[i] /= (uint32_t)savegame3;
-                tech_history_tmp[i] /= (uint32_t)savegame5;
-                fleet_history_tmp[i] /= (uint32_t)savegame4;
-            }
-        }
-
-        if (game::current_state.player_count > 0) {
-            for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-                if (savegame2 != MOX::bill_savegame[2] ||
-                    savegame3 != MOX::bill_savegame[3] ||
-                    savegame4 != MOX::bill_savegame[4] ||
-                    savegame5 != MOX::bill_savegame[5]) {
-                    for (int32_t j = 0; j < 350; ++j) {
-                        game::current_state.players[i].population_history[j] = (int8_t)(((int32_t)(uint8_t)game::current_state.players[i].population_history[j] * MOX::bill_savegame[2]) / (int32_t)savegame2);
-                        game::current_state.players[i].production_history[j] = (int8_t)(((int32_t)(uint8_t)game::current_state.players[i].production_history[j] * MOX::bill_savegame[3]) / (int32_t)savegame3);
-                        game::current_state.players[i].tech_history[j] = (int8_t)(((int32_t)(uint8_t)game::current_state.players[i].tech_history[j] * MOX::bill_savegame[5]) / (int32_t)savegame5);
-                        game::current_state.players[i].fleet_history[j] = (int8_t)(((int32_t)(uint8_t)game::current_state.players[i].fleet_history[j] * MOX::bill_savegame[4]) / (int32_t)savegame4);
-                    }
+        const auto rescale = [](int8_t& sample, int16_t old_scale, uint16_t new_scale) {
+            sample = static_cast<int8_t>(static_cast<int32_t>(static_cast<uint8_t>(sample)) * old_scale / new_scale);
+        };
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            if (population_scale != history.population_scale || production_scale != history.production_scale ||
+                fleet_scale != history.fleet_scale || technology_scale != history.technology_scale) {
+                for (int j = 0; j < game::HISTORY_SAMPLE_CAPACITY; ++j) {
+                    rescale(player.population_history[j], history.population_scale, population_scale);
+                    rescale(player.production_history[j], history.production_scale, production_scale);
+                    rescale(player.tech_history[j], history.technology_scale, technology_scale);
+                    rescale(player.fleet_history[j], history.fleet_scale, fleet_scale);
                 }
-                int turn = MOX::bill_savegame[1];
-                game::current_state.players[i].population_history[turn] = (int8_t)pop_history_tmp[i];
-                game::current_state.players[i].production_history[turn] = (int8_t)prod_history_tmp[i];
-                game::current_state.players[i].tech_history[turn] = (int8_t)tech_history_tmp[i];
-                game::current_state.players[i].fleet_history[turn] = (int8_t)fleet_history_tmp[i];
             }
+            const int slot = history.next_sample;
+            player.population_history[slot] = static_cast<int8_t>(pop_history_tmp[i] / population_scale);
+            player.production_history[slot] = static_cast<int8_t>(prod_history_tmp[i] / production_scale);
+            player.tech_history[slot] = static_cast<int8_t>(tech_history_tmp[i] / technology_scale);
+            player.fleet_history[slot] = static_cast<int8_t>(fleet_history_tmp[i] / fleet_scale);
         }
 
-        MOX::bill_savegame[2] = savegame2;
-        MOX::bill_savegame[3] = savegame3;
-        MOX::bill_savegame[4] = savegame4;
-        MOX::bill_savegame[5] = savegame5;
+        history.population_scale = population_scale;
+        history.production_scale = production_scale;
+        history.fleet_scale = fleet_scale;
+        history.technology_scale = technology_scale;
 
-        MOX::bill_savegame[1]++;
-        if (MOX::bill_savegame[1] >= 350) {
-            MOX::bill_savegame[1] = 0;
+        if (++history.next_sample >= game::HISTORY_SAMPLE_CAPACITY) {
+            history.next_sample = 0;
         }
     }
 
-    int16_t __cdecl Get_History_Params(int16_t* out_history_length) {
-        int16_t history_param = (int16_t)MOX::stardate + 30536;
+    int16_t Get_History_Params(const game::s_game_state& state, int32_t stardate, int16_t* out_history_length) {
+        int16_t history_param = (int16_t)stardate + 30536;
 
-        if (history_param > 350) {
-            *out_history_length = 350;
-            return MOX::bill_savegame[1];
+        if (history_param > game::HISTORY_SAMPLE_CAPACITY) {
+            *out_history_length = game::HISTORY_SAMPLE_CAPACITY;
+            return state.history_metadata.next_sample;
         }
 
         *out_history_length = history_param;

@@ -122,7 +122,7 @@ namespace NEXTTURN {
             OFFICER::Assert_Marooned_Leaders();
         }
 
-        BILL::Record_History();
+        BILL::Record_History(game::current_state);
         MOX::stardate++;
 
         if (MAINSCR::in_auto_next_turn_mode == 0) {

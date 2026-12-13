@@ -540,14 +540,12 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### History metadata
 
-- [ ] Move `MOX::bill_savegame[6]` into the owning game state alongside player
-      histories. `BILL::Record_History` uses element 1 as the ring position and
-      elements 2 through 5 as population, production, fleet, and technology
-      scaling factors. These are required to interpret saved history, not just
-      graph-display scratch. Preserve all six values in save and network codecs.
-- [ ] Replace the opaque history array with named fields in a separate cleanup
-      once ownership is established. Keep the serialized order and historical
-      compatibility independent of the native representation.
+- [x] Move history metadata into `s_game_state` alongside the player roster.
+      Record and scale history using the supplied world. Keep the per-player
+      sample rings fixed at `HISTORY_SAMPLE_CAPACITY`.
+- [x] Replace the opaque array with named fields for the ring cursor and scales.
+      Preserve the first legacy word and the original six-word layout in saves,
+      rollback checkpoints, and multiplayer snapshots.
 
 ### Galaxy geometry
 
