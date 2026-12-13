@@ -17,7 +17,7 @@ namespace INITGAME {
         game::current_state.ships.clear();
         game::current_state.ship_slots.clear();
         game::current_state.spare_ship_owners.fill({});
-        game::current_state.creation = {};
+        game::current_state.creation_budget = {};
         // Setup is host-only. Issue multiplayer allowances after the initial galaxy exists.
         if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
     }
@@ -291,8 +291,8 @@ namespace INITGAME {
         }
         if (!finalization_succeeded) return false;
         if (MOX::game_type == 2 || MOX::game_type == 3) {
-            game::current_state.creation.enabled = true;
-            game::current_state.creation.peer = MOX::local_player;
+            game::current_state.creation_budget.enabled = true;
+            game::current_state.creation_budget.peer = MOX::local_player;
             COLONIZE::Allocate_New_Colony_Slots();
             SHIPMOVE::Allocate_New_Ship_Slots();
         }
@@ -322,7 +322,7 @@ namespace INITGAME {
             colony_id = *created;
         } else {
             const auto existing = state.colonies.find(colony_id);
-            if (state.creation.enabled && existing == state.colonies.end()) return game::NO_COLONY;
+            if (state.creation_budget.enabled && existing == state.colonies.end()) return game::NO_COLONY;
             if (existing != state.colonies.end() && existing->second.planet_id != planet_id) return game::NO_COLONY;
             if (!state.colonies.contains(colony_id) && state.colonies.size() >= MAX_COLONIES) return game::NO_COLONY;
             colony.id = colony_id;

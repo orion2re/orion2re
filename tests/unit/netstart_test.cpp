@@ -42,11 +42,11 @@ TEST_CASE("cancelling loaded game position selection does not enter game data se
 TEST_CASE("loaded game position selection rebinds the local creation lane") {
     TEST_NETSTART::Reset_();
     auto& state = game::current_state;
-    state.creation.enabled = true;
-    state.creation.peer = game::NO_PLAYER;
-    state.creation.ships[0] = 1;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = game::NO_PLAYER;
+    state.creation_budget.ships[0] = 1;
     REQUIRE(NETSTART::Net_Pick_Position() == 1);
-    CHECK(state.creation.peer == MOX::local_player);
-    CHECK(state.creation.peer == game::id_player{0});
-    CHECK(state.creation.ships[0] == 1);
+    CHECK(state.creation_budget.peer == MOX::local_player);
+    CHECK(state.creation_budget.peer == game::id_player{0});
+    CHECK(state.creation_budget.ships[0] == 1);
 }

@@ -313,15 +313,15 @@ DOCTEST_TEST_CASE("online founding uses a creation allowance rather than a reser
     test_ships::Rows(state).Replace_Row(0, ship);
     state.next_ship_id = hull.id + 1;
     state.next_colony_id = 70000;
-    state.creation.enabled = true;
-    state.creation.peer = game::id_player{1};
-    state.creation.colony_id_floor = state.next_colony_id;
-    state.creation.colonies[1] = 1;
+    state.creation_budget.enabled = true;
+    state.creation_budget.peer = game::id_player{1};
+    state.creation_budget.colony_id_floor = state.next_colony_id;
+    state.creation_budget.colonies[1] = 1;
     for (auto& queue : state.colony_reservations) queue.clear();
     bool valid = true;
     DOCTEST_SUBCASE("successful founding consumes the colony grant and releases the hull's capacity") {}
     DOCTEST_SUBCASE("exhaustion does not consume the colony ship") {
-        state.creation.colonies[1] = 0;
+        state.creation_budget.colonies[1] = 0;
         valid = false;
     }
     DOCTEST_SUBCASE("a grant does not override another empire's colonization priority") {
@@ -335,12 +335,12 @@ DOCTEST_TEST_CASE("online founding uses a creation allowance rather than a reser
         return;
     }
     DOCTEST_CHECK(state.planets.at(site).colony_id == game::id_colony{70001});
-    DOCTEST_CHECK(state.creation.colonies[1] == 0);
-    DOCTEST_CHECK(state.creation.ships[1] == 1);
+    DOCTEST_CHECK(state.creation_budget.colonies[1] == 0);
+    DOCTEST_CHECK(state.creation_budget.ships[1] == 1);
     DOCTEST_CHECK(state.ships.at(hull).status == 5);
     DOCTEST_CHECK(state.colony_reservations[1].empty());
     DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(hull, star, site, game::id_player{1}, true));
-    DOCTEST_CHECK(state.creation.ships[1] == 1);
+    DOCTEST_CHECK(state.creation_budget.ships[1] == 1);
 }
 
 DOCTEST_TEST_CASE("new colony populations use semantic identity and assignment fields") {

@@ -18,7 +18,7 @@ namespace ship_slots {
             entity_allocation::Refresh_Ships(state, local, stardate, antaran_slots);
             return;
         }
-        state.creation = {};
+        state.creation_budget = {};
 
         int demand[MAX_PLAYERS] = {};
         for (const auto& [id, colony] : state.colonies) {

@@ -7,25 +7,25 @@ namespace entity_allocation {
         return std::ranges::count_if(state.ships, [](const auto& entry) { return entry.second.status != 5; });
     }
 
-    inline uint16_t* Ship_Allowance(game::s_creation_allowances& creation, game::owner_slot owner) {
+    inline uint16_t* Ship_Allowance(game::s_multiplayer_creation_budget& creation, game::owner_slot owner) {
         if (owner.code < 0 || owner.code > 15) return nullptr;
         return owner.code < MAX_PLAYERS ? &creation.ships[owner.code] : &creation.nonplayer_ships;
     }
 
     inline bool Can_Create_Ship(const game::s_game_state& state, game::owner_slot owner) {
-        if (!state.creation.enabled) return true;
+        if (!state.creation_budget.enabled) return true;
         if (state.player_count < 1 || state.player_count > MAX_PLAYERS ||
             (owner.code >= state.player_count && owner.code < MAX_PLAYERS)) return false;
-        auto creation = state.creation;
+        auto creation = state.creation_budget;
         const auto* credit = Ship_Allowance(creation, owner);
-        return state.creation.peer.id < state.player_count && credit && *credit && Ship_Count(state) < MAX_SHIPS;
+        return state.creation_budget.peer.id < state.player_count && credit && *credit && Ship_Count(state) < MAX_SHIPS;
     }
 
     inline void Retire_Ship(game::s_game_state& state, s_ship_data& ship) {
-        if (state.creation.enabled && ship.status != 5) {
+        if (state.creation_budget.enabled && ship.status != 5) {
             const auto entry = state.ships.find(ship.id);
             if (entry != state.ships.end() && &entry->second == &ship) {
-                if (auto* credit = Ship_Allowance(state.creation, ship.owner)) ++*credit;
+                if (auto* credit = Ship_Allowance(state.creation_budget, ship.owner)) ++*credit;
             }
         }
         ship.status = 5;
@@ -34,16 +34,16 @@ namespace entity_allocation {
     inline bool Erase_Colony(game::s_game_state& state, game::id_colony key) {
         const auto entry = state.colonies.find(key);
         if (entry == state.colonies.end()) return false;
-        if (state.creation.enabled && entry->second.owner.id < MAX_PLAYERS) {
-            ++state.creation.colonies[entry->second.owner.id];
+        if (state.creation_budget.enabled && entry->second.owner.id < MAX_PLAYERS) {
+            ++state.creation_budget.colonies[entry->second.owner.id];
         }
         state.colonies.erase(entry);
         return true;
     }
 
-    inline bool Valid_Counts(const game::s_creation_allowances& creation, size_t ship_count,
+    inline bool Valid_Counts(const game::s_multiplayer_creation_budget& creation, size_t ship_count,
         size_t colony_count, uint32_t next_ship_id, uint32_t next_colony_id) {
-        if (!creation.enabled) return creation == game::s_creation_allowances{};
+        if (!creation.enabled) return creation == game::s_multiplayer_creation_budget{};
         size_t ships = ship_count + creation.nonplayer_ships;
         size_t colonies = colony_count;
         for (int player = 0; player < MAX_PLAYERS; ++player) {
@@ -54,7 +54,7 @@ namespace entity_allocation {
             creation.ship_id_floor <= next_ship_id && creation.colony_id_floor <= next_colony_id;
     }
 
-    inline bool Valid(const game::s_game_state& state, const game::s_creation_allowances& creation) {
+    inline bool Valid(const game::s_game_state& state, const game::s_multiplayer_creation_budget& creation) {
         return Valid_Counts(creation, Ship_Count(state), state.colonies.size(), state.next_ship_id, state.next_colony_id);
     }
 
@@ -91,13 +91,13 @@ namespace entity_allocation {
 
     inline void Refresh_Ships(game::s_game_state& state, game::id_player peer,
         uint32_t stardate, int nonplayer_demand) {
-        state.creation.enabled = true;
-        state.creation.peer = peer;
-        state.creation.ship_id_floor = state.next_ship_id;
-        state.creation.ships.fill(0);
+        state.creation_budget.enabled = true;
+        state.creation_budget.peer = peer;
+        state.creation_budget.ship_id_floor = state.next_ship_id;
+        state.creation_budget.ships.fill(0);
         size_t free = MAX_SHIPS - std::min<size_t>(MAX_SHIPS, Ship_Count(state));
-        state.creation.nonplayer_ships = static_cast<uint16_t>(std::min<size_t>(free, std::max(0, nonplayer_demand)));
-        free -= state.creation.nonplayer_ships;
+        state.creation_budget.nonplayer_ships = static_cast<uint16_t>(std::min<size_t>(free, std::max(0, nonplayer_demand)));
+        free -= state.creation_budget.nonplayer_ships;
         std::array<size_t, MAX_PLAYERS> demand{};
         for (const auto& [key, colony] : state.colonies) {
             if (colony.owner.id >= MAX_PLAYERS || colony.outpost_flag) continue;
@@ -107,20 +107,20 @@ namespace entity_allocation {
         }
         if (peer.id < state.player_count) {
             const auto local = std::min(free, demand[peer.id]);
-            state.creation.ships[peer.id] = static_cast<uint16_t>(local);
+            state.creation_budget.ships[peer.id] = static_cast<uint16_t>(local);
             free -= local;
         }
-        Distribute(state, free, demand, stardate, state.creation.ships, true);
+        Distribute(state, free, demand, stardate, state.creation_budget.ships, true);
     }
 
     inline void Refresh_Colonies(game::s_game_state& state, game::id_player peer,
         uint32_t stardate, const std::array<size_t, MAX_PLAYERS>& demand) {
-        state.creation.enabled = true;
-        state.creation.peer = peer;
-        state.creation.colony_id_floor = state.next_colony_id;
-        state.creation.colonies.fill(0);
+        state.creation_budget.enabled = true;
+        state.creation_budget.peer = peer;
+        state.creation_budget.colony_id_floor = state.next_colony_id;
+        state.creation_budget.colonies.fill(0);
         for (auto& queue : state.colony_reservations) queue.clear();
         const auto free = MAX_COLONIES - std::min<size_t>(MAX_COLONIES, state.colonies.size());
-        Distribute(state, free, demand, stardate, state.creation.colonies, true);
+        Distribute(state, free, demand, stardate, state.creation_budget.colonies, true);
     }
 }

@@ -8,7 +8,7 @@
 namespace game {
     // Fill unmet demand using the existing star priorities and reservations.
     inline void Fill_Colony_Reservations(s_game_state& state, int players, uint32_t stardate) {
-        if (players < 1 || players > MAX_PLAYERS || (!state.creation.enabled && state.colonies.size() >= MAX_COLONIES)) return;
+        if (players < 1 || players > MAX_PLAYERS || (!state.creation_budget.enabled && state.colonies.size() >= MAX_COLONIES)) return;
 
         std::array<size_t, MAX_PLAYERS> demand{};
         for (const auto& [id, star] : state.stars) {
@@ -20,8 +20,8 @@ namespace game {
             }
         }
 
-        if (state.creation.enabled) {
-            entity_allocation::Refresh_Colonies(state, state.creation.peer, stardate, demand);
+        if (state.creation_budget.enabled) {
+            entity_allocation::Refresh_Colonies(state, state.creation_budget.peer, stardate, demand);
             return;
         }
 

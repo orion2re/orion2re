@@ -559,7 +559,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders al
     game::id_ship allocated[2][2];
     for (int player = 1; player <= 2; ++player) {
         state = *reserved;
-        state.creation.peer = game::id_player{static_cast<uint32_t>(player)};
+        state.creation_budget.peer = game::id_player{static_cast<uint32_t>(player)};
         for (int q = 0; q < 2; ++q) {
             allocated[player - 1][q] = COLBLDG::Create_Ship_From_Design(game::id_player{static_cast<uint32_t>(player)}, &design, game::id_colony{0});
             DOCTEST_REQUIRE(allocated[player - 1][q] != game::NO_SHIP);
@@ -618,21 +618,21 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "detached online hull creation con
     const auto colony = game::Create_Colony(*world, {.owner = game::id_player{1}, .planet_id = *planet});
     DOCTEST_REQUIRE(colony.has_value());
     world->next_ship_id = 90000;
-    world->creation.enabled = true;
-    world->creation.peer = game::id_player{1};
-    world->creation.ship_id_floor = 90000;
-    world->creation.ships[1] = 1;
+    world->creation_budget.enabled = true;
+    world->creation_budget.peer = game::id_player{1};
+    world->creation_budget.ship_id_floor = 90000;
+    world->creation_budget.ships[1] = 1;
     const auto live = std::make_unique<game::s_game_state>(game::current_state);
     s_ship_design design{};
     design.ship_type = SHIP_TYPE_OUTPOST;
     const auto first = COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false);
     DOCTEST_REQUIRE(first != game::NO_SHIP);
     DOCTEST_CHECK(first.id % MAX_PLAYERS == 1);
-    DOCTEST_CHECK(world->creation.ships[1] == 0);
+    DOCTEST_CHECK(world->creation_budget.ships[1] == 0);
     DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false) == game::NO_SHIP);
     COLBLDG::Delete_Ship(*world, world->ships.at(first));
     COLBLDG::Delete_Ship(*world, world->ships.at(first));
-    DOCTEST_CHECK(world->creation.ships[1] == 1);
+    DOCTEST_CHECK(world->creation_budget.ships[1] == 1);
     const auto second = COLBLDG::Create_Ship_From_Design(*world, game::id_player{1}, &design, *colony, false);
     DOCTEST_REQUIRE(second != game::NO_SHIP);
     DOCTEST_CHECK(second.id == first.id + MAX_PLAYERS);
