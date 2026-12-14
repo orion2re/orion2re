@@ -2918,7 +2918,7 @@ namespace MAINSCR {
 
         switch (switch_idx) {
             case 0: /* DI = -1010 */
-                if (MOX::disallow_saves_code == 0) {
+                if (!game::current_session.Save_Load_UI_Locked()) {
                     FILEDEF::Save_Game(9);
                     strlcpy(msg_buffer, HAROLD::H_Message(211 /* HESTR_0D3_GAME_SAVED */), sizeof(msg_buffer));
                     HAROLD::User_Box(&MOX::draw_main_screen_to_back, msg_buffer, 0);

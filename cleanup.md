@@ -637,14 +637,12 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Persisted compatibility fields
 
-- [ ] Preserve `MOX::antaran_resource_level` and
-      `chance_for_antaran_invasion` as compatibility values when removing their
-      globals. The audit found save/restore use, not active gameplay consumers;
-      current Antaran progression uses `s_game_state::antarans`.
-- [ ] Give the saved `MOX::disallow_saves_code` an explicit compatibility/session
-      owner. Preserve save gating without treating it as evolving simulation
-      data. Keep reserved settings bytes at the codec boundary as ownership
-      changes.
+- [x] Omit the two unused Antaran words from current keyed saves and skip them
+      when reading released positional saves. Keep actual fleet progression in
+      `s_game_state::antarans`. Earlier experimental keyed v9 saves are not a
+      compatibility target.
+- [x] Own the raw Save/Load UI lock code in `current_session`. Keep its disk
+      encoding and existing UI checks; do not broaden it into a global save ban.
 
 ### Ruleset and Lua ownership
 
@@ -688,3 +686,41 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
       tests, and replay the maintained 100-turn baseline, all five 150-turn
       baselines, and the 10-turn smoke history. Confirm the corrupt history is
       rejected at turn 3; do not replace baselines to hide ownership regressions.
+
+### Settings model and file format (proposal)
+
+`s_settings` still combines local preferences, new-game defaults, network
+preferences, and legacy layout fields. It is the live `MOX::settings` type as
+well as the fixed binary record. `FILEDEF::Load_Game_Settings` and
+`Save_Game_Settings` read/write `ORION2RE.SET` as raw struct bytes;
+`INITGAME::Write_Game_Settings` also writes it directly.
+`LOADSAVE::Save_Session_Related_Settings` updates only the first 211 bytes of
+an existing file, so its name is not a reliable description of which modern
+settings it owns. The savegame codec separately encodes settings field by field
+and still copies some opaque ranges by offset. On save it overlays active world
+rules onto the settings record; on load `Apply_Save_Settings` applies selected
+setup values, not the entire preference record. Network setup and snapshots
+send selected rules, not the full settings record. Ruleset CFG and Lua snapshots
+are independent of these local preferences.
+
+- [ ] Split the in-memory model into typed local preferences, new-game defaults,
+      and network preferences. Keep active simulation rules in the world and
+      authority and view state in the session. Treat ship initiative and automatic
+      trade-goods/housing deletion as local gameplay preferences under the
+      current policy. Identify the real fields the partial `.SET` update must
+      preserve before replacing it.
+- [ ] Move legacy record widths, offsets, and reserved bytes into codecs. Read
+      released saves field by field into the new model; don't mirror padding in
+      runtime objects. Keep the existing save-load preference policy explicit.
+- [ ] Prefer a versioned internal preferences format instead of continuing to
+      write the original-layout `.SET` record. On first use, import the existing
+      `ORION2RE.SET` if no new file exists, validate the fields, and leave the old
+      file untouched. Use the same portable/XDG path policy and write the new
+      file atomically. Do not reuse the synchronized ruleset CFG for unsynced
+      user preferences.
+- [ ] Separately consider a compact, explicit settings block in future native
+      saves, containing only values needed to restore the game. Do not require
+      the local preferences file or its version to load a save. Test released
+      imports, malformed and missing files, partial preference edits, and that
+      loading a save or applying a host snapshot does not overwrite unrelated
+      local preferences.

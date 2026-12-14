@@ -614,7 +614,7 @@ namespace turn_oracle {
             constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
             return notices + 2 + MAX_REPORTS * SERIAL::REPORT_BYTES + 1 + MAX_PLAYERS + BITMAP(MAX_STARS) +
                 EVENT_COUNT * SERIAL::EVENT_BYTES + MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
-                3 * MAX_PLAYERS + 2 + 4 + 6 + 6 + antaran_bytes + 6 + 1000 + 2 +
+                3 * MAX_PLAYERS + 2 + 4 + sizeof(uint16_t) + 6 + antaran_bytes + 6 + 1000 + 2 +
                 MAX_PLAYERS * (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) * Freight_Record_Bytes(player_flags);
         }
 
@@ -711,7 +711,10 @@ namespace turn_oracle {
             const size_t reports = count + 2;
             const size_t events = reports + MAX_REPORTS * SERIAL::LEGACY_REPORT_BYTES + 1 + 8 + 128;
             const size_t messages = events + EVENT_COUNT * SERIAL::LEGACY_EVENT_BYTES;
-            if (messages + MAX_MESSAGES * SERIAL::LEGACY_MESSAGE_BYTES > bytes.size()) return false;
+            const size_t obsolete_words = messages + MAX_MESSAGES * SERIAL::LEGACY_MESSAGE_BYTES +
+                3 * MAX_PLAYERS + 2 + 4; // Queue partitions, display masks, council.
+            if (obsolete_words + SAVEGAME::LEGACY_UNUSED_ANTARAN_BYTES > bytes.size()) return false;
+            bytes.erase(bytes.begin() + obsolete_words, bytes.begin() + obsolete_words + SAVEGAME::LEGACY_UNUSED_ANTARAN_BYTES);
             const auto widen = [&](size_t offset) {
                 const auto id = SERIAL::Decode_Legacy_Planet_Reference(static_cast<int16_t>(
                     bytes[offset] | (bytes[offset + 1] << 8)));
@@ -861,7 +864,7 @@ namespace turn_oracle {
                 SERIAL::Ship_Count(ship_field) * SERIAL::Ship_Record_Bytes(ship_field) + 2;
             constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
             const size_t system_box_key = start + MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
-                3 * MAX_PLAYERS + 2 + 4 + 6 + 6 + antaran_bytes + 6;
+                3 * MAX_PLAYERS + 2 + 4 + sizeof(uint16_t) + 6 + antaran_bytes + 6;
             if (system_box_id + 2 > bytes.size() || system_box_key + 4 > bytes.size()) return false;
             const auto position = static_cast<int16_t>(bytes[system_box_id] | (bytes[system_box_id + 1] << 8));
             const auto key = game::Star_Key_At_Row(roster, position);

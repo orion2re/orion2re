@@ -120,7 +120,7 @@ namespace {
         constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
         const size_t tail = report_count + 2 + MAX_REPORTS * SERIAL::REPORT_BYTES + 1 + MAX_PLAYERS + BITMAP(MAX_STARS) +
             EVENT_COUNT * SERIAL::EVENT_BYTES + MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
-            3 * MAX_PLAYERS + 2 + 4 + 6 + 6 + antaran_bytes + 6 + 1000 + 2;
+            3 * MAX_PLAYERS + 2 + 4 + sizeof(uint16_t) + 6 + antaran_bytes + 6 + 1000 + 2;
         constexpr size_t tail_records = MAX_PLAYERS * (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS);
         DOCTEST_REQUIRE(tail + tail_records * SERIAL::SETTLER_BYTES <= size);
         size_t read = player_count_offset + 2, write = read;
@@ -207,6 +207,10 @@ namespace {
             read += SERIAL::MESSAGE_BYTES;
             write += SERIAL::LEGACY_MESSAGE_BYTES;
         }
+        copy(3 * MAX_PLAYERS + 2 + 4); // Queue partitions, display masks, council.
+        // Released saves still have these two words ahead of the UI lock.
+        std::fill_n(data + write, SAVEGAME::LEGACY_UNUSED_ANTARAN_BYTES, 0xa7);
+        write += SAVEGAME::LEGACY_UNUSED_ANTARAN_BYTES;
         copy(tail - read);
         for (size_t i = 0; i < tail_records; ++i) record();
         for (size_t i = 0; i < game::current_state.ship_slots.size(); ++i) {
@@ -646,9 +650,7 @@ namespace {
         REPORT::displayed_msgs = game::player_bitmap::From_Byte(0x5A);
         REPORT::displayed_gnn = game::player_bitmap::From_Byte(0xC3);
         game::current_state.council = {game::e_council_phase::other_nominee_won, 1777};
-        MOX::antaran_resource_level = 4321;
-        MOX::chance_for_antaran_invasion = 1234;
-        MOX::disallow_saves_code = 0xBEEF;
+        game::current_session.save_load_ui_lock_code = 0xBEEF;
         game::current_state.events.last_event_stardate = 0x12345678;
         game::current_state.events.delay_count = -123;
         MOX::cur_map_scale = 23;
@@ -686,9 +688,7 @@ namespace {
         REPORT::done_player_reports.reset();
         REPORT::displayed_msgs.reset();
         REPORT::displayed_gnn.reset();
-        MOX::antaran_resource_level = 0;
-        MOX::chance_for_antaran_invasion = 0;
-        MOX::disallow_saves_code = 0;
+        game::current_session.save_load_ui_lock_code = 0;
         MOX::cur_map_scale = 0;
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;
@@ -1568,6 +1568,8 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     DOCTEST_CHECK(game::current_session.game_type == 1);
     DOCTEST_CHECK(game::current_session.local_player == saved_session.local_player);
     DOCTEST_CHECK(game::current_session.map == saved_session.map);
+    DOCTEST_CHECK(game::current_session.save_load_ui_lock_code == 0xBEEF);
+    DOCTEST_CHECK(game::current_session.Save_Load_UI_Locked());
     DOCTEST_CHECK(game::current_state.stardate == 35123);
     DOCTEST_CHECK(game::current_state.stardate == metadata.stardate);
     DOCTEST_CHECK(game::current_state.random_seed == 123);
@@ -1605,6 +1607,7 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         game::current_state.rules = prior_rules;
         auto prior_session = game::current_session;
         prior_session.local_player = game::id_player{1};
+        prior_session.save_load_ui_lock_code = 0;
         prior_session.map.cur_map_x = 123;
         prior_session.map.cur_map_y = -234;
         prior_session.map.cur_map_scale = 24;
@@ -2430,9 +2433,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(REPORT::displayed_gnn.To_Byte() == 0xC3);
         DOCTEST_CHECK(game::current_state.council.phase == game::e_council_phase::other_nominee_won);
         DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
-        DOCTEST_CHECK(MOX::antaran_resource_level == 4321);
-        DOCTEST_CHECK(MOX::chance_for_antaran_invasion == 1234);
-        DOCTEST_CHECK(MOX::disallow_saves_code == 0xBEEF);
+        DOCTEST_CHECK(game::current_session.save_load_ui_lock_code == 0xBEEF);
         DOCTEST_CHECK(game::current_state.events.last_event_stardate == 0x12345678);
         DOCTEST_CHECK(game::current_state.events.delay_count == -123);
         DOCTEST_CHECK(MOX::cur_map_scale == 23);
