@@ -1,20 +1,21 @@
 #include "pch.h"
 
+#include "council_queries.h"
 #include "legacy_ids.h"
 #include "ship_ids.h"
 
 namespace NEXTTURN {
-    game::id_player Get_Winner() {
-        if (diplodef::council_winner != game::NO_PLAYER) {
-            return diplodef::council_winner;
+    game::id_player Get_Winner(const game::s_game_state& state) {
+        if (const auto winner = council::Accepted_Winner(state); winner != game::NO_PLAYER) {
+            return winner;
         }
 
         auto winner = game::NO_PLAYER;
-        int16_t num_players = (int16_t)game::current_state.player_count;
+        int16_t num_players = state.player_count;
 
         for (int16_t i = 0; i < num_players; ++i) {
-            if (game::current_state.players[i].captured_antares != 0 || game::current_state.players[i].eliminated == 0) {
-                winner = game::current_state.players[i].id;
+            if (state.players[i].captured_antares != 0 || state.players[i].eliminated == 0) {
+                winner = state.players[i].id;
             }
         }
 
@@ -60,13 +61,13 @@ namespace NEXTTURN {
                 MOX::current_screen = SCREEN_MAIN_MENU;
             } else {
                 if (COLCALC::N_Living_Players() < 2) {
-                    const auto winner = Get_Winner();
+                    const auto winner = Get_Winner(game::current_state);
                     ERIC::Fast_Fade_Out();
                     ERIC::Play_Normal_Win_Flic();
                     if (winner != game::NO_PLAYER) SCORE::End_Of_Game_Hi_Score(winner);
                     MOX::current_screen = SCREEN_MAIN_MENU;
-                } else if (diplodef::council_winner != game::NO_PLAYER) {
-                    if (MOX::local_player != diplodef::council_winner) {
+                } else if (const auto winner = council::Accepted_Winner(game::current_state); winner != game::NO_PLAYER) {
+                    if (MOX::local_player != winner) {
                         ERIC::Play_Loose_Flic();
                     }
                     SCORE::End_Of_Game_Hi_Score(MOX::local_player);

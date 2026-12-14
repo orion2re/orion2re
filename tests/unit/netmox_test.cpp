@@ -22,6 +22,8 @@
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
 #include "game/antaran_serialization.h"
+#include "game/council_queries.h"
+#include "game/council_serialization.h"
 #include "game/event_serialization.h"
 #include "game/nebula_serialization.h"
 #include "game/ship_ids.h"
@@ -185,8 +187,7 @@ namespace {
             sizeof(MSG_::max_msgs) +
             sizeof(MSG_::n_msgs) +
             sizeof(MSG_::msgs) +
-            sizeof(diplodef::COUNCIL_FLAG) +
-            sizeof(diplodef::next_council_meeting_turn) +
+            SERIAL::COUNCIL_BYTES +
             SERIAL::ANTARAN_SNAPSHOT_BYTES +
             sizeof(uint8_t) +
             MAX_NEBULAS * SERIAL::NEBULA_BYTES +
@@ -302,8 +303,6 @@ namespace {
         MOX::settings.starting_civilization_level = 4;
         MOX::settings.xenons_exist = 1;
         NETMOX::net.host_election_id = 77;
-        diplodef::COUNCIL_FLAG = 1;
-        diplodef::next_council_meeting_turn = 42;
         REPORT::n_reports = 3;
         game_random::Set_Random_Seed(0x13572468u);
 
@@ -311,6 +310,7 @@ namespace {
         test_planets::Reset();
         test_colonies::Reset();
         game::current_state = std::move(*std::make_unique<game::s_game_state>());
+        game::current_state.council = {game::e_council_phase::convened, 42};
         game::current_state.player_count = 3;
         ship_slots::Resize(game::current_state, 7);
         test_ships::Rows(game::current_state).resize(static_cast<int16_t>(game::current_state.ship_slots.size()));
@@ -1101,8 +1101,8 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     game::current_state.events.records[5].status = 6;
     MSG_::first_msg[1] = 44;
     MSG_::msgs[7].priority = 4;
-    diplodef::COUNCIL_FLAG = 0;
-    diplodef::next_council_meeting_turn = 99;
+    game::current_state.council = {game::e_council_phase::other_nominee_won, 99};
+    game::current_state.players[1].won_council_vote = 1;
     game::current_state.antarans.attack_pressure = 8;
     game::current_state.geometry.nebulas[0].x = 44;
     game::current_state.events.last_event_stardate = 654321u;
@@ -1206,6 +1206,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(expected_colonies == game::current_state.colonies);
     DOCTEST_CHECK(test_ships::Rows(game::current_state).Copy_Rows() == expected_ships);
     DOCTEST_CHECK(game::current_state == expected_state);
+    DOCTEST_CHECK(council::Accepted_Winner(game::current_state) == game::id_player{1});
     DOCTEST_CHECK(std::memcmp(REPORT::reports, expected_reports.data(), sizeof(REPORT::reports)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::first_msg, expected_first_msg.data(), sizeof(MSG_::first_msg)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::max_msgs, expected_max_msgs.data(), sizeof(MSG_::max_msgs)) == 0);

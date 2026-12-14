@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "antaran_serialization.h"
+#include "council_serialization.h"
 #include "game/game_origin.h"
 #include "creation_serialization.h"
 #include "history_serialization.h"
@@ -725,9 +726,7 @@ namespace NETMOX {
 
         for (const auto& entry : MSG_::msgs) SERIAL::Write_Message(&writer, &entry);
 
-        writer.Write_Uint16((uint16_t)diplodef::COUNCIL_FLAG);
-
-        writer.Write_Uint16((uint16_t)diplodef::next_council_meeting_turn);
+        SERIAL::Write_Council(writer, state.council);
 
         SERIAL::Write_Antaran_Base(writer, state.antarans);
         SERIAL::Write_Antaran_History(writer, state.antarans);
@@ -975,9 +974,9 @@ namespace NETMOX {
         for (auto& entry : MSG_::msgs) SERIAL::Read_Message(&reader, &entry);
         RUSS::Mox_Update();
 
-        diplodef::COUNCIL_FLAG = reader.Read_Int16();
-
-        diplodef::next_council_meeting_turn = reader.Read_Int16();
+        if (!SERIAL::Read_Council(reader, state.council)) {
+            exitm::Exit_With_Message("invalid broadcast council progression");
+        }
 
         if (!SERIAL::Read_Antaran_Base(reader, state.antarans) ||
             !SERIAL::Read_Antaran_History(reader, state.antarans)) {

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "antaran_serialization.h"
+#include "council_serialization.h"
 
 #include "leader_serialization.h"
 #include "legacy_ids.h"
@@ -782,8 +783,7 @@ namespace SAVEGAME {
             writer->Write_Bytes(MSG_::n_msgs, sizeof(MSG_::n_msgs));
             writer->Write_Uint8(REPORT::displayed_msgs.To_Byte());
             writer->Write_Uint8(REPORT::displayed_gnn.To_Byte());
-            writer->Write_Int16(diplodef::COUNCIL_FLAG);
-            writer->Write_Int16(diplodef::next_council_meeting_turn);
+            SERIAL::Write_Council(*writer, state.council);
             writer->Write_Uint16(MOX::antaran_resource_level);
             writer->Write_Uint16(MOX::chance_for_antaran_invasion);
             writer->Write_Uint16(MOX::disallow_saves_code);
@@ -936,8 +936,7 @@ namespace SAVEGAME {
             reader->Read_Bytes(MSG_::n_msgs, sizeof(MSG_::n_msgs));
             REPORT::displayed_msgs = game::player_bitmap::From_Byte(reader->Read_Uint8());
             REPORT::displayed_gnn = game::player_bitmap::From_Byte(reader->Read_Uint8());
-            diplodef::COUNCIL_FLAG = reader->Read_Int16();
-            diplodef::next_council_meeting_turn = reader->Read_Int16();
+            if (!SERIAL::Read_Council(*reader, state.council)) return false;
             MOX::antaran_resource_level = reader->Read_Uint16();
             MOX::chance_for_antaran_invasion = reader->Read_Uint16();
             MOX::disallow_saves_code = reader->Read_Uint16();

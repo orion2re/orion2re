@@ -288,7 +288,6 @@ namespace MOX2 {
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;
         MOX::current_screen = SCREEN_REPORTS;
-        diplodef::council_winner = game::NO_PLAYER;
 
         KEN::Ken_Init2();
         HAROLD::Harold_Defaults();
