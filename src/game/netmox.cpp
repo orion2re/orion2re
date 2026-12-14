@@ -711,20 +711,20 @@ namespace NETMOX {
 
         SERIAL::Write_Leader_State(state, writer);
 
-        writer.Write_Uint16((uint16_t)REPORT::n_reports);
+        writer.Write_Uint16(state.report_count);
 
-        for (const auto& entry : REPORT::reports) SERIAL::Write_Report(&writer, &entry);
+        for (const auto& entry : state.reports) SERIAL::Write_Report(&writer, &entry);
 
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Write_Event(writer, state, state.events.records[i], i);
 
         size = state.player_count;
-        writer.Write_Bytes(MSG_::first_msg, size);
+        writer.Write_Bytes(state.first_message, size);
 
-        writer.Write_Bytes(MSG_::max_msgs, size);
+        writer.Write_Bytes(state.message_capacity, size);
 
-        writer.Write_Bytes(MSG_::n_msgs, size);
+        writer.Write_Bytes(state.message_count, size);
 
-        for (const auto& entry : MSG_::msgs) SERIAL::Write_Message(&writer, &entry);
+        for (const auto& entry : state.messages) SERIAL::Write_Message(&writer, &entry);
 
         SERIAL::Write_Council(writer, state.council);
 
@@ -954,24 +954,23 @@ namespace NETMOX {
             }
         }
 
-        REPORT::n_reports = reader.Read_Int16();
+        state.report_count = reader.Read_Int16();
 
-        if (REPORT::n_reports < 0 ||
-            REPORT::n_reports > static_cast<int16_t>(std::size(REPORT::reports))) {
+        if (state.report_count < 0 || state.report_count > MAX_REPORTS) {
             exitm::Exit_With_Message("invalid broadcast report count");
         }
 
-        for (auto& entry : REPORT::reports) SERIAL::Read_Report(&reader, &entry);
+        for (auto& entry : state.reports) SERIAL::Read_Report(&reader, &entry);
         REPORT::Client_Initialize_Reports();
 
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Read_Event(reader, state, state.events.records[i], i);
-        reader.Read_Bytes(MSG_::first_msg, game::current_state.player_count);
+        reader.Read_Bytes(state.first_message, state.player_count);
 
-        reader.Read_Bytes(MSG_::max_msgs, game::current_state.player_count);
+        reader.Read_Bytes(state.message_capacity, state.player_count);
 
-        reader.Read_Bytes(MSG_::n_msgs, game::current_state.player_count);
+        reader.Read_Bytes(state.message_count, state.player_count);
 
-        for (auto& entry : MSG_::msgs) SERIAL::Read_Message(&reader, &entry);
+        for (auto& entry : state.messages) SERIAL::Read_Message(&reader, &entry);
         RUSS::Mox_Update();
 
         if (!SERIAL::Read_Council(reader, state.council)) {
@@ -1031,7 +1030,6 @@ namespace NETMOX {
         game::received_combat_order.reset();
         game::Import_Leader_Ship_Assignments(state);
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Import_Event_Ship_Target(state, state.events.records[i], i);
-        for (auto& message : MSG_::msgs) SERIAL::Import_Notice_Ship_Target(state, message);
         RUSS::Mox_Update();
 
         Net_Debug_Log(

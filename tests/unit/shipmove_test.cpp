@@ -522,7 +522,7 @@ DOCTEST_TEST_CASE("hyperspace beasts report the lost ship and officer fate to ea
         DOCTEST_CHECK(message.u.hyperspace_beast.ship_id.get() == game::current_state.ship_slots[0]);
         DOCTEST_CHECK(message.u.hyperspace_beast.destination.star_id.get() == game::id_star{1});
         DOCTEST_CHECK((message.u.hyperspace_beast.leader_status == 0));
-        DOCTEST_CHECK((message.u.hyperspace_beast.fate == (i == 0 ? 1 : 0)));
+        DOCTEST_CHECK((message.u.hyperspace_beast.victim_is_recipient == (i == 0 ? 1 : 0)));
     }
 }
 

@@ -34,23 +34,12 @@ namespace MOX {
 } // namespace MOX
 
 namespace REPORT {
-    int16_t n_reports = 0;
-    s_report reports[MAX_REPORTS] = {};
-    game::player_bitmap done_player_reports;
-    uint8_t something_interesting_happened[MAX_PLAYERS] = {};
-    uint8_t done_colonize_check[BITMAP(MAX_STARS)] = {};
-    game::player_bitmap displayed_msgs;
-    game::player_bitmap displayed_gnn;
 } // namespace REPORT
 
 namespace EVENTS {
 } // namespace EVENTS
 
 namespace MSG_ {
-    uint8_t first_msg[MAX_PLAYERS] = {};
-    uint8_t n_msgs[MAX_PLAYERS] = {};
-    s_MSG msgs[MAX_MESSAGES] = {};
-    uint8_t max_msgs[MAX_PLAYERS] = {};
 } // namespace MSG_
 
 

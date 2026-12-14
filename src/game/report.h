@@ -4,13 +4,11 @@ namespace REPORT {
     extern uint8_t no_outpost_prompt;
     extern uint8_t initial_tech_prompt;
     extern bool sort_serious_turn_summary_first;
-    extern int16_t n_reports;
-    extern s_report reports[MAX_REPORTS];
-    extern game::player_bitmap done_player_reports;
-    extern uint8_t something_interesting_happened[MAX_PLAYERS];
-    extern uint8_t done_colonize_check[BITMAP(MAX_STARS)];
-    extern game::player_bitmap displayed_msgs;
-    extern game::player_bitmap displayed_gnn;
+    inline auto& done_player_reports = game::current_state.report_progress.done_player_reports;
+    inline auto& something_interesting_happened = game::current_state.report_progress.something_interesting_happened;
+    inline auto& done_colonize_check = game::current_state.report_progress.done_colonize_check;
+    inline auto& displayed_msgs = game::current_state.report_progress.displayed_msgs;
+    inline auto& displayed_gnn = game::current_state.report_progress.displayed_gnn;
 
     /** Resets per-client report display state for a new turn. */
     void __cdecl Client_Initialize_Reports();
@@ -18,7 +16,7 @@ namespace REPORT {
     /** Clears report storage and per-turn report state. */
     void __cdecl Initialize_Reports();
     /** Appends a report when there is remaining report capacity. */
-    void __cdecl Add_Report(s_report* report);
+    void Add_Report(game::s_game_state& state, const s_report& report);
 
     extern char* your_spy_destroys_fmt;
     extern char* your_spy_steals_fmt;
@@ -83,7 +81,7 @@ namespace REPORT {
      * @param buffer_size Destination text buffer size in bytes.
      * @param report Report to format.
      */
-    void __cdecl sprintf_report(char* buffer, uint32_t buffer_size, s_report* report);
+    void __cdecl sprintf_report(char* buffer, uint32_t buffer_size, const s_report* report);
 
     /**
      * Runs the report pipeline for a player and optionally opens report UI.

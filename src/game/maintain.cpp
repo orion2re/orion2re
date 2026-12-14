@@ -380,7 +380,7 @@ namespace maintain {
                 msg.u.colony.planet_id = game::current_state.colonies.at(best_colony_id).planet_id;
                 msg.u.colony.subtype = MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED;
                 msg.u.colony.c.scrap.building_id = (int16_t)best_building;
-                msg.u.colony.c.scrap.bc = scrap_value;
+                msg.u.colony.c.scrap.refund_bc = scrap_value;
 
                 MSG_::Add_Msg(msg, game::current_state.players[player_idx].id);
             }

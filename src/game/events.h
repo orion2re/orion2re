@@ -175,30 +175,26 @@ namespace EVENTS {
     /** Draws the current event illustration and formatted report text. */
     void __cdecl Draw_Event_Screen();
 
-    /**
-     * Builds the localized message text for a specific event report variant.
-     * @param colony_idx Colony index used by planet-name substitution tokens.
-     * @param planet_idx Explicit planet index, or -1 to resolve through colony_idx.
-     * @param val1 First numeric or lookup substitution value.
-     * @param val2 Second numeric substitution value.
-     * @param out_str Destination buffer that receives the formatted message.
-     * @param out_str_size Size of the destination buffer in bytes.
-     */
+    // The numeric LBX substitutions can also be lookup indices, depending on the token.
+    struct s_gnn_template_inputs {
+        game::id_colony colony = game::NO_COLONY;
+        game::id_planet planet = game::NO_PLANET;
+        int16_t primary_value = 0;
+        int16_t secondary_value = 0;
+        game::id_player subject = game::NO_PLAYER;
+        int16_t tech_field = 0;
+        game::id_player named_player{0};
+        int16_t leader_slot = 0;
+        game::id_player other_race{0};
+        int16_t star_row = 0;
+        int16_t first_tech_app = 0;
+        int16_t second_tech_app = 0;
+    };
+
     void __cdecl Get_Event_Message(
         int16_t event_type,
         int16_t event_subtype,
-        game::id_colony colony_id,
-        game::id_planet planet_idx,
-        int16_t val1,
-        int16_t val2,
-        game::id_player first_player,
-        int16_t tech_field_idx1,
-        game::id_player second_player,
-        int16_t leader_idx,
-        game::id_player third_player,
-        int16_t star_idx,
-        int16_t tech_app_idx1,
-        int16_t tech_app_idx2,
+        const s_gnn_template_inputs& text,
         char* out_str,
         uint32_t out_str_size);
 

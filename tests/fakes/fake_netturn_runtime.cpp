@@ -200,18 +200,11 @@ namespace EVENTS {
 } // namespace EVENTS
 
 namespace REPORT {
-    int16_t n_reports = 0;
-    s_report reports[MAX_REPORTS] = {};
-    uint8_t something_interesting_happened[MAX_PLAYERS] = {};
 
     void __cdecl Client_Initialize_Reports() {}
 } // namespace REPORT
 
 namespace MSG_ {
-    uint8_t first_msg[MAX_PLAYERS] = {};
-    uint8_t n_msgs[MAX_PLAYERS] = {};
-    s_MSG msgs[MAX_MESSAGES] = {};
-    uint8_t max_msgs[MAX_PLAYERS] = {};
 } // namespace MSG_
 
 

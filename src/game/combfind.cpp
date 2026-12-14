@@ -884,7 +884,7 @@ namespace COMBFIND {
 
                             msg.msg_type = MSG_TYPE_ARTIFACTS;
                             msg.u.artifacts.destination = game::Destination_At_Row(current_state, star_idx);
-                            picked_tech_ids = (uint8_t*)&msg.u.artifacts.tech1;
+                            picked_tech_ids = msg.u.artifacts.discovered_tech_apps;
                             picked_tech_ids[0] = 0;
                             picked_tech_ids[1] = 0;
 
@@ -906,12 +906,8 @@ namespace COMBFIND {
                                     const int16_t tech_app_id = picked_tech_ids[remaining - 1];
                                     COLCALC::Player_Gets_Tech_App(&game::current_state.players[player_idx], tech_app_id);
 
-                                    s_report report = {};
-                                    report.type = 3;
-                                    report.recipient = current_state.players[player_idx].id;
-                                    report.d.artifacts.planet_id = id;
-                                    report.d.artifacts.tech_app_id = tech_app_id;
-                                    REPORT::Add_Report(&report);
+                                    REPORT::Add_Report(current_state, Make_Report(current_state.players[player_idx].id,
+                                        s_report_artifacts{id, tech_app_id}));
                                 }
                             }
 

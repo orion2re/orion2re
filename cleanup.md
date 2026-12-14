@@ -588,16 +588,22 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Pending notices and report progress
 
-- [ ] Own `REPORT::reports` and `n_reports` with the game. They are pending
-      outcome records, not rendering buffers.
-- [ ] Own the saved message queue (`MSG_::msgs`, `first_msg`, `n_msgs`, and
-      `max_msgs`) with the game. Preserve per-player queue partitioning and
-      traversal order across save/load and snapshots.
-- [ ] Separate notice contents from saved report-flow state:
+- [x] Own pending reports with the game. Use unpacked, enum-tagged payloads
+      and preserve the legacy type/action mapping in the codec.
+- [x] Own the unpacked message queue with the game. Preserve per-player
+      partitioning and traversal order across save/load and snapshots.
+- [x] Store only the active message payload, including each colony subtype,
+      in the queue. Existing builders and formatters use an unpacked adapter;
+      keep ship-key encoding and released positional import in the codec,
+      without storing unused serialized bytes in the queue.
+- [x] Separate notice contents from saved report-flow state:
       `REPORT::done_player_reports`, `displayed_msgs`, `displayed_gnn`,
       `done_colonize_check`, and `something_interesting_happened`.
       `Client_Initialize_Reports` resets client progress after snapshot receipt;
       preserve that distinction instead of making all clients share UI progress.
+- [x] Pass named inputs to the GNN template formatter without changing LBX
+      substitutions. Event-specific projections from the simulation records
+      are a separate cleanup.
 
 ### Turn, RNG, and active game rules
 

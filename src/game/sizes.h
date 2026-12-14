@@ -28,8 +28,6 @@ ORION2RE_STATIC_SIZE_ASSERT_PTR(s_tech_hull_data, 36, 48);
 ORION2RE_STATIC_SIZE_ASSERT_PTR(s_tech_computer_data, 24, 32);
 ORION2RE_STATIC_SIZE_ASSERT_PTR(s_tech_weapon_data, 28, 40);
 ORION2RE_STATIC_SIZE_ASSERT(s_font, 0x235c);
-static_assert(sizeof(REPORT::reports) == 50 * sizeof(s_report), "REPORT::reports size mismatch");
-static_assert(sizeof(MSG_::msgs) == 100 * sizeof(s_MSG), "MSG_::msgs size mismatch");
 ORION2RE_STATIC_SIZE_ASSERT(s_palette_entry, 4);
 ORION2RE_STATIC_SIZE_ASSERT_PTR(s_field, 0x35, 0x51);
 static_assert(offsetof(s_network, player_is_active_flags) ==

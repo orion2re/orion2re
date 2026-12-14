@@ -71,19 +71,15 @@ namespace RUNTIME_SNOOPS_DEBUG {
         }
 
         const char* Report_Type_Name_(const s_report& report) {
-            if (report.type == 1) {
-                return report.action == 0 ? "Your spy stole technology"
-                                          : report.action == 1
-                    ? "Your spy sabotaged a colony"
-                    : "Your spy report";
+            switch (report.type) {
+                case e_report_type::own_spy_theft: return "Your spy stole technology";
+                case e_report_type::own_spy_sabotage: return "Your spy sabotaged a colony";
+                case e_report_type::enemy_spy_theft: return "Enemy spy stole technology";
+                case e_report_type::enemy_spy_sabotage: return "Enemy spy sabotaged a colony";
+                case e_report_type::artifact_discovery: return "Artifacts discovered";
+                case e_report_type::none: return "Empty";
+                default: return "Unknown report";
             }
-            if (report.type == 2) {
-                return report.action == 0 ? "Enemy spy stole technology"
-                                          : report.action == 1
-                    ? "Enemy spy sabotaged a colony"
-                    : "Enemy spy report";
-            }
-            return report.type == 3 ? "Artifacts discovered" : "Unknown report";
         }
 
         const char* Sync_State_Name_(uint8_t state) {
@@ -213,35 +209,20 @@ namespace RUNTIME_SNOOPS_DEBUG {
         }
 
         void Draw_Report_Payload_(const s_report& report) {
-            char player_name[64];
-            if (report.type == 1 && report.action == 0) {
-                ImGui::Text("Framed player: %s", Player_Name_(
-                    legacy_world::Encode_Player_Slot(report.d.steal.framed.get()), player_name, sizeof(player_name)));
-                ImGui::Text("Victim player: %u", report.d.steal.victim.get().id);
-                ImGui::Text("Technology application: %d", (int)report.d.steal.tech_app_id);
-            } else if (report.type == 1 && report.action == 1) {
-                ImGui::Text("Framed player: %s", Player_Name_(
-                    legacy_world::Encode_Player_Slot(report.d.sabotage.framed.get()), player_name, sizeof(player_name)));
-                ImGui::Text("Victim player: %u", report.d.sabotage.victim.get().id);
-                ImGui::Text("Planet: %s", Planet_Id_Label_(report.d.sabotage.planet_id.get()).c_str());
-                ImGui::Text("Building: %u", (unsigned)report.d.sabotage.building_id);
-            } else if (report.type == 2 && report.action == 0) {
-                ImGui::Text("Enemy player: %d", legacy_world::Encode_Player_Slot(report.d.enemy_steal.enemy.get()));
-                ImGui::Text("Technology application: %d", (int)report.d.enemy_steal.tech_app_id);
-            } else if (report.type == 2 && report.action == 1) {
-                ImGui::Text("Enemy player: %d", legacy_world::Encode_Player_Slot(report.d.enemy_sabotage.enemy.get()));
-                ImGui::Text("Planet: %s", Planet_Id_Label_(report.d.enemy_sabotage.planet_id.get()).c_str());
-                ImGui::Text("Building: %u", (unsigned)report.d.enemy_sabotage.building_id);
-            } else if (report.type == 3) {
-                ImGui::Text("Planet: %s", Planet_Id_Label_(report.d.artifacts.planet_id.get()).c_str());
-                ImGui::Text("Technology application: %d",
-                    (int)report.d.artifacts.tech_app_id);
-            }
+            std::visit([](const auto& data) {
+                if constexpr (requires { data.framed; }) ImGui::Text("Framed player: %d", legacy_world::Encode_Player_Slot(data.framed));
+                if constexpr (requires { data.victim; }) ImGui::Text("Victim player: %u", data.victim.id);
+                if constexpr (requires { data.enemy; }) ImGui::Text("Enemy player: %d", legacy_world::Encode_Player_Slot(data.enemy));
+                if constexpr (requires { data.planet_id; }) ImGui::Text("Planet: %s", Planet_Id_Label_(data.planet_id).c_str());
+                if constexpr (requires { data.tech_app_id; }) ImGui::Text("Technology application: %d", (int)data.tech_app_id);
+                if constexpr (requires { data.building_id; }) ImGui::Text("Building: %u", (unsigned)data.building_id);
+                if constexpr (requires { data.wire_type; }) ImGui::Text("Wire type/action: %u/%u", (unsigned)data.wire_type, (unsigned)data.wire_action);
+            }, report.payload);
         }
 
         void Draw_Reports_() {
             const int16_t report_count = std::clamp<int16_t>(
-                REPORT::n_reports, 0, MAX_REPORTS);
+                game::current_state.report_count, 0, MAX_REPORTS);
             ImGui::Text("Stored reports: %d / %d", (int)report_count, MAX_REPORTS);
             ImGui::Text("Done player reports: %u", (unsigned)REPORT::done_player_reports.To_Byte());
             ImGui::Text("Displayed messages: %u", (unsigned)REPORT::displayed_msgs.To_Byte());
@@ -260,8 +241,8 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 }
                 bool found = false;
                 for (int16_t index = 0; index < report_count; ++index) {
-                    const s_report& report = REPORT::reports[index];
-                    if (report.recipient.get() != legacy_world::Decode_Player_Slot(player)) {
+                    const auto& report = game::current_state.reports[index];
+                    if (report.recipient != legacy_world::Decode_Player_Slot(player)) {
                         continue;
                     }
                     found = true;
@@ -270,14 +251,8 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     snprintf(label, sizeof(label), "Report %d: %s", (int)index,
                         Report_Type_Name_(report));
                     if (ImGui::TreeNode(label)) {
-                        ImGui::Text("Recipient: %d", legacy_world::Encode_Player_Slot(report.recipient.get()));
-                        ImGui::Text("Type: %u", (unsigned)report.type);
-                        ImGui::Text("Action: %u", (unsigned)report.action);
+                        ImGui::Text("Recipient: %d", legacy_world::Encode_Player_Slot(report.recipient));
                         Draw_Report_Payload_(report);
-                        if (ImGui::TreeNode("Raw record")) {
-                            Draw_Hex_(&report, sizeof(report));
-                            ImGui::TreePop();
-                        }
                         ImGui::TreePop();
                     }
                     ImGui::PopID();
@@ -289,17 +264,16 @@ namespace RUNTIME_SNOOPS_DEBUG {
 
             if (ImGui::CollapsingHeader("Consumed, unassigned, or invalid reports")) {
                 for (int16_t index = 0; index < report_count; ++index) {
-                    const s_report& report = REPORT::reports[index];
-                    if (report.recipient.get().id < MAX_PLAYERS) {
+                    const auto& report = game::current_state.reports[index];
+                    if (report.recipient.id < MAX_PLAYERS) {
                         continue;
                     }
                     ImGui::PushID((int32_t)index);
                     char label[96];
                     snprintf(label, sizeof(label), "Report %d: %s, recipient %d",
-                        (int)index, Report_Type_Name_(report), legacy_world::Encode_Player_Slot(report.recipient.get()));
+                        (int)index, Report_Type_Name_(report), legacy_world::Encode_Player_Slot(report.recipient));
                     if (ImGui::TreeNode(label)) {
                         Draw_Report_Payload_(report);
-                        Draw_Hex_(&report, sizeof(report));
                         ImGui::TreePop();
                     }
                     ImGui::PopID();
@@ -319,24 +293,24 @@ namespace RUNTIME_SNOOPS_DEBUG {
                         case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED:
                             ImGui::Text("Building: %d, BC: %d",
                                 (int)message.u.colony.c.scrap.building_id,
-                                (int)message.u.colony.c.scrap.bc);
+                                (int)message.u.colony.c.scrap.refund_bc);
                             break;
                         case MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED:
                             ImGui::Text("Build ID: %d, product: %d, refit: %s, append format: %d",
-                                (int)message.u.colony.c.build.build_id,
-                                (int)message.u.colony.c.build.product_id,
+                                (int)message.u.colony.c.build.completed_product,
+                                (int)message.u.colony.c.build.next_product,
                                 message.u.colony.c.build.is_refit ? "yes" : "no",
-                                (int)message.u.colony.c.build.append_fmt);
+                                (int)message.u.colony.c.build.auto_build_wording);
                             break;
                         case MSG_COLONY_SUBTYPE_GENOCIDE:
                         case MSG_COLONY_SUBTYPE_ASSIMILATION:
                             ImGui::Text("Race/player value: %u",
-                                (unsigned)message.u.colony.c.assimilation.val);
+                                (unsigned)message.u.colony.c.assimilation.population_group);
                             break;
                         case MSG_COLONY_SUBTYPE_STARVATION:
                             ImGui::Text("Starvation values: %d, %d",
-                                (int)message.u.colony.c.starvation.a,
-                                (int)message.u.colony.c.starvation.b);
+                                (int)message.u.colony.c.starvation.food_shortfall,
+                                (int)message.u.colony.c.starvation.industry_shortfall);
                             break;
                         case MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED:
                             ImGui::Text("Settlers: %d, over limit: %d, blockaded: %s",
@@ -370,8 +344,8 @@ namespace RUNTIME_SNOOPS_DEBUG {
                         Player_Name_(legacy_world::Encode_Player_Slot(message.u.players.player_b.get()), name_b, sizeof(name_b)));
                     break;
                 case MSG_TYPE_FINANCIAL:
-                    ImGui::Text("Values: %d, %d", (int)message.u.financial.a,
-                        (int)message.u.financial.b);
+                    ImGui::Text("Treasury: %d BC, surplus: %d BC", (int)message.u.financial.treasury_bc,
+                        (int)message.u.financial.surplus_bc);
                     break;
                 case MSG_TYPE_LOST_SHIP:
                     ImGui::Text("Star: %d, ship: %d, leader: %d, fate: %d",
@@ -382,7 +356,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     break;
                 case MSG_TYPE_SCRAP_SHIP:
                     ImGui::Text("Location: %d, BC: %d, ship: %d",
-                        game::Destination_Row(game::current_state, message.u.scrap_ship.destination), (int)message.u.scrap_ship.bc,
+                        game::Destination_Row(game::current_state, message.u.scrap_ship.destination), (int)message.u.scrap_ship.refund_bc,
                         (int)message.u.scrap_ship.ship_idx);
                     break;
                 case MSG_TYPE_LOST_COLONY:
@@ -393,13 +367,12 @@ namespace RUNTIME_SNOOPS_DEBUG {
                         (int)message.u.lost_colony.colony_or_outpost);
                     break;
                 case MSG_TYPE_HYPERSPACE_BEAST:
-                    ImGui::Text("Ship: %d, star: %d, officer: %d, status: %d, fate: %d, yours: %d",
+                    ImGui::Text("Ship: %d, star: %d, officer: %d, leader status: %d, victim is recipient: %d",
                         (int)message.u.hyperspace_beast.ship_idx,
                         game::Destination_Row(game::current_state, message.u.hyperspace_beast.destination),
                         (int)message.u.hyperspace_beast.officer_idx,
                         (int)message.u.hyperspace_beast.leader_status,
-                        (int)message.u.hyperspace_beast.fate,
-                        (int)message.u.hyperspace_beast.your_ship);
+                        (int)message.u.hyperspace_beast.victim_is_recipient);
                     break;
                 case MSG_TYPE_LOST_ATTACKING_SPY:
                     ImGui::Text("Player: %d", legacy_world::Encode_Player_Slot(message.u.lost_attacking_spy.player.get()));
@@ -425,19 +398,19 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     break;
                 case MSG_TYPE_SPY_ASSASSINATION:
                     ImGui::Text("Players: %d, %d; leader: %d; victim: %d",
-                        legacy_world::Encode_Player_Slot(message.u.spy_assasination.plr_a.get()),
-                        legacy_world::Encode_Player_Slot(message.u.spy_assasination.plr_b.get()),
-                        (int)message.u.spy_assasination.leader_id,
-                        legacy_world::Encode_Player_Slot(message.u.spy_assasination.victim_id.get()));
+                        legacy_world::Encode_Player_Slot(message.u.spy_assassination.attacker.get()),
+                        legacy_world::Encode_Player_Slot(message.u.spy_assassination.defender.get()),
+                        (int)message.u.spy_assassination.leader_slot,
+                        legacy_world::Encode_Player_Slot(message.u.spy_assassination.leader_owner.get()));
                     break;
                 case MSG_TYPE_ANOMALY:
                     ImGui::Text("Star ID: %u", message.u.anomaly.destination.star_id.get().id);
                     break;
                 case MSG_TYPE_DIPLOMACY:
                     ImGui::Text("Diplomacy event: %d; players: %d, %d",
-                        (int)message.u.diplomacy.diplomacy_idx,
-                        legacy_world::Encode_Player_Slot(message.u.diplomacy.plr_a.get()),
-                        legacy_world::Encode_Player_Slot(message.u.diplomacy.plr_b.get()));
+                        (int)message.u.diplomacy.message_kind,
+                        legacy_world::Encode_Player_Slot(message.u.diplomacy.first_player.get()),
+                        legacy_world::Encode_Player_Slot(message.u.diplomacy.second_player.get()));
                     break;
                 case MSG_TYPE_EEL_SPAWNED:
                 case MSG_TYPE_EEL_VANISHED:
@@ -446,8 +419,8 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 case MSG_TYPE_ARTIFACTS:
                     ImGui::Text("Star: %d, technologies: %d, %d",
                         game::Destination_Row(game::current_state, message.u.artifacts.destination),
-                        (int)message.u.artifacts.tech1,
-                        (int)message.u.artifacts.tech2);
+                        (int)message.u.artifacts.discovered_tech_apps[0],
+                        (int)message.u.artifacts.discovered_tech_apps[1]);
                     break;
                 case MSG_TYPE_SCRAP_LEADER:
                     ImGui::Text("Leader: %d", (int)message.u.scrap_leader.leader_idx);
@@ -479,7 +452,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 const int32_t shown = g_show_empty_message_slots ? capacity : used;
                 for (int32_t offset = 0; offset < shown; ++offset) {
                     const int32_t index = first + offset;
-                    const s_MSG& message = MSG_::msgs[index];
+                    const auto message = MSG_::msgs[index].View();
                     ImGui::PushID(index);
                     char label[128];
                     snprintf(label, sizeof(label), "Slot %d%s: %s, priority %u",

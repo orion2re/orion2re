@@ -2013,8 +2013,8 @@ namespace COLCALC {
                 if (plr->surplus_bc < 0 && plr->bc < 50) {
                     s_MSG msg = {};
                     msg.msg_type = MSG_TYPE_FINANCIAL;
-                    msg.u.financial.a = (int16_t)plr->bc;
-                    msg.u.financial.b = plr->surplus_bc;
+                    msg.u.financial.treasury_bc = (int16_t)plr->bc;
+                    msg.u.financial.surplus_bc = plr->surplus_bc;
                     MSG_::Add_Msg(msg, plr->id);
                 }
 
@@ -2293,7 +2293,7 @@ namespace COLCALC {
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = colony->planet_id;
                     msg.u.colony.subtype = MSG_COLONY_SUBTYPE_GENOCIDE;
-                    msg.u.colony.c.assimilation.val = selected_pop->group;
+                    msg.u.colony.c.assimilation.population_group = selected_pop->group;
 
                     MSG_::Add_Msg(msg, colony->owner);
                 }
@@ -2422,10 +2422,10 @@ namespace COLCALC {
                 msg.u.colony.subtype = MSG_COLONY_SUBTYPE_STARVATION;
 
                 if (food_shortage > 0) {
-                    msg.u.colony.c.starvation.a = (int8_t)food_shortage;
+                    msg.u.colony.c.starvation.food_shortfall = (int8_t)food_shortage;
                 }
                 if (industry_shortage > 0) {
-                    msg.u.colony.c.starvation.b = (int8_t)industry_shortage;
+                    msg.u.colony.c.starvation.industry_shortfall = (int8_t)industry_shortage;
                 }
 
                 MSG_::Add_Msg(msg, colony->owner);
@@ -3685,7 +3685,7 @@ namespace COLCALC {
                         msg.msg_type = MSG_TYPE_COLONY;
                         msg.u.colony.planet_id = colony->planet_id;
                         msg.u.colony.subtype = MSG_COLONY_SUBTYPE_ASSIMILATION;
-                        msg.u.colony.c.assimilation.val =
+                        msg.u.colony.c.assimilation.population_group =
                             colony->pop[chosen_pop_idx].group;
 
                         MSG_::Add_Msg(msg, colony->owner);
@@ -3787,8 +3787,8 @@ namespace COLCALC {
                 build_msg.msg_type = MSG_TYPE_COLONY;
                 build_msg.u.colony.planet_id = colony->planet_id;
                 build_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
-                build_msg.u.colony.c.build.build_id = game::Production_Notice_Code(current_state, current_product);
-                if (game::Is_Keyed_Ship_Notice(build_msg.u.colony.c.build.build_id)) {
+                build_msg.u.colony.c.build.completed_product = game::Production_Notice_Code(current_state, current_product);
+                if (game::Is_Keyed_Ship_Notice(build_msg.u.colony.c.build.completed_product)) {
                     build_msg.u.colony.c.build.built_ship = game::Queued_Ship_Key(current_product);
                 }
 
@@ -4003,11 +4003,11 @@ namespace COLCALC {
                 if (colony->producing[0] == COLONY_PRODUCTION_NONE &&
                     BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building)) {
                     AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &game::current_state, MOX::settings.game_difficulty, colony_id, colony);
-                    build_msg.u.colony.c.build.append_fmt = 1;
+                    build_msg.u.colony.c.build.auto_build_wording = 1;
                 }
 
-                build_msg.u.colony.c.build.product_id = game::Production_Notice_Code(current_state, colony->producing[0]);
-                if (game::Is_Keyed_Ship_Notice(build_msg.u.colony.c.build.product_id)) {
+                build_msg.u.colony.c.build.next_product = game::Production_Notice_Code(current_state, colony->producing[0]);
+                if (game::Is_Keyed_Ship_Notice(build_msg.u.colony.c.build.next_product)) {
                     build_msg.u.colony.c.build.next_ship = game::Queued_Ship_Key(colony->producing[0]);
                 }
                 MSG_::Add_Msg(build_msg, colony->owner);

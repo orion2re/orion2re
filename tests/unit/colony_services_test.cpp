@@ -62,8 +62,8 @@ DOCTEST_TEST_CASE("player turn accounting skips eliminated players and reports s
     DOCTEST_REQUIRE(services.messages.size() == 1);
     DOCTEST_CHECK((services.message_players == std::vector<int16_t>{0}));
     DOCTEST_CHECK((services.messages[0].msg_type == MSG_TYPE_FINANCIAL));
-    DOCTEST_CHECK((services.messages[0].u.financial.a == 35));
-    DOCTEST_CHECK((services.messages[0].u.financial.b == -5));
+    DOCTEST_CHECK((services.messages[0].u.financial.treasury_bc == 35));
+    DOCTEST_CHECK((services.messages[0].u.financial.surplus_bc == -5));
 }
 
 DOCTEST_TEST_CASE("blockades report the attacking and defending empires to diplomacy") {

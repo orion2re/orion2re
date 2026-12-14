@@ -705,11 +705,11 @@ namespace SAVEGAME {
             if (state.player_count < 1 || state.player_count > MAX_PLAYERS ||
                 MOX::Legacy_Local_Player_Slot() < 0 || MOX::Legacy_Local_Player_Slot() >= state.player_count ||
                 MOX::max_map_scale < 1 || MOX::cur_map_scale < 1 ||
-                REPORT::n_reports < 0 || REPORT::n_reports > MAX_REPORTS) return false;
+                state.report_count < 0 || state.report_count > MAX_REPORTS) return false;
 
             for (int i = 0; i < MAX_PLAYERS; ++i) {
-                if (MSG_::first_msg[i] + MSG_::n_msgs[i] > MAX_MESSAGES ||
-                    MSG_::first_msg[i] + MSG_::max_msgs[i] > MAX_MESSAGES) return false;
+                if (state.first_message[i] + state.message_count[i] > MAX_MESSAGES ||
+                    state.first_message[i] + state.message_capacity[i] > MAX_MESSAGES) return false;
             }
             for (const auto& [id, planet] : state.planets) {
                 if ((planet.star_id != game::NO_STAR && !state.stars.contains(planet.star_id)) ||
@@ -771,18 +771,19 @@ namespace SAVEGAME {
             writer->Write_Uint8(state.geometry.nebula_count);
             for (int i = 0; i < state.geometry.nebula_count; ++i) SERIAL::Write_Nebula(*writer, state.geometry.nebulas[i]);
             SERIAL::Write_History_Metadata(*writer, state.history_metadata);
-            writer->Write_Uint16(REPORT::n_reports);
-            for (int i = 0; i < MAX_REPORTS; ++i) SERIAL::Write_Report(writer, &REPORT::reports[i]);
-            writer->Write_Uint8(REPORT::done_player_reports.To_Byte());
-            writer->Write_Bytes(REPORT::something_interesting_happened, sizeof(REPORT::something_interesting_happened));
-            writer->Write_Bytes(REPORT::done_colonize_check, sizeof(REPORT::done_colonize_check));
+            writer->Write_Uint16(state.report_count);
+            for (const auto& report : state.reports) SERIAL::Write_Report(writer, &report);
+            const auto& progress = state.report_progress;
+            writer->Write_Uint8(progress.done_player_reports.To_Byte());
+            writer->Write_Bytes(progress.something_interesting_happened, sizeof(progress.something_interesting_happened));
+            writer->Write_Bytes(progress.done_colonize_check, sizeof(progress.done_colonize_check));
             for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Write_Event(*writer, state, state.events.records[i], i);
-            for (int i = 0; i < MAX_MESSAGES; ++i) SERIAL::Write_Message(writer, &MSG_::msgs[i]);
-            writer->Write_Bytes(MSG_::first_msg, sizeof(MSG_::first_msg));
-            writer->Write_Bytes(MSG_::max_msgs, sizeof(MSG_::max_msgs));
-            writer->Write_Bytes(MSG_::n_msgs, sizeof(MSG_::n_msgs));
-            writer->Write_Uint8(REPORT::displayed_msgs.To_Byte());
-            writer->Write_Uint8(REPORT::displayed_gnn.To_Byte());
+            for (const auto& msg : state.messages) SERIAL::Write_Message(writer, &msg);
+            writer->Write_Bytes(state.first_message, sizeof(state.first_message));
+            writer->Write_Bytes(state.message_capacity, sizeof(state.message_capacity));
+            writer->Write_Bytes(state.message_count, sizeof(state.message_count));
+            writer->Write_Uint8(progress.displayed_msgs.To_Byte());
+            writer->Write_Uint8(progress.displayed_gnn.To_Byte());
             SERIAL::Write_Council(*writer, state.council);
             writer->Write_Uint16(MOX::antaran_resource_level);
             writer->Write_Uint16(MOX::chance_for_antaran_invasion);
@@ -915,27 +916,27 @@ namespace SAVEGAME {
             if (!SERIAL::Read_History_Metadata(*reader, state.history_metadata)) return false;
             const uint16_t report_count = reader->Read_Uint16();
             if (report_count > MAX_REPORTS) return false;
-            REPORT::n_reports = report_count;
-            for (int i = 0; i < MAX_REPORTS; ++i) SERIAL::Read_Report(reader, &REPORT::reports[i], version);
-            REPORT::done_player_reports = game::player_bitmap::From_Byte(reader->Read_Uint8());
-            reader->Read_Bytes(REPORT::something_interesting_happened, sizeof(REPORT::something_interesting_happened));
-            const size_t colonize_check_size = version == LEGACY_VERSION ? BITMAP(ORIGINAL_MAX_STARS) : sizeof(REPORT::done_colonize_check);
-            reader->Read_Bytes(REPORT::done_colonize_check, colonize_check_size);
-            memset(REPORT::done_colonize_check + colonize_check_size, 0, sizeof(REPORT::done_colonize_check) - colonize_check_size);
+            state.report_count = report_count;
+            for (auto& report : state.reports) SERIAL::Read_Report(reader, &report, version);
+            auto& progress = state.report_progress;
+            progress.done_player_reports = game::player_bitmap::From_Byte(reader->Read_Uint8());
+            reader->Read_Bytes(progress.something_interesting_happened, sizeof(progress.something_interesting_happened));
+            const size_t colonize_check_size = version == LEGACY_VERSION ? BITMAP(ORIGINAL_MAX_STARS) : sizeof(progress.done_colonize_check);
+            reader->Read_Bytes(progress.done_colonize_check, colonize_check_size);
+            memset(progress.done_colonize_check + colonize_check_size, 0, sizeof(progress.done_colonize_check) - colonize_check_size);
             for (int i = 0; i < EVENT_COUNT; ++i) {
                 auto& event = state.events.records[i];
                 SERIAL::Read_Event(*reader, state, event, i, version);
                 if (validate_references) SERIAL::Import_Event_Ship_Target(state, event, i);
             }
-            for (auto& msg : MSG_::msgs) {
+            for (auto& msg : state.messages) {
                 SERIAL::Read_Message(reader, &msg, version, &state);
-                if (validate_references) SERIAL::Import_Notice_Ship_Target(state, msg, version < SERIAL::KEYED_STATE_VERSION);
             }
-            reader->Read_Bytes(MSG_::first_msg, sizeof(MSG_::first_msg));
-            reader->Read_Bytes(MSG_::max_msgs, sizeof(MSG_::max_msgs));
-            reader->Read_Bytes(MSG_::n_msgs, sizeof(MSG_::n_msgs));
-            REPORT::displayed_msgs = game::player_bitmap::From_Byte(reader->Read_Uint8());
-            REPORT::displayed_gnn = game::player_bitmap::From_Byte(reader->Read_Uint8());
+            reader->Read_Bytes(state.first_message, sizeof(state.first_message));
+            reader->Read_Bytes(state.message_capacity, sizeof(state.message_capacity));
+            reader->Read_Bytes(state.message_count, sizeof(state.message_count));
+            progress.displayed_msgs = game::player_bitmap::From_Byte(reader->Read_Uint8());
+            progress.displayed_gnn = game::player_bitmap::From_Byte(reader->Read_Uint8());
             if (!SERIAL::Read_Council(*reader, state.council)) return false;
             MOX::antaran_resource_level = reader->Read_Uint16();
             MOX::chance_for_antaran_invasion = reader->Read_Uint16();
