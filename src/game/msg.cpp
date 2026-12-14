@@ -25,10 +25,6 @@ namespace MSG_ {
         constexpr int16_t DIPLOMACY_MSG_PEACE_ENDED = 4;
     } // namespace
 
-    uint8_t first_msg[MAX_PLAYERS];
-    uint8_t n_msgs[MAX_PLAYERS];
-    s_MSG msgs[MAX_MESSAGES];
-    uint8_t max_msgs[MAX_PLAYERS];
 
     char* msg_artifacts_fmt;
     char* msg_colony_your_rebellion_lost_fmt;
@@ -123,7 +119,7 @@ namespace MSG_ {
             return;
         }
 
-        MSG_QUEUE::Add(&msgs[first_msg], capacity, &n_msgs[plr_idx], msg);
+        MSG_QUEUE::Add(&msgs[first_msg], capacity, &n_msgs[plr_idx], s_message(msg));
     }
 
     int16_t __cdecl First_Msg_For_Player(game::id_player player) {
@@ -184,12 +180,12 @@ namespace MSG_ {
                 switch (colony_msg.subtype) {
                     case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED: {
                         const auto& scrap_msg = colony_msg.c.scrap;
-                        snprintf(out_text, out_text_size, msg_colony_scrap_building_fmt, TECHDATA::buildings[scrap_msg.building_id].name, planet_name, (int)scrap_msg.bc);
+                        snprintf(out_text, out_text_size, msg_colony_scrap_building_fmt, TECHDATA::buildings[scrap_msg.building_id].name, planet_name, (int)scrap_msg.refund_bc);
                         return;
                     }
                     case MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED: {
                         const auto& build_msg = colony_msg.c.build;
-                        int16_t build_id = build_msg.build_id;
+                        int16_t build_id = build_msg.completed_product;
                         if (build_id < BUILDING_ALIEN_CONTROL_CENTER || build_id >= BUILDING_COUNT) {
                             if (COLBLDG::Colony_Production_Is_Queued_Ship(build_id)) {
                                 const char* build_fmt = msg_colony_built_ship_fmt;
@@ -226,10 +222,10 @@ namespace MSG_ {
                             snprintf(out_text, out_text_size, msg_colony_built_building_fmt, planet_name, TECHDATA::buildings[build_id].name);
                         }
 
-                        int16_t product_id = build_msg.product_id;
+                        int16_t product_id = build_msg.next_product;
                         if (product_id != COLONY_PRODUCTION_NONE) {
                             const char* queue_fmt = msg_colony_built_next_queue_fmt;
-                            if (build_msg.append_fmt != 0) {
+                            if (build_msg.auto_build_wording != 0) {
                                 queue_fmt = msg_colony_built_auto_build_fmt;
                             }
                             const char* product_name;
@@ -247,7 +243,7 @@ namespace MSG_ {
                         break;
                     }
                     case MSG_COLONY_SUBTYPE_GENOCIDE: {
-                        uint32_t race_idx = (uint32_t)colony_msg.c.assimilation.val;
+                        uint32_t race_idx = colony_msg.c.assimilation.population_group;
                         const char* victim_race_name = native_msg;
                         if ((int)race_idx < (int)game::current_state.player_count) {
                             victim_race_name = game::current_state.players[race_idx].race_name;
@@ -256,15 +252,15 @@ namespace MSG_ {
                         return;
                     }
                     case MSG_COLONY_SUBTYPE_ASSIMILATION:
-                        snprintf(out_text, out_text_size, msg_colony_assimilation_fmt, game::current_state.players[colony_msg.c.assimilation.val].race_name, planet_name);
+                        snprintf(out_text, out_text_size, msg_colony_assimilation_fmt, game::current_state.players[colony_msg.c.assimilation.population_group].race_name, planet_name);
                         return;
                     case MSG_COLONY_SUBTYPE_STARVATION: {
-                        uint8_t food_loss = colony_msg.c.starvation.a;
+                        uint8_t food_loss = colony_msg.c.starvation.food_shortfall;
                         if (food_loss == 0) {
-                            snprintf(out_text, out_text_size, msg_colony_starvation_ind_fmt, planet_name, (uint32_t)(uint8_t)colony_msg.c.starvation.b);
+                            snprintf(out_text, out_text_size, msg_colony_starvation_ind_fmt, planet_name, (uint32_t)(uint8_t)colony_msg.c.starvation.industry_shortfall);
                             return;
                         }
-                        uint8_t industry_loss = colony_msg.c.starvation.b;
+                        uint8_t industry_loss = colony_msg.c.starvation.industry_shortfall;
                         if (industry_loss != 0) {
                             snprintf(out_text, out_text_size, msg_colony_starvation_both_fmt, planet_name, (uint32_t)food_loss, (uint32_t)industry_loss);
                             return;
@@ -354,7 +350,7 @@ namespace MSG_ {
                 snprintf(out_text, out_text_size, s_and_s_declare_war_fmt, game::current_state.players.at(msg->u.players.player_a.get().id).race_name, game::current_state.players.at(msg->u.players.player_b.get().id).race_name);
                 return;
             case MSG_TYPE_FINANCIAL:
-                snprintf(out_text, out_text_size, msg_financial_fmt, (int)msg->u.financial.a, (int)msg->u.financial.b);
+                snprintf(out_text, out_text_size, msg_financial_fmt, (int)msg->u.financial.treasury_bc, (int)msg->u.financial.surplus_bc);
                 return;
             case MSG_TYPE_LOST_SHIP: {
                 const auto& lost_ship_msg = msg->u.lost_ship;
@@ -380,7 +376,7 @@ namespace MSG_ {
                     return;
                 }
                 if (current_state.stars.contains(scrap_ship_msg.destination.star_id.get())) {
-                    snprintf(out_text, out_text_size, msg_scrap_ship_bc_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost, Notice_Star_Name(scrap_ship_msg.destination), (int)scrap_ship_msg.bc);
+                    snprintf(out_text, out_text_size, msg_scrap_ship_bc_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost, Notice_Star_Name(scrap_ship_msg.destination), (int)scrap_ship_msg.refund_bc);
                     return;
                 }
                 snprintf(out_text, out_text_size, msg_scrap_ship_hyperspace_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost);
@@ -413,7 +409,7 @@ namespace MSG_ {
                     strlcpy(out_text, "Hyperspace beast attacked a ship (record unavailable).", out_text_size);
                     return;
                 }
-                if (beast_msg.fate == 0) {
+                if (beast_msg.victim_is_recipient == 0) {
                     snprintf(out_text, out_text_size, msg_hyperspace_beast_ate_other_ship_fmt, game::current_state.players.at(factions::Player(ship->owner).id).race_name);
                     return;
                 }
@@ -468,23 +464,23 @@ namespace MSG_ {
                 break;
             }
             case MSG_TYPE_SPY_ASSASSINATION: {
-                const auto& assassination_msg = msg->u.spy_assasination;
-                const auto defender = assassination_msg.plr_b.get();
-                const auto attacker = assassination_msg.plr_a.get();
+                const auto& assassination_msg = msg->u.spy_assassination;
+                const auto defender = assassination_msg.defender.get();
+                const auto attacker = assassination_msg.attacker.get();
                 if (attacker == defender) {
                     strlcpy(details_text, msg_defensive_spy_fmt, sizeof(details_text));
                 } else {
                     snprintf(details_text, sizeof(details_text), msg_offensive_spy_fmt, Notice_Player_Race_Name(defender));
                 }
-                if (assassination_msg.victim_id.get() != MOX::local_player) {
+                if (assassination_msg.leader_owner.get() != MOX::local_player) {
                     snprintf(out_text, out_text_size, msg_spy_assassinated_fmt, details_text);
                     return;
                 }
                 if (MOX::settings.language == 4) {
-                    snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, current_state.leaders.at((uint8_t)assassination_msg.leader_id).name, details_text, Notice_Player_Race_Name(attacker));
+                    snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, current_state.leaders.at((uint8_t)assassination_msg.leader_slot).name, details_text, Notice_Player_Race_Name(attacker));
                     return;
                 }
-                snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, current_state.leaders.at((uint8_t)assassination_msg.leader_id).name, Notice_Player_Race_Name(attacker), details_text);
+                snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, current_state.leaders.at((uint8_t)assassination_msg.leader_slot).name, Notice_Player_Race_Name(attacker), details_text);
                 return;
             }
             case MSG_TYPE_ANOMALY: {
@@ -492,7 +488,7 @@ namespace MSG_ {
                 return;
             }
             case MSG_TYPE_DIPLOMACY:
-                snprintf(out_text, out_text_size, msg_diplomacy_strings[(uint8_t)msg->u.diplomacy.diplomacy_idx], Notice_Player_Race_Name(msg->u.diplomacy.plr_a.get()), Notice_Player_Race_Name(msg->u.diplomacy.plr_b.get()));
+                snprintf(out_text, out_text_size, msg_diplomacy_strings[(uint8_t)msg->u.diplomacy.message_kind], Notice_Player_Race_Name(msg->u.diplomacy.first_player.get()), Notice_Player_Race_Name(msg->u.diplomacy.second_player.get()));
                 return;
             case MSG_TYPE_EEL_SPAWNED: {
                 snprintf(out_text, out_text_size, msg_eel_spawned_fmt, Notice_Star_Name(msg->u.eel.destination));
@@ -504,11 +500,12 @@ namespace MSG_ {
             }
             case MSG_TYPE_ARTIFACTS: {
                 const auto& artifacts_msg = msg->u.artifacts;
-                if (artifacts_msg.tech2 == '\0') {
-                    snprintf(details_text, sizeof(details_text), MOX::s_fmt_s, TECHDATA::technology_applications[(uint8_t)artifacts_msg.tech1].name);
+                const auto& [first_app, second_app] = artifacts_msg.discovered_tech_apps;
+                if (second_app == 0) {
+                    snprintf(details_text, sizeof(details_text), MOX::s_fmt_s, TECHDATA::technology_applications[first_app].name);
                 } else {
                     KEN::Ken_Get_Text_Message(0x68, and_text, 0x13);
-                    snprintf(details_text, sizeof(details_text), "%s %s %s", TECHDATA::technology_applications[(uint8_t)artifacts_msg.tech1].name, and_text, TECHDATA::technology_applications[(uint8_t)artifacts_msg.tech2].name);
+                    snprintf(details_text, sizeof(details_text), "%s %s %s", TECHDATA::technology_applications[first_app].name, and_text, TECHDATA::technology_applications[second_app].name);
                 }
                 snprintf(out_text, out_text_size, msg_artifacts_fmt, details_text, Notice_Star_Name(artifacts_msg.destination));
                 return;
@@ -608,9 +605,9 @@ namespace MSG_ {
         if (first.id >= MAX_PLAYERS || second.id >= MAX_PLAYERS) return;
         s_MSG msg = {};
         msg.msg_type = MSG_TYPE_DIPLOMACY;
-        msg.u.diplomacy.diplomacy_idx = static_cast<int8_t>(diplomacy_idx);
-        msg.u.diplomacy.plr_a = first;
-        msg.u.diplomacy.plr_b = second;
+        msg.u.diplomacy.message_kind = static_cast<int8_t>(diplomacy_idx);
+        msg.u.diplomacy.first_player = first;
+        msg.u.diplomacy.second_player = second;
 
         if (game::current_state.player_count > 0) {
             for (int16_t i = 0; i < game::current_state.player_count; ++i) {

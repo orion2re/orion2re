@@ -223,8 +223,8 @@ DOCTEST_TEST_CASE("wormhole event reports Antares without treating it as a star 
 
     TEST_EVENTS::Set_Event_Message_("Fleet arrived at \x8B");
     char text[64];
-    EVENTS::Get_Event_Message(EVENT_UNSTABLE_WORMHOLE + 2, 0, game::NO_COLONY, game::NO_PLANET,
-        1, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, game::NO_PLAYER, game::ANTARES_POSITION, 0, 0, text, sizeof(text));
+    EVENTS::Get_Event_Message(EVENT_UNSTABLE_WORMHOLE + 2, 0,
+        {.primary_value = 1, .star_row = game::ANTARES_POSITION}, text, sizeof(text));
     DOCTEST_CHECK(doctest::String(text) == "Fleet arrived at Antares");
     TEST_EVENTS::Reset_();
 }
@@ -343,14 +343,12 @@ DOCTEST_TEST_CASE("monster reports use preserved planet identity safely") {
 
     char message[64];
     EVENTS::Get_Event_Message(
-        EVENT_SPACE_AMOEBA + 2, 3, game::id_colony{2}, game::id_planet{7},
-        0, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, 0, 0,
+        EVENT_SPACE_AMOEBA + 2, 3, {.colony = game::id_colony{2}, .planet = game::id_planet{7}},
         message, sizeof(message));
     DOCTEST_CHECK(strcmp(message, "Target Planet 7") == 0);
 
     EVENTS::Get_Event_Message(
-        EVENT_SPACE_AMOEBA + 2, 3, game::id_colony{70000}, game::NO_PLANET,
-        0, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, 0, 0,
+        EVENT_SPACE_AMOEBA + 2, 3, {.colony = game::id_colony{70000}},
         message, sizeof(message));
     DOCTEST_CHECK(strcmp(message, "Target ") == 0);
 }

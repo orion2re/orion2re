@@ -382,23 +382,10 @@ namespace spy {
             int32_t mode = (framed == attacker->id) ? 1 : 2;
             diplomac::Change_Relations(penalty, framed, victim->id, mode, 0, chosen_app_id);
 
-            s_report report;
-            memset(&report, 0, sizeof(report));
-
-            report.type = 1; /* MSG_TYPE_STEAL */
-            report.recipient = attacker->id;
-            report.action = 0;
-            report.d.steal.victim = victim->id;
-            report.d.steal.framed = framed == attacker->id ? game::NO_PLAYER : framed;
-            report.d.steal.tech_app_id = (int16_t)chosen_app_id;
-            REPORT::Add_Report(&report);
-
-            report.type = 2; /* MSG_TYPE_ENEMY_STEAL */
-            report.recipient = victim->id;
-            report.action = 0;
-            report.d.enemy_steal.enemy = framed;
-            report.d.enemy_steal.tech_app_id = (int16_t)chosen_app_id;
-            REPORT::Add_Report(&report);
+            REPORT::Add_Report(game::current_state, Make_Report(attacker->id, s_report_steal{
+                framed == attacker->id ? game::NO_PLAYER : framed, victim->id, static_cast<int16_t>(chosen_app_id)}));
+            REPORT::Add_Report(game::current_state, Make_Report(victim->id, s_report_enemy_steal{
+                framed, static_cast<int16_t>(chosen_app_id)}));
         }
     }
 
@@ -441,27 +428,11 @@ namespace spy {
             const auto star = game::Star_Row(game::current_state, game::current_state.planets.at(planet_id).star_id);
             diplomac::Change_Relations((int16_t)penalty, framed_player_key, victim_player_key, diplomacy_mode, star, (int16_t)target_building);
 
-            s_report report;
-            memset(&report, 0, sizeof(report));
-
-            // Report 1: acting player side (Sabotage)
-            report.type = 1;
-            report.recipient = acting_player_key;
-            report.action = 1;
-            report.d.sabotage.framed = acting_player_key == framed_player_key ? game::NO_PLAYER : framed_player_key;
-            report.d.sabotage.victim = victim_player_key;
-            report.d.sabotage.planet_id = planet_id;
-            report.d.sabotage.building_id = (uint8_t)target_building;
-            REPORT::Add_Report(&report);
-
-            // Report 2: victim player side (Enemy Sabotage)
-            report.type = 2;
-            report.recipient = victim_player_key;
-            report.action = 1;
-            report.d.enemy_sabotage.enemy = framed_player_key;
-            report.d.enemy_sabotage.planet_id = planet_id;
-            report.d.enemy_sabotage.building_id = (uint8_t)target_building;
-            REPORT::Add_Report(&report);
+            REPORT::Add_Report(game::current_state, Make_Report(acting_player_key, s_report_sabotage{
+                acting_player_key == framed_player_key ? game::NO_PLAYER : framed_player_key,
+                victim_player_key, planet_id, static_cast<uint8_t>(target_building)}));
+            REPORT::Add_Report(game::current_state, Make_Report(victim_player_key, s_report_enemy_sabotage{
+                framed_player_key, planet_id, static_cast<uint8_t>(target_building)}));
         }
     }
 

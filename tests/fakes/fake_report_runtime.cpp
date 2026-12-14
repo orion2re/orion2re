@@ -69,7 +69,7 @@ namespace TEST_REPORT {
         game::current_state = game::s_game_state{};
         memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
+        std::ranges::fill(MSG_::msgs, s_message{});
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
         game::current_state.player_count = 0;
         MOX::local_player = game::id_player{0};
@@ -141,9 +141,6 @@ namespace TEST_REPORT {
 }
 
 namespace MSG_ {
-    s_MSG msgs[MAX_MESSAGES];
-    uint8_t first_msg[MAX_PLAYERS];
-    uint8_t n_msgs[MAX_PLAYERS];
 
     int16_t __cdecl N_Msgs_For_Player(game::id_player player) {
         return player.id < MAX_PLAYERS ? n_msgs[player.id] : 0;

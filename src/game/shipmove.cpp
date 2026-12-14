@@ -1423,7 +1423,7 @@ namespace SHIPMOVE {
         }
 
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            msg.u.hyperspace_beast.fate = (player_idx == i) ? 1 : 0;
+            msg.u.hyperspace_beast.victim_is_recipient = (player_idx == i) ? 1 : 0;
             MSG_::Add_Msg(msg, game::current_state.players[i].id);
         }
     }

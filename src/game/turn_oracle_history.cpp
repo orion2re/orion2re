@@ -688,7 +688,7 @@ namespace turn_oracle {
                             const auto projected = static_cast<uint16_t>(game::Legacy_Production_Notice_Code(tagged));
                             code[0] = static_cast<uint8_t>(projected);
                             code[1] = static_cast<uint8_t>(projected >> 8);
-                            std::fill_n(record + SERIAL::MESSAGE_BYTES - sizeof(s_MSG::reserved) + field * sizeof(uint32_t), sizeof(uint32_t), 0);
+                            std::fill_n(record + SERIAL::MESSAGE_BYTES - SERIAL::MESSAGE_SHIP_KEY_BYTES + field * sizeof(uint32_t), sizeof(uint32_t), 0);
                         }
                         continue;
                     }
@@ -702,7 +702,7 @@ namespace turn_oracle {
                 const auto row = static_cast<uint16_t>(encoded - INT16_MIN);
                 record[offset] = static_cast<uint8_t>(row);
                 record[offset + 1] = static_cast<uint8_t>(row >> 8);
-                std::fill_n(record + SERIAL::MESSAGE_BYTES - sizeof(s_MSG::reserved), sizeof(uint32_t), 0);
+                std::fill_n(record + SERIAL::MESSAGE_BYTES - SERIAL::MESSAGE_SHIP_KEY_BYTES, sizeof(uint32_t), 0);
             }
             return true;
         }
@@ -851,7 +851,7 @@ namespace turn_oracle {
                 }
                 // The comparison view had widened planet IDs, but still had a
                 // two-byte star slot and three padding bytes to consume here.
-                constexpr size_t payload_end = SERIAL::MESSAGE_BYTES - sizeof(s_MSG::reserved);
+                constexpr size_t payload_end = SERIAL::MESSAGE_BYTES - SERIAL::MESSAGE_SHIP_KEY_BYTES;
                 memmove(record + offset + 5, record + offset + 2, payload_end - offset - 5);
                 SERIAL::Writer_ writer(record + offset, 5, "oracle notice star overflow");
                 SERIAL::Write_Star_Destination(writer, destination);

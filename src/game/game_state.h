@@ -14,9 +14,11 @@
 #include "galaxy_geometry.h"
 #include "history_metadata.h"
 #include "leader_data.h"
+#include "message_data.h"
 #include "object_ids.h"
 #include "planet_data.h"
 #include "player_data.h"
+#include "report_data.h"
 #include "ship_data.h"
 #include "star_data.h"
 
@@ -76,6 +78,17 @@ namespace game {
 
         // Council
         s_council_progression council;
+
+        // Reports
+        std::array<s_report, MAX_REPORTS> reports{};
+        int16_t report_count = 0;
+        s_report_progress report_progress;
+
+        // Messages
+        s_message messages[MAX_MESSAGES]{};
+        uint8_t first_message[MAX_PLAYERS]{};
+        uint8_t message_count[MAX_PLAYERS]{};
+        uint8_t message_capacity[MAX_PLAYERS]{};
 
         // Auxiliary
         s_star_data antares_destination{};

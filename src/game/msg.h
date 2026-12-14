@@ -1,10 +1,10 @@
 #pragma once
 
 namespace MSG_ {
-    extern uint8_t first_msg[MAX_PLAYERS];
-    extern uint8_t n_msgs[MAX_PLAYERS];
-    extern s_MSG msgs[MAX_MESSAGES];
-    extern uint8_t max_msgs[MAX_PLAYERS];
+    inline auto& first_msg = game::current_state.first_message;
+    inline auto& n_msgs = game::current_state.message_count;
+    inline auto& msgs = game::current_state.messages;
+    inline auto& max_msgs = game::current_state.message_capacity;
 
     void __cdecl Allocate_Msg_Slots();
     int16_t __cdecl N_Msgs_For_Player(game::id_player player);
@@ -92,9 +92,19 @@ namespace MSG_ {
 
     void __cdecl sprintf_msg(char* out_text, uint32_t out_text_size, s_MSG* msg);
 
+    inline void sprintf_msg(char* out_text, uint32_t out_text_size, const s_message* msg) {
+        auto view = msg->View();
+        sprintf_msg(out_text, out_text_size, &view);
+    }
+
     void __cdecl Add_Msg_All(s_MSG msg);
 
     int8_t __cdecl Goto_Msg_Colony(s_MSG* msg);
+
+    inline int8_t Goto_Msg_Colony(const s_message* msg) {
+        auto view = msg->View();
+        return Goto_Msg_Colony(&view);
+    }
 
     void __cdecl Add_Nonaggression_Msg(game::id_player first, game::id_player second);
 

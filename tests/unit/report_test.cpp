@@ -130,24 +130,18 @@ DOCTEST_TEST_CASE("discovery and evolutionary prompts preserve query-only behavi
 
 DOCTEST_TEST_CASE("technology reports dispatch their payload before being consumed") {
     TEST_REPORT::Reset_();
-    s_report report = {};
-    report.recipient = legacy_world::Decode_Player_Slot(0);
-    report.type = 1;
-    report.d.steal.tech_app_id = TECH_APP_NUCLEAR_DRIVE;
-    report.d.steal.victim = game::id_player{1};
-    REPORT::Add_Report(&report);
+    auto& state = game::current_state;
+    REPORT::Add_Report(state, Make_Report(game::id_player{0},
+        s_report_steal{game::NO_PLAYER, game::id_player{1}, TECH_APP_NUCLEAR_DRIVE}));
     DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, false) == 1);
     DOCTEST_CHECK(TEST_REPORT::science_calls == 0);
     DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 1);
     DOCTEST_CHECK(TEST_REPORT::science_tech == TECH_APP_NUCLEAR_DRIVE);
     DOCTEST_CHECK(TEST_REPORT::science_source == 1);
-    DOCTEST_CHECK((REPORT::reports[0].recipient.get() == game::NO_PLAYER));
-    report = {};
-    report.type = 3;
-    report.d.artifacts.tech_app_id = TECH_APP_NUCLEAR_BOMB;
-    report.d.artifacts.planet_id = game::id_planet{4};
-    REPORT::Add_Report(&report);
+    DOCTEST_CHECK(state.reports[0].recipient == game::NO_PLAYER);
+    REPORT::Add_Report(state, Make_Report(game::id_player{0},
+        s_report_artifacts{game::id_planet{4}, TECH_APP_NUCLEAR_BOMB}));
     DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, true) == 2);
     DOCTEST_CHECK(TEST_REPORT::science_kind == 3);
     DOCTEST_CHECK(TEST_REPORT::science_tech == TECH_APP_NUCLEAR_BOMB);
@@ -161,14 +155,12 @@ DOCTEST_TEST_CASE("ordinary spy reports format their message before consumption"
     char technology[] = "Nuclear drive";
     snprintf(game::current_state.players[1].race_name, sizeof(game::current_state.players[1].race_name), "%s", race);
     TECHDATA::technology_applications[TECH_APP_NUCLEAR_DRIVE].name = technology;
-    s_report report = {};
-    report.type = 2;
-    report.d.enemy_steal.enemy = game::id_player{1};
-    report.d.enemy_steal.tech_app_id = TECH_APP_NUCLEAR_DRIVE;
-    REPORT::Add_Report(&report);
+    auto& state = game::current_state;
+    REPORT::Add_Report(state, Make_Report(game::id_player{0},
+        s_report_enemy_steal{game::id_player{1}, TECH_APP_NUCLEAR_DRIVE}));
     DOCTEST_CHECK(REPORT::Has_Report(game::id_player{0}, true) == 1);
     DOCTEST_CHECK(TEST_REPORT::message == "Bulrathi from Nuclear drive");
-    DOCTEST_CHECK((REPORT::reports[0].recipient.get() == game::NO_PLAYER));
+    DOCTEST_CHECK(state.reports[0].recipient == game::NO_PLAYER);
     TEST_REPORT::Reset_();
 }
 
@@ -325,13 +317,14 @@ DOCTEST_TEST_CASE("skipping outpost prompt suppresses unusable colony prompt") {
 
 DOCTEST_TEST_CASE("serious-first summary order preserves queue order within each group") {
     TEST_REPORT::Reset_();
-    MSG_::msgs[5].msg_type = MSG_TYPE_COLONY;
-    MSG_::msgs[5].u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
-    MSG_::msgs[6].msg_type = MSG_TYPE_LOST_ATTACKING_SPY;
-    MSG_::msgs[7].msg_type = MSG_TYPE_COLONY;
-    MSG_::msgs[7].u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
-    MSG_::msgs[8].msg_type = MSG_TYPE_HYPERSPACE_FLUX;
-    MSG_::msgs[9].msg_type = MSG_TYPE_LOST_DEFENDING_SPY;
+    s_MSG draft{.msg_type = MSG_TYPE_COLONY};
+    draft.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
+    MSG_::msgs[5] = s_message(draft);
+    MSG_::msgs[6] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
+    draft.u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
+    MSG_::msgs[7] = s_message(draft);
+    MSG_::msgs[8] = s_message(s_MSG{.msg_type = MSG_TYPE_HYPERSPACE_FLUX});
+    MSG_::msgs[9] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_DEFENDING_SPY});
 
     uint8_t order[5] = {};
     REPORT::Order_Turn_Summary_Messages(order, 5, 5, false);
@@ -355,7 +348,7 @@ DOCTEST_TEST_CASE("summary sorting uses serious-only trigger classification") {
     msg.u.hyperspace_beast.ship_idx = -1;
     DOCTEST_CHECK_FALSE(REPORT::Is_Serious_Msg(msg));
     msg.u.hyperspace_beast.ship_idx = 1;
-    msg.u.hyperspace_beast.fate = 1;
+    msg.u.hyperspace_beast.victim_is_recipient = 1;
     DOCTEST_CHECK(REPORT::Is_Serious_Msg(msg));
 }
 
@@ -363,18 +356,19 @@ DOCTEST_TEST_CASE("summary sorting config does not change serious-only triggers"
     TEST_REPORT::Reset_();
     MSG_::first_msg[0] = 0;
     MSG_::n_msgs[0] = 1;
-    MSG_::msgs[0].msg_type = MSG_TYPE_COLONY;
-    MSG_::msgs[0].u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
+    s_MSG draft{.msg_type = MSG_TYPE_COLONY};
+    draft.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
+    MSG_::msgs[0] = s_message(draft);
     MOX::settings.end_of_turn_summary = 1;
     MOX::settings.only_show_serious_turn_summary_reports = 1;
     REPORT::sort_serious_turn_summary_first = true;
     REPORT::displayed_msgs.reset();
     DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 0);
 
-    MSG_::msgs[0].msg_type = MSG_TYPE_LOST_ATTACKING_SPY;
+    MSG_::msgs[0] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
     DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 4);
-    MSG_::msgs[0].msg_type = MSG_TYPE_COLONY;
-    MSG_::msgs[0].u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
+    draft.u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
+    MSG_::msgs[0] = s_message(draft);
     DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 4);
     REPORT::sort_serious_turn_summary_first = false;
 }

@@ -250,7 +250,6 @@ namespace MOX {
 }
 
 namespace REPORT {
-    uint8_t something_interesting_happened[MAX_PLAYERS];
 }
 
 namespace TECHDATA {

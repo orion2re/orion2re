@@ -1,39 +1,40 @@
 #pragma once
 
-#include <algorithm>
 #include <cassert>
-#include <optional>
 
 #include "planet_reference.h"
+#include "exitm.h"
+#include "report_data.h"
 #include "serialization.h"
 #include "star_destination_serialization.h"
 #include "ship_ids.h"
 
 namespace SERIAL {
-    inline void Import_Notice_Ship_Target(const game::s_game_state& state, s_MSG& message, bool historical_production = false) {
-        const auto can_store_key = [&](size_t offset) {
-            const auto* start = message.reserved + offset;
-            return std::none_of(start, start + sizeof(uint32_t), [](uint8_t byte) { return byte != 0; });
+    inline void Import_Legacy_Notice_Ships(const game::s_game_state& state, s_MSG& message,
+        uint32_t first_extension, uint32_t second_extension) {
+        // Nonzero extension bytes blocked migration in the positional format.
+        // Record an unavailable hull instead of trying that row again later.
+        const auto saved_key = [&](int slot, uint32_t extension) {
+            return extension == 0 ? game::Ship_Key_At_Slot(state, slot) : game::NO_SHIP;
         };
         if (message.msg_type == MSG_TYPE_COLONY) {
-            if (!historical_production || message.u.colony.subtype != MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) return;
-            const auto bind_product = [&](int16_t code, auto& key, size_t offset) {
-                if (game::Is_Keyed_Ship_Notice(code) || !can_store_key(offset)) return code;
+            if (message.u.colony.subtype != MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) return;
+            const auto bind_product = [&](int16_t code, auto& key, uint32_t extension) {
+                if (game::Is_Keyed_Ship_Notice(code)) return code;
                 const int slot = game::Legacy_Queued_Ship_Row(code);
                 if (slot < 0 || slot >= MAX_SHIPS) return code;
-                key = game::Ship_Key_At_Slot(state, slot);
+                key = saved_key(slot, extension);
                 return static_cast<int16_t>(INT16_MIN + slot);
             };
             auto& build = message.u.colony.c.build;
-            build.build_id = bind_product(build.build_id, build.built_ship, 0);
-            build.product_id = bind_product(build.product_id, build.next_ship, sizeof(uint32_t));
+            build.completed_product = bind_product(build.completed_product, build.built_ship, first_extension);
+            build.next_product = bind_product(build.next_product, build.next_ship, second_extension);
             return;
         }
-        if (!can_store_key(0)) return;
         const auto bind = [&](auto& notice) {
             if (notice.ship_idx < 0 || notice.ship_idx >= MAX_SHIPS) return;
             // The existing keyed code with NO_SHIP records an unavailable hull.
-            notice.ship_id = game::Ship_Key_At_Slot(state, notice.ship_idx);
+            notice.ship_id = saved_key(notice.ship_idx, first_extension);
             notice.ship_idx = static_cast<int16_t>(INT16_MIN + notice.ship_idx);
         };
         switch (message.msg_type) {
@@ -48,6 +49,8 @@ namespace SERIAL {
     inline constexpr size_t LEGACY_MESSAGE_BYTES = 19;
     inline constexpr size_t REPORT_BYTES = LEGACY_REPORT_BYTES + 2;
     inline constexpr size_t MESSAGE_BYTES = LEGACY_MESSAGE_BYTES + 2;
+    inline constexpr size_t REPORT_PADDING_BYTES = 11;
+    inline constexpr size_t MESSAGE_SHIP_KEY_BYTES = 2 * sizeof(uint32_t);
 
     inline bool Report_Targets_Planet(uint8_t type, uint8_t action) {
         return type == 3 || ((type == 1 || type == 2) && action == 1);
@@ -90,36 +93,56 @@ namespace SERIAL {
     template<uint16_t Version>
     inline void Write_Report_Fields(Writer_* writer, const s_report* report) {
         static_assert(Version == 7 || Version == KEYED_STATE_VERSION);
-        writer->Write_Uint8(report->type);
-        writer->Write_Int16(static_cast<int16_t>(report->recipient.get().id));
-        writer->Write_Uint8(report->action);
-        if (report->type == 1 && report->action == 0) {
-            writer->Write_Int8(static_cast<int8_t>(report->d.steal.framed.get().id));
-            writer->Write_Uint8(static_cast<uint8_t>(report->d.steal.victim.get().id));
-            writer->Write_Int16(report->d.steal.tech_app_id);
-            Pad_Notice(writer, 1);
-        } else if (report->type == 1 && report->action == 1) {
-            writer->Write_Int8(static_cast<int8_t>(report->d.sabotage.framed.get().id));
-            writer->Write_Uint8(static_cast<uint8_t>(report->d.sabotage.victim.get().id));
-            Write_Notice_Planet<Version>(writer, report->d.sabotage.planet_id.get());
-            writer->Write_Uint8(report->d.sabotage.building_id);
-        } else if (report->type == 2 && report->action == 0) {
-            writer->Write_Int16(static_cast<int16_t>(report->d.enemy_steal.enemy.get().id));
-            writer->Write_Int16(report->d.enemy_steal.tech_app_id);
-            Pad_Notice(writer, 1);
-        } else if (report->type == 2 && report->action == 1) {
-            writer->Write_Int16(static_cast<int16_t>(report->d.enemy_sabotage.enemy.get().id));
-            Write_Notice_Planet<Version>(writer, report->d.enemy_sabotage.planet_id.get());
-            writer->Write_Uint8(report->d.enemy_sabotage.building_id);
-        } else if (report->type == 3) {
-            Write_Notice_Planet<Version>(writer, report->d.artifacts.planet_id.get());
-            writer->Write_Int16(report->d.artifacts.tech_app_id);
-            writer->Write_Uint8(report->d.artifacts.reserved);
-        } else {
-            writer->Write_Bytes(&report->d, 5);
-        }
-        if (Version == KEYED_STATE_VERSION && !Report_Targets_Planet(report->type, report->action)) Pad_Notice(writer, 2);
-        writer->Write_Bytes(report->reserved, sizeof(report->reserved));
+        const auto write_header = [&](uint8_t type, uint8_t action) {
+            writer->Write_Uint8(type);
+            writer->Write_Int16(static_cast<int16_t>(report->recipient.id));
+            writer->Write_Uint8(action);
+        };
+        bool planet = false;
+        std::visit([&]<class Payload>(const Payload& data) {
+            if constexpr (std::is_same_v<Payload, std::monostate>) {
+                if (report->type != e_report_type::none) exitm::Exit_With_Message("mismatched report payload");
+                write_header(0, 0);
+                Pad_Notice(writer, 5);
+            } else {
+                if (report->type != Payload::kind) exitm::Exit_With_Message("mismatched report payload");
+                if constexpr (std::is_same_v<Payload, s_report_steal> || std::is_same_v<Payload, s_report_sabotage>) {
+                    planet = std::is_same_v<Payload, s_report_sabotage>;
+                    write_header(1, planet);
+                    writer->Write_Int8(static_cast<int8_t>(data.framed.id));
+                    writer->Write_Uint8(static_cast<uint8_t>(data.victim.id));
+                    if constexpr (std::is_same_v<Payload, s_report_sabotage>) {
+                        Write_Notice_Planet<Version>(writer, data.planet_id);
+                        writer->Write_Uint8(data.building_id);
+                    } else {
+                        writer->Write_Int16(data.tech_app_id);
+                        Pad_Notice(writer, 1);
+                    }
+                } else if constexpr (std::is_same_v<Payload, s_report_enemy_steal> || std::is_same_v<Payload, s_report_enemy_sabotage>) {
+                    planet = std::is_same_v<Payload, s_report_enemy_sabotage>;
+                    write_header(2, planet);
+                    writer->Write_Int16(static_cast<int16_t>(data.enemy.id));
+                    if constexpr (std::is_same_v<Payload, s_report_enemy_sabotage>) {
+                        Write_Notice_Planet<Version>(writer, data.planet_id);
+                        writer->Write_Uint8(data.building_id);
+                    } else {
+                        writer->Write_Int16(data.tech_app_id);
+                        Pad_Notice(writer, 1);
+                    }
+                } else if constexpr (std::is_same_v<Payload, s_report_artifacts>) {
+                    planet = true;
+                    write_header(3, 0);
+                    Write_Notice_Planet<Version>(writer, data.planet_id);
+                    writer->Write_Int16(data.tech_app_id);
+                    Pad_Notice(writer, 1);
+                } else {
+                    write_header(data.wire_type, data.wire_action);
+                    writer->Write_Bytes(data.wire_payload.data(), data.wire_payload.size());
+                }
+            }
+        }, report->payload);
+        if (Version == KEYED_STATE_VERSION && !planet) Pad_Notice(writer, 2);
+        Pad_Notice(writer, REPORT_PADDING_BYTES);
     }
 
     inline void Write_Report(Writer_* writer, const s_report* report) {
@@ -131,37 +154,37 @@ namespace SERIAL {
     }
 
     inline void Read_Report(Reader_* reader, s_report* report, uint16_t version = KEYED_STATE_VERSION) {
-        report->type = reader->Read_Uint8();
-        report->recipient = game::id_player{static_cast<uint32_t>(reader->Read_Int16())};
-        report->action = reader->Read_Uint8();
-        memset(&report->d, 0, sizeof(report->d));
-        if (report->type == 1 && report->action == 0) {
-            report->d.steal.framed = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
-            report->d.steal.victim = game::id_player{reader->Read_Uint8()};
-            report->d.steal.tech_app_id = reader->Read_Int16();
+        const auto type = reader->Read_Uint8();
+        const auto recipient = game::id_player{static_cast<uint32_t>(reader->Read_Int16())};
+        const auto action = reader->Read_Uint8();
+        if (type == 1 && action == 0) {
+            *report = Make_Report(recipient, s_report_steal{
+                game::id_player{static_cast<uint32_t>(reader->Read_Int8())},
+                game::id_player{reader->Read_Uint8()}, reader->Read_Int16()});
             if (version != 0) reader->Skip(1);
-        } else if (report->type == 1 && report->action == 1) {
-            report->d.sabotage.framed = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
-            report->d.sabotage.victim = game::id_player{reader->Read_Uint8()};
-            report->d.sabotage.planet_id = Read_Notice_Planet(reader, version, version == 0);
-            report->d.sabotage.building_id = reader->Read_Uint8();
-        } else if (report->type == 2 && report->action == 0) {
-            report->d.enemy_steal.enemy = game::id_player{static_cast<uint32_t>(reader->Read_Int16())};
-            report->d.enemy_steal.tech_app_id = reader->Read_Int16();
+        } else if (type == 1 && action == 1) {
+            *report = Make_Report(recipient, s_report_sabotage{
+                game::id_player{static_cast<uint32_t>(reader->Read_Int8())}, game::id_player{reader->Read_Uint8()},
+                Read_Notice_Planet(reader, version, version == 0), reader->Read_Uint8()});
+        } else if (type == 2 && action == 0) {
+            *report = Make_Report(recipient, s_report_enemy_steal{
+                game::id_player{static_cast<uint32_t>(reader->Read_Int16())}, reader->Read_Int16()});
             if (version != 0) reader->Skip(1);
-        } else if (report->type == 2 && report->action == 1) {
-            report->d.enemy_sabotage.enemy = game::id_player{static_cast<uint32_t>(reader->Read_Int16())};
-            report->d.enemy_sabotage.planet_id = Read_Notice_Planet(reader, version, version == 0);
-            report->d.enemy_sabotage.building_id = reader->Read_Uint8();
-        } else if (report->type == 3) {
-            report->d.artifacts.planet_id = Read_Notice_Planet(reader, version, false);
-            report->d.artifacts.tech_app_id = reader->Read_Int16();
-            report->d.artifacts.reserved = version == 0 ? 0 : reader->Read_Uint8();
+        } else if (type == 2 && action == 1) {
+            *report = Make_Report(recipient, s_report_enemy_sabotage{
+                game::id_player{static_cast<uint32_t>(reader->Read_Int16())},
+                Read_Notice_Planet(reader, version, version == 0), reader->Read_Uint8()});
+        } else if (type == 3) {
+            *report = Make_Report(recipient, s_report_artifacts{Read_Notice_Planet(reader, version, false), reader->Read_Int16()});
+            if (version != 0) reader->Skip(1);
         } else {
-            reader->Read_Bytes(&report->d, version == 0 ? 4 : 5);
+            s_unrecognized_report opaque{type, action};
+            reader->Read_Bytes(opaque.wire_payload.data(), version == 0 ? 4 : 5);
+            if (opaque == s_unrecognized_report{}) *report = {.recipient = recipient};
+            else *report = Make_Report(recipient, opaque);
         }
-        if (version >= KEYED_STATE_VERSION && !Report_Targets_Planet(report->type, report->action)) reader->Skip(2);
-        reader->Read_Bytes(report->reserved, sizeof(report->reserved));
+        if (version >= KEYED_STATE_VERSION && !Report_Targets_Planet(type, action)) reader->Skip(2);
+        reader->Skip(REPORT_PADDING_BYTES);
     }
 
     template<uint16_t Version>
@@ -171,23 +194,23 @@ namespace SERIAL {
         switch (colony->subtype) {
             case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED:
                 writer->Write_Int16(colony->c.scrap.building_id);
-                writer->Write_Int16(colony->c.scrap.bc);
+                writer->Write_Int16(colony->c.scrap.refund_bc);
                 Pad_Notice(writer, 2);
                 break;
             case MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED:
-                writer->Write_Int16(Version == KEYED_STATE_VERSION ? colony->c.build.build_id : game::Legacy_Production_Notice_Code(colony->c.build.build_id));
-                writer->Write_Int16(Version == KEYED_STATE_VERSION ? colony->c.build.product_id : game::Legacy_Production_Notice_Code(colony->c.build.product_id));
+                writer->Write_Int16(Version == KEYED_STATE_VERSION ? colony->c.build.completed_product : game::Legacy_Production_Notice_Code(colony->c.build.completed_product));
+                writer->Write_Int16(Version == KEYED_STATE_VERSION ? colony->c.build.next_product : game::Legacy_Production_Notice_Code(colony->c.build.next_product));
                 writer->Write_Uint8(colony->c.build.is_refit ? 1 : 0);
-                writer->Write_Int8(colony->c.build.append_fmt);
+                writer->Write_Int8(colony->c.build.auto_build_wording);
                 break;
             case MSG_COLONY_SUBTYPE_GENOCIDE:
             case MSG_COLONY_SUBTYPE_ASSIMILATION:
-                writer->Write_Uint8(colony->c.assimilation.val);
+                writer->Write_Uint8(colony->c.assimilation.population_group);
                 Pad_Notice(writer, 5);
                 break;
             case MSG_COLONY_SUBTYPE_STARVATION:
-                writer->Write_Int8(colony->c.starvation.a);
-                writer->Write_Int8(colony->c.starvation.b);
+                writer->Write_Int8(colony->c.starvation.food_shortfall);
+                writer->Write_Int8(colony->c.starvation.industry_shortfall);
                 Pad_Notice(writer, 4);
                 break;
             case MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED:
@@ -218,23 +241,23 @@ namespace SERIAL {
         switch (colony->subtype) {
             case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED:
                 colony->c.scrap.building_id = reader->Read_Int16();
-                colony->c.scrap.bc = reader->Read_Int16();
+                colony->c.scrap.refund_bc = reader->Read_Int16();
                 reader->Skip(2);
                 break;
             case MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED:
-                colony->c.build.build_id = reader->Read_Int16();
-                colony->c.build.product_id = reader->Read_Int16();
+                colony->c.build.completed_product = reader->Read_Int16();
+                colony->c.build.next_product = reader->Read_Int16();
                 colony->c.build.is_refit = reader->Read_Uint8() != 0;
-                colony->c.build.append_fmt = reader->Read_Int8();
+                colony->c.build.auto_build_wording = reader->Read_Int8();
                 break;
             case MSG_COLONY_SUBTYPE_GENOCIDE:
             case MSG_COLONY_SUBTYPE_ASSIMILATION:
-                colony->c.assimilation.val = reader->Read_Uint8();
+                colony->c.assimilation.population_group = reader->Read_Uint8();
                 reader->Skip(5);
                 break;
             case MSG_COLONY_SUBTYPE_STARVATION:
-                colony->c.starvation.a = reader->Read_Int8();
-                colony->c.starvation.b = reader->Read_Int8();
+                colony->c.starvation.food_shortfall = reader->Read_Int8();
+                colony->c.starvation.industry_shortfall = reader->Read_Int8();
                 reader->Skip(4);
                 break;
             case MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED:
@@ -287,8 +310,8 @@ namespace SERIAL {
                 Pad_Notice(writer, 5);
                 break;
             case MSG_TYPE_FINANCIAL:
-                writer->Write_Int16(message->u.financial.a);
-                writer->Write_Int16(message->u.financial.b);
+                writer->Write_Int16(message->u.financial.treasury_bc);
+                writer->Write_Int16(message->u.financial.surplus_bc);
                 Pad_Notice(writer, 5);
                 break;
             case MSG_TYPE_LOST_SHIP:
@@ -300,7 +323,7 @@ namespace SERIAL {
                 break;
             case MSG_TYPE_SCRAP_SHIP:
                 write_star(message->u.scrap_ship.destination, 3);
-                writer->Write_Int16(message->u.scrap_ship.bc);
+                writer->Write_Int16(message->u.scrap_ship.refund_bc);
                 writer->Write_Int16(message->u.scrap_ship.ship_idx);
                 Pad_Notice(writer, 3 - star_payload);
                 break;
@@ -316,8 +339,8 @@ namespace SERIAL {
                 write_star(message->u.hyperspace_beast.destination, 1);
                 writer->Write_Int8(message->u.hyperspace_beast.officer_idx);
                 writer->Write_Int8(message->u.hyperspace_beast.leader_status);
-                writer->Write_Int8(message->u.hyperspace_beast.fate);
-                writer->Write_Int8(message->u.hyperspace_beast.your_ship);
+                writer->Write_Int8(message->u.hyperspace_beast.victim_is_recipient);
+                Pad_Notice(writer, 1);
                 Pad_Notice(writer, 1 - star_payload);
                 break;
             case MSG_TYPE_LOST_ATTACKING_SPY:
@@ -345,19 +368,19 @@ namespace SERIAL {
                 Pad_Notice(writer, 3 - star_payload);
                 break;
             case MSG_TYPE_SPY_ASSASSINATION:
-                writer->Write_Int8(static_cast<int8_t>(message->u.spy_assasination.plr_a.get().id));
-                writer->Write_Int8(static_cast<int8_t>(message->u.spy_assasination.plr_b.get().id));
-                writer->Write_Int8(message->u.spy_assasination.leader_id);
-                writer->Write_Int8(static_cast<int8_t>(message->u.spy_assasination.victim_id.get().id));
+                writer->Write_Int8(static_cast<int8_t>(message->u.spy_assassination.attacker.get().id));
+                writer->Write_Int8(static_cast<int8_t>(message->u.spy_assassination.defender.get().id));
+                writer->Write_Int8(message->u.spy_assassination.leader_slot);
+                writer->Write_Int8(static_cast<int8_t>(message->u.spy_assassination.leader_owner.get().id));
                 Pad_Notice(writer, 5);
                 break;
             case MSG_TYPE_ANOMALY:
                 Pad_Notice(writer, write_star(message->u.anomaly.destination, 7));
                 break;
             case MSG_TYPE_DIPLOMACY:
-                writer->Write_Int8(message->u.diplomacy.diplomacy_idx);
-                writer->Write_Int8(static_cast<int8_t>(message->u.diplomacy.plr_a.get().id));
-                writer->Write_Int8(static_cast<int8_t>(message->u.diplomacy.plr_b.get().id));
+                writer->Write_Int8(message->u.diplomacy.message_kind);
+                writer->Write_Int8(static_cast<int8_t>(message->u.diplomacy.first_player.get().id));
+                writer->Write_Int8(static_cast<int8_t>(message->u.diplomacy.second_player.get().id));
                 Pad_Notice(writer, 6);
                 break;
             case MSG_TYPE_EEL_SPAWNED:
@@ -366,8 +389,7 @@ namespace SERIAL {
                 break;
             case MSG_TYPE_ARTIFACTS:
                 write_star(message->u.artifacts.destination, 5);
-                writer->Write_Int8(message->u.artifacts.tech1);
-                writer->Write_Int8(message->u.artifacts.tech2);
+                for (const auto app : message->u.artifacts.discovered_tech_apps) writer->Write_Uint8(app);
                 Pad_Notice(writer, 5 - star_payload);
                 break;
             case MSG_TYPE_SCRAP_LEADER:
@@ -379,38 +401,33 @@ namespace SERIAL {
                 break;
         }
         if (Version == KEYED_STATE_VERSION && !star_payload && !Message_Targets_Planet(message->msg_type)) Pad_Notice(writer, 2);
-        std::optional<game::id_ship> ship_key;
+        uint32_t first_ship_word = 0;
+        uint32_t second_ship_word = 0;
         if constexpr (Version == KEYED_STATE_VERSION) {
+            const auto ship_word = [](int16_t code, game::id_ship ship) {
+                return game::Is_Keyed_Ship_Notice(code) ? ship.id : 0;
+            };
             switch (message->msg_type) {
                 case MSG_TYPE_COLONY:
                     if (message->u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) {
                         const auto& build = message->u.colony.c.build;
-                        const auto write_product = [&](int16_t code, game::id_ship key, size_t offset) {
-                            if (game::Is_Keyed_Ship_Notice(code)) writer->Write_Uint32(key.id);
-                            else writer->Write_Bytes(message->reserved + offset, sizeof(uint32_t));
-                        };
-                        write_product(build.build_id, build.built_ship.get(), 0);
-                        write_product(build.product_id, build.next_ship.get(), sizeof(uint32_t));
-                        return;
+                        first_ship_word = ship_word(build.completed_product, build.built_ship.get());
+                        second_ship_word = ship_word(build.next_product, build.next_ship.get());
                     }
                     break;
                 case MSG_TYPE_LOST_SHIP:
-                    if (game::Is_Keyed_Ship_Notice(message->u.lost_ship.ship_idx)) ship_key = message->u.lost_ship.ship_id.get();
+                    first_ship_word = ship_word(message->u.lost_ship.ship_idx, message->u.lost_ship.ship_id.get());
                     break;
                 case MSG_TYPE_SCRAP_SHIP:
-                    if (game::Is_Keyed_Ship_Notice(message->u.scrap_ship.ship_idx)) ship_key = message->u.scrap_ship.ship_id.get();
+                    first_ship_word = ship_word(message->u.scrap_ship.ship_idx, message->u.scrap_ship.ship_id.get());
                     break;
                 case MSG_TYPE_HYPERSPACE_BEAST:
-                    if (game::Is_Keyed_Ship_Notice(message->u.hyperspace_beast.ship_idx)) ship_key = message->u.hyperspace_beast.ship_id.get();
+                    first_ship_word = ship_word(message->u.hyperspace_beast.ship_idx, message->u.hyperspace_beast.ship_id.get());
                     break;
             }
         }
-        if (ship_key) {
-            writer->Write_Uint32(ship_key->id);
-            writer->Write_Bytes(message->reserved + sizeof(uint32_t), sizeof(message->reserved) - sizeof(uint32_t));
-        } else {
-            writer->Write_Bytes(message->reserved, sizeof(message->reserved));
-        }
+        writer->Write_Uint32(first_ship_word);
+        writer->Write_Uint32(second_ship_word);
     }
 
     inline void Write_Message(Writer_* writer, const s_MSG* message) {
@@ -425,7 +442,7 @@ namespace SERIAL {
         const game::s_game_state* roster = nullptr, int16_t legacy_star_count = -1) {
         message->msg_type = reader->Read_Int8();
         message->priority = reader->Read_Uint8();
-        memset(&message->u, 0, sizeof(message->u));
+        message->u = {};
         const bool star_payload = version >= KEYED_STATE_VERSION && Message_Targets_Star(message->msg_type);
         const auto read_star = [&](bool classic_byte = false, bool unsigned_byte = false, bool allow_antares = false) -> game::s_star_destination {
             if (star_payload) return Read_Star_Destination(*reader);
@@ -450,8 +467,8 @@ namespace SERIAL {
                 reader->Skip(version == 0 ? 4 : 5);
                 break;
             case MSG_TYPE_FINANCIAL:
-                message->u.financial.a = reader->Read_Int16();
-                message->u.financial.b = reader->Read_Int16();
+                message->u.financial.treasury_bc = reader->Read_Int16();
+                message->u.financial.surplus_bc = reader->Read_Int16();
                 reader->Skip(version == 0 ? 4 : 5);
                 break;
             case MSG_TYPE_LOST_SHIP:
@@ -463,7 +480,7 @@ namespace SERIAL {
                 break;
             case MSG_TYPE_SCRAP_SHIP:
                 message->u.scrap_ship.destination = read_star();
-                message->u.scrap_ship.bc = reader->Read_Int16();
+                message->u.scrap_ship.refund_bc = reader->Read_Int16();
                 message->u.scrap_ship.ship_idx = reader->Read_Int16();
                 reader->Skip(version == 0 ? 2 : 3 - star_payload);
                 break;
@@ -479,8 +496,8 @@ namespace SERIAL {
                 message->u.hyperspace_beast.destination = read_star(true, false, true);
                 message->u.hyperspace_beast.officer_idx = reader->Read_Int8();
                 message->u.hyperspace_beast.leader_status = reader->Read_Int8();
-                message->u.hyperspace_beast.fate = reader->Read_Int8();
-                message->u.hyperspace_beast.your_ship = reader->Read_Int8();
+                message->u.hyperspace_beast.victim_is_recipient = reader->Read_Int8();
+                reader->Skip(1);
                 reader->Skip(1 - star_payload);
                 break;
             case MSG_TYPE_LOST_ATTACKING_SPY:
@@ -509,10 +526,10 @@ namespace SERIAL {
                 reader->Skip(3 - star_payload);
                 break;
             case MSG_TYPE_SPY_ASSASSINATION:
-                message->u.spy_assasination.plr_a = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
-                message->u.spy_assasination.plr_b = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
-                message->u.spy_assasination.leader_id = reader->Read_Int8();
-                message->u.spy_assasination.victim_id = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
+                message->u.spy_assassination.attacker = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
+                message->u.spy_assassination.defender = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
+                message->u.spy_assassination.leader_slot = reader->Read_Int8();
+                message->u.spy_assassination.leader_owner = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
                 reader->Skip(version == 0 ? 4 : 5);
                 break;
             case MSG_TYPE_ANOMALY:
@@ -520,9 +537,9 @@ namespace SERIAL {
                 reader->Skip(7 - star_payload);
                 break;
             case MSG_TYPE_DIPLOMACY:
-                message->u.diplomacy.diplomacy_idx = reader->Read_Int8();
-                message->u.diplomacy.plr_a = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
-                message->u.diplomacy.plr_b = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
+                message->u.diplomacy.message_kind = reader->Read_Int8();
+                message->u.diplomacy.first_player = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
+                message->u.diplomacy.second_player = game::id_player{static_cast<uint32_t>(reader->Read_Int8())};
                 reader->Skip(version == 0 ? 5 : 6);
                 break;
             case MSG_TYPE_EEL_SPAWNED:
@@ -532,8 +549,7 @@ namespace SERIAL {
                 break;
             case MSG_TYPE_ARTIFACTS:
                 message->u.artifacts.destination = read_star(true, true);
-                message->u.artifacts.tech1 = reader->Read_Int8();
-                message->u.artifacts.tech2 = reader->Read_Int8();
+                for (auto& app : message->u.artifacts.discovered_tech_apps) app = reader->Read_Uint8();
                 reader->Skip(5 - star_payload);
                 break;
             case MSG_TYPE_SCRAP_LEADER:
@@ -545,34 +561,42 @@ namespace SERIAL {
                 break;
         }
         if (version >= KEYED_STATE_VERSION && !star_payload && !Message_Targets_Planet(message->msg_type)) reader->Skip(2);
-        reader->Read_Bytes(message->reserved, sizeof(message->reserved));
+        const auto first_ship_word = reader->Read_Uint32();
+        const auto second_ship_word = reader->Read_Uint32();
+        if (reader->Failed()) return;
+        if (version < KEYED_STATE_VERSION) {
+            if (roster) Import_Legacy_Notice_Ships(*roster, *message, first_ship_word, second_ship_word);
+            return;
+        }
         const auto read_ship_key = [&](auto& notice) {
-            if (version >= KEYED_STATE_VERSION && game::Is_Keyed_Ship_Notice(notice.ship_idx)) {
-                Reader_ key_reader(message->reserved, sizeof(uint32_t), "invalid notice ship key");
-                notice.ship_id = game::id_ship{key_reader.Read_Uint32()};
-                std::fill_n(message->reserved, sizeof(uint32_t), 0);
+            if (game::Is_Keyed_Ship_Notice(notice.ship_idx)) {
+                notice.ship_id = game::id_ship{first_ship_word};
             }
         };
         switch (message->msg_type) {
             case MSG_TYPE_COLONY:
-                if (version >= KEYED_STATE_VERSION && message->u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) {
+                if (message->u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED) {
                     auto& build = message->u.colony.c.build;
-                    const auto read_product = [&](int16_t code, size_t offset) {
-                        if (!game::Is_Keyed_Ship_Notice(code)) return game::id_ship{};
-                        auto* bytes = message->reserved + offset;
-                        Reader_ key_reader(bytes, sizeof(uint32_t), "invalid production notice ship key");
-                        const game::id_ship key{key_reader.Read_Uint32()};
-                        std::fill_n(bytes, sizeof(uint32_t), 0);
-                        return key;
-                    };
-                    build.built_ship = read_product(build.build_id, 0);
-                    build.next_ship = read_product(build.product_id, sizeof(uint32_t));
+                    if (game::Is_Keyed_Ship_Notice(build.completed_product)) build.built_ship = game::id_ship{first_ship_word};
+                    if (game::Is_Keyed_Ship_Notice(build.next_product)) build.next_ship = game::id_ship{second_ship_word};
                 }
                 break;
             case MSG_TYPE_LOST_SHIP: read_ship_key(message->u.lost_ship); break;
             case MSG_TYPE_SCRAP_SHIP: read_ship_key(message->u.scrap_ship); break;
             case MSG_TYPE_HYPERSPACE_BEAST: read_ship_key(message->u.hyperspace_beast); break;
         }
+    }
+
+    inline void Write_Message(Writer_* writer, const s_message* message) {
+        const auto draft = message->View();
+        Write_Message(writer, &draft);
+    }
+
+    inline void Read_Message(Reader_* reader, s_message* message, uint16_t version = KEYED_STATE_VERSION,
+        const game::s_game_state* roster = nullptr, int16_t legacy_star_count = -1) {
+        s_MSG draft{};
+        Read_Message(reader, &draft, version, roster, legacy_star_count);
+        if (!reader->Failed()) *message = s_message(draft);
     }
 
 } // namespace SERIAL

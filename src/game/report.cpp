@@ -4,13 +4,6 @@
 
 namespace REPORT {
     uint8_t no_outpost_prompt;
-    int16_t n_reports;
-    s_report reports[MAX_REPORTS];
-    game::player_bitmap done_player_reports;
-    uint8_t something_interesting_happened[MAX_PLAYERS];
-    uint8_t done_colonize_check[BITMAP(MAX_STARS)];
-    game::player_bitmap displayed_msgs;
-    game::player_bitmap displayed_gnn;
 
     char* your_spy_destroys_fmt;
     char* your_spy_steals_fmt;
@@ -84,7 +77,7 @@ namespace REPORT {
             case MSG_TYPE_LOST_DEFENDING_SPY:
                 return true;
             case MSG_TYPE_HYPERSPACE_BEAST:
-                return msg.u.hyperspace_beast.ship_idx != -1 && msg.u.hyperspace_beast.fate != 0;
+                return msg.u.hyperspace_beast.ship_idx != -1 && msg.u.hyperspace_beast.victim_is_recipient != 0;
             default:
                 return false;
         }
@@ -98,13 +91,13 @@ namespace REPORT {
         int16_t output = 0;
         if (serious_first) {
             for (int16_t i = 0; i < count; ++i) {
-                if (Is_Serious_Msg(MSG_::msgs[first_idx + i])) {
+                if (Is_Serious_Msg(MSG_::msgs[first_idx + i].View())) {
                     indices[output++] = (uint8_t)(first_idx + i);
                 }
             }
         }
         for (int16_t i = 0; i < count; ++i) {
-            if (!serious_first || !Is_Serious_Msg(MSG_::msgs[first_idx + i])) {
+            if (!serious_first || !Is_Serious_Msg(MSG_::msgs[first_idx + i].View())) {
                 indices[output++] = (uint8_t)(first_idx + i);
             }
         }
@@ -124,7 +117,8 @@ namespace REPORT {
 
                 // Scan messages backwards from newest to oldest
                 for (int i = num_msgs - 1; i >= 0; --i) {
-                    s_MSG* msg = &MSG_::msgs[first_idx + i];
+                    const auto view = MSG_::msgs[first_idx + i].View();
+                    const auto* msg = &view;
 
                     switch (msg->msg_type) {
                         case MSG_TYPE_COLONY:
@@ -162,7 +156,7 @@ namespace REPORT {
                             break;
 
                         case MSG_TYPE_DIPLOMACY:
-                            if (msg->u.diplomacy.plr_a.get() == MOX::local_player) {
+                            if (msg->u.diplomacy.first_player.get() == MOX::local_player) {
                                 should_show = false;
                             } else {
                                 should_show = (MOX::settings.only_show_serious_turn_summary_reports == 0);
@@ -398,34 +392,33 @@ namespace REPORT {
         return (uint8_t)REPORT::Display_Report_Aux(player_key, 1);
     }
 
-    void __cdecl sprintf_report(char* buffer, uint32_t buffer_size, s_report* report) {
+    void __cdecl sprintf_report(char* buffer, uint32_t buffer_size, const s_report* report) {
         if (buffer == nullptr || buffer_size == 0 || report == nullptr) {
             return;
         }
 
         buffer[0] = '\0';
 
-        if (report->type == 1 /* MSG_TYPE_REPORT_YOUR_SPY */) {
-            if (report->action == 0 /* SPY_ACTION_STEAL */) {
-                snprintf(buffer, buffer_size, REPORT::your_spy_steals_fmt, TECHDATA::technology_applications[report->d.steal.tech_app_id].name, game::current_state.players.at(report->d.steal.victim.get().id).race_name);
-            } else if (report->action == 1 /* SPY_ACTION_SABOTAGE */) {
-                char* planet_name = HACCESS::Get_Planet_Name(game::current_state, report->d.sabotage.planet_id.get());
-                snprintf(buffer, buffer_size, REPORT::your_spy_destroys_fmt, game::current_state.players.at(report->d.sabotage.victim.get().id).race_name, TECHDATA::buildings[report->d.sabotage.building_id].name, planet_name);
-            }
-
-            const auto framed = report->action == 0 ? report->d.steal.framed.get() : report->d.sabotage.framed.get();
-            if (framed.id < MAX_PLAYERS) {
-                const size_t used_length = strlen(buffer);
-                if (used_length < buffer_size) {
-                    snprintf(buffer + used_length, buffer_size - used_length, REPORT::you_framed_fmt, game::current_state.players.at(framed.id).race_name);
-                }
-            }
-        } else if (report->type == 2 /* MSG_TYPE_REPORT_ENEMY_SPY */) {
-            if (report->action == 0 /* SPY_ACTION_STEAL */) {
-                snprintf(buffer, buffer_size, REPORT::enemy_spy_steals_fmt, game::current_state.players.at(report->d.enemy_steal.enemy.get().id).race_name, TECHDATA::technology_applications[report->d.enemy_steal.tech_app_id].name);
-            } else if (report->action == 1 /* SPY_ACTION_SABOTAGE */) {
-                char* planet_name = HACCESS::Get_Planet_Name(game::current_state, report->d.enemy_sabotage.planet_id.get());
-                snprintf(buffer, buffer_size, REPORT::enemy_spy_destroys_fmt, game::current_state.players.at(report->d.enemy_sabotage.enemy.get().id).race_name, TECHDATA::buildings[report->d.enemy_sabotage.building_id].name, planet_name);
+        const auto& state = game::current_state;
+        auto framed = game::NO_PLAYER;
+        if (const auto* theft = std::get_if<s_report_steal>(&report->payload)) {
+            framed = theft->framed;
+            snprintf(buffer, buffer_size, your_spy_steals_fmt, TECHDATA::technology_applications[theft->tech_app_id].name, state.players.at(theft->victim.id).race_name);
+        } else if (const auto* sabotage = std::get_if<s_report_sabotage>(&report->payload)) {
+            framed = sabotage->framed;
+            snprintf(buffer, buffer_size, your_spy_destroys_fmt, state.players.at(sabotage->victim.id).race_name,
+                TECHDATA::buildings[sabotage->building_id].name, HACCESS::Get_Planet_Name(state, sabotage->planet_id));
+        } else if (const auto* enemy_theft = std::get_if<s_report_enemy_steal>(&report->payload)) {
+            snprintf(buffer, buffer_size, enemy_spy_steals_fmt, state.players.at(enemy_theft->enemy.id).race_name,
+                TECHDATA::technology_applications[enemy_theft->tech_app_id].name);
+        } else if (const auto* enemy_sabotage = std::get_if<s_report_enemy_sabotage>(&report->payload)) {
+            snprintf(buffer, buffer_size, enemy_spy_destroys_fmt, state.players.at(enemy_sabotage->enemy.id).race_name,
+                TECHDATA::buildings[enemy_sabotage->building_id].name, HACCESS::Get_Planet_Name(state, enemy_sabotage->planet_id));
+        }
+        if (framed.id < MAX_PLAYERS) {
+            const size_t used_length = strlen(buffer);
+            if (used_length < buffer_size) {
+                snprintf(buffer + used_length, buffer_size - used_length, you_framed_fmt, state.players.at(framed.id).race_name);
             }
         }
     }
@@ -470,7 +463,7 @@ namespace REPORT {
     }
 
     void __cdecl Initialize_Reports() {
-        n_reports = 0;
+        game::current_state.report_count = 0;
 
         // Clear per-player "something interesting happened" flags.
         memset(something_interesting_happened, 0, sizeof(something_interesting_happened));
@@ -853,48 +846,46 @@ namespace REPORT {
         }
     }
 
-    void __cdecl Add_Report(s_report* report) {
-        if (n_reports < MAX_REPORTS) {
-            reports[n_reports] = *report;
-            n_reports++;
+    void Add_Report(game::s_game_state& state, const s_report& report) {
+        if (state.report_count >= 0 && state.report_count < MAX_REPORTS) {
+            state.reports[state.report_count++] = report;
         }
     }
 
     int8_t __cdecl Has_Report(game::id_player player_key, bool show_messages) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int8_t status = 0;
         char buf[200];
 
-        if (REPORT::n_reports > 0) {
-            for (int16_t i = 0; i < REPORT::n_reports; ++i) {
-                if (legacy_world::Encode_Player_Slot(REPORT::reports[i].recipient.get()) == player_idx) {
+        auto& state = game::current_state;
+        if (state.report_count > 0) {
+            for (int16_t i = 0; i < state.report_count; ++i) {
+                auto& report = state.reports[i];
+                if (report.recipient == player_key) {
                     status = 1;
                     if (show_messages) {
                         bool report_handled = false;
 
                         // Check for special report type (steal tech)
-                        if (REPORT::reports[i].type == 1 && REPORT::reports[i].action == 0) {
+                        if (const auto* theft = std::get_if<s_report_steal>(&report.payload)) {
                             status = 2;
                             MOVEBOX::Remove_Box_Check();
                             SCIENCE::Show_Off_Stolen_Tech(
-                                REPORT::reports[i].d.steal.tech_app_id,
-                                REPORT::reports[i].d.steal.victim.get());
+                                theft->tech_app_id, theft->victim);
                             report_handled = true;
-                        } else if (REPORT::reports[i].type == 3) {
+                        } else if (const auto* artifacts = std::get_if<s_report_artifacts>(&report.payload)) {
                             status = 2;
                             MOVEBOX::Remove_Box_Check();
                             SCIENCE::Show_Off_Artifact_Tech(
-                                REPORT::reports[i].d.artifacts.tech_app_id,
-                                REPORT::reports[i].d.artifacts.planet_id.get());
+                                artifacts->tech_app_id, artifacts->planet_id);
                             report_handled = true;
                         }
 
                         if (!report_handled) {
-                            REPORT::sprintf_report(buf, sizeof(buf), &REPORT::reports[i]);
+                            REPORT::sprintf_report(buf, sizeof(buf), &report);
                             GENDRAW::Message_Box(buf);
                         }
 
-                        REPORT::reports[i].recipient = legacy_world::Decode_Player_Slot(-1);
+                        report.recipient = game::NO_PLAYER;
                     }
                 }
             }

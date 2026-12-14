@@ -91,13 +91,14 @@ namespace debug_game_editors {
         }
 
         bool Planet_In_Reports(game::id_planet planet_index) {
-            const int16_t count = std::clamp<int16_t>(REPORT::n_reports, 0, MAX_REPORTS);
+            const auto& state = game::current_state;
+            const int16_t count = std::clamp<int16_t>(state.report_count, 0, MAX_REPORTS);
             for (int16_t index = 0; index < count; ++index) {
-                const s_report& report = REPORT::reports[index];
-                if (((report.type == 1 || report.type == 2) && report.action == 1 &&
-                        ((report.type == 1 && report.d.sabotage.planet_id.get() == planet_index) ||
-                            (report.type == 2 && report.d.enemy_sabotage.planet_id.get() == planet_index))) ||
-                    (report.type == 3 && report.d.artifacts.planet_id.get() == planet_index)) {
+                const auto& report = state.reports[index];
+                if (std::visit([&](const auto& payload) {
+                        if constexpr (requires { payload.planet_id; }) return payload.planet_id == planet_index;
+                        else return false;
+                    }, report.payload)) {
                     return true;
                 }
             }
@@ -114,7 +115,7 @@ namespace debug_game_editors {
                 }
                 count = std::clamp<int32_t>(count, 0, MAX_MESSAGES - first);
                 for (int32_t offset = 0; offset < count; ++offset) {
-                    const s_MSG& message = MSG_::msgs[first + offset];
+                    const auto message = MSG_::msgs[first + offset].View();
                     if ((message.msg_type == MSG_TYPE_COLONY &&
                             message.u.colony.planet_id.get() == planet_index) ||
                         (message.msg_type == MSG_TYPE_LOST_COLONY &&
