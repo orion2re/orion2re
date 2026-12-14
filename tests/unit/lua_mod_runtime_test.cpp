@@ -254,8 +254,8 @@ TEST_CASE("Lua structural galaxy operations require service capability") {
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    MOX::NUM_NEBULAS = 1;
-    MOX::nebula[0] = {10, 20, 1};
+    game::current_state.geometry.nebula_count = 1;
+    game::current_state.geometry.nebulas[0] = {10, 20, 1};
 
     std::string diagnostic;
     CAPTURE(diagnostic);
@@ -329,11 +329,11 @@ TEST_CASE("Lua galaxy candidate handles expire after publication and rejection")
         if (callback_fails) {
             CHECK(diagnostic.find("requested candidate failure") !=
                 std::string::npos);
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
             orion2re::lua::game::internal::Restore_Topology_Generation(
                 live_topology_generation);
         } else if (owner_rejects) {
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
             orion2re::lua::game::internal::Restore_Topology_Generation(
                 live_topology_generation);
         } else {
@@ -394,7 +394,7 @@ TEST_CASE("Lua galaxy collections enforce native capacity limits") {
         test_planets::Record(planet_id).star_id = game::id_star{static_cast<uint32_t>(0)};
     }
     ship_slots::Resize(game::current_state, MAX_SHIPS);
-    MOX::NUM_NEBULAS = MAX_NEBULAS;
+    game::current_state.geometry.nebula_count = MAX_NEBULAS;
 
     bool invoked = false;
     std::string diagnostic;

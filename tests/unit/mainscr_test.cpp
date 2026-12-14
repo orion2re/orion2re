@@ -28,8 +28,6 @@ namespace MOX {
     int16_t max_map_scale;
     int16_t cur_map_x;
     int16_t cur_map_y;
-    int16_t MAP_MAX_X;
-    int16_t MAP_MAX_Y;
     int16_t near_star_x;
     int16_t near_star_y;
     int16_t mid_star_x;
@@ -159,8 +157,8 @@ DOCTEST_TEST_CASE("main-screen centering clamps each axis without changing zoom"
         DOCTEST_CAPTURE(test_case.width);
         DOCTEST_CAPTURE(test_case.height);
         DOCTEST_CAPTURE(test_case.scale);
-        MOX::MAP_MAX_X = test_case.width;
-        MOX::MAP_MAX_Y = test_case.height;
+        game::current_state.geometry.max_x = test_case.width;
+        game::current_state.geometry.max_y = test_case.height;
         MOX::cur_map_scale = test_case.scale;
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;

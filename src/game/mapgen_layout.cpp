@@ -44,10 +44,10 @@ namespace MAPGEN {
     } // namespace
 
     bool __cdecl Set_Star_XYs(int16_t x_cells, int16_t y_cells, int16_t galaxy_age, int8_t generate_spectral, int8_t use_names) {
-        int16_t x_cell_size = MOX::MAP_MAX_X / x_cells;
-        int16_t y_cell_size = MOX::MAP_MAX_Y / y_cells;
-        int16_t scaled_max_x = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_X);
-        int16_t scaled_max_y = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_Y);
+        int16_t x_cell_size = current_state.geometry.max_x / x_cells;
+        int16_t y_cell_size = current_state.geometry.max_y / y_cells;
+        int16_t scaled_max_x = HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
+        int16_t scaled_max_y = HAROLD::Get_Scaled_Value(current_state.geometry.max_y);
         int8_t y_collision_padding = 0;
 
         s_colors font_colors_main;
@@ -130,14 +130,14 @@ namespace MAPGEN {
             do {
                 int16_t rx, scaled_x;
                 do {
-                    rx = (int16_t)(game_random::Random(x_cell_size * 2) + (i % x_cells) * x_cell_size) % MOX::MAP_MAX_X;
+                    rx = (int16_t)(game_random::Random(x_cell_size * 2) + (i % x_cells) * x_cell_size) % current_state.geometry.max_x;
                     scaled_x = HAROLD::Get_Scaled_Value(rx);
                 } while (scaled_x < 0x18 || (scaled_max_x - (MOX::star_width / 2)) < scaled_x);
                 game::current_state.stars.at(game::Star_Key_At_Row(current_state, i)).x = rx;
 
                 int16_t ry, scaled_y;
                 do {
-                    ry = (int16_t)(game_random::Random(y_cell_size * 2) + (y_cell_size * i) / x_cells) % MOX::MAP_MAX_Y;
+                    ry = (int16_t)(game_random::Random(y_cell_size * 2) + (y_cell_size * i) / x_cells) % current_state.geometry.max_y;
                     scaled_y = HAROLD::Get_Scaled_Value(ry);
                 } while (scaled_y < 0x16 || ((scaled_max_y - (MOX::star_height / 2)) - y_collision_padding) < scaled_y);
                 game::current_state.stars.at(game::Star_Key_At_Row(current_state, i)).y = ry;
@@ -278,7 +278,7 @@ namespace MAPGEN {
     }
     void __cdecl Generate_Number_Of_Nebulas(int16_t galaxy_size, int16_t unused_nebula_freq) {
         (void)unused_nebula_freq;
-        MOX::NUM_NEBULAS = 0;
+        current_state.geometry.nebula_count = 0;
 
         if (MOX::nebula_screen_seg == nullptr ||
             !special_generation_config.generate_nebulas ||
@@ -295,7 +295,7 @@ namespace MAPGEN {
             count = (count * std::ssize(current_state.stars) + ORIGINAL_MAX_STARS * 2 - 1) /
                 (ORIGINAL_MAX_STARS * 2);
         }
-        MOX::NUM_NEBULAS = (uint8_t)std::min<int32_t>(MAX_NEBULAS, count);
+        current_state.geometry.nebula_count = (uint8_t)std::min<int32_t>(MAX_NEBULAS, count);
     }
 
     void __cdecl Generate_Nebulas() {
@@ -321,8 +321,8 @@ namespace MAPGEN {
             heights[i] = animate::Get_Height(anim);
         }
 
-        if (MOX::NUM_NEBULAS != 0) {
-            for (int16_t i = 0; i < (int16_t)(uint16_t)MOX::NUM_NEBULAS; ++i) {
+        if (current_state.geometry.nebula_count != 0) {
+            for (int16_t i = 0; i < current_state.geometry.nebula_count; ++i) {
                 RUSS::Mox_Update();
                 // The original reads an uninitialized stack byte array before accepting
                 // a type. Use a direct random choice here instead of encoding UB.
@@ -332,8 +332,8 @@ namespace MAPGEN {
         }
 
         if (std::ssize(current_state.stars) > ORIGINAL_MAX_STARS) {
-            int16_t scaled_map_max_x = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_X);
-            int16_t scaled_map_max_y = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_Y);
+            int16_t scaled_map_max_x = HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
+            int16_t scaled_map_max_y = HAROLD::Get_Scaled_Value(current_state.geometry.max_y);
             int16_t nebula_width = HAROLD::Get_Scaled_Value(0xA5);
             int16_t nebula_height = HAROLD::Get_Scaled_Value(0x82);
             int16_t min_x = 10;
@@ -346,7 +346,7 @@ namespace MAPGEN {
             int32_t initial_dy = nebula_height + 40;
             int32_t initial_min_dist_sq = initial_dx * initial_dx + initial_dy * initial_dy;
 
-            for (int16_t i = 0; i < (int16_t)(uint16_t)MOX::NUM_NEBULAS; ++i) {
+            for (int16_t i = 0; i < current_state.geometry.nebula_count; ++i) {
                 bool placed = false;
                 int32_t min_dist_sq = initial_min_dist_sq;
 
@@ -378,9 +378,9 @@ namespace MAPGEN {
                     placed_y[i] = (int16_t)(game_random::Random(max_y - min_y + 1) + min_y - 1);
                 }
 
-                MOX::nebula[i].type = (int8_t)nebula_types[i];
-                MOX::nebula[i].x = (int16_t)HAROLD::Get_Up_Scaled_Value(placed_x[i]);
-                MOX::nebula[i].y = (int16_t)HAROLD::Get_Up_Scaled_Value(placed_y[i]);
+                current_state.geometry.nebulas[i].type = (int8_t)nebula_types[i];
+                current_state.geometry.nebulas[i].x = (int16_t)HAROLD::Get_Up_Scaled_Value(placed_x[i]);
+                current_state.geometry.nebulas[i].y = (int16_t)HAROLD::Get_Up_Scaled_Value(placed_y[i]);
             }
 
             RUSS::Mox_Update();
@@ -398,7 +398,7 @@ namespace MAPGEN {
             RUSS::Mox_Update();
             ++attempts;
             if (attempts > 100) {
-                MOX::NUM_NEBULAS = 1;
+                current_state.geometry.nebula_count = 1;
                 break;
             }
 
@@ -410,11 +410,11 @@ namespace MAPGEN {
             int16_t start_x = (int16_t)game_random::Random(0x1FA - widths[0]);
             int16_t start_y = (int16_t)game_random::Random(0x190 - heights[0]);
 
-            MOX::nebula[0].type = (int8_t)nebula_types[0];
-            MOX::nebula[0].x = HAROLD::Get_Up_Scaled_Value(start_x);
-            MOX::nebula[0].y = HAROLD::Get_Up_Scaled_Value(start_y);
+            current_state.geometry.nebulas[0].type = (int8_t)nebula_types[0];
+            current_state.geometry.nebulas[0].x = HAROLD::Get_Up_Scaled_Value(start_x);
+            current_state.geometry.nebulas[0].y = HAROLD::Get_Up_Scaled_Value(start_y);
 
-            if (MOX::NUM_NEBULAS < 2) break;
+            if (current_state.geometry.nebula_count < 2) break;
 
             int16_t valid_points_count = 0;
             int32_t dx = (int32_t)(scaled_x_limit_plus_20 + min_dist_param);
@@ -424,7 +424,7 @@ namespace MAPGEN {
             Build_Min_Point_Distances(start_x, start_y, 10, 10, 0x1FA - scaled_x_limit, 0x190 - scaled_y_limit, dist_sq_threshold, point_buffer, &valid_points_count, 30000);
             RUSS::Mox_Update();
 
-            if (valid_points_count < (int16_t)(uint16_t)MOX::NUM_NEBULAS) {
+            if (valid_points_count < current_state.geometry.nebula_count) {
                 min_dist_param -= 10;
                 continue;
             }
@@ -464,13 +464,13 @@ namespace MAPGEN {
             }
 
             RUSS::Mox_Update();
-            if ((int16_t)(uint16_t)MOX::NUM_NEBULAS <= placed_count) {
-                for (int16_t i = 0; i < (int16_t)(uint16_t)MOX::NUM_NEBULAS; ++i) {
+            if (current_state.geometry.nebula_count <= placed_count) {
+                for (int16_t i = 0; i < current_state.geometry.nebula_count; ++i) {
                     int16_t choice = RUSS::Get_Weighted_Choice_Short(weight_buffer, placed_count);
 
-                    MOX::nebula[i].type = (int8_t)nebula_types[i];
-                    MOX::nebula[i].x = HAROLD::Get_Up_Scaled_Value(coord_buffer[choice * 2]);
-                    MOX::nebula[i].y = HAROLD::Get_Up_Scaled_Value(coord_buffer[choice * 2 + 1]);
+                    current_state.geometry.nebulas[i].type = (int8_t)nebula_types[i];
+                    current_state.geometry.nebulas[i].x = HAROLD::Get_Up_Scaled_Value(coord_buffer[choice * 2]);
+                    current_state.geometry.nebulas[i].y = HAROLD::Get_Up_Scaled_Value(coord_buffer[choice * 2 + 1]);
                     weight_buffer[choice] = 0;
                 }
                 break;
@@ -493,8 +493,8 @@ namespace MAPGEN {
 #if MAX_STARS > ORIGINAL_MAX_STARS
         if (gal_size == GALAXY_SIZE_MAXIMUM && layout[gal_size].automatic) {
             const int16_t raw_cell_size = (MAXIMUM_GALAXY_CELL_SIZE * MAXIMUM_GALAXY_MAP_SCALE) / 10;
-            MOX::MAP_MAX_X = (int16_t)(Maximum_Galaxy_Grid_X() * raw_cell_size);
-            MOX::MAP_MAX_Y = (int16_t)(Maximum_Galaxy_Grid_Y() * raw_cell_size);
+            current_state.geometry.max_x = (int16_t)(Maximum_Galaxy_Grid_X() * raw_cell_size);
+            current_state.geometry.max_y = (int16_t)(Maximum_Galaxy_Grid_Y() * raw_cell_size);
             MOX::cur_map_scale = MAXIMUM_GALAXY_MAP_SCALE;
             MOX::max_map_scale = Maximum_Galaxy_Display_Scale();
             MOX::max_zoom_count = 3;
@@ -504,8 +504,8 @@ namespace MAPGEN {
 #endif
 
         const s_map_layout& layout = MAPGEN::layout[gal_size];
-        MOX::MAP_MAX_X = (int16_t)layout.width;
-        MOX::MAP_MAX_Y = (int16_t)layout.height;
+        current_state.geometry.max_x = (int16_t)layout.width;
+        current_state.geometry.max_y = (int16_t)layout.height;
         MOX::cur_map_scale = (int16_t)layout.star_spacing;
         MOX::max_map_scale = (int16_t)layout.maximum_display_scale;
         MOX::max_zoom_count = (int16_t)layout.maximum_zoom_level;
@@ -515,7 +515,7 @@ namespace MAPGEN {
     void __cdecl Load_Nebula_Pictures() {
         bool first_load = true;
 
-        if (MOX::NUM_NEBULAS == 0) {
+        if (current_state.geometry.nebula_count == 0) {
             return;
         }
 
@@ -537,8 +537,8 @@ namespace MAPGEN {
     }
 
     bool __cdecl Star_XY_Invalid(int16_t target_idx, int16_t limit_x, int16_t limit_y, int16_t offset_val) {
-        int16_t scaled_max_x = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_X);
-        HAROLD::Get_Scaled_Value(MOX::MAP_MAX_Y);
+        int16_t scaled_max_x = HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
+        HAROLD::Get_Scaled_Value(current_state.geometry.max_y);
 
         bool is_invalid = false;
         if (target_idx <= 0) {
@@ -800,12 +800,12 @@ namespace MAPGEN {
             RUSS::Mox_Update();
 
             Generate_Number_Of_Nebulas(gal_size, nebula_freq);
-            if (MOX::NUM_NEBULAS != 0) {
+            if (current_state.geometry.nebula_count != 0) {
                 Generate_Nebulas();
             }
 
-            HAROLD::Get_Scaled_Value(MOX::MAP_MAX_X);
-            HAROLD::Get_Scaled_Value(MOX::MAP_MAX_Y);
+            HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
+            HAROLD::Get_Scaled_Value(current_state.geometry.max_y);
 
             int16_t map_idx = 0;
             bool restart_setup = false;
@@ -889,7 +889,7 @@ namespace MAPGEN {
 
                 bool connected = false;
                 do {
-                    if (MOX::NUM_NEBULAS != 0) {
+                    if (current_state.geometry.nebula_count != 0) {
                         Black_Hole_Fix(layout_state, gal_age);
                     }
                     GEO::Initialize_Black_Hole_Blocks(45);
@@ -902,7 +902,7 @@ namespace MAPGEN {
 
 
                 if (MOX::n_stats_to_generate != 0) {
-                    ++nebula_stat[MOX::NUM_NEBULAS];
+                    ++nebula_stat[current_state.geometry.nebula_count];
 
                     if (MOX::n_stats_to_generate < 100 ||
                         (map_idx % (MOX::n_stats_to_generate / 100)) == 0) {

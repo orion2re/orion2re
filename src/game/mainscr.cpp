@@ -996,13 +996,13 @@ namespace MAINSCR {
     }
 
     void __cdecl Draw_Nebulae() {
-        if (MOX::NUM_NEBULAS == 0) {
+        if (game::current_state.geometry.nebula_count == 0) {
             return;
         }
 
-        s_nebula* nebula_list = MOX::nebula;
+        const s_nebula* nebula_list = game::current_state.geometry.nebulas.data();
 
-        for (uint16_t i = 0; i < static_cast<uint16_t>(MOX::NUM_NEBULAS); ++i) {
+        for (uint16_t i = 0; i < game::current_state.geometry.nebula_count; ++i) {
             int16_t zoom_level = HAROLD::Map_Scale_To_Zoom_Level();
             s_animation_header* sprite_ptr = MOX::nebula_pict_seg[(uint8_t)nebula_list[i].type % 12][zoom_level];
 
@@ -2575,8 +2575,8 @@ namespace MAINSCR {
         }
 
         int16_t max_x_offset = HAROLD::Get_Up_Scaled_Value(506 /* 0x1FA */);
-        if (MOX::MAP_MAX_X - max_x_offset < target_x) {
-            target_x = MOX::MAP_MAX_X - max_x_offset;
+        if (game::current_state.geometry.max_x - max_x_offset < target_x) {
+            target_x = game::current_state.geometry.max_x - max_x_offset;
         }
 
         if (target_y < 0) {
@@ -2584,8 +2584,8 @@ namespace MAINSCR {
         }
 
         int16_t max_y_offset = HAROLD::Get_Up_Scaled_Value(400 /* 0x190 */);
-        if (MOX::MAP_MAX_Y - max_y_offset < target_y) {
-            target_y = MOX::MAP_MAX_Y - max_y_offset;
+        if (game::current_state.geometry.max_y - max_y_offset < target_y) {
+            target_y = game::current_state.geometry.max_y - max_y_offset;
         }
 
         int16_t old_x = MOX::cur_map_x;

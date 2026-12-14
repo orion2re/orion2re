@@ -410,8 +410,6 @@ namespace MOX {
     const char s_fmt_contested[15] = "%s (contested)";
     void* special_names_seg;
     void* global_data_seg;
-    s_nebula* nebula;
-    uint8_t NUM_NEBULAS;
     int8_t climate_modifier_table[MINERAL_RESOURCE_COUNT] = {0, 0, 0, -10, -20};
     const char* roman_literals[21] = {
         nullptr,
@@ -757,8 +755,6 @@ namespace MOX {
     uint16_t chance_for_antaran_invasion;
     uint16_t disallow_saves_code;
     int16_t max_map_scale;
-    int16_t MAP_MAX_X;
-    int16_t MAP_MAX_Y;
     uint8_t g_galaxy_size;
     void* nebula_screen_seg;
     s_animation_header* nebula_pict_seg[12][4];

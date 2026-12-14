@@ -130,17 +130,13 @@ namespace {
         std::vector<s_player> players;
         std::vector<s_ship_data> ships;
         std::unique_ptr<game::s_game_state> state;
-        std::vector<s_nebula> nebulas;
         std::vector<uint64_t> ship_generations;
         uint64_t topology_generation = 0;
-        int16_t map_width = 0;
-        int16_t map_height = 0;
         int16_t player_count = 0;
         int16_t star_count = 0;
         int16_t planet_count = 0;
         int16_t colony_count = 0;
         int16_t ship_count = 0;
-        uint8_t nebula_count = 0;
     };
 
     s_galaxy_snapshot Capture_Galaxy_() {
@@ -148,17 +144,13 @@ namespace {
             {game::current_state.players.data(), game::current_state.players.data() + MAX_PLAYERS},
             test_ships::Rows(game::current_state).Copy_Rows(),
             std::make_unique<game::s_game_state>(game::current_state),
-            {MOX::nebula, MOX::nebula + MAX_NEBULAS},
             std::vector<uint64_t>(MAX_SHIPS),
             orion2re::lua::game::internal::Topology_Generation(),
-            MOX::MAP_MAX_X,
-            MOX::MAP_MAX_Y,
             game::current_state.player_count,
             static_cast<int16_t>(game::current_state.stars.size()),
             static_cast<int16_t>(game::current_state.planets.size()),
             static_cast<int16_t>(game::current_state.colonies.size()),
             static_cast<int16_t>(game::current_state.ship_slots.size()),
-            MOX::NUM_NEBULAS,
         };
         DOCTEST_REQUIRE(orion2re::lua::game::Capture_Ship_Generation_State(
             snapshot.ship_generations.data(), MAX_SHIPS));
@@ -171,18 +163,12 @@ namespace {
                           MAX_PLAYERS * sizeof(s_player)) == 0);
         DOCTEST_CHECK(test_ships::Rows(game::current_state).Copy_Rows() == expected.ships);
         DOCTEST_CHECK(game::current_state == *expected.state);
-        DOCTEST_CHECK(memcmp(MOX::nebula,
-                          expected.nebulas.data(),
-                          MAX_NEBULAS * sizeof(s_nebula)) == 0);
         DOCTEST_CHECK(std::ssize(game::current_state.stars) == expected.star_count);
         DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == expected.planet_count);
         DOCTEST_CHECK(game::current_state.colonies.size() == expected.colony_count);
         DOCTEST_CHECK(std::ssize(game::current_state.ship_slots) == expected.ship_count);
-        DOCTEST_CHECK(MOX::NUM_NEBULAS == expected.nebula_count);
         DOCTEST_CHECK(orion2re::lua::game::internal::Topology_Generation() ==
             expected.topology_generation);
-        DOCTEST_CHECK(MOX::MAP_MAX_X == expected.map_width);
-        DOCTEST_CHECK(MOX::MAP_MAX_Y == expected.map_height);
         DOCTEST_CHECK(game::current_state.player_count == expected.player_count);
         std::vector<uint64_t> ship_generations(MAX_SHIPS);
         DOCTEST_REQUIRE(orion2re::lua::game::Capture_Ship_Generation_State(
@@ -756,6 +742,8 @@ DOCTEST_TEST_CASE(
     MOX::planet_max_farms[PLANET_SIZE_MEDIUM] = 7;
     s_galaxy_snapshot expected = Capture_Galaxy_();
     expected.state->stars.at(game::id_star{0}).x = 77;
+    expected.state->geometry.nebulas[0] = {31, 42, 1};
+    expected.state->geometry.nebula_count = 1;
     auto& expected_planet = expected.state->planets.at(game::id_planet{0});
     expected_planet.climate = PLANET_CLIMATE_GAIA;
     ++expected.state->leaders[0].xp;

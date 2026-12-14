@@ -116,9 +116,6 @@ namespace {
     struct s_turn_snapshot_fixture {
         test::s_game_state game;
         Network_Flags_Fixture_ network;
-        std::vector<s_nebula> nebulas{MAX_NEBULAS};
-        test::s_saved_value<s_nebula*> old_nebulas{MOX::nebula};
-        test::s_saved_value<uint8_t> nebula_count{MOX::NUM_NEBULAS};
         test::s_saved_value<int32_t> date{MOX::stardate};
         test::s_saved_value<s_settings> settings{MOX::settings};
         test::s_saved_value<s_animation_header*> screen{MOX::screen_seg};
@@ -141,8 +138,6 @@ namespace {
         const uint32_t seed = game_random::Get_Random_Seed();
 
         s_turn_snapshot_fixture() {
-            MOX::nebula = nebulas.data();
-            MOX::NUM_NEBULAS = 0;
             game::current_state.player_count = 2;
             for (uint32_t i = 0; i < MAX_LEADERS; ++i) game::current_state.leaders[i].id = game::id_leader{i};
             MOX::stardate = 35037;

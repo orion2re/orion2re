@@ -76,8 +76,6 @@ namespace allocate {
         // DOS-space allocations for low-level segments
         MOX::global_data_seg = Allocate_Dos_Space(Global_Data_Space());
 
-        MOX::nebula = (s_nebula*)Allocate_Dos_Space(MAX_NEBULAS * sizeof(s_nebula));
-        struct_::Clear_Structure(MOX::nebula, MAX_NEBULAS * sizeof(s_nebula));
 
 
     }

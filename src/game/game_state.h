@@ -8,6 +8,7 @@
 
 #include "colony_data.h"
 #include "consts.h"
+#include "galaxy_geometry.h"
 #include "history_metadata.h"
 #include "leader_data.h"
 #include "object_ids.h"
@@ -60,6 +61,9 @@ namespace game {
         std::vector<id_star> star_order;
         bool star_order_sorted = true;
         uint32_t next_star_id = 0;
+
+        // Galaxy geometry
+        s_galaxy_geometry geometry;
 
         // Auxiliary
         s_star_data antares_destination{};
