@@ -96,7 +96,7 @@ namespace npcdiplo {
         }
 
         // Too early for surrender
-        if ((int)(MOX::stardate - 35000) < ai_surrender_delay) {
+        if ((game::current_state.stardate - 35000) < ai_surrender_delay) {
             return game::NO_PLAYER;
         }
 
@@ -203,7 +203,7 @@ namespace npcdiplo {
             }
         }
 
-        if (best_target == game::NO_PLAYER && MOX::settings.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (best_target == game::NO_PLAYER && game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             // Search 3: Low difficulty fallback.
             best_pop = 0;
             for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
@@ -219,7 +219,7 @@ namespace npcdiplo {
             }
         }
 
-        if (best_target == game::NO_PLAYER && MOX::settings.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (best_target == game::NO_PLAYER && game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             // Search 4: Final low difficulty fallback (Max Pop)
             best_pop = 0;
             for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {

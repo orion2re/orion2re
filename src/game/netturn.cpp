@@ -171,7 +171,7 @@ namespace NETTURN {
         NETMOX::Net_Debug_Log(
             "Host_Next_Turn_: start local_player=%d stardate=%u connected=%d",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate,
+            (unsigned int)game::current_state.stardate,
             (int)NETMOX::net.num_connected_players);
         NETMOX::Clear_Leader_Deassignments();
         NETMOX::net.host_sync_counter = 0;
@@ -285,7 +285,7 @@ namespace NETTURN {
 
         NETMOX::Net_Debug_Log(
             "Host_Next_Turn_: broadcasting differential stardate=%u connected=%d",
-            (unsigned int)MOX::stardate,
+            (unsigned int)game::current_state.stardate,
             (int)NETMOX::net.num_connected_players);
         NETMOX::Broadcast_Game_Data_Differential(0);
 
@@ -312,7 +312,7 @@ namespace NETTURN {
 
         NETMOX::Net_Debug_Log(
             "Host_Next_Turn_: done stardate=%u sync=%u connected=%d",
-            (unsigned int)MOX::stardate,
+            (unsigned int)game::current_state.stardate,
             (unsigned int)NETMOX::net.sync_state,
             (int)NETMOX::net.num_connected_players);
     }
@@ -374,7 +374,7 @@ namespace NETTURN {
         NETMOX::Net_Debug_Log(
             "Client_Next_Turn_: start local_player=%d stardate=%u local_net_id=%d host_id=%d sync=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate,
+            (unsigned int)game::current_state.stardate,
             (int)NETMOX::net.local_net_id,
             (int)NETMOX::net.net_host_id,
             (unsigned int)NETMOX::net.sync_state);
@@ -440,7 +440,7 @@ namespace NETTURN {
 
             NETMOX::Net_Debug_Log(
                 "Client_Next_Turn_: decode complete stardate=%u sync=%u connected=%d",
-                (unsigned int)MOX::stardate,
+                (unsigned int)game::current_state.stardate,
                 (unsigned int)NETMOX::net.sync_state,
                 (int)NETMOX::net.num_connected_players);
         }

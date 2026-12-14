@@ -127,7 +127,7 @@ namespace KEN {
         }
 
         for (int i = 0; i < game::current_state.player_count; i++) {
-            int difficulty_val = game_random::Random(10) - MOX::settings.game_difficulty + 1;
+            int difficulty_val = game_random::Random(10) - game::current_state.rules.game_difficulty + 1;
             if (difficulty_val < 0) {
                 difficulty_val = 0;
             } else if (difficulty_val > 9) {
@@ -295,12 +295,12 @@ namespace KEN {
                 spec_w[AI_SHIP_SPECIAL_THEME_MISSILE_DEFENSE] += 100;
             }
 
-            if (MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD) {
+            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
                 obj_w[4] += 3;
                 obj_w[2] += 3;
                 obj_w[3] += 3;
             }
-            if (MOX::settings.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
+            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
                 obj_w[4] += 10;
                 obj_w[2] += 10;
                 obj_w[3] += 10;

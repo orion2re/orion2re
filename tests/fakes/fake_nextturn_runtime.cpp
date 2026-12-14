@@ -37,7 +37,7 @@ namespace TEST_NEXTTURN {
         game::current_state.antarans = {};
         MOX::game_type = 2;
         game::current_state.player_count = 1;
-        MOX::stardate = 35000;
+        game::current_state.stardate = 35000;
         game::current_state.players[0].bc = 90;
         game::current_state.players[0].research_accumulated = 5;
         RUSS::all_ai_game = 1;
@@ -61,7 +61,6 @@ namespace TEST_NEXTTURN {
 namespace MOX {
     int8_t game_type;
 
-    int32_t stardate;
     int16_t cur_combat_x;
     s_settings settings;
     s_mouse_list mouse_list_arrow;

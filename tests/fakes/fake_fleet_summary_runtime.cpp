@@ -15,7 +15,6 @@ namespace {
 }
 
 namespace MOX {
-    int32_t stardate;
     int16_t ship_icon_count;
     int16_t ship_stack_count;
     int16_t ship_stack_start[MAX_SHIPS];

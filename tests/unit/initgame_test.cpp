@@ -215,7 +215,7 @@ DOCTEST_TEST_CASE("player initialization resolves tech-level starting money") {
     const INITGAME::s_start saved_start = INITGAME::start;
     INITGAME::s_tech_start saved_tech_start[4];
     memcpy(saved_tech_start, INITGAME::tech_start, sizeof(saved_tech_start));
-    const int8_t saved_level = MOX::settings.starting_civilization_level;
+    const auto saved_level = game::current_state.rules.starting_civilization_level;
 
     INITGAME::start.money = 37;
     const int32_t money[4] = {0, 50, 100, 2147483647};
@@ -226,7 +226,7 @@ DOCTEST_TEST_CASE("player initialization resolves tech-level starting money") {
         game::current_state.player_count = 1;
         MOX::local_player = game::id_player{0};
         game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
-        MOX::settings.starting_civilization_level = (int8_t)level;
+        game::current_state.rules.starting_civilization_level = (int8_t)level;
         INITGAME::tech_start[level].money = money[level];
 
         INITGAME::Init_Players();
@@ -245,7 +245,7 @@ DOCTEST_TEST_CASE("player initialization resolves tech-level starting money") {
         game::current_state.player_count = 1;
         MOX::local_player = game::id_player{0};
         game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
-        MOX::settings.starting_civilization_level = (int8_t)level;
+        game::current_state.rules.starting_civilization_level = (int8_t)level;
 
         INITGAME::Init_Players();
 
@@ -254,7 +254,7 @@ DOCTEST_TEST_CASE("player initialization resolves tech-level starting money") {
 
     INITGAME::start = saved_start;
     memcpy(INITGAME::tech_start, saved_tech_start, sizeof(saved_tech_start));
-    MOX::settings.starting_civilization_level = saved_level;
+    game::current_state.rules.starting_civilization_level = saved_level;
 }
 
 DOCTEST_TEST_CASE("technology and player setup preserve new-game lifecycle order") {

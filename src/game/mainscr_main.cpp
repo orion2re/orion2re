@@ -110,7 +110,7 @@ namespace MAINSCR {
         }
 
         if (MOX::given_chance_to_rename_home_star[MOX::Legacy_Local_Player_Slot()] == 0) {
-            if (MOX::stardate == 35000) {
+            if (game::current_state.stardate == 35000) {
                 fields::Deactivate_Help_List();
                 MAINSCR::Change_Home_Star_Name();
                 EVANHELP::Set_Main_Screen_Help_List();
@@ -668,7 +668,7 @@ namespace MAINSCR {
             if (MOX::settings.end_of_turn_wait != 0) {
                 s_colors colors = {{0, 10, 12, 14, 16, 18, 20, 22}};
                 char text_buffer[80];
-                int32_t stardate = (int32_t)MOX::stardate;
+                int32_t stardate = game::current_state.stardate;
                 const char* format = HAROLD::H_Message(0xDA);
 
                 snprintf(text_buffer, sizeof(text_buffer), format, stardate / 10, stardate % 10);

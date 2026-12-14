@@ -1535,9 +1535,9 @@ namespace OFFICER {
             eta = Get_Ship_Leader_ETA(current_state, current_state.players.at(MOX::local_player.id), officer, *target_ship);
             const auto target_before = *target_ship;
             const auto leader_before = current_state.leaders.at(officer.id);
-            const auto date = MOX::stardate;
+            const auto date = current_state.stardate;
             const auto resolve_target = [&]() -> s_ship_data* {
-                if (date != MOX::stardate || current_state.leaders.at(officer.id) != leader_before) return nullptr;
+                if (date != current_state.stardate || current_state.leaders.at(officer.id) != leader_before) return nullptr;
                 const auto ship_entry = current_state.ships.find(key);
                 auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
                 return ship && *ship == target_before && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() ? ship : nullptr;
@@ -2231,7 +2231,7 @@ namespace OFFICER {
         if (game::current_state.players[player_index].officer_for_hire != game::NO_LEADER) {
             if (rejected_offer_keeps_timer == 0 ||
                 game::current_state.players[player_index].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                game::current_state.players[player_index].stardate_last_offered_hero = static_cast<uint16_t>(MOX::stardate);
+                game::current_state.players[player_index].stardate_last_offered_hero = static_cast<uint16_t>(current_state.stardate);
             }
 
             current_state.leaders.at(leader.id).employer = player_key;
@@ -2450,7 +2450,7 @@ namespace OFFICER {
         if (last_offered == 0) {
             chance = (int16_t)antarans::Delta_Stardate() + 1;
         } else {
-            chance = (int16_t)MOX::stardate - (int16_t)last_offered + 1;
+            chance = (int16_t)current_state.stardate - (int16_t)last_offered + 1;
         }
 
         if (game::current_state.players[player_idx].traits[TRAIT_CHARISMATIC]) {
@@ -3062,7 +3062,7 @@ namespace OFFICER {
             Officer_Screen_User_Box(msg_buf2, 3);
         } else if (msg_buf3[0] != '\0') {
             MOX::global_var = 0;
-            if (MOX::settings.game_difficulty != GAME_DIFFICULTY_TUTOR) {
+            if (game::current_state.rules.game_difficulty != GAME_DIFFICULTY_TUTOR) {
                 MOX::global_var = 0xf;
             }
             Officer_Screen_User_Box(msg_buf3, 5);

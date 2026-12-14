@@ -241,7 +241,7 @@ namespace BILL {
     }
 
     void __cdecl Bill_Default(void) {
-        if (MOX::settings.game_difficulty < GAME_DIFFICULTY_AVERAGE) {
+        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_AVERAGE) {
             BILL::Set_Plyr_Info_Btns(4);
         }
         FMTPARA::Init();

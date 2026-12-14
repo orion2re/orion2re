@@ -169,7 +169,7 @@ namespace INITSHIP {
         }
 
         void Load_Configured_Antaran_Design(s_ship_design* design, int16_t hull_size) {
-            int16_t difficulty = MOX::settings.game_difficulty;
+            int16_t difficulty = game::current_state.rules.game_difficulty;
             if (difficulty < GAME_DIFFICULTY_TUTOR ||
                 difficulty > GAME_DIFFICULTY_IMPOSSIBLE) {
                 difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -202,7 +202,7 @@ namespace INITSHIP {
 
         void Load_Configured_Antaran_Combat_Ship(int16_t combat_idx,
             int16_t hull_size) {
-            int16_t difficulty = MOX::settings.game_difficulty;
+            int16_t difficulty = game::current_state.rules.game_difficulty;
             if (difficulty < GAME_DIFFICULTY_TUTOR ||
                 difficulty > GAME_DIFFICULTY_IMPOSSIBLE) {
                 difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -291,13 +291,13 @@ namespace INITSHIP {
         s_player* plr = &game::current_state.players.at(player.id);
         int16_t design_flag = 0;
 
-        if (MOX::settings.starting_civilization_level !=
+        if (game::current_state.rules.starting_civilization_level !=
                 STARTING_CIVILIZATION_LEVEL_ADVANCED &&
             plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
             design_flag = 1;
         }
 
-        if (MOX::settings.strategic_combat_flag == 1) {
+        if (game::current_state.rules.strategic_combat_flag == 1) {
             for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
                 struct_::Clear_Structure(&plr->ship_designs[i], sizeof(plr->ship_designs[i]));
                 Auto_Strategic_Design_Ship(player, i, &plr->ship_designs[i]);
@@ -306,15 +306,15 @@ namespace INITSHIP {
         }
 
         MOX::cur_combat_x = -1000;
-        aidesign::Auto_Design_Ship(&game::current_state, MOX::settings.game_difficulty, MOX::stardate, MOX::cur_combat_x, player, &plr->ship_designs[0], 0);
+        aidesign::Auto_Design_Ship(&game::current_state, game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, player, &plr->ship_designs[0], 0);
         MOX::cur_combat_x = 0;
 
         for (int16_t i = 1; i < SHIP_SIZE_COUNT; ++i) {
-            aidesign::Auto_Design_Ship(&game::current_state, MOX::settings.game_difficulty, MOX::stardate, MOX::cur_combat_x, player, &plr->ship_designs[i], i - design_flag);
+            aidesign::Auto_Design_Ship(&game::current_state, game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, player, &plr->ship_designs[i], i - design_flag);
         }
 
         if (plr->objectives != PLAYER_OBJECTIVE_HUMAN) {
-            aidesign::Auto_Design_Ship(&game::current_state, MOX::settings.game_difficulty, MOX::stardate, MOX::cur_combat_x, player, &plr->ship_designs[SHIP_SIZE_DOOM_STAR], HULL_DOOM_STAR);
+            aidesign::Auto_Design_Ship(&game::current_state, game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, player, &plr->ship_designs[SHIP_SIZE_DOOM_STAR], HULL_DOOM_STAR);
 
             int16_t pic_mod_8 = (int16_t)(plr->ship_designs[SHIP_SIZE_DOOM_STAR].picture_num % 8);
             DESIGN::Get_Ship_Design_Name(
@@ -355,7 +355,7 @@ namespace INITSHIP {
     }
 
     void __cdecl Update_Player_Strategic_Ship_Designs(game::id_player player) {
-        Update_Strategic_Designs(game::current_state, player, MOX::stardate);
+        Update_Strategic_Designs(game::current_state, player, game::current_state.stardate);
     }
 
     void Repair_Ship_Full(s_ship_data& ship) {
@@ -666,7 +666,7 @@ namespace INITSHIP {
     static void Update_Strategic_Design_Weapons_Specials(s_ship_design* design, const s_player& player, int16_t design_idx);
 
     void __cdecl Auto_Strategic_Design_Ship(game::id_player player, int16_t design_idx, s_ship_design* design) {
-        Auto_Strategic_Design(game::current_state, player, design_idx, design, MOX::stardate);
+        Auto_Strategic_Design(game::current_state, player, design_idx, design, game::current_state.stardate);
     }
 
     static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t design_idx, s_ship_design* design, int32_t stardate) {
@@ -786,7 +786,7 @@ namespace INITSHIP {
     void __cdecl Load_Doom_Star_Ship_Design(
         game::id_player player, s_ship_design* design, bool strategic_combat) {
         Load_Doom_Star_Ship_Design(game::current_state, player, design, strategic_combat,
-            MOX::settings.game_difficulty, MOX::stardate, MOX::cur_combat_x);
+            game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x);
     }
 
     void Load_Doom_Star_Ship_Design(game::s_game_state& world, game::id_player player, s_ship_design* design,
@@ -984,14 +984,14 @@ namespace INITSHIP {
         }
 
         return Best_Beam_Weapon_For_Mode(
-            game::current_state.players[player_idx], required_mods, MOX::settings.strategic_combat_flag == 1);
+            game::current_state.players[player_idx], required_mods, game::current_state.rules.strategic_combat_flag == 1);
     }
 
     int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner) {
         const auto player_idx = owner.code;
         if (player_idx >= 0 && player_idx < MAX_PLAYERS) {
             return Best_Missile_Weapon_For_Mode(
-                game::current_state.players[player_idx], MOX::settings.strategic_combat_flag == 1);
+                game::current_state.players[player_idx], game::current_state.rules.strategic_combat_flag == 1);
         }
 
         // Special handling for predefined entities or specific player indices >= 8
@@ -1099,7 +1099,7 @@ namespace INITSHIP {
                 if (game::current_state.players[player_idx].tech_applications[weapon.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED &&
                     weapon.type == WEAPON_TYPE_MISSILE) {
                     int16_t weapon_damage = Weapon_Selection_Max_Damage(
-                        weapon, MOX::settings.strategic_combat_flag == 1);
+                        weapon, game::current_state.rules.strategic_combat_flag == 1);
                     if (weapon_damage > max_damage) {
                         best_weapon_idx = (int16_t)i;
                         max_damage = weapon_damage;
@@ -1289,7 +1289,7 @@ namespace INITSHIP {
             : TECHDATA::hull_data[hull_idx].strat_beam;
     }
     int16_t __cdecl Best_Bomb_Weapon(game::owner_slot owner) {
-        return Best_Bomb_Weapon(game::current_state, MOX::settings.strategic_combat_flag, owner);
+        return Best_Bomb_Weapon(game::current_state, game::current_state.rules.strategic_combat_flag, owner);
     }
 
     int16_t Best_Bomb_Weapon(game::s_game_state& world, int16_t strategic_combat, game::owner_slot owner) {

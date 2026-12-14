@@ -166,7 +166,7 @@ namespace ADVCIV {
 
             int32_t dist_calc = ((int32_t)adv_player.furthest_star_dist_from_home * 4) / 10;
             int32_t galaxy_limit = (int32_t)Galaxy_Size_For_Classic_Rules_(
-                                       MOX::settings.galaxy_size) +
+                                       game::current_state.rules.galaxy_size) +
                 9;
             int16_t max_dist = (int16_t)((dist_calc > galaxy_limit) ? dist_calc : galaxy_limit);
 
@@ -331,7 +331,7 @@ namespace ADVCIV {
 
     void __cdecl Advanced_Civilization_Colonies() {
         auto& staged = game::current_state;
-        game_random::Set_Random_Seed(MOX::settings.start_of_game_seed);
+        game_random::Set_Random_Seed(game::current_state.rules.start_of_game_seed);
         game_random::Get_Random_Seed();
         allocate::Push_Block(MOX::screen_seg);
 

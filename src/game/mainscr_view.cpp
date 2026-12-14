@@ -33,7 +33,7 @@ namespace MAINSCR {
 
     bool Use_Classic_Maximum_Galaxy_Display() {
         return maximum_galaxy_display == MAXIMUM_GALAXY_DISPLAY_CLASSIC &&
-            MOX::settings.galaxy_size == GALAXY_SIZE_MAXIMUM &&
+            game::current_state.rules.galaxy_size == GALAXY_SIZE_MAXIMUM &&
             Is_Extended_Max_Map_View();
     }
 

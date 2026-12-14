@@ -30,8 +30,6 @@ DOCTEST_TEST_CASE("global RNG preserves classic draws and seed advancement") {
 DOCTEST_TEST_CASE("cosmetic draws stay in range and leave the rules seed alone") {
     s_random_seed_scope scope;
     game_random::Set_Random_Seed(12345);
-    const uint32_t saved_seed = game_random::saved_random_seed;
-    game_random::Save_Random_Seed();
     DOCTEST_CHECK(game_random::Cosmetic_Random(0) == 1);
     uint32_t first = game_random::Cosmetic_Random(UINT32_MAX);
     DOCTEST_CHECK(game_random::Cosmetic_Random(UINT32_MAX) != first);
@@ -41,11 +39,19 @@ DOCTEST_TEST_CASE("cosmetic draws stay in range and leave the rules seed alone")
         DOCTEST_CHECK(value <= 5);
     }
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 12345);
-    DOCTEST_CHECK(game_random::saved_random_seed == 12345);
-    game_random::Set_Random_Seed(42);
-    game_random::Restore_Random_Seed();
+}
+
+DOCTEST_TEST_CASE("detached rules draws mutate only their own world") {
+    s_random_seed_scope scope;
+    game_random::Set_Random_Seed(12345);
+    auto world = std::make_unique<game::s_game_state>();
+    DOCTEST_CHECK(game_random::Random(*world, 0) == 1);
+    DOCTEST_CHECK(world->random_seed == 0);
+    DOCTEST_CHECK(game_random::Random(*world, 1000) == 1);
+    DOCTEST_CHECK(world->random_seed == 12345);
+    DOCTEST_CHECK(game_random::Random(*world, 1000) == 828);
+    DOCTEST_CHECK(world->random_seed == 3554416254u);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 12345);
-    game_random::saved_random_seed = saved_seed;
 }
 
 DOCTEST_TEST_CASE("weighted choices use the global RNG with explicit absence and fixed-width positions") {

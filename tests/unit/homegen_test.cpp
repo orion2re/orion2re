@@ -169,7 +169,7 @@ DOCTEST_TEST_CASE("guarded systems stop when configured specials have no valid c
 DOCTEST_TEST_CASE("mineral richness exhaustion selects a compatible configured class") {
     TEST_HOMEGEN::Reset_();
     TEST_HOMEGEN::Set_Generated_Spectral_Class_(STAR_CLASS_DWARF);
-    MOX::settings.galaxy_age = GALAXY_AGE_YOUNG;
+    game::current_state.rules.galaxy_age = GALAXY_AGE_YOUNG;
     MOX::star_class_table[STAR_CLASS_B][GALAXY_AGE_YOUNG] = 1;
     MAPGEN::mineral_class[0][STAR_CLASS_B] = MINERAL_RESOURCE_RICH;
     MAPGEN::planet_gravity[MINERAL_RESOURCE_RICH][PLANET_SIZE_MEDIUM] =

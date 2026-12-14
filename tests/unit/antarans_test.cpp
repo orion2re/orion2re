@@ -32,10 +32,10 @@ namespace {
     void Reset_() {
         antarans::fleet_config = classic_fleet_config;
         MOX::settings = {};
-        MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-        MOX::settings.starting_civilization_level =
+        game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+        game::current_state.rules.starting_civilization_level =
             STARTING_CIVILIZATION_LEVEL_AVERAGE;
-        MOX::stardate = 35000;
+        game::current_state.stardate = 35000;
         game::current_state.antarans = {};
     }
 }
@@ -46,19 +46,19 @@ DOCTEST_TEST_CASE("Antaran delay follows configured classic civilization bands")
     antarans::fleet_config.growth_delay[antarans::ANTARAN_CIVILIZATION_AVERAGE] = 80;
     antarans::fleet_config.growth_delay[antarans::ANTARAN_CIVILIZATION_ADVANCED] = 15;
 
-    MOX::settings.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_PRE_WARP;
+    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_PRE_WARP;
     DOCTEST_CHECK(antarans::Antaran_Delay() == 105);
-    MOX::settings.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
+    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
     DOCTEST_CHECK(antarans::Antaran_Delay() == 80);
-    MOX::settings.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
     DOCTEST_CHECK(antarans::Antaran_Delay() == 15);
-    MOX::settings.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_POST_WARP;
+    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_POST_WARP;
     DOCTEST_CHECK(antarans::Antaran_Delay() == 80);
 }
 
 DOCTEST_TEST_CASE("Antaran delay preserves unsigned word timing semantics") {
     Reset_();
-    MOX::settings.starting_civilization_level =
+    game::current_state.rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_PRE_WARP;
     antarans::fleet_config.growth_delay[
         antarans::ANTARAN_CIVILIZATION_PREWARP] = 65535;
@@ -66,18 +66,18 @@ DOCTEST_TEST_CASE("Antaran delay preserves unsigned word timing semantics") {
 
     DOCTEST_CHECK(antarans::Antaran_Delay() == 65535);
 
-    MOX::stardate = 35024;
+    game::current_state.stardate = 35024;
     auto& fleet = game::current_state.antarans;
     antarans::Increment_Antaran_Resource_Level(fleet);
     DOCTEST_CHECK(fleet.resource_offensive == 0);
     DOCTEST_CHECK(fleet.resource_defensive == 0);
 
-    MOX::stardate = 35000 + 65535 + 25;
+    game::current_state.stardate = 35000 + 65535 + 25;
     antarans::Increment_Antaran_Resource_Level(fleet);
     DOCTEST_CHECK(fleet.resource_offensive == 1);
     DOCTEST_CHECK(fleet.resource_defensive == 1);
 
-    MOX::stardate = 35101;
+    game::current_state.stardate = 35101;
     fleet.resource_defensive = antarans::fleet_config.ship_cost[antarans::ANTARAN_SHIP_RAIDER];
     antarans::fleet_config.ship_limit.defensive[antarans::ANTARAN_SHIP_RAIDER] = 1;
     antarans::Build_Antaran_Ships(fleet, false);
@@ -86,13 +86,13 @@ DOCTEST_TEST_CASE("Antaran delay preserves unsigned word timing semantics") {
 
 DOCTEST_TEST_CASE("Antaran resource growth uses independent configured fleet multipliers") {
     Reset_();
-    MOX::settings.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
     antarans::fleet_config.resource_growth.frequency = 10;
     antarans::fleet_config.resource_growth.offensive_multiplier[
         antarans::ANTARAN_DIFFICULTY_NORMAL] = 200;
     antarans::fleet_config.resource_growth.defensive_multiplier[
         antarans::ANTARAN_DIFFICULTY_NORMAL] = 100;
-    MOX::stardate = 35010;
+    game::current_state.stardate = 35010;
 
     auto& fleet = game::current_state.antarans;
     antarans::Increment_Antaran_Resource_Level(fleet);
@@ -115,9 +115,9 @@ DOCTEST_TEST_CASE("Antaran retirement uses direct normal limits and independent 
     DOCTEST_CHECK(antarans::No_Small_Ships_After_N_Turns() == 80);
     DOCTEST_CHECK(antarans::No_Medium_Ships_After_N_Turns() == 120);
 
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_HARD;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_HARD;
     DOCTEST_CHECK(antarans::No_Small_Ships_After_N_Turns() == 50);
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
     DOCTEST_CHECK(antarans::No_Medium_Ships_After_N_Turns() == 50);
 }
 

@@ -531,7 +531,7 @@ namespace FLT2 {
         strlcpy(unused_msg_98, HAROLD::H_Message(0x98), sizeof(unused_msg_98));
 
         auto& world = current_state;
-        INITSHIP::Get_Ship_Combat_Bonuses(world, MOX::settings.strategic_combat_flag, ship, &defense_bonus, &missile_defense_bonus, &attack_bonus);
+        INITSHIP::Get_Ship_Combat_Bonuses(world, world.rules.strategic_combat_flag, ship, &defense_bonus, &missile_defense_bonus, &attack_bonus);
 
         if (is_ship_type_2 || is_ship_type_1 || is_ship_type_4) {
             allocate::Push_Block(MOX::screen_seg);

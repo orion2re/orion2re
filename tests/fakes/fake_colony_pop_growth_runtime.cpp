@@ -39,7 +39,6 @@ namespace TEST_COLONY_POP_GROWTH {
         services = {};
         test_stars::Resize(0);
         ship_slots::Resize(game::current_state, 1);
-        MOX::stardate = 35000;
         memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
         for (char*& name : MOX::race_names) {
             name = race_name;
@@ -50,6 +49,7 @@ namespace TEST_COLONY_POP_GROWTH {
         stars.Reset();
         ships.assign(2, s_ship_data{});
         game::current_state = game::s_game_state{};
+        game::current_state.stardate = 35000;
         game::current_state.player_count = 1;
         ships.resize(2);
         memset(TECHDATA::buildings, 0, sizeof(TECHDATA::buildings));
@@ -240,7 +240,6 @@ namespace orion2re::lua::game {
 namespace MOX {
     [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 1; return true; }();
 
-    int32_t stardate = 35000;
     char* race_names[20];
 
     s_settings settings = {};

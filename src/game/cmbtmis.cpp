@@ -580,7 +580,7 @@ namespace CMBTMIS {
         memset(out_x, 0, sizeof(*out_x) * 4);
         memset(out_y, 0, sizeof(*out_y) * 4);
 
-        int32_t stardate_mod = (int32_t)MOX::stardate % 2;
+        int32_t stardate_mod = game::current_state.stardate % 2;
 
         if (group_size == 2) {
             if (stardate_mod == 1) {
@@ -633,7 +633,7 @@ namespace CMBTMIS {
                 break;
 
             case 3:
-                if ((MOX::stardate % 2) == 1) {
+                if ((game::current_state.stardate % 2) == 1) {
                     out_x[1] = CMBTMIS::missile_group_offset[dir][6];
                     out_y[1] = CMBTMIS::missile_group_offset[dir][7];
                     out_x[2] = CMBTMIS::missile_group_offset[dir][14];

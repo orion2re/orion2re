@@ -29,7 +29,7 @@ DOCTEST_TEST_CASE("advanced homeworld initialization updates contacts ranges and
     test_colonies::Record(0).outpost_flag = 1;
     game::current_state.players[0].home_planet_id = game::id_planet{0};
     game::current_state.players[0].command_points = 2;
-    MOX::settings.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    game::current_state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
     COLCALC::Twiddle_Initial_Homeworlds();
     DOCTEST_CHECK(services.contact_updates == 1);
     DOCTEST_CHECK(services.range_updates == 1);
@@ -121,7 +121,7 @@ DOCTEST_TEST_CASE("elimination releases leaders destroys owned ships and clears 
     DOCTEST_CHECK((services.spies_home == std::vector<std::array<game::id_player, 2>>{{game::id_player{1}, game::id_player{0}}}));
     DOCTEST_CHECK(services.icon_updates == 1);
     DOCTEST_CHECK((game::current_state.players[1].treaty[0] == 0));
-    DOCTEST_CHECK((game::current_state.players[1].player_defeated[0] == MOX::stardate));
+    DOCTEST_CHECK((game::current_state.players[1].player_defeated[0] == game::current_state.stardate));
     DOCTEST_CHECK(game::current_state.players[0].last_attacker == game::NO_OWNER);
 }
 

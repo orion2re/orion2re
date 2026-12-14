@@ -705,7 +705,7 @@ namespace HOMEGEN {
                 return id;
             } else {
                 // If the current star's spectral class cannot support this climate, regenerate it
-                star.spectral_class = MAPGEN::Generate_Spectral_Class((int16_t)MOX::settings.galaxy_age);
+                star.spectral_class = MAPGEN::Generate_Spectral_Class(game::current_state.rules.galaxy_age);
             }
         }
     }
@@ -962,7 +962,7 @@ namespace HOMEGEN {
 
         if (first_star.spectral_class == STAR_CLASS_BLACK_HOLE) {
             first_star.spectral_class =
-                MAPGEN::Generate_Non_Black_Hole_Spectral_Class(MOX::settings.galaxy_age);
+                MAPGEN::Generate_Non_Black_Hole_Spectral_Class(game::current_state.rules.galaxy_age);
         }
 
         s_star_data star_temp;

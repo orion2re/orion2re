@@ -53,7 +53,7 @@ namespace SHIPMOVE {
         }
 
         bool Ship_Used_Jump_Gate_To(const s_ship_data* ship, const game::s_star_destination& destination) {
-            return destination.kind == game::e_star_destination::star && ship->prior_jump_gate_stardate == MOX::stardate &&
+            return destination.kind == game::e_star_destination::star && ship->prior_jump_gate_stardate == current_state.stardate &&
                 ship->prior_jump_gate_destination != game::NO_STAR &&
                 ship->prior_jump_gate_destination == destination.star_id.get();
         }
@@ -207,7 +207,7 @@ namespace SHIPMOVE {
      * Reserves available ship slots for Antarans and players based on current production demand.
      */
     void __cdecl Allocate_New_Ship_Slots() {
-        ship_slots::Allocate_Reservations(current_state, MOX::local_player, MOX::game_type, MOX::stardate);
+        ship_slots::Allocate_Reservations(current_state, MOX::local_player, MOX::game_type, current_state.stardate);
     }
 
     /**
@@ -461,7 +461,7 @@ namespace SHIPMOVE {
         ship.x = x;
         ship.y = y;
         ship.officer_id = game::NO_LEADER;
-        ship.d.date_of_design = static_cast<uint16_t>(MOX::stardate);
+        ship.d.date_of_design = static_cast<uint16_t>(current_state.stardate);
         ship_slots::Grow(current_state, i + 1);
         ship_slots::Put(current_state, i, ship);
         return id;
@@ -573,7 +573,7 @@ namespace SHIPMOVE {
                 ships::Destination(Movement_Location(*ship)) != target) {
                 ship->prior_jump_gate_destination = ship->position.target == game::e_ship_target::star
                     ? ship->position.star_id : game::NO_STAR;
-                ship->prior_jump_gate_stardate = MOX::stardate;
+                ship->prior_jump_gate_stardate = current_state.stardate;
             }
             if (Ship_Used_Jump_Gate_To(ship, target)) {
                 ship->prior_jump_gate_destination = game::NO_STAR;
@@ -671,11 +671,11 @@ namespace SHIPMOVE {
             // Confirmation pumps network updates. Don't use the resolved pointers afterward.
             const auto target_before = Capture_Fleet(target_list);
             const auto source_before = Capture_Fleet(source_list);
-            const auto date = MOX::stardate;
+            const auto date = current_state.stardate;
             const auto source_copy = source_baseline ? std::optional<s_ship_data>{*source_baseline} : std::nullopt;
             if (!Confirm_Fleet_Change(target_baseline, &target_info) ||
                 !Confirm_Fleet_Change(source_copy ? &*source_copy : nullptr, &source_info) ||
-                MOX::stardate != date || !Find_Destination(current_state, destination) ||
+                current_state.stardate != date || !Find_Destination(current_state, destination) ||
                 (source_info.moving && !Find_Destination(current_state, source_destination)) ||
                 !Rebind_Fleet(target_before, target_list) || !Rebind_Fleet(source_before, source_list)) return false;
         }

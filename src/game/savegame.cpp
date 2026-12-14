@@ -1126,10 +1126,12 @@ namespace SAVEGAME {
         const uint32_t extension_size = Extension_Size(payload_size, section_count);
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
-        writer->Write_Int32(MOX::stardate);
+        writer->Write_Int32(game::current_state.stardate);
         writer->Write_Int8(MOX::game_type);
         writer->Write_Uint16(CURRENT_VERSION);
-        Write_Game_State(game::current_state, writer, &MOX::settings, random_seed);
+        auto saved_settings = MOX::settings;
+        MOX::Write_Rules(saved_settings, game::current_state.rules);
+        Write_Game_State(game::current_state, writer, &saved_settings, random_seed);
         if (extension_size == 0 || writer->Length() > BUFFER_CAPACITY ||
             extension_size > BUFFER_CAPACITY - writer->Length()) {
             if (error_text != nullptr) {
@@ -1186,8 +1188,11 @@ namespace SAVEGAME {
         if (prior_state == nullptr) return false;
         SERIAL::Writer_ prior_writer(
             prior_state, BUFFER_CAPACITY, "native load rollback overflow");
-        Write_Game_State(game::current_state, &prior_writer, &MOX::settings, 0, e_state_stream::rollback);
+        Write_Game_State(game::current_state, &prior_writer, &MOX::settings, game::current_state.random_seed, e_state_stream::rollback);
         const uint32_t prior_state_size = prior_writer.Length();
+        const auto prior_stardate = game::current_state.stardate;
+        const auto prior_random_seed = game::current_state.random_seed;
+        const auto prior_rules = game::current_state.rules;
         const auto prior_spare_ship_owners = game::current_state.spare_ship_owners;
         const auto prior_creation = game::current_state.creation_budget;
         // A load from the menu can replace a world with no leader catalog yet.
@@ -1208,6 +1213,9 @@ namespace SAVEGAME {
             if (!Read_Game_State(*prior, &prior_reader, CURRENT_VERSION, &ignored_settings, &ignored_seed, e_state_stream::rollback)) {
                 exitm::Exit_With_Message("unable to restore native load checkpoint");
             }
+            prior->stardate = prior_stardate;
+            prior->random_seed = ignored_seed;
+            prior->rules = prior_rules;
             prior->spare_ship_owners = prior_spare_ship_owners;
             prior->creation_budget = prior_creation;
             prior->leaders = prior_leaders;
@@ -1245,6 +1253,10 @@ namespace SAVEGAME {
                 }
             }
             if (!Loaded_State_Is_Valid(loaded)) return fail_after_native_read();
+            // Keep the previous date through load-time reconstruction and callbacks.
+            loaded.stardate = prior_stardate;
+            loaded.random_seed = prior_random_seed;
+            loaded.rules = prior_rules;
             publish_state(std::move(loaded));
         }
         if (metadata->version == LEGACY_VERSION) {
@@ -1450,6 +1462,9 @@ namespace SAVEGAME {
                 game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);
             }
         }
+        game::current_state.stardate = metadata->stardate;
+        game::current_state.random_seed = *random_seed;
+        game::current_state.rules = MOX::Read_Rules(*saved_settings);
         free(prior_state);
         return true;
     }

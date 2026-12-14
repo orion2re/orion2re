@@ -72,7 +72,7 @@ namespace ERICNET {
     void __cdecl Init_Homeworld_Colony2(game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         const uint8_t civilization_level = Starting_Civilization_Level_For_Classic_Rules_(
-            MOX::settings.starting_civilization_level);
+            game::current_state.rules.starting_civilization_level);
         const auto colony_id = INITGAME::Init_Colony(game::current_state, game::NO_COLONY, planet_id, player_key);
         if (colony_id == game::NO_COLONY) return;
         const auto colony_idx = colony_id;

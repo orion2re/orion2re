@@ -304,10 +304,10 @@ namespace EVENTS {
         auto lucky_player = game::NO_PLAYER;
 
         // Determine the divisor based on game settings
-        if (MOX::settings.random_events == 0) {
-            lucky_divisor = (MOX::settings.xenons_exist != 0) ? 12 : 10;
+        if (game::current_state.rules.random_events == 0) {
+            lucky_divisor = (game::current_state.rules.xenons_exist != 0) ? 12 : 10;
         } else {
-            lucky_divisor = (MOX::settings.xenons_exist != 0) ? 8 : 6;
+            lucky_divisor = (game::current_state.rules.xenons_exist != 0) ? 8 : 6;
         }
 
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
@@ -810,16 +810,16 @@ namespace EVENTS {
 
         if (lucky_player_event != game::NO_PLAYER) {
             is_random_event_due = true;
-            if ((int32_t)(MOX::stardate - 35000) < all_events_delay) {
+            if ((game::current_state.stardate - 35000) < all_events_delay) {
                 is_random_event_due = false;
             }
         }
 
-        if (MOX::settings.random_events == 1 && !is_random_event_due) {
+        if (game::current_state.rules.random_events == 1 && !is_random_event_due) {
             int32_t delay = 0;
-            if ((int32_t)MOX::stardate >= (int32_t)events.last_event_stardate &&
-                (int32_t)(MOX::stardate - 35000) >= all_events_delay) {
-                delay = (int32_t)(MOX::stardate - events.last_event_stardate);
+            if (game::current_state.stardate >= (int32_t)events.last_event_stardate &&
+                (game::current_state.stardate - 35000) >= all_events_delay) {
+                delay = (int32_t)(game::current_state.stardate - events.last_event_stardate);
                 if (delay < 0) {
                     delay = 0;
                 }
@@ -831,7 +831,7 @@ namespace EVENTS {
             }
 
             int32_t probability = delay;
-            switch (MOX::settings.game_difficulty) {
+            switch (game::current_state.rules.game_difficulty) {
                 case GAME_DIFFICULTY_TUTOR: probability = delay / 2; break;
                 case GAME_DIFFICULTY_EASY: probability = (delay * 2) / 3; break;
                 case GAME_DIFFICULTY_AVERAGE: probability = (delay * 3) / 4; break;
@@ -856,7 +856,7 @@ namespace EVENTS {
             int16_t event_type = game_random::Random(EVENT_RANDOM_COUNT) - 1;
 
             const EVENT candidate = (EVENT)event_type;
-            const int32_t game_turn = (int32_t)(MOX::stardate - 35000);
+            const int32_t game_turn = game::current_state.stardate - 35000;
             if (game_turn < EVENTS::event_delay[candidate] ||
                 Hyperspace_Flux_Blocks_Event(candidate)) {
                 event_type = -1;
@@ -870,7 +870,7 @@ namespace EVENTS {
                 continue;
             }
 
-            if (MOX::settings.game_difficulty == GAME_DIFFICULTY_TUTOR && EVENTS::event_good_array[event_type] == 0) {
+            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_TUTOR && EVENTS::event_good_array[event_type] == 0) {
                 continue;
             }
 
@@ -1015,7 +1015,7 @@ namespace EVENTS {
 
             if (event_type == -1) continue;
 
-            events.last_event_stardate = MOX::stardate;
+            events.last_event_stardate = game::current_state.stardate;
             events.delay_count = 0;
 
             auto& event = events.records[event_type];
@@ -1039,10 +1039,10 @@ namespace EVENTS {
                         event.status = 0;
                         event.player = game::NO_PLAYER;
                     } else {
-                        int16_t amount = (game_random::Random(5) + MOX::settings.game_difficulty + 10) * 10;
+                        int16_t amount = (game_random::Random(5) + state.rules.game_difficulty + 10) * 10;
                         event.amount = amount;
                         event.max_amount = amount;
-                        event.turn_count = game_random::Random(5) - MOX::settings.game_difficulty + 10;
+                        event.turn_count = game_random::Random(5) - state.rules.game_difficulty + 10;
                     }
                     break;
                 case EVENT_COMPUTER_VIRUS:
@@ -1057,7 +1057,7 @@ namespace EVENTS {
                     break;
                 case EVENT_DONATION:
                     event.target_id = Donation_Amount(
-                        MOX::stardate - 35000);
+                        state.stardate - 35000);
                     break;
                 case EVENT_EARTHQUAKE:
                     target_colony = EVENTS::Pick_Random_Colony_No_Capitol(player);
@@ -1111,7 +1111,7 @@ namespace EVENTS {
                     break;
                 case EVENT_PLAGUE: {
                     event.colony_target = target_colony;
-                    int16_t multiplier = game_random::Random(8) + MOX::settings.game_difficulty * 2;
+                    int16_t multiplier = game_random::Random(8) + state.rules.game_difficulty * 2;
                     int16_t pts = multiplier * EVENTS::Colony_Research_Points(target_colony);
                     event.amount = pts;
                     event.max_amount = pts;
@@ -1144,7 +1144,7 @@ namespace EVENTS {
                         event.status = 0;
                         event.player = game::NO_PLAYER;
                     } else {
-                        event.turn_count = game_random::Random(5) - MOX::settings.game_difficulty + 10;
+                        event.turn_count = game_random::Random(5) - state.rules.game_difficulty + 10;
                         int16_t total = Supernova_Research_Requirement(
                             target_id, event.turn_count);
                         event.amount = total;
@@ -1206,7 +1206,7 @@ namespace EVENTS {
                     candidates[count] = plr->id;
 
                     if (plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
-                        switch (MOX::settings.game_difficulty) {
+                        switch (game::current_state.rules.game_difficulty) {
                             case GAME_DIFFICULTY_TUTOR:
                                 weight /= 10;
                                 break;
@@ -1635,7 +1635,7 @@ namespace EVENTS {
         }
 
         int32_t scaled_cp;
-        switch (MOX::settings.game_difficulty) {
+        switch (game::current_state.rules.game_difficulty) {
             case GAME_DIFFICULTY_TUTOR:
                 scaled_cp = total_cp / 5;
                 break;
@@ -1714,7 +1714,7 @@ namespace EVENTS {
         auto& event_data = game::current_state.events.records;
         if (game_random::Random(40 /* 0x28 */) == 1) {
             // Check if stardate is past 35050 and the Galactic Council hasn't been established.
-            if (MOX::stardate > 35050 /* 35000 + 50 */ &&
+            if (game::current_state.stardate > 35050 /* 35000 + 50 */ &&
                 game::current_state.council.phase == game::e_council_phase::not_convened) {
                 event_data[EVENT_EMPIRES_RANKING].status = 6; /* Just Started */
                 event_data[EVENT_EMPIRES_RANKING].amount = (int16_t)(game_random::Random(4) - 1);
@@ -2096,13 +2096,13 @@ namespace EVENTS {
     }
 
     void __cdecl Reset_Events() {
-        if ((int32_t)MOX::stardate % 20 == 0) {
+        if (game::current_state.stardate % 20 == 0) {
             for (int16_t i = 0; i < EVENT_COUNT; ++i) {
                 if (game::current_state.events.records[i].status == 0) {
                     return;
                 }
             }
-            EVENTS::Init_Events(game::current_state, MOX::stardate);
+            EVENTS::Init_Events(game::current_state, game::current_state.stardate);
         }
     }
 

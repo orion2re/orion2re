@@ -298,7 +298,7 @@ namespace COLBLDG {
                 if (strcmp(default_design_text, design_name) != 0) {
                     bool can_build = false;
 
-                    if (MOX::settings.strategic_combat_flag == 0) {
+                    if (game::current_state.rules.strategic_combat_flag == 0) {
                         can_build = true;
                     } else if (current_player.ship_designs[i].size == SHIP_SIZE_TITAN) {
                         can_build = owner_player.tech_applications[TECH_APP_TITAN_CONSTRUCTION] ==
@@ -424,7 +424,7 @@ namespace COLBLDG {
 
         fields[2] = ::fields::Add_Radio_Button_Field(490, 342, ESTRINGS::E_Strings(12), anims[2], (int16_t*)&colony_auto_building, ESTRINGS::E_Strings(12), 41);
 
-        if (MOX::settings.strategic_combat_flag != 0) {
+        if (game::current_state.rules.strategic_combat_flag != 0) {
             fields[4] = -1000;
             fields[5] = -1000;
         } else {
@@ -478,7 +478,7 @@ namespace COLBLDG {
     }
 
     game::id_ship Create_Ship_From_Design(game::id_player player, const s_ship_design* design, game::id_colony colony_idx) {
-        return Create_Ship_From_Design(game::current_state, player, design, colony_idx, MOX::settings.strategic_combat_flag != 0);
+        return Create_Ship_From_Design(game::current_state, player, design, colony_idx, game::current_state.rules.strategic_combat_flag != 0);
     }
 
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic_combat) {
@@ -1544,7 +1544,7 @@ namespace COLBLDG {
             return;
         }
 
-        if (MOX::settings.auto_delete_tg_housing != 0) {
+        if (MOX::Auto_Delete_TG_Housing_Preference()) {
             Delete_Queue_Blockers();
             return;
         }
@@ -1611,13 +1611,13 @@ namespace COLBLDG {
         if (input_field == automatic_design_command) {
             const int16_t player_idx = MOX::Legacy_Local_Player_Slot();
             const uint8_t saved_civilization_level =
-                MOX::settings.starting_civilization_level;
+                game::current_state.rules.starting_civilization_level;
             if (game::current_state.players[player_idx].tech_applications[TECH_APP_DOOM_STAR_CONSTRUCTION] ==
                 TECH_RESEARCH_STATUS_RESEARCHED) {
-                MOX::settings.starting_civilization_level = 2;
+                game::current_state.rules.starting_civilization_level = 2;
             }
             INITSHIP::Init_Ship_Designs(MOX::local_player);
-            MOX::settings.starting_civilization_level = saved_civilization_level;
+            game::current_state.rules.starting_civilization_level = saved_civilization_level;
             active_prod[0] = -1;
             field_mode = 0;
             Build_Arrays();

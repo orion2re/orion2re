@@ -45,7 +45,6 @@ namespace test {
         s_current_design* old_design = MOX::design;
         s_settings old_settings = MOX::settings;
         const game::id_player old_player_num = MOX::local_player;
-        int32_t old_stardate = MOX::stardate;
         uint32_t old_seed = game_random::Get_Random_Seed();
 
         s_game_state() {
@@ -55,7 +54,7 @@ namespace test {
             MOX::local_player = game::id_player{0};
             ship_slots::Resize(game::current_state, 0);
             test_stars::Resize(0);
-            MOX::stardate = 35000;
+            game::current_state.stardate = 35000;
             for (auto& leader : game::current_state.leaders) {
                 leader.employer = game::NO_PLAYER;
                 leader.status = -1;
@@ -67,7 +66,6 @@ namespace test {
             MOX::design = old_design;
             MOX::settings = old_settings;
             MOX::local_player = old_player_num;
-            MOX::stardate = old_stardate;
             game_random::Set_Random_Seed(old_seed);
         }
 

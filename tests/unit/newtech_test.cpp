@@ -64,6 +64,8 @@ DOCTEST_TEST_CASE("research ignores missing and unoccupied player IDs") {
 DOCTEST_TEST_CASE("AI research selects and scores technologies in the supplied world") {
     Prepare_Choice_();
     auto world = std::make_unique<game::s_game_state>(game::current_state);
+    world->random_seed = 0;
+    const auto live_seed = game::current_state.random_seed;
     constexpr game::id_player player{0};
     auto& candidate = world->players[player.id];
     auto& live = game::current_state.players[player.id];
@@ -77,13 +79,15 @@ DOCTEST_TEST_CASE("AI research selects and scores technologies in the supplied w
     DOCTEST_SUBCASE("no live player") { game::current_state.player_count = 0; }
 
     candidate.got_new_app = 1;
-    MOX::settings.strategic_combat_flag = 1;
+    game::current_state.rules.strategic_combat_flag = 1;
     TECHDATA::technology_applications[kApplication].in_strategic = 0;
     const auto before = live;
     aitech::AI_Tech_Select(world.get(), &candidate, {GAME_DIFFICULTY_TUTOR, false, 35000, true});
     DOCTEST_CHECK(candidate.current_research_application == kApplication);
+    DOCTEST_CHECK(world->random_seed == 12345u);
+    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
     DOCTEST_CHECK(candidate.current_research_field == kField);
-    DOCTEST_CHECK(TEST_NEWTECH_CHOOSE::Selected_Weight_() == 15);
+    DOCTEST_CHECK(TEST_NEWTECH_CHOOSE::Selected_Weight_() == 0);
     DOCTEST_CHECK(live == before);
 }
 

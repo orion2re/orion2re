@@ -19,6 +19,7 @@ namespace NEXTTURN {
 
     bool Next_Turn_Calc() {
         auto* world = &game::current_state;
+        const auto& rules = world->rules;
         if (!Validate_Turn_Inputs(world)) return false;
         if (MOX::game_type >= 0 && MOX::game_type <= 1) {
             EVENTS::Clear_Deferred_Monster_Event_Target();
@@ -27,25 +28,25 @@ namespace NEXTTURN {
 
         MSG_::Allocate_Msg_Slots();
 
-        if (MOX::settings.xenons_exist != 0 && game::current_state.antarans.field6_0x3c == 0) {
+        if (rules.xenons_exist != 0 && world->antarans.invasion_check_suppressed == 0) {
             antarans::Antaran_Invasion_Check();
         }
 
         AIDATA::s_state* ai = &AIDATA::state;
         RUSS::Mox_Update();
-        if (!AIDATA::Compute_AI_Data(ai, world, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, MOX::stardate)) return false;
+        if (!AIDATA::Compute_AI_Data(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world->stardate)) return false;
         DIP_SCRN::Resolve_Delayed_Diplomacy_Orders();
         DIP_SCRN::Set_Opportunity_Attacks();
         diplomac::Clear_Diplomacy_Messages();
         npcdiplo::NPC_Diplomacy();
         diplomac::Diplomacy_Growth();
         aileader::Do_AI_Leaders(ai, world, MOX::Tech_Grant_Context());
-        AIBUILD::Compute_Empire_Building_Needs(ai, world, MOX::settings.game_difficulty);
-        aidudes::All_Colony_AI(ai, world, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, MOX::stardate, MOX::cur_combat_x);
-        AIMOVE::Move_All_AI(ai, world, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag);
+        AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
+        aidudes::All_Colony_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world->stardate, MOX::cur_combat_x);
+        AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag);
         COLONIZE::All_AI_Colonize();
-        aitech::All_AI_Tech_Select(ai, world, {MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag != 0,
-            MOX::stardate, MOX::settings.xenons_exist != 0});
+        aitech::All_AI_Tech_Select(ai, world, {rules.game_difficulty, rules.strategic_combat_flag != 0,
+            world->stardate, rules.xenons_exist != 0});
         RUSS::Mox_Update();
         maintain::Make_Scrap_Ships_Dead();
         REPORT::Initialize_Reports();
@@ -125,7 +126,7 @@ namespace NEXTTURN {
         }
 
         BILL::Record_History(game::current_state);
-        MOX::stardate++;
+        ++world->stardate;
 
         if (MAINSCR::in_auto_next_turn_mode == 0) {
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);

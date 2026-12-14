@@ -46,7 +46,7 @@ namespace HACCESS {
             current_owner = ship_slots::Owner(game::current_state, ship_idx).code;
         }
 
-        snprintf(message, sizeof(message), "Memory Corruption! val == %d, ship_id == %d, owner == %d stardate = %d\n", (int)error_code, ship_idx, current_owner, MOX::stardate);
+        snprintf(message, sizeof(message), "Memory Corruption! val == %d, ship_id == %d, owner == %d stardate = %d\n", (int)error_code, ship_idx, current_owner, game::current_state.stardate);
 
         exitm::Exit_With_Message(message);
 
