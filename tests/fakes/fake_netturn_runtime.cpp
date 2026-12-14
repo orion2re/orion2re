@@ -41,9 +41,7 @@ namespace MOX {
     int8_t previous_screen = 0;
     int16_t current_screen = 0;
     s_animation_header* screen_seg = nullptr;
-    int8_t game_type = 0;
     char temp_string[512] = {};
-    game::id_player local_player{0};
     int16_t combat_turn = 0;
     int16_t cur_combat_x = 0;
 

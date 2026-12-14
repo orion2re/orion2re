@@ -701,10 +701,10 @@ namespace SAVEGAME {
             });
         }
 
-        bool Loaded_State_Is_Valid(const game::s_game_state& state) {
+        bool Loaded_State_Is_Valid(const game::s_game_state& state, const game::s_session_state& session) {
             if (state.player_count < 1 || state.player_count > MAX_PLAYERS ||
-                MOX::Legacy_Local_Player_Slot() < 0 || MOX::Legacy_Local_Player_Slot() >= state.player_count ||
-                MOX::max_map_scale < 1 || MOX::cur_map_scale < 1 ||
+                session.local_player.id >= static_cast<uint32_t>(state.player_count) ||
+                session.map.max_map_scale < 1 || session.map.cur_map_scale < 1 ||
                 state.report_count < 0 || state.report_count > MAX_REPORTS) return false;
 
             for (int i = 0; i < MAX_PLAYERS; ++i) {
@@ -741,8 +741,10 @@ namespace SAVEGAME {
 
         enum class e_state_stream { save, rollback };
 
-        void Write_Game_State(const game::s_game_state& state, SERIAL::Writer_* writer, const s_settings* settings,
+        void Write_Game_State(const game::s_game_state& state, const game::s_session_state& session,
+                              SERIAL::Writer_* writer, const s_settings* settings,
                               uint32_t random_seed, e_state_stream stream = e_state_stream::save) {
+            const auto& map = session.map;
             Write_Settings(writer, settings);
             writer->Write_Uint32(random_seed);
             SERIAL::Write_Keyed_Colony_Block(state, *writer);
@@ -759,15 +761,15 @@ namespace SAVEGAME {
                 else SERIAL::Write_Ship(*writer, state.ships.at(id));
                 writer->Write_Uint32(id.id);
             }
-            for (int i = 0; i < 5; ++i) Write_Movable_Box(writer, &MOX::moveable_box[i]);
-            Write_Int16_Array(writer, MOX::moveable_box_order, 5);
-            writer->Write_Int16(MOX::Legacy_Local_Player_Slot());
-            writer->Write_Int16(MOX::max_map_scale);
-            writer->Write_Int16(MOX::max_zoom_count);
-            writer->Write_Uint8(MOX::star_bg_index);
+            for (const auto& box : map.moveable_box) Write_Movable_Box(writer, &box);
+            Write_Int16_Array(writer, map.moveable_box_order, std::size(map.moveable_box_order));
+            writer->Write_Int16(legacy_world::Encode_Player_Slot(session.local_player));
+            writer->Write_Int16(map.max_map_scale);
+            writer->Write_Int16(map.max_zoom_count);
+            writer->Write_Uint8(map.star_bg_index);
             writer->Write_Int16(state.geometry.max_x);
             writer->Write_Int16(state.geometry.max_y);
-            writer->Write_Uint16(MOX::fleet_icon_button_count);
+            writer->Write_Uint16(map.fleet_icon_button_count);
             writer->Write_Uint8(state.geometry.nebula_count);
             for (int i = 0; i < state.geometry.nebula_count; ++i) SERIAL::Write_Nebula(*writer, state.geometry.nebulas[i]);
             SERIAL::Write_History_Metadata(*writer, state.history_metadata);
@@ -791,10 +793,10 @@ namespace SAVEGAME {
             writer->Write_Uint32(state.events.last_event_stardate);
             writer->Write_Int16(state.events.delay_count);
             SERIAL::Write_Antaran_Base(*writer, state.antarans);
-            writer->Write_Int16(MOX::cur_map_scale);
-            writer->Write_Int16(MOX::cur_map_x);
-            writer->Write_Int16(MOX::cur_map_y);
-            writer->Write_Uint32(MOX::moveable_box[0].star_id.get().id);
+            writer->Write_Int16(map.cur_map_scale);
+            writer->Write_Int16(map.cur_map_x);
+            writer->Write_Int16(map.cur_map_y);
+            writer->Write_Uint32(map.moveable_box[0].star_id.get().id);
             Write_Zeroes(writer, 1000 - sizeof(uint32_t));
             SERIAL::Write_Antaran_History(*writer, state.antarans);
             for (int player_idx = 0; player_idx < MAX_PLAYERS; ++player_idx) {
@@ -818,7 +820,9 @@ namespace SAVEGAME {
             }
         }
 
-        bool Read_Game_State(game::s_game_state& state, SERIAL::Reader_* reader, uint16_t version, s_settings* settings, uint32_t* random_seed, e_state_stream stream = e_state_stream::save) {
+        bool Read_Game_State(game::s_game_state& state, game::s_session_state& session, SERIAL::Reader_* reader,
+            uint16_t version, s_settings* settings, uint32_t* random_seed, e_state_stream stream = e_state_stream::save) {
+            auto& map = session.map;
             const bool validate_references = stream == e_state_stream::save;
             Read_Settings(reader, settings);
             *random_seed = reader->Read_Uint32();
@@ -884,16 +888,16 @@ namespace SAVEGAME {
                 game::Import_Leader_Ship_Assignments(state);
             }
             if (reader->Failed()) return false;
-            for (int i = 0; i < 5; ++i) Read_Movable_Box(reader, &MOX::moveable_box[i]);
-            Read_Int16_Array(reader, MOX::moveable_box_order, 5);
-            MOX::local_player = legacy_world::Decode_Player_Slot(reader->Read_Int16());
-            MOX::max_map_scale = reader->Read_Int16();
-            MOX::max_zoom_count = reader->Read_Int16();
-            MOX::star_bg_index = reader->Read_Uint8();
+            for (auto& box : map.moveable_box) Read_Movable_Box(reader, &box);
+            Read_Int16_Array(reader, map.moveable_box_order, std::size(map.moveable_box_order));
+            session.local_player = legacy_world::Decode_Player_Slot(reader->Read_Int16());
+            map.max_map_scale = reader->Read_Int16();
+            map.max_zoom_count = reader->Read_Int16();
+            map.star_bg_index = reader->Read_Uint8();
             auto& geometry = state.geometry;
             geometry.max_x = reader->Read_Int16();
             geometry.max_y = reader->Read_Int16();
-            MOX::fleet_icon_button_count = reader->Read_Uint16();
+            map.fleet_icon_button_count = reader->Read_Uint16();
             if (version == LEGACY_VERSION) {
                 for (int i = 0; i < ORIGINAL_MAX_NEBULAS; ++i) {
                     if (!SERIAL::Read_Nebula(*reader, geometry.nebulas[i])) return false;
@@ -944,10 +948,10 @@ namespace SAVEGAME {
             state.events.last_event_stardate = reader->Read_Uint32();
             state.events.delay_count = reader->Read_Int16();
             if (!SERIAL::Read_Antaran_Base(*reader, state.antarans)) return false;
-            MOX::cur_map_scale = reader->Read_Int16();
-            MOX::cur_map_x = reader->Read_Int16();
-            MOX::cur_map_y = reader->Read_Int16();
-            auto& system_box = MOX::moveable_box[0];
+            map.cur_map_scale = reader->Read_Int16();
+            map.cur_map_x = reader->Read_Int16();
+            map.cur_map_y = reader->Read_Int16();
+            auto& system_box = map.moveable_box[0];
             if (version >= SERIAL::KEYED_STATE_VERSION) {
                 system_box.star_id = game::id_star{reader->Read_Uint32()};
                 reader->Skip(1000 - sizeof(uint32_t));
@@ -1063,7 +1067,8 @@ namespace SAVEGAME {
             if (error_text != nullptr) *error_text = "invalid ship count";
             return false;
         }
-        const bool save_allowances = game::current_state.creation_budget.enabled && (MOX::game_type == 2 || MOX::game_type == 3);
+        const auto& session = game::current_session;
+        const bool save_allowances = game::current_state.creation_budget.enabled && session.Is_Networked();
         if (save_allowances && !entity_allocation::Valid(game::current_state, game::current_state.creation_budget)) {
             if (error_text) *error_text = "invalid creation allowances";
             return false;
@@ -1127,11 +1132,11 @@ namespace SAVEGAME {
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
         writer->Write_Int32(game::current_state.stardate);
-        writer->Write_Int8(MOX::game_type);
+        writer->Write_Int8(session.game_type);
         writer->Write_Uint16(CURRENT_VERSION);
         auto saved_settings = MOX::settings;
         MOX::Write_Rules(saved_settings, game::current_state.rules);
-        Write_Game_State(game::current_state, writer, &saved_settings, random_seed);
+        Write_Game_State(game::current_state, session, writer, &saved_settings, random_seed);
         if (extension_size == 0 || writer->Length() > BUFFER_CAPACITY ||
             extension_size > BUFFER_CAPACITY - writer->Length()) {
             if (error_text != nullptr) {
@@ -1188,7 +1193,9 @@ namespace SAVEGAME {
         if (prior_state == nullptr) return false;
         SERIAL::Writer_ prior_writer(
             prior_state, BUFFER_CAPACITY, "native load rollback overflow");
-        Write_Game_State(game::current_state, &prior_writer, &MOX::settings, game::current_state.random_seed, e_state_stream::rollback);
+        const auto prior_session = game::current_session;
+        Write_Game_State(game::current_state, prior_session, &prior_writer, &MOX::settings,
+            game::current_state.random_seed, e_state_stream::rollback);
         const uint32_t prior_state_size = prior_writer.Length();
         const auto prior_stardate = game::current_state.stardate;
         const auto prior_random_seed = game::current_state.random_seed;
@@ -1210,7 +1217,8 @@ namespace SAVEGAME {
             s_settings ignored_settings = {};
             uint32_t ignored_seed = 0;
             auto prior = std::make_unique<game::s_game_state>();
-            if (!Read_Game_State(*prior, &prior_reader, CURRENT_VERSION, &ignored_settings, &ignored_seed, e_state_stream::rollback)) {
+            game::s_session_state ignored_session;
+            if (!Read_Game_State(*prior, ignored_session, &prior_reader, CURRENT_VERSION, &ignored_settings, &ignored_seed, e_state_stream::rollback)) {
                 exitm::Exit_With_Message("unable to restore native load checkpoint");
             }
             prior->stardate = prior_stardate;
@@ -1220,6 +1228,7 @@ namespace SAVEGAME {
             prior->creation_budget = prior_creation;
             prior->leaders = prior_leaders;
             publish_state(std::move(*prior));
+            game::current_session = prior_session;
         };
         const auto fail_after_native_read = [&]() {
             if (queued_network_lua_state) {
@@ -1234,7 +1243,8 @@ namespace SAVEGAME {
         {
             auto storage = std::make_unique<game::s_game_state>();
             auto& loaded = *storage;
-            if (!Read_Game_State(loaded, reader, metadata->version, saved_settings, random_seed) ||
+            auto loaded_session = prior_session;
+            if (!Read_Game_State(loaded, loaded_session, reader, metadata->version, saved_settings, random_seed) ||
                 reader->Failed()) {
                 return fail_after_native_read();
             }
@@ -1252,12 +1262,13 @@ namespace SAVEGAME {
                     }
                 }
             }
-            if (!Loaded_State_Is_Valid(loaded)) return fail_after_native_read();
+            if (!Loaded_State_Is_Valid(loaded, loaded_session)) return fail_after_native_read();
             // Keep the previous date through load-time reconstruction and callbacks.
             loaded.stardate = prior_stardate;
             loaded.random_seed = prior_random_seed;
             loaded.rules = prior_rules;
             publish_state(std::move(loaded));
+            game::current_session = loaded_session;
         }
         if (metadata->version == LEGACY_VERSION) {
             for (int16_t slot = 0; slot < MAX_PLAYERS; ++slot) {
@@ -1354,7 +1365,7 @@ namespace SAVEGAME {
                     if (found_creation || metadata->version < SERIAL::KEYED_STATE_VERSION ||
                         (metadata->game_type != 2 && metadata->game_type != 3) ||
                         section.flags != SECTION_FLAG_REQUIRED || section.size != SERIAL::CREATION_ALLOWANCES_BYTES ||
-                        !SERIAL::Read_Creation_Allowances(section_reader, MOX::local_player, loaded_creation) ||
+                        !SERIAL::Read_Creation_Allowances(section_reader, game::current_session.local_player, loaded_creation) ||
                         !loaded_creation.enabled || !entity_allocation::Valid(game::current_state, loaded_creation) ||
                         section_reader.Remaining() != 0) {
                         if (error_text) *error_text = "Cannot load this save: invalid creation allowances.";
@@ -1414,8 +1425,7 @@ namespace SAVEGAME {
             }
             snapshot.has_required_mods = true;
         }
-        queued_network_lua_state = lua_snapshot_ptr != nullptr &&
-            (MOX::game_type == 2 || MOX::game_type == 3);
+        queued_network_lua_state = lua_snapshot_ptr != nullptr && game::current_session.Is_Networked();
         {
             config::s_cfg_diagnostic diagnostic;
             const bool applied = snapshot.has_required_mods
@@ -1456,7 +1466,7 @@ namespace SAVEGAME {
             game::current_state.creation_budget = loaded_creation;
             for (auto& queue : game::current_state.colony_reservations) queue.clear();
         } else {
-            ship_slots::Allocate_Reservations(game::current_state, MOX::local_player,
+            ship_slots::Allocate_Reservations(game::current_state, game::current_session.local_player,
                 metadata->game_type, metadata->stardate, saved_ship_extent);
             if (game::current_state.creation_budget.enabled) {
                 game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);

@@ -66,7 +66,6 @@ namespace TEST_COLONY_SCAN_INFO {
 
 namespace MOX {
 
-    game::id_player local_player{0};
     s_settings settings;
 
     char* planet_size_string[PLANET_SIZE_COUNT] = {

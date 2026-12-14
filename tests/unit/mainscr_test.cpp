@@ -22,12 +22,7 @@ namespace {
 
 namespace MOX {
     uint8_t draw_main_screen_to_back;
-    int8_t game_type;
 
-    int16_t cur_map_scale;
-    int16_t max_map_scale;
-    int16_t cur_map_x;
-    int16_t cur_map_y;
     int16_t near_star_x;
     int16_t near_star_y;
     int16_t mid_star_x;

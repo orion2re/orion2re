@@ -479,7 +479,6 @@ namespace MOX {
     int16_t combat_total_ship_count;
     game::owner_slot attacking_faction;
     game::owner_slot defending_faction;
-    game::id_player local_player{0};
     int16_t net_flag;
     game::id_colony cmbt_colony_id;
     int16_t combat_turn;

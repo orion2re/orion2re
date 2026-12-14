@@ -388,7 +388,6 @@ namespace orion2re::lua::game {
 namespace MOX {
 
 
-    int8_t game_type;
     s_animation_header* screen_seg = nullptr;
     uint8_t g_galaxy_age;
     int16_t zoom_count;

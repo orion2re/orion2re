@@ -156,7 +156,6 @@ namespace MOX {
     void* global_cache_seg;
 
     s_settings settings = {};
-    game::id_player local_player{0};
     int16_t n_fltscrn_officers = 0;
     int16_t* officer_id_list = officer_ids;
     int8_t officer_scrn_type = LEADER_TYPE_SHIP;

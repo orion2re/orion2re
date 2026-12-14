@@ -294,7 +294,6 @@ namespace MOX {
     int16_t board_flag;
     int16_t net_flag;
     game::id_player net_destination = game::NO_PLAYER;
-    game::id_player local_player{0};
 
     int16_t auto_combat;
     int16_t auto_combat_flag[2];

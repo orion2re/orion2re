@@ -21,7 +21,6 @@ namespace MOX {
 
     void* global_cache_seg;
 
-    int8_t game_type;
     s_settings settings;
 } // namespace MOX
 

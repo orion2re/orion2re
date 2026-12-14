@@ -3851,22 +3851,24 @@ namespace MAINSCR {
     }
 
     void __cdecl Save_Hotseat_Map_Info() {
-        const auto saved_player = MOX::local_player;
+        const auto& session = game::current_session;
+        const auto& map = session.map;
+        const auto saved_player = session.local_player;
         if (saved_player.id >= MAX_PLAYERS) return;
         const auto saved_player_index = saved_player.id;
 
-        hotseat_system_box[saved_player_index].x = MOX::moveable_box[0].x;
-        hotseat_system_box[saved_player_index].y = MOX::moveable_box[0].y;
-        hotseat_system_box[saved_player_index].system_id = MOX::moveable_box[0].star_id;
+        hotseat_system_box[saved_player_index].x = map.moveable_box[0].x;
+        hotseat_system_box[saved_player_index].y = map.moveable_box[0].y;
+        hotseat_system_box[saved_player_index].system_id = map.moveable_box[0].star_id;
 
-        hotseat_fleet_box[saved_player_index].x = MOX::moveable_box[2].x;
-        hotseat_fleet_box[saved_player_index].y = MOX::moveable_box[2].y;
-        hotseat_fleet_box[saved_player_index].box_id = MOX::moveable_box[2].id;
+        hotseat_fleet_box[saved_player_index].x = map.moveable_box[2].x;
+        hotseat_fleet_box[saved_player_index].y = map.moveable_box[2].y;
+        hotseat_fleet_box[saved_player_index].box_id = map.moveable_box[2].id;
 
         HACCESS::Save_Hotseat_Fleet_Box_Ship(saved_player);
 
         const int32_t current_player_index = MOX::Legacy_Local_Player_Slot();
-        hotseat_map_scale[current_player_index] = static_cast<uint8_t>(MOX::cur_map_scale);
+        hotseat_map_scale[current_player_index] = static_cast<uint8_t>(map.cur_map_scale);
     }
 
 } // namespace MAINSCR
