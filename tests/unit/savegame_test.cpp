@@ -27,6 +27,8 @@
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
 #include "game/antaran_serialization.h"
+#include "game/council_queries.h"
+#include "game/council_serialization.h"
 #include "game/nebula_serialization.h"
 #include "lua/lua_game_ship_identity.h"
 
@@ -654,8 +656,7 @@ namespace {
         REPORT::done_player_reports = game::player_bitmap::From_Byte(0xA5);
         REPORT::displayed_msgs = game::player_bitmap::From_Byte(0x5A);
         REPORT::displayed_gnn = game::player_bitmap::From_Byte(0xC3);
-        diplodef::COUNCIL_FLAG = 3;
-        diplodef::next_council_meeting_turn = 1777;
+        game::current_state.council = {game::e_council_phase::other_nominee_won, 1777};
         MOX::antaran_resource_level = 4321;
         MOX::chance_for_antaran_invasion = 1234;
         MOX::disallow_saves_code = 0xBEEF;
@@ -698,8 +699,6 @@ namespace {
         REPORT::done_player_reports.reset();
         REPORT::displayed_msgs.reset();
         REPORT::displayed_gnn.reset();
-        diplodef::COUNCIL_FLAG = 0;
-        diplodef::next_council_meeting_turn = 0;
         MOX::antaran_resource_level = 0;
         MOX::chance_for_antaran_invasion = 0;
         MOX::disallow_saves_code = 0;
@@ -885,6 +884,26 @@ DOCTEST_TEST_CASE("planet deletion preserves survivor order and creation appends
     DOCTEST_CHECK_FALSE(state.planets.contains(*second));
     DOCTEST_CHECK(state.planets.at(*first).star_id.id == 1);
     DOCTEST_CHECK(state.planets.at(*third).star_id.id == 3);
+}
+
+DOCTEST_TEST_CASE("council codec preserves the phase and signed meeting turn") {
+    constexpr game::s_council_progression council{game::e_council_phase::other_nominee_won, -2};
+    constexpr std::array<uint8_t, 4> expected{3, 0, 0xfe, 0xff};
+    std::array<uint8_t, SERIAL::COUNCIL_BYTES> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "council test overflow");
+    SERIAL::Write_Council(writer, council);
+    DOCTEST_CHECK(writer.Length() == expected.size());
+    DOCTEST_CHECK(std::ranges::equal(bytes, expected));
+
+    game::s_council_progression decoded;
+    SERIAL::Reader_ reader(expected.data(), expected.size(), "council test underflow", true);
+    DOCTEST_REQUIRE(SERIAL::Read_Council(reader, decoded));
+    DOCTEST_CHECK(decoded == council);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+
+    SERIAL::Reader_ truncated(expected.data(), expected.size() - 1, "council test underflow", true);
+    DOCTEST_CHECK_FALSE(SERIAL::Read_Council(truncated, decoded));
+    DOCTEST_CHECK(decoded == council);
 }
 
 DOCTEST_TEST_CASE("Antaran codec preserves the packed snapshot layout") {
@@ -1510,6 +1529,8 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     auto state = std::make_unique<State_>();
     Bind_State_(*state);
     Fill_State_(*state);
+    for (auto& player : game::current_state.players) player.won_council_vote = 0;
+    game::current_state.players[1].won_council_vote = 1;
     config::s_config_state default_config;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&default_config));
     DOCTEST_REQUIRE(config::Commit_State(&default_config));
@@ -1525,12 +1546,16 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     bytes.resize(writer.Length());
     game_origin::state.date = {2027, 1, 2};
     strlcpy(game_origin::state.player_names, "_different", sizeof(game_origin::state.player_names));
+    game::current_state.council = {};
+    game::current_state.players[1].won_council_vote = 0;
     SAVEGAME::s_metadata metadata = {};
     s_settings settings = {};
     uint32_t seed = 0;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed));
     DOCTEST_CHECK(metadata.version == 9);
+    DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
+    DOCTEST_CHECK(council::Accepted_Winner(game::current_state) == game::id_player{1});
     DOCTEST_CHECK(game_origin::state.date.year == 2026);
     DOCTEST_CHECK(game_origin::state.date.month == 11);
     DOCTEST_CHECK(game_origin::state.date.day == 29);
@@ -1553,12 +1578,17 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         game::s_galaxy_geometry prior_geometry{.max_x = 900, .max_y = 800, .nebula_count = 1};
         prior_geometry.nebulas[0] = {80, 90, 4};
         game::current_state.geometry = prior_geometry;
+        constexpr game::s_council_progression prior_council{game::e_council_phase::convened, 32};
+        game::current_state.council = prior_council;
+        game::current_state.players[1].won_council_vote = 0;
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&invalid, &metadata, &settings, &seed, &error));
         DOCTEST_CHECK(error.find("game origin") != std::string::npos);
         DOCTEST_CHECK(game::current_state.history_metadata == prior_history);
         DOCTEST_CHECK(game::current_state.geometry == prior_geometry);
+        DOCTEST_CHECK(game::current_state.council == prior_council);
+        DOCTEST_CHECK(game::current_state.players[1].won_council_vote == 0);
         DOCTEST_CHECK(game_origin::state.date.year == 2027);
         DOCTEST_CHECK(game_origin::state.date.month == 1);
         DOCTEST_CHECK(game_origin::state.date.day == 2);
@@ -2359,8 +2389,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(REPORT::done_player_reports.To_Byte() == 0xA5);
         DOCTEST_CHECK(REPORT::displayed_msgs.To_Byte() == 0x5A);
         DOCTEST_CHECK(REPORT::displayed_gnn.To_Byte() == 0xC3);
-        DOCTEST_CHECK(diplodef::COUNCIL_FLAG == 3);
-        DOCTEST_CHECK(diplodef::next_council_meeting_turn == 1777);
+        DOCTEST_CHECK(game::current_state.council.phase == game::e_council_phase::other_nominee_won);
+        DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
         DOCTEST_CHECK(MOX::antaran_resource_level == 4321);
         DOCTEST_CHECK(MOX::chance_for_antaran_invasion == 1234);
         DOCTEST_CHECK(MOX::disallow_saves_code == 0xBEEF);

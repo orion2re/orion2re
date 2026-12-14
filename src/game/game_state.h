@@ -9,6 +9,7 @@
 #include "antaran_progression.h"
 #include "colony_data.h"
 #include "consts.h"
+#include "council_progression.h"
 #include "event_progression.h"
 #include "galaxy_geometry.h"
 #include "history_metadata.h"
@@ -72,6 +73,9 @@ namespace game {
 
         // Antarans
         s_antaran_progression antarans;
+
+        // Council
+        s_council_progression council;
 
         // Auxiliary
         s_star_data antares_destination{};

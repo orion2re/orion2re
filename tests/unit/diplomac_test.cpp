@@ -4,6 +4,7 @@
 #include "../fixtures/star_roster.h"
 
 #include "doctest/doctest.h"
+#include "game/council_queries.h"
 #include "game/diplomac.h"
 
 namespace TEST_DIPLOMAC {
@@ -18,9 +19,6 @@ namespace {
         int16_t player_count = game::current_state.player_count;
         int16_t ship_count = static_cast<int16_t>(game::current_state.ship_slots.size());
         int16_t star_count = std::ssize(game::current_state.stars);
-        int16_t council_flag = diplodef::COUNCIL_FLAG;
-        game::id_player council_winner = diplodef::council_winner;
-        int16_t council_turn = diplodef::next_council_meeting_turn;
         decltype(diplodef::personality_relation_modifiers) modifiers;
         uint32_t seed = game_random::Get_Random_Seed();
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
@@ -35,9 +33,6 @@ namespace {
             game::current_state.player_count = player_count;
             ship_slots::Resize(game::current_state, ship_count);
             test_stars::Resize(star_count);
-            diplodef::COUNCIL_FLAG = council_flag;
-            diplodef::council_winner = council_winner;
-            diplodef::next_council_meeting_turn = council_turn;
             memcpy(diplodef::personality_relation_modifiers, modifiers, sizeof(modifiers));
             game_random::Set_Random_Seed(seed);
             diplomac::alternate_diplomacy = alternate;
@@ -68,6 +63,29 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relat
     DOCTEST_CHECK(game::current_state.players[1].relations[0] == -12);
     DOCTEST_CHECK(game::current_state.players[0].base_relations[1] == -12);
     DOCTEST_CHECK(game::current_state.players[1].base_relations[0] == -12);
+    DOCTEST_CHECK(game::current_state.council.phase == game::e_council_phase::not_convened);
+    DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 25);
+}
+
+DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 3;
+    constexpr game::id_player nominee{1};
+    world->council.phase = game::e_council_phase::other_nominee_won;
+    world->players[0].council_voted_for = nominee;
+    DOCTEST_CHECK(council::Accepted_Winner(*world) == game::NO_PLAYER);
+
+    world->players[1].won_council_vote = 1;
+    world->players[3].won_council_vote = 1; // Unused player slot.
+    DOCTEST_CHECK(council::Accepted_Winner(*world) == nominee);
+    world->council.phase = game::e_council_phase::local_nominee_won;
+    DOCTEST_CHECK(council::Accepted_Winner(*world) == nominee);
+
+    world->players[2].won_council_vote = 1;
+    DOCTEST_CHECK(council::Accepted_Winner(*world) == game::NO_PLAYER);
+    world->players[2].won_council_vote = 0;
+    world->council.phase = game::e_council_phase::convened;
+    DOCTEST_CHECK(council::Accepted_Winner(*world) == game::NO_PLAYER);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy fixtures preserve deterministic proposal modifier rolls") {

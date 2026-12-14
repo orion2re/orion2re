@@ -61,7 +61,7 @@ namespace TEST_EVENTS {
         MOX::stardate = 35000;
         EVENTS::Init_Events(game::current_state, 35000);
         MOX::auto_turn_exit = 0;
-        diplodef::COUNCIL_FLAG = 0;
+        game::current_state.council = {};
         EVENTS::force_event_type = 0;
         background_music_calls = animation_reset_calls = release_calls = 0;
         derelict_calls = wormhole_calls = population_calls = 0;
@@ -107,10 +107,6 @@ namespace MOX {
     char* mineral_class_string[MINERAL_RESOURCE_COUNT];
     s_settings settings = {};
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT];
-}
-
-namespace diplodef {
-    int16_t COUNCIL_FLAG;
 }
 
 namespace farload {

@@ -33,6 +33,7 @@ namespace council {
     uint8_t council_vote_for;
 
     void Check_For_Council_Meeting() {
+        auto& progression = game::current_state.council;
         int16_t active_players = 0;
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             if (game::current_state.players[i].eliminated == 0) {
@@ -52,8 +53,8 @@ namespace council {
             return;
         }
 
-        if ((int32_t)diplodef::next_council_meeting_turn > current_turn_offset &&
-            diplodef::COUNCIL_FLAG != 0) {
+        if (progression.next_meeting_turn > current_turn_offset &&
+            progression.phase != game::e_council_phase::not_convened) {
             return;
         }
 
@@ -68,7 +69,7 @@ namespace council {
         }
 
         council::Main_Council_Screen();
-        diplodef::next_council_meeting_turn = (int16_t)(current_turn_offset + meeting_schedule.meeting_interval);
+        progression.next_meeting_turn = (int16_t)(current_turn_offset + meeting_schedule.meeting_interval);
     }
 
     void __cdecl Control_Main_Council_Screen() {
@@ -117,7 +118,7 @@ namespace council {
         fields::Clear_Fields();
         council::Reload_Main_Council_Screen();
         council::council_state = 0;
-        diplodef::COUNCIL_FLAG = 1;
+        game::current_state.council.phase = game::e_council_phase::convened;
         council::council_nominee_vote_total[0] = 0;
         council::council_nominee_vote_total[1] = 0;
         fields::Assign_Auto_Function(council::Draw_Main_Council_Screen, 2);
@@ -551,7 +552,7 @@ namespace council {
 
             case 6:
                 JIM::Get_Text_Message("jimtext.lbx", 21, council_message, 200);
-                if (diplodef::COUNCIL_FLAG == 2) {
+                if (game::current_state.council.phase == game::e_council_phase::local_nominee_won) {
                     JIM::Get_Text_Message("jimtext.lbx", 22, temp_buffer, sizeof(temp_buffer));
                     JIM::Decode_Text_Race(temp_buffer, winning_player, sizeof(temp_buffer));
                     strlcat(council_message, temp_buffer, 210);
@@ -564,6 +565,7 @@ namespace council {
     }
 
     void __cdecl Council_Finished_Voting() {
+        auto& phase = game::current_state.council.phase;
         int16_t total_votes = council::council_total_votes;
         int32_t threshold = (total_votes * 2 + 2) / 3;
 
@@ -572,18 +574,18 @@ namespace council {
             council::council_state = 4;
 
             if (council::council_nominee_[0] == MOX::local_player) {
-                diplodef::COUNCIL_FLAG = 2;
+                phase = game::e_council_phase::local_nominee_won;
             } else {
-                diplodef::COUNCIL_FLAG = 3;
+                phase = game::e_council_phase::other_nominee_won;
             }
         } else if (council::council_nominee_vote_total[1] >= threshold) {
             council::council_vote_for = 1;
             council::council_state = 4;
 
             if (council::council_nominee_[1] == MOX::local_player) {
-                diplodef::COUNCIL_FLAG = 2;
+                phase = game::e_council_phase::local_nominee_won;
             } else {
-                diplodef::COUNCIL_FLAG = 3;
+                phase = game::e_council_phase::other_nominee_won;
             }
         } else {
             council::council_state = 5;
@@ -602,7 +604,8 @@ namespace council {
 
         fields::Assign_Auto_Function(Draw_Main_Council_Screen, 2);
 
-        if (diplodef::COUNCIL_FLAG != 1) {
+        const auto phase = game::current_state.council.phase;
+        if (phase == game::e_council_phase::local_nominee_won || phase == game::e_council_phase::other_nominee_won) {
             *council::council_message = '\0';
             fonts::Set_Outline_Color(0, 0);
             fonts::Set_Font_Style(4, &council::council_normal_colors);
@@ -626,17 +629,17 @@ namespace council {
 
             if (selection == 0) {
                 council::council_state = 0x63 /* 99 */;
-                diplodef::council_winner = council::council_nominee_[council::council_vote_for];
+                const auto winner = council::council_nominee_[council::council_vote_for];
 
-                if (MOX::local_player == diplodef::council_winner) {
+                if (MOX::local_player == winner) {
                     Council_Player_Voted_Winner();
                     ERIC::Play_Diplomatic_Win_Flic();
                 }
 
-                game::current_state.players.at(diplodef::council_winner.id).won_council_vote = 1;
+                game::current_state.players.at(winner.id).won_council_vote = 1;
             } else if (selection == 1) {
                 council::council_state = 6;
-                if (diplodef::COUNCIL_FLAG == 2) {
+                if (phase == game::e_council_phase::local_nominee_won) {
                     council::winning_player = council::council_nominee_[0];
                     if (council::council_nominee_[0] == MOX::local_player) {
                         council::winning_player = council::council_nominee_[1];

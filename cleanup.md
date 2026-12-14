@@ -578,14 +578,12 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Council progression and outcome
 
-- [ ] Move `diplodef::COUNCIL_FLAG` and `next_council_meeting_turn` into the
-      owning world and update their save and network codecs.
-- [ ] Resolve ownership of `diplodef::council_winner`. It is used by end-of-game
-      processing but is not serialized; player `won_council_vote` is serialized.
-      Decide whether to derive the winner from player state or own it explicitly
-      before adding any new persisted field. Do not assume a format omission
-      from the global declaration alone.
-- [ ] Keep council nominees, vote-screen working arrays, animation state, and
+- [x] Own council phase and next meeting turn in `s_game_state::council`.
+      Preserve the two existing 16-bit values in saves and snapshots.
+- [x] Derive the accepted winner from the unique player marked by
+      `won_council_vote` after a decided vote. Refused and ambiguous rulings
+      have no accepted winner. No extra field is serialized.
+- [x] Keep council nominees, vote-screen working arrays, animation state, and
       temporary vote-resolution context separate from durable council progression.
 
 ### Pending notices and report progress

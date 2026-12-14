@@ -421,7 +421,8 @@ namespace diplomac {
                         }
                     }
 
-                    if (game_random::Random(4) < 4 && is_most_populous && diplodef::COUNCIL_FLAG == 1 && demands_count > 3) {
+                    if (game_random::Random(4) < 4 && is_most_populous &&
+                        game::current_state.council.phase == game::e_council_phase::convened && demands_count > 3) {
                         *out_eval_threshold = severity;
                         *out_message_id = msg_id;
                         return 4; /* ULTIMATUM */
@@ -663,10 +664,7 @@ namespace diplomac {
             }
         }
 
-        // Initialize Galactic Council global flags/state.
-        diplodef::COUNCIL_FLAG = 0;
-        diplodef::council_winner = game::NO_PLAYER;
-        diplodef::next_council_meeting_turn = 25;
+        game::current_state.council = {.next_meeting_turn = 25};
     }
 
     void NoOp2() {
@@ -908,7 +906,7 @@ namespace diplomac {
                             game::current_state.players[j].peace_duration[i] += (int8_t)(personality_peace_duration[personality_idx_j] * 2);
 
                             if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN && game::current_state.players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                                if (diplodef::COUNCIL_FLAG != 3) {
+                                if (game::current_state.council.phase != game::e_council_phase::other_nominee_won) {
                                     game::current_state.players[j].diplomacy_message[i] = game::current_state.players[j].personality + 1;
                                 }
                             } else {
@@ -917,7 +915,7 @@ namespace diplomac {
                         } else if (game::current_state.players[i].just_established_contact.test_slot(j)) {
                             if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
                                 if (game::current_state.players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                                    if (diplodef::COUNCIL_FLAG != 3) {
+                                    if (game::current_state.council.phase != game::e_council_phase::other_nominee_won) {
                                         if (game::current_state.players[j].relations[i] < 0 && game::current_state.players[j].treaty[i] < 4) {
                                             game::current_state.players[j].diplomacy_message[i] = game::current_state.players[j].personality + 7;
                                         } else {
@@ -954,7 +952,7 @@ namespace diplomac {
                     (player_i.treaty[j] != 6 /* TREATY_SURRENDER */ || player_i.last_turn_treaty[j] != 6)) {
                     uint8_t incident = player_i.diplomacy_incident[j];
 
-                    if (diplodef::COUNCIL_FLAG == 3 /* COUNCIL_FINAL_VOTE */) {
+                    if (game::current_state.council.phase == game::e_council_phase::other_nominee_won) {
                         if (incident >= 1 && incident <= 11) {
                             int severity_abs = abs(player_i.diplomacy_severity[j] / 10);
                             if (severity_abs >= (int16_t)game_random::Random(100)) {
@@ -2225,7 +2223,7 @@ namespace diplomac {
         }
 
         // Phase 6: Global war if council flag is set
-        if (diplodef::COUNCIL_FLAG == 3) {
+        if (game::current_state.council.phase == game::e_council_phase::other_nominee_won) {
             for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
                 for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
                     if (p1 != p2) {
@@ -2700,7 +2698,7 @@ namespace diplomac {
     int16_t __cdecl Find_Worst_Modifier(game::id_player player_key, game::id_player target_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
-        if (diplodef::COUNCIL_FLAG == 3) {
+        if (game::current_state.council.phase == game::e_council_phase::other_nominee_won) {
             return 0;
         }
 
