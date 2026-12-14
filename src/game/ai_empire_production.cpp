@@ -49,7 +49,7 @@ namespace aidudes {
                 if (legacy_world::Encode_Player_Slot(temp_colony->owner) == (char)player_idx &&
                     temp_colony->outpost_flag == 0 &&
                     temp_colony->n_pops != 0) {
-                    if (world != &game::current_state || EVENTS::Event_Check_Space_Anomaly(roster_id) == 0) {
+                    if (EVENTS::Event_Check_Space_Anomaly(*world, roster_id) == 0) {
                         if (COLCALC::Colony_Is_Blockaded(*world, temp_colony) ||
                             ai->colonies[roster_id].other_player_arrivals ||
                             low_money) {

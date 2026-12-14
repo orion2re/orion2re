@@ -18,7 +18,6 @@ namespace {
         test::s_saved_array<s_tech_app_data, TECH_APP_COUNT> applications{TECHDATA::technology_applications};
         test::s_saved_array<s_tech_field_data, TECH_FIELD_COUNT> fields{TECHDATA::technology_fields};
         test::s_saved_array<uint8_t, PLANET_CLIMATE_COUNT> food{MOX::food_per_farmer_table};
-        test::s_saved_array<s_event_data, EVENT_COUNT> events{EVENTS::event_data};
         test::s_saved_array<uint8_t, PLANET_CLIMATE_COUNT> climate_maintenance{COLCALC::climate_maintenance_modifiers};
         test::s_saved_array<uint8_t, SHIP_SIZE_COUNT> scout_lab{COLCALC::scout_lab_research_bonus};
         test::s_saved_array<uint8_t, SHIP_SIZE_COUNT> command_usage{COLCALC::ship_command_points_usage};
@@ -38,7 +37,6 @@ namespace {
             memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
             memset(TECHDATA::technology_fields, 0, sizeof(TECHDATA::technology_fields));
             memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
-            memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
         }
 
         ~s_production_state() {

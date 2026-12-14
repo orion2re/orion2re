@@ -528,7 +528,7 @@ namespace COLSUM {
             Draw_Info_Pop_For(list_idx);
         }
 
-        int16_t event_id = EVENTS::Colony_Has_Event(colony_idx);
+        int16_t event_id = EVENTS::Colony_Has_Event(game::current_state, colony_idx);
         COLONY::Set_Colony_Font_To_Blue(2, colony_idx == COLONY::g_colony_n);
 
         uint16_t paragraph_type;

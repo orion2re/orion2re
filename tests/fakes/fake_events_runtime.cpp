@@ -42,7 +42,6 @@ namespace TEST_EVENTS {
         colonies.Reset();
         players = ::player_roster::Make_Roster();
         game::current_state = game::s_game_state{};
-        memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
         EVENTS::current_event = 0;
         EVENTS::event_message[0] = '\0';
         event_message[0] = '\0';
@@ -60,8 +59,7 @@ namespace TEST_EVENTS {
         ship_slots::Resize(game::current_state, 0);
         test_stars::Resize(0);
         MOX::stardate = 35000;
-        EVENTS::last_event_year = 35000;
-        EVENTS::event_delay_count = 0;
+        EVENTS::Init_Events(game::current_state, 35000);
         MOX::auto_turn_exit = 0;
         diplodef::COUNCIL_FLAG = 0;
         EVENTS::force_event_type = 0;

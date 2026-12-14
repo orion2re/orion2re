@@ -66,8 +66,8 @@ namespace INTERNAL_STATE_DEBUG {
         int16_t g_selected_event = -1;
         s_leader_data g_leader_baseline = {};
         s_leader_data g_leader_draft = {};
-        s_event_data g_event_baseline = {};
-        s_event_data g_event_draft = {};
+        game::s_event_data g_event_baseline = {};
+        game::s_event_data g_event_draft = {};
         int8_t g_leader_player_filter = -2;
         int8_t g_event_player_filter = -2;
         int8_t g_transfer_player = -1;
@@ -852,7 +852,7 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 case EVENT_FREAK_ACCIDENT:
                     g_event_draft.ship_target = EVENTS::Pick_Random_Ship(legacy_world::Decode_Player_Slot(player));
-                    g_event_draft.target_id = game::Ship_Slot(current_state, g_event_draft.ship_target.get());
+                    g_event_draft.target_id = game::Ship_Slot(current_state, g_event_draft.ship_target);
                     break;
                 case EVENT_INDUSTRIAL_ACCIDENT:
                     colony = EVENTS::Get_Event_Industrial_Accident_Colony(legacy_world::Decode_Player_Slot(player));
@@ -926,27 +926,27 @@ namespace INTERNAL_STATE_DEBUG {
                 return;
             }
             g_selected_event = event;
-            g_event_baseline = EVENTS::event_data[event];
+            g_event_baseline = current_state.events.records[event];
             g_event_draft = g_event_baseline;
             g_event_status = nullptr;
         }
 
         bool Event_Record_Dirty_() {
             return g_selected_event >= 0 &&
-                memcmp(&g_event_draft, &g_event_baseline, sizeof(g_event_draft)) != 0;
+                g_event_draft != g_event_baseline;
         }
 
         bool Event_Target_Valid_() {
             switch (Event_Target_Kind_(g_selected_event)) {
                 case EVENT_TARGET_PLAYER: return Valid_Player_(g_event_draft.target_id);
                 case EVENT_TARGET_STAR:
-                    return Star_Relationship_Valid_(game::Star_Row(current_state, g_event_draft.star_target.get()));
+                    return Star_Relationship_Valid_(game::Star_Row(current_state, g_event_draft.star_target));
                 case EVENT_TARGET_PLANET:
-                    return current_state.planets.contains(g_event_draft.planet_target.get());
+                    return current_state.planets.contains(g_event_draft.planet_target);
                 case EVENT_TARGET_COLONY:
-                    return Colony_Relationship_Valid_(g_event_draft.colony_target.get());
+                    return Colony_Relationship_Valid_(g_event_draft.colony_target);
                 case EVENT_TARGET_SHIP: {
-                    const auto key = g_event_draft.ship_target.get();
+                    const auto key = g_event_draft.ship_target;
                     if (key == game::NO_SHIP) {
                         return Ship_Relationship_Valid_(game::Find_Legacy_Ship_At_Row(current_state, g_event_draft.target_id));
                     }
@@ -961,8 +961,8 @@ namespace INTERNAL_STATE_DEBUG {
 
         bool Event_Record_Valid_(bool for_trigger) {
             const bool player_valid = Event_Is_Global_(g_selected_event)
-                ? legacy_world::Encode_Player_Slot(g_event_draft.player.get()) == -1
-                : Valid_Player_(legacy_world::Encode_Player_Slot(g_event_draft.player.get()));
+                ? legacy_world::Encode_Player_Slot(g_event_draft.player) == -1
+                : Valid_Player_(legacy_world::Encode_Player_Slot(g_event_draft.player));
             const bool base_valid = g_selected_event >= 0 && g_selected_event < EVENT_COUNT &&
                 g_event_draft.status >= 0 && g_event_draft.status <= 6 &&
                 player_valid && (!for_trigger || Event_Target_Valid_());
@@ -986,7 +986,7 @@ namespace INTERNAL_STATE_DEBUG {
                 case EVENT_DIPLOMATIC_BLUNDER:
                 case EVENT_DIPLOMATIC_MARRIAGE:
                 case EVENT_EMPIRE_SURRENDERS:
-                    return g_event_draft.target_id != legacy_world::Encode_Player_Slot(g_event_draft.player.get());
+                    return g_event_draft.target_id != legacy_world::Encode_Player_Slot(g_event_draft.player);
                 default:
                     return true;
             }
@@ -1017,7 +1017,7 @@ namespace INTERNAL_STATE_DEBUG {
 
         void Save_Event_Record_(int8_t status, const char* message) {
             g_event_draft.status = status;
-            EVENTS::event_data[g_selected_event] = g_event_draft;
+            current_state.events.records[g_selected_event] = g_event_draft;
             g_event_baseline = g_event_draft;
             g_event_status = message;
             Request_Redraw_();
@@ -1025,14 +1025,14 @@ namespace INTERNAL_STATE_DEBUG {
 
         void Clear_Event_() {
             Initialize_Event_Record_(g_selected_event);
-            EVENTS::event_data[g_selected_event] = g_event_draft;
+            current_state.events.records[g_selected_event] = g_event_draft;
             g_event_baseline = g_event_draft;
             g_event_status = "Event record cleared.";
             Request_Redraw_();
         }
 
-        const char* Event_Owner_Name_(const s_event_data& event) {
-            return legacy_world::Encode_Player_Slot(event.player.get()) < 0 ? "Global" : Player_Name_(legacy_world::Encode_Player_Slot(event.player.get()));
+        const char* Event_Owner_Name_(const game::s_event_data& event) {
+            return legacy_world::Encode_Player_Slot(event.player) < 0 ? "Global" : Player_Name_(legacy_world::Encode_Player_Slot(event.player));
         }
 
         void Draw_Event_List_() {
@@ -1044,11 +1044,11 @@ namespace INTERNAL_STATE_DEBUG {
             const float list_width = ImGui::GetContentRegionAvail().x * 0.4f;
             if (ImGui::BeginChild("event_list", ImVec2(list_width, 0.0f), true)) {
                 for (int16_t event = 0; event < EVENT_COUNT; ++event) {
-                    const s_event_data& data = EVENTS::event_data[event];
+                    const auto& data = current_state.events.records[event];
                     if (!include_inactive && (data.status == 0 || data.status == 3)) {
                         continue;
                     }
-                    if (g_event_player_filter != -2 && legacy_world::Encode_Player_Slot(data.player.get()) != g_event_player_filter) {
+                    if (g_event_player_filter != -2 && legacy_world::Encode_Player_Slot(data.player) != g_event_player_filter) {
                         continue;
                     }
                     char label[128];
@@ -1083,26 +1083,26 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 }
                 case EVENT_TARGET_STAR: {
-                    auto key = g_event_draft.star_target.get();
+                    auto key = g_event_draft.star_target;
                     if (debug_game_widgets::Star_Reference(current_state, "Target star", &key, false)) {
                         g_event_draft.star_target = key;
                     }
                     break;
                 }
                 case EVENT_TARGET_PLANET: {
-                    auto planet_id = g_event_draft.planet_target.get();
+                    auto planet_id = g_event_draft.planet_target;
                     if (debug_game_widgets::Planet_Reference("Target planet", &planet_id, false)) {
                         g_event_draft.planet_target = planet_id;
                     }
                     break;
                 }
                 case EVENT_TARGET_COLONY: {
-                    auto colony = g_event_draft.colony_target.get();
+                    auto colony = g_event_draft.colony_target;
                     if (Input_U32_("Target colony", &colony.id)) g_event_draft.colony_target = colony;
                     break;
                 }
                 case EVENT_TARGET_SHIP: {
-                    auto key = g_event_draft.ship_target.get();
+                    auto key = g_event_draft.ship_target;
                     if (Input_U32_("Target ship ID", &key.id)) {
                         const auto row = game::Ship_Row(current_state, key);
                         g_event_draft.ship_target = key;
@@ -1198,8 +1198,8 @@ namespace INTERNAL_STATE_DEBUG {
             }
             ImGui::BeginDisabled(Network_Game_());
             Input_U8_("Current event", &EVENTS::current_event);
-            Input_U32_("Last event year", &EVENTS::last_event_year);
-            Input_S16_("Event delay count", &EVENTS::event_delay_count);
+            Input_U32_("Last event stardate", &current_state.events.last_event_stardate);
+            Input_S16_("Event delay count", &current_state.events.delay_count);
             int16_t forced_event = EVENTS::force_event_type;
             if (Input_S16_("Forced event type (0=none, 1-36=event)", &forced_event)) {
                 EVENTS::force_event_type = (uint8_t)std::clamp<int16_t>(

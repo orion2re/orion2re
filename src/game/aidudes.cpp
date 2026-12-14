@@ -34,7 +34,7 @@ namespace aidudes {
             bool is_colony_producing_trade_goods = (col->producing[0] == COLONY_PRODUCTION_TRADE_GOODS);
 
             if ((is_colony_producing_trade_goods && ctx->p_ai->do_not_research == 0) ||
-                (world == &game::current_state && EVENTS::Event_Check_Colony_Researching(info->colony_id) != 0)) {
+                EVENTS::Event_Check_Colony_Researching(*world, info->colony_id) != 0) {
                 for (int j = (int)info->pop_tail_idx - 1; j >= (int)info->first_assignable_pop_idx; --j) {
                     s_colony_pop* pop_entry = &col->pop[j];
 
@@ -284,7 +284,7 @@ namespace aidudes {
             s_colony* colony_ptr = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony_ptr->owner) == legacy_world::Slot(ctx->i_ai)) {
-                if ((world != &game::current_state || EVENTS::Event_Check_Space_Anomaly(roster_id) == 0) && colony_ptr->outpost_flag == 0) {
+                if (EVENTS::Event_Check_Space_Anomaly(*world, roster_id) == 0 && colony_ptr->outpost_flag == 0) {
                     AIDATA::s_colony_assignment info = {};
                     info.colony_id = roster_id;
                     ctx->work->colonies.push_back(info);
@@ -450,7 +450,7 @@ namespace aidudes {
             sizeof(s_colony_pop),
             Sort_Pops_FR_I, &sort);
 
-        if (world == &game::current_state && EVENTS::Event_Check_Colony_Researching(info->colony_id)) {
+        if (EVENTS::Event_Check_Colony_Researching(*world, info->colony_id)) {
             n_required_workers = 0;
         }
 

@@ -544,21 +544,6 @@ struct s_drop_area {
     uint8_t colors_right[3];
 };
 
-typedef struct s_event_data s_event_data, *Ps_event_data;
-
-struct s_event_data {
-    unaligned::field<game::id_player> player;
-    int8_t status;
-    int8_t turn_count;
-    int16_t target_id;
-    int16_t amount;
-    int16_t max_amount;
-    unaligned::field<game::id_planet> planet_target = game::NO_PLANET;
-    unaligned::field<game::id_colony> colony_target = game::NO_COLONY;
-    unaligned::field<game::id_star> star_target = game::NO_STAR;
-    unaligned::field<game::id_ship> ship_target = game::NO_SHIP;
-};
-
 typedef struct s_file_buffer_entry s_file_buffer_entry, *Ps_file_buffer_entry;
 
 struct s_file_buffer_entry {

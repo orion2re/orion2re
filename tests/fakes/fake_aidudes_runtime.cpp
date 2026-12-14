@@ -201,7 +201,7 @@ namespace INITSHIP {
 } // namespace INITSHIP
 
 namespace EVENTS {
-    int16_t __cdecl Event_Check_Colony_Researching(game::id_colony) {
+    int16_t Event_Check_Colony_Researching(const game::s_game_state&, game::id_colony) {
         return TEST_AIDUDES::colony_researching;
     }
 } // namespace EVENTS

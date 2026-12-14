@@ -53,7 +53,7 @@ namespace BOMB {
         auto& star = state.stars.at(planet.star_id);
         const bool live = &state == &game::current_state;
 
-        if (live) EVENTS::Kill_All_Events_At_Colony(colony_id);
+        EVENTS::Kill_All_Events_At_Colony(state, colony_id);
 
         const auto lost_leader = BOMB::Handle_Leader_At_Lost_Colony(state, colony_id);
 

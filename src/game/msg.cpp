@@ -535,7 +535,7 @@ namespace MSG_ {
     void __cdecl Add_Ongoing_Event_Msgs() {
         s_MSG msg;
 
-        if (EVENTS::Event_Check_Hyperspace_Flux() != 0) {
+        if (EVENTS::Event_Check_Hyperspace_Flux(current_state) != 0) {
             memset(&msg, 0, sizeof(msg));
             msg.msg_type = MSG_TYPE_HYPERSPACE_FLUX;
             msg.priority = 0;
@@ -549,7 +549,7 @@ namespace MSG_ {
             const auto colony_idx = roster_id;
             const auto owner = roster_colony.owner;
             if (owner.id < MAX_PLAYERS) {
-                if (EVENTS::Event_Check_Plague(colony_idx) != 0) {
+                if (EVENTS::Event_Check_Plague(current_state, colony_idx) != 0) {
                     memset(&msg, 0, sizeof(msg));
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = roster_colony.planet_id;
@@ -557,7 +557,7 @@ namespace MSG_ {
                     Add_Msg(msg, owner);
                 }
 
-                if (EVENTS::Event_Check_Population_Boom(colony_idx) != 0) {
+                if (EVENTS::Event_Check_Population_Boom(current_state, colony_idx) != 0) {
                     memset(&msg, 0, sizeof(msg));
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = roster_colony.planet_id;
@@ -565,7 +565,7 @@ namespace MSG_ {
                     Add_Msg(msg, owner);
                 }
 
-                if (EVENTS::Event_Check_Comet(colony_idx) != 0) {
+                if (EVENTS::Event_Check_Comet(current_state, colony_idx) != 0) {
                     memset(&msg, 0, sizeof(msg));
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = roster_colony.planet_id;
@@ -576,7 +576,7 @@ namespace MSG_ {
         }
 
         for (int16_t star_idx = 0; star_idx < std::ssize(current_state.stars); ++star_idx) {
-            if (EVENTS::Event_Check_Space_Anomaly_At_Star(star_idx) != 0) {
+            if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, star_idx) != 0) {
                 memset(&msg, 0, sizeof(msg));
                 msg.msg_type = MSG_TYPE_ANOMALY;
                 msg.u.anomaly.destination = game::Destination_At_Row(current_state, star_idx);

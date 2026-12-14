@@ -8,6 +8,7 @@
 
 #include "colony_data.h"
 #include "consts.h"
+#include "event_progression.h"
 #include "galaxy_geometry.h"
 #include "history_metadata.h"
 #include "leader_data.h"
@@ -64,6 +65,9 @@ namespace game {
 
         // Galaxy geometry
         s_galaxy_geometry geometry;
+
+        // Events
+        s_event_progression events;
 
         // Auxiliary
         s_star_data antares_destination{};

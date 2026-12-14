@@ -132,7 +132,7 @@ namespace COMBFIND {
         for (int16_t position = 0; position <= std::ssize(current_state.stars); ++position) {
             const auto i = position == std::ssize(current_state.stars) ? game::ANTARES_POSITION : position;
             if ((*player_needs_to_attack)[i].any()) {
-                if (EVENTS::Event_Check_Space_Anomaly_At_Star(i) == 0) {
+                if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, i) == 0) {
                     battle_stars[n_battle_stars++] = i;
                 }
             }
@@ -1769,7 +1769,7 @@ namespace COMBFIND {
         if (should_retreat_or_die) {
             bool destroy_ships_in_flux = false;
             if (game::current_state.players[p_idx].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
-                if (EVENTS::Event_Check_Hyperspace_Flux() != 0) {
+                if (EVENTS::Event_Check_Hyperspace_Flux(current_state) != 0) {
                     destroy_ships_in_flux = true;
                 }
             }

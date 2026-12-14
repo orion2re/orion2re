@@ -21,6 +21,7 @@
 #include "game/netproto.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
+#include "game/event_serialization.h"
 #include "game/nebula_serialization.h"
 #include "game/ship_ids.h"
 #include "game/leader_serialization.h"
@@ -178,7 +179,7 @@ namespace {
             SERIAL::LEADER_STATE_BYTES +
             sizeof(uint16_t) +
             sizeof(REPORT::reports) +
-            sizeof(EVENTS::event_data) +
+            EVENT_COUNT * SERIAL::EVENT_BYTES +
             sizeof(MSG_::first_msg) +
             sizeof(MSG_::max_msgs) +
             sizeof(MSG_::n_msgs) +
@@ -188,8 +189,8 @@ namespace {
             sizeof(MOX::antarans) +
             sizeof(uint8_t) +
             MAX_NEBULAS * SERIAL::NEBULA_BYTES +
-            sizeof(EVENTS::last_event_year) +
-            sizeof(EVENTS::event_delay_count) +
+            sizeof(uint32_t) +
+            sizeof(int16_t) +
             SERIAL::HISTORY_METADATA_BYTES + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
     }
 
@@ -224,7 +225,6 @@ namespace {
         uint32_t saved_random_seed = game_random::Get_Random_Seed();
         int16_t saved_report_count = REPORT::n_reports;
         std::array<s_report, 50> saved_reports = {};
-        std::array<s_event_data, 36> saved_event_data = {};
         std::array<uint8_t, MAX_PLAYERS> saved_first_msg = {};
         std::array<uint8_t, MAX_PLAYERS> saved_max_msgs = {};
         std::array<uint8_t, MAX_PLAYERS> saved_n_msgs = {};
@@ -242,7 +242,6 @@ namespace {
 
         Scoped_Netmox_Roundtrip_State_() {
             std::memcpy(saved_reports.data(), REPORT::reports, sizeof(REPORT::reports));
-            std::memcpy(saved_event_data.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
             std::memcpy(saved_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
             std::memcpy(saved_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
             std::memcpy(saved_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
@@ -276,7 +275,6 @@ namespace {
             game_random::Set_Random_Seed(saved_random_seed);
             REPORT::n_reports = saved_report_count;
             std::memcpy(REPORT::reports, saved_reports.data(), sizeof(REPORT::reports));
-            std::memcpy(EVENTS::event_data, saved_event_data.data(), sizeof(EVENTS::event_data));
             std::memcpy(MSG_::first_msg, saved_first_msg.data(), sizeof(MSG_::first_msg));
             std::memcpy(MSG_::max_msgs, saved_max_msgs.data(), sizeof(MSG_::max_msgs));
             std::memcpy(MSG_::n_msgs, saved_n_msgs.data(), sizeof(MSG_::n_msgs));
@@ -307,8 +305,6 @@ namespace {
         NETMOX::net.host_election_id = 77;
         diplodef::COUNCIL_FLAG = 1;
         diplodef::next_council_meeting_turn = 42;
-        EVENTS::last_event_year = 123456u;
-        EVENTS::event_delay_count = 9;
         REPORT::n_reports = 3;
         game_random::Set_Random_Seed(0x13572468u);
 
@@ -325,7 +321,8 @@ namespace {
         test_planets::Resize_Dense(6);
         game::current_state.geometry.nebula_count = 2;
         std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
-        std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
+        game::current_state.events.last_event_stardate = 123456u;
+        game::current_state.events.delay_count = 9;
         std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
         std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
         std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
@@ -407,14 +404,18 @@ namespace {
             }
         }
 
-        for (int i = 0; i < 36; ++i) {
-            EVENTS::event_data[i].ship_target = game::NO_SHIP;
-            EVENTS::event_data[i].player = legacy_world::Decode_Player_Slot((int8_t)(i % game::current_state.player_count));
-            EVENTS::event_data[i].status = (int8_t)(i % 7);
-            EVENTS::event_data[i].turn_count = (int16_t)(i * 3);
-            EVENTS::event_data[i].target_id = (int16_t)(1000 + i);
-            EVENTS::event_data[i].amount = (int16_t)(2000 + i);
-            EVENTS::event_data[i].max_amount = (int16_t)(3000 + i);
+        for (int i = 0; i < EVENT_COUNT; ++i) {
+            auto& event = game::current_state.events.records[i];
+            event.player = legacy_world::Decode_Player_Slot((int8_t)(i % game::current_state.player_count));
+            event.status = (int8_t)(i % 7);
+            event.turn_count = (int8_t)(i * 3);
+            event.target_id = (int16_t)(1000 + i);
+            event.amount = (int16_t)(2000 + i);
+            event.max_amount = (int16_t)(3000 + i);
+            if (SERIAL::Event_Targets_Ship(i)) {
+                event.target_id = 1;
+                event.ship_target = game::current_state.ship_slots[1];
+            }
         }
 
         for (int i = 0; i < game::current_state.player_count; ++i) {
@@ -571,7 +572,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
 
 DOCTEST_TEST_CASE("broadcast differential layout still matches legacy fixed-size arrays") {
     DOCTEST_CHECK(sizeof(REPORT::reports) == 50 * sizeof(s_report));
-    DOCTEST_CHECK(sizeof(EVENTS::event_data) == 36 * sizeof(s_event_data));
+    DOCTEST_CHECK(EVENT_COUNT * SERIAL::EVENT_BYTES == 36 * 21);
     DOCTEST_CHECK(sizeof(MSG_::msgs) == 100 * sizeof(s_MSG));
     DOCTEST_CHECK(sizeof(MSG_::first_msg) == MAX_PLAYERS * sizeof(MSG_::first_msg[0]));
     DOCTEST_CHECK(sizeof(MSG_::max_msgs) == MAX_PLAYERS * sizeof(MSG_::max_msgs[0]));
@@ -864,8 +865,8 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     MSG_::msgs[0] = {};
     MSG_::msgs[0].msg_type = MSG_TYPE_COLONY;
     MSG_::msgs[0].u.colony.planet_id = *wide_planet;
-    EVENTS::event_data[EVENT_MINERAL_DEPOSIT].planet_target = *wide_planet;
-    EVENTS::event_data[EVENT_PLAGUE].colony_target = *wide_colony;
+    state.events.records[EVENT_MINERAL_DEPOSIT].planet_target = *wide_planet;
+    state.events.records[EVENT_PLAGUE].colony_target = *wide_colony;
     constexpr size_t empty_row = 6;
     const auto removed_ship = state.ship_slots.at(empty_row);
     ship_slots::Put(state, empty_row, ship_slots::Vacant(game::owner_slot{2}));
@@ -879,7 +880,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     expected_state_storage->spare_ship_owners.fill({});
     const auto& expected_state = *expected_state_storage;
     std::array<s_report, 50> expected_reports = {};
-    std::array<s_event_data, 36> expected_events = {};
     std::array<uint8_t, MAX_PLAYERS> expected_first_msg = {};
     std::array<uint8_t, MAX_PLAYERS> expected_max_msgs = {};
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
@@ -888,7 +888,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     const s_antaran expected_antarans = MOX::antarans;
 
     std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
-    std::memcpy(expected_events.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
     std::memcpy(expected_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
     std::memcpy(expected_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
     std::memcpy(expected_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
@@ -922,7 +921,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     test_colonies::Reset();
     game::current_state = std::move(*std::make_unique<game::s_game_state>());
     std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
-    std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
     std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
     std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
     std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
@@ -974,8 +972,8 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(state.colonies.at(*wide_colony).planet_id == *wide_planet);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].colonization_target == *wide_planet);
     DOCTEST_CHECK(MSG_::msgs[0].u.colony.planet_id.get() == *wide_planet);
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_MINERAL_DEPOSIT].planet_target.get() == *wide_planet);
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_PLAGUE].colony_target.get() == *wide_colony);
+    DOCTEST_CHECK(state.events.records[EVENT_MINERAL_DEPOSIT].planet_target == *wide_planet);
+    DOCTEST_CHECK(state.events.records[EVENT_PLAGUE].colony_target == *wide_colony);
     DOCTEST_CHECK(expected_colonies == game::current_state.colonies);
     DOCTEST_CHECK(state.ship_slots[empty_row] == game::NO_SHIP);
     DOCTEST_CHECK_FALSE(state.ships.contains(removed_ship));
@@ -984,7 +982,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(test_ships::Rows(game::current_state).Copy_Rows() == expected_ships);
     DOCTEST_CHECK(game::current_state == expected_state);
     DOCTEST_CHECK(std::memcmp(REPORT::reports, expected_reports.data(), sizeof(REPORT::reports)) == 0);
-    DOCTEST_CHECK(std::memcmp(EVENTS::event_data, expected_events.data(), sizeof(EVENTS::event_data)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::first_msg, expected_first_msg.data(), sizeof(MSG_::first_msg)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::max_msgs, expected_max_msgs.data(), sizeof(MSG_::max_msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::n_msgs, expected_n_msgs.data(), sizeof(MSG_::n_msgs)) == 0);
@@ -1101,15 +1098,15 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     game::current_state.leaders[4].eta = 21;
     REPORT::n_reports = 2;
     REPORT::reports[0].type = 9;
-    EVENTS::event_data[5].status = 6;
+    game::current_state.events.records[5].status = 6;
     MSG_::first_msg[1] = 44;
     MSG_::msgs[7].priority = 4;
     diplodef::COUNCIL_FLAG = 0;
     diplodef::next_council_meeting_turn = 99;
     MOX::antarans.attack_pressure = 8;
     game::current_state.geometry.nebulas[0].x = 44;
-    EVENTS::last_event_year = 654321u;
-    EVENTS::event_delay_count = 4;
+    game::current_state.events.last_event_stardate = 654321u;
+    game::current_state.events.delay_count = 4;
     game::current_state.history_metadata.next_sample = 77;
 
     DOCTEST_SUBCASE("unchanged snapshot length") {}
@@ -1139,7 +1136,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     expected_state_storage->spare_ship_owners.fill({});
     const auto& expected_state = *expected_state_storage;
     std::array<s_report, 50> expected_reports = {};
-    std::array<s_event_data, 36> expected_events = {};
     std::array<uint8_t, MAX_PLAYERS> expected_first_msg = {};
     std::array<uint8_t, MAX_PLAYERS> expected_max_msgs = {};
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
@@ -1148,7 +1144,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     const s_antaran expected_antarans = MOX::antarans;
 
     std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
-    std::memcpy(expected_events.data(), EVENTS::event_data, sizeof(EVENTS::event_data));
     std::memcpy(expected_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
     std::memcpy(expected_max_msgs.data(), MSG_::max_msgs, sizeof(MSG_::max_msgs));
     std::memcpy(expected_n_msgs.data(), MSG_::n_msgs, sizeof(MSG_::n_msgs));
@@ -1180,7 +1175,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     test_colonies::Reset();
     game::current_state = std::move(*std::make_unique<game::s_game_state>());
     std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
-    std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
     std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
     std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
     std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
@@ -1215,7 +1209,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(test_ships::Rows(game::current_state).Copy_Rows() == expected_ships);
     DOCTEST_CHECK(game::current_state == expected_state);
     DOCTEST_CHECK(std::memcmp(REPORT::reports, expected_reports.data(), sizeof(REPORT::reports)) == 0);
-    DOCTEST_CHECK(std::memcmp(EVENTS::event_data, expected_events.data(), sizeof(EVENTS::event_data)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::first_msg, expected_first_msg.data(), sizeof(MSG_::first_msg)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::max_msgs, expected_max_msgs.data(), sizeof(MSG_::max_msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::n_msgs, expected_n_msgs.data(), sizeof(MSG_::n_msgs)) == 0);

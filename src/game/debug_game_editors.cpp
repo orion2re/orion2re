@@ -182,9 +182,8 @@ namespace debug_game_editors {
                     return true;
                 }
             }
-            for (int i = 0; i < EVENT_COUNT; ++i) {
-                if (EVENTS::event_data[i].status != 0 && EVENTS::event_data[i].status != 3 &&
-                    EVENTS::event_data[i].planet_target.get() == planet_index) return true;
+            for (const auto& event : game::current_state.events.records) {
+                if (event.status != 0 && event.status != 3 && event.planet_target == planet_index) return true;
             }
             for (int i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
                 if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;

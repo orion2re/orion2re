@@ -45,9 +45,6 @@ namespace REPORT {
 } // namespace REPORT
 
 namespace EVENTS {
-    s_event_data event_data[36] = {};
-    uint32_t last_event_year = 0;
-    int16_t event_delay_count = 0;
 } // namespace EVENTS
 
 namespace MSG_ {

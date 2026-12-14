@@ -127,11 +127,11 @@ namespace HAROLD {
 }
 
 namespace EVENTS {
-    int16_t __cdecl Event_Check_Warp_Beast() {
+    int16_t Event_Check_Warp_Beast(const game::s_game_state&) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Hyperspace_Flux() {
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state&) {
         return 0;
     }
 }

@@ -197,10 +197,7 @@ namespace COMBFIND {
 } // namespace COMBFIND
 
 namespace EVENTS {
-    s_event_data event_data[36] = {};
-    uint32_t last_event_year = 0;
-    int16_t event_delay_count = 0;
-    void __cdecl Event_Monster_Update(game::owner_slot, game::id_planet, game::owner_slot) {}
+    void Event_Monster_Update(game::s_game_state&, game::owner_slot, game::id_planet, game::owner_slot) {}
 } // namespace EVENTS
 
 namespace REPORT {

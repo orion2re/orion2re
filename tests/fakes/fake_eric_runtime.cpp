@@ -169,6 +169,7 @@ namespace test_eric_runtime {
 }
 
 namespace MOX {
+    int32_t stardate = 35000;
     int16_t current_screen;
     int8_t previous_screen;
     s_mouse_list mouse_list_none;
@@ -359,7 +360,7 @@ namespace COLONY {
 }
 
 namespace EVENTS {
-    void __cdecl Init_Events() {
+    void Init_Events(game::s_game_state&, uint32_t) {
         test_eric_runtime::events_init_order = ++test_eric_runtime::service_order;
     }
 }

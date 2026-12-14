@@ -39,10 +39,7 @@ namespace EVENTS {
 
     extern uint8_t current_event;
     extern s_animation_header* event_display_seg;
-    extern s_event_data event_data[EVENT_COUNT];
     extern MOX2::action_func_t jim_saved_autofunction;
-    extern uint32_t last_event_year;
-    extern int16_t event_delay_count;
     extern int8_t event_good_array[EVENT_COUNT];
     extern uint8_t force_event_type;
     extern uint8_t all_events_delay;
@@ -66,25 +63,25 @@ namespace EVENTS {
     extern s_event_duration duration;
 
     game::id_player __cdecl Get_Antaran_Victim();
-    void __cdecl Init_Events();
+    void Init_Events(game::s_game_state& state, uint32_t stardate);
     int32_t __cdecl Event_Get_Fleet_Strength(game::id_player player_idx);
 
-    int16_t __cdecl Event_Check_Comet(game::id_colony colony_id);
+    int16_t Event_Check_Comet(const game::s_game_state& state, game::id_colony colony_id);
 
-    int16_t __cdecl Event_Check_Space_Anomaly(game::id_colony colony_id);
-    int16_t __cdecl Event_Check_Space_Anomaly_At_Star(int16_t star_idx);
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state& state, game::id_colony colony_id);
+    int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state& state, int16_t star_idx);
 
-    int16_t __cdecl Event_Check_Population_Boom(game::id_colony colony_id);
-    int16_t __cdecl Event_Check_Plague(game::id_colony colony_id);
+    int16_t Event_Check_Population_Boom(const game::s_game_state& state, game::id_colony colony_id);
+    int16_t Event_Check_Plague(const game::s_game_state& state, game::id_colony colony_id);
 
-    int16_t __cdecl Event_Check_Pirate_Activity(game::id_player player_idx);
-    int16_t __cdecl Event_Check_Colony_Researching(game::id_colony colony_id);
+    int16_t Event_Check_Pirate_Activity(const game::s_game_state& state, game::id_player player_idx);
+    int16_t Event_Check_Colony_Researching(const game::s_game_state& state, game::id_colony colony_id);
 
-    int16_t __cdecl Event_Check_Hyperspace_Flux();
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state& state);
 
-    void __cdecl Event_Surrender(game::id_player player_idx, game::id_player target_id);
+    void Event_Surrender(game::s_game_state& state, game::id_player player_idx, game::id_player target_id);
 
-    int16_t __cdecl Colony_Has_Event(game::id_colony colony_id);
+    int16_t Colony_Has_Event(const game::s_game_state& state, game::id_colony colony_id);
 
     /** Clears a monster target retained for all players in a hotseat report pass. */
     void __cdecl Clear_Deferred_Monster_Event_Target();
@@ -154,11 +151,11 @@ namespace EVENTS {
 
     game::id_player __cdecl Get_Event_Victim(int8_t type);
 
-    void __cdecl Event_Orion_Discovered(game::id_player player_idx);
+    void Event_Orion_Discovered(game::s_game_state& state, game::id_player player_idx);
     void __cdecl Event_Race_Eliminated(game::id_player player_idx);
-    int16_t __cdecl Event_Check_Warp_Beast();
+    int16_t Event_Check_Warp_Beast(const game::s_game_state& state);
 
-    void __cdecl Kill_All_Events_At_Colony(game::id_colony colony_id);
+    void Kill_All_Events_At_Colony(game::s_game_state& state, game::id_colony colony_id);
 
     bool __cdecl Check_For_Event_Message();
 
@@ -223,5 +220,5 @@ namespace EVENTS {
      * @param target_id Target index for a location update, or -1 for a payload-only update.
      * @param player_idx_or_amount Player index for target updates, or amount for payload updates.
      */
-    void __cdecl Event_Monster_Update(game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
+    void Event_Monster_Update(game::s_game_state& state, game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
 } // namespace EVENTS

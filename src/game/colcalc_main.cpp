@@ -226,7 +226,7 @@ namespace COLCALC {
         for (auto& [roster_id, roster_colony] : world.colonies) {
             s_colony* c = &roster_colony;
             if (legacy_world::Encode_Player_Slot(c->owner) == player_idx && c->outpost_flag == 0) {
-                if (&world != &current_state || EVENTS::Event_Check_Space_Anomaly(roster_id) == 0) {
+                if (EVENTS::Event_Check_Space_Anomaly(world, roster_id) == 0) {
                     int16_t balance = c->production[ECON_FOOD] - (uint8_t)c->maintenance[ECON_FOOD];
                     if (balance < 0) {
                         c->imports[ECON_FOOD] = 0;
@@ -482,7 +482,7 @@ namespace COLCALC {
 
                 total_industry += colony->production[ECON_INDUSTRY];
 
-                if (&world != &current_state || EVENTS::Event_Check_Colony_Researching(roster_id) == 0) {
+                if (EVENTS::Event_Check_Colony_Researching(world, roster_id) == 0) {
                     total_research += colony->production[2];
                 }
                 total_bc += colony->production[ECON_BC];
@@ -1054,7 +1054,7 @@ namespace COLCALC {
             return;
         }
 
-        if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id) != 0) {
             colony->production[ECON_BC] = 0;
             if (debug_buf) {
                 STRBUILD::Copy(debug_buf, anomaly_msg);
@@ -1228,7 +1228,7 @@ namespace COLCALC {
             return;
         }
 
-        if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id) != 0) {
             colony->production[ECON_RESEARCH] = 0;
             if (debug_out != nullptr) {
                 STRBUILD::Copy(debug_out, anomaly_msg);
@@ -1350,7 +1350,7 @@ namespace COLCALC {
             return;
         }
 
-        if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id)) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id)) {
             colony->production[ECON_FOOD] = 0;
             if (debug_out) {
                 STRBUILD::Copy(debug_out, anomaly_msg);
@@ -1486,7 +1486,7 @@ namespace COLCALC {
             return;
         }
 
-        if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id)) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id)) {
             colony->production[ECON_INDUSTRY] = 0;
             colony->pollution = 0;
             colony->imports[ECON_FOOD] = 0;

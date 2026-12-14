@@ -830,15 +830,15 @@ namespace COLCALC {
             return;
         }
 
-        if (live && EVENTS::Event_Check_Space_Anomaly(colony_id)) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id)) {
             for (int i = 0; i < COLONY_POP_RACE_COUNT; ++i) {
                 colony->pop_growth[i] = 0;
             }
             return;
         }
 
-        bool pop_boom = live && EVENTS::Event_Check_Population_Boom(colony_id);
-        bool plague = live && EVENTS::Event_Check_Plague(colony_id);
+        bool pop_boom = EVENTS::Event_Check_Population_Boom(world, colony_id);
+        bool plague = EVENTS::Event_Check_Plague(world, colony_id);
 
         int food_pool = (colony->imports[ECON_FOOD] + colony->production[ECON_FOOD]) * 2;
         int industry_pool = colony->production[ECON_INDUSTRY] * 2;
@@ -1198,7 +1198,7 @@ namespace COLCALC {
     }
 
     static void Industry_Maintenance(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony) {
-        if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id) != 0) {
             colony->maintenance[ECON_INDUSTRY] = 0;
             return;
         }
@@ -1305,7 +1305,7 @@ namespace COLCALC {
     }
 
     static void Food_Maintenance(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony) {
-        if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(world, colony_id) != 0) {
             colony->maintenance[ECON_FOOD] = 0;
             return;
         }
@@ -1363,7 +1363,7 @@ namespace COLCALC {
         uint8_t result = 0;
 
         if (leader->status == 1 && leader->eta == 0 && leader->type == LEADER_TYPE_COLONY) {
-            if (EVENTS::Event_Check_Space_Anomaly_At_Star(game::Leader_Assignment_Row(current_state, *leader)) != 0) {
+            if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, game::Leader_Assignment_Row(current_state, *leader)) != 0) {
                 result = 1;
             }
         }
@@ -1403,7 +1403,7 @@ namespace COLCALC {
         if (colony->n_pops == 0) {
             colony->maintenance[ECON_BC] = 0;
         } else {
-            if (&world == &current_state && EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+            if (EVENTS::Event_Check_Space_Anomaly(world, colony_id) != 0) {
                 colony->maintenance[ECON_BC] = 0;
             } else {
                 int32_t total_building_maintenance = 0;
@@ -2239,7 +2239,7 @@ namespace COLCALC {
     }
 
     static void Apply_Colony_Changes(game::id_colony colony_id, s_colony* colony) {
-        if (EVENTS::Event_Check_Space_Anomaly(colony_id) == 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) == 0) {
             if (colony->occupation_policy == 4) {
                 colony->occupation_policy = 3;
             }
@@ -2259,7 +2259,7 @@ namespace COLCALC {
 
     void __cdecl Apply_Colony_Pop_Growth(game::id_colony colony_id, s_colony* colony) {
 
-        if (EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) != 0) {
             return;
         }
 
@@ -2536,7 +2536,7 @@ namespace COLCALC {
                 }
 
                 if (job_class == -1 &&
-                    EVENTS::Event_Check_Colony_Researching(colony_id) != 0) {
+                    EVENTS::Event_Check_Colony_Researching(current_state, colony_id) != 0) {
                     job_class = 2;
                 }
 
@@ -3620,7 +3620,7 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_Assimilation(game::id_colony colony_id, s_colony* colony) {
-        if (EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) != 0) {
             return;
         }
 
@@ -3712,7 +3712,7 @@ namespace COLCALC {
         const int32_t owner_player_idx = static_cast<int32_t>(legacy_world::Encode_Player_Slot(colony->owner));
         s_player& player = game::current_state.players[owner_player_idx];
 
-        if (EVENTS::Event_Check_Space_Anomaly(colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) != 0) {
             return;
         }
 

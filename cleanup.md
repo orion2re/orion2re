@@ -559,10 +559,10 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Event progression
 
-- [ ] Move `EVENTS::event_data`, `last_event_year`, and `event_delay_count` into
-      the owning state. Carry that ownership through event checks, advancement,
-      target validation, initialization, save/load, and network snapshots.
-- [ ] Keep event configuration (`force_event_type`, delays, roll weights, and
+- [x] Own the unpacked event records and scheduling counters in
+      `s_game_state::events`. Use the supplied world for event checks and target
+      cleanup, and preserve the existing save and snapshot layouts.
+- [x] Keep event configuration (`force_event_type`, delays, roll weights, and
       duration rules) separate from evolving event records. Keep event-screen
       assets, message buffers, and `deferred_monster_event_target` out of durable
       state; the latter is report-pass context.

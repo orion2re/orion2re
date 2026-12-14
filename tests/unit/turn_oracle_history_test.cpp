@@ -131,7 +131,7 @@ namespace {
         for (int type = 0; type < EVENT_COUNT; ++type) {
             std::array<uint8_t, SERIAL::EVENT_BYTES> record{};
             SERIAL::Writer_ writer(record.data(), record.size(), "test event overflow");
-            s_event_data event{};
+            game::s_event_data event{};
             if (SERIAL::Event_Targets_Star(type) || SERIAL::Event_Targets_Colony(type)) event.target_id = -1;
             if (type == EVENT_UNSTABLE_WORMHOLE) event.amount = -1;
             if (keyed)

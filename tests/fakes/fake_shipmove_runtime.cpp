@@ -109,14 +109,14 @@ namespace MOX {
 namespace EVENTS {
     game::s_planning_context Planning_Context_For(const game::s_game_state& world) {
         game::s_planning_context context;
-        context.hyperspace_flux = &world == &game::current_state && Event_Check_Hyperspace_Flux() != 0;
+        context.hyperspace_flux = &world == &game::current_state && Event_Check_Hyperspace_Flux(world) != 0;
         return context;
     }
-    int16_t __cdecl Event_Check_Hyperspace_Flux() {
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state&) {
         return hyperspace_flux ? 1 : 0;
     }
 
-    void __cdecl Event_Orion_Discovered(game::id_player) {}
+    void Event_Orion_Discovered(game::s_game_state&, game::id_player) {}
 } // namespace EVENTS
 
 namespace REPORT {

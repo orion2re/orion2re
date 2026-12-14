@@ -652,7 +652,7 @@ namespace MAINSCR {
                 const game::id_planet target{reader.Read_Uint32()};
                 const auto amount = reader.Read_Int32();
                 if (std::in_range<int16_t>(monster) && std::in_range<int16_t>(amount)) {
-                    EVENTS::Event_Monster_Update(factions::From_Legacy(monster), target, factions::From_Legacy(amount));
+                    EVENTS::Event_Monster_Update(game::current_state, factions::From_Legacy(monster), target, factions::From_Legacy(amount));
                 }
                 break;
             }
