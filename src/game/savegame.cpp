@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "antaran_serialization.h"
 
 #include "leader_serialization.h"
 #include "legacy_ids.h"
@@ -737,30 +738,6 @@ namespace SAVEGAME {
             return true;
         }
 
-        void Write_Antaran(SERIAL::Writer_* writer, const s_antaran* antaran) {
-            writer->Write_Int16(antaran->attack_pressure);
-            writer->Write_Int16(antaran->resource_offensive);
-            writer->Write_Int16(antaran->resource_defensive);
-            Write_Int16_Array(writer, antaran->defensive_ships, HULL_CLASS_COUNT);
-            Write_Int16_Array(writer, antaran->offensive_ships, HULL_CLASS_COUNT);
-            Write_Int16_Array(writer, antaran->offensive_deployed, HULL_CLASS_COUNT);
-            writer->Write_Uint8(antaran->field6_0x3c);
-            writer->Write_Int32(antaran->invasion_stardate);
-            writer->Write_Uint8(antaran->attack_notified_mask.To_Byte());
-        }
-
-        void Read_Antaran(SERIAL::Reader_* reader, s_antaran* antaran) {
-            antaran->attack_pressure = reader->Read_Int16();
-            antaran->resource_offensive = reader->Read_Int16();
-            antaran->resource_defensive = reader->Read_Int16();
-            Read_Int16_Array(reader, antaran->defensive_ships, HULL_CLASS_COUNT);
-            Read_Int16_Array(reader, antaran->offensive_ships, HULL_CLASS_COUNT);
-            Read_Int16_Array(reader, antaran->offensive_deployed, HULL_CLASS_COUNT);
-            antaran->field6_0x3c = reader->Read_Uint8();
-            antaran->invasion_stardate = reader->Read_Int32();
-            antaran->attack_notified_mask = game::player_bitmap::From_Byte(reader->Read_Uint8());
-        }
-
         enum class e_state_stream { save, rollback };
 
         void Write_Game_State(const game::s_game_state& state, SERIAL::Writer_* writer, const s_settings* settings,
@@ -812,14 +789,13 @@ namespace SAVEGAME {
             writer->Write_Uint16(MOX::disallow_saves_code);
             writer->Write_Uint32(state.events.last_event_stardate);
             writer->Write_Int16(state.events.delay_count);
-            Write_Antaran(writer, &MOX::antarans);
+            SERIAL::Write_Antaran_Base(*writer, state.antarans);
             writer->Write_Int16(MOX::cur_map_scale);
             writer->Write_Int16(MOX::cur_map_x);
             writer->Write_Int16(MOX::cur_map_y);
             writer->Write_Uint32(MOX::moveable_box[0].star_id.get().id);
             Write_Zeroes(writer, 1000 - sizeof(uint32_t));
-            writer->Write_Uint8(MOX::antarans.offensive_titan_built);
-            writer->Write_Uint8(MOX::antarans.offensive_limit_exhausted_mask);
+            SERIAL::Write_Antaran_History(*writer, state.antarans);
             for (int player_idx = 0; player_idx < MAX_PLAYERS; ++player_idx) {
                 for (int settler_idx = ORIGINAL_MAX_FREIGHTED_SETTLERS;
                      settler_idx < MAX_FREIGHTED_SETTLERS;
@@ -967,7 +943,7 @@ namespace SAVEGAME {
             MOX::disallow_saves_code = reader->Read_Uint16();
             state.events.last_event_stardate = reader->Read_Uint32();
             state.events.delay_count = reader->Read_Int16();
-            Read_Antaran(reader, &MOX::antarans);
+            if (!SERIAL::Read_Antaran_Base(*reader, state.antarans)) return false;
             MOX::cur_map_scale = reader->Read_Int16();
             MOX::cur_map_x = reader->Read_Int16();
             MOX::cur_map_y = reader->Read_Int16();
@@ -983,11 +959,10 @@ namespace SAVEGAME {
             if (system_box.id >= 0) system_box.id = system_box.star_id.get() == game::NO_STAR ? -1 : 0;
             if (reader->Failed()) return false;
             if (version >= ANTARAN_RUNTIME_STATE_VERSION) {
-                MOX::antarans.offensive_titan_built = reader->Read_Uint8();
-                MOX::antarans.offensive_limit_exhausted_mask = reader->Read_Uint8();
+                if (!SERIAL::Read_Antaran_History(*reader, state.antarans)) return false;
             } else {
-                MOX::antarans.offensive_titan_built = 0;
-                MOX::antarans.offensive_limit_exhausted_mask = 0;
+                state.antarans.offensive_titan_built = 0;
+                state.antarans.offensive_limit_exhausted_mask = 0;
             }
             if (version >= FREIGHT_CAPACITY_VERSION) {
                 for (int player_idx = 0; player_idx < MAX_PLAYERS; ++player_idx) {
@@ -1470,7 +1445,7 @@ namespace SAVEGAME {
             for (auto& queue : game::current_state.colony_reservations) queue.clear();
         } else {
             ship_slots::Allocate_Reservations(game::current_state, MOX::local_player,
-                metadata->game_type, metadata->stardate, MOX::antarans, saved_ship_extent);
+                metadata->game_type, metadata->stardate, saved_ship_extent);
             if (game::current_state.creation_budget.enabled) {
                 game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);
             }

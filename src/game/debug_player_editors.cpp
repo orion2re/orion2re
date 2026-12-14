@@ -26,7 +26,7 @@ namespace debug_game_editors {
         };
 
         s_editor_state<s_player> g_player_editor = {};
-        s_editor_state<s_antaran> g_antaran_editor = {};
+        s_editor_state<game::s_antaran_progression> g_antaran_editor = {};
         int32_t g_settler_slot = 0;
         int32_t g_tech_field = 0;
         int32_t g_tech_application = 0;
@@ -294,10 +294,10 @@ namespace debug_game_editors {
         }
 
         bool Merge_Antaran_(
-            const s_antaran& baseline,
-            const s_antaran& draft,
-            const s_antaran& live,
-            s_antaran* merged) {
+            const game::s_antaran_progression& baseline,
+            const game::s_antaran_progression& draft,
+            const game::s_antaran_progression& live,
+            game::s_antaran_progression* merged) {
             *merged = live;
             bool valid = true;
 #define MERGE_ANTARAN_FIELD(field) \
@@ -393,7 +393,7 @@ namespace debug_game_editors {
             return true;
         }
 
-        bool Validate_Antaran_(const s_antaran& antaran) {
+        bool Validate_Antaran_(const game::s_antaran_progression& antaran) {
             if (antaran.resource_offensive < 0 || antaran.resource_defensive < 0 ||
                 antaran.offensive_titan_built > 1) {
                 return false;
@@ -901,7 +901,7 @@ namespace debug_game_editors {
             (void)ignored;
             g_antaran_editor.index = 0;
             g_antaran_editor.pending_index = -1;
-            g_antaran_editor.baseline = MOX::antarans;
+            g_antaran_editor.baseline = game::current_state.antarans;
             g_antaran_editor.draft = g_antaran_editor.baseline;
             g_antaran_editor.open = true;
             g_antaran_editor.focus_requested = true;
@@ -1011,7 +1011,7 @@ namespace debug_game_editors {
             Draw_Discard_Popup_("Discard player changes?", &g_player_editor, Load_Player_);
         }
 
-        void Draw_Antaran_Form_(s_antaran& antaran) {
+        void Draw_Antaran_Form_(game::s_antaran_progression& antaran) {
             Input_S16_("attack_pressure", &antaran.attack_pressure);
             Input_S16_("resource_offensive", &antaran.resource_offensive);
             Input_S16_("resource_defensive", &antaran.resource_defensive);
@@ -1047,13 +1047,14 @@ namespace debug_game_editors {
                 &antaran.offensive_limit_exhausted_mask);
             ImGui::SeparatorText("Calculated live values");
             ImGui::TextUnformatted("These values update after the draft is saved.");
-            ImGui::Text("Total resources: %d", (int)antarans::Antaran_Total_Resources());
-            ImGui::Text("Offensive force: %d", (int)antarans::Antaran_Offensive_Force());
-            ImGui::Text("Defensive force: %d", (int)antarans::Antaran_Defensive_Force());
-            ImGui::Text("Next offensive size: %d", (int)antarans::Next_Antaran_Ship_Size());
+            auto& fleet = game::current_state.antarans;
+            ImGui::Text("Total resources: %d", (int)antarans::Antaran_Total_Resources(fleet));
+            ImGui::Text("Offensive force: %d", (int)antarans::Antaran_Offensive_Force(fleet));
+            ImGui::Text("Defensive force: %d", (int)antarans::Antaran_Defensive_Force(fleet));
+            ImGui::Text("Next offensive size: %d", (int)antarans::Next_Antaran_Ship_Size(fleet));
             ImGui::Text(
                 "Should attack: %s",
-                antarans::Antarans_Should_Attack() ? "yes" : "no");
+                antarans::Antarans_Should_Attack(fleet) ? "yes" : "no");
         }
 
         void Draw_Antaran_Editor_() {
@@ -1071,16 +1072,16 @@ namespace debug_game_editors {
                 ImGui::Separator();
                 const bool dirty = Dirty_(g_antaran_editor);
                 const bool valid = Validate_Antaran_(g_antaran_editor.draft);
-                s_antaran merged;
+                game::s_antaran_progression merged;
                 const bool mergeable = Merge_Antaran_(
                     g_antaran_editor.baseline,
                     g_antaran_editor.draft,
-                    MOX::antarans,
+                    game::current_state.antarans,
                     &merged);
                 ImGui::BeginDisabled(
                     !dirty || !valid || !mergeable || Network_Game_());
                 if (ImGui::Button("Save")) {
-                    MOX::antarans = merged;
+                    game::current_state.antarans = merged;
                     Load_Antaran_(0);
                     Request_Redraw_();
                 }

@@ -208,7 +208,7 @@ namespace SHIPMOVE {
      * Reserves available ship slots for Antarans and players based on current production demand.
      */
     void __cdecl Allocate_New_Ship_Slots() {
-        ship_slots::Allocate_Reservations(current_state, MOX::local_player, MOX::game_type, MOX::stardate, MOX::antarans);
+        ship_slots::Allocate_Reservations(current_state, MOX::local_player, MOX::game_type, MOX::stardate);
     }
 
     /**

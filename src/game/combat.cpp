@@ -699,12 +699,13 @@ namespace COMBAT {
     }
 
     void __cdecl QLoad_Antaran_Defense_Fleet() {
-        if (MOX::antarans.defensive_ships[4] < 1) {
-            MOX::antarans.defensive_ships[4] = 1;
+        auto& defensive_ships = current_state.antarans.defensive_ships;
+        if (defensive_ships[4] < 1) {
+            defensive_ships[4] = 1;
         }
 
         for (int16_t ship_type = 0; ship_type < 5; ++ship_type) {
-            int16_t count = MOX::antarans.defensive_ships[ship_type];
+            int16_t count = defensive_ships[ship_type];
             if (count > 0) {
                 for (int16_t i = 0; i < count; ++i) {
                     QLoad_Combat_Antaran_Ship(MOX::combat_total_ship_count, ship_type);

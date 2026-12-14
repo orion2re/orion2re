@@ -85,7 +85,7 @@ DOCTEST_TEST_CASE("interactive diplomacy waits for network permission before con
 DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only once") {
     TEST_REPORT::Reset_();
     MOX::stardate = 35001;
-    MOX::antarans.invasion_stardate = 35000;
+    game::current_state.antarans.invasion_stardate = 35000;
     DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 0) == 6);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
     DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 1) == 1);
@@ -93,7 +93,7 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 1) == 0);
     TEST_REPORT::Reset_();
     MOX::stardate = 35001;
-    MOX::antarans.invasion_stardate = 35000;
+    game::current_state.antarans.invasion_stardate = 35000;
     test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(MAX_PLAYERS);
     test_ships::Rows(game::current_state)[0].status = 1;
     test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::in_flight, game::id_star{0}});

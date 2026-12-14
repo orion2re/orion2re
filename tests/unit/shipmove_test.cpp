@@ -256,7 +256,7 @@ DOCTEST_TEST_CASE("spare ship slots reserve bounded Antaran capacity before play
         game::current_state.player_count = 2;
         ship_slots::Resize(game::current_state, 0);
         test_ships::Rows(game::current_state).resize(0);
-        MOX::antarans.offensive_ships[0] = antaran_count;
+        game::current_state.antarans.offensive_ships[0] = antaran_count;
         SHIPMOVE::Allocate_New_Ship_Slots();
         const int reserved = antaran_count == 0 ? 2 : 20;
         DOCTEST_CHECK(test_ships::Rows(game::current_state).empty());

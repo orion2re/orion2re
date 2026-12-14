@@ -1092,13 +1092,14 @@ namespace COMBINIT {
 
     void __cdecl Load_Antaran_Defense_Fleet() {
         // Ensure at least one Antaran Frigate (defensive_ships[4]) is present
-        if (MOX::antarans.defensive_ships[4] < 1) {
-            MOX::antarans.defensive_ships[4] = 1;
+        auto& defensive_ships = game::current_state.antarans.defensive_ships;
+        if (defensive_ships[4] < 1) {
+            defensive_ships[4] = 1;
         }
 
         int16_t loaded_ships = 0;
         for (int16_t ship_type_idx = 4; ship_type_idx >= 0; --ship_type_idx) {
-            for (int16_t i = 0; i < MOX::antarans.defensive_ships[ship_type_idx] &&
+            for (int16_t i = 0; i < defensive_ships[ship_type_idx] &&
                  loaded_ships < max_ships_per_side;
                  ++i) {
                 Load_Combat_Antaran_Ship(MOX::combat_total_ship_count, ship_type_idx);

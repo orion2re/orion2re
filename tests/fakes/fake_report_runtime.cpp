@@ -71,7 +71,6 @@ namespace TEST_REPORT {
         memset(&MOX::settings, 0, sizeof(MOX::settings));
         memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
-        MOX::antarans = {};
         game::current_state.player_count = 0;
         MOX::local_player = game::id_player{0};
         MOX::stardate = 35000;
@@ -158,7 +157,6 @@ namespace MSG_ {
 namespace MOX {
 
     int8_t game_type;
-    s_antaran antarans;
 
     game::id_player local_player{0};
     int32_t stardate;

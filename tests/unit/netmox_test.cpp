@@ -21,6 +21,7 @@
 #include "game/netproto.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
+#include "game/antaran_serialization.h"
 #include "game/event_serialization.h"
 #include "game/nebula_serialization.h"
 #include "game/ship_ids.h"
@@ -186,7 +187,7 @@ namespace {
             sizeof(MSG_::msgs) +
             sizeof(diplodef::COUNCIL_FLAG) +
             sizeof(diplodef::next_council_meeting_turn) +
-            sizeof(MOX::antarans) +
+            SERIAL::ANTARAN_SNAPSHOT_BYTES +
             sizeof(uint8_t) +
             MAX_NEBULAS * SERIAL::NEBULA_BYTES +
             sizeof(uint32_t) +
@@ -221,7 +222,6 @@ namespace {
         int16_t saved_num_stars = std::ssize(game::current_state.stars);
         int16_t saved_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
         uint16_t saved_max_pop_freighted = SETTLER::max_pop_freighted;
-        s_antaran saved_antarans = MOX::antarans;
         uint32_t saved_random_seed = game_random::Get_Random_Seed();
         int16_t saved_report_count = REPORT::n_reports;
         std::array<s_report, 50> saved_reports = {};
@@ -269,7 +269,6 @@ namespace {
             test_stars::Resize(saved_num_stars);
             ship_slots::Resize(game::current_state, saved_num_ships);
             SETTLER::max_pop_freighted = saved_max_pop_freighted;
-            MOX::antarans = saved_antarans;
             MOX::screen_seg = saved_screen_seg;
             netcode::g_net_send_hook = saved_net_send_hook;
             game_random::Set_Random_Seed(saved_random_seed);
@@ -328,7 +327,6 @@ namespace {
         std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
         std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
         game::current_state.history_metadata = {};
-        std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
 
         for (int i = 0; i < game::current_state.player_count; ++i) {
             game::current_state.players[i].network_player_id = (int16_t)(100 + i);
@@ -437,13 +435,18 @@ namespace {
 
         game::current_state.history_metadata = {600, 61, 602, 603, 604, 605};
 
-        MOX::antarans.attack_notified_mask = game::player_bitmap::From_Byte(3);
-        MOX::antarans.attack_pressure = 4;
-        MOX::antarans.resource_offensive = 5;
-        MOX::antarans.resource_defensive = 6;
-        MOX::antarans.invasion_stardate = 777;
-        MOX::antarans.offensive_titan_built = 1;
-        MOX::antarans.offensive_limit_exhausted_mask = 0x05;
+        auto& antaran = game::current_state.antarans;
+        antaran.attack_notified_mask = game::player_bitmap::From_Byte(3);
+        antaran.attack_pressure = 4;
+        antaran.resource_offensive = 5;
+        antaran.resource_defensive = 6;
+        antaran.defensive_ships[0] = 7;
+        antaran.offensive_ships[1] = 8;
+        antaran.offensive_deployed[1] = 2;
+        antaran.field6_0x3c = 0xa7;
+        antaran.invasion_stardate = 777;
+        antaran.offensive_titan_built = 1;
+        antaran.offensive_limit_exhausted_mask = 0x05;
     }
 }
 
@@ -885,7 +888,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
     std::array<s_MSG, 100> expected_msgs = {};
     const auto expected_history = game::current_state.history_metadata;
-    const s_antaran expected_antarans = MOX::antarans;
 
     std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
     std::memcpy(expected_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
@@ -925,7 +927,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
     std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
     std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
-    std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
     game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
@@ -994,7 +995,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
         SERIAL::Write_Message(&received_writer, &MSG_::msgs[i]);
         DOCTEST_CHECK(received == expected);
     }
-    DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
     DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
@@ -1103,7 +1103,7 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     MSG_::msgs[7].priority = 4;
     diplodef::COUNCIL_FLAG = 0;
     diplodef::next_council_meeting_turn = 99;
-    MOX::antarans.attack_pressure = 8;
+    game::current_state.antarans.attack_pressure = 8;
     game::current_state.geometry.nebulas[0].x = 44;
     game::current_state.events.last_event_stardate = 654321u;
     game::current_state.events.delay_count = 4;
@@ -1141,7 +1141,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
     std::array<s_MSG, 100> expected_msgs = {};
     const auto expected_history = game::current_state.history_metadata;
-    const s_antaran expected_antarans = MOX::antarans;
 
     std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
     std::memcpy(expected_first_msg.data(), MSG_::first_msg, sizeof(MSG_::first_msg));
@@ -1179,7 +1178,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
     std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
     std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
-    std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
     game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
@@ -1213,7 +1211,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(std::memcmp(MSG_::max_msgs, expected_max_msgs.data(), sizeof(MSG_::max_msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::n_msgs, expected_n_msgs.data(), sizeof(MSG_::n_msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::msgs, expected_msgs.data(), sizeof(MSG_::msgs)) == 0);
-    DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
     DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());

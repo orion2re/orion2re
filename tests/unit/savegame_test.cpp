@@ -26,6 +26,7 @@
 #include "game/game_origin.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
+#include "game/antaran_serialization.h"
 #include "game/nebula_serialization.h"
 #include "lua/lua_game_ship_identity.h"
 
@@ -587,9 +588,13 @@ namespace {
             state.ships[i].prior_jump_gate_stardate = 35123;
         }
         Fill_Bytes_(&MOX::settings, sizeof(MOX::settings), 8);
-        Fill_Bytes_(&MOX::antarans, sizeof(MOX::antarans), 9);
-        MOX::antarans.offensive_titan_built = 1;
-        MOX::antarans.offensive_limit_exhausted_mask = 0x05;
+        std::array<uint8_t, SERIAL::ANTARAN_BASE_BYTES> antaran_bytes{};
+        Fill_Bytes_(antaran_bytes.data(), antaran_bytes.size(), 9);
+        SERIAL::Reader_ antaran_reader(antaran_bytes.data(), antaran_bytes.size(), "classic Antaran underflow");
+        auto& antaran = game::current_state.antarans;
+        DOCTEST_REQUIRE(SERIAL::Read_Antaran_Base(antaran_reader, antaran));
+        antaran.offensive_titan_built = 1;
+        antaran.offensive_limit_exhausted_mask = 0x05;
         constexpr size_t legacy_box_bytes = 14 * sizeof(int16_t);
         std::array<uint8_t, 5 * legacy_box_bytes> boxes{};
         Fill_Bytes_(boxes.data(), boxes.size(), 10);
@@ -668,7 +673,6 @@ namespace {
         std::ranges::fill(state.ships, s_ship_data{});
         game::current_state = std::move(*std::make_unique<game::s_game_state>());
         memset(&MOX::settings, 0, sizeof(MOX::settings));
-        memset(&MOX::antarans, 0, sizeof(MOX::antarans));
         std::ranges::fill(MOX::moveable_box, s_movable_box{});
         memset(MOX::moveable_box_order, 0, sizeof(MOX::moveable_box_order));
         game::current_state.history_metadata = {};
@@ -881,6 +885,47 @@ DOCTEST_TEST_CASE("planet deletion preserves survivor order and creation appends
     DOCTEST_CHECK_FALSE(state.planets.contains(*second));
     DOCTEST_CHECK(state.planets.at(*first).star_id.id == 1);
     DOCTEST_CHECK(state.planets.at(*third).star_id.id == 3);
+}
+
+DOCTEST_TEST_CASE("Antaran codec preserves the packed snapshot layout") {
+    game::s_antaran_progression fleet{};
+    fleet.attack_pressure = -2;
+    fleet.resource_offensive = 0x1234;
+    fleet.resource_defensive = 0x5678;
+    fleet.defensive_ships[0] = 1;
+    fleet.offensive_ships[0] = 2;
+    fleet.offensive_deployed[0] = 3;
+    fleet.field6_0x3c = 0xa7;
+    fleet.invasion_stardate = 0x12345678;
+    fleet.attack_notified_mask = game::player_bitmap::From_Byte(0x92);
+    fleet.offensive_titan_built = 1;
+    fleet.offensive_limit_exhausted_mask = 0x15;
+
+    constexpr std::array<uint8_t, 68> expected{
+        0xfe, 0xff, 0x34, 0x12, 0x78, 0x56,
+        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0xa7, 0x78, 0x56, 0x34, 0x12, 0x92, 1, 0x15,
+    };
+    std::array<uint8_t, SERIAL::ANTARAN_SNAPSHOT_BYTES> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "Antaran test overflow");
+    SERIAL::Write_Antaran_Base(writer, fleet);
+    DOCTEST_CHECK(writer.Length() == 66);
+    SERIAL::Write_Antaran_History(writer, fleet);
+    DOCTEST_CHECK(writer.Length() == expected.size());
+    DOCTEST_CHECK(std::ranges::equal(bytes, expected));
+
+    game::s_antaran_progression decoded{};
+    SERIAL::Reader_ reader(expected.data(), expected.size(), "Antaran test underflow", true);
+    DOCTEST_REQUIRE(SERIAL::Read_Antaran_Base(reader, decoded));
+    DOCTEST_REQUIRE(SERIAL::Read_Antaran_History(reader, decoded));
+    DOCTEST_CHECK(decoded == fleet);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+
+    SERIAL::Reader_ truncated(expected.data(), 65, "Antaran test underflow", true);
+    DOCTEST_CHECK_FALSE(SERIAL::Read_Antaran_Base(truncated, decoded));
+    DOCTEST_CHECK(decoded == fleet);
 }
 
 DOCTEST_TEST_CASE("nebula codec preserves the five-byte record independently of native layout") {
@@ -1830,7 +1875,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         TECH_RESEARCH_STATUS_UNAVAILABLE;
 
     s_settings expected_settings = MOX::settings;
-    s_antaran expected_antarans = MOX::antarans;
+    const auto expected_antarans = game::current_state.antarans;
     s_movable_box expected_boxes[5] = {};
     int16_t expected_box_order[5] = {};
     s_report expected_reports[MAX_REPORTS] = {};
@@ -2039,8 +2084,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK(extension_offset > versioned_game_header_size);
 
     constexpr uint32_t antaran_runtime_state_size =
-        sizeof(MOX::antarans.offensive_titan_built) +
-        sizeof(MOX::antarans.offensive_limit_exhausted_mask);
+        SERIAL::ANTARAN_HISTORY_BYTES;
     constexpr uint32_t freight_capacity_state_size =
         MAX_PLAYERS *
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
@@ -2137,7 +2181,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             DOCTEST_REQUIRE(loaded.ship_slots.size() < MAX_SHIPS);
             constexpr game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
             int quota = 0;
-            for (const auto& count : MOX::antarans.offensive_ships) quota += count;
+            for (const auto& count : game::current_state.antarans.offensive_ships) quota += count;
             quota = quota > 20 ? 20 : std::max(quota, 0) + 2;
             int saved_reservations = 0;
             int tail_reservations = 0;
@@ -2261,13 +2305,12 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
                 (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
                     sizeof(game::current_state.players[0].settlers[0]))));
         }
-        s_antaran expected_loaded_antarans = expected_antarans;
+        auto expected_loaded_antarans = expected_antarans;
         if (format != 0) {
             expected_loaded_antarans.offensive_titan_built = 0;
             expected_loaded_antarans.offensive_limit_exhausted_mask = 0;
         }
-        DOCTEST_CHECK(memcmp(
-                          &MOX::antarans, &expected_loaded_antarans, sizeof(expected_loaded_antarans)) == 0);
+        DOCTEST_CHECK(game::current_state.antarans == expected_loaded_antarans);
         auto expected_system_box = expected_boxes[0];
         if (format != 0) {
             // The classic fixture's patterned box slot does not name a live star.
@@ -2552,8 +2595,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK((version_one_metadata.version == 1));
     DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 6));
     DOCTEST_CHECK((game::current_state.colonies.at(game::id_colony{0}).food2_per_farmer == 7));
-    DOCTEST_CHECK((MOX::antarans.offensive_titan_built == 0));
-    DOCTEST_CHECK((MOX::antarans.offensive_limit_exhausted_mask == 0));
+    DOCTEST_CHECK(game::current_state.antarans.offensive_titan_built == 0);
+    DOCTEST_CHECK(game::current_state.antarans.offensive_limit_exhausted_mask == 0);
     DOCTEST_CHECK((Is_Zero_(
         &game::current_state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
@@ -2574,8 +2617,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     DOCTEST_CHECK((TEST_CONFIG_SNAPSHOT::required_mods.empty()));
     DOCTEST_CHECK((version_two_metadata.version == 2));
     DOCTEST_CHECK((game::current_state.planets.at(game::id_planet{0}).food_per_farmer == 3));
-    DOCTEST_CHECK((MOX::antarans.offensive_titan_built == 0));
-    DOCTEST_CHECK((MOX::antarans.offensive_limit_exhausted_mask == 0));
+    DOCTEST_CHECK(game::current_state.antarans.offensive_titan_built == 0);
+    DOCTEST_CHECK(game::current_state.antarans.offensive_limit_exhausted_mask == 0);
     DOCTEST_CHECK((Is_Zero_(
         &game::current_state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS],
         (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) *
@@ -3002,6 +3045,14 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         game::current_state.events.last_event_stardate = 35200;
         game::current_state.events.delay_count = 37;
         const auto prior_events = game::current_state.events;
+        auto& antaran = game::current_state.antarans;
+        antaran.attack_pressure = 123;
+        antaran.offensive_ships[1] = 7;
+        antaran.offensive_deployed[1] = 3;
+        antaran.attack_notified_mask = game::player_bitmap::From_Byte(0x24);
+        antaran.offensive_titan_built = 0;
+        antaran.offensive_limit_exhausted_mask = 0x10;
+        const auto prior_antarans = antaran;
         MOX::cur_map_x = 42;
         game::current_state.colony_reservations = queues;
         game::current_state.player_count = 3;
@@ -3009,6 +3060,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         game::current_state.players[MAX_PLAYERS - 1].bc = 77;
         DOCTEST_CHECK_FALSE(load(size));
         DOCTEST_CHECK(game::current_state.events == prior_events);
+        DOCTEST_CHECK(game::current_state.antarans == prior_antarans);
         DOCTEST_CHECK(MOX::cur_map_x == 42);
         DOCTEST_CHECK(game::current_state.colony_reservations == queues);
         DOCTEST_CHECK(game::current_state.player_count == 3);

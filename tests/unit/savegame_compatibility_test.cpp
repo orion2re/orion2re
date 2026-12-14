@@ -104,8 +104,8 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         // by value rather than having doctest bind a potentially misaligned reference.
         DOCTEST_REQUIRE(game_state.planets.contains(game::id_planet{0}));
         DOCTEST_CHECK(game_state.planets.at(game::id_planet{0}).food_per_farmer == 54);
-        DOCTEST_CHECK((MOX::antarans.offensive_titan_built == (version >= 3 ? 1 : 0)));
-        DOCTEST_CHECK((MOX::antarans.offensive_limit_exhausted_mask == (version >= 3 ? 4 : 0)));
+        DOCTEST_CHECK((game::current_state.antarans.offensive_titan_built == (version >= 3 ? 1 : 0)));
+        DOCTEST_CHECK((game::current_state.antarans.offensive_limit_exhausted_mask == (version >= 3 ? 4 : 0)));
         const auto& settler = state.players[0].settlers[ORIGINAL_MAX_FREIGHTED_SETTLERS];
         DOCTEST_CHECK(settler.source_colony == game::id_colony{version >= 3 ? 4u : 0u});
         DOCTEST_CHECK(settler.destination == game::id_planet{version >= 3 ? 3u : 0u});
@@ -169,7 +169,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         const auto saved_extent = version == 0 ? size_t{ORIGINAL_MAX_SHIPS} : game_state.ship_slots.size();
         const game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
         int quota = 0;
-        for (const auto& count : MOX::antarans.offensive_ships) quota += count;
+        for (const auto& count : game::current_state.antarans.offensive_ships) quota += count;
         quota = quota > 20 ? 20 : std::max(quota, 0) + 2;
         size_t first = MAX_SHIPS;
         int saved_reservations = 0;

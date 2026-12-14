@@ -466,7 +466,7 @@ namespace REPORT {
         // Reset colonization checks for all tracked stars.
         memset(done_colonize_check, 0, sizeof(done_colonize_check));
 
-        MOX::antarans.attack_notified_mask.reset();
+        game::current_state.antarans.attack_notified_mask.reset();
     }
 
     void __cdecl Initialize_Reports() {
@@ -746,9 +746,10 @@ namespace REPORT {
         (void)unused_player_idx;
 
         // Check if stardate is exactly one day past invasion date
-        if (((int32_t)MOX::antarans.invasion_stardate - (int32_t)MOX::stardate) == -1) {
+        auto& antaran = game::current_state.antarans;
+        if (((int32_t)antaran.invasion_stardate - (int32_t)MOX::stardate) == -1) {
             // Check if current player was already notified
-            if (!MOX::antarans.attack_notified_mask.test(MOX::local_player)) {
+            if (!antaran.attack_notified_mask.test(MOX::local_player)) {
                 result = 6;
                 if (show_notification != 0) {
                     int16_t target_star_idx = -1;
@@ -771,7 +772,7 @@ namespace REPORT {
                         // Check if player has a colony at the target system
                         if (game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, target_star_idx)).has_colony.test(MOX::local_player)) {
                             if (game_random::Random(10) <= 4) {
-                                ANTAROOM::Main_Antaran_Room_Screen(MOX::antarans.invasion_stardate < 35000 /* 0x88B8 */);
+                                ANTAROOM::Main_Antaran_Room_Screen(antaran.invasion_stardate < 35000 /* 0x88B8 */);
                                 room_screen_shown = true;
                             }
                         }
@@ -783,7 +784,7 @@ namespace REPORT {
                     }
 
                     // Mark player as notified
-                    MOX::antarans.attack_notified_mask.set(MOX::local_player);
+                    antaran.attack_notified_mask.set(MOX::local_player);
                 }
             }
         }
