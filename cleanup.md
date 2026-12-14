@@ -569,13 +569,12 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Antaran progression
 
-- [ ] Move `MOX::antarans` into the owning world. Preserve attack pressure,
-      resources, fleet composition/deployment, invasion scheduling, and the
-      offensive Titan and exhausted-limit history across saves and snapshots.
-- [ ] Preserve the complete existing Antaran record for the initial ownership
-      move. Treat `attack_notified_mask` as notification progress if splitting
-      presentation from simulation later. Keep `antarans::fleet_config` and
-      other Antaran tuning in the rules/configuration layer.
+- [x] Own the complete unpacked Antaran record in `s_game_state::antarans`.
+      Preserve the existing save and snapshot layouts, including offensive
+      Titan history, exhausted limits, and notification progress.
+- [x] Keep `antarans::fleet_config` and other tuning separate from progression.
+      Treat `attack_notified_mask` as notification progress if splitting
+      presentation from simulation later.
 
 ### Council progression and outcome
 
@@ -642,7 +641,7 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 - [ ] Preserve `MOX::antaran_resource_level` and
       `chance_for_antaran_invasion` as compatibility values when removing their
       globals. The audit found save/restore use, not active gameplay consumers;
-      current Antaran progression uses `MOX::antarans`.
+      current Antaran progression uses `s_game_state::antarans`.
 - [ ] Give the saved `MOX::disallow_saves_code` an explicit compatibility/session
       owner. Preserve save gating without treating it as evolving simulation
       data. Keep reserved settings bytes at the codec boundary as ownership

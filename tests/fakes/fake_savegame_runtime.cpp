@@ -14,7 +14,6 @@ namespace MOX {
     int16_t cur_map_x = 0;
     int16_t cur_map_y = 0;
     int8_t game_type = 0;
-    s_antaran antarans = {};
     game::id_player local_player{0};
     int32_t stardate = 0;
     s_settings settings = {};

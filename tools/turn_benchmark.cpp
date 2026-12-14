@@ -44,7 +44,7 @@ namespace {
             EVENTS::Clear_Deferred_Monster_Event_Target();
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
             MSG_::Allocate_Msg_Slots();
-            if (MOX::settings.xenons_exist != 0 && MOX::antarans.field6_0x3c == 0) antarans::Antaran_Invasion_Check();
+            if (MOX::settings.xenons_exist != 0 && game::current_state.antarans.field6_0x3c == 0) antarans::Antaran_Invasion_Check();
             RUSS::Mox_Update();
         });
         Measure(phases, "ai_data", [&] { Compute_AI_Data(); });

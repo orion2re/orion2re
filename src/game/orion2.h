@@ -86,22 +86,6 @@ inline const uint8_t* Animation_Frame_Data_(const s_animation_header* header, in
     return reinterpret_cast<const uint8_t*>(header) + Animation_Frame_Offset_(header, frame);
 }
 
-typedef struct s_antaran s_antaran, *Ps_antaran;
-
-struct s_antaran {
-    int16_t attack_pressure;
-    int16_t resource_offensive;
-    int16_t resource_defensive;
-    int16_t defensive_ships[HULL_CLASS_COUNT];
-    int16_t offensive_ships[HULL_CLASS_COUNT];
-    int16_t offensive_deployed[HULL_CLASS_COUNT];
-    undefined1 field6_0x3c;
-    int32_t invasion_stardate;
-    game::player_bitmap attack_notified_mask;
-    uint8_t offensive_titan_built;
-    uint8_t offensive_limit_exhausted_mask;
-};
-
 typedef struct s_battle_results s_battle_results, *Ps_battle_results;
 
 typedef struct s_combat_bomb_result s_combat_bomb_result, *Ps_combat_bomb_result;

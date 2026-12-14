@@ -38,34 +38,29 @@ namespace antarans {
             return ANTARAN_DIFFICULTY_NORMAL;
         }
 
-        uint8_t Effective_Ship_Cost(int ship_class) {
+        uint8_t Effective_Ship_Cost(const game::s_antaran_progression& fleet, int ship_class) {
             if (ship_class < 0 || ship_class >= ANTARAN_SHIP_CLASS_COUNT) {
                 return 0;
             }
             uint16_t cost = fleet_config.ship_cost[ship_class];
-            if (MOX::antarans.offensive_titan_built != 0) {
+            if (fleet.offensive_titan_built != 0) {
                 cost = (uint16_t)((cost * 90) / 100);
             }
             return (uint8_t)cost;
         }
 
-        uint8_t Effective_Ship_Limit(const uint8_t* limits, int ship_class, bool is_offensive) {
+        uint8_t Effective_Ship_Limit(const game::s_antaran_progression& fleet, const uint8_t* limits, int ship_class, bool is_offensive) {
             if (ship_class < 0 || ship_class >= ANTARAN_SHIP_CLASS_COUNT) {
                 return 0;
             }
             if (is_offensive &&
-                (MOX::antarans.offensive_limit_exhausted_mask &
+                (fleet.offensive_limit_exhausted_mask &
                     (uint8_t)(1u << ship_class)) != 0) {
                 return 0;
             }
             return limits[ship_class];
         }
     } // namespace
-
-    void Reset_Fleet_Runtime() {
-        MOX::antarans.offensive_titan_built = 0;
-        MOX::antarans.offensive_limit_exhausted_mask = 0;
-    }
 
     int32_t __cdecl Delta_Stardate() {
         return MOX::stardate - 35000;
@@ -118,7 +113,7 @@ namespace antarans {
         return (int16_t)(20000 / (int32_t)policy.divisor[Difficulty_Band()]);
     }
 
-    int16_t __cdecl Next_Antaran_Ship_Size() {
+    int16_t Next_Antaran_Ship_Size(const game::s_antaran_progression& fleet) {
         int16_t result = -1;
 
         for (int16_t i = HULL_CLASS_COUNT - 1; i >= 0; --i) {
@@ -126,8 +121,8 @@ namespace antarans {
                 break;
             }
 
-            int32_t available = (int32_t)MOX::antarans.offensive_ships[i] -
-                (int32_t)MOX::antarans.offensive_deployed[i];
+            int32_t available = (int32_t)fleet.offensive_ships[i] -
+                (int32_t)fleet.offensive_deployed[i];
 
             if (available > 0) {
                 result = i;
@@ -137,13 +132,13 @@ namespace antarans {
         return result;
     }
 
-    bool __cdecl Antaran_Defensive_Force_At_Maximum() {
+    bool Antaran_Defensive_Force_At_Maximum(const game::s_antaran_progression& fleet) {
         for (int i = 0; i < ANTARAN_SHIP_CLASS_COUNT; ++i) {
             uint8_t max_val = fleet_config.ship_limit.defensive[i];
 
             // If a ship type has a maximum threshold specified, check if current count meets it
             if (max_val != 0) {
-                if (MOX::antarans.defensive_ships[i] < (int16_t)max_val) {
+                if (fleet.defensive_ships[i] < (int16_t)max_val) {
                     return false;
                 }
             }
@@ -151,7 +146,7 @@ namespace antarans {
         return true;
     }
 
-    void __cdecl Increment_Antaran_Resource_Level() {
+    void Increment_Antaran_Resource_Level(game::s_antaran_progression& fleet) {
         int32_t delta_stardate = Delta_Stardate();
         uint16_t antaran_delay = Antaran_Delay();
         int32_t diff_stardate = delta_stardate - (int32_t)antaran_delay;
@@ -167,17 +162,20 @@ namespace antarans {
             int16_t offensive_increment =
                 (int16_t)((offensive_bonus * intervals + 99) / 100);
 
-            MOX::antarans.resource_offensive += offensive_increment;
+            fleet.resource_offensive += offensive_increment;
 
-            if (Antaran_Defensive_Force_At_Maximum()) {
-                MOX::antarans.resource_offensive += defensive_increment;
+            if (Antaran_Defensive_Force_At_Maximum(fleet)) {
+                fleet.resource_offensive += defensive_increment;
             } else {
-                MOX::antarans.resource_defensive += defensive_increment;
+                fleet.resource_defensive += defensive_increment;
             }
         }
     }
 
-    void __cdecl Build_Antaran_Ships(int16_t* resources, int16_t* ships, const uint8_t* max_ships, int8_t is_offensive) {
+    void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive) {
+        auto* resources = is_offensive ? &fleet.resource_offensive : &fleet.resource_defensive;
+        auto& ships = is_offensive ? fleet.offensive_ships : fleet.defensive_ships;
+        const auto& max_ships = is_offensive ? fleet_config.ship_limit.offensive : fleet_config.ship_limit.defensive;
         int32_t stardate_delta = Delta_Stardate();
         uint16_t antaran_delay = Antaran_Delay();
         int32_t time_ref = stardate_delta - (int32_t)antaran_delay;
@@ -186,7 +184,7 @@ namespace antarans {
 
         while (true) {
             // Check if we can afford the smallest possible ship
-            if (*resources < (short)Effective_Ship_Cost(ANTARAN_SHIP_RAIDER)) {
+            if (*resources < (short)Effective_Ship_Cost(fleet, ANTARAN_SHIP_RAIDER)) {
                 return;
             }
 
@@ -210,9 +208,9 @@ namespace antarans {
                 }
 
                 if (is_allowed_by_time) {
-                    uint8_t cost = Effective_Ship_Cost(size);
+                    uint8_t cost = Effective_Ship_Cost(fleet, size);
                     uint8_t limit = Effective_Ship_Limit(
-                        max_ships, size, is_offensive != 0);
+                        fleet, max_ships, size, is_offensive);
                     if (cost != 0 && *resources >= (short)cost && limit > ships[size]) {
                         if (!debug_headers_printed) {
                             debug_headers_printed = true;
@@ -223,20 +221,20 @@ namespace antarans {
                                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> current def ships (by size) : ");
                                 for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
                                     char buf[20];
-                                    snprintf(buf, sizeof(buf), "%2d ", MOX::antarans.defensive_ships[i]);
+                                    snprintf(buf, sizeof(buf), "%2d ", fleet.defensive_ships[i]);
                                     strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
                                 }
                             } else {
                                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> current off ships (by size) : ");
                                 for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
                                     char buf[20];
-                                    snprintf(buf, sizeof(buf), "%2d ", MOX::antarans.offensive_ships[i]);
+                                    snprintf(buf, sizeof(buf), "%2d ", fleet.offensive_ships[i]);
                                     strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
                                 }
                                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> off ships deployed (by size): ");
                                 for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
                                     char buf[20];
-                                    snprintf(buf, sizeof(buf), "%2d ", MOX::antarans.offensive_deployed[i]);
+                                    snprintf(buf, sizeof(buf), "%2d ", fleet.offensive_deployed[i]);
                                     strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
                                 }
                             }
@@ -264,20 +262,20 @@ namespace antarans {
             if (chosen_size <= SHIP_SIZE_LARGE &&
                 fleet_config.ship_limit.offensive[chosen_size] ==
                     current_count + 1) {
-                MOX::antarans.offensive_limit_exhausted_mask |=
+                fleet.offensive_limit_exhausted_mask |=
                     (uint8_t)(1u << chosen_size);
             }
 
-            uint8_t cost = Effective_Ship_Cost(chosen_size);
+            uint8_t cost = Effective_Ship_Cost(fleet, chosen_size);
             *resources = (short)(*resources - cost);
 
             snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-------- after build: resources = %3d, n_ships[%d] = %2d", (int)*resources, (int)chosen_size, (int)ships[chosen_size]);
 
             // Special Titan logic (size 4) on Hard/Impossible difficulty
             if (chosen_size == SHIP_SIZE_TITAN &&
-                MOX::antarans.offensive_titan_built == 0 &&
+                fleet.offensive_titan_built == 0 &&
                 MOX::settings.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
-                MOX::antarans.offensive_titan_built = 1;
+                fleet.offensive_titan_built = 1;
             }
         }
     }
@@ -285,21 +283,13 @@ namespace antarans {
     void __cdecl Build_Antaran_Defensive_Ships() {
         strlcpy(MOX::temp_string, "defensive", sizeof(MOX::temp_string));
 
-        Build_Antaran_Ships(
-            &MOX::antarans.resource_defensive,
-            MOX::antarans.defensive_ships,
-            fleet_config.ship_limit.defensive,
-            0);
+        Build_Antaran_Ships(game::current_state.antarans, false);
     }
 
     void __cdecl Build_Antaran_Offensive_Ships() {
         strlcpy(MOX::temp_string, "offensive", sizeof(MOX::temp_string));
 
-        Build_Antaran_Ships(
-            &MOX::antarans.resource_offensive,
-            MOX::antarans.offensive_ships,
-            fleet_config.ship_limit.offensive,
-            1);
+        Build_Antaran_Ships(game::current_state.antarans, true);
     }
 
     void __cdecl Build_List_Of_Stars_By_Player(game::id_player player, int16_t* star_list, int16_t* star_count) {
@@ -345,53 +335,55 @@ namespace antarans {
     }
 
     void __cdecl Antaran_Invasion_Check() {
-        Increment_Antaran_Resource_Level();
+        auto& fleet = game::current_state.antarans;
+        Increment_Antaran_Resource_Level(fleet);
         Build_Antaran_Offensive_Ships();
         Build_Antaran_Defensive_Ships();
 
-        if (Antarans_Should_Attack()) {
-            MOX::antarans.attack_pressure = 0;
+        if (Antarans_Should_Attack(fleet)) {
+            fleet.attack_pressure = 0;
 
             if (Deploy_Antaran_Ships()) {
-                MOX::antarans.invasion_stardate = (int)MOX::stardate;
+                fleet.invasion_stardate = MOX::stardate;
             }
         }
     }
 
-    int16_t __cdecl Antaran_Defensive_Force() {
+    int16_t Antaran_Defensive_Force(const game::s_antaran_progression& fleet) {
         int16_t total_force = 0;
         for (int32_t i = 0; i < ANTARAN_SHIP_CLASS_COUNT; ++i) {
-            total_force += (int16_t)(MOX::antarans.defensive_ships[i] *
-                (uint16_t)Effective_Ship_Cost(i));
+            total_force += (int16_t)(fleet.defensive_ships[i] *
+                (uint16_t)Effective_Ship_Cost(fleet, i));
         }
         return total_force;
     }
 
-    int16_t __cdecl Antaran_Total_Resources() {
+    int16_t Antaran_Total_Resources(const game::s_antaran_progression& fleet) {
         int16_t total_force;
 
-        total_force = Antaran_Defensive_Force();
-        total_force += Antaran_Offensive_Force();
-        total_force += MOX::antarans.resource_offensive;
-        total_force += MOX::antarans.resource_defensive;
+        total_force = Antaran_Defensive_Force(fleet);
+        total_force += Antaran_Offensive_Force(fleet);
+        total_force += fleet.resource_offensive;
+        total_force += fleet.resource_defensive;
 
         return total_force;
     }
 
     bool __cdecl Deploy_Antaran_Ships() {
+        auto& fleet = game::current_state.antarans;
         int16_t target_star = Get_Antaran_Target_Star(EVENTS::Get_Antaran_Victim());
 
         snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-< ships (by size)          : ");
         for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
             char buf[16];
-            snprintf(buf, sizeof(buf), "%2d ", (int)MOX::antarans.offensive_ships[i]);
+            snprintf(buf, sizeof(buf), "%2d ", (int)fleet.offensive_ships[i]);
             strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
         }
 
         snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-< ships deployed (by size) : ");
         for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
             char buf[16];
-            snprintf(buf, sizeof(buf), "%2d ", (int)MOX::antarans.offensive_deployed[i]);
+            snprintf(buf, sizeof(buf), "%2d ", (int)fleet.offensive_deployed[i]);
             strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
         }
 
@@ -402,7 +394,7 @@ namespace antarans {
         bool finished = false;
 
         while (!finished) {
-            int16_t size_idx = Next_Antaran_Ship_Size();
+            int16_t size_idx = Next_Antaran_Ship_Size(fleet);
 
             if (size_idx < 0) {
                 finished = true;
@@ -429,7 +421,7 @@ namespace antarans {
                 finished = true;
             } else {
                 const game::id_ship ship_list[] = {ship_key};
-                MOX::antarans.offensive_deployed[size_idx]++;
+                fleet.offensive_deployed[size_idx]++;
 
                 s_ship_move_info move_info{};
                 SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ship_list, destination, &move_info);
@@ -458,12 +450,12 @@ namespace antarans {
         return true;
     }
 
-    int16_t __cdecl Antaran_Offensive_Force() {
+    int16_t Antaran_Offensive_Force(const game::s_antaran_progression& fleet) {
         int16_t total_force = 0;
 
         for (int i = 0; i < ANTARAN_SHIP_CLASS_COUNT; ++i) {
-            uint8_t ship_cost = Effective_Ship_Cost(i);
-            int16_t ship_count = MOX::antarans.offensive_ships[i];
+            uint8_t ship_cost = Effective_Ship_Cost(fleet, i);
+            int16_t ship_count = fleet.offensive_ships[i];
 
             total_force += (int16_t)(ship_count * ship_cost);
         }
@@ -472,55 +464,58 @@ namespace antarans {
     }
 
     void __cdecl Kill_Antaran_Defensive_Ship(int16_t ship_idx) {
-        int32_t defensive_count = (int32_t)MOX::antarans.defensive_ships[ship_idx] - 1;
+        auto& fleet = game::current_state.antarans;
+        int32_t defensive_count = (int32_t)fleet.defensive_ships[ship_idx] - 1;
 
         if (defensive_count < 1) {
             defensive_count = 0;
         }
 
-        MOX::antarans.defensive_ships[ship_idx] = (int16_t)defensive_count;
+        fleet.defensive_ships[ship_idx] = (int16_t)defensive_count;
 
-        if (MOX::antarans.offensive_ships[ship_idx] > 0) {
-            int32_t offensive_count = (int32_t)MOX::antarans.offensive_ships[ship_idx] - 1;
+        if (fleet.offensive_ships[ship_idx] > 0) {
+            int32_t offensive_count = (int32_t)fleet.offensive_ships[ship_idx] - 1;
 
             if (offensive_count < 1) {
                 offensive_count = 0;
             }
 
-            MOX::antarans.offensive_ships[ship_idx] = (int16_t)offensive_count;
-            MOX::antarans.defensive_ships[ship_idx]++;
+            fleet.offensive_ships[ship_idx] = (int16_t)offensive_count;
+            fleet.defensive_ships[ship_idx]++;
         }
     }
 
     void __cdecl Kill_Antaran_Offensive_Ship(int16_t ship_idx) {
-        int32_t count = (int32_t)MOX::antarans.offensive_ships[ship_idx] - 1;
+        auto& ships = game::current_state.antarans.offensive_ships;
+        int32_t count = (int32_t)ships[ship_idx] - 1;
 
         if (count < 1) {
             count = 0;
         }
 
-        MOX::antarans.offensive_ships[ship_idx] = (int16_t)count;
+        ships[ship_idx] = (int16_t)count;
 
         Restock_Antaran_Ship(ship_idx);
     }
 
     void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx) {
-        int32_t count = (int32_t)MOX::antarans.offensive_deployed[ship_type_idx] - 1;
+        auto& deployed = game::current_state.antarans.offensive_deployed;
+        int32_t count = (int32_t)deployed[ship_type_idx] - 1;
 
         if (count < 1) {
             count = 0;
         }
 
-        MOX::antarans.offensive_deployed[ship_type_idx] = (int16_t)count;
+        deployed[ship_type_idx] = (int16_t)count;
     }
 
-    bool __cdecl Antarans_Should_Attack() {
+    bool Antarans_Should_Attack(game::s_antaran_progression& fleet) {
         (void)Delta_Stardate();
 
         bool should_attack = false;
 
-        int16_t total_resources = Antaran_Total_Resources();
-        int16_t offensive_force = Antaran_Offensive_Force();
+        int16_t total_resources = Antaran_Total_Resources(fleet);
+        int16_t offensive_force = Antaran_Offensive_Force(fleet);
 
         uint8_t force_shift =
             fleet_config.attack.minimum_offensive_force_shift & 31;
@@ -533,8 +528,8 @@ namespace antarans {
         bool has_available_offensive_ships = false;
         for (int16_t i = 0; i < ANTARAN_SHIP_CLASS_COUNT && !has_available_offensive_ships; ++i) {
             int32_t available_ships =
-                (int32_t)MOX::antarans.offensive_ships[i] -
-                (int32_t)MOX::antarans.offensive_deployed[i];
+                (int32_t)fleet.offensive_ships[i] -
+                (int32_t)fleet.offensive_deployed[i];
 
             if (available_ships > 0) {
                 has_available_offensive_ships = true;
@@ -543,14 +538,14 @@ namespace antarans {
 
         // If Antarans have ships that aren't already deployed elsewhere, build up pressure
         if (has_available_offensive_ships) {
-            MOX::antarans.attack_pressure++;
+            fleet.attack_pressure++;
         }
 
         // If there's built-up pressure, perform a random check to decide on the attack
-        if (MOX::antarans.attack_pressure > 0) {
+        if (fleet.attack_pressure > 0) {
             int32_t random_val =
                 (int32_t)game_random::Random(fleet_config.attack.roll_range) - 1;
-            if ((int32_t)MOX::antarans.attack_pressure + 1 > (int32_t)random_val) {
+            if ((int32_t)fleet.attack_pressure + 1 > (int32_t)random_val) {
                 should_attack = true;
             }
         }

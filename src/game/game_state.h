@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 
+#include "antaran_progression.h"
 #include "colony_data.h"
 #include "consts.h"
 #include "event_progression.h"
@@ -68,6 +69,9 @@ namespace game {
 
         // Events
         s_event_progression events;
+
+        // Antarans
+        s_antaran_progression antarans;
 
         // Auxiliary
         s_star_data antares_destination{};
