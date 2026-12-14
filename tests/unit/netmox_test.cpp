@@ -21,6 +21,7 @@
 #include "game/netproto.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
+#include "game/nebula_serialization.h"
 #include "game/ship_ids.h"
 #include "game/leader_serialization.h"
 #include "game/planet_serialization.h"
@@ -185,8 +186,8 @@ namespace {
             sizeof(diplodef::COUNCIL_FLAG) +
             sizeof(diplodef::next_council_meeting_turn) +
             sizeof(MOX::antarans) +
-            sizeof(MOX::NUM_NEBULAS) +
-            MAX_NEBULAS * sizeof(s_nebula) +
+            sizeof(uint8_t) +
+            MAX_NEBULAS * SERIAL::NEBULA_BYTES +
             sizeof(EVENTS::last_event_year) +
             sizeof(EVENTS::event_delay_count) +
             SERIAL::HISTORY_METADATA_BYTES + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
@@ -218,7 +219,6 @@ namespace {
         int16_t saved_num_players = game::current_state.player_count;
         int16_t saved_num_stars = std::ssize(game::current_state.stars);
         int16_t saved_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
-        uint8_t saved_num_nebulas = MOX::NUM_NEBULAS;
         uint16_t saved_max_pop_freighted = SETTLER::max_pop_freighted;
         s_antaran saved_antarans = MOX::antarans;
         uint32_t saved_random_seed = game_random::Get_Random_Seed();
@@ -231,7 +231,6 @@ namespace {
         std::array<s_MSG, 100> saved_msgs = {};
 
         std::unique_ptr<game::s_game_state> saved_state = std::make_unique<game::s_game_state>(std::move(game::current_state));
-        s_nebula* saved_nebula_ptr = MOX::nebula;
         s_animation_header* saved_screen_seg = MOX::screen_seg;
         void (*saved_net_send_hook)(int32_t, int16_t, void*, uint32_t) = netcode::g_net_send_hook;
         uint8_t* saved_snapshot_cache_buffer = NETMOX::net_snapshot_cache.buffer;
@@ -240,7 +239,6 @@ namespace {
 
         std::vector<s_star_data> stars = std::vector<s_star_data>(MAX_STARS + 1);
         std::vector<s_colony> colonies = std::vector<s_colony>(MAX_COLONIES);
-        std::vector<s_nebula> nebulas = std::vector<s_nebula>(MAX_NEBULAS);
 
         Scoped_Netmox_Roundtrip_State_() {
             std::memcpy(saved_reports.data(), REPORT::reports, sizeof(REPORT::reports));
@@ -251,7 +249,6 @@ namespace {
             std::memcpy(saved_msgs.data(), MSG_::msgs, sizeof(MSG_::msgs));
 
             game::current_state = std::move(*std::make_unique<game::s_game_state>());
-            MOX::nebula = nebulas.data();
         }
 
         ~Scoped_Netmox_Roundtrip_State_() {
@@ -263,7 +260,6 @@ namespace {
             }
 
             game::current_state = std::move(*saved_state);
-            MOX::nebula = saved_nebula_ptr;
 
             NETMOX::net = saved_net;
             MOX::stardate = saved_stardate;
@@ -273,7 +269,6 @@ namespace {
             game::current_state.player_count = saved_num_players;
             test_stars::Resize(saved_num_stars);
             ship_slots::Resize(game::current_state, saved_num_ships);
-            MOX::NUM_NEBULAS = saved_num_nebulas;
             SETTLER::max_pop_freighted = saved_max_pop_freighted;
             MOX::antarans = saved_antarans;
             MOX::screen_seg = saved_screen_seg;
@@ -300,7 +295,6 @@ namespace {
         MOX::local_player = game::id_player{1};
         constexpr int fixture_colony_count = 5;
         ship_slots::Resize(game::current_state, 7);
-        MOX::NUM_NEBULAS = 2;
         MOX::stardate = 35123;
         MOX::settings.random_events = 1;
         MOX::settings.game_difficulty = 3;
@@ -329,7 +323,7 @@ namespace {
         game::current_state.spare_ship_owners[MAX_SHIPS - 1] = game::owner_slot{1};
         test_stars::Resize(4);
         test_planets::Resize_Dense(6);
-        std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
+        game::current_state.geometry.nebula_count = 2;
         std::memset(REPORT::reports, 0, sizeof(REPORT::reports));
         std::memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
         std::memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
@@ -436,10 +430,8 @@ namespace {
             MSG_::msgs[i].u.financial.b = (int16_t)(700 + i);
         }
 
-        for (int i = 0; i < MOX::NUM_NEBULAS; ++i) {
-            MOX::nebula[i].x = (int16_t)(5 + i);
-            MOX::nebula[i].y = (int16_t)(7 + i);
-            MOX::nebula[i].type = (int8_t)(9 + i);
+        for (int i = 0; i < game::current_state.geometry.nebula_count; ++i) {
+            game::current_state.geometry.nebulas[i] = {int16_t(5 + i), int16_t(7 + i), int8_t(9 + i)};
         }
 
         game::current_state.history_metadata = {600, 61, 602, 603, 604, 605};
@@ -860,7 +852,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     const int16_t expected_planet_count = static_cast<int16_t>(game::current_state.planets.size());
     const uint32_t expected_next_colony_id = state.next_colony_id;
     const int16_t expected_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
-    const uint8_t expected_num_nebulas = MOX::NUM_NEBULAS;
     const int16_t expected_report_count = REPORT::n_reports;
     state.players[0].offensive_stagepoint = *wide_star;
     state.players[0].diplomacy_system[1] = *wide_star;
@@ -894,7 +885,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
     std::array<s_MSG, 100> expected_msgs = {};
     const auto expected_history = game::current_state.history_metadata;
-    std::vector<s_nebula> expected_nebulas(MOX::nebula, MOX::nebula + MAX_NEBULAS);
     const s_antaran expected_antarans = MOX::antarans;
 
     std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
@@ -910,6 +900,13 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(prefix.Read_Int16() == expected_net.host_election_id);
     DOCTEST_CHECK(prefix.Read_Uint32() == expected_stardate);
 
+    constexpr std::array<uint8_t, 11> nebula_block{2, 5, 0, 7, 0, 9, 6, 0, 8, 0, 10};
+    constexpr size_t bytes_after_nebulas = sizeof(uint32_t) + sizeof(uint16_t) +
+        SERIAL::HISTORY_METADATA_BYTES + sizeof(uint32_t) + game_origin::SERIALIZED_SIZE + SERIAL::CREATION_ALLOWANCES_BYTES;
+    DOCTEST_REQUIRE(payload_len >= nebula_block.size() + bytes_after_nebulas);
+    const auto offset = payload_len - bytes_after_nebulas - nebula_block.size();
+    DOCTEST_CHECK(std::ranges::equal(nebula_block, std::span(payload).subspan(offset, nebula_block.size())));
+
     std::memset(&NETMOX::net, 0, sizeof(NETMOX::net));
     MOX::stardate = 0;
     game_origin::state = {};
@@ -918,7 +915,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     test_stars::Resize(0);
     test_planets::Resize_Dense(0);
     ship_slots::Resize(game::current_state, 0);
-    MOX::NUM_NEBULAS = 0;
     REPORT::n_reports = 0;
     game::current_state.players = player_roster::Make_Roster();
     test_stars::Reset();
@@ -932,7 +928,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
     std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
     std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-    std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
     game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
@@ -959,7 +954,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == expected_planet_count);
     DOCTEST_CHECK(game::current_state.next_colony_id == expected_next_colony_id);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == expected_num_ships);
-    DOCTEST_CHECK(MOX::NUM_NEBULAS == expected_num_nebulas);
     DOCTEST_CHECK(REPORT::n_reports == expected_report_count);
     for (int i = 0; i < MAX_PLAYERS; ++i) {
         const auto expected = NETPROTO::Encode_Player(expected_players[i]);
@@ -1004,7 +998,6 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
         DOCTEST_CHECK(received == expected);
     }
     DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::nebula, expected_nebulas.data(), MAX_NEBULAS * sizeof(s_nebula)) == 0);
     DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());
@@ -1114,18 +1107,18 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     diplodef::COUNCIL_FLAG = 0;
     diplodef::next_council_meeting_turn = 99;
     MOX::antarans.attack_pressure = 8;
-    MOX::nebula[0].x = 44;
+    game::current_state.geometry.nebulas[0].x = 44;
     EVENTS::last_event_year = 654321u;
     EVENTS::event_delay_count = 4;
     game::current_state.history_metadata.next_sample = 77;
 
     DOCTEST_SUBCASE("unchanged snapshot length") {}
     DOCTEST_SUBCASE("snapshot grows") {
-        MOX::NUM_NEBULAS = 3;
+        game::current_state.geometry.nebula_count = 3;
     }
     DOCTEST_SUBCASE("snapshot shrinks") {
-        MOX::NUM_NEBULAS = 1;
-        MOX::nebula[1] = {};
+        game::current_state.geometry.nebula_count = 1;
+        game::current_state.geometry.nebulas[1] = {};
     }
 
     const s_network expected_net = NETMOX::net;
@@ -1137,7 +1130,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     const int16_t expected_planet_count = static_cast<int16_t>(game::current_state.planets.size());
     const int16_t expected_num_colonies = game::current_state.next_colony_id;
     const int16_t expected_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
-    const uint8_t expected_num_nebulas = MOX::NUM_NEBULAS;
     const int16_t expected_report_count = REPORT::n_reports;
     std::vector<s_player> expected_players(game::current_state.players.data(), game::current_state.players.data() + MAX_PLAYERS);
     const auto expected_stars = game::current_state.stars;
@@ -1153,7 +1145,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::array<uint8_t, MAX_PLAYERS> expected_n_msgs = {};
     std::array<s_MSG, 100> expected_msgs = {};
     const auto expected_history = game::current_state.history_metadata;
-    std::vector<s_nebula> expected_nebulas(MOX::nebula, MOX::nebula + MAX_NEBULAS);
     const s_antaran expected_antarans = MOX::antarans;
 
     std::memcpy(expected_reports.data(), REPORT::reports, sizeof(REPORT::reports));
@@ -1182,7 +1173,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     test_stars::Resize(0);
     test_planets::Resize_Dense(0);
     ship_slots::Resize(game::current_state, 0);
-    MOX::NUM_NEBULAS = 0;
     REPORT::n_reports = 0;
     game::current_state.players = player_roster::Make_Roster();
     test_stars::Reset();
@@ -1196,7 +1186,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     std::memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
     std::memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
     std::memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-    std::memset(MOX::nebula, 0, MAX_NEBULAS * sizeof(s_nebula));
     game::current_state.history_metadata = {};
     game_random::Set_Random_Seed(0);
 
@@ -1215,7 +1204,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == expected_planet_count);
     DOCTEST_CHECK(game::current_state.next_colony_id == expected_num_colonies);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == expected_num_ships);
-    DOCTEST_CHECK(MOX::NUM_NEBULAS == expected_num_nebulas);
     DOCTEST_CHECK(REPORT::n_reports == expected_report_count);
     for (int i = 0; i < MAX_PLAYERS; ++i) {
         const auto expected = NETPROTO::Encode_Player(expected_players[i]);
@@ -1233,7 +1221,6 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(std::memcmp(MSG_::n_msgs, expected_n_msgs.data(), sizeof(MSG_::n_msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(MSG_::msgs, expected_msgs.data(), sizeof(MSG_::msgs)) == 0);
     DOCTEST_CHECK(std::memcmp(&MOX::antarans, &expected_antarans, sizeof(expected_antarans)) == 0);
-    DOCTEST_CHECK(std::memcmp(MOX::nebula, expected_nebulas.data(), MAX_NEBULAS * sizeof(s_nebula)) == 0);
     DOCTEST_CHECK(game::current_state.history_metadata == expected_history);
 
     std::vector<uint8_t> payload_roundtrip(Broadcast_Game_Data_Snapshot_Max_Bytes_());

@@ -132,12 +132,12 @@ namespace GEO {
     }
 
     bool __cdecl Point_Is_In_Nebula_N(int16_t x, int16_t y, int16_t nebula_idx) {
-        return Point_Is_In_Nebula(x, y, &MOX::nebula[nebula_idx]);
+        return Point_Is_In_Nebula(x, y, &game::current_state.geometry.nebulas[nebula_idx]);
     }
 
     std::span<const s_nebula> Session_Nebulas_For(const game::s_game_state& world) {
-        if (&world != &game::current_state || !MOX::nebula || MOX::NUM_NEBULAS <= 0) return {};
-        return {MOX::nebula, static_cast<size_t>(MOX::NUM_NEBULAS)};
+        const auto& geometry = world.geometry;
+        return std::span(geometry.nebulas).first(geometry.nebula_count);
     }
 
     bool Point_Is_In_Some_Nebula(int16_t x, int16_t y, std::span<const s_nebula> nebulas) {
@@ -152,7 +152,7 @@ namespace GEO {
 
         while (true) {
             // Check if current index is within the number of active nebulas
-            if ((int16_t)MOX::NUM_NEBULAS <= i) {
+            if (game::current_state.geometry.nebula_count <= i) {
                 return in_any_nebula;
             }
 

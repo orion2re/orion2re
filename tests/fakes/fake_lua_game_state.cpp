@@ -18,7 +18,6 @@ namespace {
     test_stars::Slots<MAX_STARS> systems;
 
     test_colonies::Slots<MAX_PLAYERS> colonies;
-    s_nebula nebulas[MAX_NEBULAS];
     char star_names[829][15];
     uint16_t star_name_indices[829];
 } // namespace
@@ -32,7 +31,8 @@ namespace TEST_LUA_GAME {
         test_planets::Reset(0);
         colonies.Reset();
         game::current_state = std::move(*std::make_unique<game::s_game_state>());
-        memset(nebulas, 0, sizeof(nebulas));
+        game::current_state.geometry.max_x = 506;
+        game::current_state.geometry.max_y = 400;
         for (int index = 0; index < 829; ++index) {
             snprintf(star_names[index], sizeof(star_names[index]), "Star %d", index);
             star_name_indices[index] = static_cast<uint16_t>(index);
@@ -50,7 +50,6 @@ namespace TEST_LUA_GAME {
         ships.Set_Key_At_Row(1, game::id_ship{1});
         test_stars::Resize(2);
         test_planets::Resize_Dense(3);
-        MOX::NUM_NEBULAS = 0;
         MOX::combat_total_ship_count = 2;
         players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         players[0].eliminated = 1;
@@ -133,10 +132,6 @@ namespace MOX {
 
     s_combat_data* combat_data = combat_ships;
 
-    s_nebula* nebula = nebulas;
-    uint8_t NUM_NEBULAS;
-    int16_t MAP_MAX_X = 506;
-    int16_t MAP_MAX_Y = 400;
     s_settings settings = {};
     void* techname_seg;
     const char* roman_literals[21] = {nullptr, "I"};

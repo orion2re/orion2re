@@ -213,8 +213,8 @@ namespace HOMEGEN {
                 star.owner = factions::From_Legacy(-1);
             }
 
-            int32_t dx = ((int32_t)MOX::MAP_MAX_X * (int32_t)MOX::cur_map_scale) / (adj_players * 10);
-            int32_t dy = ((int32_t)MOX::MAP_MAX_Y * (int32_t)MOX::cur_map_scale) / (adj_players * 10);
+            int32_t dx = ((int32_t)game::current_state.geometry.max_x * (int32_t)MOX::cur_map_scale) / (adj_players * 10);
+            int32_t dy = ((int32_t)game::current_state.geometry.max_y * (int32_t)MOX::cur_map_scale) / (adj_players * 10);
             int32_t min_dist_sq = dx * dx + dy * dy;
 
             if (min_dist_sq < 15000) {
@@ -352,8 +352,8 @@ namespace HOMEGEN {
      * @brief Generates space monsters at eligible star systems based on user preferences and map scale.
      */
     void __cdecl Make_System_Monsters() {
-        int16_t scaled_x = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_X);
-        int16_t scaled_y = HAROLD::Get_Scaled_Value(MOX::MAP_MAX_Y);
+        int16_t scaled_x = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_x);
+        int16_t scaled_y = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_y);
         uint32_t dist_limit_sq = (uint32_t)(scaled_x * scaled_x + scaled_y * scaled_y);
 
         if (MOX2::user_wants_n_space_monsters == 255) {

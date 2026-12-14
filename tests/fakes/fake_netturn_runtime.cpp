@@ -51,8 +51,6 @@ namespace MOX {
     int32_t stardate = 0;
     s_settings settings = {};
     s_antaran antarans = {};
-    s_nebula* nebula = nullptr;
-    uint8_t NUM_NEBULAS = 0;
 
 
     s_colony* colony = nullptr;

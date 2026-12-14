@@ -18,7 +18,6 @@ namespace MOX {
     game::id_player local_player{0};
     int32_t stardate = 0;
     s_settings settings = {};
-    uint8_t NUM_NEBULAS = 0;
 
 
     int16_t max_zoom_count = 0;
@@ -31,9 +30,6 @@ namespace MOX {
     uint16_t chance_for_antaran_invasion = 0;
     uint16_t disallow_saves_code = 0;
     int16_t max_map_scale = 0;
-    int16_t MAP_MAX_X = 0;
-    int16_t MAP_MAX_Y = 0;
-    s_nebula* nebula = nullptr;
     s_movable_box moveable_box[5] = {};
     int16_t moveable_box_order[5] = {};
 } // namespace MOX

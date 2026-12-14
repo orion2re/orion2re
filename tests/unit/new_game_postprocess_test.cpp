@@ -22,11 +22,6 @@ namespace {
         test::s_saved_value<MAPGEN::s_monster_generation_config> monsters{MAPGEN::monster_generation_config};
         test::s_saved_value<uint8_t> reveal{MAPGEN::starting_reveal_radius};
         test::s_saved_value<int8_t> game_type{MOX::game_type};
-        test::s_saved_value<int16_t> width{MOX::MAP_MAX_X};
-        test::s_saved_value<int16_t> height{MOX::MAP_MAX_Y};
-        test::s_saved_value<uint8_t> nebula_count{MOX::NUM_NEBULAS};
-        test::s_saved_value<s_nebula*> nebulas{MOX::nebula};
-        std::vector<s_nebula> nebula_storage{MAX_NEBULAS};
         fs::path root;
 
         s_postprocess_state() {
@@ -36,11 +31,9 @@ namespace {
             MAPGEN::monster_generation_config = {};
             MAPGEN::starting_reveal_radius = 0;
             MOX::game_type = 0;
-            MOX::MAP_MAX_X = 506;
-            MOX::MAP_MAX_Y = 400;
-            MOX::NUM_NEBULAS = 0;
-            MOX::nebula = nebula_storage.data();
             auto& world = game::current_state;
+            world.geometry.max_x = 506;
+            world.geometry.max_y = 400;
             world.player_count = 2;
             test_stars::Resize(4);
             test_planets::Resize_Dense(4);

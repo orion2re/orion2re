@@ -157,18 +157,18 @@ namespace SHIPS {
             if (final_x_scaled < left_and_top_spawn_margin) {
                 final_x_scaled = left_and_top_spawn_margin;
             } else {
-                int16_t scaled_map_max_x = (int16_t)((int32_t)MOX::MAP_MAX_X * 10 / map_scale);
-                if (final_x_scaled > (scaled_map_max_x - right_spawn_margin)) {
-                    final_x_scaled = scaled_map_max_x - right_spawn_margin;
+                int16_t scaled_map_max_x = (int16_t)((int32_t)state.geometry.max_x * 10 / map_scale);
+                if (final_x_scaled > (scaled_map_max_x - star_width_half)) {
+                    final_x_scaled = scaled_map_max_x - star_width_half;
                 }
             }
 
             if (final_y_scaled < left_and_top_spawn_margin) {
                 final_y_scaled = left_and_top_spawn_margin;
             } else {
-                int16_t scaled_map_max_y = (int16_t)((int32_t)MOX::MAP_MAX_Y * 10 / map_scale);
-                if (final_y_scaled > (scaled_map_max_y - bottom_spawn_margin)) {
-                    final_y_scaled = scaled_map_max_y - bottom_spawn_margin;
+                int16_t scaled_map_max_y = (int16_t)((int32_t)state.geometry.max_y * 10 / map_scale);
+                if (final_y_scaled > (scaled_map_max_y - (int16_t)MOX::star_height)) {
+                    final_y_scaled = scaled_map_max_y - (int16_t)MOX::star_height;
                 }
             }
 

@@ -25,7 +25,6 @@ namespace {
         auto rows = test_ships::Rows(game::current_state);
         return rows;
     }();
-    s_nebula nebulas[MAX_NEBULAS];
     uint32_t allocation_offset;
     int16_t food_star;
     int16_t weighted_choices[8];
@@ -73,7 +72,6 @@ namespace TEST_MAPGEN {
         players = ::player_roster::Make_Roster();
         colonies.Reset();
         game::current_state = std::move(*std::make_unique<game::s_game_state>());
-        memset(nebulas, 0, sizeof(nebulas));
         memset(MOX::food_per_farmer_table, 0, sizeof(MOX::food_per_farmer_table));
         memset(MOX::planet_size_table, 0, sizeof(MOX::planet_size_table));
         memset(MOX::climate_modifier_table, 0, sizeof(MOX::climate_modifier_table));
@@ -94,10 +92,9 @@ namespace TEST_MAPGEN {
         game::current_state.player_count = 0;
         test_planets::Resize_Dense(0);
         ship_slots::Resize(game::current_state, 0);
-        MOX::NUM_NEBULAS = 0;
         MOX::game_type = 0;
-        MOX::MAP_MAX_X = 506;
-        MOX::MAP_MAX_Y = 400;
+        current_state.geometry.max_x = 506;
+        current_state.geometry.max_y = 400;
         const uint64_t empty_ship_generations[MAX_SHIPS] = {};
         orion2re::lua::game::Restore_Ship_Generation_State(
             empty_ship_generations, MAX_SHIPS);
@@ -266,13 +263,13 @@ namespace orion2re::lua {
         ++galaxy_provider_calls;
         *invoked = galaxy_provider_active;
         if (!galaxy_provider_active) return true;
-        galaxy_provider_isolated =
-            game::internal::galaxy_planet_candidate == &current_state &&
-            MOX::nebula != nebulas;
+        galaxy_provider_isolated = game::internal::galaxy_planet_candidate == &current_state;
         galaxy_provider_topology_generation =
             game::internal::Topology_Generation();
         galaxy_provider_ship_generation = game::Ship_Generation(0);
-        test_stars::Record(0).x = galaxy_provider_invalid ? MOX::MAP_MAX_X : 77;
+        test_stars::Record(0).x = galaxy_provider_invalid ? current_state.geometry.max_x : 77;
+        current_state.geometry.nebulas[0] = {31, 42, 1};
+        current_state.geometry.nebula_count = 1;
         current_state.planets.at(orion2re::id_planet{0}).climate = PLANET_CLIMATE_GAIA;
         ++current_state.leaders[0].xp;
         game_random::Random(100);
@@ -391,11 +388,7 @@ namespace orion2re::lua::game {
 namespace MOX {
 
 
-    s_nebula* nebula = nebulas;
-    uint8_t NUM_NEBULAS;
     int8_t game_type;
-    int16_t MAP_MAX_X;
-    int16_t MAP_MAX_Y;
     s_animation_header* screen_seg = nullptr;
     uint8_t g_galaxy_age;
     int16_t zoom_count;

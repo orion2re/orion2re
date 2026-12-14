@@ -190,11 +190,8 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
         DOCTEST_CHECK(game::current_state.stars == live_stars);
         DOCTEST_CHECK(game::current_state.planets.empty());
     }
-    test::s_saved_value nebula_ptr{MOX::nebula};
-    test::s_saved_value nebula_count{MOX::NUM_NEBULAS};
-    s_nebula live_geometry[]{{100, 200, 0}};
-    MOX::nebula = live_geometry;
-    MOX::NUM_NEBULAS = 1;
+    game::current_state.geometry.nebulas[0] = {100, 200, 0};
+    game::current_state.geometry.nebula_count = 1;
     auto world = std::make_unique<game::s_game_state>(game::current_state);
     world->stars.at(*star).spectral_class = STAR_CLASS_BLACK_HOLE;
     world->stars.at(*star).x = 100;
@@ -1046,7 +1043,7 @@ DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths wi
     DOCTEST_CHECK(game::current_state.players[0] == live);
 }
 
-DOCTEST_TEST_CASE("detached ETA uses the supplied nebula geometry, not the session geometry") {
+DOCTEST_TEST_CASE("detached ETA uses the world's nebula geometry, not the live geometry") {
     test::s_game_state fixture;
     auto world = std::make_unique<game::s_game_state>();
     const auto destination = game::Create_Star(*world);
@@ -1067,17 +1064,16 @@ DOCTEST_TEST_CASE("detached ETA uses the supplied nebula geometry, not the sessi
     } animation;
     animation.header.width = animation.header.height = animation.header.frame_count = 1;
     test::s_saved_value picture{MOX::nebula_pict_seg[0][3]};
-    test::s_saved_value nebula_ptr{MOX::nebula};
-    test::s_saved_value nebula_count{MOX::NUM_NEBULAS};
     MOX::nebula_pict_seg[0][3] = &animation.header;
-    const s_nebula supplied[]{{30, 0, 0}};
-    s_nebula session[]{supplied[0]};
-    MOX::nebula = session;
-    MOX::NUM_NEBULAS = 1;
+    auto& live_geometry = game::current_state.geometry;
+    live_geometry.nebulas[0] = {30, 0, 0};
+    live_geometry.nebula_count = 1;
 
     SHIPMOVE::Update_Ship_ETAs(*world, game::NO_PLAYER);
     DOCTEST_CHECK(world->ships.at(key).turns_left == 2);
-    SHIPMOVE::Update_Ship_ETAs(*world, game::NO_PLAYER, supplied);
+    world->geometry.nebulas[0] = {30, 0, 0};
+    world->geometry.nebula_count = 1;
+    SHIPMOVE::Update_Ship_ETAs(*world, game::NO_PLAYER);
     DOCTEST_CHECK(world->ships.at(key).turns_left == 3);
     const auto planet = game::Create_Planet(*world, {.star_id = *destination});
     DOCTEST_REQUIRE(planet);
@@ -1088,19 +1084,20 @@ DOCTEST_TEST_CASE("detached ETA uses the supplied nebula geometry, not the sessi
     world->player_count = 2;
     world->colonies.at(*colony).buildings[BUILDING_WARP_INTERDICTOR] = 1;
     world->stars.at(*destination).has_warp_field_interdictor.set_slot(1);
-    ERICNET::Remove_Building(*world, *colony, BUILDING_WARP_INTERDICTOR, supplied);
+    ERICNET::Remove_Building(*world, *colony, BUILDING_WARP_INTERDICTOR);
     DOCTEST_CHECK(world->colonies.at(*colony).buildings[BUILDING_WARP_INTERDICTOR] == 0);
     s_ship_move_info info{};
     const game::id_ship fleet[]{key};
     const game::s_star_destination target{game::e_star_destination::star, *destination};
-    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, target, &info, std::nullopt, supplied) == SHIPMOVE::e_fleet_evaluation::can_move);
+    const auto nebulas = GEO::Session_Nebulas_For(*world);
+    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, target, &info, std::nullopt, nebulas) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(info.turns_left == 3);
     DOCTEST_CHECK(world->ships.at(key).turns_left == 3);
-    session[0].x = 300;
+    live_geometry.nebulas[0].x = 300;
     world->colonies.at(*colony).buildings[BUILDING_WARP_INTERDICTOR] = 1;
     world->stars.at(*destination).has_warp_field_interdictor.set_slot(1);
-    ERICNET::Remove_Building(*world, *colony, BUILDING_WARP_INTERDICTOR, supplied);
-    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, target, &info, std::nullopt, supplied) == SHIPMOVE::e_fleet_evaluation::can_move);
+    ERICNET::Remove_Building(*world, *colony, BUILDING_WARP_INTERDICTOR);
+    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, target, &info, std::nullopt, nebulas) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(info.turns_left == 3);
     DOCTEST_CHECK(world->ships.at(key).turns_left == 3);
     DOCTEST_CHECK(game::current_state.ships.empty());
@@ -1141,16 +1138,14 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     struct Animation { s_animation_header header{}; uint32_t offset = offsetof(Animation, pixel); uint8_t pixel = 6; } animation;
     animation.header.width = animation.header.height = animation.header.frame_count = 1;
     test::s_saved_value picture{MOX::nebula_pict_seg[0][3]};
-    test::s_saved_value nebula_ptr{MOX::nebula};
-    test::s_saved_value nebula_count{MOX::NUM_NEBULAS};
     MOX::nebula_pict_seg[0][3] = &animation.header;
-    const s_nebula geometry[]{{30, 0, 0}};
-    s_nebula live_geometry[]{{300, 0, 0}};
-    MOX::nebula = live_geometry;
-    MOX::NUM_NEBULAS = 1;
-    const game::s_planning_context inputs{geometry};
+    world->geometry.nebulas[0] = {30, 0, 0};
+    world->geometry.nebula_count = 1;
+    auto& live_geometry = game::current_state.geometry;
+    live_geometry.nebulas[0] = {300, 0, 0};
+    live_geometry.nebula_count = 1;
     AIDATA::s_state ai{};
-    DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(&ai, world.get(), GAME_DIFFICULTY_TUTOR, 0, 35000, inputs));
+    DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(&ai, world.get(), GAME_DIFFICULTY_TUTOR, 0, 35000));
     DOCTEST_CHECK(AIDATA::N_Turns_From_To(&ai.routes, *source, *target, player.id).value_or(0) == 3);
     DOCTEST_CHECK(ai.routes.ship_direct.Find(ship_key, *alternate).value_or(0) == 2);
     AIMOVE::s_ai_movement_context ctx{player.id, &player, nullptr, world.get(), 0, 0, ai.planning};
@@ -1158,7 +1153,7 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     auto route = AIMOVE::Move_Ships_With_Possible_Intermediate(&ctx, fleet, *target);
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 3);
-    live_geometry[0].x = 30;
+    live_geometry.nebulas[0].x = 30;
     route = AIMOVE::Move_Ships_With_Possible_Intermediate(&ctx, fleet, *target);
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 3);

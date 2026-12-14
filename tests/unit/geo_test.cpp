@@ -14,7 +14,7 @@ namespace test_geo_runtime {
 
 namespace {
     struct s_nebula_runtime_scope {
-        s_nebula* saved_nebula = MOX::nebula;
+        game::s_galaxy_geometry saved_geometry = game::current_state.geometry;
         std::array<uint8_t, sizeof(MOX::nebula_pict_seg)> saved_pictures;
 
         s_nebula_runtime_scope() {
@@ -22,7 +22,7 @@ namespace {
         }
 
         ~s_nebula_runtime_scope() {
-            MOX::nebula = saved_nebula;
+            game::current_state.geometry = saved_geometry;
             memcpy(MOX::nebula_pict_seg, saved_pictures.data(), sizeof(MOX::nebula_pict_seg));
         }
     };

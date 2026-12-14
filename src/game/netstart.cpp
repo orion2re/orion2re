@@ -507,7 +507,7 @@ namespace NETSTART {
         RUSS::Mox_Sync_Update();
 
         if (NETMOX::net.network_sync_complete_flag == 0) {
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
         }
 
         if (game::current_state.player_count > 0) {
@@ -738,7 +738,7 @@ namespace NETSTART {
         }
 
         if (NETMOX::net.network_sync_complete_flag == 0) {
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
             if (std::ssize(game::current_state.stars) > 0) {
                 for (auto& [key, star] : game::current_state.stars) {
                     star.in_nebula = 0;

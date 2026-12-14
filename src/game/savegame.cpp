@@ -16,6 +16,7 @@
 #include "game/game_origin.h"
 #include "creation_serialization.h"
 #include "history_serialization.h"
+#include "nebula_serialization.h"
 #include "colony_reservations.h"
 
 #include "config/config_loader.h"
@@ -607,18 +608,6 @@ namespace SAVEGAME {
             box->content_offset_y = reader->Read_Int16();
         }
 
-        void Write_Nebula(SERIAL::Writer_* writer, const s_nebula* nebula) {
-            writer->Write_Int16(nebula->x);
-            writer->Write_Int16(nebula->y);
-            writer->Write_Int8(nebula->type);
-        }
-
-        void Read_Nebula(SERIAL::Reader_* reader, s_nebula* nebula) {
-            nebula->x = reader->Read_Int16();
-            nebula->y = reader->Read_Int16();
-            nebula->type = reader->Read_Int8();
-        }
-
         bool Loaded_Event_Is_Valid(const game::s_game_state& state, int type, const s_event_data& event) {
             if (event.status < 0 || event.status > 6) return false;
             if (event.status == 0 || event.status == 3) return true;
@@ -798,11 +787,11 @@ namespace SAVEGAME {
             writer->Write_Int16(MOX::max_map_scale);
             writer->Write_Int16(MOX::max_zoom_count);
             writer->Write_Uint8(MOX::star_bg_index);
-            writer->Write_Int16(MOX::MAP_MAX_X);
-            writer->Write_Int16(MOX::MAP_MAX_Y);
+            writer->Write_Int16(state.geometry.max_x);
+            writer->Write_Int16(state.geometry.max_y);
             writer->Write_Uint16(MOX::fleet_icon_button_count);
-            writer->Write_Uint8(MOX::NUM_NEBULAS);
-            for (int i = 0; i < MOX::NUM_NEBULAS; ++i) Write_Nebula(writer, &MOX::nebula[i]);
+            writer->Write_Uint8(state.geometry.nebula_count);
+            for (int i = 0; i < state.geometry.nebula_count; ++i) SERIAL::Write_Nebula(*writer, state.geometry.nebulas[i]);
             SERIAL::Write_History_Metadata(*writer, state.history_metadata);
             writer->Write_Uint16(REPORT::n_reports);
             for (int i = 0; i < MAX_REPORTS; ++i) SERIAL::Write_Report(writer, &REPORT::reports[i]);
@@ -924,22 +913,27 @@ namespace SAVEGAME {
             MOX::max_map_scale = reader->Read_Int16();
             MOX::max_zoom_count = reader->Read_Int16();
             MOX::star_bg_index = reader->Read_Uint8();
-            MOX::MAP_MAX_X = reader->Read_Int16();
-            MOX::MAP_MAX_Y = reader->Read_Int16();
+            auto& geometry = state.geometry;
+            geometry.max_x = reader->Read_Int16();
+            geometry.max_y = reader->Read_Int16();
             MOX::fleet_icon_button_count = reader->Read_Uint16();
             if (version == LEGACY_VERSION) {
-                for (int i = 0; i < ORIGINAL_MAX_NEBULAS; ++i) Read_Nebula(reader, &MOX::nebula[i]);
-                MOX::NUM_NEBULAS = reader->Read_Uint8();
-                if (MOX::NUM_NEBULAS > ORIGINAL_MAX_NEBULAS) return false;
+                for (int i = 0; i < ORIGINAL_MAX_NEBULAS; ++i) {
+                    if (!SERIAL::Read_Nebula(*reader, geometry.nebulas[i])) return false;
+                }
+                geometry.nebula_count = reader->Read_Uint8();
+                if (geometry.nebula_count > ORIGINAL_MAX_NEBULAS) return false;
             } else {
-                MOX::NUM_NEBULAS = reader->Read_Uint8();
-                if (MOX::NUM_NEBULAS > MAX_NEBULAS) return false;
-                for (int i = 0; i < MOX::NUM_NEBULAS; ++i) Read_Nebula(reader, &MOX::nebula[i]);
+                geometry.nebula_count = reader->Read_Uint8();
+                if (geometry.nebula_count > MAX_NEBULAS) return false;
+                for (int i = 0; i < geometry.nebula_count; ++i) {
+                    if (!SERIAL::Read_Nebula(*reader, geometry.nebulas[i])) return false;
+                }
             }
-            memset(&MOX::nebula[MOX::NUM_NEBULAS], 0, (MAX_NEBULAS - MOX::NUM_NEBULAS) * sizeof(*MOX::nebula));
+            std::fill(geometry.nebulas.begin() + geometry.nebula_count, geometry.nebulas.end(), s_nebula{});
             if (version != LEGACY_VERSION) {
-                for (int i = 0; i < MOX::NUM_NEBULAS; ++i) {
-                    if (MOX::nebula[i].type < 0 || MOX::nebula[i].type >= 12) return false;
+                for (int i = 0; i < geometry.nebula_count; ++i) {
+                    if (geometry.nebulas[i].type < 0 || geometry.nebulas[i].type >= 12) return false;
                 }
             }
             if (!SERIAL::Read_History_Metadata(*reader, state.history_metadata)) return false;
