@@ -12,6 +12,6 @@ namespace NEXTTURN {
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
     bool Next_Turn_Calc();
 
-    /** Returns the winning player index, or -1 when no winner has been determined yet. */
-    game::id_player Get_Winner();
+    /** Returns the winning player ID, or NO_PLAYER when none is found. */
+    game::id_player Get_Winner(const game::s_game_state& state);
 } // namespace NEXTTURN

@@ -1199,7 +1199,9 @@ namespace DIP_SCRN {
         fields::Deactivate_Auto_Function();
 
         int16_t modifier = diplomac::Find_Worst_Modifier(MOX::local_player, current_ambassador);
-        if (modifier <= -100 || diplodef::COUNCIL_FLAG == 2 || diplodef::COUNCIL_FLAG == 3) {
+        const auto phase = game::current_state.council.phase;
+        if (modifier <= -100 || phase == game::e_council_phase::local_nominee_won ||
+            phase == game::e_council_phase::other_nominee_won) {
             response_message = 0x7E;
             if (game::current_state.players.at(MOX::local_player.id).treaty[current_ambassador.id] < 4) {
                 response_message = 0x7F;

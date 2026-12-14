@@ -1714,7 +1714,8 @@ namespace EVENTS {
         auto& event_data = game::current_state.events.records;
         if (game_random::Random(40 /* 0x28 */) == 1) {
             // Check if stardate is past 35050 and the Galactic Council hasn't been established.
-            if (MOX::stardate > 35050 /* 35000 + 50 */ && diplodef::COUNCIL_FLAG == 0) {
+            if (MOX::stardate > 35050 /* 35000 + 50 */ &&
+                game::current_state.council.phase == game::e_council_phase::not_convened) {
                 event_data[EVENT_EMPIRES_RANKING].status = 6; /* Just Started */
                 event_data[EVENT_EMPIRES_RANKING].amount = (int16_t)(game_random::Random(4) - 1);
             }
@@ -1963,7 +1964,7 @@ namespace EVENTS {
 
             if (max_colonies >= threshold ||
                 (current_amount == 2 && max_colonies >= (half_stars - 2) &&
-                    max_colonies < half_stars && diplodef::COUNCIL_FLAG == 0)) {
+                    max_colonies < half_stars && game::current_state.council.phase == game::e_council_phase::not_convened)) {
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].target_id = max_colonies;
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].player = game::current_state.players[top_player].id;
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].status = 6 /* EVENT_JUST_STARTED */;

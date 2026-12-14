@@ -53,10 +53,6 @@ namespace MSG_ {
     uint8_t max_msgs[MAX_PLAYERS] = {};
 } // namespace MSG_
 
-namespace diplodef {
-    int16_t next_council_meeting_turn = 0;
-    int16_t COUNCIL_FLAG = 0;
-} // namespace diplodef
 
 namespace INITSHIP {
     void __cdecl Load_Doom_Star_Ship_Design(
