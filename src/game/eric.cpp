@@ -17,7 +17,7 @@ namespace ERIC {
 
     void __cdecl Eric_Init() {
         COLONY::Init_Colonies();
-        EVENTS::Init_Events();
+        EVENTS::Init_Events(game::current_state, MOX::stardate);
     }
 
     void __cdecl Set_Fade_Percent(int16_t percent) {

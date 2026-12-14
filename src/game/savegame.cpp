@@ -608,30 +608,30 @@ namespace SAVEGAME {
             box->content_offset_y = reader->Read_Int16();
         }
 
-        bool Loaded_Event_Is_Valid(const game::s_game_state& state, int type, const s_event_data& event) {
+        bool Loaded_Event_Is_Valid(const game::s_game_state& state, int type, const game::s_event_data& event) {
             if (event.status < 0 || event.status > 6) return false;
             if (event.status == 0 || event.status == 3) return true;
-            if (legacy_world::Encode_Player_Slot(event.player.get()) < -1 || legacy_world::Encode_Player_Slot(event.player.get()) >= state.player_count) return false;
+            if (legacy_world::Encode_Player_Slot(event.player) < -1 || legacy_world::Encode_Player_Slot(event.player) >= state.player_count) return false;
 
             const int target = event.target_id;
             const auto targets_planet = [&] {
-                return state.planets.contains(event.planet_target.get());
+                return state.planets.contains(event.planet_target);
             };
-            const bool has_colony_target = state.colonies.contains(event.colony_target.get()) ||
-                (event.status == 5 && event.colony_target.get() == game::NO_COLONY && targets_planet());
+            const bool has_colony_target = state.colonies.contains(event.colony_target) ||
+                (event.status == 5 && event.colony_target == game::NO_COLONY && targets_planet());
             switch (type) {
                 case EVENT_DERELICT:
-                    return legacy_world::Encode_Player_Slot(event.player.get()) >= 0 && target >= 0 && target < TECH_APP_COUNT &&
+                    return legacy_world::Encode_Player_Slot(event.player) >= 0 && target >= 0 && target < TECH_APP_COUNT &&
                         event.amount >= 0 && event.amount < TECH_APP_COUNT;
                 case EVENT_COMPUTER_VIRUS:
                 case EVENT_DONATION:
                 case EVENT_PIRATE_RAID:
                 case EVENT_SERENDIPITY:
-                    return legacy_world::Encode_Player_Slot(event.player.get()) >= 0;
+                    return legacy_world::Encode_Player_Slot(event.player) >= 0;
                 case EVENT_DIPLOMATIC_BLUNDER:
                 case EVENT_DIPLOMATIC_MARRIAGE:
                 case EVENT_EMPIRE_SURRENDERS:
-                    return legacy_world::Encode_Player_Slot(event.player.get()) >= 0 && target >= 0 && target < state.player_count;
+                    return legacy_world::Encode_Player_Slot(event.player) >= 0 && target >= 0 && target < state.player_count;
                 case EVENT_CLIMATIC_CHANGE:
                 case EVENT_INDUSTRIAL_ACCIDENT:
                 case EVENT_MINERAL_DEPLETION:
@@ -644,15 +644,15 @@ namespace SAVEGAME {
                 case EVENT_POPULATION_BOOM:
                     return has_colony_target;
                 case EVENT_FREAK_ACCIDENT:
-                    return (event.ship_target.get() != game::NO_SHIP
-                            ? event.status == 5 || state.ships.contains(event.ship_target.get())
+                    return (event.ship_target != game::NO_SHIP
+                            ? event.status == 5 || state.ships.contains(event.ship_target)
                             : target >= 0 && target < static_cast<int16_t>(state.ship_slots.size())) &&
                         event.amount >= -1 && event.amount < MAX_LEADERS;
                 case EVENT_PIRATE_ACTIVITY:
-                    return state.stars.contains(event.star_target.get()) && event.max_amount != 0;
+                    return state.stars.contains(event.star_target) && event.max_amount != 0;
                 case EVENT_SUPERNOVA:
                 case EVENT_TIME_SPACE_ANOMALY:
-                    return state.stars.contains(event.star_target.get());
+                    return state.stars.contains(event.star_target);
                 case EVENT_SPACE_AMOEBA:
                 case EVENT_SPACE_CRYSTAL:
                 case EVENT_SPACE_DRAGON:
@@ -660,15 +660,15 @@ namespace SAVEGAME {
                 case EVENT_SPACE_HYDRA:
                     // Status 1 carries a spawn star; displaying status 6 clears it.
                     // Status 4 carries an attacked planet, not a star.
-                    if (event.status == 1 || event.status == 6) return event.star_target.get() == game::NO_STAR || state.stars.contains(event.star_target.get());
+                    if (event.status == 1 || event.status == 6) return event.star_target == game::NO_STAR || state.stars.contains(event.star_target);
                     if (event.status == 5) return true;
-                    if (event.status == 4 || (event.status == 2 && event.colony_target.get() != game::NO_COLONY)) {
-                        return event.planet_target.get() == game::NO_PLANET || targets_planet();
+                    if (event.status == 4 || (event.status == 2 && event.colony_target != game::NO_COLONY)) {
+                        return event.planet_target == game::NO_PLANET || targets_planet();
                     }
-                    return event.star_target.get() == game::NO_STAR || state.stars.contains(event.star_target.get()) || targets_planet();
+                    return event.star_target == game::NO_STAR || state.stars.contains(event.star_target) || targets_planet();
                 case EVENT_UNSTABLE_WORMHOLE:
-                    return state.stars.contains(event.star_target.get()) ||
-                        (event.star_target.get() == game::NO_STAR && event.amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
+                    return state.stars.contains(event.star_target) ||
+                        (event.star_target == game::NO_STAR && event.amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
                 case EVENT_EMPIRE_GROWN_IN_STRENGTH:
                 case EVENT_EMPIRES_RANKING:
                     return event.amount >= 0 && event.amount <= 3;
@@ -732,7 +732,7 @@ namespace SAVEGAME {
                 if (leader.type != LEADER_TYPE_SHIP || !state.ships.contains(leader.ship_location)) return false;
             }
             for (int i = 0; i < EVENT_COUNT; ++i) {
-                if (!Loaded_Event_Is_Valid(state, i, EVENTS::event_data[i])) return false;
+                if (!Loaded_Event_Is_Valid(state, i, state.events.records[i])) return false;
             }
             return true;
         }
@@ -798,7 +798,7 @@ namespace SAVEGAME {
             writer->Write_Uint8(REPORT::done_player_reports.To_Byte());
             writer->Write_Bytes(REPORT::something_interesting_happened, sizeof(REPORT::something_interesting_happened));
             writer->Write_Bytes(REPORT::done_colonize_check, sizeof(REPORT::done_colonize_check));
-            for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Write_Event(*writer, state, EVENTS::event_data[i], i);
+            for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Write_Event(*writer, state, state.events.records[i], i);
             for (int i = 0; i < MAX_MESSAGES; ++i) SERIAL::Write_Message(writer, &MSG_::msgs[i]);
             writer->Write_Bytes(MSG_::first_msg, sizeof(MSG_::first_msg));
             writer->Write_Bytes(MSG_::max_msgs, sizeof(MSG_::max_msgs));
@@ -810,8 +810,8 @@ namespace SAVEGAME {
             writer->Write_Uint16(MOX::antaran_resource_level);
             writer->Write_Uint16(MOX::chance_for_antaran_invasion);
             writer->Write_Uint16(MOX::disallow_saves_code);
-            writer->Write_Uint32(EVENTS::last_event_year);
-            writer->Write_Int16(EVENTS::event_delay_count);
+            writer->Write_Uint32(state.events.last_event_stardate);
+            writer->Write_Int16(state.events.delay_count);
             Write_Antaran(writer, &MOX::antarans);
             writer->Write_Int16(MOX::cur_map_scale);
             writer->Write_Int16(MOX::cur_map_x);
@@ -947,7 +947,7 @@ namespace SAVEGAME {
             reader->Read_Bytes(REPORT::done_colonize_check, colonize_check_size);
             memset(REPORT::done_colonize_check + colonize_check_size, 0, sizeof(REPORT::done_colonize_check) - colonize_check_size);
             for (int i = 0; i < EVENT_COUNT; ++i) {
-                auto& event = EVENTS::event_data[i];
+                auto& event = state.events.records[i];
                 SERIAL::Read_Event(*reader, state, event, i, version);
                 if (validate_references) SERIAL::Import_Event_Ship_Target(state, event, i);
             }
@@ -965,8 +965,8 @@ namespace SAVEGAME {
             MOX::antaran_resource_level = reader->Read_Uint16();
             MOX::chance_for_antaran_invasion = reader->Read_Uint16();
             MOX::disallow_saves_code = reader->Read_Uint16();
-            EVENTS::last_event_year = reader->Read_Uint32();
-            EVENTS::event_delay_count = reader->Read_Int16();
+            state.events.last_event_stardate = reader->Read_Uint32();
+            state.events.delay_count = reader->Read_Int16();
             Read_Antaran(reader, &MOX::antarans);
             MOX::cur_map_scale = reader->Read_Int16();
             MOX::cur_map_x = reader->Read_Int16();
@@ -1256,14 +1256,14 @@ namespace SAVEGAME {
                 return fail_after_native_read();
             }
             for (int i = 0; i < EVENT_COUNT; ++i) {
-                auto& event = EVENTS::event_data[i];
-                const auto target = event.colony_target.get();
+                auto& event = loaded.events.records[i];
+                const auto target = event.colony_target;
                 if (SERIAL::Event_Targets_Colony(i) && event.status == 5 &&
                     target.id < loaded.next_colony_id && !loaded.colonies.contains(target)) {
                     // Older writers left a finished report pointing at an
                     // erased colony without recording its planet.
                     event.colony_target = game::NO_COLONY;
-                    if (!loaded.planets.contains(event.planet_target.get())) {
+                    if (!loaded.planets.contains(event.planet_target)) {
                         event.status = 3;
                         event.player = legacy_world::Decode_Player_Slot(-1);
                     }

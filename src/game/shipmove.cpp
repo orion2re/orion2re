@@ -741,7 +741,7 @@ namespace SHIPMOVE {
         if (player != game::NO_PLAYER) {
             // Check for Orion discovery
             if (destination.system_special == SYSTEM_SPECIAL_ORION_STAR && destination.visited.none()) {
-                EVENTS::Event_Orion_Discovered(player);
+                EVENTS::Event_Orion_Discovered(current_state, player);
             }
 
             // Update colony ship arrival flags

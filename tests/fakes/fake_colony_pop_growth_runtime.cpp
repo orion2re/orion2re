@@ -266,24 +266,24 @@ namespace EVENTS {
         TEST_COLONY_POP_GROWTH::services.eliminated.push_back(player);
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly_At_Star(int16_t star) {
+    int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state&, int16_t star) {
         TEST_COLONY_POP_GROWTH::services.anomalies.push_back(star);
         return TEST_COLONY_POP_GROWTH::services.anomaly_result;
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly(game::id_colony) {
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Colony_Researching(game::id_colony) {
+    int16_t Event_Check_Colony_Researching(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Population_Boom(game::id_colony) {
+    int16_t Event_Check_Population_Boom(const game::s_game_state&, game::id_colony) {
         return population_boom;
     }
 
-    int16_t __cdecl Event_Check_Plague(game::id_colony) {
+    int16_t Event_Check_Plague(const game::s_game_state&, game::id_colony) {
         return plague;
     }
 }

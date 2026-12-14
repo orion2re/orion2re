@@ -34,7 +34,6 @@ namespace {
 
 DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events and geometry as ordinary scoring") {
     test::s_game_state fixture;
-    test::s_saved_array saved_events{EVENTS::event_data};
     s_saved_rng rng;
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 2;
@@ -91,12 +90,12 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
         }
         if (ordinary.target_planet && threat) DOCTEST_CHECK(threat->attack.planet_id == *ordinary.target_planet);
     };
-    EVENTS::event_data[EVENT_HYPERSPACE_FLUX].status = 0;
+    game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 0;
     compare(true);
     ai.planning.hyperspace_flux = true;
     compare(false);
     ai.planning.hyperspace_flux = false;
-    EVENTS::event_data[EVENT_HYPERSPACE_FLUX].status = 2;
+    game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 2;
     compare(true);
     ai.planning.nebulas = geometry;
     ai.stars[*target].possible_strengths[1][0][3] = 1000;
@@ -105,7 +104,7 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
     DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, {game::e_star_destination::star, *target}, &movement, ai.planning) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(movement.turns_left == 3);
     compare(false);
-    EVENTS::event_data[EVENT_HYPERSPACE_FLUX].status = 0;
+    game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 0;
     compare(false);
 }
 
@@ -1160,9 +1159,8 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     DOCTEST_CHECK(game::current_state.ships.empty());
 }
 
-DOCTEST_TEST_CASE("detached settlement and fleet preflight consult supplied event values") {
+DOCTEST_TEST_CASE("detached settlement and fleet preflight consult their own event records") {
     test::s_game_state fixture;
-    test::s_saved_array saved_events{EVENTS::event_data};
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 1;
     world->next_colony_id = 70000;
@@ -1184,23 +1182,22 @@ DOCTEST_TEST_CASE("detached settlement and fleet preflight consult supplied even
     world->players[0].ship_speed = 2;
     world->stars.at(*from).has_colony.set_slot(0);
     world->stars.at(*to).has_colony.set_slot(0);
-    EVENTS::event_data[EVENT_TIME_SPACE_ANOMALY].status = 2;
-    EVENTS::event_data[EVENT_TIME_SPACE_ANOMALY].star_target = *from;
-    EVENTS::event_data[EVENT_PLAGUE].status = 2;
-    EVENTS::event_data[EVENT_PLAGUE].colony_target = *c1;
-    EVENTS::event_data[EVENT_HYPERSPACE_FLUX].status = 2;
+    auto& live_events = game::current_state.events.records;
+    live_events[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *from};
+    live_events[EVENT_PLAGUE] = {.status = 2, .colony_target = *c1};
+    live_events[EVENT_HYPERSPACE_FLUX].status = 2;
     s_settler_settle_result result{};
     SETTLER::Pop_Tries_To_Settle(*world, *c1, 0, *c2, &result);
     DOCTEST_CHECK(result.source_space_anomaly == 0);
     DOCTEST_CHECK(result.source_plague == 0);
     DOCTEST_CHECK(result.can_settle == 1);
-    auto inputs = game::s_planning_context{};
-    inputs.anomaly_star = *from;
-    SETTLER::Pop_Tries_To_Settle(*world, *c1, 0, *c2, &result, inputs);
+    world->events.records[EVENT_TIME_SPACE_ANOMALY] = live_events[EVENT_TIME_SPACE_ANOMALY];
+    SETTLER::Pop_Tries_To_Settle(*world, *c1, 0, *c2, &result);
     DOCTEST_CHECK(result.source_space_anomaly == 1);
-    inputs.anomaly_star = game::NO_STAR;
-    inputs.plague_colony = *c1;
-    SETTLER::Pop_Tries_To_Settle(*world, *c1, 0, *c2, &result, inputs);
+    world->events.records[EVENT_TIME_SPACE_ANOMALY].star_target = *to;
+    world->events.records[EVENT_PLAGUE] = live_events[EVENT_PLAGUE];
+    SETTLER::Pop_Tries_To_Settle(*world, *c1, 0, *c2, &result);
+    DOCTEST_CHECK(result.source_space_anomaly == 0);
     DOCTEST_CHECK(result.source_plague == 1);
     ship_slots::Resize(*world, 1);
     s_ship_data ship{.id = game::id_ship{90000}};
@@ -1211,8 +1208,8 @@ DOCTEST_TEST_CASE("detached settlement and fleet preflight consult supplied even
     s_ship_move_info move{};
     const game::s_star_destination dest{game::e_star_destination::star, *to};
     DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, dest, &move) == SHIPMOVE::e_fleet_evaluation::can_move);
-    inputs.hyperspace_flux = true;
-    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, dest, &move, inputs) == SHIPMOVE::e_fleet_evaluation::blocked);
+    world->events.records[EVENT_HYPERSPACE_FLUX].status = 2;
+    DOCTEST_CHECK(SHIPMOVE::Evaluate_Fleet_Move(*world, fleet, dest, &move) == SHIPMOVE::e_fleet_evaluation::blocked);
     DOCTEST_CHECK(move.hyperspace_flux == 1);
 }
 

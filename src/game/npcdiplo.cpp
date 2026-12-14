@@ -159,9 +159,9 @@ namespace npcdiplo {
                 continue;
             }
 
-            int16_t flux = EVENTS::Event_Check_Hyperspace_Flux();
+            int16_t flux = EVENTS::Event_Check_Hyperspace_Flux(game::current_state);
             if (flux != 0) {
-                flux = EVENTS::Event_Check_Hyperspace_Flux();
+                flux = EVENTS::Event_Check_Hyperspace_Flux(game::current_state);
                 if (flux != 1 || p_source.traits[TRAIT_TRANS_DIMENSIONAL] != 1) {
                     continue;
                 }
@@ -480,7 +480,7 @@ namespace npcdiplo {
                             diplomac::Declare_Peace(game::current_state.players[j].id, p_i.id);
                         } else {
                             COLCALC::Surrender_Empire(game::current_state, p_i.id, surrender_to);
-                            EVENTS::Event_Surrender(p_i.id, surrender_to);
+                            EVENTS::Event_Surrender(game::current_state, p_i.id, surrender_to);
                         }
                     }
                 }

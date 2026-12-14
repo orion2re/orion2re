@@ -187,7 +187,7 @@ namespace {
         }
         copy(1 + MAX_PLAYERS + BITMAP(MAX_STARS));
         for (int i = 0; i < EVENT_COUNT; ++i) {
-            s_event_data event{};
+            game::s_event_data event{};
             SERIAL::Reader_ reader(data + read, SERIAL::EVENT_BYTES, "test event underflow");
             SERIAL::Read_Event(reader, game::current_state, event, i);
             SERIAL::Writer_ writer(data + write, SERIAL::LEGACY_EVENT_BYTES, "test event overflow");
@@ -609,7 +609,7 @@ namespace {
             auto* bytes = events.data() + i * SERIAL::LEGACY_EVENT_BYTES;
             bytes[1] = 0;
             SERIAL::Reader_ reader(bytes, SERIAL::LEGACY_EVENT_BYTES, "test event underflow");
-            SERIAL::Read_Event(reader, game::current_state, EVENTS::event_data[i], i, 7);
+            SERIAL::Read_Event(reader, game::current_state, game::current_state.events.records[i], i, 7);
         }
         memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
         memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
@@ -654,8 +654,8 @@ namespace {
         MOX::antaran_resource_level = 4321;
         MOX::chance_for_antaran_invasion = 1234;
         MOX::disallow_saves_code = 0xBEEF;
-        EVENTS::last_event_year = 0x12345678;
-        EVENTS::event_delay_count = -123;
+        game::current_state.events.last_event_stardate = 0x12345678;
+        game::current_state.events.delay_count = -123;
         MOX::cur_map_scale = 23;
         MOX::cur_map_x = -144;
         MOX::cur_map_y = 155;
@@ -675,7 +675,6 @@ namespace {
         memset(REPORT::reports, 0, sizeof(REPORT::reports));
         memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
         memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
-        memset(EVENTS::event_data, 0, sizeof(EVENTS::event_data));
         memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
         memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
         memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
@@ -700,8 +699,6 @@ namespace {
         MOX::antaran_resource_level = 0;
         MOX::chance_for_antaran_invasion = 0;
         MOX::disallow_saves_code = 0;
-        EVENTS::last_event_year = 0;
-        EVENTS::event_delay_count = 0;
         MOX::cur_map_scale = 0;
         MOX::cur_map_x = 0;
         MOX::cur_map_y = 0;
@@ -1269,16 +1266,16 @@ DOCTEST_TEST_CASE("legacy event star slots resolve through the supplied roster")
     DOCTEST_REQUIRE(star);
     for (const auto type : {EVENT_UNSTABLE_WORMHOLE, EVENT_SUPERNOVA}) {
         for (const auto key : {*star, game::NO_STAR}) {
-            s_event_data event{};
+            game::s_event_data event{};
             event.star_target = key;
             std::array<uint8_t, SERIAL::LEGACY_EVENT_BYTES> bytes{};
             SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test event overflow");
             SERIAL::Write_Legacy_Event(writer, state, event, type);
             DOCTEST_REQUIRE(writer.Length() == bytes.size());
             SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test event underflow");
-            s_event_data decoded{};
+            game::s_event_data decoded{};
             SERIAL::Read_Event(reader, state, decoded, type, 7);
-            DOCTEST_CHECK(decoded.star_target.get() == key);
+            DOCTEST_CHECK(decoded.star_target == key);
         }
     }
 }
@@ -1838,7 +1835,6 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     int16_t expected_box_order[5] = {};
     s_report expected_reports[MAX_REPORTS] = {};
     s_report expected_legacy_reports[MAX_REPORTS] = {};
-    s_event_data expected_events[36] = {};
     s_MSG expected_messages[MAX_MESSAGES] = {};
     s_MSG expected_legacy_messages[MAX_MESSAGES] = {};
     uint8_t expected_interesting[MAX_PLAYERS] = {};
@@ -1955,7 +1951,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     memcpy(expected_box_order, MOX::moveable_box_order, sizeof(MOX::moveable_box_order));
     const auto expected_history = game::current_state.history_metadata;
     memcpy(expected_reports, REPORT::reports, sizeof(REPORT::reports));
-    memcpy(expected_events, EVENTS::event_data, sizeof(EVENTS::event_data));
+    const auto expected_events = game::current_state.events.records;
     memcpy(expected_messages, MSG_::msgs, sizeof(MSG_::msgs));
     memcpy(expected_interesting, REPORT::something_interesting_happened, sizeof(expected_interesting));
     memcpy(expected_colonize_check, REPORT::done_colonize_check, sizeof(expected_colonize_check));
@@ -2287,7 +2283,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             DOCTEST_CAPTURE(type);
             auto event = expected_events[type];
             SERIAL::Import_Event_Ship_Target(game::current_state, event, type);
-            DOCTEST_CHECK(memcmp(&EVENTS::event_data[type], &event, sizeof(event)) == 0);
+            DOCTEST_CHECK(game::current_state.events.records[type] == event);
         }
         for (int i = 0; i < MAX_MESSAGES; ++i) {
             DOCTEST_CAPTURE(i);
@@ -2325,8 +2321,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(MOX::antaran_resource_level == 4321);
         DOCTEST_CHECK(MOX::chance_for_antaran_invasion == 1234);
         DOCTEST_CHECK(MOX::disallow_saves_code == 0xBEEF);
-        DOCTEST_CHECK(EVENTS::last_event_year == 0x12345678);
-        DOCTEST_CHECK(EVENTS::event_delay_count == -123);
+        DOCTEST_CHECK(game::current_state.events.last_event_stardate == 0x12345678);
+        DOCTEST_CHECK(game::current_state.events.delay_count == -123);
         DOCTEST_CHECK(MOX::cur_map_scale == 23);
         DOCTEST_CHECK(MOX::cur_map_x == -144);
         DOCTEST_CHECK(MOX::cur_map_y == 155);
@@ -2662,14 +2658,15 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     test_stars::Record(0).orbit_planet_ids[2] = open_planet;
     test_stars::Record(0).colonize_player = game::owner_slot{0};
     for (int i = 0; i < EVENT_COUNT; ++i) {
-        EVENTS::event_data[i] = {game::id_player{0}, 2, 0, 0, 0, 1};
-        if (SERIAL::Event_Targets_Colony(i)) EVENTS::event_data[i].colony_target = game::id_colony{0};
+        auto& event = game::current_state.events.records[i];
+        event = {game::id_player{0}, 2, 0, 0, 0, 1};
+        if (SERIAL::Event_Targets_Colony(i)) event.colony_target = game::id_colony{0};
         if (SERIAL::Event_Targets_Star(i) || i == EVENT_UNSTABLE_WORMHOLE) {
-            EVENTS::event_data[i].star_target = game::id_star{0};
+            event.star_target = game::id_star{0};
         }
-        if (SERIAL::Legacy_Event_Targets_Planet(i, 2, 1)) EVENTS::event_data[i].planet_target = game::id_planet{0};
+        if (SERIAL::Legacy_Event_Targets_Planet(i, 2, 1)) event.planet_target = game::id_planet{0};
     }
-    EVENTS::event_data[EVENT_PLAGUE].colony_target = remote_colony;
+    game::current_state.events.records[EVENT_PLAGUE].colony_target = remote_colony;
     game::current_state.colony_reservations[1] = {game::id_colony{70010}, game::id_colony{70011}};
     // This case exercises legacy reservation persistence; online games use allowances.
     MOX::game_type = 0;
@@ -2683,10 +2680,10 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_REQUIRE(load(valid_size));
     DOCTEST_CHECK(game::current_state.colony_reservations == queues);
     for (int i = 0; i < EVENT_COUNT; ++i) {
-        DOCTEST_CHECK(EVENTS::event_data[i].status == (SERIAL::Event_Targets_Ship(i) ? 3 : 2));
+        DOCTEST_CHECK(game::current_state.events.records[i].status == (SERIAL::Event_Targets_Ship(i) ? 3 : 2));
     }
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_COMET].colony_target.get() == game::id_colony{0});
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_PLAGUE].colony_target.get() == remote_colony);
+    DOCTEST_CHECK(game::current_state.events.records[EVENT_COMET].colony_target == game::id_colony{0});
+    DOCTEST_CHECK(game::current_state.events.records[EVENT_PLAGUE].colony_target == remote_colony);
 
     setup();
     auto& roster = game::current_state;
@@ -2717,9 +2714,10 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::at_star, *high_star});
     test_ships::Rows(game::current_state)[1].position.Set({game::e_ship_location::at_star, *high_star});
     test_ships::Rows(game::current_state)[0].prior_jump_gate_destination = *high_star;
-    EVENTS::event_data[EVENT_SUPERNOVA] = {.player = game::id_player{0}, .status = 2, .turn_count = 3, .star_target = *high_star};
-    EVENTS::event_data[EVENT_FREAK_ACCIDENT] = {.player = game::id_player{0}, .status = 2, .target_id = 1, .amount = -1};
-    EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE] = {
+    auto& records = game::current_state.events.records;
+    records[EVENT_SUPERNOVA] = {.player = game::id_player{0}, .status = 2, .turn_count = 3, .star_target = *high_star};
+    records[EVENT_FREAK_ACCIDENT] = {.player = game::id_player{0}, .status = 2, .target_id = 1, .amount = -1};
+    records[EVENT_UNSTABLE_WORMHOLE] = {
         .player = game::id_player{0}, .status = 1, .target_id = 1, .amount = EVENTS::UNSTABLE_WORMHOLE_ANTARES,
     };
     MOX::moveable_box[0].id = 0;
@@ -2754,16 +2752,16 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(game::Leader_Assignment_Row(roster, roster.leaders[1]) == 0);
     DOCTEST_CHECK(roster.leaders[2].location == -1);
     DOCTEST_CHECK(roster.leaders[2].ship_location == game::id_ship{90001});
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_FREAK_ACCIDENT].ship_target.get() == game::id_ship{90001});
+    DOCTEST_CHECK(records[EVENT_FREAK_ACCIDENT].ship_target == game::id_ship{90001});
     DOCTEST_CHECK(MSG_::msgs[1].u.scrap_ship.ship_id.get() == game::id_ship{90001});
     DOCTEST_CHECK((MSG_::msgs[2].u.scrap_ship.ship_idx == 1));
     DOCTEST_CHECK(MSG_::msgs[2].reserved[0] == 42);
     DOCTEST_CHECK(test_ships::Rows(roster)[0] == before);
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == *high_star);
     DOCTEST_CHECK(MSG_::msgs[0].u.artemis.destination.star_id.get() == *high_star);
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_SUPERNOVA].star_target.get() == *high_star);
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE].amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES));
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE].star_target.get() == game::NO_STAR);
+    DOCTEST_CHECK(records[EVENT_SUPERNOVA].star_target == *high_star);
+    DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
+    DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].star_target == game::NO_STAR);
     DOCTEST_CHECK_FALSE(roster.stars.contains(game::id_star{0}));
     DOCTEST_CHECK(game::Star_Key_At_Row(roster, 0) == *high_star);
     DOCTEST_CHECK(roster.planets.at(game::id_planet{0}).star_id == *high_star);
@@ -2823,7 +2821,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     paid.production_spent = 50;
     paid.bought_outright = 50;
     paid.just_produced = COLONY_PRODUCTION_QUEUED_SHIP_BASE;
-    auto& accident = EVENTS::event_data[EVENT_FREAK_ACCIDENT];
+    auto& accident = game::current_state.events.records[EVENT_FREAK_ACCIDENT];
     accident = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1};
     auto& notice = MSG_::msgs[0];
     notice.msg_type = MSG_TYPE_SCRAP_SHIP;
@@ -2853,7 +2851,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(game::Queued_Ship_Key(roster.colonies.at(game::id_colony{0}).producing[0]) == game::NO_SHIP);
     DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
-    DOCTEST_CHECK(accident.ship_target.get() == game::NO_SHIP);
+    DOCTEST_CHECK(accident.ship_target == game::NO_SHIP);
     DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, notice.u.scrap_ship) == nullptr);
     DOCTEST_CHECK(roster.ships.contains(reused));
 
@@ -2933,27 +2931,27 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
 
     for (int8_t status : {1, 2, 4, 5, 6}) {
         setup();
-        EVENTS::event_data[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, status, 0, static_cast<int16_t>(status == 1 ? 0 : -1), -1, -1};
+        game::current_state.events.records[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, status, 0, static_cast<int16_t>(status == 1 ? 0 : -1), -1, -1};
         DOCTEST_REQUIRE(load(write()));
-        DOCTEST_CHECK(EVENTS::event_data[EVENT_SPACE_AMOEBA].status == status);
+        DOCTEST_CHECK(game::current_state.events.records[EVENT_SPACE_AMOEBA].status == status);
     }
     setup();
-    EVENTS::event_data[EVENT_EARTHQUAKE] = {game::id_player{100}, 3, 0, 5000, 0, 0};
+    game::current_state.events.records[EVENT_EARTHQUAKE] = {game::id_player{100}, 3, 0, 5000, 0, 0};
     DOCTEST_REQUIRE(load(write()));
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_EARTHQUAKE].status == 3);
+    DOCTEST_CHECK(game::current_state.events.records[EVENT_EARTHQUAKE].status == 3);
 
     for (const bool recorded_planet : {false, true}) {
         setup();
         game::current_state.colonies.erase(game::id_colony{0});
         test_planets::Record(0).colony_id = game::NO_COLONY;
-        auto& report = EVENTS::event_data[EVENT_EARTHQUAKE];
+        auto& report = game::current_state.events.records[EVENT_EARTHQUAKE];
         report = {.player = game::id_player{0}, .status = 5, .amount = 2, .max_amount = 1,
             .planet_target = recorded_planet ? game::id_planet{0} : game::NO_PLANET,
             .colony_target = recorded_planet ? game::NO_COLONY : game::id_colony{0}};
         DOCTEST_REQUIRE(load(write()));
         DOCTEST_CHECK(report.status == (recorded_planet ? 5 : 3));
-        DOCTEST_CHECK(report.planet_target.get() == (recorded_planet ? game::id_planet{0} : game::NO_PLANET));
-        DOCTEST_CHECK(report.colony_target.get() == game::NO_COLONY);
+        DOCTEST_CHECK(report.planet_target == (recorded_planet ? game::id_planet{0} : game::NO_PLANET));
+        DOCTEST_CHECK(report.colony_target == game::NO_COLONY);
     }
 
     for (int scenario = 0; scenario < 24; ++scenario) {
@@ -2979,15 +2977,15 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
             case 10: test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(5000)}; break;
             case 11: test_planets::Record(0).orbit = -1; break;
             case 12: test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{5000}; break;
-            case 13: EVENTS::event_data[EVENT_DERELICT] = {game::id_player{0}, 2, 0, TECH_APP_COUNT, 0, 1}; break;
-            case 14: EVENTS::event_data[EVENT_COMET] = {game::id_player{0}, 6, 3, 0, 50, 0}; break;
-            case 15: EVENTS::event_data[EVENT_PLAGUE] = {game::id_player{100}, 2, 0, 0, 0, 1}; break;
-            case 16: EVENTS::event_data[EVENT_EMPIRES_RANKING] = {game::NO_PLAYER, 6, 0, -1, 20, -1}; break;
-            case 17: EVENTS::event_data[EVENT_SUPERNOVA].status = 9; break;
+            case 13: game::current_state.events.records[EVENT_DERELICT] = {game::id_player{0}, 2, 0, TECH_APP_COUNT, 0, 1}; break;
+            case 14: game::current_state.events.records[EVENT_COMET] = {game::id_player{0}, 6, 3, 0, 50, 0}; break;
+            case 15: game::current_state.events.records[EVENT_PLAGUE] = {game::id_player{100}, 2, 0, 0, 0, 1}; break;
+            case 16: game::current_state.events.records[EVENT_EMPIRES_RANKING] = {game::NO_PLAYER, 6, 0, -1, 20, -1}; break;
+            case 17: game::current_state.events.records[EVENT_SUPERNOVA].status = 9; break;
             case 18:
                 test_stars::Resize(2);
                 test_stars::Record(1);
-                EVENTS::event_data[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, 4, 0, -1, -1, -1, game::id_planet{1}, game::id_colony{0}};
+                game::current_state.events.records[EVENT_SPACE_AMOEBA] = {game::NO_PLAYER, 4, 0, -1, -1, -1, game::id_planet{1}, game::id_colony{0}};
                 break;
             case 19: test_planets::Record(0).colony_id = game::id_colony{70000}; break;
             case 20: test_colonies::Record(0).planet_id = game::id_planet{70000}; break;
@@ -3000,15 +2998,17 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
         }
         const auto size = write();
         setup();
-        const s_event_data prior_event = {game::id_player{100}, 9, 4, 5000, -129, 0};
-        EVENTS::event_data[EVENT_COMET] = prior_event;
+        game::current_state.events.records[EVENT_COMET] = {game::id_player{100}, 9, 4, 5000, -129, 0};
+        game::current_state.events.last_event_stardate = 35200;
+        game::current_state.events.delay_count = 37;
+        const auto prior_events = game::current_state.events;
         MOX::cur_map_x = 42;
         game::current_state.colony_reservations = queues;
         game::current_state.player_count = 3;
         game::current_state.players[2].bc = 42;
         game::current_state.players[MAX_PLAYERS - 1].bc = 77;
         DOCTEST_CHECK_FALSE(load(size));
-        DOCTEST_CHECK(memcmp(&EVENTS::event_data[EVENT_COMET], &prior_event, sizeof(prior_event)) == 0);
+        DOCTEST_CHECK(game::current_state.events == prior_events);
         DOCTEST_CHECK(MOX::cur_map_x == 42);
         DOCTEST_CHECK(game::current_state.colony_reservations == queues);
         DOCTEST_CHECK(game::current_state.player_count == 3);

@@ -12,7 +12,7 @@ namespace aidudes {
     static int __cdecl Sort_Pops_FI(void* context, const void* a, const void* b);
 
     static void Assign_Blockaded_Non_Farmers(const game::s_game_state& world, s_colony* colony, AIDATA::s_colony_assignment* colony_info) {
-        const bool is_researching = &world == &game::current_state && EVENTS::Event_Check_Colony_Researching(colony_info->colony_id) != 0;
+        const bool is_researching = EVENTS::Event_Check_Colony_Researching(world, colony_info->colony_id) != 0;
         POP::e_prof prof = is_researching == 0 ? POP::PROF_WORKER : POP::PROF_SCIENTIST;
 
         while ((uint8_t)colony_info->cur_pop_idx < (uint8_t)colony_info->pop_end_idx) {
