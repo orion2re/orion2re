@@ -624,14 +624,13 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Saved session and presentation state
 
-- [ ] Give `MOX::local_player` and `game_type` explicit session ownership.
-      Preserve hotseat perspective and execution/authority mode without making
-      them implicit inputs to operations on another world.
-- [ ] Keep saved window/camera state separate from the simulation world:
-      `MOX::moveable_box`, `moveable_box_order`, `cur_map_scale`, `cur_map_x`,
-      `cur_map_y`, `max_map_scale`, `max_zoom_count`, `star_bg_index`, and
-      `fleet_icon_button_count`. Preserve their existing save representation.
-- [ ] Keep sound/music levels, language, help and animation preferences,
+- [x] Own the local player and execution mode in `game::current_session`,
+      outside the simulation world. Preserve hotseat perspective and the
+      distinction between live execution mode and saved game type.
+- [x] Own saved window and camera state in `current_session.map`. Keep the
+      existing save representation and restore the prior view on failed load.
+      Legacy `MOX` callers alias session storage; snapshots leave it local.
+- [x] Keep sound/music levels, language, help and animation preferences,
       save-slot selection, combat display options, and network endpoint/name
       preferences outside active world rules. Do not move all of `s_settings`
       into `s_game_state` as an undifferentiated blob.

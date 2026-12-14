@@ -354,7 +354,7 @@ namespace MULTPLAY {
         MOX::mp_screen->sel_anim_active = 1;
 
         if (MOX::mp_screen->force_player_selection == 1) {
-            MOX::game_type = 0;
+            game::current_session.game_type = 0;
             selected_player = MOX::mp_screen->forced_player.get();
             is_done = true;
         } else if (MOX::mp_screen->exit_screen_flag != 0) {
@@ -407,7 +407,7 @@ namespace MULTPLAY {
         if (exit_code == 0) {
             Restore_Hotseat_Map_Info();
             if (selected_player != game::NO_PLAYER) {
-                MOX::local_player = selected_player;
+                game::current_session.local_player = selected_player;
             }
             MOX::current_screen = SCREEN_REPORTS;
             MOX::return_screen = SCREEN_HOTSEAT_SELECT_PLAYER;
@@ -1843,41 +1843,45 @@ namespace MULTPLAY {
     }
 
     void __cdecl Restore_Hotseat_Map_Info() {
+        auto& session = game::current_session;
+        auto& map = session.map;
         int32_t player_num = static_cast<int32_t>(MOX::Legacy_Local_Player_Slot());
 
-        MOX::moveable_box[0].x = MAINSCR::hotseat_system_box[player_num].x;
-        if (MOX::moveable_box[0].x <= 0x15) {
-            MOX::moveable_box[0].x = 0x16;
+        auto& system_box = map.moveable_box[0];
+        auto& fleet_box = map.moveable_box[2];
+        system_box.x = MAINSCR::hotseat_system_box[player_num].x;
+        if (system_box.x <= 0x15) {
+            system_box.x = 0x16;
         }
 
-        MOX::moveable_box[0].y = MAINSCR::hotseat_system_box[player_num].y;
-        if (MOX::moveable_box[0].y <= 0x15) {
-            MOX::moveable_box[0].y = 0x16;
+        system_box.y = MAINSCR::hotseat_system_box[player_num].y;
+        if (system_box.y <= 0x15) {
+            system_box.y = 0x16;
         }
 
-        MOX::moveable_box[0].star_id = MAINSCR::hotseat_system_box[player_num].system_id;
-        MOX::moveable_box[0].id = game::Star_Row(game::current_state, MOX::moveable_box[0].star_id.get()) < 0 ? -1 : 0;
+        system_box.star_id = MAINSCR::hotseat_system_box[player_num].system_id;
+        system_box.id = game::Star_Row(game::current_state, system_box.star_id.get()) < 0 ? -1 : 0;
 
-        MOX::moveable_box[2].x = MAINSCR::hotseat_fleet_box[player_num].x;
-        if (MOX::moveable_box[2].x <= 0x15) {
-            MOX::moveable_box[2].x = 0x16;
+        fleet_box.x = MAINSCR::hotseat_fleet_box[player_num].x;
+        if (fleet_box.x <= 0x15) {
+            fleet_box.x = 0x16;
         }
 
-        MOX::moveable_box[2].y = MAINSCR::hotseat_fleet_box[player_num].y;
-        if (MOX::moveable_box[2].y <= 0x71) {
-            MOX::moveable_box[2].y = 0x16;
+        fleet_box.y = MAINSCR::hotseat_fleet_box[player_num].y;
+        if (fleet_box.y <= 0x71) {
+            fleet_box.y = 0x16;
         }
 
-        MOX::moveable_box[2].id = MAINSCR::hotseat_fleet_box[player_num].box_id;
+        fleet_box.id = MAINSCR::hotseat_fleet_box[player_num].box_id;
 
         if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
-            HACCESS::Set_Hotseat_Fleet_Box_To_Last_Stack(MOX::local_player);
+            HACCESS::Set_Hotseat_Fleet_Box_To_Last_Stack(session.local_player);
         }
 
         player_num = static_cast<int32_t>(MOX::Legacy_Local_Player_Slot());
-        MOX::cur_map_scale = static_cast<int16_t>(MAINSCR::hotseat_map_scale[player_num]);
-        if (MOX::cur_map_scale == 0) {
-            MOX::cur_map_scale = MOX::max_map_scale;
+        map.cur_map_scale = static_cast<int16_t>(MAINSCR::hotseat_map_scale[player_num]);
+        if (map.cur_map_scale == 0) {
+            map.cur_map_scale = map.max_map_scale;
         }
 
         MOX::zoom_count = static_cast<int16_t>(HAROLD::Map_Scale_To_Zoom_Count());

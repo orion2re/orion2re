@@ -33,7 +33,6 @@ namespace MOX {
 
     s_scroll_bar* scroll_bar = &scroll;
     s_animation_header* screen_seg = nullptr;
-    game::id_player local_player{0};
 
     int16_t scanned_field;
     int16_t ship_stack_count;

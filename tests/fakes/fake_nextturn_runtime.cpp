@@ -59,7 +59,6 @@ namespace TEST_NEXTTURN {
 }
 
 namespace MOX {
-    int8_t game_type;
 
     int16_t cur_combat_x;
     s_settings settings;

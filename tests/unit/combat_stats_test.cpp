@@ -238,8 +238,6 @@ namespace MOX {
     int16_t combat_turn;
     uint16_t combat_init;
     uint16_t missile_warning;
-    game::id_player local_player{0};
-    int8_t game_type;
     int16_t auto_combat_flag[2];
     int16_t net_flag;
     int16_t speedx2_flag;

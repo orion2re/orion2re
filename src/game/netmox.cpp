@@ -1017,7 +1017,7 @@ namespace NETMOX {
         }
         game::s_multiplayer_creation_budget creation;
         const auto active_ships = std::ranges::count_if(received_ships, [](const auto& entry) { return entry.second.status != 5; });
-        if (!SERIAL::Read_Creation_Allowances(reader, MOX::local_player, creation) ||
+        if (!SERIAL::Read_Creation_Allowances(reader, game::current_session.local_player, creation) ||
             !entity_allocation::Valid_Counts(creation, active_ships, state.colonies.size(), next_ship_id, state.next_colony_id)) {
             exitm::Exit_With_Message("invalid broadcast creation allowances");
         }

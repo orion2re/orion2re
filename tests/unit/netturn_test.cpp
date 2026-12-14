@@ -59,7 +59,7 @@ namespace {
         decltype(game::current_state.players) saved_players = game::current_state.players;
         int16_t saved_player_count = game::current_state.player_count;
         const game::id_player saved_player_num = MOX::local_player;
-        decltype(MOX::game_type) saved_game_type = MOX::game_type;
+        int8_t saved_game_type = game::current_session.game_type;
         uint8_t saved_update_counter = NETMOX::next_update_player_counter;
         std::array<s_player, MAX_PLAYERS>& players = game::current_state.players;
 

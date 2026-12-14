@@ -59,7 +59,6 @@ namespace TEST_BUILD_QUEUE {
 }
 
 namespace MOX {
-    game::id_player local_player{0};
 
 }
 

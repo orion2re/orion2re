@@ -1547,6 +1547,7 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
     const char description[37] = "Origin round trip";
+    const auto saved_session = game::current_session;
     DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, 123));
     bytes.resize(writer.Length());
     game_origin::state.date = {2027, 1, 2};
@@ -1556,12 +1557,17 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     game::current_state.stardate = 35900;
     game::current_state.random_seed = 456;
     game::current_state.rules = {};
+    game::current_session = {.local_player = game::id_player{1}, .game_type = 1};
     SAVEGAME::s_metadata metadata = {};
     s_settings settings = {};
     uint32_t seed = 0;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed));
     DOCTEST_CHECK(metadata.version == 9);
+    DOCTEST_CHECK(metadata.game_type == saved_session.game_type);
+    DOCTEST_CHECK(game::current_session.game_type == 1);
+    DOCTEST_CHECK(game::current_session.local_player == saved_session.local_player);
+    DOCTEST_CHECK(game::current_session.map == saved_session.map);
     DOCTEST_CHECK(game::current_state.stardate == 35123);
     DOCTEST_CHECK(game::current_state.stardate == metadata.stardate);
     DOCTEST_CHECK(game::current_state.random_seed == 123);
@@ -1597,6 +1603,13 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         game::current_state.random_seed = 789;
         const game::s_game_rules prior_rules{.game_difficulty = 3, .start_of_game_seed = 987};
         game::current_state.rules = prior_rules;
+        auto prior_session = game::current_session;
+        prior_session.local_player = game::id_player{1};
+        prior_session.map.cur_map_x = 123;
+        prior_session.map.cur_map_y = -234;
+        prior_session.map.cur_map_scale = 24;
+        prior_session.map.moveable_box[2].star_id = game::id_star{1};
+        game::current_session = prior_session;
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&invalid, &metadata, &settings, &seed, &error));
@@ -1607,6 +1620,7 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         DOCTEST_CHECK(game::current_state.stardate == 35901);
         DOCTEST_CHECK(game::current_state.random_seed == 789);
         DOCTEST_CHECK(game::current_state.rules == prior_rules);
+        DOCTEST_CHECK(game::current_session == prior_session);
         DOCTEST_CHECK(game::current_state.players[1].won_council_vote == 0);
         DOCTEST_CHECK(game_origin::state.date.year == 2027);
         DOCTEST_CHECK(game_origin::state.date.month == 1);

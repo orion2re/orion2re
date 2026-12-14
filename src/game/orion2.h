@@ -7,6 +7,7 @@
 #include "planet_data.h"
 #include "player_data.h"
 #include "settler_data.h"
+#include "session_state.h"
 #include "ship_data.h"
 #include "ship_location.h"
 #include "unaligned.h"
@@ -1025,26 +1026,6 @@ struct s_mouse_xy {
     unaligned::field<game::id_star> star_id = game::NO_STAR;
     unaligned::field<game::id_star> hovering_star_id = game::NO_STAR;
     int8_t selected;
-};
-
-typedef struct s_movable_box s_movable_box, *Ps_movable_box;
-
-struct s_movable_box {
-    int16_t index;
-    int16_t id;
-    int16_t height;
-    int16_t width;
-    int16_t x;
-    int16_t y;
-    int16_t active;
-    int16_t drag_field;
-    int16_t close_btn;
-    int16_t window_field_id;
-    int16_t unselected_width;
-    int16_t unselected_height;
-    int16_t content_offset_x;
-    int16_t content_offset_y;
-    unaligned::field<game::id_star> star_id = game::NO_STAR;
 };
 
 typedef struct s_mp_screen s_mp_screen, *Ps_mp_screen;
