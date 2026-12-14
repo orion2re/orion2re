@@ -41,8 +41,8 @@ namespace {
         test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
         test_colonies::Record(0).planet_id = game::id_planet{0};
         test_planets::Record(0).colony_id = game::id_colony{0};
-        EVENTS::last_event_year = 35000;
-        EVENTS::event_delay_count = EVENTS::between_events_delay;
+        game::current_state.events.last_event_stardate = 35000;
+        game::current_state.events.delay_count = EVENTS::between_events_delay;
         EVENTS::force_event_type = static_cast<uint8_t>(event + 1);
     }
 }
@@ -70,7 +70,7 @@ DOCTEST_TEST_CASE("freak accident does not kill a replacement in the old ship ro
     test_ships::Rows(game::current_state)[0] = {};
     test_ships::Rows(game::current_state)[0].officer_id = game::NO_LEADER;
     test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{90001});
-    auto& event = EVENTS::event_data[EVENT_FREAK_ACCIDENT];
+    auto& event = game::current_state.events.records[EVENT_FREAK_ACCIDENT];
     event = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1, .ship_target = game::id_ship{90000}};
     EVENTS::Event_Twiddle();
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].status == 0));
@@ -93,7 +93,7 @@ DOCTEST_TEST_CASE("an accident imported without a ship stays expired through slo
     test_ships::Rows(state).resize(0);
     test_ships::Rows(state).resize(1);
     constexpr auto type = EVENT_FREAK_ACCIDENT;
-    auto& event = EVENTS::event_data[type];
+    auto& event = game::current_state.events.records[type];
     event = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1};
     SERIAL::Import_Event_Ship_Target(state, event, type);
     DOCTEST_CHECK(event.status == 3);
@@ -107,7 +107,7 @@ DOCTEST_TEST_CASE("an accident imported without a ship stays expired through slo
     SERIAL::Import_Event_Ship_Target(state, event, type);
     EVENTS::Event_Twiddle();
     DOCTEST_CHECK(event.status == 3);
-    DOCTEST_CHECK(event.ship_target.get() == game::NO_SHIP);
+    DOCTEST_CHECK(event.ship_target == game::NO_SHIP);
     DOCTEST_CHECK(state.ships.at(replacement).status == 0);
 }
 
@@ -160,7 +160,7 @@ DOCTEST_TEST_CASE("event reporting restores runtime services after a popup") {
     TEST_EVENTS::Reset_();
     TEST_EVENTS::Set_Event_Message_("Donation");
     MOX::stardate = 35001;
-    EVENTS::event_data[EVENT_DONATION].status = 5;
+    game::current_state.events.records[EVENT_DONATION].status = 5;
     s_animation_header screen = {};
     struct s_context_scope {
         s_animation_header* saved_screen = MOX::screen_seg;
@@ -188,9 +188,10 @@ DOCTEST_TEST_CASE("derelict selection records the supplied technology rewards") 
     Prepare_Forced_Event_(EVENT_DERELICT);
     EVENTS::Determine_Event();
     DOCTEST_CHECK(TEST_EVENTS::derelict_calls == 1);
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_DERELICT].status == 1));
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_DERELICT].target_id == TECH_APP_NUCLEAR_DRIVE));
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_DERELICT].amount == TECH_APP_NUCLEAR_BOMB));
+    const auto& event = game::current_state.events.records[EVENT_DERELICT];
+    DOCTEST_CHECK(event.status == 1);
+    DOCTEST_CHECK(event.target_id == TECH_APP_NUCLEAR_DRIVE);
+    DOCTEST_CHECK(event.amount == TECH_APP_NUCLEAR_BOMB);
     TEST_EVENTS::Reset_();
 }
 
@@ -199,13 +200,14 @@ DOCTEST_TEST_CASE("wormhole selection requires a successful movement result") {
     test_stars::Resize(4);
     EVENTS::Determine_Event();
     DOCTEST_CHECK(TEST_EVENTS::wormhole_calls == 1);
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE].target_id == 1));
-    DOCTEST_CHECK(EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE].star_target.get() == game::id_star{3});
+    const auto& event = game::current_state.events.records[EVENT_UNSTABLE_WORMHOLE];
+    DOCTEST_CHECK(event.target_id == 1);
+    DOCTEST_CHECK(event.star_target == game::id_star{3});
     Prepare_Forced_Event_(EVENT_UNSTABLE_WORMHOLE);
     TEST_EVENTS::wormhole_success = false;
     EVENTS::Determine_Event();
     DOCTEST_CHECK(TEST_EVENTS::wormhole_calls == 5);
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE].status == 0));
+    DOCTEST_CHECK(game::current_state.events.records[EVENT_UNSTABLE_WORMHOLE].status == 0);
     TEST_EVENTS::Reset_();
 }
 
@@ -214,9 +216,9 @@ DOCTEST_TEST_CASE("wormhole event reports Antares without treating it as a star 
     TEST_EVENTS::wormhole_to_antares = true;
 
     EVENTS::Determine_Event();
-    const auto& event = EVENTS::event_data[EVENT_UNSTABLE_WORMHOLE];
+    const auto& event = game::current_state.events.records[EVENT_UNSTABLE_WORMHOLE];
     DOCTEST_CHECK((event.target_id == 1));
-    DOCTEST_CHECK(event.star_target.get() == game::NO_STAR);
+    DOCTEST_CHECK(event.star_target == game::NO_STAR);
     DOCTEST_CHECK((event.amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES));
 
     TEST_EVENTS::Set_Event_Message_("Fleet arrived at \x8B");
@@ -232,12 +234,12 @@ DOCTEST_TEST_CASE("population boom selection excludes a colony at its supplied l
     test_colonies::Record(0).n_pops = 20;
     EVENTS::Determine_Event();
     DOCTEST_CHECK(TEST_EVENTS::population_calls == 5);
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_POPULATION_BOOM].status == 0));
+    DOCTEST_CHECK(game::current_state.events.records[EVENT_POPULATION_BOOM].status == 0);
     Prepare_Forced_Event_(EVENT_POPULATION_BOOM);
     test_colonies::Record(0).n_pops = 19;
     EVENTS::Determine_Event();
     DOCTEST_CHECK(TEST_EVENTS::population_calls == 1);
-    DOCTEST_CHECK((EVENTS::event_data[EVENT_POPULATION_BOOM].status != 0));
+    DOCTEST_CHECK(game::current_state.events.records[EVENT_POPULATION_BOOM].status != 0);
     TEST_EVENTS::Reset_();
 }
 
@@ -259,28 +261,29 @@ DOCTEST_TEST_CASE("monster planet updates retain explicit report state") {
     test_planets::Record(70000).colony_id = game::id_colony{80000};
     test_colonies::Record(80000).owner = legacy_world::Decode_Player_Slot(4);
 
-    EVENTS::Event_Monster_Update(game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA}, game::id_planet{70000});
+    EVENTS::Event_Monster_Update(game::current_state, game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA}, game::id_planet{70000});
 
-    const s_event_data& event = EVENTS::event_data[EVENT_SPACE_AMOEBA];
+    const auto& event = game::current_state.events.records[EVENT_SPACE_AMOEBA];
     // Evaluate packed-field comparisons before doctest can bind operand references.
     DOCTEST_CHECK((event.status == 4));
-    DOCTEST_CHECK(event.planet_target.get() == game::id_planet{70000});
-    DOCTEST_CHECK(event.colony_target.get() == game::id_colony{80000});
-    DOCTEST_CHECK(event.player.get() == game::id_player{4});
+    DOCTEST_CHECK(event.planet_target == game::id_planet{70000});
+    DOCTEST_CHECK(event.colony_target == game::id_colony{80000});
+    DOCTEST_CHECK(event.player == game::id_player{4});
 }
 
 DOCTEST_TEST_CASE("plague checks compare colony identities, not slot numbers") {
     TEST_EVENTS::Reset_();
-    auto& plague = EVENTS::event_data[EVENT_PLAGUE];
+    auto& state = game::current_state;
+    auto& plague = state.events.records[EVENT_PLAGUE];
     plague.status = 2;
     plague.colony_target = game::id_colony{80000};
-    DOCTEST_CHECK(EVENTS::Event_Check_Plague(game::id_colony{80000}) == 1);
-    DOCTEST_CHECK(EVENTS::Event_Check_Colony_Researching(game::id_colony{80000}) == 1);
-    DOCTEST_CHECK(EVENTS::Event_Check_Plague(game::id_colony{0}) == 0);
+    DOCTEST_CHECK(EVENTS::Event_Check_Plague(state, game::id_colony{80000}) == 1);
+    DOCTEST_CHECK(EVENTS::Event_Check_Colony_Researching(state, game::id_colony{80000}) == 1);
+    DOCTEST_CHECK(EVENTS::Event_Check_Plague(state, game::id_colony{0}) == 0);
     plague.colony_target = game::id_colony{0};
-    DOCTEST_CHECK(EVENTS::Event_Check_Plague(game::id_colony{0}) == 1);
+    DOCTEST_CHECK(EVENTS::Event_Check_Plague(state, game::id_colony{0}) == 1);
     plague.colony_target = game::NO_COLONY;
-    DOCTEST_CHECK(EVENTS::Event_Check_Plague(game::NO_COLONY) == 0);
+    DOCTEST_CHECK(EVENTS::Event_Check_Plague(state, game::NO_COLONY) == 0);
 }
 
 DOCTEST_TEST_CASE("colony destruction preserves finished reports and retires pending hits") {
@@ -289,43 +292,47 @@ DOCTEST_TEST_CASE("colony destruction preserves finished reports and retires pen
     constexpr game::id_planet planet{70000};
     test_planets::Record(planet.id).star_id = game::id_star{static_cast<uint32_t>(0)};
     test_colonies::Record(target.id).planet_id = planet;
-    auto& earthquake = EVENTS::event_data[EVENT_EARTHQUAKE];
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto& earthquake = world->events.records[EVENT_EARTHQUAKE];
     earthquake.status = 5;
     earthquake.colony_target = target;
     earthquake.amount = 2;
-    auto& comet = EVENTS::event_data[EVENT_COMET];
+    auto& comet = world->events.records[EVENT_COMET];
     comet.status = 1;
     comet.colony_target = target;
 
-    EVENTS::Kill_All_Events_At_Colony(target);
+    game::current_state.events.records[EVENT_COMET] = comet;
+    const auto live_before = game::current_state.events;
+    EVENTS::Kill_All_Events_At_Colony(*world, target);
 
     DOCTEST_CHECK(earthquake.status == 5);
-    DOCTEST_CHECK(earthquake.colony_target.get() == game::NO_COLONY);
-    DOCTEST_CHECK(earthquake.planet_target.get() == planet);
+    DOCTEST_CHECK(earthquake.colony_target == game::NO_COLONY);
+    DOCTEST_CHECK(earthquake.planet_target == planet);
     DOCTEST_CHECK((earthquake.amount == 2));
     DOCTEST_CHECK(comet.status == 3);
-    DOCTEST_CHECK(comet.colony_target.get() == game::NO_COLONY);
+    DOCTEST_CHECK(comet.colony_target == game::NO_COLONY);
+    DOCTEST_CHECK(game::current_state.events == live_before);
 }
 
 DOCTEST_TEST_CASE("monster death updates retain completion payload") {
     TEST_EVENTS::Reset_();
 
-    EVENTS::Event_Monster_Update(game::owner_slot{NONPLAYER_SHIP_TYPE_HYDRA}, game::NO_PLANET, game::owner_slot{2});
+    EVENTS::Event_Monster_Update(game::current_state, game::owner_slot{NONPLAYER_SHIP_TYPE_HYDRA}, game::NO_PLANET, game::owner_slot{2});
 
-    const s_event_data& event = EVENTS::event_data[EVENT_SPACE_HYDRA];
+    const auto& event = game::current_state.events.records[EVENT_SPACE_HYDRA];
     DOCTEST_CHECK((event.status == 4));
-    DOCTEST_CHECK(event.player.get() == game::id_player{2});
+    DOCTEST_CHECK(event.player == game::id_player{2});
     DOCTEST_CHECK((event.amount == 2));
 
-    EVENTS::Event_Monster_Update(game::owner_slot{NONPLAYER_SHIP_TYPE_HYDRA}, game::NO_PLANET);
-    DOCTEST_CHECK(event.player.get() == game::NO_PLAYER);
+    EVENTS::Event_Monster_Update(game::current_state, game::owner_slot{NONPLAYER_SHIP_TYPE_HYDRA}, game::NO_PLANET);
+    DOCTEST_CHECK(event.player == game::NO_PLAYER);
     std::array<uint8_t, SERIAL::EVENT_BYTES> bytes{};
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "event overflow");
     SERIAL::Write_Event(writer, game::current_state, event, EVENT_SPACE_HYDRA);
     SERIAL::Reader_ reader(bytes.data(), writer.Length(), "event underflow");
-    s_event_data decoded{};
+    game::s_event_data decoded{};
     SERIAL::Read_Event(reader, game::current_state, decoded, EVENT_SPACE_HYDRA);
-    DOCTEST_CHECK(decoded.player.get() == game::NO_PLAYER);
+    DOCTEST_CHECK(decoded.player == game::NO_PLAYER);
 }
 
 DOCTEST_TEST_CASE("monster reports use preserved planet identity safely") {
@@ -381,7 +388,7 @@ DOCTEST_TEST_CASE("planet event reports preserve vanilla and v150 location token
         vanilla_expected = "A major industrial accident on %s has irradiated the entire planet. The intense radiation levels threaten to kill millions of civilians in Gnolam Empire.";
         patched_expected = "A major industrial accident on %s has irradiated the entire planet. The intense radiation levels have killed millions of civilians in Gnolam colony.";
     }
-    s_event_data& event = EVENTS::event_data[event_id];
+    auto& event = game::current_state.events.records[event_id];
     event.player = legacy_world::Decode_Player_Slot(2);
     event.planet_target = game::id_planet{193};
     event.status = 5;
@@ -396,7 +403,7 @@ DOCTEST_TEST_CASE("planet event reports preserve vanilla and v150 location token
 
         snprintf(message, sizeof(message), patched ? patched_expected : vanilla_expected, patched ? "Planet 193" : "Gnol");
         DOCTEST_CHECK(strcmp(EVENTS::event_message, message) == 0);
-        DOCTEST_CHECK(event.planet_target.get() == game::id_planet{193});
+        DOCTEST_CHECK(event.planet_target == game::id_planet{193});
     }
     MOX::mineral_class_string[MINERAL_RESOURCE_ULTRA_RICH] = nullptr;
 }
@@ -453,7 +460,7 @@ DOCTEST_TEST_CASE("Computer Virus preserves unsigned configuration values") {
         EVENTS::computer_virus = {65535, test_case.fixed_research};
         game::current_state.players[0].research_accumulated = 40000;
         game::current_state.players[0].current_research_field = 3;
-        s_event_data& event = EVENTS::event_data[EVENT_COMPUTER_VIRUS];
+        auto& event = game::current_state.events.records[EVENT_COMPUTER_VIRUS];
         event.status = 2;
         event.player = legacy_world::Decode_Player_Slot(0);
 
@@ -520,7 +527,7 @@ DOCTEST_TEST_CASE("failed Supernova resets planet environment and clears a wide 
     test_colonies::Record(0).planet_id = colony_planet;
     MOX::food_per_farmer_table[PLANET_CLIMATE_RADIATED] = 7;
 
-    s_event_data& event = EVENTS::event_data[EVENT_SUPERNOVA];
+    auto& event = game::current_state.events.records[EVENT_SUPERNOVA];
     event.status = 2;
     event.turn_count = 1;
     event.star_target = game::id_star{0};

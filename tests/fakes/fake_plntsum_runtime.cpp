@@ -225,9 +225,9 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace EVENTS {
-    void __cdecl Kill_All_Events_At_Colony(game::id_colony) {}
+    void Kill_All_Events_At_Colony(game::s_game_state&, game::id_colony) {}
 
-    int16_t __cdecl Event_Check_Hyperspace_Flux() {
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state&) {
         return TEST_PLNTSUM::hyperspace_flux;
     }
 } // namespace EVENTS

@@ -626,7 +626,7 @@ namespace NETMOX {
     void __cdecl Russ_Event_Monster_Update(game::owner_slot monster, game::id_planet target_planet_id, game::owner_slot victor) {
         if (MOX::game_type != 2 /* GAME_TYPE_NETWORK_HOST */ &&
             MOX::game_type != 3 /* GAME_TYPE_NETWORK_CLIENT */) {
-            EVENTS::Event_Monster_Update(monster, target_planet_id, victor);
+            EVENTS::Event_Monster_Update(game::current_state, monster, target_planet_id, victor);
             return;
         }
 
@@ -713,7 +713,7 @@ namespace NETMOX {
 
         for (const auto& entry : REPORT::reports) SERIAL::Write_Report(&writer, &entry);
 
-        for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Write_Event(writer, state, EVENTS::event_data[i], i);
+        for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Write_Event(writer, state, state.events.records[i], i);
 
         size = state.player_count;
         writer.Write_Bytes(MSG_::first_msg, size);
@@ -735,9 +735,9 @@ namespace NETMOX {
             SERIAL::Write_Nebula(writer, state.geometry.nebulas[i]);
         }
 
-        writer.Write_Uint32(EVENTS::last_event_year);
+        writer.Write_Uint32(state.events.last_event_stardate);
 
-        writer.Write_Uint16(EVENTS::event_delay_count);
+        writer.Write_Uint16(state.events.delay_count);
 
         SERIAL::Write_History_Metadata(writer, state.history_metadata);
         writer.Write_Uint32(MOX::settings.start_of_game_seed);
@@ -963,7 +963,7 @@ namespace NETMOX {
         for (auto& entry : REPORT::reports) SERIAL::Read_Report(&reader, &entry);
         REPORT::Client_Initialize_Reports();
 
-        for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Read_Event(reader, state, EVENTS::event_data[i], i);
+        for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Read_Event(reader, state, state.events.records[i], i);
         reader.Read_Bytes(MSG_::first_msg, game::current_state.player_count);
 
         reader.Read_Bytes(MSG_::max_msgs, game::current_state.player_count);
@@ -997,9 +997,9 @@ namespace NETMOX {
         }
         std::fill(geometry.nebulas.begin() + geometry.nebula_count, geometry.nebulas.end(), s_nebula{});
 
-        EVENTS::last_event_year = reader.Read_Uint32();
+        state.events.last_event_stardate = reader.Read_Uint32();
 
-        EVENTS::event_delay_count = reader.Read_Int16();
+        state.events.delay_count = reader.Read_Int16();
 
         if (!SERIAL::Read_History_Metadata(reader, state.history_metadata)) {
             exitm::Exit_With_Message("invalid broadcast history metadata");
@@ -1026,7 +1026,7 @@ namespace NETMOX {
         state.creation_budget = creation;
         game::received_combat_order.reset();
         game::Import_Leader_Ship_Assignments(state);
-        for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Import_Event_Ship_Target(state, EVENTS::event_data[i], i);
+        for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Import_Event_Ship_Target(state, state.events.records[i], i);
         for (auto& message : MSG_::msgs) SERIAL::Import_Notice_Ship_Target(state, message);
         RUSS::Mox_Update();
 

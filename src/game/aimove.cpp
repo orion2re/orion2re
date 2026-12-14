@@ -546,7 +546,7 @@ namespace AIMOVE {
         const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
         s_player* p_ai = ctx->player;
         uint8_t warp_beast_caution;
-        if (EVENTS::Event_Check_Warp_Beast() != 0 && p_ai->traits[TRAIT_LUCKY] == 0) {
+        if (EVENTS::Event_Check_Warp_Beast(*world) != 0 && p_ai->traits[TRAIT_LUCKY] == 0) {
             warp_beast_caution = 1;
         } else {
             warp_beast_caution = 0;

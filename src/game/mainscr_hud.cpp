@@ -68,7 +68,7 @@ namespace MAINSCR {
         fonts::Set_Font_Style_Outline(stardate_font_style, &colors2);
         fonts::Print_Centered(580, 29, buffer);
 
-        if (EVENTS::Event_Check_Warp_Beast()) {
+        if (EVENTS::Event_Check_Warp_Beast(game::current_state)) {
             MISC::Get_Mox_Font_Colors(3, 'I', 'L', &colors1);
             fonts::Set_Font_Style(3, &colors1);
             MISC::Increase_Font_Color_Range(((int)MOX::red_color_pulse_value * 5) / 9);
@@ -85,7 +85,7 @@ namespace MAINSCR {
             line::Line(beast_right, fh + 26, 25, fh + 26, colors1.colors[0]);
         }
 
-        if (EVENTS::Event_Check_Hyperspace_Flux()) {
+        if (EVENTS::Event_Check_Hyperspace_Flux(game::current_state)) {
             MISC::Get_Mox_Font_Colors(3, 'I', 'L', &colors1);
             fonts::Set_Font_Style(3, &colors1);
             MISC::Increase_Font_Color_Range(((int)MOX::red_color_pulse_value * 5) / 9);

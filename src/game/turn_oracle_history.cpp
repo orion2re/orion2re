@@ -801,7 +801,7 @@ namespace turn_oracle {
             SERIAL::Reader_ reader(bytes.data() + events, old_size, "invalid legacy oracle events", true);
             SERIAL::Writer_ writer(records.data(), records.size(), "oracle event overflow");
             for (int type = 0; type < EVENT_COUNT; ++type) {
-                s_event_data event{};
+                 game::s_event_data event{};
                 event.player = game::id_player{static_cast<uint32_t>(reader.Read_Int8())};
                 event.status = reader.Read_Int8();
                 event.turn_count = reader.Read_Int8();

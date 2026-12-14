@@ -821,12 +821,12 @@ namespace COLONY {
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
             fonts::Set_Font_Spacing(2);
             status_msg_id = ESTR_BLOCKADED1;
-        } else if (EVENTS::Event_Check_Plague(handle)) {
+        } else if (EVENTS::Event_Check_Plague(game::current_state, handle)) {
             int16_t cycle_val = ERIC::Global_Cycler(30, 2);
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
             fonts::Set_Font_Spacing(2);
             status_msg_id = ESTR_PLAGUE;
-        } else if (EVENTS::Event_Check_Population_Boom(handle)) {
+        } else if (EVENTS::Event_Check_Population_Boom(game::current_state, handle)) {
             Set_Colony_Font_To(4);
             fonts::Set_Font_Spacing(2);
             status_msg_id = ESTR_POP_BOOM;

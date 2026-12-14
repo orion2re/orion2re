@@ -461,7 +461,7 @@ namespace PLNTSUM {
             return;
         }
 
-        if (EVENTS::Event_Check_Hyperspace_Flux() != 0) {
+        if (EVENTS::Event_Check_Hyperspace_Flux(game::current_state) != 0) {
             GENDRAW::Warning_Box(HAROLD::H_Message(0x13f));
             *status = 1;
             if (*other_status != 0) {
@@ -485,7 +485,7 @@ namespace PLNTSUM {
         draw_colony_button_status = 0;
         draw_outpost_button_status = 0;
 
-        if (MOX::scroll_bar->total_rows > 0 && EVENTS::Event_Check_Hyperspace_Flux() == 0) {
+        if (MOX::scroll_bar->total_rows > 0 && EVENTS::Event_Check_Hyperspace_Flux(game::current_state) == 0) {
             if (Send_Colony_Button_Selectable()) {
                 draw_colony_button_status = 1;
             }

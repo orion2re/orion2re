@@ -85,8 +85,8 @@ namespace TRADE {
         int16_t min_pops = (other_trade_pops < player_trade_pops) ? other_trade_pops : player_trade_pops;
         int16_t goal = min_pops / 2;
 
-        if (EVENTS::Event_Check_Pirate_Activity(player->id) != 0 ||
-            EVENTS::Event_Check_Pirate_Activity(other) != 0) {
+        if (EVENTS::Event_Check_Pirate_Activity(game::current_state, player->id) != 0 ||
+            EVENTS::Event_Check_Pirate_Activity(game::current_state, other) != 0) {
             goal /= 2;
         }
 

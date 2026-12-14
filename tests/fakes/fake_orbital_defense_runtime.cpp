@@ -144,7 +144,7 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace EVENTS {
-    int16_t __cdecl Event_Check_Space_Anomaly(game::id_colony) {
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 } // namespace EVENTS

@@ -979,7 +979,7 @@ namespace DIP_SCRN {
                 // Must not be eliminated, must not already have reached 100 objectives,
                 // and hyperspace flux must not be present.
                 if (player.eliminated == 0 && player.objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    if (EVENTS::Event_Check_Hyperspace_Flux() == 0) {
+                    if (EVENTS::Event_Check_Hyperspace_Flux(game::current_state) == 0) {
                         // Condition for the target:
                         // Must have reached 100 objectives, must be a different player,
                         // must not be eliminated, and must be in contact and within range.

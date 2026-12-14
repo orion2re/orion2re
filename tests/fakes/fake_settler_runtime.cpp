@@ -47,15 +47,15 @@ namespace COLCALC {
 
 namespace EVENTS {
     game::s_planning_context Planning_Context_For(const game::s_game_state&) { return {}; }
-    int16_t __cdecl Event_Check_Plague(game::id_colony) {
+    int16_t Event_Check_Plague(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly(game::id_colony) {
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state&, game::id_colony) {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly_At_Star(int16_t) {
+    int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state&, int16_t) {
         return 0;
     }
 }
