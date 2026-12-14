@@ -239,7 +239,7 @@ namespace GEO {
     }
 
     void __cdecl Get_Orbit_Display_X_Y(int16_t star_idx, int32_t orbit_idx, int32_t* out_x, int32_t* out_y, int32_t* orbit_pos) {
-        const int32_t orbit_time = (star_idx * 7) + (int32_t)MOX::stardate;
+        const int32_t orbit_time = (star_idx * 7) + game::current_state.stardate;
         const int32_t angle_numerator = orbit_time * 5311;
         const int32_t angle_divisor = (orbit_idx * 100) + star_idx + 150;
         const int32_t orbit_angle = (angle_numerator / angle_divisor) % 360;

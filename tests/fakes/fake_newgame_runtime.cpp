@@ -45,7 +45,6 @@ namespace TEST_NEWGAME {
 namespace MOX {
 
     game::id_player local_player{0};
-    int32_t stardate;
     s_settings settings = {};
 
     char* race_names[20] = {race_name};

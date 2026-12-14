@@ -24,10 +24,10 @@ DOCTEST_TEST_CASE("invalid AI inputs reject a turn before any turn side effects"
     TEST_NEXTTURN::Reset_();
     TEST_NEXTTURN::invalid_inputs = true;
     MOX::game_type = 0;
-    const int32_t stardate = MOX::stardate;
+    const auto stardate = game::current_state.stardate;
     DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc());
     DOCTEST_CHECK(TEST_NEXTTURN::turn_side_effects == 0);
-    DOCTEST_CHECK(MOX::stardate == stardate);
+    DOCTEST_CHECK(game::current_state.stardate == stardate);
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order.empty());
 }
 

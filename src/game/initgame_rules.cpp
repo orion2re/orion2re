@@ -7,7 +7,7 @@ namespace INITGAME {
 
     static uint32_t Starting_Money() {
         const int civilization_level =
-            MOX::settings.starting_civilization_level;
+            game::current_state.rules.starting_civilization_level;
         if (civilization_level >= STARTING_CIVILIZATION_LEVEL_PRE_WARP &&
             civilization_level < STARTING_CIVILIZATION_LEVEL_COUNT) {
             const int32_t configured_money =
@@ -143,7 +143,7 @@ namespace INITGAME {
             player.n_freighters = 0;
 
             for (int16_t other_player_idx = 0; other_player_idx < game::current_state.player_count; ++other_player_idx) {
-                player.last_tech_report_date[other_player_idx] = MOX::stardate;
+                player.last_tech_report_date[other_player_idx] = game::current_state.stardate;
             }
 
             RUSS::Mox_Update();

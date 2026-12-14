@@ -17,7 +17,7 @@ namespace aitech {
         return true;
     }
 
-    static int16_t Choose_AI_Tech_Application(const game::s_game_state& world, const s_rules* research_rules, s_player* player, const newtech::s_research_context& context) {
+    static int16_t Choose_AI_Tech_Application(game::s_game_state& world, const s_rules* research_rules, s_player* player, const newtech::s_research_context& context) {
         int16_t app_id = newtech::Choose_Tech_Application(world, player->id, context);
 
         while (app_id >= TECH_APP_BIOLOGY && app_id <= TECH_APP_SOCIOLOGY) {
@@ -32,7 +32,7 @@ namespace aitech {
                 return app_id;
             }
 
-            app_id = (int16_t)newtech::Choose_Hyper_Advanced_Tech();
+            app_id = (int16_t)newtech::Choose_Hyper_Advanced_Tech(world);
         }
 
         return app_id;

@@ -116,7 +116,7 @@ namespace HOMEGEN {
                     !HAROLD::Habitable_Spectral_Class(target_star_idx);
                 if (generate_normal_satellites) {
                     target_star->spectral_class =
-                        MAPGEN::Generate_Non_Black_Hole_Spectral_Class(MOX::settings.galaxy_age);
+                        MAPGEN::Generate_Non_Black_Hole_Spectral_Class(game::current_state.rules.galaxy_age);
                 }
                 if (target_star->spectral_class >= STAR_CLASS_DWARF) {
                     target_star->spectral_class = STAR_CLASS_M;
@@ -169,7 +169,7 @@ namespace HOMEGEN {
 
         if (is_food_planet != 0 && star.spectral_class >= STAR_CLASS_DWARF) {
             star.spectral_class =
-                MAPGEN::Generate_Non_Black_Hole_Spectral_Class(MOX::settings.galaxy_age);
+                MAPGEN::Generate_Non_Black_Hole_Spectral_Class(game::current_state.rules.galaxy_age);
         }
 
         MAPGEN::make_food_planet = (uint8_t)is_food_planet;
@@ -283,7 +283,7 @@ namespace HOMEGEN {
             // Ensure the star has a spectral class capable of hosting a system
             if (!HAROLD::Habitable_Spectral_Class(star_idx)) {
                 for (int attempt = 0; attempt < 200; ++attempt) {
-                    game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).spectral_class = MAPGEN::Generate_Spectral_Class(MOX::settings.galaxy_age);
+                    game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).spectral_class = MAPGEN::Generate_Spectral_Class(game::current_state.rules.galaxy_age);
                     if (HAROLD::Habitable_Spectral_Class(star_idx)) break;
                 }
                 if (!HAROLD::Habitable_Spectral_Class(star_idx)) {
@@ -322,10 +322,10 @@ namespace HOMEGEN {
             if (richness_is_valid) break;
 
             // If class is Dwarf (>=5) or richness not allowed for this class, regenerate spectral class
-            star->spectral_class = MAPGEN::Generate_Spectral_Class((int16_t)MOX::settings.galaxy_age);
+            star->spectral_class = MAPGEN::Generate_Spectral_Class(game::current_state.rules.galaxy_age);
         }
         if (!richness_is_valid) {
-            const int galaxy_age = MOX::settings.galaxy_age;
+            const int galaxy_age = game::current_state.rules.galaxy_age;
             for (int spectral_class = STAR_CLASS_B;
                  spectral_class < STAR_CLASS_DWARF;
                  ++spectral_class) {

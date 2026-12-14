@@ -140,6 +140,7 @@ namespace MAINSCR {
                 MOX::settings.starting_civilization_level =
                     pack.starting_civilization_level;
                 MOX::settings.xenons_exist = pack.xenons_exist;
+                game::current_state.rules = MOX::Read_Rules(MOX::settings);
 
                 NETMOX::net.host_election_id = (int16_t)pack.net_host_id;
                 NETMOX::net.num_connected_players = (int8_t)pack.num_connected_players;
@@ -365,7 +366,7 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_COMBAT_RESOLUTION_BEGIN: {
-                if (MOX::settings.strategic_combat_flag != 0) {
+                if (game::current_state.rules.strategic_combat_flag != 0) {
                     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_STRATEGIC_ATTACKER;
                 } else if (factions::Legacy_Code(NETMOX::net.combat_target_player_id.get()) < MAX_PLAYERS && game::current_state.players[factions::Legacy_Code(NETMOX::net.combat_target_player_id.get())].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_TACTICAL_ATTACKER;

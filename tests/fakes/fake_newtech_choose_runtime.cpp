@@ -16,7 +16,8 @@ void Reset_() {
     selected_weight = 0;
     game::current_state.player_count = 1;
     MOX::settings = {};
-    MOX::stardate = 0;
+    game::current_state.rules = {};
+    game::current_state.stardate = 0;
 }
 
 s_player* Player_() {
@@ -31,7 +32,6 @@ uint32_t Selected_Weight_() {
 namespace MOX {
 int8_t tech_categories[51][2];
 
-int32_t stardate;
 s_settings settings;
 }
 

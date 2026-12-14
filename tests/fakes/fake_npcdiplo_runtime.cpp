@@ -8,6 +8,7 @@ namespace {
 
 namespace TEST_NPCDIPLO {
     void Reset_() {
+        game::current_state.stardate = 35000;
         players = ::player_roster::Make_Roster();
         game::current_state.player_count = 2;
         player_may_get_tech = true;
@@ -30,7 +31,6 @@ namespace TEST_NPCDIPLO {
 namespace MOX {
 
     [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 2; return true; }();
-    int32_t stardate = 35000;
     s_settings settings = {};
 }
 

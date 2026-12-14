@@ -50,11 +50,11 @@ namespace TECHDATA {
 }
 
 namespace newtech {
-    int16_t Choose_Tech_Application(const game::s_game_state&, game::id_player, const s_research_context&) {
+    int16_t Choose_Tech_Application(game::s_game_state&, game::id_player, const s_research_context&) {
         return selected_tech_application;
     }
 
-    int32_t __cdecl Choose_Hyper_Advanced_Tech() {
+    int32_t Choose_Hyper_Advanced_Tech(game::s_game_state&) {
         if (hypertech_choice_index >= hypertech_choice_count) {
             return TECH_APP_NO_TECH;
         }

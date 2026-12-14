@@ -24,7 +24,7 @@ namespace aidudes {
     }
 
     void __cdecl Do_Blockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* colony_info) {
-        Do_Blockaded_Colony(world, colony_info, MOX::settings.game_difficulty);
+        Do_Blockaded_Colony(world, colony_info, world->rules.game_difficulty);
     }
 
     void Do_Blockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* colony_info, int16_t difficulty) {

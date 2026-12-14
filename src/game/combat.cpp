@@ -237,13 +237,13 @@ namespace COMBAT {
                 uint8_t player = (uint8_t)factions::Legacy_Code(MOX::qcombat_data[i].player);
                 if (leader_combat_bonuses[player] <= 0 &&
                     (player >= MAX_PLAYERS || (game::current_state.players[player].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] != TECH_RESEARCH_STATUS_RESEARCHED && game::current_state.players[player].traits[TRAIT_CYBERNETIC] == 0))) {
-                    if (MOX::settings.strategic_combat_flag == 1) {
+                    if (game::current_state.rules.strategic_combat_flag == 1) {
                         ship->structural_damage = MOX::qcombat_data[i].structural_damage;
                     } else {
                         int32_t struct_dmg = MOX::qcombat_data[i].structural_damage;
                         int32_t max_hits = MOX::qcombat_data[i].max_hits;
                         int32_t percentage = (struct_dmg * 100) / max_hits;
-                        int32_t structure = INITSHIP::Get_Ship_Structure(*ship, MOX::settings.strategic_combat_flag != 0);
+                        int32_t structure = INITSHIP::Get_Ship_Structure(*ship, game::current_state.rules.strategic_combat_flag != 0);
                         ship->structural_damage = (structure * percentage) / 100;
                     }
                 } else {
@@ -456,7 +456,7 @@ namespace COMBAT {
                     uint8_t ship_size = ship->d.size;
                     int16_t best_strat_special = INITSHIP::Best_Strat_Special_Weapon(owner, ship_size);
                     auto& world = current_state;
-                    INITSHIP::Update_Strategic_Ship(world, MOX::settings.strategic_combat_flag, *ship);
+                    INITSHIP::Update_Strategic_Ship(world, world.rules.strategic_combat_flag, *ship);
 
                     s_qship* q = &MOX::qcombat_data[MOX::combat_total_ship_count];
                     q->player = ship->owner;
@@ -1132,7 +1132,7 @@ namespace COMBAT {
             }
         }
 
-        if (MOX::settings.strategic_combat_flag == 1) {
+        if (game::current_state.rules.strategic_combat_flag == 1) {
             int16_t remaining = Strategic_Bombardment(ships, colony_idx);
 
             result->bomb_hits_remaining = remaining;

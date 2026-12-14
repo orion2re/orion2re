@@ -60,7 +60,7 @@ namespace NETSTART {
         MOX2::Init_Map_Pictures_Default_();
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
-        MAPGEN::Init_Main_Screen(MOX::settings.galaxy_size);
+        MAPGEN::Init_Main_Screen(game::current_state.rules.galaxy_size);
         HAROLD::Harold_Init();
         MOX2::Init_Map_Defaults();
         MAINSCR2::main_screen_fade_in_flag = 1;

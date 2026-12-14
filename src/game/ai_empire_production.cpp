@@ -167,7 +167,7 @@ namespace aidudes {
                     }
                     val += bonus;
 
-                    int rand_val = game_random::Random(700);
+                    int rand_val = game_random::Random(*world, 700);
                     int adjusted_rand = rand_val + 100 + (is_expansionist ? 0 : 100);
 
                     if (adjusted_rand < (isqrt_val + 64) * val) {
@@ -209,7 +209,7 @@ namespace aidudes {
             p->tech_applications[TECH_APP_COLONY_SHIP] == TECH_RESEARCH_STATUS_RESEARCHED) {
             int r = 0;
             if (is_expansionist) {
-                if (game_random::Random(5) == 1) {
+                if (game_random::Random(*world, 5) == 1) {
                     r = 1;
                 }
             }
@@ -222,7 +222,7 @@ namespace aidudes {
                     if (!COLCALC::Colony_Is_Blockaded(*world, temp_colony) &&
                         AIBUILD::Industry_Worth(*temp_colony) >=
                             AIBUILD::rules.strategic.expansion.colony_ship_minimum_industry) {
-                        if (player_info.colony_deficit + 50 < (int32_t)game_random::Random(100)) {
+                        if (player_info.colony_deficit + 50 < (int32_t)game_random::Random(*world, 100)) {
                             s_ship_design colony_ship_design = {};
                             INITSHIP::Load_Colony_Ship_Design(*world, player_id, &colony_ship_design);
                             const auto legacy_colony = colony_queue[i];
@@ -451,7 +451,7 @@ namespace aidudes {
                             }
                         }
 
-                        if (needs.combat_strength.total > 0 && game_random::Random(5) == 1) {
+                        if (needs.combat_strength.total > 0 && game_random::Random(*world, 5) == 1) {
                             ship_weights[SHIP_SIZE_SMALL] = 0;
                         }
 

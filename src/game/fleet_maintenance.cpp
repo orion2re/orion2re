@@ -77,7 +77,7 @@ namespace maintain {
                 player->bc += scrap_cost;
 
                 if (player->objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    player->bc += MOX::settings.game_difficulty;
+                    player->bc += game::current_state.rules.game_difficulty;
                 }
 
                 cheapest_ship->status = 7; /* Scrapped */

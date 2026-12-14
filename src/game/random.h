@@ -3,19 +3,23 @@
 #include <span>
 #include <utility>
 
+#include "game_state.h"
+
 namespace game_random {
-    extern uint32_t random_seed;
-    extern uint32_t saved_random_seed;
+    inline uint32_t Random_From_Seed(uint32_t& seed, uint32_t max_val) {
+        if (max_val == 0) return 1;
+        const uint32_t quotient = UINT32_MAX / max_val;
+        const uint32_t limit = max_val * quotient;
+        do {
+            seed = seed * 0x41C64E6D + 0x3039;
+        } while (seed >= limit);
+        return (seed / quotient) + 1;
+    }
 
     /** Returns the current random seed value.
      *  @param None.
      */
     uint32_t __cdecl Get_Random_Seed();
-
-    /** Saves the current random seed so it can be restored later.
-     *  @param None.
-     */
-    void __cdecl Save_Random_Seed();
 
     /** Sets the current random seed.
      *  @param seed New seed value to store.
@@ -33,6 +37,10 @@ namespace game_random {
      */
     uint32_t __cdecl Random(uint32_t max_val);
 
+    inline uint32_t Random(game::s_game_state& world, uint32_t max_val) {
+        return &world == &game::current_state ? Random(max_val) : Random_From_Seed(world.random_seed, max_val);
+    }
+
     /** Uses an independent, advancing seed for visual and sound choices only.
      *  Returns 1 through max_val, or one for a zero maximum, without changing
      *  either the current or saved rules seed.
@@ -46,8 +54,4 @@ namespace game_random {
         }
     }
 
-    /** Restores the previously saved random seed.
-     *  @param None.
-     */
-    void __cdecl Restore_Random_Seed();
 } // namespace game_random

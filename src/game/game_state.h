@@ -12,6 +12,7 @@
 #include "council_progression.h"
 #include "event_progression.h"
 #include "galaxy_geometry.h"
+#include "game_rules.h"
 #include "history_metadata.h"
 #include "leader_data.h"
 #include "message_data.h"
@@ -36,6 +37,11 @@ namespace game {
     };
 
     struct s_game_state {
+        // Turn
+        int32_t stardate = 0;
+        uint32_t random_seed = 0;
+        s_game_rules rules;
+
         // Players
         std::array<s_player, MAX_PLAYERS> players = player_roster::Make_Roster();
         int16_t player_count = 0;

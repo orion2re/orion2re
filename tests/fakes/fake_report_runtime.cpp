@@ -75,7 +75,7 @@ namespace TEST_REPORT {
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));
         game::current_state.player_count = 0;
         MOX::local_player = game::id_player{0};
-        MOX::stardate = 35000;
+        game::current_state.stardate = 35000;
         MOX::game_type = 0;
         REPORT::Initialize_Reports();
         REPORT::your_spy_steals_fmt = spy_steals_fmt;
@@ -160,7 +160,6 @@ namespace MOX {
     int8_t game_type;
 
     game::id_player local_player{0};
-    int32_t stardate;
     int16_t current_screen;
     int16_t return_screen;
     int16_t screen_data;

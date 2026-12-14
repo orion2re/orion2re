@@ -28,7 +28,7 @@ namespace TEST_AIBUILD_CONTEXT {
 
         test_planets::Reset(1);
         MOX::design = nullptr;
-        MOX::stardate = 0;
+        game::current_state.stardate = 0;
         players = ::player_roster::Make_Roster();
         colonies.Reset();
         test_planets::Reset(1);

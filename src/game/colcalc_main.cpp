@@ -211,7 +211,7 @@ namespace COLCALC {
     }
 
     void Pass_Out_Imports(game::s_game_state& world, game::id_player player_key, game::id_colony colony_id) {
-        Pass_Out_Imports(world, player_key, colony_id, MOX::settings.game_difficulty);
+        Pass_Out_Imports(world, player_key, colony_id, world.rules.game_difficulty);
     }
 
     void Pass_Out_Imports(game::s_game_state& world, game::id_player player_key, game::id_colony colony_id, int16_t difficulty) {
@@ -454,7 +454,7 @@ namespace COLCALC {
     }
 
     void Update_Player_Stats(game::s_game_state& world, s_player* plr) {
-        Update_Player_Stats(world, plr, MOX::settings.game_difficulty);
+        Update_Player_Stats(world, plr, world.rules.game_difficulty);
     }
 
     void Update_Player_Stats(game::s_game_state& world, s_player* plr, int16_t difficulty) {
@@ -828,11 +828,11 @@ namespace COLCALC {
     }
 
     int __cdecl Colony_Job_Production(s_colony* colony, short econ_type, s_colony_job_production* out) {
-        return Job_Production(current_state, colony, econ_type, out, MOX::settings.game_difficulty);
+        return Job_Production(current_state, colony, econ_type, out, current_state.rules.game_difficulty);
     }
 
     void Compute_Player_Maintenance(game::s_game_state& world, s_player* plr, STRBUILD::s_builder* debug_out) {
-        Compute_Player_Maintenance(world, plr, debug_out, MOX::settings.game_difficulty);
+        Compute_Player_Maintenance(world, plr, debug_out, world.rules.game_difficulty);
     }
 
     void Compute_Player_Maintenance(game::s_game_state& world, s_player* plr, STRBUILD::s_builder* debug_out, int16_t difficulty) {
@@ -1045,7 +1045,7 @@ namespace COLCALC {
     }
 
     void Colony_BC_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_buf) {
-        Colony_BC_Production(world, colony_id, colony, debug_buf, MOX::settings.game_difficulty);
+        Colony_BC_Production(world, colony_id, colony, debug_buf, world.rules.game_difficulty);
     }
 
     void Colony_BC_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_buf, int16_t difficulty) {
@@ -1216,7 +1216,7 @@ namespace COLCALC {
     }
 
     void Colony_Research_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Research_Production(world, colony_id, colony, debug_out, MOX::settings.game_difficulty);
+        Colony_Research_Production(world, colony_id, colony, debug_out, world.rules.game_difficulty);
     }
 
     void Colony_Research_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out, int16_t difficulty) {
@@ -1341,7 +1341,7 @@ namespace COLCALC {
     }
 
     void Colony_Food_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Food_Production(world, colony_id, colony, debug_out, MOX::settings.game_difficulty);
+        Colony_Food_Production(world, colony_id, colony, debug_out, world.rules.game_difficulty);
     }
 
     void Colony_Food_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out, int16_t difficulty) {
@@ -1466,7 +1466,7 @@ namespace COLCALC {
     }
 
     void Colony_Industry_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Industry_Production(world, colony_id, colony, debug_out, MOX::settings.game_difficulty);
+        Colony_Industry_Production(world, colony_id, colony, debug_out, world.rules.game_difficulty);
     }
 
     void Colony_Industry_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out, int16_t difficulty) {

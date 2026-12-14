@@ -36,14 +36,13 @@ namespace TEST_COLONIZE {
         ship_slots::Resize(game::current_state, 0);
         ship_slots::Resize(game::current_state, 2);
         game::current_state.player_count = 1;
-        MOX::stardate = 0;
+        game::current_state.stardate = 0;
         COLONIZE::first_pop_to_production = 0;
     }
 }
 
 namespace MOX {
 
-    int32_t stardate;
 
 }
 

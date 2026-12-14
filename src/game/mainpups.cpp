@@ -910,7 +910,7 @@ namespace MAINPUPS {
         bool done = false;
         bool accepted = false;
         const bool show_result_window =
-            MOX::settings.game_difficulty == GAME_DIFFICULTY_TUTOR &&
+            game::current_state.rules.game_difficulty == GAME_DIFFICULTY_TUTOR &&
             on_officer_screen_flag == 0;
 
         do {

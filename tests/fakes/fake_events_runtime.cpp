@@ -58,7 +58,7 @@ namespace TEST_EVENTS {
         game::current_state.player_count = 0;
         ship_slots::Resize(game::current_state, 0);
         test_stars::Resize(0);
-        MOX::stardate = 35000;
+        game::current_state.stardate = 35000;
         EVENTS::Init_Events(game::current_state, 35000);
         MOX::auto_turn_exit = 0;
         game::current_state.council = {};
@@ -98,7 +98,6 @@ namespace MOX {
     s_animation_header* screen_seg;
     int8_t game_type;
     s_mouse_list mouse_list_arrow;
-    int32_t stardate;
     game::id_player local_player{0};
 
 

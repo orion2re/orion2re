@@ -48,7 +48,7 @@ namespace COLCALC {
             (current_product == COLONY_PRODUCTION_HOUSING ||
                 current_product == COLONY_PRODUCTION_TRADE_GOODS ||
                 current_product == COLONY_PRODUCTION_NONE)) {
-            AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &game::current_state, MOX::settings.game_difficulty, colony_id, colony);
+            AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &current_state, current_state.rules.game_difficulty, colony_id, colony);
         }
 
         colony->just_produced = COLONY_PRODUCTION_NONE;
@@ -197,7 +197,7 @@ namespace COLCALC {
             }
         }
 
-        if (MOX::settings.starting_civilization_level ==
+        if (current_state.rules.starting_civilization_level ==
             STARTING_CIVILIZATION_LEVEL_ADVANCED) {
             int starting_ship_points = (min_command_points - 2) / 2;
 
@@ -508,7 +508,7 @@ namespace COLCALC {
     }
 
     void Pre_Import_Computing(game::s_game_state& world, game::id_colony colony_id, s_colony* colony) {
-        Pre_Import_Computing(world, colony_id, colony, MOX::settings.game_difficulty);
+        Pre_Import_Computing(world, colony_id, colony, world.rules.game_difficulty);
     }
 
     void Pre_Import_Computing(game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
@@ -1012,7 +1012,7 @@ namespace COLCALC {
     }
 
     void __cdecl Colony_Pop_Grows(game::id_colony colony_id, s_colony* colony) {
-        Pop_Grows(current_state, colony_id, colony, MOX::settings.game_difficulty);
+        Pop_Grows(current_state, colony_id, colony, current_state.rules.game_difficulty);
     }
 
     void __cdecl Post_Import_Computing(game::id_colony colony_id, s_colony* colony) {
@@ -1020,7 +1020,7 @@ namespace COLCALC {
     }
 
     void Post_Import_Computing(game::s_game_state& world, game::id_colony colony_id, s_colony* colony) {
-        Post_Import_Computing(world, colony_id, colony, MOX::settings.game_difficulty);
+        Post_Import_Computing(world, colony_id, colony, world.rules.game_difficulty);
     }
 
     void Post_Import_Computing(game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
@@ -1453,7 +1453,7 @@ namespace COLCALC {
     }
 
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key) {
-        Do_Player_Colony_Calculations(world, player_key, MOX::settings.game_difficulty);
+        Do_Player_Colony_Calculations(world, player_key, world.rules.game_difficulty);
     }
 
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
@@ -1478,7 +1478,7 @@ namespace COLCALC {
     }
 
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key) {
-        Do_Player_Colony_Post_Production(world, player_key, MOX::settings.game_difficulty);
+        Do_Player_Colony_Post_Production(world, player_key, world.rules.game_difficulty);
     }
 
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
@@ -1497,7 +1497,7 @@ namespace COLCALC {
     }
 
     bool __cdecl Player_May_Get_Tech_App(const s_player* plr, int tech_app) {
-        return Player_May_Get_Tech_App(plr, tech_app, MOX::settings.strategic_combat_flag != 0, MOX::settings.xenons_exist != 0);
+        return Player_May_Get_Tech_App(plr, tech_app, current_state.rules.strategic_combat_flag != 0, current_state.rules.xenons_exist != 0);
     }
 
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist) {
@@ -1776,7 +1776,7 @@ namespace COLCALC {
     }
 
     void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id) {
-        Recalculate_Colony_And_Player(world, colony_id, MOX::settings.game_difficulty);
+        Recalculate_Colony_And_Player(world, colony_id, world.rules.game_difficulty);
     }
 
     void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id, int16_t difficulty) {
@@ -3040,7 +3040,7 @@ namespace COLCALC {
 
         // Record the date of defeat for the attacker
         if (auto* attacker = player_roster::Find(game::current_state, factions::Player(player->last_attacker))) {
-            attacker->player_defeated[player_idx] = static_cast<uint16_t>(MOX::stardate);
+            attacker->player_defeated[player_idx] = static_cast<uint16_t>(game::current_state.stardate);
         }
     }
 
@@ -4002,7 +4002,7 @@ namespace COLCALC {
 
                 if (colony->producing[0] == COLONY_PRODUCTION_NONE &&
                     BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building)) {
-                    AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &game::current_state, MOX::settings.game_difficulty, colony_id, colony);
+                    AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &current_state, current_state.rules.game_difficulty, colony_id, colony);
                     build_msg.u.colony.c.build.auto_build_wording = 1;
                 }
 

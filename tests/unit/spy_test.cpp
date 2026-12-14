@@ -95,6 +95,8 @@ DOCTEST_TEST_CASE("assassination consumes only the supplied world's spies and po
     TEST_SPY::Reset_();
     TEST_SPY::Set_Assassin_Spies_(9);
     auto world = std::make_unique<game::s_game_state>(game::current_state);
+    world->random_seed = 0;
+    const auto live_seed = game::current_state.random_seed;
     constexpr game::id_leader key{0};
     world->leaders.at(key.id).employer = game::id_player{0};
     world->players[1].spies[0] = (1u << spy::SPY_COUNT_BITS) | 2;
@@ -105,8 +107,9 @@ DOCTEST_TEST_CASE("assassination consumes only the supplied world's spies and po
     DOCTEST_CHECK(world->players[1].spies[0] == ((1u << spy::SPY_COUNT_BITS) | 1));
     DOCTEST_CHECK(TEST_SPY::Assassin_Spies_() == 9);
     DOCTEST_CHECK(TEST_SPY::Message_Count_() == 0);
-    DOCTEST_REQUIRE(TEST_SPY::Random_Call_Count_() == 1);
-    DOCTEST_CHECK(TEST_SPY::Random_Bound_(0) == 2);
+    DOCTEST_CHECK(TEST_SPY::Random_Call_Count_() == 0);
+    DOCTEST_CHECK(world->random_seed == 12345u);
+    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
 }
 
 DOCTEST_TEST_CASE("Telepathic spying bonus uses signed immediate-byte semantics") {

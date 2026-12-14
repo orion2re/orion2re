@@ -29,10 +29,10 @@ namespace antarans {
 
     namespace {
         int Difficulty_Band() {
-            if (MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD) {
+            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
                 return ANTARAN_DIFFICULTY_HARD;
             }
-            if (MOX::settings.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
+            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
                 return ANTARAN_DIFFICULTY_IMPOSSIBLE;
             }
             return ANTARAN_DIFFICULTY_NORMAL;
@@ -63,12 +63,12 @@ namespace antarans {
     } // namespace
 
     int32_t __cdecl Delta_Stardate() {
-        return MOX::stardate - 35000;
+        return game::current_state.stardate - 35000;
     }
 
     uint16_t __cdecl Antaran_Delay() {
         uint8_t level = Starting_Civilization_Level_For_Classic_Rules_(
-            MOX::settings.starting_civilization_level);
+            game::current_state.rules.starting_civilization_level);
 
         switch (level) {
             case STARTING_CIVILIZATION_LEVEL_PRE_WARP:
@@ -95,7 +95,7 @@ namespace antarans {
         const s_antaran_retirement_policy& policy =
             fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER];
 
-        if (MOX::settings.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             return (int16_t)policy.normal_turn_limit;
         }
 
@@ -106,7 +106,7 @@ namespace antarans {
         const s_antaran_retirement_policy& policy =
             fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER];
 
-        if (MOX::settings.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             return (int16_t)policy.normal_turn_limit;
         }
 
@@ -190,7 +190,7 @@ namespace antarans {
 
             int32_t chosen_size = -1;
             uint16_t starting_size =
-                (MOX::settings.starting_civilization_level ==
+                (game::current_state.rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED);
 
             for (uint16_t size = starting_size; size < ANTARAN_SHIP_CLASS_COUNT; ++size) {
@@ -215,7 +215,8 @@ namespace antarans {
                         if (!debug_headers_printed) {
                             debug_headers_printed = true;
                             const char* side = is_offensive ? "Offensive" : "Defensive";
-                            snprintf(MOX::temp_string, sizeof(MOX::temp_string), "\n(%4d.%d) Building Antaran %s ships:", (int)MOX::stardate / 10, (int)MOX::stardate % 10, side);
+                            const auto date = game::current_state.stardate;
+                            snprintf(MOX::temp_string, sizeof(MOX::temp_string), "\n(%4d.%d) Building Antaran %s ships:", date / 10, date % 10, side);
 
                             if (!is_offensive) {
                                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> current def ships (by size) : ");
@@ -274,7 +275,7 @@ namespace antarans {
             // Special Titan logic (size 4) on Hard/Impossible difficulty
             if (chosen_size == SHIP_SIZE_TITAN &&
                 fleet.offensive_titan_built == 0 &&
-                MOX::settings.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
+                game::current_state.rules.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
                 fleet.offensive_titan_built = 1;
             }
         }
@@ -344,7 +345,7 @@ namespace antarans {
             fleet.attack_pressure = 0;
 
             if (Deploy_Antaran_Ships()) {
-                fleet.invasion_stardate = MOX::stardate;
+                fleet.invasion_stardate = game::current_state.stardate;
             }
         }
     }

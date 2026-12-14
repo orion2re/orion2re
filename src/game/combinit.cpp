@@ -152,9 +152,9 @@ namespace COMBINIT {
 
         auto& world = game::current_state;
         const bool strategic_combat =
-            MOX::settings.strategic_combat_flag == 1;
+            world.rules.strategic_combat_flag == 1;
         if (strategic_combat) {
-            INITSHIP::Update_Strategic_Ship(world, MOX::settings.strategic_combat_flag, ship);
+            INITSHIP::Update_Strategic_Ship(world, world.rules.strategic_combat_flag, ship);
         }
 
         strlcpy(MOX::global_combat_data.name, ship.d.name, sizeof(MOX::global_combat_data.name));
@@ -233,11 +233,11 @@ namespace COMBINIT {
 
         if (strategic_combat) {
             MOX::global_combat_data.structure_max =
-                AIPOWER::Max_Ship_Hits_For_Record(world, MOX::settings.strategic_combat_flag, ship);
+                AIPOWER::Max_Ship_Hits_For_Record(world, world.rules.strategic_combat_flag, ship);
             MOX::global_combat_data.armor_remaining = 0;
         } else {
             MOX::global_combat_data.structure_max =
-                INITSHIP::Get_Ship_Structure(ship, MOX::settings.strategic_combat_flag != 0);
+                INITSHIP::Get_Ship_Structure(ship, world.rules.strategic_combat_flag != 0);
             MOX::global_combat_data.armor_remaining =
                 INITSHIP::Get_Ship_Armor_Hits(ship) - ship.armor_damage;
         }
@@ -410,7 +410,7 @@ namespace COMBINIT {
         MOX::draw_legal_boxes_flag = (uint8_t)MOX::settings.combat_legal_moves_flag;
         MOX::grid_flag = (uint8_t)MOX::settings.combat_grid_flag;
         MOX::combat_init = COMBAT1::ship_initiative < 0
-            ? MOX::settings.ship_initiative
+            ? MOX::Ship_Initiative_Preference()
             : COMBAT1::ship_initiative != 0;
 
         MOX::take_control_flag = 0;

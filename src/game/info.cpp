@@ -591,7 +591,7 @@ namespace INFO {
         int16_t field_counter = fields::Get_Field_Counter();
 
         const char* format = (MOX::settings.language == 0) ? "%i.%i" : "%i,%i";
-        snprintf(stardate_str, sizeof(stardate_str), format, (int)(MOX::stardate / 10), (int)(MOX::stardate % 10));
+        snprintf(stardate_str, sizeof(stardate_str), format, (int)(game::current_state.stardate / 10), (int)(game::current_state.stardate % 10));
 
         race_statistics_page = 1;
         int16_t input_field = 0;
@@ -1257,7 +1257,7 @@ namespace INFO {
             s_player* plr = &game::current_state.players[player_idx];
 
             const auto& history = game::current_state.history_metadata;
-            int16_t hist_idx = BILL::Get_History_Params(game::current_state, MOX::stardate, &n_points);
+            int16_t hist_idx = BILL::Get_History_Params(game::current_state, game::current_state.stardate, &n_points);
             if (n_points > 0) {
                 for (int16_t t = 0; t < n_points; ++t) {
                     int32_t val = 0;
@@ -1600,7 +1600,7 @@ namespace INFO {
         int32_t current_val = 0x88b8; /* 35000 */
         int16_t return_val;
         int16_t step;
-        int32_t stardate = MOX::stardate;
+        int32_t stardate = game::current_state.stardate;
 
         uint16_t check_date = (uint16_t)(stardate + 0x7748 /* 30536 */);
 

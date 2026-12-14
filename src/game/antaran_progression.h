@@ -13,7 +13,7 @@ namespace game {
         int16_t defensive_ships[HULL_CLASS_COUNT]{};
         int16_t offensive_ships[HULL_CLASS_COUNT]{};
         int16_t offensive_deployed[HULL_CLASS_COUNT]{};
-        uint8_t field6_0x3c = 0;
+        uint8_t invasion_check_suppressed = 0; // Any nonzero value skips the turn's invasion check.
         int32_t invasion_stardate = 0;
         player_bitmap attack_notified_mask{};
         uint8_t offensive_titan_built = 0;

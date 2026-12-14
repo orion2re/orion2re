@@ -34,7 +34,7 @@ namespace TEST_AIDUDES {
 
     aidudes::s_ai_colony_context Context_() {
         return {legacy_world::Player_Id(0), &players[0], &ai.players[0].colony_work, World_(),
-            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, MOX::stardate, 0};
+            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.stardate, 0};
     }
 
     void Reset_() {
@@ -138,7 +138,7 @@ namespace TEST_AIDUDES {
         Reset_Doom_Star_Update_();
         stars.Reset();
 
-        MOX::stardate = 35036;
+        game::current_state.stardate = 35036;
         players[0].total_pop = 9;
         ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
         stars[0].has_colony = game::player_bitmap::From_Byte(1);
@@ -169,7 +169,6 @@ namespace TEST_AIDUDES {
 
 namespace MOX {
 
-    int32_t stardate;
     s_settings settings;
 } // namespace MOX
 

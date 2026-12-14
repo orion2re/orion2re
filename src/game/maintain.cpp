@@ -80,7 +80,7 @@ namespace maintain {
                 if (factions::Legacy_Code(ship.owner) == player_idx && ship.status < 5 && ship.d.ship_type == SHIP_TYPE_COMBAT) {
                     for (int32_t k = 0; k < player_count; ++k) {
                         if (eligible_players[k]) {
-                            worths[j] += AIPOWER::Ship_Strength_Vs_Ships(&game::current_state, MOX::settings.strategic_combat_flag, game::Ship_Key_At_Row(game::current_state, j), factions::From_Player(game::current_state.players[k].id));
+                            worths[j] += AIPOWER::Ship_Strength_Vs_Ships(&game::current_state, game::current_state.rules.strategic_combat_flag, game::Ship_Key_At_Row(game::current_state, j), factions::From_Player(game::current_state.players[k].id));
                         }
                     }
                     worths[j] = worths[j] / ((ship.d.size + 1) * eligible_count);
@@ -161,7 +161,7 @@ namespace maintain {
                         player->bc += compensation;
 
                         if (player->objectives != PLAYER_OBJECTIVE_HUMAN) {
-                            player->bc += MOX::settings.game_difficulty;
+                            player->bc += game::current_state.rules.game_difficulty;
                         }
                     }
 
@@ -369,7 +369,7 @@ namespace maintain {
 
                 player->bc += scrap_value;
                 if (player->objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    player->bc += MOX::settings.game_difficulty;
+                    player->bc += game::current_state.rules.game_difficulty;
                 }
 
                 COLCALC::Colony_Calculation(colony_idx);

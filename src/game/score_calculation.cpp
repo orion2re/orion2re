@@ -27,7 +27,7 @@ namespace SCORE {
 
         int32_t product = (int32_t)((uint32_t)(uint16_t)captured_pop * 2);
 
-        return product / (int32_t)(Galaxy_Size_For_Classic_Rules_(MOX::settings.galaxy_size) + 1);
+        return product / (int32_t)(Galaxy_Size_For_Classic_Rules_(game::current_state.rules.galaxy_size) + 1);
     }
 
     void __cdecl Calculate_Hi_Scores(game::id_player player) {
@@ -99,9 +99,9 @@ namespace SCORE {
      */
     int16_t __cdecl Get_Time_Score() {
         int32_t time_score =
-            ((Galaxy_Size_For_Classic_Rules_(MOX::settings.galaxy_size) + 5) *
+            ((Galaxy_Size_For_Classic_Rules_(game::current_state.rules.galaxy_size) + 5) *
                 game::current_state.player_count * 20) -
-            (int16_t)((uint16_t)MOX::stardate + 30536);
+            (int16_t)((uint16_t)game::current_state.stardate + 30536);
 
         return (SCORE::hi->raw_population != 0) ? (int16_t)time_score : 0;
     }

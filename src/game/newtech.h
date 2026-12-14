@@ -39,6 +39,7 @@ namespace newtech {
 
     /** Randomly selects a fallback hyper-advanced technology application. */
     int32_t __cdecl Choose_Hyper_Advanced_Tech();
+    int32_t Choose_Hyper_Advanced_Tech(game::s_game_state& world);
 
     /**
      * Chooses the next technology application for the player to research.
@@ -51,5 +52,5 @@ namespace newtech {
         int32_t stardate;
         bool xenons_exist;
     };
-    int16_t Choose_Tech_Application(const game::s_game_state& world, game::id_player player_id, const s_research_context& context);
+    int16_t Choose_Tech_Application(game::s_game_state& world, game::id_player player_id, const s_research_context& context);
 } // namespace newtech

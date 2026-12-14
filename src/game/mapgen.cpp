@@ -147,7 +147,7 @@ namespace MAPGEN {
         bool available_orbit_has_weight = false;
 
         for (int i = 0; i < 5; ++i) {
-            weights[i] = satellite_orbit_weight[i][MOX::settings.galaxy_age];
+            weights[i] = satellite_orbit_weight[i][current_state.rules.galaxy_age];
             if (star.orbit_planet_ids[i] == game::NO_PLANET && weights[i] != 0) {
                 available_orbit_has_weight = true;
             }
@@ -509,7 +509,7 @@ namespace MAPGEN {
                 } else if (s == SYSTEM_SPECIAL_MAROONED_HERO) { // Marooned Hero
                     system_weights[s] =
                         (std::min<int16_t>(
-                             Galaxy_Size_For_Classic_Rules_(MOX::settings.galaxy_size),
+                             Galaxy_Size_For_Classic_Rules_(current_state.rules.galaxy_size),
                              GALAXY_SIZE_HUGE) + 2 >=
                             n_marooned_heroes)
                         ? MOX::planet_special_weighted_chance[s]
@@ -532,7 +532,7 @@ namespace MAPGEN {
             if (choice >= SYSTEM_SPECIAL_STABLE_WORMHOLE && choice <= SYSTEM_SPECIAL_ANCIENT_ARTIFACTS) {
                 switch (choice) {
                     case SYSTEM_SPECIAL_STABLE_WORMHOLE:
-                        if (commit_changes && n_wormholes < (Galaxy_Size_For_Classic_Rules_(MOX::settings.galaxy_size) * 4 + 4)) {
+                        if (commit_changes && n_wormholes < (Galaxy_Size_For_Classic_Rules_(current_state.rules.galaxy_size) * 4 + 4)) {
                             *wormhole_out = 1;
                             n_wormholes++;
                             success = true;
@@ -625,7 +625,7 @@ namespace MAPGEN {
     void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out, uint8_t* special_counts) {
         int8_t special_type = SYSTEM_SPECIAL_NO_SPECIAL;
 
-        if (game_random::Random(100) > MOX::planet_special) {
+        if (game_random::Random(state, 100) > MOX::planet_special) {
             const int32_t excluded_mask = special_generation_config.generate_splinter_colonies ? 0 : 1 << SYSTEM_SPECIAL_SPLINTER_COLONY;
             Get_A_Planet_Or_Star_Special(state, star_idx, wormhole_out, &special_type, 1, excluded_mask);
         } else {
@@ -633,9 +633,9 @@ namespace MAPGEN {
         }
 
         int16_t monster_chance =
-            monster_generation_config.natural_chance[MOX::settings.game_difficulty];
+            monster_generation_config.natural_chance[state.rules.game_difficulty];
 
-        if ((int32_t)game_random::Random(100) - 1 < (int32_t)monster_chance &&
+        if ((int32_t)game_random::Random(state, 100) - 1 < (int32_t)monster_chance &&
             n_space_monsters < monster_generation_config.natural_count_cap) {
             n_space_monsters++;
         }

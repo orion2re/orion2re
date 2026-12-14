@@ -61,8 +61,8 @@ namespace GAME_OVERVIEW_DEBUG {
 
             char stardate[32];
             snprintf(stardate, sizeof(stardate), "%d.%d",
-                     (int)(MOX::stardate / 10),
-                     (int)(MOX::stardate % 10));
+                     (int)(game::current_state.stardate / 10),
+                     (int)(game::current_state.stardate % 10));
 
             if (ImGui::BeginTable("game_stats", 2,
                     ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg |

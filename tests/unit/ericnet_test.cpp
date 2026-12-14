@@ -50,7 +50,7 @@ namespace {
     void Reset_Homeworld_(uint8_t civilization_level) {
         Reset_Colony_();
         MOX::settings = {};
-        MOX::settings.starting_civilization_level = civilization_level;
+        game::current_state.rules.starting_civilization_level = civilization_level;
         game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_UNIFICATION;
         game::current_state.players[0].ship_designs[0].ship_type = SHIP_TYPE_COMBAT;
         ERICNET::starting_ships = 1;

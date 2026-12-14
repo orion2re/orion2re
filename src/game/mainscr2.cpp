@@ -171,7 +171,7 @@ namespace MAINSCR2 {
         }
 
         if (report_mode == 0) {
-            MOX::stardate_at_beg_of_turn = MOX::stardate;
+            MOX::stardate_at_beg_of_turn = game::current_state.stardate;
         }
 
         fields::Deactivate_Auto_Function();
@@ -549,8 +549,8 @@ namespace MAINSCR2 {
             HAROLD::Get_Player_Font_Colors(factions::From_Player(MOX::local_player), 3, &font_colors, false);
             fonts::Set_Font_Style(3, &font_colors);
 
-            int32_t stardate_mod = MOX::stardate % 10;
-            int32_t stardate_div = MOX::stardate / 10;
+            int32_t stardate_mod = game::current_state.stardate % 10;
+            int32_t stardate_div = game::current_state.stardate / 10;
             char* race_name = game::current_state.players.at(MOX::local_player.id).race_name;
             char* format = (char*)HAROLD::H_Message(0xE9);
 
@@ -657,7 +657,7 @@ namespace MAINSCR2 {
         pending_reports = REPORT::Must_Display_Reports(MOX::local_player);
         *reports_available = pending_reports;
 
-        if (MOX::stardate_at_beg_of_turn != 0 && MOX::stardate != MOX::stardate_at_beg_of_turn) {
+        if (MOX::stardate_at_beg_of_turn != 0 && game::current_state.stardate != MOX::stardate_at_beg_of_turn) {
             MAINSCR::already_faded_into_main_screen = 0;
         }
 
@@ -675,7 +675,7 @@ namespace MAINSCR2 {
         MOX::mainscr_palette = 0xff;
         fields::Assign_Auto_Function(MAINSCR::Draw_Mini_Main_Screen, 1);
 
-        if (MOX::stardate != MOX::stardate_at_beg_of_turn) {
+        if (game::current_state.stardate != MOX::stardate_at_beg_of_turn) {
             if (MAINSCR::Is_Main_Screen_Palette() != 0) {
                 video::Set_Page_Off();
                 MAINSCR::Draw_Mini_Main_Screen();
@@ -683,7 +683,7 @@ namespace MAINSCR2 {
             } else {
                 MAINSCR::Fade_Into_Main_Screen();
             }
-            MOX::stardate_at_beg_of_turn = MOX::stardate;
+            MOX::stardate_at_beg_of_turn = game::current_state.stardate;
         }
 
         do {

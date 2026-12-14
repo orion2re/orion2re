@@ -260,7 +260,6 @@ namespace MOX {
     extern char* help_category_labels[17];
     extern int8_t selected_star_color_mod;
     extern int8_t selected_star_color_offset;
-    extern int32_t stardate;
     extern s_settings settings;
     extern char* hyper_field_title;
     extern const char s_Harbinger[12];
@@ -759,7 +758,30 @@ namespace MOX {
      * @param settings Source settings record loaded from save data.
      */
     void __cdecl Apply_Save_Settings(s_settings* settings);
+    inline game::s_game_rules Read_Rules(const s_settings& source) {
+        return {source.random_events, source.xenons_exist, source.game_difficulty,
+            source.strategic_combat_flag, source.galaxy_size, source.galaxy_age,
+            source.starting_civilization_level, source.number_of_players, source.start_of_game_seed};
+    }
+
+    inline void Write_Rules(s_settings& target, const game::s_game_rules& rules) {
+        target.random_events = rules.random_events;
+        target.xenons_exist = rules.xenons_exist;
+        target.game_difficulty = rules.game_difficulty;
+        target.strategic_combat_flag = rules.strategic_combat_flag;
+        target.galaxy_size = rules.galaxy_size;
+        target.galaxy_age = rules.galaxy_age;
+        target.starting_civilization_level = rules.starting_civilization_level;
+        target.number_of_players = rules.number_of_players;
+        target.start_of_game_seed = rules.start_of_game_seed;
+    }
+
+    // Behavior-affecting local preferences; neither is applied from a save.
+    inline uint8_t Ship_Initiative_Preference() { return settings.ship_initiative; }
+    inline bool Auto_Delete_TG_Housing_Preference() { return settings.auto_delete_tg_housing != 0; }
+
     inline game::s_tech_grant_context Tech_Grant_Context() {
-        return {settings.game_difficulty, settings.strategic_combat_flag, stardate, cur_combat_x, settings.xenons_exist != 0};
+        const auto& world = game::current_state;
+        return {world.rules.game_difficulty, world.rules.strategic_combat_flag, world.stardate, cur_combat_x, world.rules.xenons_exist != 0};
     }
 } // namespace MOX

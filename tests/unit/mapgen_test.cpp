@@ -467,7 +467,7 @@ DOCTEST_TEST_CASE("Marooned Hero eligibility follows galaxy size instead of loca
     for (const s_case& test_case : cases) {
         TEST_MAPGEN::Reset_();
         test_stars::Record(0);
-        MOX::settings.galaxy_size = test_case.galaxy_size;
+        game::current_state.rules.galaxy_size = test_case.galaxy_size;
         MOX::zoom_count = 15;
         MOX::planet_special_weighted_chance[SYSTEM_SPECIAL_MAROONED_HERO] = 37;
         MAPGEN::n_marooned_heroes = test_case.maximum_heroes + 1;
@@ -495,7 +495,7 @@ DOCTEST_TEST_CASE("Marooned Hero eligibility follows galaxy size instead of loca
 DOCTEST_TEST_CASE("star-special gate uses its independent threshold") {
     TEST_MAPGEN::Reset_();
     test_stars::Record(0);
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     MAPGEN::monster_generation_config.natural_chance[GAME_DIFFICULTY_AVERAGE] = 0;
     MOX::planet_special = 64;
     MOX::planet_special_weighted_chance[0] = 255;

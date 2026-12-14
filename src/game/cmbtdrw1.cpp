@@ -244,7 +244,7 @@ namespace CMBTDRW1 {
         allocate::Push_Block(MOX::screen_seg);
 
         if (is_editable) {
-            if (MOX::settings.strategic_combat_flag == 1) {
+            if (world.rules.strategic_combat_flag == 1) {
                 combat_view_subject = Combat_View_Subject::Strategic_Combat_Ship;
             } else if (ship->second.d.ship_type != SHIP_TYPE_COMBAT) {
                 combat_view_subject = Combat_View_Subject::Strategic_Lander;
@@ -258,7 +258,7 @@ namespace CMBTDRW1 {
 
             strlcpy(ship_name, MOX::global_combat_data.name, sizeof(ship_name));
             INITSHIP::Get_Ship_Combat_Bonuses(
-                world, MOX::settings.strategic_combat_flag, ship->second,
+                world, world.rules.strategic_combat_flag, ship->second,
                 &MOX::global_combat_data.tac_val_defense,
                 &MOX::global_combat_data.tac_val_evade,
                 &MOX::global_combat_data.tac_val_attack);

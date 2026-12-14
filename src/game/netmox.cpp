@@ -668,19 +668,20 @@ namespace NETMOX {
 
         // Assemble a packed byte stream from primitive values using the original x86 little-endian layout.
         writer.Write_Int16(net.host_election_id);
-        writer.Write_Uint32(MOX::stardate);
-        writer.Write_Uint8(MOX::settings.random_events);
-        writer.Write_Uint8(MOX::settings.game_difficulty);
-        writer.Write_Uint8(MOX::settings.number_of_players);
-        writer.Write_Uint8(MOX::settings.galaxy_size);
-        writer.Write_Uint8(MOX::settings.galaxy_age);
-        writer.Write_Uint8(MOX::settings.strategic_combat_flag);
-        writer.Write_Uint8(MOX::settings.starting_civilization_level);
-        writer.Write_Uint8(MOX::settings.xenons_exist);
+        writer.Write_Int32(state.stardate);
+        const auto& rules = state.rules;
+        writer.Write_Uint8(rules.random_events);
+        writer.Write_Int8(rules.game_difficulty);
+        writer.Write_Int8(rules.number_of_players);
+        writer.Write_Int8(rules.galaxy_size);
+        writer.Write_Int8(rules.galaxy_age);
+        writer.Write_Uint8(rules.strategic_combat_flag);
+        writer.Write_Int8(rules.starting_civilization_level);
+        writer.Write_Uint8(rules.xenons_exist);
 
         RUSS::Mox_Update();
 
-        writer.Write_Int32(game_random::Get_Random_Seed());
+        writer.Write_Uint32(state.random_seed);
 
         writer.Write_Uint16((uint16_t)state.player_count);
 
@@ -741,7 +742,7 @@ namespace NETMOX {
         writer.Write_Uint16(state.events.delay_count);
 
         SERIAL::Write_History_Metadata(writer, state.history_metadata);
-        writer.Write_Uint32(MOX::settings.start_of_game_seed);
+        writer.Write_Uint32(rules.start_of_game_seed);
         game_origin::Write(&writer, &game_origin::state);
         SERIAL::Write_Creation_Allowances(writer, state.creation_budget);
 
@@ -801,7 +802,7 @@ namespace NETMOX {
         Net_Debug_Log(
             "Broadcast_Game_Data_Differential_: player=%d stardate=%u use_diff=%u block_size=%u sync=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate,
+            (unsigned int)game::current_state.stardate,
             (unsigned int)use_diff,
             (unsigned int)block_size,
             (unsigned int)net.sync_state);
@@ -844,7 +845,7 @@ namespace NETMOX {
         Net_Debug_Log(
             "Decode_Native_Game_Data_Snapshot_: player=%d stardate_before=%u size=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate,
+            (unsigned int)state.stardate,
             (unsigned int)size);
 
         RUSS::Mox_Update();
@@ -854,18 +855,20 @@ namespace NETMOX {
         // Interpret the packed byte stream using the original x86 little-endian layout.
         net.host_election_id = reader.Read_Int16();
 
-        MOX::stardate = reader.Read_Uint32();
+        state.stardate = reader.Read_Int32();
 
-        MOX::settings.random_events = reader.Read_Uint8();
-        MOX::settings.game_difficulty = reader.Read_Uint8();
-        MOX::settings.number_of_players = reader.Read_Uint8();
-        MOX::settings.galaxy_size = reader.Read_Uint8();
-        MOX::settings.galaxy_age = reader.Read_Uint8();
-        MOX::settings.strategic_combat_flag = reader.Read_Uint8();
-        MOX::settings.starting_civilization_level = reader.Read_Uint8();
-        MOX::settings.xenons_exist = reader.Read_Uint8();
+        auto& rules = state.rules;
+        rules.random_events = reader.Read_Uint8();
+        rules.game_difficulty = reader.Read_Int8();
+        rules.number_of_players = reader.Read_Int8();
+        rules.galaxy_size = reader.Read_Int8();
+        rules.galaxy_age = reader.Read_Int8();
+        rules.strategic_combat_flag = reader.Read_Uint8();
+        rules.starting_civilization_level = reader.Read_Int8();
+        rules.xenons_exist = reader.Read_Uint8();
+        MOX::Write_Rules(MOX::settings, rules);
 
-        game_random::Set_Random_Seed(reader.Read_Uint32());
+        state.random_seed = reader.Read_Uint32();
 
         RUSS::Mox_Update();
 
@@ -1007,7 +1010,8 @@ namespace NETMOX {
         if (!SERIAL::Read_History_Metadata(reader, state.history_metadata)) {
             exitm::Exit_With_Message("invalid broadcast history metadata");
         }
-        MOX::settings.start_of_game_seed = reader.Read_Uint32();
+        rules.start_of_game_seed = reader.Read_Uint32();
+        MOX::settings.start_of_game_seed = rules.start_of_game_seed;
         if (!game_origin::Read(&reader, &game_origin::state)) {
             exitm::Exit_With_Message("invalid broadcast game origin");
         }
@@ -1035,7 +1039,7 @@ namespace NETMOX {
         Net_Debug_Log(
             "Decode_Broadcast_Game_Data_Differential_: player=%d stardate_after=%u final_size=%u num_players=%d num_stars=%d num_ships=%d",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate,
+            (unsigned int)state.stardate,
             (unsigned int)size,
             (int)game::current_state.player_count,
             (int)std::ssize(game::current_state.stars),
@@ -1348,10 +1352,10 @@ namespace NETMOX {
         Net_Debug_Log(
             "Send_Game_Orders_: player=%d stardate=%u sync=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate,
+            (unsigned int)game::current_state.stardate,
             (unsigned int)net.sync_state);
 
-        writer.Write_Uint32(MOX::stardate);
+        writer.Write_Int32(game::current_state.stardate);
         writer.Write_Uint8(static_cast<uint8_t>(MOX::Legacy_Local_Player_Slot()));
         NETPROTO::Write_Player(writer, game::current_state.players.at(MOX::local_player.id));
 
@@ -1756,9 +1760,9 @@ namespace NETMOX {
             (int)MOX::Legacy_Local_Player_Slot(),
             (unsigned int)player_idx,
             (unsigned int)len,
-            (unsigned int)MOX::stardate);
+            (unsigned int)game::current_state.stardate);
 
-        if (reader.Failed() || stardate != MOX::stardate || player_idx != expected_player.id ||
+        if (reader.Failed() || stardate != static_cast<uint32_t>(game::current_state.stardate) || player_idx != expected_player.id ||
             player_idx >= MAX_PLAYERS || player_idx >= game::current_state.player_count) return false;
 
         if (!reader.Require(NETPROTO::PLAYER_BYTES + sizeof(uint16_t))) return false;

@@ -17,7 +17,7 @@ namespace {
 
     bool Compute_AI_Data() {
         return AIDATA::Compute_AI_Data(&AIDATA::state, &game::current_state,
-            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, MOX::stardate);
+            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.stardate);
     }
 
     template <typename Function>
@@ -44,7 +44,7 @@ namespace {
             EVENTS::Clear_Deferred_Monster_Event_Target();
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
             MSG_::Allocate_Msg_Slots();
-            if (MOX::settings.xenons_exist != 0 && game::current_state.antarans.field6_0x3c == 0) antarans::Antaran_Invasion_Check();
+            if (MOX::settings.xenons_exist != 0 && game::current_state.antarans.invasion_check_suppressed == 0) antarans::Antaran_Invasion_Check();
             RUSS::Mox_Update();
         });
         Measure(phases, "ai_data", [&] { Compute_AI_Data(); });
@@ -61,7 +61,7 @@ namespace {
         });
         Measure(phases, "colony_ai", [&] {
             aidudes::All_Colony_AI(&AIDATA::state, &game::current_state,
-                MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, MOX::stardate);
+                MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.stardate);
         });
         Measure(phases, "movement_ai", [&] {
             AIMOVE::Move_All_AI(&AIDATA::state, &game::current_state,
@@ -107,7 +107,6 @@ namespace {
             return false;
         }
         // Match FILEDEF::Load_Game without its presentation/resource refreshes.
-        MOX::stardate = metadata.stardate;
         MOX::game_type = metadata.game_type;
         SHIPMOVE::Allocate_New_Ship_Slots();
         MOX2::Init_Map_Defaults();
@@ -133,7 +132,7 @@ namespace {
         std::printf("save=%.37s version=%u stardate=%d players=%d stars=%d colonies=%d ships=%d seed=%u trailing_bytes=%u\n",
             metadata.description,
             metadata.version,
-            MOX::stardate,
+            game::current_state.stardate,
             game::current_state.player_count,
             static_cast<int>(game::current_state.stars.size()),
             static_cast<int>(game::current_state.colonies.size()),
@@ -213,7 +212,7 @@ int main(int argc, char** argv) {
     // The first run is reported separately, not included in warm statistics.
     for (int sample = 0; sample <= repetitions; ++sample) {
         if (!Load(bytes)) return 3;
-        const int32_t stardate = MOX::stardate;
+        const int32_t stardate = game::current_state.stardate;
         std::vector<s_phase> phases;
         phases.reserve(11);
         const double ms = Time_Ms([&] {
@@ -225,7 +224,7 @@ int main(int argc, char** argv) {
                 NEXTTURN::Next_Turn_Calc();
             }
         });
-        if (!ai_only && !precombat && MOX::stardate != stardate + 1) return 4;
+        if (!ai_only && !precombat && game::current_state.stardate != stardate + 1) return 4;
         std::vector<uint8_t> result(SAVEGAME::BUFFER_CAPACITY);
         SERIAL::Writer_ writer(result.data(), (uint32_t)result.size(), "benchmark result overflow");
         std::string save_error;
@@ -241,7 +240,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "repeated single-turn results differ at sample %d\n", sample);
             return 4;
         }
-        std::printf("sample=%d %s_ms=%.3f end_stardate=%d end_seed=%u result_sha256=%s\n", sample, sample == 0 ? "first" : "warm", ms, MOX::stardate, game_random::Get_Random_Seed(), digest.c_str());
+        std::printf("sample=%d %s_ms=%.3f end_stardate=%d end_seed=%u result_sha256=%s\n", sample, sample == 0 ? "first" : "warm", ms, game::current_state.stardate, game_random::Get_Random_Seed(), digest.c_str());
         phase_totals.resize(phases.size());
         for (size_t i = 0; i < phases.size(); ++i) {
             std::printf("sample=%d phase=%s ms=%.3f\n", sample, phases[i].name, phases[i].ms);

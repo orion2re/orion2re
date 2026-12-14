@@ -50,7 +50,6 @@ namespace turn_oracle {
                 return false;
             }
             MOX::settings = settings;
-            MOX::stardate = metadata.stardate;
             MOX::game_type = metadata.game_type;
             SHIPMOVE::Allocate_New_Ship_Slots();
             RUSS::all_ai_game = 1;
@@ -86,7 +85,7 @@ namespace turn_oracle {
                 const auto actual = Turn_Path(temporary_directory, turn);
                 if (!Capture_(recording ? canonical : actual, error)) return false;
                 if (!recording && !Compare_Files(canonical, actual, error)) {
-                    *error = "oracle mismatch at turn " + std::to_string(turn) + ", stardate " + std::to_string(MOX::stardate) + "\n" + *error;
+                    *error = "oracle mismatch at turn " + std::to_string(turn) + ", stardate " + std::to_string(game::current_state.stardate) + "\n" + *error;
                     return false;
                 }
                 if (!recording) {

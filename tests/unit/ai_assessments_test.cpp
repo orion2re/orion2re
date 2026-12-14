@@ -544,8 +544,8 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
     auto& reduction = COLCALC::government_bonuses[GOVERNMENT_DEMOCRACY].cost_reduction;
     test::s_saved_value saved_reduction{reduction};
     reduction = {1, 4};
-    test::s_saved_value saved_date{MOX::stardate};
-    MOX::stardate = 35000;
+    test::s_saved_value saved_date{game::current_state.stardate};
+    game::current_state.stardate = 35000;
 
     const auto star = game::Create_Star(*world);
     DOCTEST_REQUIRE(star);

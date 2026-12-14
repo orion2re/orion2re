@@ -30,7 +30,7 @@ namespace NEXTTURN {
         }
 
         if (MOX::settings.auto_saves != 0) {
-            if (((int32_t)MOX::stardate % autosave_interval) == 0) {
+            if ((game::current_state.stardate % autosave_interval) == 0) {
                 strlcpy(MOX::save_game_description[9].description, "(Auto Save)", sizeof(MOX::save_game_description[9].description));
                 FILEDEF::Save_Game(9);
             }

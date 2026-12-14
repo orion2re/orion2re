@@ -14,7 +14,6 @@ namespace MOX {
 
     s_colony* colony;
 
-    int32_t stardate;
     s_settings settings;
 } // namespace MOX
 

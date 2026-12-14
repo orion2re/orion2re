@@ -110,6 +110,7 @@ namespace {
         DESIGN::megafluxers_strategic_bonus = 50;
         SHIPSTAK::stealth_bonus = {500, 500, 500, 500};
         MOX::settings = {};
+        game::current_state.rules = {};
     }
 } // namespace
 
@@ -118,7 +119,6 @@ namespace MOX {
     s_combat_data* combat_data = ::combat_data;
     char* race_names[20] = {};
     int16_t cur_combat_x;
-    int32_t stardate;
     s_crew_data crew_data[CREW_QUALITY_COUNT];
     s_settings settings = {};
     const char ship_type_names[SHIP_TYPE_COUNT][6][16] = {};
@@ -352,7 +352,7 @@ DOCTEST_TEST_CASE("ship weapon detection recognizes an empty mount by type") {
 DOCTEST_TEST_CASE("tactical initialization fills all six persistent designs") {
     Reset_Initship_();
     players[kPlayer].objectives = PLAYER_OBJECTIVE_HUMAN;
-    MOX::settings.starting_civilization_level = 2;
+    game::current_state.rules.starting_civilization_level = 2;
 
     INITSHIP::Init_Ship_Designs(kPlayerId);
 
@@ -651,7 +651,7 @@ DOCTEST_TEST_CASE("monster structural hits use configured encounter values") {
 
 DOCTEST_TEST_CASE("defensive Antaran loaders preserve configured weapons and specials") {
     Reset_Initship_();
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
 
     INITSHIP::Load_Small_Antaran_Combat_Ship(0);
     DOCTEST_CHECK((combat_data[0].weapons[1].weapon_id == 24));
@@ -704,14 +704,14 @@ DOCTEST_TEST_CASE("Antaran loaders preserve configured picture indexes") {
     offensive_harbinger.picture_num = 44;
     defensive_harbinger.picture_num = 44;
 
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     s_ship_design design = {};
     INITSHIP::Load_Huge_Antaran_Design(&design);
     DOCTEST_CHECK(design.picture_num == 0);
     INITSHIP::Load_Titan_Antaran_Combat_Ship(0);
     DOCTEST_CHECK(combat_data[0].picture_num == 44);
 
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
     INITSHIP::Load_Titan_Antaran_Design(&design);
     DOCTEST_CHECK(design.picture_num == 44);
 
@@ -725,7 +725,7 @@ DOCTEST_TEST_CASE("default Interdictor loader preserves six weapons and difficul
     for (int difficulty = GAME_DIFFICULTY_TUTOR;
          difficulty <= GAME_DIFFICULTY_IMPOSSIBLE;
          ++difficulty) {
-        MOX::settings.game_difficulty = difficulty;
+        game::current_state.rules.game_difficulty = difficulty;
         s_ship_design design = {};
         INITSHIP::Load_Huge_Antaran_Design(&design);
 
@@ -760,7 +760,7 @@ DOCTEST_TEST_CASE("default defensive Harbinger loader preserves all tactical slo
     for (int difficulty = GAME_DIFFICULTY_TUTOR;
          difficulty <= GAME_DIFFICULTY_IMPOSSIBLE;
          ++difficulty) {
-        MOX::settings.game_difficulty = difficulty;
+        game::current_state.rules.game_difficulty = difficulty;
         INITSHIP::Load_Titan_Antaran_Combat_Ship(0);
 
         DOCTEST_CHECK(combat_data[0].weapons[0].weapon_id == WEAPON_PARTICLE_BEAM);
@@ -789,7 +789,7 @@ DOCTEST_TEST_CASE("default defensive Harbinger loader preserves all tactical slo
 
 DOCTEST_TEST_CASE("offensive Antaran Harbinger preserves authoritative final slots") {
     Reset_Initship_();
-    MOX::settings.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+    game::current_state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
 
     s_ship_design design = {};
     INITSHIP::Load_Titan_Antaran_Design(&design);
@@ -889,7 +889,7 @@ DOCTEST_TEST_CASE("strategic designs rank weapons by strategic damage") {
     DOCTEST_CHECK(INITSHIP::Best_Bomb_Weapon(kPlayerOwner) ==
         kTacticalBombWeapon);
 
-    MOX::settings.strategic_combat_flag = 1;
+    game::current_state.rules.strategic_combat_flag = 1;
 
     DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(kPlayerOwner) ==
         kStrategicBeamWeapon);
@@ -977,15 +977,15 @@ DOCTEST_TEST_CASE("Doom Star loader follows the requested combat mode") {
 
     auto detached = std::make_unique<game::s_game_state>(game::current_state);
     s_ship_design first{}, second{};
-    const auto original_date = MOX::stardate;
+    const auto original_date = game::current_state.stardate;
     const auto original_combat_x = MOX::cur_combat_x;
-    MOX::stardate = 35005;
+    game::current_state.stardate = 35005;
     MOX::cur_combat_x = 19;
     INITSHIP::Load_Doom_Star_Ship_Design(*detached, kPlayerId, &first, false, GAME_DIFFICULTY_HARD, 35123, -1000);
-    MOX::stardate = 35090;
+    game::current_state.stardate = 35090;
     MOX::cur_combat_x = 42;
     INITSHIP::Load_Doom_Star_Ship_Design(*detached, kPlayerId, &second, false, GAME_DIFFICULTY_HARD, 35123, -1000);
-    MOX::stardate = original_date;
+    game::current_state.stardate = original_date;
     MOX::cur_combat_x = original_combat_x;
     DOCTEST_CHECK(tactical_design_world == detached.get());
     DOCTEST_CHECK(tactical_design_difficulty == GAME_DIFFICULTY_HARD);

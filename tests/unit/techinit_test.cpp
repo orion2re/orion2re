@@ -252,7 +252,7 @@ DOCTEST_TEST_CASE("Lithovore Biomorphic Fungi setting changes only that technolo
 
 DOCTEST_TEST_CASE("strategic combat uses the corrected technology tree") {
     TEST_TECHINIT::Reset_();
-    MOX::settings.strategic_combat_flag = 1;
+    game::current_state.rules.strategic_combat_flag = 1;
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
@@ -360,7 +360,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
         TECHDATA::starting_tech_field_ids,
         sizeof(original_fields));
 
-    MOX::settings.starting_civilization_level =
+    game::current_state.rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_PRE_WARP;
     TECHDATA::starting_tech_field_ids[0] = TECH_FIELD_STARTING_TECH;
     TECHINIT::Init_Player_Tech(game::id_player{0});
@@ -368,7 +368,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
     DOCTEST_CHECK(game::current_state.players[0].tech_fields[TECH_FIELD_ENGINEERING] == 2);
 
     TEST_TECHINIT::Reset_();
-    MOX::settings.starting_civilization_level =
+    game::current_state.rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_AVERAGE;
     TECHDATA::starting_tech_field_ids[0] = TECH_FIELD_CHEMISTRY;
     TECHDATA::starting_tech_field_ids[1] = TECH_FIELD_STARTING_TECH;
@@ -407,7 +407,7 @@ DOCTEST_TEST_CASE("Post-warp tactical games grant tactical-only and common techn
 
 DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured table order") {
     TEST_TECHINIT::Reset_();
-    MOX::settings.strategic_combat_flag = 1;
+    game::current_state.rules.strategic_combat_flag = 1;
     int16_t original[TECHINIT::POSTWARP_TECH_COUNT];
     std::memcpy(original, TECHINIT::postwarp_tech, sizeof(original));
     TECHINIT::postwarp_tech[TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT] = 0;
@@ -434,7 +434,7 @@ DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured ta
 
 DOCTEST_TEST_CASE("Post-warp strategic games grant only common technologies") {
     TEST_TECHINIT::Reset_();
-    MOX::settings.strategic_combat_flag = 1;
+    game::current_state.rules.strategic_combat_flag = 1;
 
     TECHINIT::Grant_Postwarp_Technologies();
 

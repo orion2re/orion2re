@@ -112,7 +112,7 @@ namespace spy {
                 int16_t spies_attacking = BILL::Get_Their_Spy_Number(state, other, victim);
                 if (spies_attacking > 0) {
                     total_assassins += spies_attacking;
-                    if ((int32_t)game_random::Random(total_assassins) <= spies_attacking) {
+                    if ((int32_t)game_random::Random(state, total_assassins) <= spies_attacking) {
                         assassin = other;
                         target = victim;
                     }
@@ -124,7 +124,7 @@ namespace spy {
                         int16_t spies_defending = BILL::Get_Their_Spy_Number(state, other, other);
                         if (spies_defending > 0) {
                             total_defenders += spies_defending;
-                            if ((int32_t)game_random::Random(total_defenders) <= spies_defending) {
+                            if ((int32_t)game_random::Random(state, total_defenders) <= spies_defending) {
                                 assassin = other;
                                 target = other;
                             }

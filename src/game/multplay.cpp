@@ -424,7 +424,7 @@ namespace MULTPLAY {
 
         if (REPORT::Must_Display_Reports(MOX::local_player)) {
             MAINSCR::Update_Ship_Icons_In_Between_Turns();
-            MOX::stardate_at_beg_of_turn = MOX::stardate;
+            MOX::stardate_at_beg_of_turn = game::current_state.stardate;
             MAINSCR::Fade_Into_Main_Screen();
         }
     }

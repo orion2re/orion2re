@@ -48,7 +48,7 @@ namespace council {
             }
         }
 
-        int32_t current_turn_offset = MOX::stardate - 35000;
+        int32_t current_turn_offset = game::current_state.stardate - 35000;
         if (current_turn_offset < meeting_schedule.first_meeting_delay) {
             return;
         }
@@ -761,8 +761,9 @@ namespace council {
             }
 
             if (game::current_state.players[candidate_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                if (MOX::settings.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
-                    vote_score = (int16_t)((vote_score * 6) / (MOX::settings.game_difficulty + 6));
+                const auto difficulty = game::current_state.rules.game_difficulty;
+                if (difficulty > GAME_DIFFICULTY_AVERAGE) {
+                    vote_score = (int16_t)((vote_score * 6) / (difficulty + 6));
                 }
             }
         }

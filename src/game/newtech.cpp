@@ -94,7 +94,8 @@ namespace newtech {
     }
 
     static s_research_context Live_Research_Context() {
-        return {MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag != 0, MOX::stardate, MOX::settings.xenons_exist != 0};
+        const auto& world = game::current_state;
+        return {world.rules.game_difficulty, world.rules.strategic_combat_flag != 0, world.stardate, world.rules.xenons_exist != 0};
     }
 
     static int32_t Calc_Tech_Value_For_Player(const s_player* player, int16_t tech_app_idx, std::span<const int16_t, 12> scores, const s_research_context& context) {
@@ -401,7 +402,11 @@ namespace newtech {
     }
 
     int32_t __cdecl Choose_Hyper_Advanced_Tech() {
-        int32_t rand_val = game_random::Random(0x14);
+        return Choose_Hyper_Advanced_Tech(game::current_state);
+    }
+
+    int32_t Choose_Hyper_Advanced_Tech(game::s_game_state& world) {
+        const auto rand_val = game_random::Random(world, 0x14);
 
         switch (rand_val) {
             case 1:
@@ -445,7 +450,7 @@ namespace newtech {
         return Calc_Tech_Value_For_Player(player_roster::Find(game::current_state, player_id), tech_app_idx, best_category, Live_Research_Context());
     }
 
-    int16_t Choose_Tech_Application(const game::s_game_state& world, game::id_player player_id, const s_research_context& context) {
+    int16_t Choose_Tech_Application(game::s_game_state& world, game::id_player player_id, const s_research_context& context) {
         const auto* player = player_roster::Find(world, player_id);
         if (!player) return TECH_APP_NO_TECH;
         uint32_t tech_values[TECH_APP_COUNT] = {0};
@@ -537,7 +542,7 @@ namespace newtech {
 
         if (context.difficulty > GAME_DIFFICULTY_TUTOR) {
             if (max_weighted_choice == 0) {
-                return Choose_Hyper_Advanced_Tech();
+                return Choose_Hyper_Advanced_Tech(world);
             }
 
             for (int32_t i = 1; i < tech_choice_count; ++i) {
@@ -569,9 +574,18 @@ namespace newtech {
         }
 
         if (max_weighted_choice != 0) {
-            return RUSS::Get_Weighted_Choice_Int(weighted_choices, tech_choice_count);
+            if (&world == &game::current_state) return RUSS::Get_Weighted_Choice_Int(weighted_choices, tech_choice_count);
+            uint32_t total = 0;
+            for (const auto weight : weighted_choices) total += weight;
+            if (total == 0) return -1;
+            auto roll = game_random::Random(world, total);
+            for (int16_t i = 0; i < tech_choice_count; ++i) {
+                if (roll <= weighted_choices[i]) return i;
+                roll -= weighted_choices[i];
+            }
+            return -1;
         }
 
-        return Choose_Hyper_Advanced_Tech();
+        return Choose_Hyper_Advanced_Tech(world);
     }
 } // namespace newtech
