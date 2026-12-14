@@ -10,26 +10,15 @@ namespace config {
 
 namespace MOX {
 
-    int16_t cur_map_scale = 0;
-    int16_t cur_map_x = 0;
-    int16_t cur_map_y = 0;
-    int8_t game_type = 0;
-    game::id_player local_player{0};
     s_settings settings = {};
 
 
-    int16_t max_zoom_count = 0;
-    uint8_t star_bg_index = 0;
-    uint16_t fleet_icon_button_count = 0;
 
 
     s_colony* colony = nullptr;
     uint16_t antaran_resource_level = 0;
     uint16_t chance_for_antaran_invasion = 0;
     uint16_t disallow_saves_code = 0;
-    int16_t max_map_scale = 0;
-    s_movable_box moveable_box[5] = {};
-    int16_t moveable_box_order[5] = {};
 } // namespace MOX
 
 namespace REPORT {

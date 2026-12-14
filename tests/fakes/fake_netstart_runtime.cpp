@@ -13,7 +13,6 @@ namespace {
 namespace MOX {
     s_animation_header* screen_seg;
     char temp_string[512];
-    game::id_player local_player{0};
 
     s_settings settings;
 

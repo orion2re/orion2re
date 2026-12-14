@@ -216,8 +216,7 @@ namespace {
         game_origin::s_origin saved_origin = game_origin::state;
         s_network saved_net = NETMOX::net;
         s_settings saved_settings = MOX::settings;
-        int8_t saved_game_type = MOX::game_type;
-        const game::id_player saved_player_num = MOX::local_player;
+        const game::s_session_state saved_session = game::current_session;
         int16_t saved_num_players = game::current_state.player_count;
         int16_t saved_num_stars = std::ssize(game::current_state.stars);
         int16_t saved_num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
@@ -257,8 +256,7 @@ namespace {
 
             NETMOX::net = saved_net;
             MOX::settings = saved_settings;
-            MOX::game_type = saved_game_type;
-            MOX::local_player = saved_player_num;
+            game::current_session = saved_session;
             game::current_state.player_count = saved_num_players;
             test_stars::Resize(saved_num_stars);
             ship_slots::Resize(game::current_state, saved_num_ships);
@@ -904,7 +902,13 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     game_random::Set_Random_Seed(0);
 
     // A fresh guest has never run local new-game or save-load initialization.
+    game::current_session.game_type = 3;
+    game::current_session.map.cur_map_x = 127;
+    game::current_session.map.cur_map_y = -21;
+    game::current_session.map.cur_map_scale = 42;
+    const auto guest_session = game::current_session;
     DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), payload_len, 1) == 1);
+    DOCTEST_CHECK(game::current_session == guest_session);
 
 
     DOCTEST_CHECK(game::current_state.player_count == expected_num_players);

@@ -96,9 +96,7 @@ namespace TEST_EVENTS {
 
 namespace MOX {
     s_animation_header* screen_seg;
-    int8_t game_type;
     s_mouse_list mouse_list_arrow;
-    game::id_player local_player{0};
 
 
     uint8_t auto_turn_exit;

@@ -30,7 +30,6 @@ namespace TEST_MAIN_SCREEN_HUD {
 
 namespace MOX {
 
-    game::id_player local_player{0};
     s_settings settings;
     uint8_t red_color_pulse_value;
 }

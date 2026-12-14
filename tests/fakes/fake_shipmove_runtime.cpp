@@ -96,10 +96,8 @@ namespace game_random {
 } // namespace game_random
 
 namespace MOX {
-    int8_t game_type;
 
 
-    game::id_player local_player{0};
 
 } // namespace MOX
 

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "game_state.h"
+#include "session_state.h"
 #include "tech_grant_context.h"
 
 typedef struct s_skill_data s_skill_data, *Ps_skill_data;
@@ -168,9 +169,9 @@ namespace MOX {
     extern int16_t ranged_damage_penalty[9];
     extern int16_t cur_missile_count;
     extern s_scroll_bar fltpop_scroll_bar;
-    extern int16_t cur_map_scale;
-    extern int16_t cur_map_x;
-    extern int16_t cur_map_y;
+    inline auto& cur_map_scale = game::current_session.map.cur_map_scale;
+    inline auto& cur_map_x = game::current_session.map.cur_map_x;
+    inline auto& cur_map_y = game::current_session.map.cur_map_y;
     extern uint16_t global_esc;
     extern int16_t return_screen;
     extern char* save_game_dates;
@@ -199,7 +200,7 @@ namespace MOX {
     extern uint8_t given_chance_to_rename_home_star[MAX_PLAYERS];
     extern uint8_t player_has_ship_in_system;
     extern s_animation_header* moveable_box_pict[25];
-    extern int8_t game_type;
+    inline auto& game_type = game::current_session.game_type;
     extern int8_t maps_to_generate;
     extern uint8_t auto_turn_exit;
     extern int16_t special_scroll_up_button[2];
@@ -221,10 +222,10 @@ namespace MOX {
     extern char temp_string_buf[64];
     extern int16_t take_control_button;
     extern int16_t auto_cmbt_button_value;
-    extern game::id_player local_player;
+    inline auto& local_player = game::current_session.local_player;
 
     // Projection for legacy numeric interfaces. New runtime code uses local_player.
-    inline int Legacy_Local_Player_Slot() { return legacy_world::Encode_Player_Slot(local_player); }
+    inline int Legacy_Local_Player_Slot() { return legacy_world::Encode_Player_Slot(game::current_session.local_player); }
     extern game::id_player active_player[9];
     extern int16_t active_count;
     extern int16_t ai_retreat_flag;
@@ -394,12 +395,12 @@ namespace MOX {
     extern uint8_t draw_main_screen_to_back;
     extern uint8_t dont_draw_main_screen_to_back;
     extern int16_t zoom_count;
-    extern int16_t max_zoom_count;
-    extern uint8_t star_bg_index;
+    inline auto& max_zoom_count = game::current_session.map.max_zoom_count;
+    inline auto& star_bg_index = game::current_session.map.star_bg_index;
     extern s_animation_header* star_bg_seg;
     extern void* scan_ship_seg;
     extern s_animation_header* detail_fleet_icon_seg;
-    extern uint16_t fleet_icon_button_count;
+    inline auto& fleet_icon_button_count = game::current_session.map.fleet_icon_button_count;
     extern int16_t weapons_count_plus_button[8];
     extern int16_t weapons_count_minus_button[8];
     extern int16_t design_ship_size_field[6];
@@ -640,7 +641,7 @@ namespace MOX {
     extern uint16_t chance_for_antaran_invasion;
     extern uint16_t disallow_saves_code;
 
-    extern int16_t max_map_scale;
+    inline auto& max_map_scale = game::current_session.map.max_map_scale;
     extern uint8_t g_galaxy_size;
 
     extern void* nebula_screen_seg;
@@ -664,7 +665,7 @@ namespace MOX {
     extern uint8_t old_gal_climate_roll_table[PLANET_CLIMATE_COUNT][PLANET_GROUP_COUNT];
 
     // Array of movable box structures.
-    extern s_movable_box moveable_box[5];
+    inline auto& moveable_box = game::current_session.map.moveable_box;
 
     extern uint8_t fleet_movement_icons_on;
 
@@ -729,7 +730,7 @@ namespace MOX {
     extern int16_t moveable_box_reorder_fallback;
 
     // Suggested name: MOX::moveable_box_display_order
-    extern int16_t moveable_box_order[5];
+    inline auto& moveable_box_order = game::current_session.map.moveable_box_order;
 
     // Suggested name: MOX::box_visibility_flags
     extern int16_t box_off_flag[5];

@@ -249,9 +249,6 @@ namespace MOX {
     int16_t ranged_damage_penalty[9] = {0, 0, -10, -20, -30, -40, -50, -60, -65};
     int16_t cur_missile_count;
     s_scroll_bar fltpop_scroll_bar;
-    int16_t cur_map_scale;
-    int16_t cur_map_x;
-    int16_t cur_map_y;
     uint16_t global_esc;
     int16_t return_screen;
     char* save_game_dates;
@@ -280,7 +277,6 @@ namespace MOX {
     uint8_t given_chance_to_rename_home_star[MAX_PLAYERS];
     uint8_t player_has_ship_in_system;
     s_animation_header* moveable_box_pict[25];
-    int8_t game_type;
     int8_t maps_to_generate;
     uint8_t auto_turn_exit;
     int16_t special_scroll_up_button[2];
@@ -302,7 +298,6 @@ namespace MOX {
     char temp_string_buf[64];
     int16_t take_control_button;
     int16_t auto_cmbt_button_value;
-    game::id_player local_player{0};
     game::id_player active_player[9]{};
     int16_t active_count;
     int16_t ai_retreat_flag;
@@ -448,12 +443,9 @@ namespace MOX {
     uint8_t draw_main_screen_to_back;
     uint8_t dont_draw_main_screen_to_back;
     int16_t zoom_count;
-    int16_t max_zoom_count;
-    uint8_t star_bg_index;
     s_animation_header* star_bg_seg;
     void* scan_ship_seg;
     s_animation_header* detail_fleet_icon_seg;
-    uint16_t fleet_icon_button_count;
     int16_t weapons_count_plus_button[8];
     int16_t weapons_count_minus_button[8];
     int16_t design_ship_size_field[6];
@@ -752,7 +744,6 @@ namespace MOX {
     };
     uint16_t chance_for_antaran_invasion;
     uint16_t disallow_saves_code;
-    int16_t max_map_scale;
     uint8_t g_galaxy_size;
     void* nebula_screen_seg;
     s_animation_header* nebula_pict_seg[12][4];
@@ -794,7 +785,6 @@ namespace MOX {
         {10, 0, 0, 0},
         {4, 0, 0, 0},
     };
-    s_movable_box moveable_box[5];
     uint8_t fleet_movement_icons_on;
     int16_t fleet_icon_buttons_added;
     int16_t fleet_box_outpost_button;
@@ -835,7 +825,6 @@ namespace MOX {
     int16_t temp_star_handle;
     s_animation_header* gate_icon_seg[16];
     int16_t moveable_box_reorder_fallback;
-    int16_t moveable_box_order[5];
     int16_t box_off_flag[5];
     s_saved_box saved_boxes[5];
     uint8_t fleet_box_scroll_first_ship;

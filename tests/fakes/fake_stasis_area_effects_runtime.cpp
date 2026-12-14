@@ -159,7 +159,6 @@ namespace MOX {
     s_qship* qcombat_data = ::qcombat_data;
     int16_t in_nebula_flag;
     uint16_t ken_trace;
-    int8_t game_type;
     int16_t combat_total_ship_count;
     int16_t combat_attacker_count;
     game::owner_slot attacking_faction;

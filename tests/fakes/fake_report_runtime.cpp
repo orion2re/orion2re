@@ -157,9 +157,7 @@ namespace MSG_ {
 
 namespace MOX {
 
-    int8_t game_type;
 
-    game::id_player local_player{0};
     int16_t current_screen;
     int16_t return_screen;
     int16_t screen_data;

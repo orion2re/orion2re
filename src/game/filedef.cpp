@@ -211,7 +211,7 @@ namespace FILEDEF {
 
         int16_t description_slot_index = (slot_index >= 9) ? 9 : slot_index;
         memcpy(MOX::save_game_description[description_slot_index].description, metadata.description, sizeof(metadata.description));
-        MOX::game_type = metadata.game_type;
+        game::current_session.game_type = metadata.game_type;
         std::string queue_problem;
         const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&game::current_state, &queue_problem);
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.

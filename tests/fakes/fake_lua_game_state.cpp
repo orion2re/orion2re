@@ -123,8 +123,6 @@ namespace MOX {
         0, 18, 55, 57, 29, 7, 22, 28, 10, 74};
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] =
         {0, 0, 0, 2, 2, 4, 4, 2, 4, 6};
-    int8_t game_type;
-    game::id_player local_player{0};
 
 
 
