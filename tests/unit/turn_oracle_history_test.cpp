@@ -90,7 +90,7 @@ namespace {
     constexpr std::string_view CONFIG_HASH = "v2:15950b9d29e49a6033fd1df8cd6c53cafb3462dfbaf9c2350a991e84520d4a0a";
 
     // ship_kind: zero is an empty roster, one an unmaterialized row, two a retired record.
-    std::vector<uint8_t> Make_Save(bool keyed, int ship_kind = 0) {
+    std::vector<uint8_t> Make_Save(bool keyed, int ship_kind = 0, uint16_t ui_lock = 0) {
         std::vector<uint8_t> bytes(605, 0);
         bytes[0] = 0xe1;
         bytes[46] = keyed ? SERIAL::KEYED_STATE_VERSION : SAVEGAME::GAME_ORIGIN_VERSION;
@@ -145,7 +145,11 @@ namespace {
             zeroes((keyed ? SERIAL::MESSAGE_BYTES : SERIAL::LEGACY_MESSAGE_BYTES) - 1);
         }
         constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
-        zeroes(3 * MAX_PLAYERS + 2 + 4 + 6 + 6 + antaran_bytes + 6);
+        zeroes(3 * MAX_PLAYERS + 2 + 4);
+        if (!keyed) bytes.insert(bytes.end(), SAVEGAME::LEGACY_UNUSED_ANTARAN_BYTES, 0xa7);
+        bytes.push_back(static_cast<uint8_t>(ui_lock));
+        bytes.push_back(static_cast<uint8_t>(ui_lock >> 8));
+        zeroes(6 + antaran_bytes + 6);
         if (keyed) bytes.insert(bytes.end(), 4, 0xff);
         zeroes(1000 - (keyed ? 4 : 0) + 2);
         zeroes(MAX_PLAYERS * (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) * (keyed ? SERIAL::SETTLER_BYTES : 8));
@@ -206,7 +210,7 @@ DOCTEST_TEST_CASE("oracle detects truncated or longer saves and missing history"
     DOCTEST_CHECK_FALSE(turn_oracle::Write_File(fixture.directory / "missing" / "save.GAM", {1}, &error));
 }
 
-DOCTEST_TEST_CASE("oracle compares released positional v8 with keyed v9 without historical exceptions") {
+DOCTEST_TEST_CASE("oracle compares released positional v8 with keyed v9 after discarding obsolete words") {
     s_history_fixture fixture;
     const auto canonical = turn_oracle::Turn_Path(fixture.directory, 0);
     const auto actual = turn_oracle::Turn_Path(fixture.directory, 1);
@@ -231,6 +235,9 @@ DOCTEST_TEST_CASE("oracle compares released positional v8 with keyed v9 without 
     }
     DOCTEST_SUBCASE("stardates are compared") {
         keyed[42] ^= 1;
+    }
+    DOCTEST_SUBCASE("the adjacent Save/Load UI lock is compared") {
+        keyed = Make_Save(true, 0, 0xbeef);
     }
     DOCTEST_SUBCASE("invalid calendar metadata is rejected even when identical") {
         positional[positional.size() - game_origin::SERIALIZED_SIZE + 2] = 13;

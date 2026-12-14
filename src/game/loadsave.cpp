@@ -1198,7 +1198,7 @@ namespace LOADSAVE {
                 draw_game_popup_to_back = 1;
                 MOX::screen_data = 2;
             } else if (input == game_popup_fields->btn_main_save_id) {
-                if (MOX::disallow_saves_code == 0) {
+                if (!game::current_session.Save_Load_UI_Locked()) {
                     draw_game_popup_to_back = 1;
                     MOX::screen_data = 3;
                     event_processed = true;

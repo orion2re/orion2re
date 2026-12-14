@@ -636,10 +636,7 @@ namespace MOX {
 
     extern int8_t black_hole_anim_count[MAX_STARS];
 
-    extern uint16_t antaran_resource_level;
     extern s_crew_data crew_data[CREW_QUALITY_COUNT];
-    extern uint16_t chance_for_antaran_invasion;
-    extern uint16_t disallow_saves_code;
 
     inline auto& max_map_scale = game::current_session.map.max_map_scale;
     extern uint8_t g_galaxy_size;

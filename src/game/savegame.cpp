@@ -787,9 +787,7 @@ namespace SAVEGAME {
             writer->Write_Uint8(progress.displayed_msgs.To_Byte());
             writer->Write_Uint8(progress.displayed_gnn.To_Byte());
             SERIAL::Write_Council(*writer, state.council);
-            writer->Write_Uint16(MOX::antaran_resource_level);
-            writer->Write_Uint16(MOX::chance_for_antaran_invasion);
-            writer->Write_Uint16(MOX::disallow_saves_code);
+            writer->Write_Uint16(session.save_load_ui_lock_code);
             writer->Write_Uint32(state.events.last_event_stardate);
             writer->Write_Int16(state.events.delay_count);
             SERIAL::Write_Antaran_Base(*writer, state.antarans);
@@ -942,9 +940,8 @@ namespace SAVEGAME {
             progress.displayed_msgs = game::player_bitmap::From_Byte(reader->Read_Uint8());
             progress.displayed_gnn = game::player_bitmap::From_Byte(reader->Read_Uint8());
             if (!SERIAL::Read_Council(*reader, state.council)) return false;
-            MOX::antaran_resource_level = reader->Read_Uint16();
-            MOX::chance_for_antaran_invasion = reader->Read_Uint16();
-            MOX::disallow_saves_code = reader->Read_Uint16();
+            if (version < SERIAL::KEYED_STATE_VERSION) reader->Skip(LEGACY_UNUSED_ANTARAN_BYTES);
+            session.save_load_ui_lock_code = reader->Read_Uint16();
             state.events.last_event_stardate = reader->Read_Uint32();
             state.events.delay_count = reader->Read_Int16();
             if (!SERIAL::Read_Antaran_Base(*reader, state.antarans)) return false;
