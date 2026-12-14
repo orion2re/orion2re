@@ -359,9 +359,8 @@ namespace {
 
     void Fill_Messages_() {
         constexpr int legacy_colony_subtype_count = MSG_COLONY_SUBTYPE_ANDROID_KILLED_ORGANIC + 1;
-        memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
         for (int i = 0; i < MAX_MESSAGES; ++i) {
-            s_MSG& message = MSG_::msgs[i];
+            s_MSG message{};
             message.msg_type = static_cast<int8_t>(
                 i < MSG_TYPE_SCRAP_LEADER + 1 ? i
                     : i < MSG_TYPE_SCRAP_LEADER + legacy_colony_subtype_count + 1
@@ -379,21 +378,21 @@ namespace {
                     switch (message.u.colony.subtype) {
                         case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED:
                             message.u.colony.c.scrap.building_id = static_cast<int16_t>(100 + i);
-                            message.u.colony.c.scrap.bc = static_cast<int16_t>(200 + i);
+                            message.u.colony.c.scrap.refund_bc = static_cast<int16_t>(200 + i);
                             break;
                         case MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED:
-                            message.u.colony.c.build.build_id = static_cast<int16_t>(100 + i);
-                            message.u.colony.c.build.product_id = static_cast<int16_t>(200 + i);
+                            message.u.colony.c.build.completed_product = static_cast<int16_t>(100 + i);
+                            message.u.colony.c.build.next_product = static_cast<int16_t>(200 + i);
                             message.u.colony.c.build.is_refit = (i & 1) != 0;
-                            message.u.colony.c.build.append_fmt = static_cast<int8_t>(i);
+                            message.u.colony.c.build.auto_build_wording = static_cast<int8_t>(i);
                             break;
                         case MSG_COLONY_SUBTYPE_GENOCIDE:
                         case MSG_COLONY_SUBTYPE_ASSIMILATION:
-                            message.u.colony.c.assimilation.val = static_cast<uint8_t>(i);
+                            message.u.colony.c.assimilation.population_group = static_cast<uint8_t>(i);
                             break;
                         case MSG_COLONY_SUBTYPE_STARVATION:
-                            message.u.colony.c.starvation.a = static_cast<int8_t>(i);
-                            message.u.colony.c.starvation.b = static_cast<int8_t>(i + 1);
+                            message.u.colony.c.starvation.food_shortfall = static_cast<int8_t>(i);
+                            message.u.colony.c.starvation.industry_shortfall = static_cast<int8_t>(i + 1);
                             break;
                         case MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED:
                             message.u.colony.c.settlers.settlers = static_cast<int8_t>(i);
@@ -418,8 +417,8 @@ namespace {
                     message.u.players.player_b = game::id_player{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
                     break;
                 case MSG_TYPE_FINANCIAL:
-                    message.u.financial.a = static_cast<int16_t>(i * 2);
-                    message.u.financial.b = static_cast<int16_t>(i * 3);
+                    message.u.financial.treasury_bc = static_cast<int16_t>(i * 2);
+                    message.u.financial.surplus_bc = static_cast<int16_t>(i * 3);
                     break;
                 case MSG_TYPE_LOST_SHIP:
                     message.u.lost_ship.destination = {game::e_star_destination::star, game::id_star{static_cast<uint32_t>(i % MAX_STARS)}};
@@ -429,7 +428,7 @@ namespace {
                     break;
                 case MSG_TYPE_SCRAP_SHIP:
                     message.u.scrap_ship.destination = {game::e_star_destination::star, game::id_star{static_cast<uint32_t>(i % MAX_STARS)}};
-                    message.u.scrap_ship.bc = static_cast<int16_t>(i * 5);
+                    message.u.scrap_ship.refund_bc = static_cast<int16_t>(i * 5);
                     message.u.scrap_ship.ship_idx = static_cast<int16_t>(i);
                     break;
                 case MSG_TYPE_LOST_COLONY:
@@ -443,8 +442,7 @@ namespace {
                     message.u.hyperspace_beast.destination = {game::e_star_destination::star, game::id_star{static_cast<uint32_t>(i % ORIGINAL_MAX_STARS)}};
                     message.u.hyperspace_beast.officer_idx = static_cast<int8_t>(i % MAX_LEADERS);
                     message.u.hyperspace_beast.leader_status = static_cast<int8_t>(i % 6);
-                    message.u.hyperspace_beast.fate = static_cast<int8_t>(i % 4);
-                    message.u.hyperspace_beast.your_ship = static_cast<int8_t>(i & 1);
+                    message.u.hyperspace_beast.victim_is_recipient = static_cast<int8_t>(i % 4);
                     break;
                 case MSG_TYPE_LOST_ATTACKING_SPY:
                     message.u.lost_attacking_spy.player = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
@@ -467,18 +465,18 @@ namespace {
                     message.u.retreat.leader_count = static_cast<int8_t>(i % 5);
                     break;
                 case MSG_TYPE_SPY_ASSASSINATION:
-                    message.u.spy_assasination.plr_a = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
-                    message.u.spy_assasination.plr_b = game::id_player{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
-                    message.u.spy_assasination.leader_id = static_cast<int8_t>(i % MAX_LEADERS);
-                    message.u.spy_assasination.victim_id = game::id_player{static_cast<uint32_t>((i + 2) % MAX_PLAYERS)};
+                    message.u.spy_assassination.attacker = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
+                    message.u.spy_assassination.defender = game::id_player{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
+                    message.u.spy_assassination.leader_slot = static_cast<int8_t>(i % MAX_LEADERS);
+                    message.u.spy_assassination.leader_owner = game::id_player{static_cast<uint32_t>((i + 2) % MAX_PLAYERS)};
                     break;
                 case MSG_TYPE_ANOMALY:
                     message.u.anomaly.destination = {game::e_star_destination::star, game::id_star{static_cast<uint32_t>(i % ORIGINAL_MAX_STARS)}};
                     break;
                 case MSG_TYPE_DIPLOMACY:
-                    message.u.diplomacy.diplomacy_idx = static_cast<int8_t>(i % 6);
-                    message.u.diplomacy.plr_a = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
-                    message.u.diplomacy.plr_b = game::id_player{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
+                    message.u.diplomacy.message_kind = static_cast<int8_t>(i % 6);
+                    message.u.diplomacy.first_player = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
+                    message.u.diplomacy.second_player = game::id_player{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
                     break;
                 case MSG_TYPE_EEL_SPAWNED:
                 case MSG_TYPE_EEL_VANISHED:
@@ -486,8 +484,8 @@ namespace {
                     break;
                 case MSG_TYPE_ARTIFACTS:
                     message.u.artifacts.destination = {game::e_star_destination::star, game::id_star{static_cast<uint32_t>(i % ORIGINAL_MAX_STARS)}};
-                    message.u.artifacts.tech1 = static_cast<int8_t>(i);
-                    message.u.artifacts.tech2 = static_cast<int8_t>(i + 1);
+                    message.u.artifacts.discovered_tech_apps[0] = static_cast<uint8_t>(i);
+                    message.u.artifacts.discovered_tech_apps[1] = static_cast<uint8_t>(i + 1);
                     break;
                 case MSG_TYPE_SCRAP_LEADER:
                     message.u.scrap_leader.leader_idx = static_cast<int8_t>(i % MAX_LEADERS);
@@ -495,33 +493,22 @@ namespace {
                 default:
                     break;
             }
+            MSG_::msgs[i] = s_message(message);
         }
     }
 
     void Fill_Reports_() {
-        memset(REPORT::reports, 0, sizeof(REPORT::reports));
         for (int i = 0; i < MAX_REPORTS; ++i) {
-            s_report& report = REPORT::reports[i];
-            report.type = static_cast<uint8_t>((i % 2) + 1);
-            report.action = static_cast<uint8_t>((i / 2) % 2);
-            report.recipient = legacy_world::Decode_Player_Slot(static_cast<int16_t>(i % MAX_PLAYERS));
-            Fill_Bytes_(&report.d, sizeof(report.d), 0x56780000u + static_cast<uint32_t>(i));
+            auto& report = game::current_state.reports[i];
+            const auto recipient = game::id_player{static_cast<uint32_t>(i % MAX_PLAYERS)};
             const game::id_player other{static_cast<uint32_t>((i + 1) % MAX_PLAYERS)};
-            if (report.type == 1 && report.action == 0) {
-                report.d.steal.framed = game::NO_PLAYER;
-                report.d.steal.victim = other;
-            } else if (report.type == 1) {
-                report.d.sabotage.framed = other;
-                report.d.sabotage.victim = other;
-            } else if (report.action == 0) {
-                report.d.enemy_steal.enemy = other;
-            } else {
-                report.d.enemy_sabotage.enemy = other;
+            const auto id = game::id_planet{static_cast<uint32_t>(i)};
+            switch (i % 4) {
+                case 0: report = Make_Report(recipient, s_report_steal{game::NO_PLAYER, other, static_cast<int16_t>(i)}); break;
+                case 1: report = Make_Report(recipient, s_report_enemy_steal{other, static_cast<int16_t>(i)}); break;
+                case 2: report = Make_Report(recipient, s_report_sabotage{other, other, id, static_cast<uint8_t>(i)}); break;
+                case 3: report = Make_Report(recipient, s_report_enemy_sabotage{other, id, static_cast<uint8_t>(i)}); break;
             }
-            const uint16_t legacy_value = static_cast<uint16_t>(i * 17);
-            report.reserved[8] = static_cast<uint8_t>(legacy_value);
-            report.reserved[9] = static_cast<uint8_t>(legacy_value >> 8);
-            report.reserved[10] = static_cast<uint8_t>(i * 5);
         }
     }
 
@@ -653,7 +640,7 @@ namespace {
         game::current_state.geometry.max_y = 177;
         MOX::fleet_icon_button_count = 421;
         game::current_state.geometry.nebula_count = MAX_NEBULAS;
-        REPORT::n_reports = MAX_REPORTS;
+        game::current_state.report_count = MAX_REPORTS;
         REPORT::done_player_reports = game::player_bitmap::From_Byte(0xA5);
         REPORT::displayed_msgs = game::player_bitmap::From_Byte(0x5A);
         REPORT::displayed_gnn = game::player_bitmap::From_Byte(0xC3);
@@ -678,10 +665,9 @@ namespace {
         std::ranges::fill(MOX::moveable_box, s_movable_box{});
         memset(MOX::moveable_box_order, 0, sizeof(MOX::moveable_box_order));
         game::current_state.history_metadata = {};
-        memset(REPORT::reports, 0, sizeof(REPORT::reports));
         memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
         memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
-        memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
+        std::ranges::fill(MSG_::msgs, s_message{});
         memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
         memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
         memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
@@ -696,7 +682,6 @@ namespace {
         MOX::star_bg_index = 0;
         MOX::fleet_icon_button_count = 0;
         game::current_state.geometry = {};
-        REPORT::n_reports = 0;
         REPORT::done_player_reports.reset();
         REPORT::displayed_msgs.reset();
         REPORT::displayed_gnn.reset();
@@ -834,36 +819,6 @@ namespace {
         DOCTEST_CHECK(std::ranges::equal(expected_nebulas, std::span(nebulas).first(ORIGINAL_MAX_NEBULAS)));
         for (const auto& nebula : std::span(nebulas).subspan(ORIGINAL_MAX_NEBULAS)) {
             DOCTEST_CHECK(nebula == s_nebula{});
-        }
-    }
-
-    void Check_Reports_(const s_report* expected) {
-        for (int i = 0; i < MAX_REPORTS; ++i) {
-            const s_report& actual = REPORT::reports[i];
-            DOCTEST_CHECK((actual.type == expected[i].type));
-            DOCTEST_CHECK(actual.recipient == expected[i].recipient);
-            DOCTEST_CHECK((actual.action == expected[i].action));
-            if (actual.type == 1 && actual.action == 0) {
-                DOCTEST_CHECK((memcmp(&actual.d.steal, &expected[i].d.steal, sizeof(actual.d.steal)) == 0));
-            } else if (actual.type == 1 && actual.action == 1) {
-                DOCTEST_CHECK(actual.d.sabotage.framed.get() == expected[i].d.sabotage.framed.get());
-                DOCTEST_CHECK(actual.d.sabotage.victim.get() == expected[i].d.sabotage.victim.get());
-                DOCTEST_CHECK((actual.d.sabotage.planet_id.get() ==
-                    expected[i].d.sabotage.planet_id.get()));
-                DOCTEST_CHECK((actual.d.sabotage.building_id ==
-                    expected[i].d.sabotage.building_id));
-            } else if (actual.type == 2 && actual.action == 0) {
-                DOCTEST_CHECK((memcmp(&actual.d.enemy_steal,
-                                  &expected[i].d.enemy_steal,
-                                  sizeof(actual.d.enemy_steal)) == 0));
-            } else {
-                DOCTEST_CHECK(actual.d.enemy_sabotage.enemy.get() == expected[i].d.enemy_sabotage.enemy.get());
-                DOCTEST_CHECK((actual.d.enemy_sabotage.planet_id.get() ==
-                    expected[i].d.enemy_sabotage.planet_id.get()));
-                DOCTEST_CHECK((actual.d.enemy_sabotage.building_id ==
-                    expected[i].d.enemy_sabotage.building_id));
-            }
-            DOCTEST_CHECK((memcmp(actual.reserved, expected[i].reserved, sizeof(actual.reserved)) == 0));
         }
     }
 
@@ -1345,6 +1300,54 @@ DOCTEST_TEST_CASE("legacy event star slots resolve through the supplied roster")
     }
 }
 
+DOCTEST_TEST_CASE("hyperspace beast notices ignore their unused wire byte without shifting the payload") {
+    constexpr size_t legacy_byte_offset = 12;
+    const s_message notice(s_MSG{.msg_type = MSG_TYPE_HYPERSPACE_BEAST});
+    std::array<uint8_t, SERIAL::MESSAGE_BYTES> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test notice overflow");
+    SERIAL::Write_Message(&writer, &notice);
+    DOCTEST_REQUIRE(writer.Length() == bytes.size());
+    DOCTEST_CHECK(bytes[legacy_byte_offset] == 0);
+
+    bytes[legacy_byte_offset] = 0xa7;
+    s_message decoded;
+    SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test notice underflow", true);
+    SERIAL::Read_Message(&reader, &decoded);
+    DOCTEST_REQUIRE_FALSE(reader.Failed());
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(decoded.View().u.hyperspace_beast.victim_is_recipient == 0);
+
+    std::array<uint8_t, SERIAL::MESSAGE_BYTES> encoded{};
+    SERIAL::Writer_ roundtrip(encoded.data(), encoded.size(), "test notice overflow");
+    SERIAL::Write_Message(&roundtrip, &decoded);
+    bytes[legacy_byte_offset] = 0;
+    DOCTEST_CHECK(encoded == bytes);
+}
+
+DOCTEST_TEST_CASE("known artifact reports ignore unused wire data without losing the discovery") {
+    const auto report = Make_Report(game::id_player{1}, s_report_artifacts{game::id_planet{70000}, 42});
+    std::array<uint8_t, SERIAL::REPORT_BYTES> canonical{};
+    SERIAL::Writer_ writer(canonical.data(), canonical.size(), "test report overflow");
+    SERIAL::Write_Report(&writer, &report);
+    DOCTEST_REQUIRE(writer.Length() == canonical.size());
+
+    auto historical = canonical;
+    historical[3] = 9;  // Unused action for an artifact report.
+    historical[10] = 17; // Byte after the technology application.
+    historical.back() = 42;
+    s_report decoded;
+    SERIAL::Reader_ reader(historical.data(), historical.size(), "test report underflow", true);
+    SERIAL::Read_Report(&reader, &decoded);
+    DOCTEST_REQUIRE_FALSE(reader.Failed());
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(decoded == report);
+
+    std::array<uint8_t, SERIAL::REPORT_BYTES> encoded{};
+    SERIAL::Writer_ roundtrip(encoded.data(), encoded.size(), "test report overflow");
+    SERIAL::Write_Report(&roundtrip, &decoded);
+    DOCTEST_CHECK(encoded == canonical);
+}
+
 DOCTEST_TEST_CASE("ship notices preserve wide keys without resolving a reused row") {
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;
@@ -1382,8 +1385,8 @@ DOCTEST_TEST_CASE("production notices keep completed and next ship keys separate
     notice.u.colony.planet_id = game::id_planet{0};
     notice.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
     auto& build = notice.u.colony.c.build;
-    build.build_id = game::Production_Notice_Code(state, game::Queued_Ship_Product(completed));
-    build.product_id = game::Production_Notice_Code(state, game::Queued_Ship_Product(next));
+    build.completed_product = game::Production_Notice_Code(state, game::Queued_Ship_Product(completed));
+    build.next_product = game::Production_Notice_Code(state, game::Queued_Ship_Product(next));
     build.built_ship = completed;
     build.next_ship = next;
 
@@ -1399,18 +1402,18 @@ DOCTEST_TEST_CASE("production notices keep completed and next ship keys separate
     DOCTEST_CHECK(loaded.built_ship.get() == completed);
     DOCTEST_CHECK(loaded.next_ship.get() == next);
     test_ships::Rows(state).Swap_Rows(0, 1);
-    DOCTEST_CHECK(game::Find_Production_Notice_Ship(state, loaded.build_id, loaded.built_ship.get()) == &test_ships::Rows(state)[1]);
+    DOCTEST_CHECK(game::Find_Production_Notice_Ship(state, loaded.completed_product, loaded.built_ship.get()) == &test_ships::Rows(state)[1]);
     test_ships::Rows(state).Set_Key_At_Row(1, replacement);
-    DOCTEST_CHECK(game::Find_Production_Notice_Ship(state, loaded.build_id, loaded.built_ship.get()) == nullptr);
-    DOCTEST_CHECK(game::Find_Production_Notice_Ship(state, loaded.product_id, loaded.next_ship.get()) == &test_ships::Rows(state)[0]);
+    DOCTEST_CHECK(game::Find_Production_Notice_Ship(state, loaded.completed_product, loaded.built_ship.get()) == nullptr);
+    DOCTEST_CHECK(game::Find_Production_Notice_Ship(state, loaded.next_product, loaded.next_ship.get()) == &test_ships::Rows(state)[0]);
 
     SERIAL::Writer_ legacy(bytes.data(), bytes.size(), "legacy production notice overflow");
     SERIAL::Write_Legacy_Message(&legacy, &notice);
     DOCTEST_REQUIRE(legacy.Length() == SERIAL::LEGACY_MESSAGE_BYTES);
     SERIAL::Reader_ old_reader(bytes.data(), legacy.Length(), "legacy production notice underflow", true);
     SERIAL::Read_Message(&old_reader, &decoded, 7);
-    DOCTEST_CHECK((decoded.u.colony.c.build.build_id == COLONY_PRODUCTION_QUEUED_SHIP_BASE));
-    DOCTEST_CHECK((decoded.u.colony.c.build.product_id == COLONY_PRODUCTION_QUEUED_SHIP_BASE - 1));
+    DOCTEST_CHECK((decoded.u.colony.c.build.completed_product == COLONY_PRODUCTION_QUEUED_SHIP_BASE));
+    DOCTEST_CHECK((decoded.u.colony.c.build.next_product == COLONY_PRODUCTION_QUEUED_SHIP_BASE - 1));
 }
 
 DOCTEST_TEST_CASE("narrow star notices encode roster rows rather than star keys") {
@@ -1909,8 +1912,6 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     const auto expected_antarans = game::current_state.antarans;
     s_movable_box expected_boxes[5] = {};
     int16_t expected_box_order[5] = {};
-    s_report expected_reports[MAX_REPORTS] = {};
-    s_report expected_legacy_reports[MAX_REPORTS] = {};
     s_MSG expected_messages[MAX_MESSAGES] = {};
     s_MSG expected_legacy_messages[MAX_MESSAGES] = {};
     uint8_t expected_interesting[MAX_PLAYERS] = {};
@@ -1932,8 +1933,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     const uint16_t legacy_crew_experience = expected.ships[0].crew_experience;
     expected.ships[0].crew_experience = UINT16_MAX;
     test_ships::Rows(game::current_state)[0].crew_experience = UINT16_MAX;
-    memcpy(expected_legacy_reports, REPORT::reports, sizeof(expected_legacy_reports));
-    memcpy(expected_legacy_messages, MSG_::msgs, sizeof(expected_legacy_messages));
+    auto expected_legacy_reports = game::current_state.reports;
+    std::ranges::transform(MSG_::msgs, expected_legacy_messages, &s_message::View);
     for (s_MSG& message : expected_legacy_messages) {
         switch (message.msg_type) {
             case MSG_TYPE_LOST_SHIP:
@@ -1960,14 +1961,12 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         const game::id_player framed{static_cast<uint32_t>(static_cast<int8_t>(bytes[0]))};
         const game::id_player victim{bytes[1]};
         const game::id_player enemy{static_cast<uint32_t>(load_short(0))};
-        if (report.type == 1 && report.action == 0) {
-            report.d.steal = {framed, victim, load_short(2)};
-        } else if (report.type == 1) {
-            report.d.sabotage = {framed, victim, game::id_planet{bytes[2]}, bytes[3]};
-        } else if (report.action == 0) {
-            report.d.enemy_steal = {enemy, load_short(2)};
-        } else {
-            report.d.enemy_sabotage = {enemy, game::id_planet{bytes[2]}, bytes[3]};
+        switch (report.type) {
+            case e_report_type::own_spy_theft: report.payload = s_report_steal{framed, victim, load_short(2)}; break;
+            case e_report_type::own_spy_sabotage: report.payload = s_report_sabotage{framed, victim, game::id_planet{bytes[2]}, bytes[3]}; break;
+            case e_report_type::enemy_spy_theft: report.payload = s_report_enemy_steal{enemy, load_short(2)}; break;
+            case e_report_type::enemy_spy_sabotage: report.payload = s_report_enemy_sabotage{enemy, game::id_planet{bytes[2]}, bytes[3]}; break;
+            default: break;
         }
     }
 
@@ -1979,9 +1978,10 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     expected.players[0].offensive_stagepoint = game::id_star{508};
     expected.players[0].diplomacy_system[1] = game::id_star{509};
     expected.players[0].diplomacy_proposal_system_bribe[1] = game::id_star{510};
-    REPORT::reports[2].d.sabotage.planet_id = game::id_planet{359};
-    REPORT::reports[3].d.enemy_sabotage.planet_id = game::id_planet{358};
-    for (s_MSG& message : MSG_::msgs) {
+    std::get<s_report_sabotage>(game::current_state.reports[2].payload).planet_id = game::id_planet{359};
+    std::get<s_report_enemy_sabotage>(game::current_state.reports[3].payload).planet_id = game::id_planet{358};
+    for (auto& entry : MSG_::msgs) {
+        auto message = entry.View();
         switch (message.msg_type) {
             case MSG_TYPE_COLONY:
                 message.u.colony.planet_id = game::id_planet{359};
@@ -2022,20 +2022,21 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             default:
                 break;
         }
+        entry = s_message(message);
     }
     s_MSG enroute_msg = {};
     enroute_msg.msg_type = MSG_TYPE_COLONY;
-    enroute_msg.u.colony.planet_idx = 359;
+    enroute_msg.u.colony.planet_id = game::id_planet{359};
     enroute_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
     enroute_msg.u.colony.c.settlers_enroute = {300, 7};
-    MSG_::msgs[MAX_MESSAGES - 1] = enroute_msg;
+    MSG_::msgs[MAX_MESSAGES - 1] = s_message(enroute_msg);
 
     memcpy(expected_boxes, MOX::moveable_box, sizeof(MOX::moveable_box));
     memcpy(expected_box_order, MOX::moveable_box_order, sizeof(MOX::moveable_box_order));
     const auto expected_history = game::current_state.history_metadata;
-    memcpy(expected_reports, REPORT::reports, sizeof(REPORT::reports));
+    const auto expected_reports = game::current_state.reports;
     const auto expected_events = game::current_state.events.records;
-    memcpy(expected_messages, MSG_::msgs, sizeof(MSG_::msgs));
+    std::ranges::transform(MSG_::msgs, expected_messages, &s_message::View);
     memcpy(expected_interesting, REPORT::something_interesting_happened, sizeof(expected_interesting));
     memcpy(expected_colonize_check, REPORT::done_colonize_check, sizeof(expected_colonize_check));
     memcpy(expected_first_msg, MSG_::first_msg, sizeof(expected_first_msg));
@@ -2359,7 +2360,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(memcmp(MOX::moveable_box + 1, expected_boxes + 1, 4 * sizeof(s_movable_box)) == 0);
         DOCTEST_CHECK(memcmp(MOX::moveable_box_order, expected_box_order, sizeof(MOX::moveable_box_order)) == 0);
         DOCTEST_CHECK(game::current_state.history_metadata == (format == 0 ? expected_history : expected_legacy_history));
-        Check_Reports_(format == 0 ? expected_reports : expected_legacy_reports);
+        DOCTEST_CHECK(game::current_state.reports == (format == 0 ? expected_reports : expected_legacy_reports));
         for (int type = 0; type < EVENT_COUNT; ++type) {
             DOCTEST_CAPTURE(type);
             auto event = expected_events[type];
@@ -2369,8 +2370,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         for (int i = 0; i < MAX_MESSAGES; ++i) {
             DOCTEST_CAPTURE(i);
             auto message = format == 0 ? expected_messages[i] : expected_legacy_messages[i];
-            SERIAL::Import_Notice_Ship_Target(game::current_state, message);
-            DOCTEST_CHECK(memcmp(&MSG_::msgs[i], &message, sizeof(message)) == 0);
+            if (format != 0) SERIAL::Import_Legacy_Notice_Ships(game::current_state, message, 0, 0);
+            DOCTEST_CHECK(MSG_::msgs[i] == s_message(message));
         }
         DOCTEST_CHECK(memcmp(REPORT::something_interesting_happened, expected_interesting, sizeof(expected_interesting)) == 0);
         const size_t colonize_check_size = format == 0 ? sizeof(expected_colonize_check) : BITMAP(ORIGINAL_MAX_STARS);
@@ -2393,7 +2394,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(game::current_state.geometry.max_y == 177);
         DOCTEST_CHECK(MOX::fleet_icon_button_count == 421);
         DOCTEST_CHECK(game::current_state.geometry.nebula_count == (format == 0 ? MAX_NEBULAS : ORIGINAL_MAX_NEBULAS));
-        DOCTEST_CHECK(REPORT::n_reports == MAX_REPORTS);
+        DOCTEST_CHECK(game::current_state.report_count == MAX_REPORTS);
         DOCTEST_CHECK(REPORT::done_player_reports.To_Byte() == 0xA5);
         DOCTEST_CHECK(REPORT::displayed_msgs.To_Byte() == 0x5A);
         DOCTEST_CHECK(REPORT::displayed_gnn.To_Byte() == 0xC3);
@@ -2803,13 +2804,15 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     };
     MOX::moveable_box[0].id = 0;
     MOX::moveable_box[0].star_id = *high_star;
-    MSG_::msgs[0].msg_type = MSG_TYPE_ARTEMIS;
-    MSG_::msgs[0].u.artemis.destination = {game::e_star_destination::star, *high_star};
-    MSG_::msgs[1].msg_type = MSG_TYPE_SCRAP_SHIP;
-    MSG_::msgs[1].u.scrap_ship.destination = {game::e_star_destination::star, *high_star};
-    MSG_::msgs[1].u.scrap_ship.ship_idx = 1;
-    MSG_::msgs[2] = MSG_::msgs[1];
-    MSG_::msgs[2].reserved[0] = 42;
+    s_MSG artemis{.msg_type = MSG_TYPE_ARTEMIS};
+    artemis.u.artemis.destination = {game::e_star_destination::star, *high_star};
+    MSG_::msgs[0] = s_message(artemis);
+    s_MSG scrap{.msg_type = MSG_TYPE_SCRAP_SHIP};
+    scrap.u.scrap_ship.destination = {game::e_star_destination::star, *high_star};
+    game::Set_Ship_Notice(scrap.u.scrap_ship, 1, game::id_ship{90001});
+    MSG_::msgs[1] = s_message(scrap);
+    scrap.u.scrap_ship.ship_idx = 1;
+    MSG_::msgs[2] = s_message(scrap);
     const auto owned_size = write();
     DOCTEST_REQUIRE((bytes[COLONY_RECORDS_OFFSET - 2] | (bytes[COLONY_RECORDS_OFFSET - 1] << 8)) == roster.colonies.size());
     const auto reservation_count_offset = COLONY_RECORDS_OFFSET + 4 + roster.colonies.size() * SERIAL::COLONY_BYTES;
@@ -2834,12 +2837,12 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.leaders[2].location == -1);
     DOCTEST_CHECK(roster.leaders[2].ship_location == game::id_ship{90001});
     DOCTEST_CHECK(records[EVENT_FREAK_ACCIDENT].ship_target == game::id_ship{90001});
-    DOCTEST_CHECK(MSG_::msgs[1].u.scrap_ship.ship_id.get() == game::id_ship{90001});
-    DOCTEST_CHECK((MSG_::msgs[2].u.scrap_ship.ship_idx == 1));
-    DOCTEST_CHECK(MSG_::msgs[2].reserved[0] == 42);
+    DOCTEST_CHECK(MSG_::msgs[1].View().u.scrap_ship.ship_id.get() == game::id_ship{90001});
+    DOCTEST_CHECK(MSG_::msgs[2].View().u.scrap_ship.ship_idx == 1);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[2].View().u.scrap_ship) == nullptr);
     DOCTEST_CHECK(test_ships::Rows(roster)[0] == before);
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == *high_star);
-    DOCTEST_CHECK(MSG_::msgs[0].u.artemis.destination.star_id.get() == *high_star);
+    DOCTEST_CHECK(MSG_::msgs[0].View().u.artemis.destination.star_id.get() == *high_star);
     DOCTEST_CHECK(records[EVENT_SUPERNOVA].star_target == *high_star);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].star_target == game::NO_STAR);
@@ -2850,7 +2853,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].prior_jump_gate_destination == *high_star);
     test_ships::Rows(roster).Replace_Row(1, s_ship_data{.id = game::id_ship{90002}});
     DOCTEST_CHECK(game::Find_Leader_Ship(roster, roster.leaders[2]) == nullptr);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[1].u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[1].View().u.scrap_ship) == nullptr);
 
     setup();
     ship_slots::Resize(roster, 2);
@@ -2904,9 +2907,9 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     paid.just_produced = COLONY_PRODUCTION_QUEUED_SHIP_BASE;
     auto& accident = game::current_state.events.records[EVENT_FREAK_ACCIDENT];
     accident = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1};
-    auto& notice = MSG_::msgs[0];
-    notice.msg_type = MSG_TYPE_SCRAP_SHIP;
+    s_MSG notice{.msg_type = MSG_TYPE_SCRAP_SHIP};
     notice.u.scrap_ship.ship_idx = 0;
+    MSG_::msgs[0] = s_message(notice);
     const auto repair_size = write();
     DOCTEST_CHECK_FALSE(load(repair_size - 10));
     DOCTEST_CHECK(roster.players[0].bc == 1000);
@@ -2920,7 +2923,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(repaired.producing[2] == BUILDING_RESEARCH_LAB);
     DOCTEST_CHECK(repaired.just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, notice.u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[0].View().u.scrap_ship) == nullptr);
 
     constexpr game::id_ship reused{91001};
     test_ships::Rows(roster).Replace_Row(0, s_ship_data{.id = reused});
@@ -2933,7 +2936,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
     DOCTEST_CHECK(accident.ship_target == game::NO_SHIP);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, notice.u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[0].View().u.scrap_ship) == nullptr);
     DOCTEST_CHECK(roster.ships.contains(reused));
 
     setup();
@@ -3045,8 +3048,8 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
             case 3: MOX::local_player = game::id_player{2}; break;
             case 4: MOX::max_map_scale = 0; break;
             case 5: MOX::cur_map_scale = 0; break;
-            case 6: REPORT::n_reports = MAX_REPORTS + 1; break;
-            case 7: REPORT::n_reports = -1; break;
+            case 6: game::current_state.report_count = MAX_REPORTS + 1; break;
+            case 7: game::current_state.report_count = -1; break;
             case 8:
                 MSG_::first_msg[0] = MAX_MESSAGES;
                 MSG_::n_msgs[0] = 1;

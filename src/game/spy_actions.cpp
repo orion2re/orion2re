@@ -138,11 +138,11 @@ namespace spy {
         if (&state == &current_state) {
             s_MSG msg = {};
             msg.msg_type = MSG_TYPE_SPY_ASSASSINATION;
-            msg.u.spy_assasination.plr_a = assassin;
-            msg.u.spy_assasination.plr_b = target;
+            msg.u.spy_assassination.attacker = assassin;
+            msg.u.spy_assassination.defender = target;
 
-            msg.u.spy_assasination.leader_id = static_cast<int8_t>(leader_slots::Encode(key));
-            msg.u.spy_assasination.victim_id = victim;
+            msg.u.spy_assassination.leader_slot = static_cast<int8_t>(leader_slots::Encode(key));
+            msg.u.spy_assassination.leader_owner = victim;
 
             MSG_::Add_Msg(msg, victim);
             MSG_::Add_Msg(msg, assassin);

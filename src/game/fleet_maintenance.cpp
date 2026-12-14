@@ -94,7 +94,7 @@ namespace maintain {
                     cheapest_ship->position.target == game::e_ship_target::star)
                     msg.u.scrap_ship.destination = {game::e_star_destination::star, cheapest_ship->position.star_id};
                 game::Set_Ship_Notice(msg.u.scrap_ship, ship_index, cheapest_ship->id);
-                msg.u.scrap_ship.bc = scrap_cost;
+                msg.u.scrap_ship.refund_bc = scrap_cost;
 
                 MSG_::Add_Msg(msg, player->id);
 

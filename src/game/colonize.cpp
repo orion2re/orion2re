@@ -179,7 +179,7 @@ namespace COLONIZE {
         msg.u.colony.planet_id = colony->planet_id;
         msg.u.colony.subtype = MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED;
         msg.u.colony.c.scrap.building_id = BUILDING_COLONY_BASE;
-        msg.u.colony.c.scrap.bc = (int16_t)refund;
+        msg.u.colony.c.scrap.refund_bc = (int16_t)refund;
         MSG_::Add_Msg(msg, colony->owner);
     }
 

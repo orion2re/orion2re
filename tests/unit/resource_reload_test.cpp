@@ -1146,7 +1146,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         COMBFIND::Process_Retreating_Ships();
         for (int owner = 0; owner < 2; ++owner) {
             DOCTEST_REQUIRE(MSG_::n_msgs[owner] == 1);
-            const auto& report = MSG_::msgs[MSG_::first_msg[owner]];
+            const auto report = MSG_::msgs[MSG_::first_msg[owner]].View();
             DOCTEST_CHECK(report.msg_type == MSG_TYPE_FAILED_RETREAT);
             DOCTEST_CHECK(report.u.retreat.destination.star_id.get() == *origin);
             DOCTEST_CHECK(static_cast<int>(report.u.retreat.ships_lost) == 2);
@@ -1194,7 +1194,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         DOCTEST_CHECK(MSG_::n_msgs[0] == 0);
         DOCTEST_CHECK(ship_slots::At(world, 0).status == 5);
         DOCTEST_REQUIRE(MSG_::n_msgs[1] == 1);
-        const auto& report = MSG_::msgs[MSG_::first_msg[1]];
+        const auto report = MSG_::msgs[MSG_::first_msg[1]].View();
         DOCTEST_CHECK(report.msg_type == MSG_TYPE_FAILED_RETREAT);
         DOCTEST_CHECK(report.u.retreat.destination.kind == game::e_star_destination::antares);
     }

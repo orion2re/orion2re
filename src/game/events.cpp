@@ -2109,39 +2109,29 @@ namespace EVENTS {
     void __cdecl Setup_Next_Event(int16_t event_id) {
         auto& event_data = game::current_state.events.records;
         int16_t event_subtype = -1;
-        auto p3 = game::NO_COLONY;
-        auto planet_idx = game::NO_PLANET;
-        int16_t p4 = 0;
-        int16_t p5 = 0;
-        const auto player = event_data[event_id].player;
-        int16_t p7 = 0;
-        game::id_player p8{0};
-        int16_t p9 = 0;
-        game::id_player p10{0};
-        int16_t p11 = 0;
-        int16_t p12 = 0;
-        int16_t p13 = 0;
+        const auto& event = event_data[event_id];
+        const auto player = event.player;
+        s_gnn_template_inputs text{.subject = player};
         char text_buffer[40];
 
         switch (event_id) {
             case EVENT_DERELICT:
-                p12 = event_data[event_id].target_id;
+                text.first_tech_app = event.target_id;
                 event_subtype = 0;
-                p13 = 0;
                 if (event_data[event_id].amount != 0) {
                     event_subtype = 1;
-                    p13 = event_data[event_id].amount;
+                    text.second_tech_app = event.amount;
                 }
                 break;
             case EVENT_CLIMATIC_CHANGE:
                 event_subtype = 0;
-                p3 = game::current_state.planets.at(event_data[event_id].planet_target).colony_id;
+                text.colony = game::current_state.planets.at(event.planet_target).colony_id;
                 break;
             case EVENT_COMET:
-                p3 = event_data[event_id].colony_target;
-                planet_idx = event_data[event_id].planet_target;
-                p4 = event_data[event_id].turn_count;
-                p5 = ((event_data[event_id].max_amount - event_data[event_id].amount) * 100) / event_data[event_id].max_amount;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
+                text.primary_value = event.turn_count;
+                text.secondary_value = ((event.max_amount - event.amount) * 100) / event.max_amount;
                 if (event_data[event_id].status == 4) {
                     event_subtype = 1;
                     if (event_data[event_id].amount == 0) {
@@ -2158,40 +2148,40 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_COMPUTER_VIRUS:
-                p4 = event_data[event_id].target_id;
-                p7 = event_data[event_id].amount;
+                text.primary_value = event.target_id; // Research lost.
+                text.tech_field = event.amount;
                 event_subtype = 0;
                 break;
             case EVENT_DIPLOMATIC_BLUNDER:
-                p10 = legacy_world::Decode_Player_Slot(event_data[event_id].target_id);
+                text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
                 event_subtype = 0;
                 break;
             case EVENT_DIPLOMATIC_MARRIAGE:
-                p4 = 100;
-                p10 = legacy_world::Decode_Player_Slot(event_data[event_id].target_id);
+                text.primary_value = 100;
+                text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
                 event_subtype = 0;
                 break;
             case EVENT_DONATION:
-                p8 = player;
-                p4 = event_data[event_id].target_id;
+                text.named_player = player;
+                text.primary_value = event.target_id; // BC awarded.
                 event_subtype = 0;
                 break;
             case EVENT_EARTHQUAKE:
-                p3 = event_data[event_id].colony_target;
-                planet_idx = event_data[event_id].planet_target;
-                p4 = event_data[event_id].amount;
-                p5 = event_data[event_id].max_amount;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
+                text.primary_value = event.amount;
+                text.secondary_value = event.max_amount;
                 event_subtype = 0;
-                if (p4 < 1) {
+                if (text.primary_value < 1) {
                     event_subtype = 1;
-                    p4 = p5;
+                    text.primary_value = text.secondary_value;
                 }
                 break;
             case EVENT_FREAK_ACCIDENT:
                 event_subtype = 0;
                 if (event_data[event_id].amount != -1) {
                     event_subtype = 1;
-                    p9 = event_data[event_id].amount;
+                    text.leader_slot = event.amount;
                 }
                 break;
             case EVENT_HYPERSPACE_FLUX:
@@ -2203,26 +2193,26 @@ namespace EVENTS {
                 break;
             case EVENT_INDUSTRIAL_ACCIDENT:
                 event_subtype = 0;
-                planet_idx = event_data[event_id].planet_target;
-                p11 = game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id);
+                text.planet = event.planet_target;
+                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
                 break;
             case EVENT_MINERAL_DEPLETION:
-                p8 = player;
+                text.named_player = player;
                 event_subtype = 0;
-                planet_idx = event_data[event_id].planet_target;
-                p11 = game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id);
-                p4 = game::current_state.planets.at(planet_idx).mineral_class;
+                text.planet = event.planet_target;
+                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
+                text.primary_value = game::current_state.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MINERAL_DEPOSIT:
                 event_subtype = 0;
-                planet_idx = event_data[event_id].planet_target;
-                p11 = game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id);
-                p4 = game::current_state.planets.at(planet_idx).mineral_class;
+                text.planet = event.planet_target;
+                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
+                text.primary_value = game::current_state.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MUTINY:
                 break;
             case EVENT_PIRATE_ACTIVITY:
-                p11 = game::Star_Row(game::current_state, event_data[event_id].star_target);
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2230,14 +2220,14 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_PIRATE_RAID:
-                p11 = game::Star_Row(game::current_state, event_data[event_id].star_target);
-                p4 = event_data[event_id].amount;
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.primary_value = event.amount;
                 event_subtype = 0;
                 break;
             case EVENT_PLAGUE:
-                p3 = event_data[event_id].colony_target;
-                planet_idx = event_data[event_id].planet_target;
-                p4 = event_data[event_id].amount;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
+                text.primary_value = event.amount;
                 if (event_data[event_id].status == 4) {
                     event_subtype = 1;
                 } else if (event_data[event_id].status == 5) {
@@ -2247,8 +2237,8 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_POPULATION_BOOM:
-                p3 = event_data[event_id].colony_target;
-                planet_idx = event_data[event_id].planet_target;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2257,7 +2247,7 @@ namespace EVENTS {
                 break;
             case EVENT_SERENDIPITY:
                 event_subtype = 0;
-                p7 = event_data[event_id].target_id;
+                text.tech_field = event.target_id;
                 break;
             case EVENT_SPACE_AMOEBA:
             case EVENT_SPACE_CRYSTAL:
@@ -2267,9 +2257,9 @@ namespace EVENTS {
                 if (event_data[event_id].status == 4) {
                     if (event_data[event_id].planet_target != game::NO_PLANET) {
                         event_subtype = 3;
-                        p3 = event_data[event_id].colony_target;
-                        planet_idx = event_data[event_id].planet_target;
-                        p11 = game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id);
+                        text.colony = event.colony_target;
+                        text.planet = event.planet_target;
+                        text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
 
                         if (MOX::game_type == 1) {
                             deferred_monster_event_target = event_id;
@@ -2289,13 +2279,13 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_SUPERNOVA:
-                p11 = game::Star_Row(game::current_state, event_data[event_id].star_target);
-                p4 = event_data[event_id].turn_count;
-                p5 = event_data[event_id].amount;
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.primary_value = event.turn_count;
+                text.secondary_value = event.amount;
                 if (event_data[event_id].status == 4) {
                     event_subtype = 1;
                 } else if (event_data[event_id].status == 5) {
-                    if (p5 <= 0) {
+                    if (text.secondary_value <= 0) {
                         event_subtype = 2;
                     } else {
                         event_subtype = 3;
@@ -2305,7 +2295,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_TIME_SPACE_ANOMALY:
-                p11 = game::Star_Row(game::current_state, event_data[event_id].star_target);
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2322,8 +2312,8 @@ namespace EVENTS {
                 break;
             case EVENT_UNSTABLE_WORMHOLE:
                 event_subtype = 0;
-                p4 = event_data[event_id].target_id;
-                p11 = event_data[event_id].amount == UNSTABLE_WORMHOLE_ANTARES &&
+                text.primary_value = event.target_id; // Ships moved.
+                text.star_row = event.amount == UNSTABLE_WORMHOLE_ANTARES &&
                     event_data[event_id].star_target == game::NO_STAR
                     ? game::ANTARES_POSITION : game::Star_Row(game::current_state, event_data[event_id].star_target);
                 break;
@@ -2335,26 +2325,25 @@ namespace EVENTS {
                 if (event_subtype > 3) {
                     event_subtype = 3;
                 }
-                p4 = event_data[event_id].target_id;
+                text.primary_value = event.target_id;
                 break;
             case EVENT_EMPIRES_RANKING:
-                p4 = 0;
                 event_subtype = event_data[event_id].amount;
                 break;
             case EVENT_ORION_VISITED:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
-                p8 = player;
+                text.named_player = player;
                 break;
             case EVENT_ANTARANS_DEFEATED:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
                 break;
             case EVENT_EMPIRE_SURRENDERS:
-                p10 = legacy_world::Decode_Player_Slot(event_data[event_id].target_id);
+                text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
                 break;
             case EVENT_REBEL_ASSIMILATION:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
-                p8 = legacy_world::Decode_Player_Slot(event_data[event_id].target_id);
+                text.named_player = legacy_world::Decode_Player_Slot(event.target_id);
                 break;
             default:
                 break;
@@ -2365,10 +2354,12 @@ namespace EVENTS {
                 if (current_event == 0) {
                     Start_Main_Event();
                     event_display_seg = 0;
-                    Get_Event_Message(0, (int16_t)(game_random::Random(4) - 1), game::NO_COLONY, game::NO_PLANET, 0, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, 0, 0, event_message, sizeof(event_message));
+                    Get_Event_Message(0, (int16_t)(game_random::Random(4) - 1),
+                        {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
                 } else {
                     event_display_seg = 0;
-                    Get_Event_Message(1, (int16_t)(game_random::Random(4) - 1), game::NO_COLONY, game::NO_PLANET, 0, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, game::NO_PLAYER, 0, 0, 0, event_message, sizeof(event_message));
+                    Get_Event_Message(1, (int16_t)(game_random::Random(4) - 1),
+                        {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
                     event_status_flag = 0;
                 }
                 Drive_Event_Screen();
@@ -2380,7 +2371,7 @@ namespace EVENTS {
                 Load_Event_Picture(event_id);
             }
 
-            Get_Event_Message(event_id + 2, event_subtype, p3, planet_idx, p4, p5, player, p7, p8, p9, p10, p11, p12, p13, event_message, sizeof(event_message));
+            Get_Event_Message(event_id + 2, event_subtype, text, event_message, sizeof(event_message));
             event_status_flag = 0;
 
             if (MOX::settings.show_gnn_report == 1) {
@@ -2396,20 +2387,11 @@ namespace EVENTS {
     void __cdecl Get_Event_Message(
         int16_t event_type,
         int16_t event_subtype,
-        game::id_colony colony_id,
-        game::id_planet planet_idx,
-        int16_t val1,
-        int16_t val2,
-        game::id_player first_player,
-        int16_t tech_field_idx1,
-        game::id_player second_player,
-        int16_t leader_idx,
-        game::id_player third_player,
-        int16_t star_idx,
-        int16_t tech_app_idx1,
-        int16_t tech_app_idx2,
+        const s_gnn_template_inputs& text,
         char* out_str,
         uint32_t out_str_size) {
+        const auto& [colony_id, planet_idx, val1, val2, first_player, tech_field_idx1,
+            second_player, leader_idx, third_player, star_idx, tech_app_idx1, tech_app_idx2] = text;
         if (out_str_size == 0) {
             return;
         }
