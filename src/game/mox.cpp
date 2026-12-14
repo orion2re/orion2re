@@ -734,7 +734,6 @@ namespace MOX {
     int16_t fleet_box_ship_stack;
     s_ship_icon ship_icon[SHIP_ICON_COUNT];
     int8_t black_hole_anim_count[MAX_STARS];
-    uint16_t antaran_resource_level;
     s_crew_data crew_data[CREW_QUALITY_COUNT] = {
         {0, 0, 0, 0},
         {50, 15, 15, 5},
@@ -742,8 +741,6 @@ namespace MOX {
         {500, 50, 50, 15},
         {1000, 75, 75, 20},
     };
-    uint16_t chance_for_antaran_invasion;
-    uint16_t disallow_saves_code;
     uint8_t g_galaxy_size;
     void* nebula_screen_seg;
     s_animation_header* nebula_pict_seg[12][4];

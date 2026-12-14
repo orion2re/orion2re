@@ -16,9 +16,6 @@ namespace MOX {
 
 
     s_colony* colony = nullptr;
-    uint16_t antaran_resource_level = 0;
-    uint16_t chance_for_antaran_invasion = 0;
-    uint16_t disallow_saves_code = 0;
 } // namespace MOX
 
 namespace REPORT {

@@ -45,9 +45,11 @@ namespace game {
     struct s_session_state {
         id_player local_player{0};
         int8_t game_type = 0; // Live execution mode, not a saved world's authority.
+        uint16_t save_load_ui_lock_code = 0;
         s_map_presentation map;
 
         bool Is_Networked() const { return game_type == 2 || game_type == 3; }
+        bool Save_Load_UI_Locked() const { return save_load_ui_lock_code != 0; }
         bool operator==(const s_session_state&) const = default;
     };
 
