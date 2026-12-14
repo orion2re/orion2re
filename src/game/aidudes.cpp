@@ -331,7 +331,7 @@ namespace aidudes {
 
         if (plr->surplus_freighters < 0 || plr->surplus_food < 0) {
             int32_t threshold = 1 - (int32_t)difficulty * (int32_t)plr->surplus_freighters;
-            int32_t roll = (int32_t)game_random::Random(50);
+            int32_t roll = (int32_t)game_random::Random(*world, 50);
 
             if (threshold >= roll) {
                 plr->n_freighters += 5;
@@ -432,7 +432,7 @@ namespace aidudes {
     }
 
     void __cdecl Do_Unblockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* info) {
-        Do_Unblockaded_Colony(world, info, MOX::settings.game_difficulty);
+        Do_Unblockaded_Colony(world, info, world->rules.game_difficulty);
     }
 
     void Do_Unblockaded_Colony(game::s_game_state* world, AIDATA::s_colony_assignment* info, int16_t difficulty) {
@@ -563,7 +563,7 @@ namespace aidudes {
     }
 
     void __cdecl Make_First_Unassigned_Into_Farmer(game::s_game_state* world, AIDATA::s_colony_assignment* info) {
-        Make_First_Unassigned_Into_Farmer(world, info, MOX::settings.game_difficulty);
+        Make_First_Unassigned_Into_Farmer(world, info, world->rules.game_difficulty);
     }
 
     void Make_First_Unassigned_Into_Farmer(game::s_game_state* world, AIDATA::s_colony_assignment* info, int16_t difficulty) {
@@ -681,7 +681,7 @@ namespace aidudes {
         }
 
         if (freighter_shortage_flag) {
-            if ((int)game_random::Random(10) <= (int)ctx->difficulty) {
+            if ((int)game_random::Random(*ctx->world, 10) <= (int)ctx->difficulty) {
                 ctx->p_ai->n_freighters += 5;
             }
         }

@@ -866,7 +866,7 @@ namespace DESIGN {
 
         target_design->picture_num = (int8_t)MOX::design->picture_type;
         target_design->cost = (int16_t)MOX::design->total_cost;
-        target_design->date_of_design = (uint16_t)MOX::stardate;
+        target_design->date_of_design = (uint16_t)game::current_state.stardate;
 
         use_augmented_engines = 0;
         target_design->combat_speed = Current_Design_Combat_Speed(MOX::design);
@@ -1168,7 +1168,7 @@ namespace DESIGN {
 
         template_out->picture_num = (int8_t)d->picture_type;
         template_out->cost = (int16_t)d->total_cost;
-        template_out->date_of_design = (uint16_t)MOX::stardate;
+        template_out->date_of_design = (uint16_t)game::current_state.stardate;
         template_out->combat_speed = Current_Design_Base_Combat_Speed(d);
     }
 

@@ -167,7 +167,7 @@ namespace SCORE {
                 strlcpy(hof.player_names[rank_index], game::current_state.players[player_idx].name, sizeof(hof.player_names[rank_index]));
                 hof.scores[rank_index] = current_score;
                 hof.race_ids[rank_index] = (int16_t)(uint8_t)game::current_state.players[player_idx].race;
-                hof.difficulties[rank_index] = MOX::settings.game_difficulty;
+                hof.difficulties[rank_index] = game::current_state.rules.game_difficulty;
                 strlcpy(hof.race_names[rank_index], game::current_state.players[player_idx].race_name, sizeof(hof.race_names[rank_index]));
             }
 
@@ -658,7 +658,7 @@ namespace SCORE {
     void __cdecl Draw_Time_Score() {
         char buffer[80];
         int16_t score = SCORE::hi->score_time;
-        int16_t stardate_calc = (int16_t)((uint16_t)MOX::stardate + 30536 /* 0x7748 */);
+        int16_t stardate_calc = (int16_t)((uint16_t)game::current_state.stardate + 30536 /* 0x7748 */);
 
         fonts::Set_Font_Style(4, &SCORE::hi->colors);
         fonts::Set_Font_Spacing(1);

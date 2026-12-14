@@ -338,7 +338,6 @@ namespace MOX {
     char* help_category_labels[17];
     int8_t selected_star_color_mod;
     int8_t selected_star_color_offset;
-    int32_t stardate;
     s_settings settings;
     char* hyper_field_title;
     const char s_Harbinger[12] = "Harbinger";
@@ -879,16 +878,11 @@ namespace MOX {
     s_fleet_movement_icon fleet_movement_icon[MAX_SHIPS];
 
     void __cdecl Apply_Save_Settings(s_settings* settings) {
-        MOX::settings.xenons_exist = settings->xenons_exist;
-        MOX::settings.game_difficulty = settings->game_difficulty;
+        auto rules = Read_Rules(*settings);
         // The saved setup preference is separate from the loaded game's player count.
-        MOX::settings.number_of_players = (int8_t)INITGAME::Normalize_New_Game_Player_Count(
+        rules.number_of_players = (int8_t)INITGAME::Normalize_New_Game_Player_Count(
             settings->number_of_players, game::current_state.player_count);
-        MOX::settings.galaxy_size = settings->galaxy_size;
-        MOX::settings.galaxy_age = settings->galaxy_age;
-        MOX::settings.strategic_combat_flag = settings->strategic_combat_flag;
-        MOX::settings.starting_civilization_level = settings->starting_civilization_level;
-        MOX::settings.start_of_game_seed = settings->start_of_game_seed;
-        MOX::settings.random_events = settings->random_events;
+        game::current_state.rules = rules;
+        Write_Rules(MOX::settings, rules);
     }
 } // namespace MOX

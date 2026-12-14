@@ -57,6 +57,7 @@ namespace TEST_TECHINIT {
         memset(granted_apps, 0, sizeof(granted_apps));
         players = ::player_roster::Make_Roster();
         memset(&MOX::settings, 0, sizeof(MOX::settings));
+        game::current_state.rules = {};
         game::current_state.player_count = 1;
     }
 }

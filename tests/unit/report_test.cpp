@@ -84,7 +84,7 @@ DOCTEST_TEST_CASE("interactive diplomacy waits for network permission before con
 
 DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only once") {
     TEST_REPORT::Reset_();
-    MOX::stardate = 35001;
+    game::current_state.stardate = 35001;
     game::current_state.antarans.invasion_stardate = 35000;
     DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 0) == 6);
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 0);
@@ -92,7 +92,7 @@ DOCTEST_TEST_CASE("Antaran notifications choose a movie or a targeted room only 
     DOCTEST_CHECK(TEST_REPORT::movie_calls == 1);
     DOCTEST_CHECK(REPORT::Antarans(game::id_player{0}, 1) == 0);
     TEST_REPORT::Reset_();
-    MOX::stardate = 35001;
+    game::current_state.stardate = 35001;
     game::current_state.antarans.invasion_stardate = 35000;
     test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(MAX_PLAYERS);
     test_ships::Rows(game::current_state)[0].status = 1;
@@ -187,7 +187,7 @@ DOCTEST_TEST_CASE("relocation consumes new-ship markers but sends only feasible 
 
 DOCTEST_TEST_CASE("officer-level reports defer multiplayer autosave until reporting finishes") {
     TEST_REPORT::Reset_();
-    MOX::stardate = 35001;
+    game::current_state.stardate = 35001;
     test_stars::Resize(0);
     MOX::game_type = 2;
     game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
@@ -262,7 +262,7 @@ DOCTEST_TEST_CASE("accepting a leader into the pool records its offer date") {
     TEST_REPORT::Reset_();
     OFFICER::rejected_offer_keeps_timer = 1;
     TEST_REPORT::accept_officer_offer = true;
-    MOX::stardate = 35006;
+    game::current_state.stardate = 35006;
     game::current_state.players[0].officer_for_hire = game::id_leader{3};
     game::current_state.players[0].stardate_last_offered_hero = 35001;
     auto& leader = game::current_state.leaders[3];
@@ -285,7 +285,7 @@ DOCTEST_TEST_CASE("outpost prompt can be skipped") {
 
 DOCTEST_TEST_CASE("initial research prompt can be suppressed") {
     TEST_REPORT::Reset_();
-    MOX::stardate = 35001;
+    game::current_state.stardate = 35001;
     game::current_state.players[0].current_research_field = TECH_FIELD_STARTING_TECH;
     game::current_state.players[0].tech_fields[TECH_FIELD_STARTING_TECH] = 3;
 

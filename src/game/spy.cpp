@@ -50,7 +50,7 @@ namespace spy {
             return;
         }
 
-        if (MOX::settings.game_difficulty < GAME_DIFFICULTY_EASY) {
+        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_EASY) {
             return;
         }
 
@@ -95,8 +95,8 @@ namespace spy {
         }
 
         if (total_spies == 0) {
-            if (contact_count > 0 && MOX::stardate > 35030) {
-                if (MOX::settings.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
+            if (contact_count > 0 && game::current_state.stardate > 35030) {
+                if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
                     if (player->objectives != PLAYER_OBJECTIVE_DIPLOMATIC) {
                         game_random::Random(8);
                     }
@@ -104,7 +104,7 @@ namespace spy {
                         game_random::Random(5);
                     }
                     total_spies = 1;
-                } else if (MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD) {
+                } else if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
                     if (player->objectives == PLAYER_OBJECTIVE_DIPLOMATIC && game_random::Random(7) == 1) {
                         total_spies = 1;
                     } else if (game_random::Random(25) == 1) {
@@ -112,7 +112,7 @@ namespace spy {
                     } else if (player->traits[TRAIT_SPYING_BONUS] > 0 && game_random::Random(6) == 1) {
                         total_spies = 1;
                     }
-                } else if (MOX::settings.game_difficulty == GAME_DIFFICULTY_AVERAGE) {
+                } else if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_AVERAGE) {
                     if (player->objectives == PLAYER_OBJECTIVE_DIPLOMATIC && game_random::Random(13) == 1) {
                         total_spies = 1;
                     } else if (player->traits[TRAIT_SPYING_BONUS] > 0 && game_random::Random(13) == 1) {
@@ -128,7 +128,7 @@ namespace spy {
 
         int32_t allocated_home = 0;
         if (spy_bonuses[player_idx * 2] >= 0) {
-            if (MOX::settings.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
+            if (game::current_state.rules.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
                 allocated_home = max_spy_val_100;
             } else {
                 allocated_home = max_spy_val_100;
@@ -281,7 +281,7 @@ namespace spy {
             int32_t roll = other_spies_bonus + other_off - my_def - def_spies_bonus - rand2 + rand1;
 
             if (other_player->objectives != PLAYER_OBJECTIVE_HUMAN && player->objectives == PLAYER_OBJECTIVE_HUMAN) {
-                roll += MOX::settings.game_difficulty - GAME_DIFFICULTY_AVERAGE;
+                roll += game::current_state.rules.game_difficulty - GAME_DIFFICULTY_AVERAGE;
             }
 
             int16_t mission = BILL::Get_Their_Spy_Mission(other_player->id, player->id);

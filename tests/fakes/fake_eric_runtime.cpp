@@ -52,6 +52,7 @@ namespace test_eric_runtime {
     char movie_fade;
 
     void Reset_Utilities_() {
+        game::current_state.stardate = 35000;
         service_order = colony_init_order = events_init_order = 0;
         draw_count = resource_load_count = movie_count = 0;
         draw_x = draw_y = measured_width = 0;
@@ -119,6 +120,7 @@ namespace test_eric_runtime {
         colonies.Reset();
         test_planets::Reset(4);
         game::current_state = game::s_game_state{};
+        game::current_state.stardate = 35000;
         ships.resize(1);
         ship_slots::Resize(game::current_state, 1);
         test_stars::Reset(4);
@@ -169,7 +171,6 @@ namespace test_eric_runtime {
 }
 
 namespace MOX {
-    int32_t stardate = 35000;
     int16_t current_screen;
     int8_t previous_screen;
     s_mouse_list mouse_list_none;

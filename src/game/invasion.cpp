@@ -5,7 +5,7 @@ using game::current_state;
 namespace invasion {
 
     void __cdecl Compute_Player_Ground_Combat_Bonuses(game::owner_slot owner, s_invasion_player_bonuses* bonuses, int8_t is_defender) {
-        Compute_Player_Ground_Combat_Bonuses(current_state, owner, bonuses, is_defender, MOX::settings.game_difficulty);
+        Compute_Player_Ground_Combat_Bonuses(current_state, owner, bonuses, is_defender, current_state.rules.game_difficulty);
     }
 
     void Compute_Player_Ground_Combat_Bonuses(const game::s_game_state& world, game::owner_slot owner,
@@ -355,7 +355,7 @@ namespace invasion {
 
         if (game::current_state.players.at(colony->owner.id).objectives == PLAYER_OBJECTIVE_HUMAN &&
             game::current_state.players[rebel_player.id].objectives != PLAYER_OBJECTIVE_HUMAN) {
-            chance += MOX::settings.game_difficulty * 4 - 8;
+            chance += current_state.rules.game_difficulty * 4 - 8;
         }
 
         if (colony->buildings[BUILDING_ALIEN_CONTROL_CENTER] != 0) {
@@ -513,7 +513,7 @@ namespace invasion {
             if (game::current_state.players[new_owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                 building_chance = settings.technology_chance.building_player;
             } else {
-                building_chance = MOX::settings.game_difficulty * 5 +
+                building_chance = current_state.rules.game_difficulty * 5 +
                     settings.technology_chance.building_ai;
             }
 
@@ -540,7 +540,7 @@ namespace invasion {
                 if (game::current_state.players[new_owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     population_chance = settings.technology_chance.population_player;
                 } else {
-                    population_chance = MOX::settings.game_difficulty * 5 +
+                    population_chance = current_state.rules.game_difficulty * 5 +
                         settings.technology_chance.population_ai;
                 }
 

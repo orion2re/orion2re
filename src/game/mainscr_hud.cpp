@@ -59,7 +59,7 @@ namespace MAINSCR {
 
         fonts::Set_Font_Style(0, &colors1);
         fonts::Get_Font_Height();
-        snprintf(buffer, sizeof(buffer), "%d%c%d", (int)(MOX::stardate / 10), (int)sep, (int)(MOX::stardate % 10));
+        snprintf(buffer, sizeof(buffer), "%d%c%d", (int)(game::current_state.stardate / 10), (int)sep, (int)(game::current_state.stardate % 10));
         MISC::Set_Fitted_Font_Style(buffer, &colors2, 2, 2, -1, 0x43, 1);
         int16_t stardate_font_style = MISC::Get_Font_Style();
         s_colors* p_stardate_colors = MISC::Font_Colors2(stardate_font_style, 14, 23);

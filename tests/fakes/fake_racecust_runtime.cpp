@@ -12,6 +12,7 @@ namespace TEST_RACECUST {
         players[0].race = STOCK_RACE_ALKARI;
         MOX::settings = {};
         MOX::settings.game_difficulty = GAME_DIFFICULTY_HARD;
+        game::current_state.rules.game_difficulty = GAME_DIFFICULTY_HARD;
         const uint8_t variants[RACECUST::AI_RACE_VARIANT_LIST_SIZE] = {1, 2, 3};
         memcpy(RACECUST::ai_race_variants, variants, sizeof(variants));
         random_result = 1;
@@ -29,6 +30,7 @@ namespace TEST_RACECUST {
     void Set_Race_And_Difficulty_(uint8_t race, uint8_t difficulty) {
         players[0].race = race;
         MOX::settings.game_difficulty = difficulty;
+        game::current_state.rules.game_difficulty = difficulty;
     }
 }
 

@@ -577,6 +577,7 @@ namespace {
             state.ships[i].prior_jump_gate_stardate = 35123;
         }
         Fill_Bytes_(&MOX::settings, sizeof(MOX::settings), 8);
+        game::current_state.rules = MOX::Read_Rules(MOX::settings);
         std::array<uint8_t, SERIAL::ANTARAN_BASE_BYTES> antaran_bytes{};
         Fill_Bytes_(antaran_bytes.data(), antaran_bytes.size(), 9);
         SERIAL::Reader_ antaran_reader(antaran_bytes.data(), antaran_bytes.size(), "classic Antaran underflow");
@@ -652,7 +653,7 @@ namespace {
         MOX::cur_map_scale = 23;
         MOX::cur_map_x = -144;
         MOX::cur_map_y = 155;
-        MOX::stardate = 35123;
+        game::current_state.stardate = 35123;
         MOX::game_type = 2;
     }
 
@@ -869,7 +870,7 @@ DOCTEST_TEST_CASE("Antaran codec preserves the packed snapshot layout") {
     fleet.defensive_ships[0] = 1;
     fleet.offensive_ships[0] = 2;
     fleet.offensive_deployed[0] = 3;
-    fleet.field6_0x3c = 0xa7;
+    fleet.invasion_check_suppressed = 0xa7;
     fleet.invasion_stardate = 0x12345678;
     fleet.attack_notified_mask = game::player_bitmap::From_Byte(0x92);
     fleet.offensive_titan_built = 1;
@@ -1551,12 +1552,19 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     strlcpy(game_origin::state.player_names, "_different", sizeof(game_origin::state.player_names));
     game::current_state.council = {};
     game::current_state.players[1].won_council_vote = 0;
+    game::current_state.stardate = 35900;
+    game::current_state.random_seed = 456;
+    game::current_state.rules = {};
     SAVEGAME::s_metadata metadata = {};
     s_settings settings = {};
     uint32_t seed = 0;
     SERIAL::Reader_ reader(bytes.data(), bytes.size(), "test save underflow", true);
     DOCTEST_REQUIRE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed));
     DOCTEST_CHECK(metadata.version == 9);
+    DOCTEST_CHECK(game::current_state.stardate == 35123);
+    DOCTEST_CHECK(game::current_state.stardate == metadata.stardate);
+    DOCTEST_CHECK(game::current_state.random_seed == 123);
+    DOCTEST_CHECK(game::current_state.rules == MOX::Read_Rules(settings));
     DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 1777);
     DOCTEST_CHECK(council::Accepted_Winner(game::current_state) == game::id_player{1});
     DOCTEST_CHECK(game_origin::state.date.year == 2026);
@@ -1584,6 +1592,10 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         constexpr game::s_council_progression prior_council{game::e_council_phase::convened, 32};
         game::current_state.council = prior_council;
         game::current_state.players[1].won_council_vote = 0;
+        game::current_state.stardate = 35901;
+        game::current_state.random_seed = 789;
+        const game::s_game_rules prior_rules{.game_difficulty = 3, .start_of_game_seed = 987};
+        game::current_state.rules = prior_rules;
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&invalid, &metadata, &settings, &seed, &error));
@@ -1591,6 +1603,9 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
         DOCTEST_CHECK(game::current_state.history_metadata == prior_history);
         DOCTEST_CHECK(game::current_state.geometry == prior_geometry);
         DOCTEST_CHECK(game::current_state.council == prior_council);
+        DOCTEST_CHECK(game::current_state.stardate == 35901);
+        DOCTEST_CHECK(game::current_state.random_seed == 789);
+        DOCTEST_CHECK(game::current_state.rules == prior_rules);
         DOCTEST_CHECK(game::current_state.players[1].won_council_vote == 0);
         DOCTEST_CHECK(game_origin::state.date.year == 2027);
         DOCTEST_CHECK(game_origin::state.date.month == 1);
@@ -2269,6 +2284,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK((metadata.version == (format == 0 ? SAVEGAME::CURRENT_VERSION : 0)));
         DOCTEST_CHECK((memcmp(metadata.description, description, sizeof(description)) == 0));
         DOCTEST_CHECK((metadata.stardate == 35123));
+        DOCTEST_CHECK(game::current_state.stardate == metadata.stardate);
         DOCTEST_CHECK((metadata.game_type == 2));
         DOCTEST_CHECK(loaded_seed == random_seed);
         DOCTEST_CHECK(memcmp(&loaded_settings, &expected_settings, sizeof(expected_settings)) == 0);

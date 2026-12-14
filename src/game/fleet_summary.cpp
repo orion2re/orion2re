@@ -208,7 +208,7 @@ namespace FLT1 {
         const auto owner = factions::From_Player(player);
 
         auto& state = game::current_state;
-        const auto date = MOX::stardate;
+        const auto date = game::current_state.stardate;
         std::vector<s_ship_data> selection;
         selection.reserve(keys.size());
         std::unordered_set<game::id_ship> seen;
@@ -227,7 +227,7 @@ namespace FLT1 {
         };
         const bool give_bc = has_refund_colony();
         const auto unchanged = [&] {
-            if (MOX::stardate != date || has_refund_colony() != give_bc) return false;
+            if (game::current_state.stardate != date || has_refund_colony() != give_bc) return false;
             return std::ranges::all_of(selection, [&](const auto& before) {
                 const auto ship_entry = state.ships.find(before.id);
                 const auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;

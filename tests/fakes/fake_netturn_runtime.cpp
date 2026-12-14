@@ -48,7 +48,6 @@ namespace MOX {
     int16_t cur_combat_x = 0;
 
 
-    int32_t stardate = 0;
     s_settings settings = {};
 
 
@@ -81,7 +80,7 @@ namespace FILEDEF {
 
 namespace SAVEGAME {
     bool Write_Game(SERIAL::Writer_* writer, const char*, uint32_t, std::string*) {
-        writer->Write_Int32(MOX::stardate);
+        writer->Write_Int32(game::current_state.stardate);
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             writer->Write_Uint8(i < game::current_state.player_count ? game::current_state.players[i].objectives : 0);
         }

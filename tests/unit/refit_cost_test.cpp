@@ -16,7 +16,7 @@ namespace {
         game::s_game_state saved_planets_saved_roster = game::current_state;
         s_current_design* saved_design = MOX::design;
         int16_t saved_num_players = game::current_state.player_count;
-        int32_t saved_stardate = MOX::stardate;
+        int32_t saved_stardate = game::current_state.stardate;
 
         s_refit_runtime() { TEST_AIBUILD_CONTEXT::Reset_(); }
 
@@ -25,7 +25,7 @@ namespace {
             game::current_state = std::move(saved_planets_saved_roster);
             MOX::design = saved_design;
             game::current_state.player_count = saved_num_players;
-            MOX::stardate = saved_stardate;
+            game::current_state.stardate = saved_stardate;
         }
     };
 }

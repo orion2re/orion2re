@@ -186,7 +186,7 @@ namespace COLONIZE {
         for (auto& [id, colony] : state.colonies) {
             colony.allocated_to = legacy_world::Decode_Player_Slot(-1);
         }
-        game::Reserve_Colony_Ids(state, game::current_state.player_count, MOX::stardate);
+        game::Reserve_Colony_Ids(state, state.player_count, state.stardate);
     }
 
     void __cdecl AI_Colonize(game::id_player player_key) {

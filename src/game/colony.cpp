@@ -1465,7 +1465,7 @@ namespace COLONY {
             if (colony_satellite_fields[i] == *input_field) {
                 int16_t building_idx = colony_satellites[i];
 
-                if (!Can_Scrap_Building(game::current_state.colonies.at(colony_handle), (uint16_t)MOX::stardate)) {
+                if (!Can_Scrap_Building(game::current_state.colonies.at(colony_handle), (uint16_t)game::current_state.stardate)) {
                     char* help_text = ESTRINGS::E_Strings(0x243);
                     GENDRAW::Help(help_text);
                     Restore_Control();
@@ -1478,7 +1478,7 @@ namespace COLONY {
                     snprintf(local_buffer, sizeof(local_buffer), fmt, bld_name, scrap_value);
 
                     if (GENDRAW::Do_Confirmation_Box(local_buffer) != 0) {
-                        Record_Building_Scrap(&game::current_state.colonies.at(colony_handle), (uint16_t)MOX::stardate);
+                        Record_Building_Scrap(&game::current_state.colonies.at(colony_handle), (uint16_t)game::current_state.stardate);
                         ERICNET::Remove_Building(game::current_state, colony_handle, building_idx);
                         Remove_Satellite_From_Array(building_idx);
                         COLCALC::Colony_Calculation(colony_handle);
@@ -1827,7 +1827,7 @@ namespace COLONY {
                     }
 
                     s_colony& col_ref = game::current_state.colonies.at(colony_handle);
-                    if (!Can_Scrap_Building(col_ref, (uint16_t)MOX::stardate)) {
+                    if (!Can_Scrap_Building(col_ref, (uint16_t)game::current_state.stardate)) {
                         GENDRAW::Help(ESTRINGS::E_Strings(0x243));
                         Show_Colony_Screen();
                         return;
@@ -1837,7 +1837,7 @@ namespace COLONY {
 
                     snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x107), CR_Building_Name((int16_t)bldg_id), refund_val);
                     if (GENDRAW::Confirmation_Box(buffer)) {
-                        Record_Building_Scrap(&col_ref, (uint16_t)MOX::stardate);
+                        Record_Building_Scrap(&col_ref, (uint16_t)game::current_state.stardate);
                         Turn_To_Rubble_CR_Bldg((int16_t)bldg_id);
                         ERICNET::Remove_Building(game::current_state, colony_handle, (int16_t)bldg_id);
                         COLCALC::Colony_Calculation(colony_handle);

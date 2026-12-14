@@ -5,7 +5,7 @@ namespace SHIPS {
         if (factions::Legacy_Code(ship.owner) < 0 || factions::Legacy_Code(ship.owner) > 15) {
             char message[200];
             snprintf(message, sizeof(message), "Invalid ship owner: ship key %lu, owner %d, stardate %ld",
-                static_cast<unsigned long>(ship.id.id), static_cast<int>(factions::Legacy_Code(ship.owner)), static_cast<long>(MOX::stardate));
+                static_cast<unsigned long>(ship.id.id), static_cast<int>(factions::Legacy_Code(ship.owner)), static_cast<long>(game::current_state.stardate));
             exitm::Exit_With_Message(message);
         }
 

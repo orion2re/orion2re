@@ -297,9 +297,9 @@ namespace JIM {
                         break;
                     case 0x88:
                         if (MOX::settings.language == 0) {
-                            snprintf(temp_buf, sizeof(temp_buf), "%d.%d", MOX::stardate / 10, MOX::stardate % 10);
+                            snprintf(temp_buf, sizeof(temp_buf), "%d.%d", game::current_state.stardate / 10, game::current_state.stardate % 10);
                         } else {
-                            snprintf(temp_buf, sizeof(temp_buf), "%d,%d", MOX::stardate / 10, MOX::stardate % 10);
+                            snprintf(temp_buf, sizeof(temp_buf), "%d,%d", game::current_state.stardate / 10, game::current_state.stardate % 10);
                         }
                         src_ptr = temp_buf;
                         break;

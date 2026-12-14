@@ -131,9 +131,11 @@ namespace INITGAME {
         int16_t map_index = 0;
         int16_t generation_success;
 
-        MOX::settings.start_of_game_seed = game_random::Get_Random_Seed();
+        auto& rules = game::current_state.rules;
+        rules = MOX::Read_Rules(MOX::settings);
+        rules.start_of_game_seed = game_random::Get_Random_Seed();
         MOX2::Set_Game_Seed();
-        MOX::stardate = 35000;
+        game::current_state.stardate = 35000;
         game::current_state.player_count = num_players;
 
         Init_Ships_Array();
@@ -158,7 +160,7 @@ namespace INITGAME {
         MSG_::Allocate_Msg_Slots();
 
         MOX2::Set_Game_Seed();
-        MOX::settings.start_of_game_seed = game_random::Get_Random_Seed();
+        rules.start_of_game_seed = game_random::Get_Random_Seed();
 
         do {
             MAPGEN::Universe_Generation((uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
@@ -175,7 +177,7 @@ namespace INITGAME {
                 MAPGEN::Set_Black_Hole_Visited_Flags();
                 HAROLD::Confirm_Planet_And_Star_Index_Link(HAROLD::s_after_home_world_gen);
 
-                if (MOX::settings.starting_civilization_level ==
+                if (rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED) {
                     ADVCIV::Advanced_Civilization_Colonies();
                     ADVCIV::Assign_Advanced_Civilization_Starting_Ships();
@@ -201,7 +203,7 @@ namespace INITGAME {
                 map_index++;
                 RUSS::PFMT(0, 0x17, RUSS::s_Map_d, map_no);
 
-                RUSS::PFMT(0, 0x18, RUSS::s_Seed_ld, MOX::settings.start_of_game_seed);
+                RUSS::PFMT(0, 0x18, RUSS::s_Seed_ld, rules.start_of_game_seed);
                 capture::Screen_Flic_Capture();
             }
         } while (generation_success == 0);
@@ -218,7 +220,7 @@ namespace INITGAME {
         MAPGEN::Generate_Wormhole_Links();
         RUSS::Mox_Update();
 
-        if (MOX::settings.starting_civilization_level ==
+        if (rules.starting_civilization_level ==
             STARTING_CIVILIZATION_LEVEL_ADVANCED) {
             OFFICER::Allocate_Adv_Civ_Game_Officers();
             RUSS::Mox_Update();
@@ -277,7 +279,7 @@ namespace INITGAME {
             FILEDEF::Save_Moo_Custom_Player_Data(game::current_state.players.data());
         }
 
-        if (MOX::settings.starting_civilization_level ==
+        if (rules.starting_civilization_level ==
             STARTING_CIVILIZATION_LEVEL_POST_WARP) {
             TECHINIT::Grant_Postwarp_Technologies();
         }
@@ -299,7 +301,7 @@ namespace INITGAME {
         FILEDEF::Save_Game(9);
         RUSS::Mox_Update();
 
-        game_random::Set_Random_Seed(MOX::settings.start_of_game_seed);
+        game_random::Set_Random_Seed(rules.start_of_game_seed);
         return true;
     }
 

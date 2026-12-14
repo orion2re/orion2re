@@ -577,7 +577,7 @@ namespace MSG_ {
             }
         }
 
-        if (MOX::stardate == 35023) {
+        if (current_state.stardate == 35023) {
             time_t current_time = time(NULL);
             tm* time_info = localtime(&current_time);
 

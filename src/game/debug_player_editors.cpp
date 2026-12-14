@@ -308,7 +308,7 @@ namespace debug_game_editors {
             MERGE_ANTARAN_FIELD(defensive_ships);
             MERGE_ANTARAN_FIELD(offensive_ships);
             MERGE_ANTARAN_FIELD(offensive_deployed);
-            MERGE_ANTARAN_FIELD(field6_0x3c);
+            MERGE_ANTARAN_FIELD(invasion_check_suppressed);
             MERGE_ANTARAN_FIELD(invasion_stardate);
             MERGE_ANTARAN_FIELD(attack_notified_mask);
             MERGE_ANTARAN_FIELD(offensive_titan_built);
@@ -1037,8 +1037,9 @@ namespace debug_game_editors {
                 ImGui::EndTable();
             }
             ImGui::Text(
-                "field6_0x3c: 0x%02X (unknown, read-only)",
-                (unsigned)antaran.field6_0x3c);
+                "Invasion check: %s (0x%02X, read-only)",
+                antaran.invasion_check_suppressed ? "suppressed" : "allowed",
+                (unsigned)antaran.invasion_check_suppressed);
             Input_S32_("invasion_stardate", &antaran.invasion_stardate);
             debug_game_widgets::Player_Bitmap("attack_notified_mask", &antaran.attack_notified_mask);
             Input_U8_("offensive_titan_built", &antaran.offensive_titan_built);

@@ -363,7 +363,7 @@ namespace REPORT {
             return 0;
         }
 
-        if (MOX::stardate == 35000) {
+        if (game::current_state.stardate == 35000) {
             return 0;
         }
 
@@ -518,7 +518,7 @@ namespace REPORT {
 
     int8_t __cdecl Set_Initial_Tech(game::id_player player_key, int8_t select_tech) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        if (initial_tech_prompt != 0 && MOX::stardate > 35000) {
+        if (initial_tech_prompt != 0 && game::current_state.stardate > 35000) {
             uint8_t field_idx = (uint8_t)game::current_state.players[player_idx].current_research_field;
 
             // Check if current research field progress is at state 3 and field is 0
@@ -552,7 +552,7 @@ namespace REPORT {
                     if (OFFICER::rejected_offer_keeps_timer != 0) {
                         // The offer was generated on the preceding turn.
                         game::current_state.players[player_idx].stardate_last_offered_hero =
-                            static_cast<uint16_t>(MOX::stardate - 1);
+                            static_cast<uint16_t>(game::current_state.stardate - 1);
                     }
                 }
 
@@ -740,7 +740,7 @@ namespace REPORT {
 
         // Check if stardate is exactly one day past invasion date
         auto& antaran = game::current_state.antarans;
-        if (((int32_t)antaran.invasion_stardate - (int32_t)MOX::stardate) == -1) {
+        if ((antaran.invasion_stardate - game::current_state.stardate) == -1) {
             // Check if current player was already notified
             if (!antaran.attack_notified_mask.test(MOX::local_player)) {
                 result = 6;

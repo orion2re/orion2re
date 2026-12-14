@@ -12,7 +12,7 @@ namespace npcdiplo {
 
     void __cdecl NPC_Diplomacy_Buildup_Penalties() {
         // Only run every 2 stardates after date 35000
-        int32_t date_diff = (int32_t)MOX::stardate - 35000;
+        int32_t date_diff = game::current_state.stardate - 35000;
         if (date_diff % 2 != 0) {
             return;
         }
@@ -48,7 +48,7 @@ namespace npcdiplo {
                 }
 
                 int32_t galaxy_size = Galaxy_Size_For_Classic_Rules_(
-                    MOX::settings.galaxy_size);
+                    game::current_state.rules.galaxy_size);
                 int32_t threshold = galaxy_size * 3 + 3;
                 if (threshold >= game::current_state.players[i].total_colonies) {
                     continue;
@@ -57,7 +57,7 @@ namespace npcdiplo {
                 // 25% chance per eligible pair per turn to apply penalty
                 if (game_random::Random(4) == 1) {
                     int32_t difficulty_mod =
-                        (galaxy_size - MOX::settings.game_difficulty) + 6;
+                        (galaxy_size - game::current_state.rules.game_difficulty) + 6;
                     int32_t expansion_excess = threshold - game::current_state.players[i].total_colonies;
 
                     // Note: expansion_excess is negative here
@@ -183,7 +183,7 @@ namespace npcdiplo {
                     if (j != i && decision[j] == 0 && p_source.within_range[j] == 1 &&
                         p_source.peace_duration[j] < 1 && !p_target.eliminated) {
                         if (diplomac::Fleet_Strength_Comparison(game::current_state.players[i].id, p_target.id) >= 100 && p_target.objectives != PLAYER_OBJECTIVE_HUMAN) {
-                            int diff = MOX::settings.game_difficulty;
+                            int diff = game::current_state.rules.game_difficulty;
                             int roll_limit = (diff * diff * 2 + 2) * 15;
                             if (game_random::Random(roll_limit) == 1) {
                                 decision[j] = 1;
@@ -201,8 +201,8 @@ namespace npcdiplo {
                     if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
                         p_source.peace_duration[j] < 1 &&
                         decision[j] == 0) {
-                        if (diplomac::Fleet_Strength_Comparison(game::current_state.players[i].id, game::current_state.players[j].id) >= 100 && (int)MOX::stardate % game::current_state.player_count == j) {
-                            int diff = MOX::settings.game_difficulty;
+                        if (diplomac::Fleet_Strength_Comparison(game::current_state.players[i].id, game::current_state.players[j].id) >= 100 && game::current_state.stardate % game::current_state.player_count == j) {
+                            int diff = game::current_state.rules.game_difficulty;
                             int threshold = (-5 - p_source.relations[j]) / (diff * 2 + 1);
                             if ((int16_t)game_random::Random(100) <= threshold) {
                                 decision[j] = 1;
@@ -280,10 +280,10 @@ namespace npcdiplo {
                 if (j != i && p_target.objectives != PLAYER_OBJECTIVE_HUMAN && !p_target.eliminated) {
                     if (p_source.contact[j] == 1 && p_source.within_range[j] == 1 &&
                         decision[j] == 0 && p_source.peace_duration[j] < 1 &&
-                        (int)MOX::stardate % game::current_state.player_count == j) {
+                        game::current_state.stardate % game::current_state.player_count == j) {
                         int personality_idx = diplomac::Get_Player_Diplomacy_Personality(game::current_state.players[i].id, game::current_state.players[j].id);
                         int threshold = diplodef::personality_relation_modifiers[personality_idx] * 3 +
-                            game_random::Random(200) + (MOX::settings.game_difficulty + 5) * 25;
+                            game_random::Random(200) + (game::current_state.rules.game_difficulty + 5) * 25;
 
                         int8_t t = p_source.treaty[j];
                         if (t == 1)
@@ -319,7 +319,7 @@ namespace npcdiplo {
             }
 
             // Case 8: Alliance protection logic (Difficulty >= Average)
-            if (MOX::settings.game_difficulty >= GAME_DIFFICULTY_HARD) {
+            if (game::current_state.rules.game_difficulty >= GAME_DIFFICULTY_HARD) {
                 for (int j = 0; j < game::current_state.player_count; ++j) {
                     if (j != i && !game::current_state.players[j].eliminated && game::current_state.players[j].objectives != PLAYER_OBJECTIVE_HUMAN) {
                         for (int k = 0; k < game::current_state.player_count; ++k) {
@@ -383,14 +383,14 @@ namespace npcdiplo {
             s_player* p1 = &game::current_state.players[p1_idx];
 
             if (p1->objectives != PLAYER_OBJECTIVE_HUMAN && p1->traits[TRAIT_REPULSIVE] == 0) {
-                if (MOX::stardate % (int32_t)game::current_state.player_count == (int32_t)p1_idx) {
+                if (game::current_state.stardate % (int32_t)game::current_state.player_count == (int32_t)p1_idx) {
                     for (int16_t p2_idx = 0; p2_idx < (int16_t)game::current_state.player_count; ++p2_idx) {
                         if (p1_idx == p2_idx) continue;
 
                         s_player* p2 = &game::current_state.players[p2_idx];
                         if (p2->objectives != PLAYER_OBJECTIVE_HUMAN && p2->traits[TRAIT_REPULSIVE] == 0 && p1->contact[p2_idx] != 0) {
                             if ((int16_t)game_random::Random(100) < (int)p1->relations[p2_idx] + 50) {
-                                if ((int16_t)game_random::Random(4) <= (int)MOX::settings.game_difficulty) {
+                                if ((int16_t)game_random::Random(4) <= game::current_state.rules.game_difficulty) {
                                     int16_t best_tech_for_p1 = -1;
                                     uint32_t max_val_for_p1 = 0;
                                     int16_t best_tech_for_p2 = -1;
@@ -472,7 +472,7 @@ namespace npcdiplo {
                         }
                     }
 
-                    int threshold = (6 - MOX::settings.game_difficulty) * 15 - (int)war_count * 20;
+                    int threshold = (6 - game::current_state.rules.game_difficulty) * 15 - (int)war_count * 20;
 
                     if (threshold < (int)(uint8_t)p_i.time_since_last_attack[j]) {
                         const auto surrender_to = NPC_Surrender_Check(p_i.id);
@@ -489,7 +489,7 @@ namespace npcdiplo {
     }
 
     void __cdecl NPC_Treaty_Hatred() {
-        if (MOX::settings.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             return;
         }
 
@@ -523,7 +523,7 @@ namespace npcdiplo {
                 }
 
                 // Reduction on Hard difficulty compared to Impossible
-                if (MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD) {
+                if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
                     hatred_score /= 2;
                 }
 
@@ -636,7 +636,7 @@ namespace npcdiplo {
                 if (plr_j.traits[TRAIT_REPULSIVE] != 0) continue;
                 if (i == j) continue;
 
-                if (game_random::Random(250 - (40 * (int32_t)MOX::settings.game_difficulty)) != 1) continue;
+                if (game_random::Random(250 - (40 * game::current_state.rules.game_difficulty)) != 1) continue;
                 if (plr_i.contact[j] != 1) continue;
 
                 if (plr_i.treaty[j] < 4 && plr_i.treaty_modifier[j] > -30) {
@@ -722,7 +722,7 @@ namespace npcdiplo {
                     if (tribute_score_val > 150 && !is_paying_tribute) {
                         if (diplomac::Fleet_Strength_Comparison(game::current_state.players[i].id, game::current_state.players[j].id) < 100) {
                             if (plr_i.bc_produced < plr_j.bc_produced &&
-                                (int32_t)game_random::Random(20) <= (int32_t)MOX::settings.game_difficulty + 1) {
+                                (int32_t)game_random::Random(20) <= game::current_state.rules.game_difficulty + 1) {
                                 game_random::Random(4);
                                 diplomac::Start_Tribute_Treaty(game::current_state.players[i].id, game::current_state.players[j].id, 2);
 
@@ -825,7 +825,7 @@ namespace npcdiplo {
         score += npc->relations[player_idx] / 20;
         score += -npc->treaty_modifier[player_idx] / 20;
         score += npc->diplomacy_proposal_rejection[player_idx] * 3;
-        score += 10 + MOX::settings.game_difficulty * 4;
+        score += 10 + game::current_state.rules.game_difficulty * 4;
 
         if (other->treaty[npc_idx] == 1 /* TREATY_NON_AGGRESSION */) {
             score -= 4;
@@ -862,7 +862,7 @@ namespace npcdiplo {
         const auto target_idx = target.id;
         int32_t rand_val = game_random::Random(150);
 
-        int32_t reaction = game::current_state.players[player_idx].diplomacy_proposal_rejection[target_idx] * 20 + COLCALC::Best_Leader_Diplomat_Bonus(player) + (GAME_DIFFICULTY_HARD - MOX::settings.game_difficulty) * 50 + game::current_state.players[player_idx].broken_treaties_modifier[target_idx] + game::current_state.players[player_idx].relations[target_idx];
+        int32_t reaction = game::current_state.players[player_idx].diplomacy_proposal_rejection[target_idx] * 20 + COLCALC::Best_Leader_Diplomat_Bonus(player) + (GAME_DIFFICULTY_HARD - game::current_state.rules.game_difficulty) * 50 + game::current_state.players[player_idx].broken_treaties_modifier[target_idx] + game::current_state.players[player_idx].relations[target_idx];
 
         if (game::current_state.players[player_idx].traits[TRAIT_CHARISMATIC] != 0) {
             reaction += 50;
@@ -947,7 +947,7 @@ namespace npcdiplo {
         const auto target_idx = target.id;
         int32_t expectation = game_random::Random(150 /* 0x96 */);
 
-        expectation -= MOX::settings.game_difficulty * 25;
+        expectation -= game::current_state.rules.game_difficulty * 25;
         expectation += game::current_state.players[player_idx].broken_treaties_modifier[target_idx];
 
         if (game::current_state.players[player_idx].traits[TRAIT_CHARISMATIC] != 0) {

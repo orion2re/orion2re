@@ -83,7 +83,7 @@ namespace COMBFIND {
         NETMOX::Net_Debug_Log(
             "Search_For_Battles: scratch ready player=%d stardate=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)MOX::stardate);
+            (unsigned int)game::current_state.stardate);
 
         for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
             int8_t owner = legacy_world::Encode_Player_Slot(roster_colony.owner);
@@ -1479,7 +1479,7 @@ namespace COMBFIND {
                 current_star_has_player = &(*star_has_player)[star_idx][0];
                 current_star_has_nonplayer = &(*star_has_nonplayer)[star_idx];
             }
-            if (MOX::Legacy_Local_Player_Slot() == plr1_idx && MOX::settings.strategic_combat_flag == 0) {
+            if (MOX::Legacy_Local_Player_Slot() == plr1_idx && current_state.rules.strategic_combat_flag == 0) {
                 char* star_or_planet_name;
                 if (planet_idx == game::NO_PLANET) {
                     star_or_planet_name = RUSS::Star_Name(star_idx);
@@ -1537,7 +1537,7 @@ namespace COMBFIND {
                 game::current_state.players[plr1_idx].captured_orion = 1;
                 OFFICER::Give_Player_Loknar_Special(factions::Player(defending_owner), star_idx, result->info.orion_techs, &result->info.rescued_hero_id);
                 if (game::current_state.players[plr1_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (MOX::game_type == 0 || MOX::game_type == 1 || MOX::settings.strategic_combat_flag == 0) {
+                    if (MOX::game_type == 0 || MOX::game_type == 1 || current_state.rules.strategic_combat_flag == 0) {
                         ERIC::Play_Take_Orion_Flic();
                         OFFICER::Rescued_Loknar_Popup(result->info.orion_techs, result->info.rescued_hero_id);
                     }
@@ -1559,7 +1559,7 @@ namespace COMBFIND {
                 game::current_state.players[plr2_idx].captured_orion = 1;
                 OFFICER::Give_Player_Loknar_Special(factions::Player(attacking_owner), star_idx, result->info.orion_techs, &result->info.rescued_hero_id);
                 if (game::current_state.players[plr2_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (MOX::game_type == 0 || MOX::game_type == 1 || MOX::settings.strategic_combat_flag == 0) {
+                    if (MOX::game_type == 0 || MOX::game_type == 1 || current_state.rules.strategic_combat_flag == 0) {
                         ERIC::Play_Take_Orion_Flic();
                         OFFICER::Rescued_Loknar_Popup(result->info.orion_techs, result->info.rescued_hero_id);
                     }
@@ -1608,7 +1608,7 @@ namespace COMBFIND {
             not_multiplayer = true;
         }
 
-        strategic_combat_flag = MOX::settings.strategic_combat_flag;
+        strategic_combat_flag = current_state.rules.strategic_combat_flag;
 
         if (attacker_idx < MAX_PLAYERS && game::current_state.players[attacker_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
             plr1_is_human = true;
@@ -1867,7 +1867,7 @@ namespace COMBFIND {
                         if (player != current_state.players[p].id) {
                             if ((*star_has_player)[star_idx][p].has_player != 0 ||
                                 (*star_has_player)[star_idx][p].colony_count != 0) {
-                                player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, MOX::settings.strategic_combat_flag, key, factions::From_Player(current_state.players[p].id));
+                                player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, factions::From_Player(current_state.players[p].id));
                             }
                         }
                     }
@@ -1875,18 +1875,18 @@ namespace COMBFIND {
                     for (int16_t np = MAX_PLAYERS; np < 15; ++np) {
                         if ((((*star_has_nonplayer)[star_idx] >> (np - MAX_PLAYERS)) & 1) != 0 &&
                             !(*player_needs_to_attack)[star_idx].test(np)) {
-                            player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, MOX::settings.strategic_combat_flag, key, factions::From_Legacy(np));
+                            player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, factions::From_Legacy(np));
                         }
                     }
 
                     uint16_t shield[4];
-                    AIPOWER::Ship_Strength_Vs_Planetary_Shield(&game::current_state, MOX::settings.strategic_combat_flag, key, shield);
+                    AIPOWER::Ship_Strength_Vs_Planetary_Shield(&current_state, current_state.rules.strategic_combat_flag, key, shield);
 
                     for (int j = 0; j < 4; ++j) {
                         shield_strength[j] += shield[j];
                     }
                 } else if (owner >= 0 && owner < 15) {
-                    enemy_strength[owner] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, MOX::settings.strategic_combat_flag, key, player_owner);
+                    enemy_strength[owner] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, player_owner);
                 }
             }
         }
@@ -1930,10 +1930,10 @@ namespace COMBFIND {
                 uint32_t our_space_str = our_space_str_arr[owner];
                 uint32_t our_ground_str = our_ground_str_arr[shield_val];
 
-                uint32_t enemy_space_str_vs = AIPOWER::Colony_Space_Strength_Vs_Player(&current_state, MOX::settings.strategic_combat_flag, colony_idx, player) & 0xFFFF;
+                uint32_t enemy_space_str_vs = AIPOWER::Colony_Space_Strength_Vs_Player(&current_state, current_state.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
                 uint32_t enemy_space_str = enemy_fleet_space_str_arr[owner] + enemy_space_str_vs;
 
-                uint32_t enemy_ground_str_vs = AIPOWER::Colony_Ground_Strength_Vs_Player(&current_state, MOX::settings.strategic_combat_flag, colony_idx, player) & 0xFFFF;
+                uint32_t enemy_ground_str_vs = AIPOWER::Colony_Ground_Strength_Vs_Player(&current_state, current_state.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
                 uint32_t enemy_ground_str = enemy_ground_str_vs;
 
                 bool player_is_omni = false;
@@ -2214,7 +2214,7 @@ namespace COMBFIND {
 
                     if (bomb_hits != 0 || bio_hits != 0 || has_stellar) {
                         bool surrender = false;
-                        if (game::current_state.players[colony_owner].objectives != PLAYER_OBJECTIVE_HUMAN && MOX::settings.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
+                        if (current_state.players[colony_owner].objectives != PLAYER_OBJECTIVE_HUMAN && current_state.rules.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
                             if (COLCALC::May_Surrender_Star(game::current_state, game::Star_Key_At_Row(game::current_state, enemy_star_idx), defender, attacker) && (int)(colony->n_pops * 2) <= bomb_hits) {
                                 surrender = true;
                             }
@@ -2286,7 +2286,7 @@ namespace COMBFIND {
                         }
 
                         if (game::current_state.players[colony_owner].objectives == PLAYER_OBJECTIVE_HUMAN &&
-                            (MOX::settings.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
+                            (current_state.rules.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
                                 game::current_state.players[colony_owner].network_player_id == NETMOX::net.local_net_id) &&
                             results->bomb.damage_occurred != 0) {
                             COLBOMB::Colony_Bombing_Screen(&results->bomb);
@@ -2305,7 +2305,7 @@ namespace COMBFIND {
                     if (!terminal_destroyed && !surrendered && colony && legacy_world::Encode_Player_Slot(colony->owner) == colony_owner &&
                         invasion::Invade(attacker, remaining, colony_idx, &results->info)) {
                         if (game::current_state.players[colony_owner].objectives == PLAYER_OBJECTIVE_HUMAN &&
-                            (MOX::settings.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
+                            (current_state.rules.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
                                 game::current_state.players[colony_owner].network_player_id == NETMOX::net.local_net_id)) {
                             int invade_seed = game_random::Get_Random_Seed();
                             ERIC::Force_Fade_To_Colony_Palette(1);
@@ -2357,7 +2357,7 @@ namespace COMBFIND {
             }
 
             if (game::current_state.players[colony_owner].objectives == PLAYER_OBJECTIVE_HUMAN &&
-                (MOX::settings.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
+                (current_state.rules.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
                     game::current_state.players[colony_owner].network_player_id == NETMOX::net.local_net_id) &&
                 results->bomb.damage_occurred != 0) {
                 if (attacker_id == NONPLAYER_SHIP_TYPE_AMOEBA) {
@@ -2534,7 +2534,7 @@ namespace COMBFIND {
                             GNN_Reports_Combat(factions::From_Player(current_state.players[i].id), factions::From_Legacy(target_player_id));
 
                             uint8_t msg_type = 0;
-                            if (MOX::settings.strategic_combat_flag == 0) {
+                            if (current_state.rules.strategic_combat_flag == 0) {
                                 if (target_player_id < MAX_PLAYERS && game::current_state.players[target_player_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
                                     NETMOX::net.player_net_info[i].player_state = NET_PLAYER_STATE_COMBAT_TACTICAL_ATTACKER;
                                     NETMOX::net.player_net_info[target_player_id].player_state = NET_PLAYER_STATE_COMBAT_TACTICAL_DEFENDER;
@@ -2744,7 +2744,7 @@ namespace COMBFIND {
         const auto defender = factions::From_Player(player);
         GNN_Reports_Combat(attacker, defender);
 
-        if (MOX::settings.strategic_combat_flag == 0) {
+        if (current_state.rules.strategic_combat_flag == 0) {
             const auto colony_id = Target_Planet_To_Colony(NETMOX::net.player_net_info[player_idx].combat_planet_id.get());
 
             NETMOX::Send_You_Are_Target_Info(

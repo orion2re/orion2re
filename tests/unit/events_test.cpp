@@ -34,9 +34,9 @@ namespace {
         TEST_EVENTS::Reset_();
         game::current_state.player_count = 1;
         test_stars::Resize(2);
-        MOX::settings.random_events = 1;
-        MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-        MOX::stardate = 35500;
+        game::current_state.rules.random_events = 1;
+        game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+        game::current_state.stardate = 35500;
         game::current_state.players[0].total_pop = 10;
         test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
         test_colonies::Record(0).planet_id = game::id_planet{0};
@@ -159,7 +159,7 @@ DOCTEST_TEST_CASE("keyed retirement pools the inbound officer of the reordered s
 DOCTEST_TEST_CASE("event reporting restores runtime services after a popup") {
     TEST_EVENTS::Reset_();
     TEST_EVENTS::Set_Event_Message_("Donation");
-    MOX::stardate = 35001;
+    game::current_state.stardate = 35001;
     game::current_state.events.records[EVENT_DONATION].status = 5;
     s_animation_header screen = {};
     struct s_context_scope {
@@ -246,7 +246,7 @@ DOCTEST_TEST_CASE("population boom selection excludes a colony at its supplied l
 DOCTEST_TEST_CASE("Lucky event selection retains the full random result") {
     TEST_EVENTS::Reset_();
     game::current_state.player_count = 1;
-    MOX::settings.random_events = 1;
+    game::current_state.rules.random_events = 1;
     game::current_state.players[0].traits[TRAIT_LUCKY] = 1;
     game::current_state.players[0].time_since_last_lucky_event = 0;
     EVENTS::event_roll.lucky_player = INT32_MAX;
@@ -560,7 +560,7 @@ DOCTEST_TEST_CASE("Antaran victim weights use widened Lucky division") {
     for (const s_case& test_case : cases) {
         TEST_EVENTS::Reset_();
         game::current_state.player_count = 3;
-        MOX::settings.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+        game::current_state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
         game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         game::current_state.players[0].traits[TRAIT_LUCKY] = 1;
         game::current_state.players[0].total_pop = 300;

@@ -163,7 +163,8 @@ inline s_message::t_payload s_message::Capture(const s_MSG& draft) {
         case MSG_TYPE_COLONY: {
             const auto& colony = draft.u.colony;
             switch (colony.subtype) {
-#define CAPTURE_COLONY(kind, field) case kind: return s_colony_notice{colony.planet_id.get(), colony.subtype, colony.c.field};
+#define CAPTURE_COLONY(kind, field) \
+    case kind: return s_colony_notice<decltype(colony.c.field)>{colony.planet_id.get(), colony.subtype, colony.c.field};
                 COLONY_NOTICE_FIELDS(CAPTURE_COLONY)
 #undef CAPTURE_COLONY
                 default: return s_colony_notice<std::monostate>{colony.planet_id.get(), colony.subtype, {}};

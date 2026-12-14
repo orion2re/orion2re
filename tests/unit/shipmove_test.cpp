@@ -167,7 +167,7 @@ DOCTEST_TEST_CASE("hypothetical fleet origins preserve legacy evaluation without
             test_ships::Rows(game::current_state)[i].travelling_speed = 6;
             test_ships::Rows(game::current_state)[i].group_has_navigator = 1;
             test_ships::Rows(game::current_state)[i].special_device_damage_flags[0] |= 1;
-            test_ships::Rows(game::current_state)[i].prior_jump_gate_stardate = MOX::stardate;
+            test_ships::Rows(game::current_state)[i].prior_jump_gate_stardate = game::current_state.stardate;
             test_ships::Rows(game::current_state)[i].prior_jump_gate_destination = game::id_star{2};
         }
         auto& state = game::current_state;
@@ -1021,7 +1021,7 @@ DOCTEST_TEST_CASE("prior jump gate destination does not grant a partial fleet or
         ship.travelling_speed = 4;
         ship.officer_id = game::NO_LEADER;
         ship.prior_jump_gate_destination = game::id_star{1};
-        ship.prior_jump_gate_stardate = MOX::stardate;
+        ship.prior_jump_gate_stardate = game::current_state.stardate;
     }
 
     const game::id_ship partial_fleet[] = {Bind_Test_Ship(0)};
@@ -1041,9 +1041,9 @@ DOCTEST_TEST_CASE("prior jump gate destination does not grant a partial fleet or
         test_ships::Rows(game::current_state)[i].position.Set({game::e_ship_location::in_flight, game::id_star{2}});
         test_ships::Rows(game::current_state)[i].x = 30;
         test_ships::Rows(game::current_state)[i].prior_jump_gate_destination = game::id_star{1};
-        test_ships::Rows(game::current_state)[i].prior_jump_gate_stardate = MOX::stardate;
+        test_ships::Rows(game::current_state)[i].prior_jump_gate_stardate = game::current_state.stardate;
     }
-    MOX::stardate++;
+    ++game::current_state.stardate;
     SHIPMOVE::Evaluate_Fleet_Move(game::current_state, complete_fleet, Destination(1), &move_info);
     DOCTEST_CHECK(move_info.has_jumpgate_route == 0);
     DOCTEST_CHECK(move_info.traveling_speed == 4);

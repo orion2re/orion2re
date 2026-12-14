@@ -230,7 +230,7 @@ DOCTEST_TEST_CASE("local settings files normalize only the remembered player cou
 DOCTEST_TEST_CASE("invalid new-game requests fail before resetting game or Lua state") {
     Fixture fixture;
     game::current_state.player_count = 6;
-    MOX::stardate = 35123;
+    game::current_state.stardate = 35123;
     MOX::settings.number_of_players = 6;
     MOX::settings.start_of_game_seed = 123;
     game::current_state.players[0].bc = 1234;
@@ -256,7 +256,7 @@ DOCTEST_TEST_CASE("invalid new-game requests fail before resetting game or Lua s
         DOCTEST_CHECK_FALSE(INITGAME::Init_New_Game(
             GAME_DIFFICULTY_HARD, GALAXY_SIZE_MEDIUM, GALAXY_AGE_AVERAGE, (int16_t)count, 0, STARTING_CIVILIZATION_LEVEL_AVERAGE));
         DOCTEST_CHECK(game::current_state.player_count == 6);
-        DOCTEST_CHECK(MOX::stardate == 35123);
+        DOCTEST_CHECK(game::current_state.stardate == 35123);
         DOCTEST_CHECK(game::current_state.ship_slots.size() == 1);
         DOCTEST_CHECK(memcmp(&MOX::settings, &settings, sizeof(settings)) == 0);
         DOCTEST_CHECK(memcmp(&game::current_state.players[0], &player, sizeof(player)) == 0);

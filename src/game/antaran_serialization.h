@@ -15,7 +15,7 @@ namespace SERIAL {
         for (auto count : antaran.defensive_ships) writer.Write_Int16(count);
         for (auto count : antaran.offensive_ships) writer.Write_Int16(count);
         for (auto count : antaran.offensive_deployed) writer.Write_Int16(count);
-        writer.Write_Uint8(antaran.field6_0x3c);
+        writer.Write_Uint8(antaran.invasion_check_suppressed);
         writer.Write_Int32(antaran.invasion_stardate);
         writer.Write_Uint8(antaran.attack_notified_mask.To_Byte());
     }
@@ -28,7 +28,7 @@ namespace SERIAL {
         for (auto& count : antaran.defensive_ships) count = reader.Read_Int16();
         for (auto& count : antaran.offensive_ships) count = reader.Read_Int16();
         for (auto& count : antaran.offensive_deployed) count = reader.Read_Int16();
-        antaran.field6_0x3c = reader.Read_Uint8();
+        antaran.invasion_check_suppressed = reader.Read_Uint8();
         antaran.invasion_stardate = reader.Read_Int32();
         antaran.attack_notified_mask = game::player_bitmap::From_Byte(reader.Read_Uint8());
         return true;

@@ -223,7 +223,7 @@ namespace HAROLD {
             uint32_t distance = (uint32_t)GEO::Parsecs_Between_Stars(star_idx, i);
 
             if (distance > (uint32_t)Galaxy_Size_For_Classic_Rules_(
-                               MOX::settings.galaxy_size) +
+                               game::current_state.rules.galaxy_size) +
                         3 &&
                 star_bitmap[i] == 0 &&
                 game::Star_Row(game::current_state, star_record.wormhole_star_id) == -1 &&
@@ -818,7 +818,7 @@ namespace HAROLD {
     }
 
     int16_t __cdecl Galaxy_Size_From_N_Stars() {
-        int16_t default_galaxy_size = static_cast<int16_t>(static_cast<int8_t>(MOX::settings.galaxy_size));
+        int16_t default_galaxy_size = game::current_state.rules.galaxy_size;
 
         if (std::ssize(game::current_state.stars) <= MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_SMALL]) {
             return GALAXY_SIZE_SMALL;

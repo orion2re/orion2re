@@ -34,7 +34,7 @@ namespace TECHINIT {
 
     void __cdecl Grant_Postwarp_Technologies() {
         const int16_t first_tech_idx =
-            MOX::settings.strategic_combat_flag == 1
+            game::current_state.rules.strategic_combat_flag == 1
             ? POSTWARP_TACTICAL_ONLY_TECH_COUNT
             : 0;
 
@@ -215,14 +215,14 @@ namespace TECHINIT {
             }
         }
 
-        if (MOX::settings.strategic_combat_flag == 1) {
+        if (game::current_state.rules.strategic_combat_flag == 1) {
             if (TECHDATA::technology_applications[tech_id].in_strategic == 0) {
                 is_legal = 0;
             }
         }
 
         if (tech_id == 0x34) {
-            if (MOX::settings.xenons_exist == 0) {
+            if (game::current_state.rules.xenons_exist == 0) {
                 is_legal = 0;
             }
         }
@@ -245,7 +245,7 @@ namespace TECHINIT {
         player->tech_fields[TECH_FIELD_MILITARY_TACTICS] = 2;
 
         switch (Starting_Civilization_Level_For_Classic_Rules_(
-            MOX::settings.starting_civilization_level)) {
+            game::current_state.rules.starting_civilization_level)) {
             case STARTING_CIVILIZATION_LEVEL_PRE_WARP:
                 starting_tech_count = 1;
                 break;
@@ -278,7 +278,7 @@ namespace TECHINIT {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_UNAVAILABLE;
                 }
 
-                if (tech_app_id == 0x34 && MOX::settings.xenons_exist == 0) {
+                if (tech_app_id == 0x34 && game::current_state.rules.xenons_exist == 0) {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_UNAVAILABLE;
                 }
             }

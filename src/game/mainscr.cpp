@@ -17,7 +17,7 @@ namespace MAINSCR {
         bool Use_Main_Map_Overview_Markers() {
             return Use_Maximum_Galaxy_Overview() && MAP_SCALE::Use_Main_Map_Overview_Markers_(
                 main_map_overview_markers,
-                MOX::settings.galaxy_size == GALAXY_SIZE_MAXIMUM,
+                game::current_state.rules.galaxy_size == GALAXY_SIZE_MAXIMUM,
                 std::ssize(game::current_state.stars),
                 ORIGINAL_MAX_STARS,
                 MOX::cur_map_scale,
@@ -3363,14 +3363,14 @@ namespace MAINSCR {
                     } else {
                         const auto count = static_cast<int>(selected.size());
                         const auto player = MOX::Legacy_Local_Player_Slot();
-                        const auto date = MOX::stardate;
+                        const auto date = game::current_state.stardate;
 
                         int16_t msg_idx = (count == 1) ? 0xE4 : 0xE5;
                         char confirmation_message[100];
 
                         snprintf(confirmation_message, sizeof(confirmation_message), HAROLD::H_Message(msg_idx), count);
                         if (HAROLD::User_Box(&MOX::draw_main_screen_to_back, confirmation_message, 1) != 0) {
-                            if (MOX::Legacy_Local_Player_Slot() != player || MOX::stardate != date) continue;
+                            if (MOX::Legacy_Local_Player_Slot() != player || game::current_state.stardate != date) continue;
                             const int16_t num_deployed = SHIPS::Deploy_Ships_To_Attack_Antares(selected);
                             if (num_deployed == 0) continue;
                             MOX::first_node_ptr_in_stack_ = -1;

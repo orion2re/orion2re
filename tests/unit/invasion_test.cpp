@@ -660,7 +660,7 @@ DOCTEST_TEST_CASE("AI invasion technology weights preserve unsigned configuratio
             s_colony* colony = test_ground_commando_runtime::Colony_();
             colony->n_pops = population_path ? 1 : 0;
             game::current_state.players[1].objectives = PLAYER_OBJECTIVE_TECHNOLOGIST;
-            MOX::settings.game_difficulty = test_case.difficulty;
+            game::current_state.rules.game_difficulty = test_case.difficulty;
             invasion::settings.technology_chance.building_ai =
                 population_path ? 0 : test_case.configured_weight;
             invasion::settings.technology_chance.population_ai =

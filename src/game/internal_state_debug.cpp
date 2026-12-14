@@ -838,7 +838,7 @@ namespace INTERNAL_STATE_DEBUG {
                     break;
                 case EVENT_DONATION:
                     g_event_draft.target_id = EVENTS::Donation_Amount(
-                        std::max<int32_t>(0, (MOX::stardate - 35000) / 10));
+                        std::max<int32_t>(0, (game::current_state.stardate - 35000) / 10));
                     break;
                 case EVENT_EARTHQUAKE:
                 case EVENT_PLAGUE:

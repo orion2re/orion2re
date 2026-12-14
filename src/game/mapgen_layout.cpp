@@ -756,7 +756,7 @@ namespace MAPGEN {
             }
 
             if (first_time_map_is_generated != 0) {
-                game_random::Set_Random_Seed(MOX::settings.start_of_game_seed);
+                game_random::Set_Random_Seed(game::current_state.rules.start_of_game_seed);
                 first_time_map_is_generated = 0;
             }
 
@@ -812,7 +812,7 @@ namespace MAPGEN {
 
             while ((int32_t)map_idx < (int32_t)num_maps_to_generate) {
                 if (num_maps_to_generate != 1) {
-                    MOX::settings.start_of_game_seed = game_random::Get_Random_Seed();
+                    game::current_state.rules.start_of_game_seed = game_random::Get_Random_Seed();
                 }
 
                 n_space_monsters = 0;

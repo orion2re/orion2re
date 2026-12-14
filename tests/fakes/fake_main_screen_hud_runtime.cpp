@@ -32,7 +32,6 @@ namespace MOX {
 
     game::id_player local_player{0};
     s_settings settings;
-    int32_t stardate;
     uint8_t red_color_pulse_value;
 }
 

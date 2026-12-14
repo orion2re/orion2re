@@ -116,7 +116,7 @@ namespace {
     struct s_turn_snapshot_fixture {
         test::s_game_state game;
         Network_Flags_Fixture_ network;
-        test::s_saved_value<int32_t> date{MOX::stardate};
+        test::s_saved_value<int32_t> date{game::current_state.stardate};
         test::s_saved_value<s_settings> settings{MOX::settings};
         test::s_saved_value<s_animation_header*> screen{MOX::screen_seg};
         test::s_saved_value<s_net_snapshot_cache> cache{NETMOX::net_snapshot_cache};
@@ -140,7 +140,7 @@ namespace {
         s_turn_snapshot_fixture() {
             game::current_state.player_count = 2;
             for (uint32_t i = 0; i < MAX_LEADERS; ++i) game::current_state.leaders[i].id = game::id_leader{i};
-            MOX::stardate = 35037;
+            game::current_state.stardate = 35037;
             MOX::settings = {};
             for (int i = 0; i < 2; ++i) {
                 network.players[i].objectives = PLAYER_OBJECTIVE_HUMAN;
@@ -233,13 +233,13 @@ namespace {
                     DOCTEST_CHECK(MOX::local_player == game::id_player{1});
                     DOCTEST_CHECK((NETMOX::net.net_host_id == 1));
                     ++host_turn_count;
-                    ++MOX::stardate;
+                    ++game::current_state.stardate;
                 };
                 host_turn_count = 0;
                 for (int turn = 0; turn < 3; ++turn) {
                     const std::vector<uint8_t> baseline(NETMOX::net_snapshot_cache.buffer,
                         NETMOX::net_snapshot_cache.buffer + NETMOX::net_snapshot_cache.buffer_size);
-                    const int32_t previous_date = MOX::stardate;
+                    const int32_t previous_date = game::current_state.stardate;
                     snapshot_pending = false;
                     turn_snapshot.clear();
                     turn_chat_calls = 0;
@@ -249,18 +249,18 @@ namespace {
                     NETTURN::Net_Next_Turn();
                     DOCTEST_REQUIRE_FALSE(turn_snapshot.empty());
                     DOCTEST_CHECK(snapshot_sender == 1);
-                    DOCTEST_CHECK((MOX::stardate == previous_date + 1));
+                    DOCTEST_CHECK((game::current_state.stardate == previous_date + 1));
                     DOCTEST_CHECK(TEST_LUA_NETWORK::authority_host == 1);
                     DOCTEST_CHECK(TEST_LUA_NETWORK::authority_local == 1);
 
                     MOX::local_player = game::id_player{0};
                     NETMOX::net.net_host_id = 4;
-                    MOX::stardate = previous_date;
+                    game::current_state.stardate = previous_date;
                     turn_chat_calls = 0;
                     NETMOX::Write_Net_Snapshot_Cache(NETMOX::Open_Net_Snapshot_Cache(baseline.size()),
                         baseline.data(), baseline.size());
                     NETTURN::Net_Next_Turn();
-                    DOCTEST_CHECK((MOX::stardate == previous_date + 1));
+                    DOCTEST_CHECK((game::current_state.stardate == previous_date + 1));
                     DOCTEST_CHECK((NETMOX::net.host_election_id == 1));
                     DOCTEST_CHECK((NETMOX::net.host_election_winner_id == 1));
                     DOCTEST_CHECK((NETMOX::net.local_net_id == -1));
@@ -761,7 +761,7 @@ DOCTEST_TEST_CASE_FIXTURE(Network_Flags_Fixture_, "No during resolution saves th
     s_saved_value confirm(confirm_hook);
     s_saved_value simulate(turn_hook);
     s_saved_value save_ok(save_succeeds);
-    s_saved_value stardate(MOX::stardate);
+    s_saved_value stardate(game::current_state.stardate);
     s_saved_value chat_hook(MULTPLAY::g_chat_box_input_loop_hook);
     MULTPLAY::silent_player_drop = false;
     save_succeeds = true;
@@ -780,7 +780,7 @@ DOCTEST_TEST_CASE_FIXTURE(Network_Flags_Fixture_, "No during resolution saves th
         DOCTEST_CHECK(combat.combat_defender_id.get() == game::NO_OWNER);
         DOCTEST_CHECK(combat.combat_target_player_id.get() == game::NO_OWNER);
         DOCTEST_CHECK(combat.diplomacy_target_id.get() == game::NO_PLAYER);
-        ++MOX::stardate;
+        ++game::current_state.stardate;
         NETMOX::Handle_Network_Player_Disconnected(game::id_player{1});
     };
     DOCTEST_CHECK_THROWS_AS(NETTURN::Host_Next_Turn(), netcode::session_lost);
@@ -804,7 +804,7 @@ DOCTEST_TEST_CASE("client next turn preserves a payload that arrives before the 
     game::current_state.player_count = 2;
     test_stars::Resize(0);
     MOX::game_type = 3;
-    MOX::stardate = 35155;
+    game::current_state.stardate = 35155;
     MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
         NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
     NETTURN::waiting_message_fmt = const_cast<char*>("");

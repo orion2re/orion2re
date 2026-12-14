@@ -57,7 +57,7 @@ namespace TEST_SHIPMOVE {
         ship_slots::Resize(game::current_state, 1);
         test_stars::Resize(2);
         MOX::local_player = game::id_player{0};
-        MOX::stardate = 35000;
+        game::current_state.stardate = 35000;
         hyperspace_flux = false;
         movement_speed = 0;
         navigator_pointer_supplied = false;
@@ -100,7 +100,6 @@ namespace MOX {
 
 
     game::id_player local_player{0};
-    int32_t stardate;
 
 } // namespace MOX
 

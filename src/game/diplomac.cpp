@@ -289,7 +289,7 @@ namespace diplomac {
         }
 
         if (game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_ERRATIC) {
-            if ((int16_t)game_random::Random(200) <= MOX::settings.game_difficulty + 1) {
+            if ((int16_t)game_random::Random(200) <= game::current_state.rules.game_difficulty + 1) {
                 msg_id = 109 /* 0x6D */;
                 severity = 100;
                 min_mod = -150;
@@ -363,7 +363,7 @@ namespace diplomac {
             score -= 10;
         }
 
-        int16_t turn = (int16_t)MOX::stardate - 35001;
+        int16_t turn = (int16_t)game::current_state.stardate - 35001;
         if (turn > 99) {
             int16_t comparison_turn = (turn < 350) ? turn - 40 : 309;
             int16_t source_growth = (uint8_t)game::current_state.players[player_idx].population_history[turn] - (uint8_t)game::current_state.players[player_idx].population_history[comparison_turn];
@@ -387,7 +387,7 @@ namespace diplomac {
         if (game::current_state.players[target_idx].tech_applications[TECH_APP_XENO_PSYCHOLOGY] == TECH_RESEARCH_STATUS_RESEARCHED) score += 5;
         if (game::current_state.players[target_idx].traits[TRAIT_CHARISMATIC] == 1) score += 10;
 
-            score = (score + COLCALC::Best_Leader_Diplomat_Bonus(target_key) - MOX::settings.game_difficulty) + 15;
+            score = (score + COLCALC::Best_Leader_Diplomat_Bonus(target_key) - game::current_state.rules.game_difficulty) + 15;
 
         int16_t final_prob;
         uint8_t last_threat_turn = game::current_state.players[player_idx].last_diplomacy_threat_turn[target_idx];
@@ -412,7 +412,7 @@ namespace diplomac {
         }
 
         if ((int16_t)game_random::Random(100) <= final_prob && last_threat_turn > 9) {
-            if ((int16_t)game_random::Random(16) + MOX::settings.game_difficulty < 16) {
+            if ((int16_t)game_random::Random(16) + game::current_state.rules.game_difficulty < 16) {
                 if (demands_count > 0 && min_mod != -150) {
                     bool is_most_populous = true;
                     for (int16_t i = 0; i < game::current_state.player_count; ++i) {
@@ -519,7 +519,7 @@ namespace diplomac {
                             if (plr1->opportunity_planet_id[p2] == game::NO_PLANET ||
                                 plr1->opportunity_actual_attacker_ratio[p2] <= (int32_t)eval_ratios[p2]) {
                                 plr1->war_buildup_duration = (int8_t)game_random::Random(20) + 20;
-                                if (npc_war_count > 0 && (int32_t)game_random::Random(4) < (int32_t)MOX::settings.game_difficulty) {
+                                if (npc_war_count > 0 && (int32_t)game_random::Random(4) < game::current_state.rules.game_difficulty) {
                                     for (int16_t p3 = 0; p3 < (int16_t)game::current_state.player_count; ++p3) {
                                         if (game::current_state.players[p3].objectives != PLAYER_OBJECTIVE_HUMAN && plr1->treaty[p3] >= 4) {
                                             Declare_Peace(plr1->id, game::current_state.players[p3].id);
@@ -1136,7 +1136,7 @@ namespace diplomac {
 
             int8_t war_treaty_type;
             if (p1->objectives == PLAYER_OBJECTIVE_HUMAN || p2->objectives == PLAYER_OBJECTIVE_HUMAN) {
-                war_treaty_type = (MOX::settings.game_difficulty < GAME_DIFFICULTY_HARD) ? 5 : 6;
+                war_treaty_type = (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) ? 5 : 6;
             } else {
                 war_treaty_type = 4;
             }
@@ -1359,11 +1359,11 @@ namespace diplomac {
         if (treaty < 4) {
             if (game::current_state.players[p_a].objectives != PLAYER_OBJECTIVE_HUMAN) {
                 // If late game (stardate > 35100) and both players are AI
-                if (game::current_state.players[p_b].objectives != PLAYER_OBJECTIVE_HUMAN && (MOX::stardate > 35100)) {
+                if (game::current_state.players[p_b].objectives != PLAYER_OBJECTIVE_HUMAN && (game::current_state.stardate > 35100)) {
                     if (final_change > 0) {
                         final_change *= 2;
                     } else if (final_change < 0) {
-                        final_change /= (MOX::settings.game_difficulty / 2 + 1);
+                        final_change /= (game::current_state.rules.game_difficulty / 2 + 1);
                     }
                 }
             }
@@ -1947,7 +1947,7 @@ namespace diplomac {
         }
 
         if (choice == 2) {
-            int threshold = (diplodef::personality_relation_modifiers[(uint8_t)player.personality] + (10 - MOX::settings.game_difficulty) * 25) * 2;
+            int threshold = (diplodef::personality_relation_modifiers[(uint8_t)player.personality] + (10 - game::current_state.rules.game_difficulty) * 25) * 2;
             if ((int32_t)game_random::Random((uint32_t)threshold) >= Fleet_Strength_Comparison(player_key, target_key)) {
                 player.diplomacy_message[target_idx] = 'a' /* PROPOSAL_PEACE */;
                 npcdiplo::Clear_Last_Proposal_Turn(player_key, target_key);
@@ -1956,7 +1956,7 @@ namespace diplomac {
         }
 
         if (choice == 3) {
-            int threshold = (diplodef::personality_relation_modifiers[(uint8_t)player.personality] + (7 - MOX::settings.game_difficulty) * 25) * 2;
+            int threshold = (diplodef::personality_relation_modifiers[(uint8_t)player.personality] + (7 - game::current_state.rules.game_difficulty) * 25) * 2;
             if ((int32_t)game_random::Random((uint32_t)threshold) >= Fleet_Strength_Comparison(player_key, target_key)) {
                 player.diplomacy_message[target_idx] = 'b' /* PROPOSAL_ALLIANCE */;
                 npcdiplo::Clear_Last_Proposal_Turn(player_key, target_key);
@@ -1965,7 +1965,7 @@ namespace diplomac {
         }
 
         if (choice == 4) {
-            int threshold = Tech_Strength_Comparison(player_key, target_key) + (MOX::settings.game_difficulty * 25 - diplodef::personality_relation_modifiers[(uint8_t)player.personality]) * 2;
+            int threshold = Tech_Strength_Comparison(player_key, target_key) + (game::current_state.rules.game_difficulty * 25 - diplodef::personality_relation_modifiers[(uint8_t)player.personality]) * 2;
             if (player.treaty[target_idx] == 1) threshold -= 25;
             if (player.treaty[target_idx] == 2) threshold -= 50;
             if ((int32_t)game_random::Random(300) >= threshold) {
@@ -1976,7 +1976,7 @@ namespace diplomac {
         }
 
         if (choice == 1) {
-            int threshold = Maintenance_Strength_Comparison(player_key, target_key) + (MOX::settings.game_difficulty * 25 - diplodef::personality_relation_modifiers[(uint8_t)player.personality]) * 2;
+            int threshold = Maintenance_Strength_Comparison(player_key, target_key) + (game::current_state.rules.game_difficulty * 25 - diplodef::personality_relation_modifiers[(uint8_t)player.personality]) * 2;
             if (player.treaty[target_idx] == 1) threshold -= 25;
             if (player.treaty[target_idx] == 2) threshold -= 50;
 
@@ -2143,7 +2143,8 @@ namespace diplomac {
         for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
             for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
                 if (game::current_state.players[p1].objectives == PLAYER_OBJECTIVE_HUMAN && game::current_state.players[p2].objectives != PLAYER_OBJECTIVE_HUMAN && game::current_state.players[p1].treaty[p2] != 2) {
-                    auto threat = AIMOVE::Player_Threatens_Player(&AIDATA::state, &game::current_state, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.players[p1].id, game::current_state.players[p2].id);
+                    const auto& rules = game::current_state.rules;
+                    auto threat = AIMOVE::Player_Threatens_Player(&AIDATA::state, &game::current_state, rules.game_difficulty, rules.strategic_combat_flag, game::current_state.players[p1].id, game::current_state.players[p2].id);
                     if (threat) {
                         game::id_colony col_idx = game::current_state.planets.at(threat->attack.planet_id).colony_id;
                         if (col_idx != game::NO_COLONY) {

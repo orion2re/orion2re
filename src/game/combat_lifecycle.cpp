@@ -128,7 +128,7 @@ namespace COMBINIT {
             combat->marine_count = -1;
         }
 
-        combat->structure_max = INITSHIP::Get_Ship_Structure(*ship, MOX::settings.strategic_combat_flag != 0);
+        combat->structure_max = INITSHIP::Get_Ship_Structure(*ship, game::current_state.rules.strategic_combat_flag != 0);
         combat->armor_remaining = INITSHIP::Get_Ship_Armor_Hits(*ship) - ship->armor_damage;
         combat->armor_type = ship->d.armor_type;
         combat->structure_damage = ship->structural_damage;

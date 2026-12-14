@@ -46,7 +46,9 @@ namespace NEWGAME {
     int16_t __cdecl Newgame_Screen(void) {
         memcpy(NEWGAME::color_ken.colors, "y{z|||||", sizeof(NEWGAME::color_ken.colors));
 
-        game::current_state = std::move(*std::make_unique<game::s_game_state>());
+        auto draft = std::make_unique<game::s_game_state>();
+        draft->random_seed = game::current_state.random_seed;
+        game::current_state = std::move(*draft);
 
         int16_t result = 0;
 

@@ -88,7 +88,7 @@ DOCTEST_TEST_CASE("AI surrender delay gates surrender evaluation") {
     game::current_state.players[0].contact[1] = 1;
 
     npcdiplo::ai_surrender_delay = 150;
-    MOX::stardate = 35149;
+    game::current_state.stardate = 35149;
     DOCTEST_CHECK(npcdiplo::NPC_Surrender_Check(game::id_player{0}) == game::NO_PLAYER);
 
     npcdiplo::ai_surrender_delay = 149;

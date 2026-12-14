@@ -642,9 +642,9 @@ namespace DIP_SCRN {
                     break;
                 case 0x8E:
                     if (MOX::settings.language == 0) {
-                        snprintf(temp_buf, sizeof(temp_buf), s_fmt_dot, MOX::stardate / 10, MOX::stardate % 10);
+                        snprintf(temp_buf, sizeof(temp_buf), s_fmt_dot, game::current_state.stardate / 10, game::current_state.stardate % 10);
                     } else {
-                        snprintf(temp_buf, sizeof(temp_buf), s_fmt_comma, MOX::stardate / 10, MOX::stardate % 10);
+                        snprintf(temp_buf, sizeof(temp_buf), s_fmt_comma, game::current_state.stardate / 10, game::current_state.stardate % 10);
                     }
                     replacement = temp_buf;
                     break;
@@ -927,7 +927,7 @@ namespace DIP_SCRN {
                     Get_Human_Gift_Response(player, target, 1, result_bc);
                 } else {
                     diplomac::Get_Gift_Response(player, target, 1, result_bc, &response_message);
-                    if ((int)(MOX::stardate * 5 - 175000) <= (int)result_bc) {
+                    if ((int)(game::current_state.stardate * 5 - 175000) <= (int)result_bc) {
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                     }
                 }
@@ -991,7 +991,8 @@ namespace DIP_SCRN {
                 }
 
                 if (valid_opportunity) {
-                    auto attack = AIMOVE::Find_Opportunity_Attack(&AIDATA::state, &game::current_state, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, player.id, target.id, 100);
+                    const auto& rules = game::current_state.rules;
+                    auto attack = AIMOVE::Find_Opportunity_Attack(&AIDATA::state, &game::current_state, rules.game_difficulty, rules.strategic_combat_flag, player.id, target.id, 100);
                     player.opportunity_planet_id[target_idx] = attack ? attack->planet_id : game::NO_PLANET;
                     player.opportunity_planet_value[target_idx] = attack ? attack->colony_value : 0;
                     player.opportunity_actual_attacker_ratio[target_idx] = attack ? attack->strength_ratio_percent : 0;

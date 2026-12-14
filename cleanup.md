@@ -607,24 +607,20 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Turn, RNG, and active game rules
 
-- [ ] Move the simulation clock, `MOX::stardate`, into the owning world. Update
+- [x] Move the simulation clock into `s_game_state::stardate`. Update
       save-header metadata, load publication, turn advancement, and network
       snapshots without changing date arithmetic or serialized values.
-- [ ] Own the authoritative `game_random::random_seed` with the game and pass
-      the correct RNG through simulation operations. Preserve draw order and
-      replay determinism. Keep `saved_random_seed`, currently used to bracket
-      drawing randomness in `line.cpp`, as a temporary checkpoint rather than
-      treating it as a second persistent RNG stream.
-- [ ] Split active game rules/setup out of `MOX::settings`: `random_events`,
+- [x] Own the authoritative seed in `s_game_state::random_seed`. Pass the
+      world's RNG through detached AI, research, and spy operations. Keep
+      plasma-line randomness on a local seed and cosmetics on their own stream.
+- [x] Split active game rules/setup out of `MOX::settings`: `random_events`,
       `xenons_exist`, `game_difficulty`, `strategic_combat_flag`, `galaxy_size`,
       `galaxy_age`, `starting_civilization_level`, `start_of_game_seed`, and the
       saved `number_of_players` setup value. Keep the latter distinct from the
       authoritative `s_game_state::player_count`.
-- [ ] Decide explicit ownership/input policy for `settings.ship_initiative`
-      and `auto_delete_tg_housing`, which affect combat and queue behavior.
-      Do not classify them as display-only settings merely because the options
-      UI edits them. Preserve the existing `Apply_Save_Settings` behavior while
-      separating active rules from new-game preferences.
+- [x] Keep ship initiative and automatic trade-goods/housing deletion as local
+      gameplay preferences. Preserve the configured initiative override and
+      the existing policy of not applying either option from a save.
 
 ### Saved session and presentation state
 
