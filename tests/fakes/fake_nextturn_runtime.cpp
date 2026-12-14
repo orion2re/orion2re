@@ -34,7 +34,7 @@ namespace TEST_NEXTTURN {
         ai_service_order.clear();
         players = ::player_roster::Make_Roster();
         MOX::settings = {};
-        MOX::antarans = {};
+        game::current_state.antarans = {};
         MOX::game_type = 2;
         game::current_state.player_count = 1;
         MOX::stardate = 35000;
@@ -63,7 +63,6 @@ namespace MOX {
 
     int32_t stardate;
     int16_t cur_combat_x;
-    s_antaran antarans;
     s_settings settings;
     s_mouse_list mouse_list_arrow;
 

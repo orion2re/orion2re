@@ -2,7 +2,7 @@
 
 namespace ship_slots {
     void Allocate_Reservations(game::s_game_state& state, game::id_player local, int game_type,
-        uint32_t stardate, const s_antaran& antarans, size_t saved_extent) {
+        uint32_t stardate, size_t saved_extent) {
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || saved_extent > MAX_SHIPS) return;
         bool has_living_player = false;
         for (int i = 0; i < state.player_count; ++i) {
@@ -11,7 +11,7 @@ namespace ship_slots {
         // Disk import still restores historical metadata for eliminated rosters.
         if (!has_living_player && saved_extent == 0) return;
         int antaran_slots = 0;
-        for (int i = 0; i < 9; ++i) antaran_slots += antarans.offensive_ships[i];
+        for (const auto count : state.antarans.offensive_ships) antaran_slots += count;
         antaran_slots = antaran_slots > 20 ? 20 : std::max(antaran_slots, 0) + 2;
 
         if (game_type == 2 || game_type == 3) {

@@ -79,13 +79,13 @@ DOCTEST_TEST_CASE("multiplayer ship allowances count queued hulls but not retire
     state->spare_ship_owners.fill(game::owner_slot{6});
     const auto owners = state->spare_ship_owners;
     const auto rows = state->ship_slots;
-    s_antaran antarans{};
-    ship_slots::Allocate_Reservations(*state, game::id_player{1}, 3, 35000, antarans);
+    state->antarans.offensive_ships[0] = 3;
+    ship_slots::Allocate_Reservations(*state, game::id_player{1}, 3, 35000);
     DOCTEST_CHECK(state->ships.size() == 4);
     DOCTEST_CHECK(entity_allocation::Ship_Count(*state) == 3);
     DOCTEST_CHECK(state->ship_slots == rows);
     DOCTEST_CHECK(state->spare_ship_owners == owners);
-    DOCTEST_CHECK(state->creation_budget.nonplayer_ships == 2);
+    DOCTEST_CHECK(state->creation_budget.nonplayer_ships == 5);
     DOCTEST_CHECK(entity_allocation::Valid(*state, state->creation_budget));
     DOCTEST_CHECK(3 + state->creation_budget.nonplayer_ships + state->creation_budget.ships[0] + state->creation_budget.ships[1] == MAX_SHIPS);
     const auto key = Create_Ship_(*state, 1, 6);

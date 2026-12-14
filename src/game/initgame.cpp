@@ -142,8 +142,7 @@ namespace INITGAME {
         RUSS::Mox_Update();
 
         // Clear antaran invasion data (66 bytes)
-        memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-        antarans::Reset_Fleet_Runtime();
+        game::current_state.antarans = {};
         RUSS::Mox_Update();
 
         if (MOX::game_type != 2) {

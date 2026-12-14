@@ -544,7 +544,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player creation respects res
 
 DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders allocate disjoint ship identities") {
     test::s_saved_value<int8_t> saved_game_type{MOX::game_type};
-    test::s_saved_value<s_antaran> saved_antarans{MOX::antarans};
+    test::s_saved_value saved_antarans{game::current_state.antarans};
     TEST_COLBLDG::Reset_();
     auto& state = game::current_state;
     state.player_count = 3;
@@ -552,7 +552,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders al
     MOX::game_type = 2;
     test_planets::Record(0).star_id = game::id_star{0};
     test_colonies::Record(0).planet_id = game::id_planet{0};
-    memset(&MOX::antarans, 0, sizeof(MOX::antarans));
+    game::current_state.antarans = {};
     SHIPMOVE::Allocate_New_Ship_Slots();
     const auto reserved = std::make_unique<game::s_game_state>(state);
     s_ship_design design{};

@@ -27,7 +27,7 @@ namespace NEXTTURN {
 
         MSG_::Allocate_Msg_Slots();
 
-        if (MOX::settings.xenons_exist != 0 && MOX::antarans.field6_0x3c == 0) {
+        if (MOX::settings.xenons_exist != 0 && game::current_state.antarans.field6_0x3c == 0) {
             antarans::Antaran_Invasion_Check();
         }
 

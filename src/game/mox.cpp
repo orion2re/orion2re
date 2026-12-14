@@ -281,7 +281,6 @@ namespace MOX {
     uint8_t player_has_ship_in_system;
     s_animation_header* moveable_box_pict[25];
     int8_t game_type;
-    s_antaran antarans;
     int8_t maps_to_generate;
     uint8_t auto_turn_exit;
     int16_t special_scroll_up_button[2];

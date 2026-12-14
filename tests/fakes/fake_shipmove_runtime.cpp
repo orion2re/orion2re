@@ -46,7 +46,6 @@ namespace TEST_SHIPMOVE {
         memset(TECHDATA::fuel, 0, sizeof(TECHDATA::fuel));
         memset(best_warp, 0, sizeof(best_warp));
         memset(ftl_speed, 0, sizeof(ftl_speed));
-        MOX::antarans = {};
         MOX::game_type = 0;
         icon_refresh_count = drive_queries = speed_queries = 0;
         pooled_officer = killed_officer = -1;
@@ -97,7 +96,6 @@ namespace game_random {
 } // namespace game_random
 
 namespace MOX {
-    s_antaran antarans;
     int8_t game_type;
 
 

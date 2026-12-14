@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "antaran_serialization.h"
 #include "game/game_origin.h"
 #include "creation_serialization.h"
 #include "history_serialization.h"
@@ -728,7 +729,8 @@ namespace NETMOX {
 
         writer.Write_Uint16((uint16_t)diplodef::next_council_meeting_turn);
 
-        writer.Write_Bytes(&MOX::antarans, sizeof(s_antaran));
+        SERIAL::Write_Antaran_Base(writer, state.antarans);
+        SERIAL::Write_Antaran_History(writer, state.antarans);
 
         writer.Write_Uint8(state.geometry.nebula_count);
         for (int i = 0; i < state.geometry.nebula_count; ++i) {
@@ -977,7 +979,10 @@ namespace NETMOX {
 
         diplodef::next_council_meeting_turn = reader.Read_Int16();
 
-        reader.Read_Bytes(&MOX::antarans, sizeof(s_antaran));
+        if (!SERIAL::Read_Antaran_Base(reader, state.antarans) ||
+            !SERIAL::Read_Antaran_History(reader, state.antarans)) {
+            exitm::Exit_With_Message("invalid broadcast Antaran progression");
+        }
 
         auto& geometry = state.geometry;
         geometry.nebula_count = reader.Read_Uint8();

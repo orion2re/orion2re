@@ -50,7 +50,6 @@ namespace MOX {
 
     int32_t stardate = 0;
     s_settings settings = {};
-    s_antaran antarans = {};
 
 
     s_colony* colony = nullptr;
