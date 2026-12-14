@@ -760,13 +760,10 @@ DOCTEST_TEST_CASE("missing startup save returns to the menu without drawing or w
 
 DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting damaged build queues") {
     Fixture fixture;
-    std::vector<s_nebula> nebulas(MAX_NEBULAS);
-    MOX::nebula = nebulas.data();
     MOX::global_data_seg = allocate::Allocate_Space(0x2800 + MAX_SHIPS - ORIGINAL_MAX_SHIPS);
     test_planets::Reset();
     test_stars::Resize(0);
     ship_slots::Resize(game::current_state, 0);
-    MOX::NUM_NEBULAS = 0;
     auto& world = game::current_state;
     world = std::move(*std::make_unique<game::s_game_state>());
     world.player_count = 3;
@@ -1203,7 +1200,6 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     }
     free((allocate::s_alloc_header*)MOX::global_data_seg - 1);
     MOX::global_data_seg = nullptr;
-    MOX::nebula = nullptr;
 }
 
 DOCTEST_TEST_CASE("original filename placeholder is replaced by the mod percentage research format") {

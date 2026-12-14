@@ -65,11 +65,6 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_REQUIRE(file.read(reinterpret_cast<char*>(bytes.data()), size));
 
         test::s_game_state state;
-        s_nebula nebulas[MAX_NEBULAS] = {};
-        test::s_saved_value saved_nebula(MOX::nebula);
-        test::s_saved_value saved_nebula_count(MOX::NUM_NEBULAS);
-        MOX::nebula = nebulas;
-        MOX::NUM_NEBULAS = 0;
 
         SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(size), "invalid save fixture", true);
         SAVEGAME::s_metadata metadata = {};
@@ -310,11 +305,6 @@ DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID"
     Config_Scope_ config_scope;
     test::s_saved_value saved_origin(game_origin::state);
     test::s_game_state state;
-    s_nebula nebulas[MAX_NEBULAS] = {};
-    test::s_saved_value saved_nebula(MOX::nebula);
-    test::s_saved_value saved_nebula_count(MOX::NUM_NEBULAS);
-    MOX::nebula = nebulas;
-    MOX::NUM_NEBULAS = 0;
     DOCTEST_REQUIRE(vfs::Init(SAVEGAME_TEST_DATA_DIR));
 
     config::s_effective_config effective;

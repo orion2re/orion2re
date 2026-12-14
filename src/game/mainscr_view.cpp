@@ -98,8 +98,8 @@ namespace MAINSCR {
         int16_t old_y = MOX::cur_map_y;
 
         // Calculate top-left corner based on centered target
-        MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(target_x - HAROLD::Get_Up_Scaled_Value(253), MOX::MAP_MAX_X, HAROLD::Get_Up_Scaled_Value(506));
-        MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(target_y - HAROLD::Get_Up_Scaled_Value(200), MOX::MAP_MAX_Y, HAROLD::Get_Up_Scaled_Value(400));
+        MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(target_x - HAROLD::Get_Up_Scaled_Value(253), game::current_state.geometry.max_x, HAROLD::Get_Up_Scaled_Value(506));
+        MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(target_y - HAROLD::Get_Up_Scaled_Value(200), game::current_state.geometry.max_y, HAROLD::Get_Up_Scaled_Value(400));
 
         // If viewport position changed, update parallax offsets
         if (old_x != MOX::cur_map_x || old_y != MOX::cur_map_y) {

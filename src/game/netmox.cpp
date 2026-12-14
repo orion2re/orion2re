@@ -2,6 +2,7 @@
 #include "game/game_origin.h"
 #include "creation_serialization.h"
 #include "history_serialization.h"
+#include "nebula_serialization.h"
 #include "ship_location_queries.h"
 #include "player_roster.h"
 #include "ship_slots.h"
@@ -729,10 +730,10 @@ namespace NETMOX {
 
         writer.Write_Bytes(&MOX::antarans, sizeof(s_antaran));
 
-        writer.Write_Uint8(MOX::NUM_NEBULAS);
-
-        size = MOX::NUM_NEBULAS * sizeof(s_nebula);
-        writer.Write_Bytes(MOX::nebula, size);
+        writer.Write_Uint8(state.geometry.nebula_count);
+        for (int i = 0; i < state.geometry.nebula_count; ++i) {
+            SERIAL::Write_Nebula(writer, state.geometry.nebulas[i]);
+        }
 
         writer.Write_Uint32(EVENTS::last_event_year);
 
@@ -978,19 +979,23 @@ namespace NETMOX {
 
         reader.Read_Bytes(&MOX::antarans, sizeof(s_antaran));
 
-        MOX::NUM_NEBULAS = reader.Read_Uint8();
+        auto& geometry = state.geometry;
+        geometry.nebula_count = reader.Read_Uint8();
 
-        if (MOX::NUM_NEBULAS > MAX_NEBULAS) {
+        if (geometry.nebula_count > MAX_NEBULAS) {
             exitm::Exit_With_Message("invalid broadcast nebula count");
         }
 
-        reader.Read_Bytes(MOX::nebula, MOX::NUM_NEBULAS * sizeof(s_nebula));
-
-        for (int16_t i = 0; i < (int16_t)(uint16_t)MOX::NUM_NEBULAS; ++i) {
-            if (MOX::nebula[i].type < 0 || MOX::nebula[i].type >= 12) {
+        for (int i = 0; i < geometry.nebula_count; ++i) {
+            auto& nebula = geometry.nebulas[i];
+            if (!SERIAL::Read_Nebula(reader, nebula)) {
+                exitm::Exit_With_Message("invalid broadcast nebula record");
+            }
+            if (nebula.type < 0 || nebula.type >= 12) {
                 exitm::Exit_With_Message("invalid broadcast nebula type");
             }
         }
+        std::fill(geometry.nebulas.begin() + geometry.nebula_count, geometry.nebulas.end(), s_nebula{});
 
         EVENTS::last_event_year = reader.Read_Uint32();
 

@@ -548,8 +548,8 @@ namespace MAINSCR {
                 int diff_h = (z1 - z2) * 400;
                 MOX::cur_map_y += (diff_h + ((diff_h < 0) ? 3 : 0)) / 4;
 
-                MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(MOX::cur_map_x, MOX::MAP_MAX_X, HAROLD::Get_Up_Scaled_Value(506));
-                MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(MOX::cur_map_y, MOX::MAP_MAX_Y, HAROLD::Get_Up_Scaled_Value(400));
+                MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(MOX::cur_map_x, game::current_state.geometry.max_x, HAROLD::Get_Up_Scaled_Value(506));
+                MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(MOX::cur_map_y, game::current_state.geometry.max_y, HAROLD::Get_Up_Scaled_Value(400));
 
                 MOX::draw_main_screen_to_back = 1;
                 MAINSCR::Get_New_Paralax_XYs(MOX::cur_map_x - old_x, MOX::cur_map_y - old_y, 1);

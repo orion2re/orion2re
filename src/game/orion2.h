@@ -1,5 +1,6 @@
 #include <cstddef>
 #include "colony_data.h"
+#include "galaxy_geometry.h"
 #include "star_data.h"
 #include "star_destination.h"
 #include "leader_data.h"
@@ -1422,14 +1423,6 @@ struct s_MSG {
     uint8_t priority;
     union s_MSG_union u{};
     uint8_t reserved[8];
-};
-
-typedef struct s_nebula s_nebula, *Ps_nebula;
-
-struct s_nebula {
-    int16_t x;
-    int16_t y;
-    int8_t type;
 };
 
 typedef struct s_net_chat s_net_chat, *Ps_net_chat;

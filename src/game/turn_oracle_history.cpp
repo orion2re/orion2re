@@ -16,6 +16,7 @@
 #include "game/game_origin.h"
 #include "game/turn_oracle_history.h"
 #include "game/history_serialization.h"
+#include "game/nebula_serialization.h"
 
 namespace turn_oracle {
     namespace {
@@ -362,7 +363,7 @@ namespace turn_oracle {
             // then 5 bytes per nebula and the fixed game tail before freight.
             const size_t nebulas = ships + SERIAL::Ship_Block_Header_Bytes(ship_field) + ship_width * ship_count + 163;
             if (ship_count > 10000 || nebulas >= bytes.size()) return false;
-            const size_t report_count = nebulas + 1 + bytes[nebulas] * 5 + SERIAL::HISTORY_METADATA_BYTES;
+            const size_t report_count = nebulas + 1 + bytes[nebulas] * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES;
             if (report_count + 2 > bytes.size()) return false;
             const bool wide_notices = (bytes[report_count + 1] & 0x80) != 0;
             const size_t tail = report_count + 4491 - 12 + (wide_notices ? 2 * (MAX_REPORTS + MAX_MESSAGES) + 4 * EVENT_COUNT : 0);
@@ -547,7 +548,7 @@ namespace turn_oracle {
             const size_t width = SERIAL::Ship_Record_Bytes(field);
             const size_t nebulas = ships + SERIAL::Ship_Block_Header_Bytes(field) + SERIAL::Ship_Count(field) * width + 163;
             if (nebulas >= bytes.size()) return std::nullopt;
-            const size_t count = nebulas + 1 + bytes[nebulas] * 5 + SERIAL::HISTORY_METADATA_BYTES;
+            const size_t count = nebulas + 1 + bytes[nebulas] * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES;
             return count + 2 <= bytes.size() ? std::optional{count} : std::nullopt;
         }
 
@@ -594,7 +595,7 @@ namespace turn_oracle {
                 (*vacant_rows)[row] = std::all_of(bytes.begin() + key, bytes.begin() + key + sizeof(uint32_t), [](uint8_t value) { return value == 0xff; });
             }
             const auto nebulas = bytes[offset - 1];
-            if (nebulas > MAX_NEBULAS || !take(nebulas * 5 + SERIAL::HISTORY_METADATA_BYTES)) return false;
+            if (nebulas > MAX_NEBULAS || !take(nebulas * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES)) return false;
             const size_t notices = offset;
             if (!count(MAX_REPORTS)) return false;
 

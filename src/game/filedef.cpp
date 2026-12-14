@@ -219,7 +219,7 @@ namespace FILEDEF {
         if (!game::current_state.creation_budget.enabled) SHIPMOVE::Allocate_New_Ship_Slots();
 
         if (MOX::nebula_screen_seg == 0) {
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
         }
 
         MOX2::Init_Map_Defaults();
@@ -228,7 +228,7 @@ namespace FILEDEF {
         BILL::Cache_Player_Scientist_Anim();
         RUSS::Mox_Update();
 
-        if (MOX::NUM_NEBULAS != 0) {
+        if (game::current_state.geometry.nebula_count != 0) {
             MAPGEN::Load_Nebula_Pictures();
         }
 

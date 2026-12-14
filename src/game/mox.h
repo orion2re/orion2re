@@ -368,9 +368,7 @@ namespace MOX {
 
     extern void* global_data_seg;
 
-    extern s_nebula* nebula;
 
-    extern uint8_t NUM_NEBULAS;
 
 
 
@@ -645,8 +643,6 @@ namespace MOX {
     extern uint16_t disallow_saves_code;
 
     extern int16_t max_map_scale;
-    extern int16_t MAP_MAX_X;
-    extern int16_t MAP_MAX_Y;
     extern uint8_t g_galaxy_size;
 
     extern void* nebula_screen_seg;

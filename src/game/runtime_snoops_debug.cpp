@@ -506,12 +506,12 @@ namespace RUNTIME_SNOOPS_DEBUG {
 
         bool Nebula_Assets_Ready_() {
             const int16_t count = std::clamp<int16_t>(
-                MOX::NUM_NEBULAS, 0, MAX_NEBULAS);
-            if (MOX::nebula == nullptr || count == 0) {
+                game::current_state.geometry.nebula_count, 0, MAX_NEBULAS);
+            if (count == 0) {
                 return false;
             }
             for (int16_t index = 0; index < count; ++index) {
-                const uint8_t type = (uint8_t)MOX::nebula[index].type % 12;
+                const uint8_t type = (uint8_t)game::current_state.geometry.nebulas[index].type % 12;
                 if (MOX::nebula_pict_seg[type][3] == nullptr) {
                     return false;
                 }
@@ -521,11 +521,11 @@ namespace RUNTIME_SNOOPS_DEBUG {
 
         bool Point_In_Nebula_Safe_(int16_t x, int16_t y, int16_t nebula_index) {
             const int16_t count = std::clamp<int16_t>(
-                MOX::NUM_NEBULAS, 0, MAX_NEBULAS);
-            if (MOX::nebula == nullptr || nebula_index < 0 || nebula_index >= count) {
+                game::current_state.geometry.nebula_count, 0, MAX_NEBULAS);
+            if (nebula_index < 0 || nebula_index >= count) {
                 return false;
             }
-            const s_nebula& nebula = MOX::nebula[nebula_index];
+            const s_nebula& nebula = game::current_state.geometry.nebulas[nebula_index];
             if (x < nebula.x || y < nebula.y) {
                 return false;
             }
@@ -548,13 +548,12 @@ namespace RUNTIME_SNOOPS_DEBUG {
 
         void Draw_Nebulas_() {
             const int16_t count = std::clamp<int16_t>(
-                MOX::NUM_NEBULAS, 0, MAX_NEBULAS);
+                game::current_state.geometry.nebula_count, 0, MAX_NEBULAS);
             ImGui::Text("Nebulas: %d / %d", (int)count, MAX_NEBULAS);
-            ImGui::Text("Storage: %p", (void*)MOX::nebula);
             ImGui::Text("Geometry assets: %s",
                 Nebula_Assets_Ready_() ? "ready" : "not fully loaded");
 
-            if (MOX::nebula != nullptr) {
+            if (count != 0) {
                 if (ImGui::BeginTable("nebula_list", 5,
                         ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
                     ImGui::TableSetupColumn("Index");
@@ -564,7 +563,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     ImGui::TableSetupColumn("Mask");
                     ImGui::TableHeadersRow();
                     for (int16_t index = 0; index < count; ++index) {
-                        const s_nebula& nebula = MOX::nebula[index];
+                        const s_nebula& nebula = game::current_state.geometry.nebulas[index];
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0);
                         ImGui::Text("%d", (int)index);

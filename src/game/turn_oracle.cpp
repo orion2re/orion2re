@@ -55,7 +55,7 @@ namespace turn_oracle {
             SHIPMOVE::Allocate_New_Ship_Slots();
             RUSS::all_ai_game = 1;
             BILL::Cache_Player_Scientist_Anim();
-            if (MOX::NUM_NEBULAS != 0) MAPGEN::Load_Nebula_Pictures();
+            if (game::current_state.geometry.nebula_count != 0) MAPGEN::Load_Nebula_Pictures();
             HAROLD::Load_Leader_Titles();
             CONFIG_REFRESH::Reload_Resources_Between_Screens();
             game_random::Set_Random_Seed(seed);

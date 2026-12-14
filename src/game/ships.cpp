@@ -154,7 +154,7 @@ namespace SHIPS {
             if (final_x_scaled < star_width_half + 22) {
                 final_x_scaled = star_width_half + 22;
             } else {
-                int16_t scaled_map_max_x = (int16_t)((int32_t)MOX::MAP_MAX_X * 10 / map_scale);
+                int16_t scaled_map_max_x = (int16_t)((int32_t)state.geometry.max_x * 10 / map_scale);
                 if (final_x_scaled > (scaled_map_max_x - star_width_half)) {
                     final_x_scaled = scaled_map_max_x - star_width_half;
                 }
@@ -164,7 +164,7 @@ namespace SHIPS {
             if (final_y_scaled < star_height_half + 22) {
                 final_y_scaled = star_height_half + 22;
             } else {
-                int16_t scaled_map_max_y = (int16_t)((int32_t)MOX::MAP_MAX_Y * 10 / map_scale);
+                int16_t scaled_map_max_y = (int16_t)((int32_t)state.geometry.max_y * 10 / map_scale);
                 if (final_y_scaled > (scaled_map_max_y - (int16_t)MOX::star_height)) {
                     final_y_scaled = scaled_map_max_y - (int16_t)MOX::star_height;
                 }

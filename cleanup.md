@@ -549,16 +549,13 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Galaxy geometry
 
-- [ ] Own the nebula records and count (`MOX::nebula`, `MOX::NUM_NEBULAS`) in
-      `s_game_state`. Replace the separate allocation in `init.cpp` with owned
-      storage; do not merely copy the global pointer into the state.
-- [ ] Move the generated physical map dimensions, `MOX::MAP_MAX_X` and
-      `MOX::MAP_MAX_Y`, with the galaxy. Keep presentation limits such as
-      `max_map_scale` and `max_zoom_count` separate from physical geometry.
-- [ ] Make `GEO::Session_Nebulas_For` and planning-context construction use the
-      supplied world's geometry. Remove the current identity check that returns
-      no nebulas for a world other than `game::current_state`. Cover detached
-      worlds with different nebula layouts.
+- [x] Own the nebula records and count in `s_game_state::geometry` without
+      a separate allocation. Use unpacked records and preserve the existing
+      five-byte encoding in saves and multiplayer snapshots.
+- [x] Own the physical map dimensions with the galaxy. Keep presentation
+      limits such as `max_map_scale` and `max_zoom_count` separate.
+- [x] Use the supplied world's nebula geometry for movement and planning.
+      Cover detached worlds with different nebula layouts.
 
 ### Event progression
 

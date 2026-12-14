@@ -26,6 +26,7 @@
 #include "game/game_origin.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
+#include "game/nebula_serialization.h"
 #include "lua/lua_game_ship_identity.h"
 
 #include <cstdio>
@@ -111,7 +112,8 @@ namespace {
             + 2 * (1 + MAX_PLAYERS);
         const size_t ships = player_count_offset + 2 + MAX_PLAYERS * player_size;
         const size_t report_count = ships + sizeof(uint16_t) + sizeof(uint32_t) +
-            game::current_state.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 + MOX::NUM_NEBULAS * 5 + SERIAL::HISTORY_METADATA_BYTES;
+            game::current_state.ship_slots.size() * SERIAL::KEYED_SHIP_RECORD_BYTES + 164 +
+            game::current_state.geometry.nebula_count * SERIAL::NEBULA_BYTES + SERIAL::HISTORY_METADATA_BYTES;
         constexpr size_t antaran_bytes = 12 + 6 * HULL_CLASS_COUNT;
         const size_t tail = report_count + 2 + MAX_REPORTS * SERIAL::REPORT_BYTES + 1 + MAX_PLAYERS + BITMAP(MAX_STARS) +
             EVENT_COUNT * SERIAL::EVENT_BYTES + MAX_MESSAGES * SERIAL::MESSAGE_BYTES +
@@ -330,7 +332,6 @@ namespace {
         }
         const auto extent = std::min(game::current_state.ship_slots.size(), std::size(state.ships));
         test_ships::Rows(game::current_state).assign(state.ships, state.ships + extent);
-        MOX::nebula = state.nebulas;
     }
 
     bool Is_Unused_Planet_(const s_planet_data& planet) {
@@ -576,10 +577,10 @@ namespace {
             game::current_state.players[i] = player;
         }
         Fill_Ships_(state.ships, 6);
-        Fill_Bytes_(state.nebulas, sizeof(state.nebulas), 7);
         for (int i = 0; i < MAX_NEBULAS; ++i) {
-            state.nebulas[i].type = static_cast<int8_t>(i % 12);
+            state.nebulas[i] = {static_cast<int16_t>(-300 + i), static_cast<int16_t>(500 + i), static_cast<int8_t>(i % 12)};
         }
+        std::ranges::copy(state.nebulas, game::current_state.geometry.nebulas.begin());
         for (int i = 0; i < MAX_SHIPS; ++i) {
             state.ships[i].id = game::id_ship{static_cast<uint32_t>(i)};
             state.ships[i].position.Set({static_cast<game::e_ship_location>(i % 3), game::id_star{static_cast<uint32_t>(i % 512)}});
@@ -641,10 +642,10 @@ namespace {
         MOX::max_map_scale = 31;
         MOX::max_zoom_count = 19;
         MOX::star_bg_index = 6;
-        MOX::MAP_MAX_X = 311;
-        MOX::MAP_MAX_Y = 177;
+        game::current_state.geometry.max_x = 311;
+        game::current_state.geometry.max_y = 177;
         MOX::fleet_icon_button_count = 421;
-        MOX::NUM_NEBULAS = MAX_NEBULAS;
+        game::current_state.geometry.nebula_count = MAX_NEBULAS;
         REPORT::n_reports = MAX_REPORTS;
         REPORT::done_player_reports = game::player_bitmap::From_Byte(0xA5);
         REPORT::displayed_msgs = game::player_bitmap::From_Byte(0x5A);
@@ -689,10 +690,8 @@ namespace {
         MOX::max_map_scale = 0;
         MOX::max_zoom_count = 0;
         MOX::star_bg_index = 0;
-        MOX::MAP_MAX_X = 0;
-        MOX::MAP_MAX_Y = 0;
         MOX::fleet_icon_button_count = 0;
-        MOX::NUM_NEBULAS = 0;
+        game::current_state.geometry = {};
         REPORT::n_reports = 0;
         REPORT::done_player_reports.reset();
         REPORT::displayed_msgs.reset();
@@ -765,7 +764,7 @@ namespace {
             DOCTEST_CHECK(ship == test_ships::Rows(game::current_state)[row]);
         }
         DOCTEST_CHECK(std::ssize(test_ships::Rows(game::current_state)) == static_cast<int16_t>(game::current_state.ship_slots.size()));
-        DOCTEST_CHECK((memcmp(expected.nebulas, actual.nebulas, sizeof(expected.nebulas)) == 0));
+        DOCTEST_CHECK(std::ranges::equal(expected.nebulas, game::current_state.geometry.nebulas));
     }
 
     void Check_Legacy_State_Except_Players_(const State_& expected, const State_& actual) {
@@ -775,7 +774,9 @@ namespace {
         std::vector<s_colony> expected_colonies(ORIGINAL_MAX_COLONIES);
         std::vector<s_planet_data> expected_planets(MAX_PLANETS);
         std::vector<s_star_data> expected_stars(MAX_STARS);
-        s_nebula expected_nebulas[MAX_NEBULAS] = {};
+        const s_nebula expected_nebulas[ORIGINAL_MAX_NEBULAS] = {
+            {-5827, -4708, 12}, {23771, 4365, -5}, {-30471, -29581, -102}, {-14393, 31083, -38},
+        };
         constexpr size_t legacy_colony_size = 0x169;
         std::vector<uint8_t> legacy_colonies(ORIGINAL_MAX_COLONIES * legacy_colony_size);
         Fill_Bytes_(legacy_colonies.data(), legacy_colonies.size(), 1);
@@ -792,7 +793,6 @@ namespace {
         for (auto& planet : expected_planets) planet.colony_id = game::NO_COLONY;
         for (const auto& [colony, planet] : surviving) expected_planets[planet].colony_id = game::id_colony{colony};
         Expand_Legacy_Stars_(expected_stars.data());
-        Fill_Bytes_(expected_nebulas, sizeof(expected_nebulas), 7);
         auto projected = std::make_unique<game::s_game_state>(game::current_state);
         for (int i = 0; i < game::current_state.next_colony_id; ++i) {
             DOCTEST_CAPTURE(i);
@@ -830,9 +830,11 @@ namespace {
             DOCTEST_CHECK(game::current_state.spare_ship_owners[i] == expected.ships[i].owner);
         }
         DOCTEST_CHECK(converted_locations > 0);
-        DOCTEST_CHECK((memcmp(expected_nebulas, actual.nebulas, ORIGINAL_MAX_NEBULAS * sizeof(*expected_nebulas)) == 0));
-        DOCTEST_CHECK((Is_Zero_(&actual.nebulas[ORIGINAL_MAX_NEBULAS],
-            (MAX_NEBULAS - ORIGINAL_MAX_NEBULAS) * sizeof(*actual.nebulas))));
+        const auto& nebulas = game::current_state.geometry.nebulas;
+        DOCTEST_CHECK(std::ranges::equal(expected_nebulas, std::span(nebulas).first(ORIGINAL_MAX_NEBULAS)));
+        for (const auto& nebula : std::span(nebulas).subspan(ORIGINAL_MAX_NEBULAS)) {
+            DOCTEST_CHECK(nebula == s_nebula{});
+        }
     }
 
     void Check_Reports_(const s_report* expected) {
@@ -883,6 +885,27 @@ DOCTEST_TEST_CASE("planet deletion preserves survivor order and creation appends
     DOCTEST_CHECK_FALSE(state.planets.contains(*second));
     DOCTEST_CHECK(state.planets.at(*first).star_id.id == 1);
     DOCTEST_CHECK(state.planets.at(*third).star_id.id == 3);
+}
+
+DOCTEST_TEST_CASE("nebula codec preserves the five-byte record independently of native layout") {
+    const s_nebula expected{-2, 0x1234, -3};
+    constexpr std::array<uint8_t, 5> encoded{0xfe, 0xff, 0x34, 0x12, 0xfd};
+    std::array<uint8_t, SERIAL::NEBULA_BYTES> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "nebula test overflow");
+    SERIAL::Write_Nebula(writer, expected);
+    DOCTEST_REQUIRE(writer.Length() == encoded.size());
+    DOCTEST_CHECK(std::ranges::equal(bytes, encoded));
+
+    s_nebula decoded{};
+    SERIAL::Reader_ reader(encoded.data(), encoded.size(), "nebula test underflow", true);
+    DOCTEST_REQUIRE(SERIAL::Read_Nebula(reader, decoded));
+    DOCTEST_CHECK(decoded == expected);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+
+    SERIAL::Reader_ truncated(encoded.data(), encoded.size() - 1, "nebula test underflow", true);
+    decoded = {};
+    DOCTEST_CHECK_FALSE(SERIAL::Read_Nebula(truncated, decoded));
+    DOCTEST_CHECK(decoded == s_nebula{});
 }
 
 DOCTEST_TEST_CASE("planet codec preserves wire size and historical fields") {
@@ -1442,7 +1465,7 @@ DOCTEST_TEST_CASE("version 0 ship locations migrate to configured ranges") {
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1500) == 1500);
 }
 
-DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back history metadata on a failed load") {
+DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata on a failed load") {
     auto state = std::make_unique<State_>();
     Bind_State_(*state);
     Fill_State_(*state);
@@ -1486,11 +1509,15 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back history metada
         game_origin::state.date = {2027, 1, 2};
         const game::s_history_metadata prior_history{19, 345, 12, 23, 34, 45};
         game::current_state.history_metadata = prior_history;
+        game::s_galaxy_geometry prior_geometry{.max_x = 900, .max_y = 800, .nebula_count = 1};
+        prior_geometry.nebulas[0] = {80, 90, 4};
+        game::current_state.geometry = prior_geometry;
         SERIAL::Reader_ invalid(changed.data(), changed.size(), "test save underflow", true);
         std::string error;
         DOCTEST_CHECK_FALSE(SAVEGAME::Read_Game(&invalid, &metadata, &settings, &seed, &error));
         DOCTEST_CHECK(error.find("game origin") != std::string::npos);
         DOCTEST_CHECK(game::current_state.history_metadata == prior_history);
+        DOCTEST_CHECK(game::current_state.geometry == prior_geometry);
         DOCTEST_CHECK(game_origin::state.date.year == 2027);
         DOCTEST_CHECK(game_origin::state.date.month == 1);
         DOCTEST_CHECK(game_origin::state.date.day == 2);
@@ -2047,11 +2074,11 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     uint8_t* short_nebula_save = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
     DOCTEST_REQUIRE(short_nebula_save != nullptr);
     SERIAL::Writer_ short_nebula_writer(short_nebula_save, SAVEGAME::BUFFER_CAPACITY, "test save overflow");
-    MOX::NUM_NEBULAS = ORIGINAL_MAX_NEBULAS;
+    game::current_state.geometry.nebula_count = ORIGINAL_MAX_NEBULAS;
     SAVEGAME::Write_Game(&short_nebula_writer, description, random_seed);
-    MOX::NUM_NEBULAS = MAX_NEBULAS;
+    game::current_state.geometry.nebula_count = MAX_NEBULAS;
     DOCTEST_CHECK((writer.Length() - short_nebula_writer.Length() ==
-        (MAX_NEBULAS - ORIGINAL_MAX_NEBULAS) * sizeof(s_nebula)));
+        (MAX_NEBULAS - ORIGINAL_MAX_NEBULAS) * SERIAL::NEBULA_BYTES));
     free(short_nebula_save);
 
     config::s_config_state changed_interface_config = saved_config;
@@ -2293,10 +2320,10 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
         DOCTEST_CHECK(MOX::max_map_scale == 31);
         DOCTEST_CHECK(MOX::max_zoom_count == 19);
         DOCTEST_CHECK(MOX::star_bg_index == 6);
-        DOCTEST_CHECK(MOX::MAP_MAX_X == 311);
-        DOCTEST_CHECK(MOX::MAP_MAX_Y == 177);
+        DOCTEST_CHECK(game::current_state.geometry.max_x == 311);
+        DOCTEST_CHECK(game::current_state.geometry.max_y == 177);
         DOCTEST_CHECK(MOX::fleet_icon_button_count == 421);
-        DOCTEST_CHECK(MOX::NUM_NEBULAS == (format == 0 ? MAX_NEBULAS : ORIGINAL_MAX_NEBULAS));
+        DOCTEST_CHECK(game::current_state.geometry.nebula_count == (format == 0 ? MAX_NEBULAS : ORIGINAL_MAX_NEBULAS));
         DOCTEST_CHECK(REPORT::n_reports == MAX_REPORTS);
         DOCTEST_CHECK(REPORT::done_player_reports.To_Byte() == 0xA5);
         DOCTEST_CHECK(REPORT::displayed_msgs.To_Byte() == 0x5A);

@@ -809,36 +809,31 @@ namespace MAPGEN {
             game::s_game_state& candidate_state;
             std::unique_ptr<game::s_game_state> prior_state;
             game::s_game_state* previous_planet_candidate = orion2re::lua::game::internal::galaxy_planet_candidate;
-            s_nebula* nebulas = MOX::nebula;
-            uint8_t nebula_count = MOX::NUM_NEBULAS;
 
-            s_galaxy_candidate_scope(game::s_game_state& state,
-                s_nebula* candidate_nebulas) : candidate_state(state),
+            explicit s_galaxy_candidate_scope(game::s_game_state& state) : candidate_state(state),
                 prior_state(std::make_unique<game::s_game_state>(std::move(current_state))) {
                 current_state = std::move(candidate_state);
                 orion2re::lua::game::internal::galaxy_planet_candidate = &current_state;
-                MOX::nebula = candidate_nebulas;
             }
 
             ~s_galaxy_candidate_scope() {
                 candidate_state = std::move(current_state);
                 current_state = std::move(*prior_state);
                 orion2re::lua::game::internal::galaxy_planet_candidate = previous_planet_candidate;
-                MOX::nebula = nebulas;
-                MOX::NUM_NEBULAS = nebula_count;
             }
         };
 
         bool Valid_Galaxy_Candidate(const game::s_game_state& state) {
+            const auto& geometry = state.geometry;
             if (!Valid_Generated_Map(state) ||
-                MOX::nebula == nullptr || state.colonies.size() > MAX_COLONIES || state.ship_slots.size() > MAX_SHIPS ||
-                MOX::NUM_NEBULAS > MAX_NEBULAS) {
+                state.colonies.size() > MAX_COLONIES || state.ship_slots.size() > MAX_SHIPS ||
+                geometry.nebula_count > MAX_NEBULAS) {
                 return false;
             }
             for (const auto& [star_id, star] : state.stars) {
                 const auto exit = state.stars.find(star.wormhole_star_id);
-                if (star.x < 0 || star.x >= MOX::MAP_MAX_X || star.y < 0 ||
-                    star.y >= MOX::MAP_MAX_Y ||
+                if (star.x < 0 || star.x >= geometry.max_x || star.y < 0 ||
+                    star.y >= geometry.max_y ||
                     star.spectral_class < STAR_CLASS_B ||
                     star.spectral_class > STAR_CLASS_BLACK_HOLE ||
                     factions::Legacy_Code(star.owner) < -1 || factions::Legacy_Code(star.owner) >= state.player_count ||
@@ -927,12 +922,12 @@ namespace MAPGEN {
                 }
             }
             for (int16_t nebula_idx = 0;
-                 nebula_idx < MOX::NUM_NEBULAS;
+                 nebula_idx < geometry.nebula_count;
                  ++nebula_idx) {
-                const s_nebula& nebula = MOX::nebula[nebula_idx];
+                const s_nebula& nebula = geometry.nebulas[nebula_idx];
                 if (nebula.type < 0 || nebula.type >= 12 || nebula.x < 0 ||
-                    nebula.x >= MOX::MAP_MAX_X || nebula.y < 0 ||
-                    nebula.y >= MOX::MAP_MAX_Y) {
+                    nebula.x >= geometry.max_x || nebula.y < 0 ||
+                    nebula.y >= geometry.max_y) {
                     return false;
                 }
             }
@@ -1054,17 +1049,18 @@ namespace MAPGEN {
             state.star_order_sorted = std::is_sorted(state.star_order.begin(), state.star_order.end());
             int16_t next_nebula = 0;
             for (int16_t nebula_id = 0;
-                 nebula_id < MOX::NUM_NEBULAS;
+                 nebula_id < state.geometry.nebula_count;
                  ++nebula_id) {
-                if (MOX::nebula[nebula_id].type < 0) {
+                if (state.geometry.nebulas[nebula_id].type < 0) {
                     continue;
                 }
                 if (next_nebula != nebula_id) {
-                    MOX::nebula[next_nebula] = MOX::nebula[nebula_id];
+                    state.geometry.nebulas[next_nebula] = state.geometry.nebulas[nebula_id];
                 }
                 ++next_nebula;
             }
-            MOX::NUM_NEBULAS = static_cast<uint8_t>(next_nebula);
+            state.geometry.nebula_count = static_cast<uint8_t>(next_nebula);
+            std::fill(state.geometry.nebulas.begin() + next_nebula, state.geometry.nebulas.end(), s_nebula{});
             return true;
         }
 
@@ -1411,7 +1407,7 @@ namespace MAPGEN {
         auto& staged = *draft;
         bool colony_state_changed = false;
         {
-            s_galaxy_candidate_scope scope(staged, MOX::nebula);
+            s_galaxy_candidate_scope scope(staged);
             colony_state_changed = Transform_Generated_Planets(current_state);
             Transform_Marooned_Heroes();
             colony_state_changed |= Transform_Monster_Guarded_Planets(current_state);
@@ -1450,8 +1446,6 @@ namespace MAPGEN {
 
         auto draft = std::make_unique<game::s_game_state>(current_state);
         auto& candidate_state = *draft;
-        std::vector<s_nebula> nebulas(
-            MOX::nebula, MOX::nebula + MAX_NEBULAS);
         uint64_t ship_generations[MAX_SHIPS];
         const std::uint64_t topology_generation =
             orion2re::lua::game::internal::Topology_Generation();
@@ -1468,12 +1462,10 @@ namespace MAPGEN {
             generation = generation == 0 ? 1 : generation + 1;
         }
 
-        uint8_t candidate_nebula_count = MOX::NUM_NEBULAS;
         bool valid = false;
         orion2re::lua::game::internal::Advance_Topology_Generation();
         {
-            s_galaxy_candidate_scope scope(candidate_state,
-                nebulas.data());
+            s_galaxy_candidate_scope scope(candidate_state);
             orion2re::lua::game::s_ship_generation_scope generation_scope(
                 ship_generations);
             const bool succeeded = postprocess
@@ -1490,7 +1482,6 @@ namespace MAPGEN {
             if (valid) {
                 for (auto& [id, planet] : current_state.planets) Refresh_Configured_Planet(planet);
                 GEO::Initialize_Star_In_Nebula_Info();
-                candidate_nebula_count = MOX::NUM_NEBULAS;
             }
         }
         orion2re::lua::game::internal::Restore_Topology_Generation(
@@ -1513,10 +1504,6 @@ namespace MAPGEN {
         }
 
         current_state = std::move(candidate_state);
-        memcpy(MOX::nebula,
-            nebulas.data(),
-            MAX_NEBULAS * sizeof(s_nebula));
-        MOX::NUM_NEBULAS = candidate_nebula_count;
         orion2re::lua::game::Restore_Ship_Generation_State(
             ship_generations, MAX_SHIPS);
         orion2re::lua::game::Advance_Ship_World();

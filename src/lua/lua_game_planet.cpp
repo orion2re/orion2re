@@ -617,8 +617,8 @@ namespace orion2re::lua::game::internal {
             const lua_Integer value = luaL_checkinteger(lua_state, 3);
             if (strcmp(key, "x") == 0 || strcmp(key, "y") == 0) {
                 const std::int16_t maximum = strcmp(key, "x") == 0
-                    ? MOX::MAP_MAX_X
-                    : MOX::MAP_MAX_Y;
+                    ? current_state.geometry.max_x
+                    : current_state.geometry.max_y;
                 if (value < 0 || value >= maximum) {
                     return luaL_error(lua_state,
                         "system coordinate is outside the map");

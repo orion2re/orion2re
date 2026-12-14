@@ -21,8 +21,7 @@ namespace {
         int16_t saved_x = MOX::cur_map_x;
         int16_t saved_y = MOX::cur_map_y;
         int16_t saved_max_scale = MOX::max_map_scale;
-        int16_t saved_width = MOX::MAP_MAX_X;
-        int16_t saved_height = MOX::MAP_MAX_Y;
+        game::s_galaxy_geometry saved_geometry = game::current_state.geometry;
         int16_t saved_star_width = MOX::star_width;
         int16_t saved_star_height = MOX::star_height;
         uint32_t saved_seed = game_random::Get_Random_Seed();
@@ -47,8 +46,7 @@ namespace {
             MOX::cur_map_x = saved_x;
             MOX::cur_map_y = saved_y;
             MOX::max_map_scale = saved_max_scale;
-            MOX::MAP_MAX_X = saved_width;
-            MOX::MAP_MAX_Y = saved_height;
+            game::current_state.geometry = saved_geometry;
             MOX::star_width = saved_star_width;
             MOX::star_height = saved_star_height;
             game_random::Set_Random_Seed(saved_seed);
@@ -113,8 +111,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawning preserves full-ma
     };
 
     MOX::max_map_scale = 30;
-    MOX::MAP_MAX_X = 1518;
-    MOX::MAP_MAX_Y = 1200;
+    game::current_state.geometry.max_x = 1518;
+    game::current_state.geometry.max_y = 1200;
     for (const s_case& test_case : cases) {
         DOCTEST_CAPTURE(test_case.seed);
         stars[0].x = test_case.x;
@@ -135,10 +133,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subs
     for (int16_t map_scale : map_scales) {
         DOCTEST_CAPTURE(map_scale);
         MOX::max_map_scale = map_scale;
-        MOX::MAP_MAX_X = (int16_t)(506 * map_scale / 10);
-        MOX::MAP_MAX_Y = (int16_t)(400 * map_scale / 10);
-        const int16_t xs[] = {(int16_t)(MOX::MAP_MAX_X / 2), 30, (int16_t)(MOX::MAP_MAX_X - 30)};
-        const int16_t ys[] = {(int16_t)(MOX::MAP_MAX_Y / 2), 30, (int16_t)(MOX::MAP_MAX_Y - 30)};
+        auto& geometry = game::current_state.geometry;
+        geometry.max_x = (int16_t)(506 * map_scale / 10);
+        geometry.max_y = (int16_t)(400 * map_scale / 10);
+        const int16_t xs[] = {(int16_t)(geometry.max_x / 2), 30, (int16_t)(geometry.max_x - 30)};
+        const int16_t ys[] = {(int16_t)(geometry.max_y / 2), 30, (int16_t)(geometry.max_y - 30)};
 
         for (int16_t x : xs) {
             for (int16_t y : ys) {
