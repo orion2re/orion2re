@@ -169,12 +169,20 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
             MOX::leaders, MOX::leaders + MAX_LEADERS);
         CHECK_FALSE(orion2re::lua::Has_Active_Galaxy_Generator());
         REQUIRE(orion2re::lua::Has_Active_New_Game_Postprocess());
+        const test::s_saved_value viewer{MOX::PLAYER_NUM};
+        MOX::PLAYER_NUM = 0;
+        MAINSCR::Update_Star_Owners();
+        REQUIRE(MOX::star[1].owner == -1);
         bool succeeded = false;
 
         CHECK(MAPGEN::Finalize_Configured_New_Game(&succeeded));
 
         REQUIRE(succeeded);
         CHECK(MOX::NUM_STARS == 5);
+        const auto& foreign_home = MOX::planet[MOX::player[1].home_planet_id];
+        REQUIRE(foreign_home.colony_index >= 0);
+        CHECK(MOX::colony[foreign_home.colony_index].owner == 1);
+        CHECK(MOX::star[foreign_home.star_index].owner == -1);
         int source_hero_count = 0;
         int marooned_count = 0;
         int cache_count = 0;
@@ -200,4 +208,25 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
             CHECK((MOX::leaders[34].location == -1));
         }
     }
+}
+
+TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs") {
+    s_postprocess_state state;
+    state.Install_Postprocessor();
+    SUBCASE("home colony belongs to another valid player") {
+        MOX::colony[1].owner = 0;
+    }
+    SUBCASE("non-home star has an out-of-range display owner") {
+        MOX::star[3].owner = static_cast<int8_t>(MOX::NUM_PLAYERS);
+    }
+    SUBCASE("display owner is below the hidden-owner sentinel") {
+        MOX::star[3].owner = -2;
+    }
+
+    bool invoked = false;
+    std::string diagnostic;
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
+    CHECK(invoked);
+    CHECK(diagnostic == "new_game.postprocess produced invalid construction state");
+    CHECK(MOX::NUM_STARS == 4);
 }

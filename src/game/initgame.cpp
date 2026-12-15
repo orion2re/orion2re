@@ -306,6 +306,7 @@ namespace INITGAME {
         if (MAPGEN::Finalize_Configured_New_Game(&finalization_succeeded)) {
             COLCALC::Compute_All_Star_Colony_Stuff();
             COLCALC::All_Colony_Calculations();
+            MAINSCR::Update_Star_Owners();
         }
         if (!finalization_succeeded) return false;
         game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());

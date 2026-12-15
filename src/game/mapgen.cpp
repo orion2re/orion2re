@@ -836,6 +836,7 @@ namespace MAPGEN {
                     star.y >= MOX::MAP_MAX_Y ||
                     star.spectral_class < STAR_CLASS_B ||
                     star.spectral_class > STAR_CLASS_BLACK_HOLE ||
+                    star.owner < -1 || star.owner >= MOX::NUM_PLAYERS ||
                     star.wormhole_star_id < -1 ||
                     star.wormhole_star_id >= MOX::NUM_STARS ||
                     star.wormhole_star_id == star_idx ||
@@ -845,6 +846,7 @@ namespace MAPGEN {
                     return false;
                 }
             }
+            // The star's displayed owner depends on the viewer, unlike the colony's owner.
             for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS;
                  ++player_idx) {
                 const int16_t home_planet =
@@ -858,9 +860,7 @@ namespace MAPGEN {
                     MOX::colony[MOX::planet[home_planet].colony_index]
                             .planet != home_planet ||
                     MOX::colony[MOX::planet[home_planet].colony_index]
-                            .owner != player_idx ||
-                    MOX::star[MOX::planet[home_planet].star_index].owner !=
-                        player_idx) {
+                            .owner != player_idx) {
                     return false;
                 }
             }

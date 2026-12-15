@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed a new-game startup failure with bundled mirror mods, including Improved Multiplayer. Refresh displayed star owners after postprocessing without treating hidden owners as invalid. Thanks to Trung Lê (@runlevel5) for the diagnosis and initial fix in [#63](https://github.com/orion2re/orion2re/pull/63).
+
 ## 2.0.3
 
 ### Interface and startup
