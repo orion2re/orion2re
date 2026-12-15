@@ -215,7 +215,7 @@ namespace MAINMENU {
             mainmenu->fields[MAIN_MENU_BTN_CONTINUE].field = -1000;
         }
 
-        if (MOX::disallow_saves_code == 0 && dos::DIR("save?.gam", find_data, sizeof(find_data)) == 1) {
+        if (!game::current_session.Save_Load_UI_Locked() && dos::DIR("save?.gam", find_data, sizeof(find_data)) == 1) {
             mainmenu->fields[MAIN_MENU_BTN_LOAD].field = fields::Add_Hidden_Field(0x19F, 0xC3, 0x237, 0xD7, "L", 0x29);
         } else {
             mainmenu->fields[MAIN_MENU_BTN_LOAD].field = -1000;

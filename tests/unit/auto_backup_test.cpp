@@ -141,7 +141,7 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
 
     // Current runtime identity and turn must not label an older checkpoint.
     test::s_game_state state;
-    MOX::stardate = 35999;
+    game::current_state.stardate = 35999;
     MOX::settings.start_of_game_seed = 123;
     game_origin::state.date = {2030, 1, 1};
     DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2026, 11, 30}, bytes.data(), bytes.size(), true, &error));
@@ -152,6 +152,18 @@ DOCTEST_TEST_CASE("auto-backup uses saved identity and turn with exact single-en
         bytes = Save_(turn.first);
         DOCTEST_REQUIRE(auto_backup::Write("data/saves", {2027, 1, 1}, bytes.data(), bytes.size(), false, &error));
         Check_Zip_(folder / turn.second, bytes);
+    }
+}
+
+DOCTEST_TEST_CASE("backup metadata accepts released v8 and keyed v9 headers without decoding world records") {
+    s_directory_scope scope;
+    auto bytes = Save_();
+    std::string error;
+    for (uint16_t version : {7, 8, 9, 10}) {
+        SERIAL::Writer_ header(bytes.data() + 46, sizeof(uint16_t), "test version overflow");
+        header.Write_Uint16(version);
+        const bool saved = auto_backup::Write("data/saves", {2026, 11, 29}, bytes.data(), bytes.size(), false, &error);
+        DOCTEST_CHECK(saved == (version == 8 || version == 9));
     }
 }
 

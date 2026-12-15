@@ -137,11 +137,11 @@ namespace orion2re::lua::game {
                 return 1;
             }
             if (strcmp(key, "map_width") == 0) {
-                lua_pushinteger(lua_state, MOX::MAP_MAX_X);
+                lua_pushinteger(lua_state, ::game::current_state.geometry.max_x);
                 return 1;
             }
             if (strcmp(key, "map_height") == 0) {
-                lua_pushinteger(lua_state, MOX::MAP_MAX_Y);
+                lua_pushinteger(lua_state, ::game::current_state.geometry.max_y);
                 return 1;
             }
             lua_pushnil(lua_state);

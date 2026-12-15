@@ -1,6 +1,11 @@
 #include "pch.h"
 
 namespace BILL {
+    namespace {
+        constexpr uint8_t SPY_COUNT_MASK = spy::MAX_SPIES_PER_TARGET;
+        constexpr uint8_t SPY_MISSION_MASK = static_cast<uint8_t>(~SPY_COUNT_MASK);
+    }
+
     int16_t _pp_max_width;
     int16_t _pp_max_height;
 
@@ -10,56 +15,66 @@ namespace BILL {
     const char s_SR_R_x_SC_LBX[14] = "SR_R%x_SC.LBX";
     const char s_SR_R_wildcard_SC_LBX[13] = "SR_R?_SC.LBX";
 
-    void __cdecl Bill_Init() {
-        MOX::bill_savegame[0] = 2;
-        MOX::bill_savegame[1] = 0;
-        MOX::bill_savegame[2] = 1;
-        MOX::bill_savegame[3] = 1;
-        MOX::bill_savegame[4] = 1;
-        MOX::bill_savegame[5] = 1;
+    void Bill_Init(game::s_game_state& state) {
+        state.history_metadata = {
+            .population_scale = 1,
+            .production_scale = 1,
+            .fleet_scale = 1,
+            .technology_scale = 1,
+        };
     }
 
     char* __cdecl Cache_Player_Spy_Anim() {
-        snprintf(dest_file_name, sizeof(dest_file_name), SCIENCE::spy_anim_fmt, (uint32_t)(uint8_t)(MOX::player[MOX::PLAYER_NUM].race));
+        snprintf(dest_file_name, sizeof(dest_file_name), SCIENCE::spy_anim_fmt, (uint32_t)(uint8_t)(game::current_state.players.at(MOX::local_player.id).race));
 
         return dest_file_name;
     }
 
     void __cdecl Cache_Player_Scientist_Anim() {
-        Cache_Player_Scientist_Anim_Imp(MOX::PLAYER_NUM);
+        Cache_Player_Scientist_Anim_Imp(MOX::local_player);
     }
 
-    char* __cdecl Cache_Player_Scientist_Anim_Imp(int16_t player_index) {
-        s_player* player = &MOX::player[player_index];
+    char* __cdecl Cache_Player_Scientist_Anim_Imp(game::id_player player_id) {
+        const auto* player = &game::current_state.players.at(player_id.id);
 
         snprintf(BILL::dest_file_name, sizeof(BILL::dest_file_name), s_SR_R_x_SC_LBX, (uint32_t)(uint8_t)player->race);
 
         return BILL::dest_file_name;
     }
 
-    int16_t __cdecl Get_Their_Spy_Number(int16_t player_idx, int16_t target_idx) {
-        return (int16_t)(MOX::player[player_idx].spies[target_idx] & 0x3F);
+    int16_t __cdecl Get_Their_Spy_Number(game::id_player player, game::id_player target) {
+        return Get_Their_Spy_Number(game::current_state, player, target);
     }
 
-    int16_t __cdecl Add_Their_Spy(int16_t player_idx, int16_t other_player_idx) {
-        const uint16_t spy_count =
-            ((uint8_t)MOX::player[player_idx].spies[other_player_idx] & 0x3f) + 1;
+    int16_t Get_Their_Spy_Number(const game::s_game_state& state, game::id_player player, game::id_player target) {
+        if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return 0;
+        return state.players[player.id].spies[target.id] & SPY_COUNT_MASK;
+    }
 
-        if (spy_count < 0x40) {
-            MOX::player[player_idx].spies[other_player_idx] = (uint8_t)spy_count;
-            return (int16_t)spy_count;
+    int16_t __cdecl Add_Their_Spy(game::id_player player, game::id_player target) {
+        if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return 0;
+        const int16_t spy_count = Get_Their_Spy_Number(player, target) + 1;
+
+        if (spy_count <= spy::MAX_SPIES_PER_TARGET) {
+            game::current_state.players[player.id].spies[target.id] = (uint8_t)spy_count;
+            return spy_count;
         }
 
         return 0;
     }
 
-    int16_t __cdecl Get_My_Spy_Number(int16_t spy_idx) {
-        return (int16_t)(MOX::player[MOX::PLAYER_NUM].spies[spy_idx] & 0x3F);
+    int16_t __cdecl Get_My_Spy_Number(game::id_player target) {
+        return Get_Their_Spy_Number(MOX::local_player, target);
     }
 
-    void __cdecl Set_Their_Spy_Number(int16_t player_idx, int16_t target_player_idx, int16_t count) {
-        MOX::player[player_idx].spies[target_player_idx] &= 0xC0;
-        MOX::player[player_idx].spies[target_player_idx] |= (count & 0x3F);
+    void __cdecl Set_Their_Spy_Number(game::id_player player, game::id_player target, int16_t count) {
+        Set_Their_Spy_Number(game::current_state, player, target, count);
+    }
+
+    void Set_Their_Spy_Number(game::s_game_state& state, game::id_player player, game::id_player target, int16_t count) {
+        if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return;
+        auto& entry = state.players[player.id].spies[target.id];
+        entry = (entry & SPY_MISSION_MASK) | (count & SPY_COUNT_MASK);
     }
 
     int16_t __cdecl _Get_Paragraph_Max_Width(int16_t width, char* text, int16_t alignment) {
@@ -226,7 +241,7 @@ namespace BILL {
     }
 
     void __cdecl Bill_Default(void) {
-        if (MOX::settings.game_difficulty < GAME_DIFFICULTY_AVERAGE) {
+        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_AVERAGE) {
             BILL::Set_Plyr_Info_Btns(4);
         }
         FMTPARA::Init();
@@ -264,33 +279,33 @@ namespace BILL {
             0);
     }
 
-    void __cdecl Set_My_Spy_Mission(int16_t target_player_idx, int8_t mission) {
-        BILL::Set_Their_Spy_Mission(MOX::PLAYER_NUM, target_player_idx, mission);
+    void __cdecl Set_My_Spy_Mission(game::id_player target, int8_t mission) {
+        BILL::Set_Their_Spy_Mission(MOX::local_player, target, mission);
     }
 
-    void __cdecl Set_My_Spy_Number(int16_t target_player_idx, uint8_t n_spies) {
-        BILL::Set_Their_Spy_Number(MOX::PLAYER_NUM, target_player_idx, n_spies);
+    void __cdecl Set_My_Spy_Number(game::id_player target, uint8_t n_spies) {
+        BILL::Set_Their_Spy_Number(MOX::local_player, target, n_spies);
     }
 
     void __cdecl Set_My_Agent_Number(uint8_t agent_num) {
-        BILL::Set_Their_Spy_Number(MOX::PLAYER_NUM, MOX::PLAYER_NUM, agent_num);
+        BILL::Set_Their_Spy_Number(MOX::local_player, MOX::local_player, agent_num);
     }
 
     void __cdecl Get_Players_Alive_Or_Omniscient(int32_t start_idx, char include_previously_contacted) {
         Get_Active_Players(start_idx, include_previously_contacted);
 
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             // Do not add yourself
-            if (i == MOX::PLAYER_NUM) {
+            if (i == MOX::Legacy_Local_Player_Slot()) {
                 continue;
             }
 
             // If the current player is omniscient, add all other alive players to the active list
-            if (HAROLD::Player_Is_Omniscient(MOX::PLAYER_NUM)) {
-                if (MOX::player[i].eliminated == 0) {
+            if (HAROLD::Player_Is_Omniscient(MOX::local_player)) {
+                if (game::current_state.players[i].eliminated == 0) {
                     bool is_found = false;
                     for (int16_t j = 0; j < MOX::active_count; ++j) {
-                        if ((uint8_t)MOX::active_player[j] == (uint8_t)i) {
+                        if (MOX::active_player[j] == game::current_state.players[i].id) {
                             is_found = true;
                             break;
                         }
@@ -299,7 +314,7 @@ namespace BILL {
                     if (!is_found) {
                         int16_t index = MOX::active_count;
                         MOX::active_count++;
-                        MOX::active_player[index] = (uint8_t)i;
+                        MOX::active_player[index] = game::current_state.players[i].id;
                     }
                 }
             }
@@ -309,17 +324,17 @@ namespace BILL {
     void __cdecl Get_Players_Dead_Or_Alive_Or_Omniscient(int32_t start_idx, char include_previously_contacted) {
         BILL::Get_Active_Players(start_idx, include_previously_contacted);
 
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             // Skip the current player being updated
-            if (i == MOX::PLAYER_NUM) {
+            if (i == MOX::Legacy_Local_Player_Slot()) {
                 continue;
             }
 
             // Logic to include players even if they are dead (eliminated) or if the current player sees all
-            if (HAROLD::Player_Is_Omniscient(MOX::PLAYER_NUM) || MOX::player[i].eliminated != 0) {
+            if (HAROLD::Player_Is_Omniscient(MOX::local_player) || game::current_state.players[i].eliminated != 0) {
                 bool already_in_list = false;
                 for (int16_t j = 0; j < MOX::active_count; ++j) {
-                    if ((uint8_t)MOX::active_player[j] == (uint8_t)i) {
+                    if (MOX::active_player[j] == game::current_state.players[i].id) {
                         already_in_list = true;
                         break;
                     }
@@ -328,28 +343,29 @@ namespace BILL {
                 if (!already_in_list) {
                     int16_t index = MOX::active_count;
                     MOX::active_count++;
-                    MOX::active_player[index] = (uint8_t)i;
+                    MOX::active_player[index] = game::current_state.players[i].id;
                 }
             }
         }
     }
 
-    int8_t __cdecl Get_My_Spy_Mission(int16_t target_player_idx) {
-        return (uint8_t)MOX::player[MOX::PLAYER_NUM].spies[target_player_idx] >> 6;
+    int8_t __cdecl Get_My_Spy_Mission(game::id_player target) {
+        return Get_Their_Spy_Mission(MOX::local_player, target);
     }
 
-    void __cdecl Set_Their_Spy_Mission(int16_t player_idx, int16_t target_player_idx, int8_t mission) {
-        MOX::player[player_idx].spies[target_player_idx] &= 0x3f;
-        MOX::player[player_idx].spies[target_player_idx] |= (mission << 6);
+    void __cdecl Set_Their_Spy_Mission(game::id_player player, game::id_player target, int8_t mission) {
+        if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return;
+        auto& entry = game::current_state.players[player.id].spies[target.id];
+        entry = (entry & SPY_COUNT_MASK) | (static_cast<uint8_t>(mission) << spy::SPY_COUNT_BITS);
     }
 
     int16_t __cdecl Get_My_Agent_Number() {
-        int16_t player_num = MOX::PLAYER_NUM;
-        return (int16_t)(MOX::player[player_num].spies[player_num] & 0x3f);
+        return Get_Their_Spy_Number(MOX::local_player, MOX::local_player);
     }
 
-    int16_t __cdecl Get_Their_Spy_Mission(int16_t player_idx, int16_t target_player_idx) {
-        return (int16_t)((uint8_t)MOX::player[player_idx].spies[target_player_idx] >> 6);
+    int16_t __cdecl Get_Their_Spy_Mission(game::id_player player, game::id_player target) {
+        if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return 0;
+        return game::current_state.players[player.id].spies[target.id] >> spy::SPY_COUNT_BITS;
     }
 
     void __cdecl _Print_1_Or_More_Lines_Centered(int16_t x, int16_t y, int16_t width, const char* text, s_animation_header* bitmap) {
@@ -374,8 +390,8 @@ namespace BILL {
     }
 
     void __cdecl Set_Plyr_Info_Btns(int16_t btn_val) {
-        MOX::player[MOX::PLAYER_NUM].history_btns &= 0x8F;
-        MOX::player[MOX::PLAYER_NUM].history_btns |= (btn_val & 0x7) << 4;
+        game::current_state.players.at(MOX::local_player.id).history_btns &= 0x8F;
+        game::current_state.players.at(MOX::local_player.id).history_btns |= (btn_val & 0x7) << 4;
     }
 
     void __cdecl _Print_String_Bill(int16_t x, int16_t y, int16_t width, const char* str, uint16_t mode, uint8_t draw_flag, s_animation_header* bitmap) {
@@ -428,113 +444,82 @@ namespace BILL {
         }
     }
 
-    void __cdecl Record_History() {
-        uint32_t building_costs[MAX_PLAYERS];
-        uint32_t fleet_history_tmp[350];
-        uint32_t pop_history_tmp[350];
-        uint32_t prod_history_tmp[350];
-        uint32_t tech_history_tmp[350];
+    void Record_History(game::s_game_state& state) {
+        int32_t building_costs[MAX_PLAYERS];
+        uint32_t fleet_history_tmp[MAX_PLAYERS]{};
+        uint32_t pop_history_tmp[MAX_PLAYERS];
+        uint32_t prod_history_tmp[MAX_PLAYERS];
+        uint32_t tech_history_tmp[MAX_PLAYERS];
 
-        COLCALC::Compute_Total_Building_Costs((int32_t*)building_costs);
+        COLCALC::Compute_Total_Building_Costs(state, building_costs);
 
-        if (MOX::bill_savegame[2] == 0) {
-            MOX::bill_savegame[2] = 1;
+        auto& history = state.history_metadata;
+        if (history.population_scale == 0) history.population_scale = 1;
+        if (history.production_scale == 0) history.production_scale = 1;
+        if (history.fleet_scale == 0) history.fleet_scale = 1;
+        if (history.technology_scale == 0) history.technology_scale = 1;
+
+        uint16_t population_scale = history.population_scale;
+        uint16_t production_scale = history.production_scale;
+        uint16_t fleet_scale = history.fleet_scale;
+        uint16_t technology_scale = history.technology_scale;
+
+        ship_slots::Visit_Records(state, [&](const s_ship_data& ship) {
+            const auto owner = factions::Player(ship.owner);
+            if (ship.status < 2 && owner != game::NO_PLAYER) {
+                fleet_history_tmp[owner.id] += (10 << (ship.d.size + 1));
+            }
+        });
+
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& player = state.players[i];
+            pop_history_tmp[i] = player.total_pop + player.settlers_freighted;
+            prod_history_tmp[i] = building_costs[i];
+            tech_history_tmp[i] = player.total_known_tech_cost;
+
+            while (pop_history_tmp[i] / population_scale > 250) ++population_scale;
+            while (prod_history_tmp[i] / production_scale > 250) ++production_scale;
+            while (tech_history_tmp[i] / technology_scale > 250) ++technology_scale;
+            while (fleet_history_tmp[i] / fleet_scale > 250) ++fleet_scale;
         }
-        if (MOX::bill_savegame[3] == 0) {
-            MOX::bill_savegame[3] = 1;
-        }
-        if (MOX::bill_savegame[4] == 0) {
-            MOX::bill_savegame[4] = 1;
-        }
-        if (MOX::bill_savegame[5] == 0) {
-            MOX::bill_savegame[5] = 1;
-        }
 
-        uint16_t savegame2 = MOX::bill_savegame[2];
-        uint16_t savegame3 = MOX::bill_savegame[3];
-        uint16_t savegame4 = MOX::bill_savegame[4];
-        uint16_t savegame5 = MOX::bill_savegame[5];
-
-        memset(fleet_history_tmp, 0, sizeof(fleet_history_tmp));
-
-        if (MOX::NUM_SHIPS > 0) {
-            for (int16_t ship_idx = 0; ship_idx < MOX::NUM_SHIPS; ++ship_idx) {
-                if (MOX::ship[ship_idx].status < 2) {
-                    int32_t owner = MOX::ship[ship_idx].owner;
-                    uint32_t size = MOX::ship[ship_idx].d.size;
-                    fleet_history_tmp[owner] += (10 << (size + 1));
+        const auto rescale = [](int8_t& sample, int16_t old_scale, uint16_t new_scale) {
+            sample = static_cast<int8_t>(static_cast<int32_t>(static_cast<uint8_t>(sample)) * old_scale / new_scale);
+        };
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            if (population_scale != history.population_scale || production_scale != history.production_scale ||
+                fleet_scale != history.fleet_scale || technology_scale != history.technology_scale) {
+                for (int j = 0; j < game::HISTORY_SAMPLE_CAPACITY; ++j) {
+                    rescale(player.population_history[j], history.population_scale, population_scale);
+                    rescale(player.production_history[j], history.production_scale, production_scale);
+                    rescale(player.tech_history[j], history.technology_scale, technology_scale);
+                    rescale(player.fleet_history[j], history.fleet_scale, fleet_scale);
                 }
             }
+            const int slot = history.next_sample;
+            player.population_history[slot] = static_cast<int8_t>(pop_history_tmp[i] / population_scale);
+            player.production_history[slot] = static_cast<int8_t>(prod_history_tmp[i] / production_scale);
+            player.tech_history[slot] = static_cast<int8_t>(tech_history_tmp[i] / technology_scale);
+            player.fleet_history[slot] = static_cast<int8_t>(fleet_history_tmp[i] / fleet_scale);
         }
 
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                pop_history_tmp[i] = MOX::player[i].total_pop + MOX::player[i].settlers_freighted;
-                prod_history_tmp[i] = building_costs[i];
-                tech_history_tmp[i] = MOX::player[i].total_known_tech_cost;
+        history.population_scale = population_scale;
+        history.production_scale = production_scale;
+        history.fleet_scale = fleet_scale;
+        history.technology_scale = technology_scale;
 
-                while (pop_history_tmp[i] / (uint32_t)savegame2 > 250) {
-                    savegame2++;
-                }
-                while (prod_history_tmp[i] / (uint32_t)savegame3 > 250) {
-                    savegame3++;
-                }
-                while (tech_history_tmp[i] / (uint32_t)savegame5 > 250) {
-                    savegame5++;
-                }
-                while (fleet_history_tmp[i] / (uint32_t)savegame4 > 250) {
-                    savegame4++;
-                }
-            }
-        }
-
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                pop_history_tmp[i] /= (uint32_t)savegame2;
-                prod_history_tmp[i] /= (uint32_t)savegame3;
-                tech_history_tmp[i] /= (uint32_t)savegame5;
-                fleet_history_tmp[i] /= (uint32_t)savegame4;
-            }
-        }
-
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                if (savegame2 != MOX::bill_savegame[2] ||
-                    savegame3 != MOX::bill_savegame[3] ||
-                    savegame4 != MOX::bill_savegame[4] ||
-                    savegame5 != MOX::bill_savegame[5]) {
-                    for (int32_t j = 0; j < 350; ++j) {
-                        MOX::player[i].population_history[j] = (int8_t)(((int32_t)(uint8_t)MOX::player[i].population_history[j] * MOX::bill_savegame[2]) / (int32_t)savegame2);
-                        MOX::player[i].production_history[j] = (int8_t)(((int32_t)(uint8_t)MOX::player[i].production_history[j] * MOX::bill_savegame[3]) / (int32_t)savegame3);
-                        MOX::player[i].tech_history[j] = (int8_t)(((int32_t)(uint8_t)MOX::player[i].tech_history[j] * MOX::bill_savegame[5]) / (int32_t)savegame5);
-                        MOX::player[i].fleet_history[j] = (int8_t)(((int32_t)(uint8_t)MOX::player[i].fleet_history[j] * MOX::bill_savegame[4]) / (int32_t)savegame4);
-                    }
-                }
-                int turn = MOX::bill_savegame[1];
-                MOX::player[i].population_history[turn] = (int8_t)pop_history_tmp[i];
-                MOX::player[i].production_history[turn] = (int8_t)prod_history_tmp[i];
-                MOX::player[i].tech_history[turn] = (int8_t)tech_history_tmp[i];
-                MOX::player[i].fleet_history[turn] = (int8_t)fleet_history_tmp[i];
-            }
-        }
-
-        MOX::bill_savegame[2] = savegame2;
-        MOX::bill_savegame[3] = savegame3;
-        MOX::bill_savegame[4] = savegame4;
-        MOX::bill_savegame[5] = savegame5;
-
-        MOX::bill_savegame[1]++;
-        if (MOX::bill_savegame[1] >= 350) {
-            MOX::bill_savegame[1] = 0;
+        if (++history.next_sample >= game::HISTORY_SAMPLE_CAPACITY) {
+            history.next_sample = 0;
         }
     }
 
-    int16_t __cdecl Get_History_Params(int16_t* out_history_length) {
-        int16_t history_param = (int16_t)MOX::stardate + 30536;
+    int16_t Get_History_Params(const game::s_game_state& state, int32_t stardate, int16_t* out_history_length) {
+        int16_t history_param = (int16_t)stardate + 30536;
 
-        if (history_param > 350) {
-            *out_history_length = 350;
-            return MOX::bill_savegame[1];
+        if (history_param > game::HISTORY_SAMPLE_CAPACITY) {
+            *out_history_length = game::HISTORY_SAMPLE_CAPACITY;
+            return state.history_metadata.next_sample;
         }
 
         *out_history_length = history_param;
@@ -549,12 +534,12 @@ namespace BILL {
     }
 
     void __cdecl Get_Active_Players(int32_t start_idx, int8_t include_previously_contacted) {
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; i++) {
-                if (i != MOX::PLAYER_NUM) {
-                    if (MOX::player[i].eliminated == 0) {
-                        if (MOX::player[MOX::PLAYER_NUM].contact[i] != 0) {
-                            MOX::active_player[start_idx] = (uint8_t)i;
+        if (game::current_state.player_count > 0) {
+            for (int16_t i = 0; i < game::current_state.player_count; i++) {
+                if (i != MOX::Legacy_Local_Player_Slot()) {
+                    if (game::current_state.players[i].eliminated == 0) {
+                        if (game::current_state.players.at(MOX::local_player.id).contact[i] != 0) {
+                            MOX::active_player[start_idx] = game::current_state.players[i].id;
                             start_idx++;
                         }
                     }
@@ -563,13 +548,13 @@ namespace BILL {
         }
 
         if (include_previously_contacted != 0) {
-            if (MOX::NUM_PLAYERS > 0) {
-                for (int16_t i = 0; i < MOX::NUM_PLAYERS; i++) {
-                    if (i != MOX::PLAYER_NUM) {
-                        if (MOX::player[i].eliminated == 0) {
-                            if (MOX::player[MOX::PLAYER_NUM].contact[i] == 0) {
-                                if (MOX::player[MOX::PLAYER_NUM].n_times_established_contact[i] != 0) {
-                                    MOX::active_player[start_idx] = (uint8_t)i;
+            if (game::current_state.player_count > 0) {
+                for (int16_t i = 0; i < game::current_state.player_count; i++) {
+                    if (i != MOX::Legacy_Local_Player_Slot()) {
+                        if (game::current_state.players[i].eliminated == 0) {
+                            if (game::current_state.players.at(MOX::local_player.id).contact[i] == 0) {
+                                if (game::current_state.players.at(MOX::local_player.id).n_times_established_contact[i] != 0) {
+                                    MOX::active_player[start_idx] = game::current_state.players[i].id;
                                     start_idx++;
                                 }
                             }
@@ -709,7 +694,7 @@ namespace BILL {
             BILL::dest_file_name,
             sizeof(BILL::dest_file_name),
             SCIENCE::trooper_anim_fmt,
-            (unsigned int)(uint8_t)(MOX::player[MOX::PLAYER_NUM].race));
+            (unsigned int)(uint8_t)(game::current_state.players.at(MOX::local_player.id).race));
 
         return BILL::dest_file_name;
     }

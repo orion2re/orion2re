@@ -1,7 +1,8 @@
 #include "pch.h"
 
 namespace MSG_QUEUE {
-    int16_t Lowest_Priority_Index(const s_MSG* messages, int16_t count) {
+    template<class Message>
+    static int16_t Lowest(const Message* messages, int16_t count) {
         if (messages == nullptr || count <= 0) {
             return -1;
         }
@@ -16,7 +17,12 @@ namespace MSG_QUEUE {
         return lowest_priority_idx;
     }
 
-    void Add(s_MSG* messages, int16_t capacity, uint8_t* count, s_MSG message) {
+    int16_t Lowest_Priority_Index(const s_MSG* messages, int16_t count) {
+        return Lowest(messages, count);
+    }
+
+    template<class Message>
+    static void Add_To_Queue(Message* messages, int16_t capacity, uint8_t* count, const Message& message) {
         if (messages == nullptr || count == nullptr || capacity <= 0) {
             return;
         }
@@ -31,9 +37,16 @@ namespace MSG_QUEUE {
             return;
         }
 
-        const int16_t lowest_priority_idx = Lowest_Priority_Index(messages, *count);
+        const int16_t lowest_priority_idx = Lowest(messages, *count);
         if (lowest_priority_idx >= 0 && message.priority > messages[lowest_priority_idx].priority) {
             messages[lowest_priority_idx] = message;
         }
+    }
+    void Add(s_MSG* messages, int16_t capacity, uint8_t* count, s_MSG message) {
+        Add_To_Queue(messages, capacity, count, message);
+    }
+
+    void Add(s_message* messages, int16_t capacity, uint8_t* count, const s_message& message) {
+        Add_To_Queue(messages, capacity, count, message);
     }
 } // namespace MSG_QUEUE

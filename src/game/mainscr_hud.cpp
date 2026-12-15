@@ -59,7 +59,7 @@ namespace MAINSCR {
 
         fonts::Set_Font_Style(0, &colors1);
         fonts::Get_Font_Height();
-        snprintf(buffer, sizeof(buffer), "%d%c%d", (int)(MOX::stardate / 10), (int)sep, (int)(MOX::stardate % 10));
+        snprintf(buffer, sizeof(buffer), "%d%c%d", (int)(game::current_state.stardate / 10), (int)sep, (int)(game::current_state.stardate % 10));
         MISC::Set_Fitted_Font_Style(buffer, &colors2, 2, 2, -1, 0x43, 1);
         int16_t stardate_font_style = MISC::Get_Font_Style();
         s_colors* p_stardate_colors = MISC::Font_Colors2(stardate_font_style, 14, 23);
@@ -68,7 +68,7 @@ namespace MAINSCR {
         fonts::Set_Font_Style_Outline(stardate_font_style, &colors2);
         fonts::Print_Centered(580, 29, buffer);
 
-        if (EVENTS::Event_Check_Warp_Beast()) {
+        if (EVENTS::Event_Check_Warp_Beast(game::current_state)) {
             MISC::Get_Mox_Font_Colors(3, 'I', 'L', &colors1);
             fonts::Set_Font_Style(3, &colors1);
             MISC::Increase_Font_Color_Range(((int)MOX::red_color_pulse_value * 5) / 9);
@@ -85,7 +85,7 @@ namespace MAINSCR {
             line::Line(beast_right, fh + 26, 25, fh + 26, colors1.colors[0]);
         }
 
-        if (EVENTS::Event_Check_Hyperspace_Flux()) {
+        if (EVENTS::Event_Check_Hyperspace_Flux(game::current_state)) {
             MISC::Get_Mox_Font_Colors(3, 'I', 'L', &colors1);
             fonts::Set_Font_Style(3, &colors1);
             MISC::Increase_Font_Color_Range(((int)MOX::red_color_pulse_value * 5) / 9);
@@ -106,7 +106,7 @@ namespace MAINSCR {
 
         fonts::Get_Font_Height();
         HAROLD::Get_Monetary_Unit_String(monetary_unit);
-        s_player* plr = &MOX::player[MOX::PLAYER_NUM];
+        s_player* plr = &game::current_state.players.at(MOX::local_player.id);
 
         if (main_screen_tax_rate && plr->tax_rate != 0) {
             snprintf(buffer, sizeof(buffer), "%d%%", (int)plr->tax_rate);

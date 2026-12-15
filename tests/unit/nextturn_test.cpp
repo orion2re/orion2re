@@ -24,10 +24,10 @@ DOCTEST_TEST_CASE("invalid AI inputs reject a turn before any turn side effects"
     TEST_NEXTTURN::Reset_();
     TEST_NEXTTURN::invalid_inputs = true;
     MOX::game_type = 0;
-    const int32_t stardate = MOX::stardate;
+    const auto stardate = game::current_state.stardate;
     DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc());
     DOCTEST_CHECK(TEST_NEXTTURN::turn_side_effects == 0);
-    DOCTEST_CHECK(MOX::stardate == stardate);
+    DOCTEST_CHECK(game::current_state.stardate == stardate);
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order.empty());
 }
 
@@ -76,7 +76,7 @@ DOCTEST_TEST_CASE("next turn applies current economy before colony changes and e
 
 DOCTEST_TEST_CASE("leader hire selection preserves interleaved RNG order") {
     TEST_NEXTTURN::Reset_();
-    MOX::NUM_PLAYERS = 4;
+    game::current_state.player_count = 4;
     game_random::Set_Random_Seed(3);
 
     NEXTTURN::Next_Turn_Calc();
