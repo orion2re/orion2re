@@ -858,9 +858,7 @@ namespace MAPGEN {
                     MOX::colony[MOX::planet[home_planet].colony_index]
                             .planet != home_planet ||
                     MOX::colony[MOX::planet[home_planet].colony_index]
-                            .owner != player_idx ||
-                    MOX::star[MOX::planet[home_planet].star_index].owner !=
-                        player_idx) {
+                            .owner != player_idx) {
                     return false;
                 }
             }

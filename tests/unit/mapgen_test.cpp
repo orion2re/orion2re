@@ -831,6 +831,23 @@ DOCTEST_TEST_CASE("new-game postprocessing discards failed and invalid candidate
     }
 }
 
+DOCTEST_TEST_CASE("new-game postprocessing accepts home stars unexplored by the local player") {
+    TEST_MAPGEN::Reset_();
+    Set_Valid_Galaxy_Candidate_();
+    // Update_Star_Owners() hides the owners of unexplored stars.
+    MOX::star[0].owner = -1;
+    TEST_MAPGEN::Enable_Postprocess_(false, false);
+    bool invoked = false;
+    std::string diagnostic;
+
+    DOCTEST_REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(
+        &invoked, &diagnostic));
+
+    DOCTEST_CHECK(invoked);
+    DOCTEST_CHECK(diagnostic.empty());
+    DOCTEST_CHECK((MOX::star[0].x == 77));
+}
+
 DOCTEST_TEST_CASE("new-game postprocessing without callbacks leaves state untouched") {
     TEST_MAPGEN::Reset_();
     Set_Valid_Galaxy_Candidate_();
