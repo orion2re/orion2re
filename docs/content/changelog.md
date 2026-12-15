@@ -10,7 +10,7 @@
 ### Fixes
 
 - Bulk ship relocation confirmations no longer reveal the names of unexplored destination systems.
-- Fixed a new-game startup failure with bundled mirror mods, including Improved Multiplayer. The game now accepts valid home colonies whose owners are hidden from the local player and refreshes displayed star owners after postprocessing. Thanks to Trung Lê (@runlevel5) for the diagnosis and initial fix in [#63](https://github.com/orion2re/orion2re/pull/63).
+- Fixed a new-game startup failure with bundled mirror mods, including Improved Multiplayer. The game now accepts valid home colonies whose owners are hidden from the local player and refreshes displayed star owners after postprocessing.
 
 ### Multiplayer
 
