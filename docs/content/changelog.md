@@ -1,8 +1,20 @@
 # Changelog
 
-## Unreleased
+## 2.0.4
 
-- Fixed a new-game startup failure with bundled mirror mods, including Improved Multiplayer. Refresh displayed star owners after postprocessing without treating hidden owners as invalid. Thanks to Trung Lê (@runlevel5) for the diagnosis and initial fix in [#63](https://github.com/orion2re/orion2re/pull/63).
+### Interface and startup
+
+- Added `interface window_x` and `interface window_y` to request a startup window position. Leave both unset for automatic placement. Some window managers may ignore the requested position. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
+- Added `interface window_resizable = false;` to disable resizing in windowed mode. The window can still be moved, and resizing remains enabled by default.
+
+### Fixes
+
+- Bulk ship relocation confirmations no longer reveal the names of unexplored destination systems.
+- Fixed a new-game startup failure with bundled mirror mods, including Improved Multiplayer. The game now accepts valid home colonies whose owners are hidden from the local player and refreshes displayed star owners after postprocessing. Thanks to Trung Lê (@runlevel5) for the diagnosis and initial fix in [#63](https://github.com/orion2re/orion2re/pull/63).
+
+### Multiplayer
+
+- Moved the host’s player-disconnect confirmation from a system dialog into the game. The choices are unchanged: continue with AI control, or autosave and end the session.
 
 ## 2.0.3
 
