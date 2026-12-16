@@ -835,6 +835,36 @@ namespace orion2re::lua {
             lua_setfield(lua_state, define_values, "leader_status");
             Install_Generated_Enum_Defines(lua_state,
                 define_values,
+                "leader_type",
+                "leader_type");
+
+            lua_newtable(lua_state);
+            const int ship_status = lua_gettop(lua_state);
+            lua_newtable(lua_state);
+            const int ship_status_values = lua_gettop(lua_state);
+            constexpr struct {
+                const char* name;
+                int value;
+            } ship_statuses[] = {
+                {"at_star", 0},
+                {"in_transit", 1},
+                {"departing", 2},
+                {"refitting", 4},
+                {"destroyed", 5},
+                {"building", 6},
+                {"scrap_pending", 7},
+                {"scrap_pending_2", 8},
+                {"retreating", 9},
+                {"antaran", 10},
+            };
+            for (const auto& entry : ship_statuses) {
+                lua_pushinteger(lua_state, entry.value);
+                lua_setfield(lua_state, ship_status_values, entry.name);
+            }
+            Seal_Defines_Object(lua_state, ship_status, ship_status_values);
+            lua_setfield(lua_state, define_values, "ship_status");
+            Install_Generated_Enum_Defines(lua_state,
+                define_values,
                 "ship_special",
                 "ship_special");
             Install_Generated_Enum_Defines(lua_state,

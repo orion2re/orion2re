@@ -21,8 +21,6 @@ namespace SHIPMOVE {
     bool jump_gate_pass_nebula = false;
 
     namespace {
-        constexpr uint8_t JUMP_GATE_ROUTE_MASK = 1;
-
         bool Ship_Uses_Jump_Gate(const s_ship_data* ship) {
             return (ship->special_device_damage_flags[0] & JUMP_GATE_ROUTE_MASK) != 0;
         }
@@ -95,9 +93,7 @@ namespace SHIPMOVE {
         }
 
         int16_t Destination_At_Location(const s_ship_data* ship, int16_t location) {
-            if (ship->status == 1) return location - SHIP_LOCATION_MOVING_OFFSET;
-            if (ship->status == 2) return location - SHIP_LOCATION_WORMHOLE_OFFSET;
-            return location;
+            return Decode_Destination(ship->status, location);
         }
 
         bool Same_Moving_Fleet_At_Positions(const s_ship_data* first, const s_move_position* first_position, const s_ship_data* ship, const s_move_position* position) {

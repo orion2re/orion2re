@@ -38,7 +38,7 @@ namespace BILL {
     }
 
     int16_t __cdecl Get_Their_Spy_Number(int16_t player_idx, int16_t target_idx) {
-        return (int16_t)(MOX::player[player_idx].spies[target_idx] & 0x3F);
+        return Decode_Spy_Count(MOX::player[player_idx].spies[target_idx]);
     }
 
     int16_t __cdecl Add_Their_Spy(int16_t player_idx, int16_t other_player_idx) {
@@ -54,7 +54,7 @@ namespace BILL {
     }
 
     int16_t __cdecl Get_My_Spy_Number(int16_t spy_idx) {
-        return (int16_t)(MOX::player[MOX::PLAYER_NUM].spies[spy_idx] & 0x3F);
+        return Get_Their_Spy_Number(MOX::PLAYER_NUM, spy_idx);
     }
 
     void __cdecl Set_Their_Spy_Number(int16_t player_idx, int16_t target_player_idx, int16_t count) {

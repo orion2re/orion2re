@@ -1,6 +1,7 @@
 #ifndef ORION2RE_LUA_GAME_INTERNAL_H
 #define ORION2RE_LUA_GAME_INTERNAL_H
 
+#include <cstddef>
 #include <cstdint>
 
 #include "lua/lua_game.h"
@@ -35,6 +36,8 @@ namespace orion2re::lua::game::internal {
         std::uint64_t sequence = 0;
     };
 
+    void Push_Game_Text(lua_State* lua_state, const char* text, std::size_t capacity);
+    void Seal_Snapshot(lua_State* lua_state);
     void Create_Player_Metatables(lua_State* lua_state);
     void Push_Player_Collection(lua_State* lua_state);
     void Push_Player(lua_State* lua_state, std::int16_t player_id);
@@ -67,6 +70,8 @@ namespace orion2re::lua::game::internal {
     std::uint64_t Topology_Generation();
     void Restore_Topology_Generation(std::uint64_t generation);
     void Push_Planet_Collection(lua_State* lua_state);
+    void Push_Colony_Collection(lua_State* lua_state);
+    bool Push_Colony(lua_State* lua_state, std::int16_t colony_id);
     void Push_System_Collection(lua_State* lua_state);
     bool Push_Planet(lua_State* lua_state, std::int16_t planet_id);
     bool Push_System(lua_State* lua_state, std::int16_t system_id);
@@ -93,6 +98,7 @@ namespace orion2re::lua::game::internal {
     void Create_Leader_Nebula_Metatables(lua_State* lua_state);
     void Reset_Leader_Nebula_Generations();
     void Push_Leader_Collection(lua_State* lua_state);
+    void Push_Ship_Leader(lua_State* lua_state, std::int16_t ship_id);
     void Push_Nebula_Collection(lua_State* lua_state);
     s_ship_destroyed_record Snapshot_Ship_Destroyed_Event(
         const s_ship_destroyed_event* event, std::uint64_t sequence);

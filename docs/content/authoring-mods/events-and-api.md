@@ -126,11 +126,18 @@ Most collections provide `get(id)` and `all()`. `all()` is a deterministic one-b
 | --- | --- |
 | `kind`, `id`, `valid` | Stable identity and validity. |
 | `is_human`, `government` | Read-only player properties. |
+| `race_name`, `race_id`, `ruler` | Race name, numeric race ID, and ruler name. Names are UTF-8. |
+| `spy_count(target_player)` | Number of this player's spies targeting the supplied player object, excluding the packed mission bits. |
+| `freighted_pop` | Read-only sequence of settlers being transported. |
 | `home_planet`, `home_system` | Stable related objects, or nil when absent. |
 | `technologies` | Player technology interface. |
 | `has_trait(id)` | Test a built-in or custom trait. |
 | `add_research(amount)` | Add research when the current mutable lifecycle permits it. |
 | `set_home_planet(planet)` | Galaxy-topology operation requiring an owned colony. |
+
+`player.freighted_pop` is a snapshot in freight order. Each entry has `source_colony_id`, `source_colony`, `destination_planet`, `race_id`, `eta`, and `job` (0 farmer, 1 worker, 2 scientist). The source fields are `nil` once the settler has left its source. Missing related objects return `nil`.
+
+These are simulation queries, not reports filtered by the local player's intelligence. Changing the local viewer does not change the results.
 
 `player.technologies` provides:
 
@@ -150,7 +157,38 @@ Mutation requires a compatible mutable lifecycle. `replace_available` is restric
 
 ### Ships
 
-`game.ships:get(id)` and `game.ships:all()` return proxies with `kind`, `id`, `valid`, `owner`, `owner_id`, `status`, `system`, `x`, and `y`. `set_system(system)` and `delete()` are structural galaxy-topology operations. `game.ships:copy(source, system)` creates a candidate generated ship during galaxy generation or postprocessing.
+`game.ships:get(id)` and `game.ships:all()` return live proxies with these read-only properties:
+
+| Members | Meaning |
+| --- | --- |
+| `kind`, `id`, `valid`, `owner`, `owner_id` | Identity and owner. `owner` is `nil` for non-player ships. |
+| `status`, `mission`, `just_built` | Native status and mission numbers, plus a Boolean construction flag. |
+| `system`, `destination`, `x`, `y` | Current system, destination system, and map coordinates. |
+| `turns_left`, `travelling_speed`, `uses_jumpgate` | Remaining turns, travel speed, and Boolean jump-gate route flag. |
+| `crew_quality`, `crew_experience`, `leader` | Crew level, experience points, and the assigned ship leader or `nil`. |
+| `shield_damage_percent`, `drive_damage_percent`, `computer_damage`, `armor_damage`, `structural_damage` | Strategic damage values. Only the first two are percentages. |
+| `design`, `damaged_specials` | Live design and a read-only snapshot of damage by special ID. |
+
+Use `defines.ship_status.at_star`, `.departing`, or `.in_transit` to distinguish movement states. A stationary ship's destination is its current system. A departing ship still has an origin system when its coordinates match one. In transit, `system` is `nil`. Destinations outside the galaxy, including the Antares portal, return `nil`. Other named statuses include `refitting`, `building`, `retreating`, and `antaran`. Destroyed and scrap-pending ships are not live objects.
+
+`ship.design` expires with its ship. It exposes `kind`, `valid`, `name`, `size`, `ship_type`, `picture`, `previous_owner_id`, `cost`, `date_of_design`, `speed`, `combat_speed`, `shield_type`, `ftl_type`, `computer_type`, `armor_type`, `specials`, and `weapons`.
+
+- `design.specials[id]` and `ship.damaged_specials[id]` are separate Boolean lookups using `defines.ship_special` IDs. ID zero is not equipment. Read `ship.uses_jumpgate` separately.
+- `design.weapons` contains all eight slots in order, including empty ones. Each has `type`, `count`, `current_count`, `firing_arc`, `modifications`, and `ammo`. The slots and special flags are read-only snapshots; fetch them again for updated values.
+
+`set_system(system)` and `delete()` are structural galaxy-topology operations. `game.ships:copy(source, system)` creates a candidate generated ship during galaxy generation or postprocessing.
+
+### Colonies
+
+`game.colonies:get(id)` and `game.colonies:all()` return colonies whose planets link back to them. `planet.colony` is `nil` for an uncolonized planet. The following fields are read-only:
+
+```text
+kind, id, valid, planet, owner, is_outpost, population, morale, pollution
+food2_per_farmer, industry_per_worker, research_per_scientist
+industry, industry_upkeep, production_spent, auto_building, bought_outright, occupation_points
+```
+
+`food2_per_farmer` counts half-units of food. Production fields report cached values; reading them does not run a colony calculation.
 
 ### Planets
 
@@ -158,7 +196,7 @@ Mutation requires a compatible mutable lifecycle. `replace_available` is restric
 
 ```text
 kind, id, valid
-system, orbit, planet_type
+system, colony, orbit, planet_type
 size, gravity, climate, minerals, special
 ```
 
@@ -199,7 +237,9 @@ Applications expose `id` and `field`. Fields expose `id`, `cost`, `previous`, `n
 
 ### Leaders and nebulas
 
-`game.leaders:get(id)` and `game.leaders:all()` return leader proxies with `kind`, `id`, `valid`, `name`, `status`, and `system` where applicable. `game.leaders:copy(source, unused_target, system)` places a copied marooned leader during `galaxy_generator` or `new_game.postprocess`.
+`game.leaders:get(id)` and `game.leaders:all()` return proxies with `kind`, `id`, `valid`, `name`, `title`, `type`, `status`, `xp`, `level`, `picture`, `eta_or_turns_unhired`, `owner`, `ship`, and `system`. Compare `type` with `defines.leader_type.ship` or `.colony`. The timer counts down for assigned leaders in transit and up for leaders offered for hire.
+
+`owner` is a player for hired leaders, not the recipient of a hiring offer. `ship` is the assigned ship; `system` is the system of an assigned administrator or marooned leader. Missing or inconsistent assignments return `nil`. `game.leaders:copy(source, unused_target, system)` places a copied marooned leader during `galaxy_generator` or `new_game.postprocess`.
 
 `game.nebulas:get(id)` and `game.nebulas:all()` return proxies with `kind`, `id`, `valid`, `x`, `y`, and `type`. During `galaxy_generator` or `new_game.postprocess`, `x`, `y`, and `type` are writable, `delete()` removes a candidate nebula, and `game.nebulas:create(x, y, type)` creates one.
 

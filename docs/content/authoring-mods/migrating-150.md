@@ -108,11 +108,11 @@ These are migration examples for the ordinary 1.50 getters, not raw record acces
 | 1.50 object | Current access | Differences and remaining gaps |
 | --- | --- | --- |
 | Stars | `game.systems` | Replace `color` with `spectral_class`. `wormhole` is a system or `nil`. Replace `orbits` with `system.planets:all()` and `planet.orbit`. `in_nebula` is Boolean, not a numeric flag. `sg_mask` and `jg_mask` consistently mean stargates and jump gates respectively; the 1.50 getter and setter used opposite mappings. |
-| Players | `game.players` | `home_planet` and `home_system` are objects or `nil`; use `has_trait(id)` for trait checks. No `race`, `ruler`, `spies`, or `freighted_pop` fields. |
-| Planets | `game.planets` | `star` becomes `system`, `type` becomes `planet_type`. No `colony`, `image`, `food_base`, or `flags`. |
-| Ships | `game.ships` | Use `owner_id` or `owner` for `player`, and `system` where applicable. No design, destination, turns left, crew experience, detailed damage, or leader fields on live ships. |
-| Leaders | `game.leaders` | `name` and `status` are available; `system` identifies a marooned leader's location. No `title`, `type`, `xp`, or `eta_or_turns_unhired`. |
-| Colonies | `population.growth` rule context | No general colony collection, production caches, population arrays, or build queue API. The rule supplies selected inputs, not a colony object. |
+| Players | `game.players` | `race` becomes `race_name` (not the numeric `race_id`). Use `ruler`, `player:spy_count(target_player)` and `freighted_pop`. `home_planet` and `home_system` are objects or `nil`; use `has_trait(id)` for trait checks. |
+| Planets | `game.planets` | `star` becomes `system`, `type` becomes `planet_type`. `colony` is an object or `nil`. No `image`, `food_base`, or `flags`. |
+| Ships | `game.ships` | Use `owner_id` or `owner` for `player`. `system`, `destination` and `leader` are objects or `nil`. `level` and `exp` become `crew_quality` and `crew_experience`. See [ship fields](events-and-api.md#ships) for travel, damage, design and equipment. |
+| Leaders | `game.leaders` | `name`, `title`, `type`, `status`, `xp` and `eta_or_turns_unhired` are readable. Replace the overloaded `location` with `ship` or `system` as appropriate. |
+| Colonies | `game.colonies` | Use `planet`, `owner`, `population` and [cached production fields](events-and-api.md#colonies). Individual population arrays and the build queue are not exposed. |
 | Game | `game.map_width`, `game.map_height`, `game.players:all()` | Use the map bounds and count the player collection. No direct zoom, galaxy age, difficulty, or stardate fields. |
 
 ## Convert language assumptions

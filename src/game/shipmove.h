@@ -1,11 +1,20 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include "consts.h"
 #include "types.h"
 
 struct s_wormhole_data;
 
 namespace SHIPMOVE {
+    inline constexpr uint8_t JUMP_GATE_ROUTE_MASK = 1;
+
+    constexpr int16_t Decode_Destination(int8_t status, int16_t location) {
+        if (status == 1) return location - SHIP_LOCATION_MOVING_OFFSET;
+        if (status == 2) return location - SHIP_LOCATION_WORMHOLE_OFFSET;
+        return location;
+    }
+
     extern uint8_t jump_gate_speed_bonus;
     extern uint16_t warp_interdictor_range;
     extern bool jump_gate_pass_nebula;

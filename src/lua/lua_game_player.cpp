@@ -6,7 +6,9 @@
 #include <cstring>
 
 #include "config/generated/config_enums.h"
+#include "game/bill.h"
 #include "game/raceopt.h"
+#include "game/settler.h"
 #include "game/techdata.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_game_traits.h"
@@ -555,6 +557,44 @@ namespace orion2re::lua::game {
             return 0;
         }
 
+        int Player_Spy_Count_(lua_State* lua_state) {
+            const auto* player = Check_Player_(lua_state, 1);
+            const auto* target = Check_Player_(lua_state, 2);
+            lua_pushinteger(lua_state, BILL::Decode_Spy_Count(MOX::player[player->player_id].spies[target->player_id]));
+            return 1;
+        }
+
+        int Player_Freight_(lua_State* lua_state, const s_player& player) {
+            const int count = player.settlers_freighted;
+            if (count < 0 || count > MAX_FREIGHTED_SETTLERS) {
+                return luaL_error(lua_state, "invalid freighted population count");
+            }
+            lua_createtable(lua_state, count, 0);
+            for (int i = 0; i < count; ++i) {
+                const auto settler = SETTLER::Load(&player.settlers[i].val);
+                const auto source = SETTLER::Get_Source_Colony(settler);
+                lua_createtable(lua_state, 0, 6);
+                if (source != SETTLER::SOURCE_COLONY_IN_TRANSIT) {
+                    lua_pushinteger(lua_state, source);
+                    lua_setfield(lua_state, -2, "source_colony_id");
+                    internal::Push_Colony(lua_state, source);
+                    lua_setfield(lua_state, -2, "source_colony");
+                }
+                internal::Push_Planet(lua_state, SETTLER::Get_Dest_Planet(settler));
+                lua_setfield(lua_state, -2, "destination_planet");
+                lua_pushinteger(lua_state, SETTLER::Get_Race(settler));
+                lua_setfield(lua_state, -2, "race_id");
+                lua_pushinteger(lua_state, SETTLER::Get_Eta(settler));
+                lua_setfield(lua_state, -2, "eta");
+                lua_pushinteger(lua_state, SETTLER::Get_Prof(settler));
+                lua_setfield(lua_state, -2, "job");
+                internal::Seal_Snapshot(lua_state);
+                lua_rawseti(lua_state, -2, i + 1);
+            }
+            internal::Seal_Snapshot(lua_state);
+            return 1;
+        }
+
         int Player_Index_(lua_State* lua_state) {
             const auto* proxy = static_cast<s_player_proxy*>(
                 luaL_checkudata(lua_state, 1, PLAYER_METATABLE_));
@@ -573,6 +613,25 @@ namespace orion2re::lua::game {
             }
             Check_Player_(lua_state, 1);
             const s_player& player = MOX::player[proxy->player_id];
+            if (strcmp(key, "race_name") == 0) {
+                internal::Push_Game_Text(lua_state, player.race_name, sizeof(player.race_name));
+                return 1;
+            }
+            if (strcmp(key, "race_id") == 0) {
+                lua_pushinteger(lua_state, player.race);
+                return 1;
+            }
+            if (strcmp(key, "ruler") == 0) {
+                internal::Push_Game_Text(lua_state, player.name, sizeof(player.name));
+                return 1;
+            }
+            if (strcmp(key, "spy_count") == 0) {
+                lua_pushcfunction(lua_state, Player_Spy_Count_);
+                return 1;
+            }
+            if (strcmp(key, "freighted_pop") == 0) {
+                return Player_Freight_(lua_state, player);
+            }
             if (strcmp(key, "is_human") == 0) {
                 lua_pushboolean(
                     lua_state, player.objectives == PLAYER_OBJECTIVE_HUMAN);

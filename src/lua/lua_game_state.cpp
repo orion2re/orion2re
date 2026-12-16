@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 
+#include "config/text_encoding.h"
 #include "game/random.h"
 #include "lua/lua_game_internal.h"
 #include "lua/lua_mod_runtime.h"
@@ -18,6 +19,7 @@ namespace orion2re::lua::game {
     namespace {
 
         constexpr char GAME_METATABLE_[] = "orion2re.game";
+        constexpr char SNAPSHOT_METATABLE_[] = "orion2re.snapshot";
         constexpr char RNG_METATABLE_[] = "orion2re.game_rng";
 
         struct s_game_proxy {
@@ -27,6 +29,23 @@ namespace orion2re::lua::game {
         struct s_rng_proxy {
             bool valid = true;
         };
+
+        int Snapshot_Index(lua_State* lua_state) {
+            lua_getiuservalue(lua_state, 1, 1);
+            lua_pushvalue(lua_state, 2);
+            lua_rawget(lua_state, -2);
+            return 1;
+        }
+
+        int Snapshot_Length(lua_State* lua_state) {
+            lua_getiuservalue(lua_state, 1, 1);
+            lua_pushinteger(lua_state, lua_rawlen(lua_state, -1));
+            return 1;
+        }
+
+        int Reject_Snapshot_Write(lua_State* lua_state) {
+            return luaL_error(lua_state, "immutable Lua game snapshot");
+        }
 
         int Rng_Integer(lua_State* lua_state) {
             luaL_checkudata(lua_state, 1, RNG_METATABLE_);
@@ -120,6 +139,10 @@ namespace orion2re::lua::game {
                 internal::Push_Planet_Collection(lua_state);
                 return 1;
             }
+            if (strcmp(key, "colonies") == 0) {
+                internal::Push_Colony_Collection(lua_state);
+                return 1;
+            }
             if (strcmp(key, "systems") == 0) {
                 internal::Push_System_Collection(lua_state);
                 return 1;
@@ -154,7 +177,40 @@ namespace orion2re::lua::game {
 
     } // namespace
 
+    void internal::Push_Game_Text(lua_State* lua_state, const char* text, std::size_t capacity) {
+        // Finish native allocations before a Lua allocation can raise an error.
+        char utf8[3 * 32];
+        if (capacity > sizeof(utf8) / 3) luaL_error(lua_state, "game text exceeds field limit");
+        std::size_t length;
+        {
+            std::string decoded;
+            config::Decode_Cp850_To_Utf8(text, strnlen(text, capacity), &decoded);
+            length = decoded.size();
+            memcpy(utf8, decoded.data(), length);
+        }
+        lua_pushlstring(lua_state, utf8, length);
+    }
+
+    void internal::Seal_Snapshot(lua_State* lua_state) {
+        // Hide the backing table, including existing keys, from Lua writes.
+        lua_newuserdatauv(lua_state, 0, 1);
+        lua_insert(lua_state, -2);
+        lua_setiuservalue(lua_state, -2, 1);
+        luaL_setmetatable(lua_state, SNAPSHOT_METATABLE_);
+    }
+
     int Install_Game_State_Api(lua_State* lua_state) {
+        if (luaL_newmetatable(lua_state, SNAPSHOT_METATABLE_) != 0) {
+            lua_pushcfunction(lua_state, Snapshot_Index);
+            lua_setfield(lua_state, -2, "__index");
+            lua_pushcfunction(lua_state, Snapshot_Length);
+            lua_setfield(lua_state, -2, "__len");
+            lua_pushcfunction(lua_state, Reject_Snapshot_Write);
+            lua_setfield(lua_state, -2, "__newindex");
+            lua_pushliteral(lua_state, "locked");
+            lua_setfield(lua_state, -2, "__metatable");
+        }
+        lua_pop(lua_state, 1);
         internal::Create_Player_Metatables(lua_state);
         internal::Create_Ship_Metatables(lua_state);
         internal::Create_Planet_System_Metatables(lua_state);

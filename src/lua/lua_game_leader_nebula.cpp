@@ -131,6 +131,17 @@ namespace orion2re::lua::game::internal {
             luaL_setmetatable(lua_state, NEBULA_METATABLE_);
         }
 
+        bool Assigned_Ship_Leader_(std::int16_t ship_id, std::int16_t leader_id) {
+            if (!MOX::ship || !MOX::leaders || ship_id < 0 || ship_id >= MOX::NUM_SHIPS ||
+                ship_id >= MAX_SHIPS || leader_id < 0 || leader_id >= MAX_LEADERS) return false;
+            const auto& leader = MOX::leaders[leader_id];
+            const auto& ship = MOX::ship[ship_id];
+            return leader.type == LEADER_TYPE_SHIP && leader.status == 1 &&
+                leader.location == ship_id && ship.officer_index == leader_id &&
+                leader.player_index >= 0 && leader.player_index < MOX::NUM_PLAYERS &&
+                leader.player_index == ship.owner;
+        }
+
         int Leader_Index_(lua_State* lua_state) {
             const auto* proxy = static_cast<s_leader_proxy*>(
                 luaL_checkudata(lua_state, 1, LEADER_METATABLE_));
@@ -153,11 +164,37 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "id") == 0) {
                 lua_pushinteger(lua_state, proxy->leader_id);
             } else if (strcmp(key, "name") == 0) {
-                lua_pushstring(lua_state, leader.name);
+                Push_Game_Text(lua_state, leader.name, sizeof(leader.name));
+            } else if (strcmp(key, "title") == 0) {
+                Push_Game_Text(lua_state, leader.title, sizeof(leader.title));
+            } else if (strcmp(key, "type") == 0) {
+                lua_pushinteger(lua_state, leader.type);
+            } else if (strcmp(key, "xp") == 0) {
+                lua_pushinteger(lua_state, leader.xp);
+            } else if (strcmp(key, "level") == 0) {
+                lua_pushinteger(lua_state, leader.level);
+            } else if (strcmp(key, "eta_or_turns_unhired") == 0) {
+                lua_pushinteger(lua_state, leader.eta);
+            } else if (strcmp(key, "picture") == 0) {
+                lua_pushinteger(lua_state, leader.pict_num);
+            } else if (strcmp(key, "owner") == 0 && leader.status >= 0 && leader.status <= 2) {
+                Push_Player(lua_state, leader.player_index);
+            } else if (strcmp(key, "ship") == 0 && Assigned_Ship_Leader_(leader.location, proxy->leader_id)) {
+                Push_Ship(lua_state, leader.location);
             } else if (strcmp(key, "status") == 0) {
                 lua_pushinteger(lua_state, leader.status);
-            } else if (strcmp(key, "system") == 0 && leader.status == 5) {
-                Push_System(lua_state, leader.location);
+            } else if (strcmp(key, "system") == 0) {
+                const auto owner = leader.player_index;
+                const auto id = leader.location;
+                const bool assigned = leader.status == 1 && leader.type == LEADER_TYPE_COLONY &&
+                    owner >= 0 && owner < MOX::NUM_PLAYERS && owner < MAX_PLAYERS &&
+                    MOX::star != nullptr && id >= 0 && id < MOX::NUM_STARS && id < MAX_STARS &&
+                    MOX::star[id].officer_index[owner] == proxy->leader_id;
+                if (leader.status == 5 || assigned) {
+                    Push_System(lua_state, id);
+                } else {
+                    lua_pushnil(lua_state);
+                }
             } else {
                 lua_pushnil(lua_state);
             }
@@ -447,6 +484,14 @@ namespace orion2re::lua::game::internal {
         }
 
     } // namespace
+
+    void Push_Ship_Leader(lua_State* lua_state, std::int16_t ship_id) {
+        const auto leader_id = MOX::ship[ship_id].officer_index;
+        if (Assigned_Ship_Leader_(ship_id, leader_id))
+            Push_Leader_(lua_state, leader_id);
+        else
+            lua_pushnil(lua_state);
+    }
 
     void Create_Leader_Nebula_Metatables(lua_State* lua_state) {
         Create_Metatable_(lua_state,

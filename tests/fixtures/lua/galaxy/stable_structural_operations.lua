@@ -54,7 +54,10 @@ services.register("galaxy_generator", 1, function()
       ship.x ~= copy.x or ship.y ~= copy.y then
     error("ship copy did not preserve placement properties")
   end
+  local design = ship.design
+  assert(design.valid)
   ship:delete()
+  assert(not design.valid and not pcall(function() return design.name end))
   if ship.valid then
     error("deleted ship remained valid")
   end

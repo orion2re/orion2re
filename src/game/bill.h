@@ -22,6 +22,10 @@ namespace BILL {
 
     void __cdecl Bill_Default(void);
 
+    constexpr int16_t Decode_Spy_Count(uint8_t spies) {
+        return spies & 0x3F;
+    }
+
     int16_t __cdecl Get_Their_Spy_Number(int16_t player_idx, int16_t target_idx);
     void __cdecl Set_Their_Spy_Number(int16_t player_idx, int16_t target_player_idx, int16_t count);
 

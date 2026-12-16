@@ -138,6 +138,28 @@ end
 
 Every access validates object identity, lifetime, current lifecycle, and permissions. Retained objects can expire; check `object.valid` where the API supplies it. Structural methods, writable properties, and collection creation are available only in lifecycle contexts that own the necessary mutable state.
 
+### Inspect players and ships
+
+Read relationships directly from objects inside a callback. Check for `nil` before following an optional reference:
+
+```lua
+events.on("game.loaded", function()
+    for _, player in ipairs(game.players:all()) do
+        print(player.ruler, player.race_name, #player.freighted_pop)
+    end
+    for _, ship in ipairs(game.ships:all()) do
+        local destination = ship.destination
+        if destination and ship.status == defines.ship_status.in_transit then
+            print(ship.design.name, destination.name, ship.turns_left)
+        end
+        local leader = ship.leader
+        if leader then print(leader.title, leader.name, leader.xp) end
+    end
+end)
+```
+
+Use `player:spy_count(other_player)` for directional spy counts. Read-only sequences such as `player.freighted_pop` are snapshots, not persistent storage. See the [object reference](events-and-api.md#players) for the available fields.
+
 ## Definitions
 
 `defines` exposes immutable semantic values. Current namespaces are:
@@ -152,6 +174,8 @@ defines.government
 defines.planet_special
 defines.star_class
 defines.leader_status
+defines.leader_type
+defines.ship_status
 defines.ship_special
 defines.technology_status
 ```
