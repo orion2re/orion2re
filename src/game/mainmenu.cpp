@@ -625,6 +625,8 @@ namespace MAINMENU {
         uint8_t fade_data;
         int16_t last_input_scan = -1;
 
+        // A rejected multiplayer load can return here without entering the main screen.
+        FILEDEF::Consume_Load_Warning();
         video::Set_Refresh_Full();
         fields::Clear_Fields();
         RUSS::Mox_Update();

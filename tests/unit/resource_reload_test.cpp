@@ -632,6 +632,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     MOX::ship[0].status = 6;
     MOX::ship[0].officer_index = -1;
     bool expect_warning = false;
+    bool from_popup = false;
     DOCTEST_SUBCASE("healthy build needs no warning") {}
     DOCTEST_SUBCASE("foreign completed ship warns without repairing") {
         MOX::ship[0].owner = 1;
@@ -641,6 +642,12 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     DOCTEST_SUBCASE("overlapping queue slots warn without repairing") {
         colonies[0].producing[3] = COLBLDG::Colony_Production_From_Ship_Index(0);
         expect_warning = true;
+    }
+    DOCTEST_SUBCASE("main menu load defers the warning without redrawing the outgoing popup") {
+        MOX::game_type = 1; // Hotseat saves can be loaded through the main menu.
+        colonies[0].producing[3] = COLBLDG::Colony_Production_From_Ship_Index(0);
+        expect_warning = true;
+        from_popup = true;
     }
     const s_ship_data saved_ship = MOX::ship[0];
     int16_t saved_queue[7];
@@ -673,14 +680,18 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     } restore{prior};
     fs::current_path(fixture.root);
     std::string warning = "stale warning";
-    DOCTEST_REQUIRE(FILEDEF::Load_Game(0, &warning) == 1);
-    DOCTEST_CHECK(warning.empty() == !expect_warning);
-    if (expect_warning) {
-        DOCTEST_CHECK(warning.find("Tom - Jacob IV") != std::string::npos);
-        DOCTEST_CHECK(warning.find("earlier clean save") != std::string::npos);
-        DOCTEST_CHECK(warning.find("requeue the intended ship there") != std::string::npos);
-        DOCTEST_CHECK(warning.find("start a new game") != std::string::npos);
-        DOCTEST_CHECK(warning.find("No build queues or production were changed") != std::string::npos);
+    if (from_popup) {
+        MOX::current_screen = SCREEN_MAIN_MENU;
+        fields::Assign_Auto_Function([] {
+            DOCTEST_FAIL("Load_Game redrew the popup after releasing its screen data");
+        },
+            1);
+        const auto loaded_game = FILEDEF::Load_Game(0);
+        fields::Deactivate_Auto_Function();
+        fields::function = nullptr;
+        DOCTEST_REQUIRE(loaded_game == 1);
+    } else {
+        DOCTEST_REQUIRE(FILEDEF::Load_Game(0, &warning) == 1);
     }
     DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
     DOCTEST_CHECK(memcmp(&saved_ship, &MOX::ship[0], sizeof(saved_ship)) == 0);
@@ -717,6 +728,16 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     CONFIG_REFRESH::Reload_Resources_Between_Screens();
     DOCTEST_CHECK_FALSE(CONFIG_REFRESH::Resource_Reload_Pending());
     DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'B');
+    if (from_popup) warning = FILEDEF::Consume_Load_Warning();
+    DOCTEST_CHECK(FILEDEF::Consume_Load_Warning().empty());
+    DOCTEST_CHECK(warning.empty() == !expect_warning);
+    if (expect_warning) {
+        DOCTEST_CHECK(warning.find("Tom - Jacob IV") != std::string::npos);
+        DOCTEST_CHECK(warning.find("earlier clean save") != std::string::npos);
+        DOCTEST_CHECK(warning.find("requeue the intended ship there") != std::string::npos);
+        DOCTEST_CHECK(warning.find("start a new game") != std::string::npos);
+        DOCTEST_CHECK(warning.find("No build queues or production were changed") != std::string::npos);
+    }
     free((allocate::s_alloc_header*)MOX::global_data_seg - 1);
     MOX::global_data_seg = nullptr;
     MOX::colony = nullptr;

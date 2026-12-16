@@ -100,6 +100,11 @@ namespace MAINSCR {
         track_time_flag = 0;
         clear_fleet_fields = 1;
 
+        const std::string load_warning = FILEDEF::Consume_Load_Warning();
+        if (!load_warning.empty()) {
+            GENDRAW::Warning_Box(load_warning.c_str());
+        }
+
         std::string loaded_config_message =
             SAVEGAME::Consume_Loaded_Config_Message();
         if (!loaded_config_message.empty()) {

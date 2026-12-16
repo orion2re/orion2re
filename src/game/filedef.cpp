@@ -9,6 +9,7 @@
 
 namespace FILEDEF {
     const char s_Auto_Save_00556938[12] = "(Auto Save)";
+    static std::string pending_load_warning;
 
     void __cdecl Load_Game_Settings() {
         RUSS::Assert_Settings();
@@ -120,7 +121,12 @@ namespace FILEDEF {
         return true;
     }
 
+    std::string Consume_Load_Warning() {
+        return std::exchange(pending_load_warning, {});
+    }
+
     uint32_t __cdecl Load_Game(int16_t slot_index, std::string* warning) {
+        pending_load_warning.clear();
         if (warning != nullptr) warning->clear();
         char filename[256];
         char error_message[128] = {};
@@ -253,7 +259,8 @@ namespace FILEDEF {
             if (warning != nullptr) {
                 *warning = message;
             } else {
-                GENDRAW::Warning_Box(message.c_str());
+                // Warning_Box redraws the current popup, whose screen blocks were just released.
+                pending_load_warning = message;
             }
         }
 
