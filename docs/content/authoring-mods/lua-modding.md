@@ -108,6 +108,24 @@ Audit negative division carefully because `//` floors rather than truncating tow
 
 The allowed standard library omits debug, IO, OS, unrestricted package loading, native dynamic modules, sockets, environment access, process control, wall-clock access in deterministic behavior, and runtime source compilation.
 
+## Debugging with print and msgbox
+
+Use `print(...)` to inspect values without interrupting a callback. Use `msgbox(...)` for a local informational dialog. Unlike `error(...)`, neither raises a script error or returns a value.
+
+```lua
+events.on("new_game.postprocess", function()
+    local systems = game.systems:all()
+    print("Systems:", #systems)
+    msgbox("Finished checking the map")
+end)
+```
+
+Both write to the game log with a `lua[package_id]:` prefix. Debug builds log by default. In release builds, launch with `-log` on Linux/macOS or `/log` on Windows and look for `logs/game.<pid>.log` in the game's state directory or beside the portable executable.
+
+`msgbox` is for debugging, not player input. Only the machine running the callback can display it. During startup without a window, network play, or automated turn tests, it only logs. At most one nonempty dialog is requested per invocation, with a one-second cooldown after dismissal. Never depend on a dialog appearing.
+
+The functions share a limit of 64 calls per invocation and 1,024 bytes per message. Arguments are tab-separated; control characters are sanitized. Tables, functions, and game objects print their type, not their contents or addresses. Print specific fields such as `system.id` and `system.name` instead.
+
 ## Stable objects and collections
 
 Live game entities are engine-owned proxy objects, not copied native tables. Collections use `get(stable_id)` and `all()`. `all()` returns a deterministic one-based sequence suitable for `ipairs`:
@@ -139,6 +157,30 @@ defines.technology_status
 ```
 
 Use names from these tables instead of copying numeric values. A value absent from the current namespace is not part of API version 1.
+
+## Mark home systems with yellow stars
+
+Star color is the system's `spectral_class`. `color` is an alias for the same field. Put this in `main.lua` to reserve yellow for home systems on a new map. The late hook changes the stars after the planets have been generated; it does not reroll planets or run when loading a save.
+
+```lua
+events.on("new_game.postprocess", function()
+    local colors = defines.star_class
+    local homes = {}
+    for _, player in ipairs(game.players:all()) do
+        local home = player.home_system
+        if home then homes[home.id] = true end
+    end
+    for _, system in ipairs(game.systems:all()) do
+        if homes[system.id] then
+            system.color = colors.g
+        elseif system.color == colors.g then
+            system.color = colors.k
+        end
+    end
+end)
+```
+
+`defines.star_class` provides `b` (blue-white), `f` (white), `g` (yellow), `k` (orange), `m` (red), `dwarf`, and `black_hole`. The example leaves all other non-home systems alone. See [system fields and write permissions](events-and-api.md#systems) and [1.50 object differences](migrating-150.md#object-coverage).
 
 ## Random numbers
 

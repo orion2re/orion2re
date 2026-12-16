@@ -358,6 +358,7 @@ orion2re_add_unit_test(test_lua_mod_runtime
         src/game/random.cpp
         src/game/mapgen_names.cpp
         src/config/generated/config_enums.cpp
+        src/config/text_encoding.cpp
         src/lua/lua_game_dispatch.cpp
         src/lua/lua_game_leader_nebula.cpp
         src/lua/lua_game_planet.cpp

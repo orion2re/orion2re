@@ -2176,7 +2176,7 @@ namespace orion2re::lua {
         }
 
         if (!Create_Runtime_State(
-                &limits->runtime, &candidate->state, result)) {
+                &limits->runtime, &candidate->state, result, candidate->package_id.c_str())) {
             delete candidate;
             return false;
         }

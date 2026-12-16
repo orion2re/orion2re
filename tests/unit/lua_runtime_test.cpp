@@ -8,6 +8,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <vector>
 
 extern "C" {
 #include <lua.h>
@@ -430,6 +431,45 @@ TEST_CASE("Lua runtime exposes only curated libraries")
 
     CHECK(result.value_kind == orion2re::lua::LUA_VALUE_BOOLEAN);
     CHECK(result.boolean_value);
+}
+
+TEST_CASE("Lua print and msgbox have bounded nonfatal output independent of the host") {
+    using namespace orion2re::lua;
+    static std::vector<std::string> lines;
+    static unsigned int dialogs;
+    lines.clear();
+    dialogs = 0;
+    const s_lua_limits limits;
+    s_lua_result result;
+    s_lua_runtime_state* state = nullptr;
+    REQUIRE(Create_Runtime_State(&limits, &state, &result, "example"));
+    constexpr char source[] = R"lua(
+        assert(select('#', print('100% %s', nil, true, false, math.mininteger, {}, print)) == 0)
+        assert(select('#', msgbox('Héllo\0\n\27\255!')) == 0)
+        msgbox('second')
+        print(string.rep('x', 1023), 'extra')
+        print(string.rep('x', 1023) .. 'é')
+        for i = 1, 100 do print(i) end
+    )lua";
+    CHECK(Execute_Runtime_Source(state, source, sizeof(source) - 1, "main.lua", &result));
+    Set_Lua_Output([](const char* package, const char* text, bool dialog) {
+        CHECK(std::string(package) == "example");
+        lines.emplace_back(text);
+        if (dialog) ++dialogs;
+    });
+    CHECK(Execute_Runtime_Source(state, source, sizeof(source) - 1, "main.lua", &result));
+    constexpr char next[] = "msgbox('next invocation')";
+    CHECK(Execute_Runtime_Source(state, next, sizeof(next) - 1, "next.lua", &result));
+    Set_Lua_Output(nullptr);
+    Destroy_Runtime_State(state);
+    REQUIRE(lines.size() == 65);
+    CHECK(lines[0] == "100% %s\tnil\ttrue\tfalse\t-9223372036854775808\ttable\tfunction");
+    CHECK(lines[1] == "Héllo   ?!");
+    CHECK(lines[2] == "second");
+    CHECK(lines[3].size() == 1024);
+    CHECK(lines[4] == std::string(1023, 'x'));
+    CHECK(lines.back() == "next invocation");
+    CHECK(dialogs == 2);
 }
 
 TEST_CASE("Lua runtime cannot produce floats through string coercion") {

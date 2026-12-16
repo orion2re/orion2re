@@ -10,6 +10,15 @@ services.register("galaxy_generator", 1, function()
   rejects(function() first.x = -1 end)
   rejects(function() first.y = game.map_height end)
   rejects(function() first.spectral_class = 7 end)
+  rejects(function() first.color = -1 end)
+  first.name = "Sol"
+  for _, invalid in ipairs({42, "", "123456789012345", "A\0B", "A\nB", "\255", "☀"}) do
+    rejects(function() first.name = invalid end)
+  end
+  assert(first.name == "Sol")
+  rejects(function() first.sg_mask = -1 end)
+  rejects(function() first.jg_mask = 256 end)
+  rejects(function() first.in_nebula = 1 end)
   rejects(function() first.special = 12 end)
   rejects(function() first.visited = 256 end)
   rejects(function() first.size = 2 end)

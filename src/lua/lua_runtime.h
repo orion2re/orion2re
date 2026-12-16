@@ -36,6 +36,9 @@ namespace orion2re::lua {
     };
 
     using t_lua_argument_builder = int (*)(lua_State* lua_state, void* user_data);
+    using t_lua_output = void (*)(const char* package_id, const char* text, bool dialog);
+    // Configure the process-local presentation sink before starting Lua workers.
+    void Set_Lua_Output(t_lua_output output);
     using t_lua_state_operation = int (*)(lua_State* lua_state, void* user_data);
     using t_lua_result_consumer = int (*)(lua_State* lua_state,
         int result_count,
@@ -64,7 +67,7 @@ namespace orion2re::lua {
     bool Evaluate_Module(const char* source, std::size_t source_size, const char* source_name, const s_lua_limits* limits, s_lua_result* result);
     bool Evaluate_Module_Exports(const char* source, std::size_t source_size, const char* source_name, const std::string* required_exports, std::size_t required_export_count, const s_lua_limits* limits, s_lua_result* result);
     bool Invoke_Module_Export(const char* source, std::size_t source_size, const char* source_name, const char* export_name, t_lua_argument_builder build_arguments, void* user_data, const s_lua_limits* limits, s_lua_result* result);
-    bool Create_Runtime_State(const s_lua_limits* limits, s_lua_runtime_state** runtime, s_lua_result* result);
+    bool Create_Runtime_State(const s_lua_limits* limits, s_lua_runtime_state** runtime, s_lua_result* result, const char* package_id = "module");
     void Destroy_Runtime_State(s_lua_runtime_state* runtime);
     lua_State* Get_Runtime_State_Handle(s_lua_runtime_state* runtime);
     bool Load_Runtime_Source_Chunk(lua_State* lua_state, const char* source, std::size_t source_size, const char* source_name);

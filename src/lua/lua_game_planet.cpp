@@ -5,6 +5,7 @@
 #include <climits>
 #include <cstring>
 
+#include "config/text_encoding.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_game_ship_identity.h"
 
@@ -396,6 +397,35 @@ namespace orion2re::lua::game::internal {
             return 1;
         }
 
+        void Push_System_Name_(lua_State* lua_state, const s_star_data& system) {
+            char name[sizeof(system.name) * 3];
+            std::size_t length;
+            {
+                std::string decoded;
+                config::Decode_Cp850_To_Utf8(system.name,
+                    strnlen(system.name, sizeof(system.name)),
+                    &decoded);
+                length = decoded.size();
+                memcpy(name, decoded.data(), length);
+            }
+            lua_pushlstring(lua_state, name, length);
+        }
+
+        bool Set_System_Name_(s_star_data* system, const char* text, std::size_t length) {
+            std::string encoded;
+            if (length == 0 || length > 3 * (sizeof(system->name) - 1) ||
+                !config::Encode_Utf8_To_Cp850(text, length, &encoded) ||
+                encoded.size() >= sizeof(system->name)) {
+                return false;
+            }
+            for (unsigned char byte : encoded) {
+                if (byte < 32 || byte == 127) return false;
+            }
+            memset(system->name, 0, sizeof(system->name));
+            memcpy(system->name, encoded.data(), encoded.size());
+            return true;
+        }
+
         int System_Index_(lua_State* lua_state) {
             const auto* proxy = static_cast<s_system_proxy*>(
                 luaL_checkudata(lua_state, 1, SYSTEM_METATABLE_));
@@ -417,11 +447,19 @@ namespace orion2re::lua::game::internal {
             }
             Check_System_(lua_state, 1);
             const s_star_data& system = MOX::star[proxy->system_id];
-            if (strcmp(key, "x") == 0) {
+            if (strcmp(key, "name") == 0) {
+                Push_System_Name_(lua_state, system);
+            } else if (strcmp(key, "sg_mask") == 0) {
+                lua_pushinteger(lua_state, system.has_stargate);
+            } else if (strcmp(key, "jg_mask") == 0) {
+                lua_pushinteger(lua_state, system.has_jumpgate);
+            } else if (strcmp(key, "in_nebula") == 0) {
+                lua_pushboolean(lua_state, system.in_nebula != 0);
+            } else if (strcmp(key, "x") == 0) {
                 lua_pushinteger(lua_state, system.x);
             } else if (strcmp(key, "y") == 0) {
                 lua_pushinteger(lua_state, system.y);
-            } else if (strcmp(key, "spectral_class") == 0) {
+            } else if (strcmp(key, "spectral_class") == 0 || strcmp(key, "color") == 0) {
                 lua_pushinteger(lua_state, system.spectral_class);
             } else if (strcmp(key, "special") == 0) {
                 lua_pushinteger(lua_state, system.system_special);
@@ -461,8 +499,17 @@ namespace orion2re::lua::game::internal {
                     "system mutation is available only during galaxy generation");
             }
             const char* key = luaL_checkstring(lua_state, 2);
-            const lua_Integer value = luaL_checkinteger(lua_state, 3);
             s_star_data& system = MOX::star[proxy->system_id];
+            if (strcmp(key, "name") == 0) {
+                luaL_checktype(lua_state, 3, LUA_TSTRING);
+                std::size_t length;
+                const char* name = lua_tolstring(lua_state, 3, &length);
+                if (!Set_System_Name_(&system, name, length)) {
+                    return luaL_error(lua_state, "system name must be 1-14 printable CP850 characters");
+                }
+                return 0;
+            }
+            const lua_Integer value = luaL_checkinteger(lua_state, 3);
             if (strcmp(key, "x") == 0 || strcmp(key, "y") == 0) {
                 const std::int16_t maximum = strcmp(key, "x") == 0
                     ? MOX::MAP_MAX_X
@@ -478,7 +525,7 @@ namespace orion2re::lua::game::internal {
                 }
                 return 0;
             }
-            if (strcmp(key, "spectral_class") == 0) {
+            if (strcmp(key, "spectral_class") == 0 || strcmp(key, "color") == 0) {
                 if (value < STAR_CLASS_B || value > STAR_CLASS_BLACK_HOLE) {
                     return luaL_error(lua_state,
                         "system spectral class is outside its domain");
@@ -506,12 +553,19 @@ namespace orion2re::lua::game::internal {
                 system.system_special = static_cast<std::int8_t>(value);
                 return 0;
             }
-            if (strcmp(key, "visited") == 0) {
+            if (strcmp(key, "visited") == 0 || strcmp(key, "sg_mask") == 0 || strcmp(key, "jg_mask") == 0) {
                 if (value < 0 || value > UINT8_MAX) {
                     return luaL_error(lua_state,
-                        "system visited mask is outside its domain");
+                        "system %s mask is outside its domain",
+                        key);
                 }
-                system.visited = static_cast<std::uint8_t>(value);
+                if (strcmp(key, "sg_mask") == 0) {
+                    system.has_stargate = static_cast<std::uint8_t>(value);
+                } else if (strcmp(key, "jg_mask") == 0) {
+                    system.has_jumpgate = static_cast<std::uint8_t>(value);
+                } else {
+                    system.visited = static_cast<std::uint8_t>(value);
+                }
                 return 0;
             }
             return luaL_error(lua_state, "immutable Lua game object");

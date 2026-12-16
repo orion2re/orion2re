@@ -10,6 +10,7 @@
 #include <limits>
 #include <new>
 #include <string>
+#include <string_view>
 #include <vector>
 
 extern "C" {
@@ -21,6 +22,9 @@ extern "C" {
 namespace orion2re::lua {
     struct s_lua_runtime_state {
         s_lua_limits limits;
+        std::string package_id = "module";
+        unsigned int output_count = 0;
+        bool dialog_requested = false;
         lua_State* lua_state = nullptr;
         std::size_t allocated = 0;
         std::size_t peak_allocated = 0;
@@ -42,6 +46,8 @@ namespace orion2re::lua {
     };
 
     namespace {
+
+        t_lua_output output_sink_ = nullptr;
 
         static_assert(sizeof(lua_Integer) == sizeof(std::int64_t));
         static_assert(LUA_MAXINTEGER == INT64_MAX);
@@ -887,13 +893,76 @@ namespace orion2re::lua {
             lua_pop(lua_state, 2);
         }
 
+        int Write_Output(lua_State* lua_state, bool dialog) {
+            auto& state = Invocation_State(lua_state);
+            if (output_sink_ == nullptr || state.output_count >= 64) {
+                return 0;
+            }
+            ++state.output_count;
+            char text[1025];
+            std::size_t size = 0;
+            const int count = lua_gettop(lua_state);
+            for (int i = 1; i <= count && size < sizeof(text) - 1; ++i) {
+                if (i > 1) text[size++] = '\t';
+                // No user metamethods, object addresses or unbounded temporary strings.
+                char number[32];
+                std::string_view value;
+                if (lua_type(lua_state, i) == LUA_TSTRING) {
+                    std::size_t length;
+                    const char* data = lua_tolstring(lua_state, i, &length);
+                    value = {data, length};
+                } else if (lua_isinteger(lua_state, i)) {
+                    const auto result = std::to_chars(number, number + sizeof(number), lua_tointeger(lua_state, i));
+                    value = {number, static_cast<std::size_t>(result.ptr - number)};
+                } else if (lua_isboolean(lua_state, i)) {
+                    value = lua_toboolean(lua_state, i) ? "true" : "false";
+                } else {
+                    value = luaL_typename(lua_state, i);
+                }
+                for (std::size_t j = 0; j < value.size() && size < sizeof(text) - 1;) {
+                    const auto byte = static_cast<unsigned char>(value[j]);
+                    if (byte < 0x80) {
+                        text[size++] = byte < 32 || byte == 127 ? ' ' : value[j];
+                        ++j;
+                    } else {
+                        const std::size_t width = byte < 0xe0 ? 2 : (byte < 0xf0 ? 3 : 4);
+                        if (width > value.size() - j || !Valid_Utf8(value.data() + j, width)) {
+                            text[size++] = '?';
+                            ++j;
+                        } else {
+                            if (width > sizeof(text) - 1 - size) break;
+                            std::memcpy(text + size, value.data() + j, width);
+                            size += width;
+                            j += width;
+                        }
+                    }
+                }
+            }
+            text[size] = '\0';
+            const bool request = dialog && !state.dialog_requested && size != 0;
+            state.dialog_requested |= request;
+            output_sink_(state.package_id.c_str(), text, request);
+            return 0;
+        }
+
+        int Print(lua_State* lua_state) {
+            return Write_Output(lua_state, false);
+        }
+
+        int Message_Box(lua_State* lua_state) {
+            return Write_Output(lua_state, true);
+        }
+
         void Open_Libraries(lua_State* lua_state) {
             luaL_requiref(lua_state, LUA_GNAME, luaopen_base, 1);
             Remove_Field(lua_state, -1, "collectgarbage");
             Remove_Field(lua_state, -1, "dofile");
             Remove_Field(lua_state, -1, "load");
             Remove_Field(lua_state, -1, "loadfile");
-            Remove_Field(lua_state, -1, "print");
+            lua_pushcfunction(lua_state, Print);
+            lua_setfield(lua_state, -2, "print");
+            lua_pushcfunction(lua_state, Message_Box);
+            lua_setfield(lua_state, -2, "msgbox");
             Remove_Field(lua_state, -1, "rawset");
             Remove_Field(lua_state, -1, "setmetatable");
             Remove_Field(lua_state, -1, "warn");
@@ -1091,6 +1160,8 @@ namespace orion2re::lua {
         }
 
         void Begin_Invocation(s_lua_runtime_state* state) {
+            state->output_count = 0;
+            state->dialog_requested = false;
             state->peak_allocated = state->allocated;
             state->instructions_consumed = 0;
             state->memory_exhausted = false;
@@ -1320,10 +1391,15 @@ namespace orion2re::lua {
         return Run_Module(source, source_size, source_name, &operation, limits, result);
     }
 
+    void Set_Lua_Output(t_lua_output output) {
+        output_sink_ = output;
+    }
+
     bool Create_Runtime_State(const s_lua_limits* limits,
         s_lua_runtime_state** runtime,
-        s_lua_result* result) {
-        if (runtime == nullptr || result == nullptr || limits == nullptr) {
+        s_lua_result* result,
+        const char* package_id) {
+        if (runtime == nullptr || result == nullptr || limits == nullptr || package_id == nullptr) {
             return false;
         }
         *runtime = nullptr;
@@ -1339,6 +1415,7 @@ namespace orion2re::lua {
             return false;
         }
         state->limits = *limits;
+        state->package_id = package_id;
         state->lua_state = lua_newstate(Limited_Allocator, state, 0);
         if (state->lua_state == nullptr) {
             result->error = LUA_ERROR_MEMORY_LIMIT;

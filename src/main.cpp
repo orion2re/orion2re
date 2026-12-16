@@ -24,6 +24,32 @@ static FILE* _game_log_file;
 static SDL_LogOutputFunction _console_log_output;
 static void* _console_log_userdata;
 
+static void SDLCALL Show_Lua_Message_(void* data) {
+    const auto* text = static_cast<const char*>(data);
+    if (!Show_Message_Box(platform::g_main_window, text, "Orion2 Redone - Lua mod")) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Unable to show Lua dialog: %s", SDL_GetError());
+    }
+}
+
+static void Lua_Output_(const char* package_id, const char* text, bool dialog) {
+    SDL_Log("lua[%s]: %s", package_id, text);
+    if (!dialog || platform::g_main_window == nullptr || MOX::game_type == 2 || MOX::game_type == 3) {
+        return;
+    }
+#if defined(ORION2RE_DEBUG_BUILD)
+    if (turn_oracle::Is_Enabled()) return;
+#endif
+    // Repeated events (e.g. planet.generated) must not trap the player in dialogs.
+    static Uint64 next_dialog = 0;
+    if (SDL_GetTicks() < next_dialog) return;
+    char message[1200];
+    SDL_snprintf(message, sizeof(message), "Mod: %s\n\n%s", package_id, text);
+    if (!SDL_RunOnMainThread(Show_Lua_Message_, message, true)) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Unable to dispatch Lua dialog: %s", SDL_GetError());
+    }
+    next_dialog = SDL_GetTicks() + 1000;
+}
+
 static const char* Log_Priority_Name_(SDL_LogPriority priority) {
     switch (priority) {
         case SDL_LOG_PRIORITY_TRACE: return "TRACE";
@@ -267,6 +293,7 @@ int main(int argc, char** argv) {
         }
     }
 
+    orion2re::lua::Set_Lua_Output(Lua_Output_);
     config::s_effective_config effective_config;
     config::s_cfg_diagnostic config_diagnostic;
     bool config_loaded = false;

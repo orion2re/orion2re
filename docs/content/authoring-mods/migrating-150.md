@@ -78,8 +78,8 @@ Do not choose an event merely because its timing looks close to the old hook. Ch
 | `set_*`, `add_*`, `del_*` | Validated properties and semantic methods in a lifecycle that permits them |
 | `rget_*`, `rset_*`, `radd_*`, `rdel_*` | No raw-layout equivalent |
 | `get_current_player_id` | No simulation Lua equivalent; process-local UI identity is not simulation state |
-| `msgbox` | No simulation Lua equivalent; presentation belongs to native UI |
-| `print` | Use structured diagnostics where available rather than player UI |
+| `msgbox` | `msgbox(...)` displays a local informational dialog with log fallback; it does not collect input. |
+| `print` | `print(...)` is supported and [writes to the game log](lua-modding.md#debugging-with-print-and-msgbox). Earlier Redone builds removed this function from the Lua sandbox. |
 | `random`, `set_seed`, and `get_seed` | Use `game.rng:integer`, `game.rng:set_seed`, and `game.rng:get_seed`. The unsigned 32-bit seed belongs to the shared native stream. Preserve intentional checkpoint/restore behavior used by legacy mods such as VDC, including restoring the seed after errors, rather than replacing it with a mod-private stream. |
 
 Legacy tables often use sparse, zero-based native IDs. Review every `pairs`, `ipairs`, `rawlen`, length operator, and numeric index. Orion2 Redone collections return deterministic one-based sequences from `all()` and use semantic IDs for `get(id)`.
@@ -100,6 +100,20 @@ planet.minerals = defines.minerals.rich
 ```
 
 The new operation validates identity, lifecycle, domain, and native invariants. There is no generic partial-table setter.
+
+## Object coverage
+
+These are migration examples for the ordinary 1.50 getters, not raw record access. Consult the [API reference](events-and-api.md) for the supported fields and mutation windows.
+
+| 1.50 object | Current access | Differences and remaining gaps |
+| --- | --- | --- |
+| Stars | `game.systems` | `color` aliases `spectral_class`. `wormhole` is a system or `nil`. Replace `orbits` with `system.planets:all()` and `planet.orbit`. `in_nebula` is Boolean, not a numeric flag. `sg_mask` and `jg_mask` consistently mean stargates and jump gates respectively; the 1.50 getter and setter used opposite mappings. |
+| Players | `game.players` | `home_planet` and `home_system` are objects or `nil`; use `has_trait(id)` for trait checks. No `race`, `ruler`, `spies`, or `freighted_pop` fields. |
+| Planets | `game.planets` | `star` becomes `system`, `type` becomes `planet_type`. No `colony`, `image`, `food_base`, or `flags`. |
+| Ships | `game.ships` | Use `owner_id` or `owner` for `player`, and `system` where applicable. No design, destination, turns left, crew experience, detailed damage, or leader fields on live ships. |
+| Leaders | `game.leaders` | `name` and `status` are available; `system` identifies a marooned leader's location. No `title`, `type`, `xp`, or `eta_or_turns_unhired`. |
+| Colonies | `population.growth` rule context | No general colony collection, production caches, population arrays, or build queue API. The rule supplies selected inputs, not a colony object. |
+| Game | `game.map_width`, `game.map_height`, `game.players:all()` | Use the map bounds and count the player collection. No direct zoom, galaxy age, difficulty, or stardate fields. |
 
 ## Convert language assumptions
 

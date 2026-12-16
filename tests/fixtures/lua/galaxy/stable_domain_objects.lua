@@ -27,7 +27,15 @@ services.register("galaxy_generator", 1, function()
     error("system collection is not stable and ordered")
   end
   first.x, first.y = 11, 21
-  first.spectral_class = 2
+  assert(first.in_nebula == true and second.in_nebula == false)
+  first.name = "Alpha Centauri"
+  assert(first.name == "Alpha Centauri")
+  first.name = "Étoile"
+  first.sg_mask, first.jg_mask = 255, 2
+  assert(first.name == "Étoile" and first.sg_mask == 255 and first.jg_mask == 2)
+  first.spectral_class = defines.star_class.k
+  assert(first.color == defines.star_class.k)
+  first.color = defines.star_class.g
   game.planets:get(2):set_special(defines.planet_special.none)
   first.special = 0
   first.visited = 3

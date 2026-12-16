@@ -433,6 +433,7 @@ TEST_CASE("Lua galaxy collections expose complete stable domain objects") {
     MOX::colony[1].owner = 1;
     MOX::star[0].size = 4;
     MOX::star[0].pict_type = 5;
+    MOX::star[0].in_nebula = 1;
     MOX::star[0].wormhole_star_id = -1;
     MOX::star[1].wormhole_star_id = -1;
     MOX::ship[0].owner = 0;
@@ -453,6 +454,9 @@ TEST_CASE("Lua galaxy collections expose complete stable domain objects") {
         &invoked, &diagnostic));
     CHECK(invoked);
     CHECK(diagnostic.empty());
+    CHECK(std::string(MOX::star[0].name) == "\x90toile");
+    CHECK(MOX::star[0].has_stargate == 255);
+    CHECK(MOX::star[0].has_jumpgate == 2);
 
     TEST_LUA_GAME::Reset_();
     orion2re::lua::Reset_Mod_Runtimes();

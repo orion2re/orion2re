@@ -109,7 +109,7 @@ namespace {
             fs::remove_all(root, error);
         }
 
-        void Install_Postprocessor() {
+        void Install_Postprocessor(const char* script = nullptr) {
             const std::string id = "postprocess_probe";
             static unsigned int next_id;
             root = fs::temp_directory_path() /
@@ -118,7 +118,7 @@ namespace {
             fs::create_directories(package_dir);
             {
                 std::ofstream file(package_dir / "main.lua");
-                file << R"lua(
+                file << (script != nullptr ? script : R"lua(
 events.on("new_game.postprocess", function()
   local source = game.systems:get(2)
   local copy = game.systems:copy(source)
@@ -129,7 +129,7 @@ events.on("new_game.postprocess", function()
     game.leaders:copy(game.leaders:get(34), game.leaders:get(19), copy)
   end
 end)
-)lua";
+)lua");
                 REQUIRE(file.good());
             }
             REQUIRE(vfs::Init(root.string().c_str()) == 1);
@@ -208,6 +208,38 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
             CHECK((MOX::leaders[34].location == -1));
         }
     }
+}
+
+TEST_CASE("postprocessing reserves yellow stars for home systems") {
+    s_postprocess_state state;
+    MOX::star[0].spectral_class = STAR_CLASS_B;
+    MOX::star[3].spectral_class = STAR_CLASS_M;
+    state.Install_Postprocessor(R"lua(
+events.on("new_game.postprocess", function()
+    local colors = defines.star_class
+    local homes = {}
+    for _, player in ipairs(game.players:all()) do
+        local home = player.home_system
+        if home then homes[home.id] = true end
+    end
+    for _, system in ipairs(game.systems:all()) do
+        if homes[system.id] then
+            system.color = colors.g
+        elseif system.color == colors.g then
+            system.color = colors.k
+        end
+    end
+end)
+)lua");
+    bool invoked = false;
+    std::string diagnostic;
+    CAPTURE(diagnostic);
+    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
+    REQUIRE(invoked);
+    CHECK(MOX::star[0].spectral_class == STAR_CLASS_G);
+    CHECK(MOX::star[1].spectral_class == STAR_CLASS_G);
+    CHECK(MOX::star[2].spectral_class == STAR_CLASS_K);
+    CHECK(MOX::star[3].spectral_class == STAR_CLASS_M);
 }
 
 TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs") {
