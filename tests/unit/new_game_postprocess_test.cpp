@@ -224,9 +224,11 @@ events.on("new_game.postprocess", function()
     end
     for _, system in ipairs(game.systems:all()) do
         if homes[system.id] then
-            system.color = colors.g
-        elseif system.color == colors.g then
-            system.color = colors.k
+            system.spectral_class = colors.g
+            system.size = 2
+            system.picture = 1
+        elseif system.spectral_class == colors.g then
+            system.spectral_class = colors.k
         end
     end
 end)
@@ -238,6 +240,8 @@ end)
     REQUIRE(invoked);
     CHECK(MOX::star[0].spectral_class == STAR_CLASS_G);
     CHECK(MOX::star[1].spectral_class == STAR_CLASS_G);
+    CHECK(MOX::star[1].size == 2);
+    CHECK(MOX::star[1].pict_type == 1);
     CHECK(MOX::star[2].spectral_class == STAR_CLASS_K);
     CHECK(MOX::star[3].spectral_class == STAR_CLASS_M);
 }

@@ -10,7 +10,8 @@ services.register("galaxy_generator", 1, function()
   rejects(function() first.x = -1 end)
   rejects(function() first.y = game.map_height end)
   rejects(function() first.spectral_class = 7 end)
-  rejects(function() first.color = -1 end)
+  assert(first.color == nil)
+  rejects(function() first.color = defines.star_class.g end)
   first.name = "Sol"
   for _, invalid in ipairs({42, "", "123456789012345", "A\0B", "A\nB", "\255", "☀"}) do
     rejects(function() first.name = invalid end)
@@ -21,7 +22,12 @@ services.register("galaxy_generator", 1, function()
   rejects(function() first.in_nebula = 1 end)
   rejects(function() first.special = 12 end)
   rejects(function() first.visited = 256 end)
-  rejects(function() first.size = 2 end)
+  first.size, first.picture = 1, 2
+  for _, invalid in ipairs({-1, 3, 256, "1", false}) do
+    rejects(function() first.size = invalid end)
+    rejects(function() first.picture = invalid end)
+    assert(first.size == 1 and first.picture == 2)
+  end
   first:set_wormhole(second)
   rejects(function() first:set_wormhole(first) end)
   if first.wormhole ~= second or second.wormhole ~= first then

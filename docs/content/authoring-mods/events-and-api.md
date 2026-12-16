@@ -170,7 +170,7 @@ Validated assignment to `size`, `gravity`, `climate`, and `minerals` is availabl
 
 ```text
 kind, id, valid
-name, x, y, spectral_class, color, special, size, picture
+name, x, y, spectral_class, special, size, picture
 visited, sg_mask, jg_mask, in_nebula
 wormhole, planets
 ```
@@ -178,10 +178,14 @@ wormhole, planets
 During `galaxy_generator` or `new_game.postprocess`, you can assign `x`, `y`, `special`, and the following fields:
 
 - `name`: a UTF-8 string of 1–14 printable CP850 characters. Invalid names are rejected, not truncated.
-- `spectral_class` or `color`: the same integer from `defines.star_class`. See [the yellow home systems example](lua-modding.md#mark-home-systems-with-yellow-stars).
+- `spectral_class`: the star color, an integer from `defines.star_class`. See [the yellow home systems example](lua-modding.md#mark-home-systems-with-yellow-stars).
+- `size`: an integer from 0 (small) through 2 (large). The galaxy map ignores size for black holes.
+- `picture`: an integer from 0 to 2. The game saves this value, but the galaxy map renderer currently ignores it.
 - `visited`, `sg_mask` (stargates) and `jg_mask` (jump gates): player masks from 0 to 255. Bit `1 << player.id` represents that player. Gate masks are cached; colony recalculation can replace them from buildings. Setting a bit does not construct a gate.
 
-`in_nebula` is a read-only Boolean from the last native nebula calculation. Moving a star or nebula does not refresh it mid-callback. `size` and `picture` are also read-only.
+`size` and `picture` are generated independently and do not change when you assign `spectral_class`.
+
+`in_nebula` is a read-only Boolean from the last native nebula calculation. Moving a star or nebula does not refresh it mid-callback.
 
 `system.planets:all()` returns planets in orbit order. Use `set_wormhole(system_or_nil)` for reciprocal links and `delete()` for an eligible non-home system. `game.systems:copy(source)` creates a candidate system.
 

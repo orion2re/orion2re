@@ -459,7 +459,7 @@ namespace orion2re::lua::game::internal {
                 lua_pushinteger(lua_state, system.x);
             } else if (strcmp(key, "y") == 0) {
                 lua_pushinteger(lua_state, system.y);
-            } else if (strcmp(key, "spectral_class") == 0 || strcmp(key, "color") == 0) {
+            } else if (strcmp(key, "spectral_class") == 0) {
                 lua_pushinteger(lua_state, system.spectral_class);
             } else if (strcmp(key, "special") == 0) {
                 lua_pushinteger(lua_state, system.system_special);
@@ -509,6 +509,18 @@ namespace orion2re::lua::game::internal {
                 }
                 return 0;
             }
+            if (strcmp(key, "size") == 0 || strcmp(key, "picture") == 0) {
+                const lua_Integer value = lua_tointeger(lua_state, 3);
+                if (!lua_isinteger(lua_state, 3) || value < 0 || value > 2) {
+                    return luaL_error(lua_state, "system %s must be an integer from 0 to 2", key);
+                }
+                if (strcmp(key, "size") == 0) {
+                    system.size = static_cast<std::int8_t>(value);
+                } else {
+                    system.pict_type = static_cast<std::int8_t>(value);
+                }
+                return 0;
+            }
             const lua_Integer value = luaL_checkinteger(lua_state, 3);
             if (strcmp(key, "x") == 0 || strcmp(key, "y") == 0) {
                 const std::int16_t maximum = strcmp(key, "x") == 0
@@ -525,7 +537,7 @@ namespace orion2re::lua::game::internal {
                 }
                 return 0;
             }
-            if (strcmp(key, "spectral_class") == 0 || strcmp(key, "color") == 0) {
+            if (strcmp(key, "spectral_class") == 0) {
                 if (value < STAR_CLASS_B || value > STAR_CLASS_BLACK_HOLE) {
                     return luaL_error(lua_state,
                         "system spectral class is outside its domain");

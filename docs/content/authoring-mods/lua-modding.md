@@ -160,7 +160,7 @@ Use names from these tables instead of copying numeric values. A value absent fr
 
 ## Mark home systems with yellow stars
 
-Star color is the system's `spectral_class`. `color` is an alias for the same field. Put this in `main.lua` to reserve yellow for home systems on a new map. The late hook changes the stars after the planets have been generated; it does not reroll planets or run when loading a save.
+Star color is the system's `spectral_class`. Put this in `main.lua` to reserve yellow for home systems on a new map. The late hook changes the stars after the planets have been generated; it does not reroll planets or run when loading a save.
 
 ```lua
 events.on("new_game.postprocess", function()
@@ -172,9 +172,9 @@ events.on("new_game.postprocess", function()
     end
     for _, system in ipairs(game.systems:all()) do
         if homes[system.id] then
-            system.color = colors.g
-        elseif system.color == colors.g then
-            system.color = colors.k
+            system.spectral_class = colors.g
+        elseif system.spectral_class == colors.g then
+            system.spectral_class = colors.k
         end
     end
 end)

@@ -33,15 +33,18 @@ services.register("galaxy_generator", 1, function()
   first.name = "Étoile"
   first.sg_mask, first.jg_mask = 255, 2
   assert(first.name == "Étoile" and first.sg_mask == 255 and first.jg_mask == 2)
-  first.spectral_class = defines.star_class.k
-  assert(first.color == defines.star_class.k)
-  first.color = defines.star_class.g
+  assert(first.size == 1 and first.picture == 2)
+  for size = 0, 2 do
+    first.size, first.picture = size, 2 - size
+    assert(first.size == size and first.picture == 2 - size)
+  end
+  first.spectral_class = defines.star_class.g
   game.planets:get(2):set_special(defines.planet_special.none)
   first.special = 0
   first.visited = 3
   if first.x ~= 11 or first.y ~= 21 or
       first.spectral_class ~= 2 or first.special ~= 0 or
-      first.size ~= 4 or first.picture ~= 5 or first.visited ~= 3 or
+      first.size ~= 2 or first.picture ~= 0 or first.visited ~= 3 or
       first.wormhole ~= nil then
     error("wrong system properties")
   end

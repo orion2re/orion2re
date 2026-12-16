@@ -107,7 +107,7 @@ These are migration examples for the ordinary 1.50 getters, not raw record acces
 
 | 1.50 object | Current access | Differences and remaining gaps |
 | --- | --- | --- |
-| Stars | `game.systems` | `color` aliases `spectral_class`. `wormhole` is a system or `nil`. Replace `orbits` with `system.planets:all()` and `planet.orbit`. `in_nebula` is Boolean, not a numeric flag. `sg_mask` and `jg_mask` consistently mean stargates and jump gates respectively; the 1.50 getter and setter used opposite mappings. |
+| Stars | `game.systems` | Replace `color` with `spectral_class`. `wormhole` is a system or `nil`. Replace `orbits` with `system.planets:all()` and `planet.orbit`. `in_nebula` is Boolean, not a numeric flag. `sg_mask` and `jg_mask` consistently mean stargates and jump gates respectively; the 1.50 getter and setter used opposite mappings. |
 | Players | `game.players` | `home_planet` and `home_system` are objects or `nil`; use `has_trait(id)` for trait checks. No `race`, `ruler`, `spies`, or `freighted_pop` fields. |
 | Planets | `game.planets` | `star` becomes `system`, `type` becomes `planet_type`. No `colony`, `image`, `food_base`, or `flags`. |
 | Ships | `game.ships` | Use `owner_id` or `owner` for `player`, and `system` where applicable. No design, destination, turns left, crew experience, detailed damage, or leader fields on live ships. |
