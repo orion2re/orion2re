@@ -265,8 +265,7 @@ namespace REPORT {
                                             planet_idx = MAINPUPS::New_Colony_Selection_Popup(star_idx, colony_base == nullptr);
                                         } else {
                                             do {
-                                                MOX::player[player_idx].bc += refund;
-                                                colony_base->buildings[BUILDING_COLONY_BASE] = 0;
+                                                COLONIZE::Scrap_Colony_Base(colony_base);
                                                 colony_base = Player_Colony_Base_At_Star(player_idx, star_idx);
                                             } while (colony_base != nullptr);
                                             break;
@@ -301,8 +300,7 @@ namespace REPORT {
                                             struct_::Set_Bit_Field(done_colonize_check, star_idx);
                                             if (colony_base != nullptr) {
                                                 do {
-                                                    MOX::player[player_idx].bc += TECHDATA::buildings[BUILDING_COLONY_BASE].cost / 2;
-                                                    colony_base->buildings[BUILDING_COLONY_BASE] = 0;
+                                                    COLONIZE::Scrap_Colony_Base(colony_base);
                                                     colony_base = Player_Colony_Base_At_Star(player_idx, star_idx);
                                                 } while (colony_base != nullptr);
                                             }
