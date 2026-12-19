@@ -2809,6 +2809,7 @@
       description: "Experience, availability, hiring, and special-leader settings.",
       fields: [
         { id: "experience_thresholds", title: "Experience thresholds", description: "Experience required for leader levels two through six.", bind: ["experience_thresholds"], type: { kind: "array", count: 5, index_base: 2, element: { type: "uint16" } } },
+        { id: "max_level", title: "Maximum natural leader level", description: "Highest level leaders can earn from experience alone. Warlord can grant an extra level, but no leader can exceed level six.", type: "uint8", constraints: { min: 1, max: 6 }, bind: ["max_level"] },
         { id: "availability", title: "Availability", description: "Candidate-pool settings for available leaders.", type: { kind: "record", fields: [
           { id: "base_amount", title: "Base amount", description: "Base leader candidate-pool size after player count.", type: "uint8", bind: ["base_amount"] },
           { id: "increment_step", title: "Increment step", description: "Turns between candidate-pool increases.", type: "uint8", constraints: { min: 1 }, bind: ["increment_step"] },
@@ -4033,6 +4034,7 @@
       remarks: "The availability increment must be nonzero. Special leader IDs use the complete unsigned-byte domain; values outside the restored 67-entry table safely disable the corresponding special case.",
       examples: [
         "leaders progression experience_thresholds 2 = 60;",
+        "leaders progression max_level = 6;",
         "leaders progression availability increment_step = 5;",
         "leaders progression special_leaders advanced_government_leader_id = 47;",
       ],
@@ -4042,6 +4044,7 @@
       bind_root: { header: "game/officer.h", symbol: "OFFICER::progression" },
       default: {
         experience_thresholds: [60, 150, 300, 500, 1000],
+        max_level: 5,
         availability: { base_amount: 10, increment_step: 5, charismatic_bonus: 10 },
         hire_chance: { initial_delay: 5, charismatic_bonus: 5, repulsive_penalty: 10 },
         special_leaders: { advanced_government_leader_id: 47, random_skills_colony_leader_id: 41, random_skills_ship_officer_id: 52 },
@@ -8166,7 +8169,7 @@
     leader_warlord_bonus: {
       title: "Warlord bonus for leaders",
       description: "Raises Warlord leaders' effective level by one at every XP tier without changing their experience.",
-      remarks: "False preserves classic behavior, where Warlord grants the extra level only at 1000 XP.",
+      remarks: "False preserves classic behavior, where Warlord grants the extra level at the configured level-six XP threshold (1000 XP by default). The effective leader level never exceeds six.",
       examples: ["leaders leader_warlord_bonus = true;"],
       group: "gameplay",
       namespace: "leaders",

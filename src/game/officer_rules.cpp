@@ -24,35 +24,27 @@ namespace OFFICER {
     }
 
     int16_t __cdecl Get_Officer_Level(int16_t leader_idx) {
-        int16_t current_xp = MOX::leaders[leader_idx].xp;
-
-        int16_t level = Get_Officer_Base_Level(current_xp, 0);
-
-        if (level > 5) {
-            level = 5;
-        }
-
-        return level;
+        return Get_Officer_Base_Level(MOX::leaders[leader_idx].xp, 0);
     }
 
     int16_t __cdecl Get_Officer_Base_Level(int16_t xp, int8_t warlord) {
+        constexpr int16_t last_threshold = MAX_LEADER_LEVEL - 2;
         int16_t level = 0;
-        for (int16_t threshold_idx = 4; threshold_idx >= 0; --threshold_idx) {
+        for (int16_t threshold_idx = last_threshold; threshold_idx >= 0; --threshold_idx) {
             if (xp >= progression.experience_thresholds[threshold_idx]) {
                 level = (int16_t)(threshold_idx + 1);
                 break;
             }
         }
 
-        if (level == 5) {
-            --level;
-        }
+        level = std::min<int16_t>(level, progression.max_level - 1);
 
-        if (warlord != 0 && (leader_warlord_bonus != 0 || xp >= progression.experience_thresholds[4])) {
+        if (warlord != 0 &&
+            (leader_warlord_bonus != 0 || xp >= progression.experience_thresholds[last_threshold])) {
             ++level;
         }
 
-        return level;
+        return std::min<int16_t>(level, MAX_LEADER_LEVEL - 1);
     }
 
     int32_t __cdecl Officer_Skill_Bonus(uint32_t unused, int16_t leader_idx, int16_t skill_idx) {
@@ -88,13 +80,7 @@ namespace OFFICER {
             warlord = MOX::player[player_idx].traits[TRAIT_WARLORD];
         }
 
-        int16_t level = Get_Officer_Base_Level(xp, warlord);
-
-        if (level > 5) {
-            level = 5;
-        }
-
-        return level;
+        return Get_Officer_Base_Level(xp, warlord);
     }
 
     int16_t __cdecl Officer_Skill_Value(int16_t leader_index) {
@@ -178,8 +164,10 @@ namespace OFFICER {
         s_leader_data& leader = MOX::leaders[leader_index];
         int16_t current_level = Get_Officer_Base_Level(leader.xp, 0);
 
-        // Increase level if not already at max (level 5 / Elite)
-        if (current_level >= 0 && current_level < 5 &&
+        // Classic dismissal can advance XP to the Warlord-only threshold.
+        const int16_t max_level = progression.max_level == CLASSIC_LEADER_MAX_LEVEL
+            ? MAX_LEADER_LEVEL : progression.max_level;
+        if (current_level < max_level - 1 &&
             progression.experience_thresholds[current_level] <= 30000) {
             leader.xp = (int16_t)progression.experience_thresholds[current_level];
         }

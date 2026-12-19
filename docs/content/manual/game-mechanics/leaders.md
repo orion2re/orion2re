@@ -50,3 +50,5 @@ Leaders in service, who are employed or waiting for assignment, gain 1 experienc
 After a tactical victory, surviving ship officers gain additional experience based on the total hull sizes lost by the opposing side. Each lost Frigate through Doom Star contributes 1 through 6 points respectively. The total is halved and rounded down, with a minimum award of 1 experience point.
 
 The experience needed for each level is configurable. The built-in thresholds are listed in the [Leaders and officers settings](../../generated/configuration/leaders-and-officers.md).
+
+Leaders normally reach level 5 through experience alone. Set `leaders progression max_level = 6;` to let both colony leaders and ship officers reach level 6 at the configured level-six threshold (1000 XP by default). The setting accepts levels 1 through 6 and caps experience-based progression before applying Warlord. No leader can exceed level 6, even with `leaders leader_warlord_bonus = true;`.

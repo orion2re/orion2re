@@ -2398,6 +2398,7 @@ DOCTEST_TEST_CASE("leader progression settings preserve 1.50 defaults and bounds
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(OFFICER::progression.experience_thresholds[0] == 60);
     DOCTEST_CHECK(OFFICER::progression.experience_thresholds[4] == 1000);
+    DOCTEST_CHECK(OFFICER::progression.max_level == 5);
     DOCTEST_CHECK(OFFICER::progression.availability.base_amount == 10);
     DOCTEST_CHECK(OFFICER::progression.availability.increment_step == 5);
     DOCTEST_CHECK(OFFICER::progression.hire_chance.initial_delay == 5);
@@ -2413,6 +2414,7 @@ DOCTEST_TEST_CASE("leader progression settings preserve 1.50 defaults and bounds
     config::s_cfg_diagnostic diagnostic;
     DOCTEST_REQUIRE(Append_Decoded_(
         "leaders progression experience_thresholds 2 = 75;"
+        "leaders progression max_level = 6;"
         "leaders progression availability base_amount = 12;"
         "leaders progression availability increment_step = 4;"
         "leaders progression availability charismatic_bonus = 11;"
@@ -2428,6 +2430,7 @@ DOCTEST_TEST_CASE("leader progression settings preserve 1.50 defaults and bounds
     DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(OFFICER::progression.experience_thresholds[0] == 75);
+    DOCTEST_CHECK(OFFICER::progression.max_level == 6);
     DOCTEST_CHECK(OFFICER::progression.availability.base_amount == 12);
     DOCTEST_CHECK(OFFICER::progression.availability.increment_step == 4);
     DOCTEST_CHECK(OFFICER::progression.availability.charismatic_bonus == 11);
@@ -2442,6 +2445,12 @@ DOCTEST_TEST_CASE("leader progression settings preserve 1.50 defaults and bounds
     DOCTEST_CHECK(
         OFFICER::progression.special_leaders.random_skills_ship_officer_id == 255);
 
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "leaders progression max_level = 0;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "leaders progression max_level = 7;", &writes, &diagnostic));
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
         "leaders progression availability increment_step = 0;",

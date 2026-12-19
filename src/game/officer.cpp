@@ -146,9 +146,7 @@ namespace OFFICER {
     }
 
     /**
-     * Increases an officer's experience to the minimum required for the next level.
-     * The experience thresholds are 60, 150, 300, 500, and 1000 for levels 1 through 5.
-     * If the officer is already at the maximum level (5), no change is made.
+     * Deassigns an officer and advances their experience if another tier is available.
      */
     void __cdecl Deassign_Officer(int16_t leader_idx) {
         s_leader_data& leader = MOX::leaders[leader_idx];
@@ -3472,20 +3470,22 @@ namespace OFFICER {
                 fonts::Print(label_x, label_y, label);
             }
 
-            int16_t level = OFFICER::Owned_Officer_Level(officer_id);
-            if (level > 4) {
-                level = 4;
+            const bool lower_cap = progression.max_level < CLASSIC_LEADER_MAX_LEVEL;
+            const int16_t last_threshold = (lower_cap ? progression.max_level : MAX_LEADER_LEVEL) - 2;
+            if (last_threshold >= 0) {
+                const int16_t level = lower_cap
+                    ? Get_Officer_Level(officer_id) : Owned_Officer_Level(officer_id);
+                const STRBUILD::s_named_argument arguments[] = {
+                    STRBUILD::Named_Argument("XP", leader.xp),
+                    STRBUILD::Named_Argument("NEXTLVL",
+                        progression.experience_thresholds[std::min(level, last_threshold)]),
+                };
+                TEXT_FORMAT::Print(
+                    TEXT_FORMAT::format[TEXT_FORMAT::ROW_LEADER_XP],
+                    arguments,
+                    sizeof(arguments) / sizeof(arguments[0]),
+                    static_cast<int16_t>(current_y + fonts::Get_Font_Height()));
             }
-            const STRBUILD::s_named_argument arguments[] = {
-                STRBUILD::Named_Argument("XP", leader.xp),
-                STRBUILD::Named_Argument(
-                    "NEXTLVL", OFFICER::progression.experience_thresholds[level]),
-            };
-            TEXT_FORMAT::Print(
-                TEXT_FORMAT::format[TEXT_FORMAT::ROW_LEADER_XP],
-                arguments,
-                sizeof(arguments) / sizeof(arguments[0]),
-                static_cast<int16_t>(current_y + fonts::Get_Font_Height()));
 
             text_colors.colors[0] = '=';
         }

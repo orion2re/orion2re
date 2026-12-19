@@ -646,6 +646,7 @@ DOCTEST_TEST_CASE("leader Warlord bonus applies at every XP tier when enabled") 
         {1000, 4},
     };
 
+    const uint8_t saved_warlord_bonus = OFFICER::leader_warlord_bonus;
     OFFICER::leader_warlord_bonus = 0;
     for (const s_level_case& test_case : cases) {
         DOCTEST_CHECK(OFFICER::Get_Officer_Base_Level(test_case.xp, 0) ==
@@ -659,6 +660,38 @@ DOCTEST_TEST_CASE("leader Warlord bonus applies at every XP tier when enabled") 
         DOCTEST_CHECK(OFFICER::Get_Officer_Base_Level(test_case.xp, 1) ==
                       test_case.base_level + 1);
     }
+    OFFICER::leader_warlord_bonus = saved_warlord_bonus;
+}
+
+DOCTEST_TEST_CASE("level six is available through XP and is the absolute leader cap") {
+    test_ground_commando_runtime::Reset_();
+    const auto saved_progression = OFFICER::progression;
+    const uint8_t saved_warlord_bonus = OFFICER::leader_warlord_bonus;
+    OFFICER::progression.max_level = 6;
+    OFFICER::progression.experience_thresholds[4] = 750;
+
+    for (const int8_t type : {LEADER_TYPE_SHIP, LEADER_TYPE_COLONY}) {
+        test_ground_commando_runtime::Set_Leader_(0, 0, type, 0);
+        s_leader_data* leader = test_ground_commando_runtime::Leader_(0);
+        MOX::player[0].traits[TRAIT_WARLORD] = 0;
+        OFFICER::leader_warlord_bonus = 0;
+
+        leader->xp = 749;
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4);
+        leader->xp = 750;
+        DOCTEST_CHECK(OFFICER::Get_Officer_Level(0) == 5);
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+
+        MOX::player[0].traits[TRAIT_WARLORD] = 1;
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+        OFFICER::leader_warlord_bonus = 1;
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+        leader->xp = 749;
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+    }
+
+    OFFICER::progression = saved_progression;
+    OFFICER::leader_warlord_bonus = saved_warlord_bonus;
 }
 
 DOCTEST_TEST_CASE("population enforcement accepts the physical colony capacity") {
@@ -707,6 +740,7 @@ DOCTEST_TEST_CASE("leader XP advancement ignores the effective Warlord bonus") {
     };
 
     test_ground_commando_runtime::Reset_();
+    const uint8_t saved_warlord_bonus = OFFICER::leader_warlord_bonus;
     OFFICER::leader_warlord_bonus = 1;
     for (const s_advance_case& test_case : cases) {
         s_leader_data* leader = test_ground_commando_runtime::Leader_(0);
@@ -714,6 +748,36 @@ DOCTEST_TEST_CASE("leader XP advancement ignores the effective Warlord bonus") {
         OFFICER::Increase_Officer_Level_By_One(0);
         DOCTEST_CHECK(leader->xp == test_case.expected_xp);
     }
+    OFFICER::leader_warlord_bonus = saved_warlord_bonus;
+}
+
+DOCTEST_TEST_CASE("forced leader XP advancement observes nonclassic natural caps") {
+    test_ground_commando_runtime::Reset_();
+    const auto saved_progression = OFFICER::progression;
+    s_leader_data* leader = test_ground_commando_runtime::Leader_(0);
+
+    OFFICER::progression.max_level = 6;
+    leader->xp = 500;
+    OFFICER::Increase_Officer_Level_By_One(0);
+    DOCTEST_CHECK(leader->xp == 1000);
+    DOCTEST_CHECK(OFFICER::Get_Officer_Level(0) == 5);
+    leader->xp = 1001;
+    OFFICER::Increase_Officer_Level_By_One(0);
+    DOCTEST_CHECK(leader->xp == 1001);
+
+    OFFICER::progression.max_level = 3;
+    leader->xp = 150;
+    OFFICER::Increase_Officer_Level_By_One(0);
+    DOCTEST_CHECK(leader->xp == 150);
+    DOCTEST_CHECK(OFFICER::Get_Officer_Base_Level(1000, 0) == 2);
+
+    OFFICER::progression.max_level = 1;
+    leader->xp = 0;
+    OFFICER::Increase_Officer_Level_By_One(0);
+    DOCTEST_CHECK(leader->xp == 0);
+    DOCTEST_CHECK(OFFICER::Get_Officer_Base_Level(1000, 0) == 0);
+
+    OFFICER::progression = saved_progression;
 }
 
 DOCTEST_TEST_CASE("leader XP advancement does not narrow unreachable thresholds") {

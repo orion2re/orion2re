@@ -21,8 +21,12 @@ namespace OFFICER {
         uint8_t ship;
     };
 
+    constexpr int16_t MAX_LEADER_LEVEL = 6;
+    constexpr int16_t CLASSIC_LEADER_MAX_LEVEL = 5;
+
     struct s_leader_progression {
-        uint16_t experience_thresholds[5];
+        uint16_t experience_thresholds[MAX_LEADER_LEVEL - 1];
+        uint8_t max_level;
         struct {
             uint8_t base_amount;
             uint8_t increment_step;
