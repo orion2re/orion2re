@@ -6,6 +6,7 @@ from pathlib import Path
 import plistlib
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -274,8 +275,7 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "app icon"):
                 packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
 
-    @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
-    def test_native_ditto_packaging(self):
+    def native_mac_build(self):
         exe = self.build / "orion2re"
         exe.write_bytes(synthetic_executable("osx-arm64"))
         exe.chmod(0o755)
@@ -288,6 +288,11 @@ class PackagingTests(unittest.TestCase):
         resources.mkdir()
         icon = b"icns\x00\x00\x00\x08"
         (resources / "orion2re.icns").write_bytes(icon)
+        return icon
+
+    @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
+    def test_native_ditto_packaging(self):
+        icon = self.native_mac_build()
         for version in (None, "main", "v2.0.0"):
             with self.subTest(version=version):
                 archive = self.package("osx-arm64", version=version)
@@ -299,6 +304,19 @@ class PackagingTests(unittest.TestCase):
                                          packaging.SOURCE_CONFIG.read_bytes())
                     else:
                         self.assertNotIn(packaging.CONFIG_PATH, result.namelist())
+                archive.unlink()
+
+    @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
+    def test_native_ditto_omits_extended_attributes(self):
+        self.native_mac_build()
+        for path in (self.build / "orion2re", self.build / "data/extra.dat"):
+            subprocess.run(["xattr", "-w", "com.example.test", "1", str(path)], check=True)
+        for version in (None, "v2.0.0"):
+            with self.subTest(version=version):
+                archive = self.package("osx-arm64", version=version)
+                with zipfile.ZipFile(archive) as result:
+                    self.assertEqual([name for name in result.namelist()
+                                      if "__MACOSX" in name or "/._" in f"/{name}"], [])
                 archive.unlink()
 
 

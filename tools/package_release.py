@@ -253,7 +253,10 @@ def package(platform, build_dir, output_dir, source_mods=SOURCE_MODS, version=No
         stage_distribution(platform, build_dir.resolve(), stage, version=version)
         archive_path = temporary / filename
         if platform == "osx-arm64":
-            subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc",
+            # Extended attributes would become AppleDouble "._" entries, which the
+            # archive checks reject. The executable's signature is embedded in the
+            # Mach-O file, so nothing in the package needs them.
+            subprocess.run(["ditto", "-c", "-k", "--norsrc", "--noextattr",
                             str(stage), str(archive_path)], check=True)
         else:
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
