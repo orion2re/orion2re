@@ -7,6 +7,10 @@
 - Added `interface window_x` and `interface window_y` to request a startup window position. Leave both unset for automatic placement. Some window managers may ignore the requested position. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
 - Added `interface window_resizable = false;` to disable resizing in windowed mode. The window can still be moved, and resizing remains enabled by default.
 
+### macOS
+
+- Added a standalone macOS app, built from source with the `orion2re-standalone-app` target. It holds its own data, finds a GOG or Steam install of the original game, and keeps saves, settings, and mods in `~/Library/Application Support/orion2re`. If it cannot find the game, it asks you to choose the app or folder and remembers the choice. Steam detection has not been tried with a real Steam install. The release ZIP still contains the portable app. See [Standalone macOS app](manual/overview/file-locations.md#standalone-macos-app).
+
 ### Fixes
 
 - Bulk ship relocation confirmations no longer reveal the names of unexplored destination systems.

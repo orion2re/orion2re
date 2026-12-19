@@ -10,6 +10,8 @@ Orion2 Redone runs natively on Windows, OS X/macOS, and Linux. Windows and Linux
 
 The original version 1.31 data from Steam or GOG is supported. A CD installation must first be updated with the official 1.31 patch. Orion2 Redone does not include or replace these files.
 
+The standalone macOS app finds a GOG or Steam install by itself and only reads from it. See [File locations](file-locations.md#standalone-macos-app).
+
 ## Saved games
 
 Orion2 Redone can load save games created by the original version 1.31 game.

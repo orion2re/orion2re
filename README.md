@@ -211,6 +211,10 @@ Use a game directory appropriate for that platform, such as
 `-DORION2RE_GAME_DIR="C:/Games/Master of Orion II"` on Windows. Launch
 `orion2re.exe` on Windows or `Orion2 Redone.app` on macOS after a release build.
 macOS debug builds use the `orion2re` executable directly.
+On macOS, the `orion2re-standalone-app` target builds a self-contained app that
+finds the original game files itself. It is created as `Orion2 Redone.app` under
+`standalone/` in the build folder; see
+[File locations](docs/content/manual/overview/file-locations.md#standalone-macos-app).
 
 For additional profiles, including sanitizer and router-only builds, see
 [`CMakePresets.json`](CMakePresets.json). The `linux-router` preset builds only
@@ -225,7 +229,8 @@ When enabled, messages go to SDL's usual platform output and to
 launch the macOS `.app` with `open -n "Orion2 Redone.app" --args -log`, look in
 the bundle's `Contents/Resources/logs/` instead. With Linux XDG paths enabled,
 the file is under `$XDG_STATE_HOME/orion2re/logs/` (by default,
-`~/.local/state/orion2re/logs/`). The log is flushed after every message, so it
+`~/.local/state/orion2re/logs/`). The standalone macOS app writes its log to
+`~/Library/Logs/orion2re/logs/`. The log is flushed after every message, so it
 can show what happened just before a crash.
 
 #### Debugging a crash without ASan
