@@ -8,6 +8,7 @@ namespace OFFICER {
     // Legacy galaxy-map UI encoding for race-only fleet labels. The first tagged
     // value represents ship-stack head node 9; subsequent values are contiguous.
     constexpr int16_t RACE_ONLY_SHIP_NODE_FIRST_INDEX = MAX_PLAYERS + 1;
+    constexpr int32_t MAX_OFFICER_XP = 30000;
 
     char s_OFFICER_LBX_00556980[16] = "OFFICER.LBX";
     s_colors normal_text_colors = {{61, 68, 67, 68, 68, 68, 68, 68}};
@@ -2305,12 +2306,24 @@ namespace OFFICER {
     }
 
     void __cdecl Check_For_Officer_Level() {
+        const auto [numerator, denominator] = instructor_xp_ratio;
+        int16_t instructor_bonuses[MAX_PLAYERS] = {};
+        const bool instructor_trains_leaders = numerator > 0 && denominator > 0;
+        if (instructor_trains_leaders) {
+            // Take the bonuses before any Instructor can level up this turn.
+            ERICNET::Best_Instructor_Bonus(instructor_bonuses);
+        }
+
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            s_leader_data& leader = MOX::leaders[i];
+            const s_leader_data& leader = MOX::leaders[i];
+            const int16_t owner = leader.player_index;
 
             // A status of 0 or 1 indicates the leader is in active service (hired or standby)
-            if ((leader.status == 1 || leader.status == 0) && (int8_t)leader.player_index != -1) {
-                Give_Officer_XP(static_cast<int16_t>(leader.player_index), i, 1);
+            if ((leader.status == 1 || leader.status == 0) && owner >= 0 && owner < MAX_PLAYERS) {
+                const int32_t bonus_xp = instructor_trains_leaders
+                    ? static_cast<int32_t>(instructor_bonuses[owner]) * numerator / denominator : 0;
+                const auto turn_xp = static_cast<int16_t>(std::min(1 + bonus_xp, MAX_OFFICER_XP));
+                Give_Officer_XP(owner, i, turn_xp);
             }
         }
     }
@@ -2816,11 +2829,9 @@ namespace OFFICER {
             current_level = OFFICER::Owned_Officer_Level(leader_idx);
         }
 
-        MOX::leaders[leader_idx].xp += xp_amount;
-
-        if (MOX::leaders[leader_idx].xp > 30000) {
-            MOX::leaders[leader_idx].xp = 30000;
-        }
+        const int32_t total_xp = static_cast<int32_t>(MOX::leaders[leader_idx].xp) + xp_amount;
+        MOX::leaders[leader_idx].xp = static_cast<int16_t>(std::clamp<int32_t>(
+            total_xp, std::numeric_limits<int16_t>::min(), MAX_OFFICER_XP));
 
         if (MOX::leaders[leader_idx].player_index == -1) {
             new_level = Get_Officer_Level(leader_idx);

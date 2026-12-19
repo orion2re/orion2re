@@ -3370,6 +3370,101 @@ DOCTEST_TEST_CASE("ground Commando settings preserve classic defaults") {
     DOCTEST_CHECK(invasion::ground_commando_attacker_x2 == 1);
 }
 
+DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::instructor_xp_ratio.numerator == 0);
+    DOCTEST_CHECK(OFFICER::instructor_xp_ratio.denominator == 1);
+
+    const auto variable = Variable_Id_("leaders.instructor_xp_ratio");
+    DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+    const auto* group = config::Get_Config_Group(config::Get_Variable_Group(variable));
+    DOCTEST_REQUIRE(group != nullptr);
+    DOCTEST_CHECK(group->save);
+    DOCTEST_CHECK(group->synchronize);
+
+    struct s_world_scope {
+        s_leader_data* saved_leaders = MOX::leaders;
+        s_player* saved_players = MOX::player;
+        s_leader_data leaders[MAX_LEADERS] = {};
+        s_player players[MAX_PLAYERS] = {};
+
+        s_world_scope() {
+            MOX::leaders = leaders;
+            MOX::player = players;
+        }
+
+        ~s_world_scope() {
+            MOX::leaders = saved_leaders;
+            MOX::player = saved_players;
+        }
+    } world;
+
+    const auto check_turn = [&](int16_t instructor_xp, int16_t learner_xp) {
+        for (auto& leader : world.leaders) {
+            leader = {};
+            leader.player_index = -1;
+            leader.location = -1;
+        }
+        auto* leaders = world.leaders;
+        for (int idx = 0; idx < 6; ++idx) {
+            leaders[idx].player_index = 0;
+            leaders[idx].type = LEADER_TYPE_SHIP;
+        }
+        leaders[0].type = LEADER_TYPE_COLONY;
+        leaders[0].special_skills = LEADER_COLONY_SKILL_INSTRUCTOR2;
+        leaders[0].xp = 149; // Bonus 3, rising to 4 when promoted this turn.
+        leaders[1].type = LEADER_TYPE_COLONY;
+        leaders[1].special_skills = LEADER_COLONY_SKILL_INSTRUCTOR;
+        leaders[2].status = 1; // Waiting for assignment still earns XP.
+        leaders[3].type = LEADER_TYPE_COLONY;
+        leaders[3].special_skills = LEADER_COLONY_SKILL_INSTRUCTOR2;
+        leaders[3].xp = 500;
+        leaders[3].eta = 1; // Stronger, but hasn't arrived yet.
+        leaders[4].player_index = 1;
+        leaders[5].status = 3; // Not eligible for turn XP.
+        leaders[6].player_index = 0;
+        leaders[6].type = LEADER_TYPE_SHIP;
+        leaders[6].xp = 29999;
+
+        OFFICER::Check_For_Officer_Level();
+        DOCTEST_CHECK(static_cast<int>(leaders[0].xp) == instructor_xp);
+        DOCTEST_CHECK(static_cast<int>(leaders[1].xp) == learner_xp);
+        DOCTEST_CHECK(static_cast<int>(leaders[2].xp) == learner_xp);
+        DOCTEST_CHECK(static_cast<int>(leaders[4].xp) == 1);
+        DOCTEST_CHECK(static_cast<int>(leaders[5].xp) == 0);
+        DOCTEST_CHECK(static_cast<int>(leaders[6].xp) == 30000);
+        DOCTEST_CHECK(static_cast<int>(leaders[7].xp) == 0);
+    };
+
+    check_turn(150, 1);
+
+    config::s_cfg_diagnostic diagnostic;
+    const auto configure_ratio = [&](const char* setting) {
+        config::s_config_write_set writes;
+        DOCTEST_REQUIRE(Append_Decoded_(setting, &writes, &diagnostic));
+        DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+        DOCTEST_REQUIRE(config::Commit_State(&state));
+    };
+    configure_ratio("leaders instructor_xp_ratio = 1/2;");
+    DOCTEST_CHECK(OFFICER::instructor_xp_ratio.numerator == 1);
+    DOCTEST_CHECK(OFFICER::instructor_xp_ratio.denominator == 2);
+    check_turn(151, 2);
+    OFFICER::Give_Officer_XP(0, 2, 5);
+    DOCTEST_CHECK(static_cast<int>(world.leaders[2].xp) == 7); // Explicit awards are not scaled.
+
+    configure_ratio("leaders instructor_xp_ratio = 32767/1;");
+    check_turn(30000, 30000);
+    configure_ratio("leaders instructor_xp_ratio = -1/2;");
+    check_turn(150, 1);
+
+    config::s_config_write_set writes;
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "leaders instructor_xp_ratio = 1/0;", &writes, &diagnostic));
+    configure_ratio("leaders instructor_xp_ratio = 0/1;");
+}
+
 DOCTEST_TEST_CASE("leader Warlord setting preserves the classic default") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));

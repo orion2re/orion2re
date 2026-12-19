@@ -8166,6 +8166,19 @@
       },
     },
 
+    instructor_xp_ratio: {
+      title: "Instructor bonus to leader experience",
+      description: "Multiplies the empire's best Instructor bonus and adds the result, rounded down, to each eligible leader's normal one XP per turn.",
+      remarks: "Uses the same Instructor eligibility and non-stacking rule as ship-crew training. An Instructor can benefit from their own bonus. Zero (the default) and negative ratios disable the extra leader XP. Ship-crew and combat XP awards are unchanged.",
+      examples: ["leaders instructor_xp_ratio = 1/2;"],
+      group: "gameplay",
+      namespace: "leaders",
+      type: "ratio16",
+      default: "0/1",
+      bind_root: { header: "game/officer.h", symbol: "OFFICER::instructor_xp_ratio" },
+      bind: ["numerator", "denominator"],
+    },
+
     leader_warlord_bonus: {
       title: "Warlord bonus for leaders",
       description: "Raises Warlord leaders' effective level by one at every XP tier without changing their experience.",

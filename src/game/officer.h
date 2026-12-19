@@ -15,6 +15,7 @@ namespace OFFICER {
     extern uint8_t rejected_offer_keeps_timer;
     extern uint8_t leaders_no_limit;
     extern uint8_t loknar_gives_no_tech;
+    extern s_ratio16 instructor_xp_ratio;
 
     struct s_commando_hire_cost {
         uint8_t colony;

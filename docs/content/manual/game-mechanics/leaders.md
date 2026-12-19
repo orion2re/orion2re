@@ -47,6 +47,8 @@ Technologies brought by a leader are included in the skill value, so a leader of
 
 Leaders in service, who are employed or waiting for assignment, gain 1 experience point per turn.
 
+Set `leaders instructor_xp_ratio = 1/2;` to add half of the empire's best eligible Instructor bonus to each leader's turn XP, rounded down. For example, an Instructor bonus of 5 adds 2 XP, for a total of 3 XP per turn. Instructors do not stack and can benefit from their own bonus. The default `0/1` disables this extra leader XP. Combat and ship-crew XP awards are not scaled by this setting.
+
 After a tactical victory, surviving ship officers gain additional experience based on the total hull sizes lost by the opposing side. Each lost Frigate through Doom Star contributes 1 through 6 points respectively. The total is halved and rounded down, with a minimum award of 1 experience point.
 
 The experience needed for each level is configurable. The built-in thresholds are listed in the [Leaders and officers settings](../../generated/configuration/leaders-and-officers.md).
