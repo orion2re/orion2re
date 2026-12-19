@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <vector>
 
 #include "doctest/doctest.h"
 #include "standalone_game_files.h"
@@ -200,4 +201,154 @@ TEST_CASE_FIXTURE(s_standalone_fixture, "A failed save does not hide a discovere
     std::string directory;
     CHECK(startup::Resolve_Standalone_Game_Files(Utf8_(Path("missing")) + "/", roots, &directory, nullptr));
     CHECK(Is_Folder_(directory, Path("apps/Whatever.app/Contents/Resources/game")));
+}
+
+namespace {
+    // Scripted player: each Choose answers with the next selection, and an empty one is Cancel.
+    struct s_script {
+        std::vector<std::string> selections;
+        std::vector<bool> asks;
+        std::vector<std::string> messages;
+        size_t choose_calls = 0;
+    };
+
+    bool Scripted_Ask_(void* userdata, const std::string& message) {
+        s_script* script = static_cast<s_script*>(userdata);
+        script->messages.push_back(message);
+        const size_t index = script->messages.size() - 1;
+        return index >= script->asks.size() || script->asks[index];
+    }
+
+    bool Scripted_Choose_(void* userdata, std::string* selection) {
+        s_script* script = static_cast<s_script*>(userdata);
+        const size_t index = script->choose_calls++;
+        if (index >= script->selections.size() || script->selections[index].empty()) return false;
+        *selection = script->selections[index];
+        return true;
+    }
+
+    startup::s_game_files_prompts Prompts_(s_script* script) {
+        return {script, Scripted_Ask_, Scripted_Choose_};
+    }
+} // namespace
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "A good first choice is returned and remembered") {
+    Make_Game_Files_(Path("game"));
+    s_script script{{Utf8_(Path("game"))}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(Is_Folder_(directory, Path("game")));
+    CHECK(Is_Folder_(Remembered_Folder_(Path("config")), Path("game")));
+    REQUIRE(script.messages.size() == 1);
+    CHECK(script.messages[0].find("1.31") != std::string::npos);
+    CHECK(script.messages[0].find("GOG or Steam") != std::string::npos);
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "A bad choice is explained and the player chooses again") {
+    Write_File_(Path("wrong/readme.txt"));
+    Make_Game_Files_(Path("game"));
+    s_script script{{Utf8_(Path("wrong")), Utf8_(Path("game"))}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(Is_Folder_(directory, Path("game")));
+    CHECK(script.choose_calls == 2);
+    REQUIRE(script.messages.size() == 2);
+    CHECK(script.messages[1].find("DIPLOMAT.LBX") != std::string::npos);
+    CHECK(script.messages[1].find("app or folder") != std::string::npos);
+    CHECK(script.messages[1].find("patch") == std::string::npos);
+    CHECK(Is_Folder_(Remembered_Folder_(Path("config")), Path("game")));
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "Choosing a game file stands for its folder") {
+    Make_Game_Files_(Path("game"));
+    s_script script{{Utf8_(Path("game/DIPLOMAT.LBX"))}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(Is_Folder_(directory, Path("game")));
+    CHECK(script.choose_calls == 1);
+    CHECK(Is_Folder_(Remembered_Folder_(Path("config")), Path("game")));
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "A game without the 1.31 patch says so") {
+    Write_File_(Path("old/DIPLOMAT.LBX"));
+    Make_Game_Files_(Path("game"));
+    s_script script{{Utf8_(Path("old")), Utf8_(Path("game"))}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    REQUIRE(script.messages.size() == 2);
+    CHECK(script.messages[1].find("1.31 patch") != std::string::npos);
+    CHECK(script.messages[1].find("PATCH13.LBX") != std::string::npos);
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "Quitting at the explanation never opens the chooser") {
+    s_script script{{}, {false}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory = "untouched";
+    CHECK_FALSE(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(script.choose_calls == 0);
+    CHECK(directory == "untouched");
+    CHECK_FALSE(fs::exists(Path("config/game-folder.txt")));
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "Cancelling the first chooser remembers nothing") {
+    s_script script{{""}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory = "untouched";
+    CHECK_FALSE(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(script.messages.size() == 1);
+    CHECK(directory == "untouched");
+    CHECK_FALSE(fs::exists(Path("config/game-folder.txt")));
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "Cancelling after a bad choice ends the flow") {
+    Write_File_(Path("wrong/readme.txt"));
+    s_script script{{Utf8_(Path("wrong")), ""}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK_FALSE(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(script.choose_calls == 2);
+    CHECK_FALSE(fs::exists(Path("config/game-folder.txt")));
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "Quitting at the problem message ends the flow") {
+    Write_File_(Path("wrong/readme.txt"));
+    s_script script{{Utf8_(Path("wrong")), Utf8_(Path("wrong"))}, {true, false}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK_FALSE(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(script.choose_calls == 1);
+    CHECK(script.messages.size() == 2);
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "Choosing the app resolves to its game folder") {
+    Make_Gog_Roots_(*this, "Master of Orion 2.app");
+    s_script script{{Utf8_(Path("apps/Master of Orion 2.app"))}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK(startup::Choose_Standalone_Game_Files(Config(), &prompts, &directory));
+    CHECK(Is_Folder_(directory, Path("apps/Master of Orion 2.app/Contents/Resources/game")));
+    CHECK(Read_File_(Path("config/game-folder.txt")) == directory + "\n");
+}
+
+TEST_CASE_FIXTURE(s_standalone_fixture, "A failed save does not lose a good choice") {
+    Make_Game_Files_(Path("game"));
+    s_script script{{Utf8_(Path("game"))}};
+    const startup::s_game_files_prompts prompts = Prompts_(&script);
+
+    std::string directory;
+    CHECK(startup::Choose_Standalone_Game_Files(Utf8_(Path("missing")) + "/", &prompts, &directory));
+    CHECK(Is_Folder_(directory, Path("game")));
 }

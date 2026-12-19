@@ -117,6 +117,11 @@ endif()
 
 option(ORION2RE_BUILD_GAME "Build the SDL game executable" ON)
 option(ORION2RE_BUILD_TESTS "Build tests" OFF)
+# Only the game executable has Objective-C++ code; tests and other platforms never compile it.
+# Enabled here, after the option exists and before any add_subdirectory, which CMake requires.
+if(APPLE AND ORION2RE_BUILD_GAME)
+    enable_language(OBJCXX)
+endif()
 
 option(ORION2RE_USE_SYSTEM_PACKAGES
        "Use the system library for every vendored dependency instead of the bundled copy"
@@ -894,6 +899,11 @@ if(ORION2RE_BUILD_GAME)
         ${ORION2RE_LIBSMACKER_SOURCES}
         ${ORION2RE_YYJSON_SOURCES}
     )
+    if(APPLE)
+        target_sources(orion2re PRIVATE src/mac_game_files_picker.mm)
+        target_include_directories(orion2re PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+        target_link_libraries(orion2re PRIVATE "-framework AppKit")
+    endif()
     if(WIN32)
         set_source_files_properties(src/windows_crash_dump.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
         target_sources(orion2re PRIVATE src/windows_crash_dump.cpp)

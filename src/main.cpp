@@ -10,6 +10,9 @@
 #include "game/user_paths.h"
 #include "game/turn_oracle.h"
 #include "lua/lua_mod_runtime.h"
+#if defined(__APPLE__)
+#include "mac_game_files_picker.h"
+#endif
 #include "standalone_game_files.h"
 #include "startup_directory.h"
 #include "startup_options.h"
@@ -276,13 +279,27 @@ int main(int argc, char** argv) {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "game files from %s: %s",
                         remembered ? "memory" : "discovery", original_game_directory.c_str());
         } else {
-            // The next step replaces this message with a folder picker.
-            const char* message = "Orion2 Redone needs the original Master of Orion 2 version 1.31 game files "
-                                  "from GOG or Steam, and could not find them.";
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", message);
-            Show_Message_Box(nullptr, message, "Orion2 Redone", true);
+#if defined(__APPLE__)
+            // Runs before the working directory change, vfs::Init and SDL video; the panel
+            // needs none of them. Quit or Cancel is the player's choice, not a failure.
+            const startup::s_game_files_prompts prompts = {
+                nullptr,
+                [](void*, const std::string& message) { return mac_picker::Ask_To_Choose_Game_Files(message); },
+                [](void*, std::string* selection) { return mac_picker::Choose_Game_Files(selection); },
+            };
+            if (!startup::Choose_Standalone_Game_Files(user_paths::Get_Directory(user_paths::USER_DIRECTORY_CONFIG),
+                                                       &prompts, &original_game_directory)) {
+                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "game files: no folder chosen; exiting");
+                Shutdown_Game_Log_();
+                user_paths::Shutdown();
+                return EXIT_SUCCESS;
+            }
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "game files from choice: %s", original_game_directory.c_str());
+#else
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: no original game files found");
             Shutdown_Game_Log_();
             return EXIT_FAILURE;
+#endif
         }
     }
     if (standalone_app && !original_game_directory.empty()) {
