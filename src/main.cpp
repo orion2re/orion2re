@@ -14,6 +14,7 @@
 #include "mac_game_files_picker.h"
 #endif
 #include "standalone_game_files.h"
+#include "standalone_save_import.h"
 #include "startup_directory.h"
 #include "startup_options.h"
 
@@ -301,6 +302,11 @@ int main(int argc, char** argv) {
             return EXIT_FAILURE;
 #endif
         }
+        const startup::e_save_import_result import_result = startup::Offer_Save_Import(
+            user_paths::Get_Directory(user_paths::USER_DIRECTORY_CONFIG),
+            user_paths::Get_Directory(user_paths::USER_DIRECTORY_DATA), original_game_directory,
+            &startup::g_sdl_save_import_prompts);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "save import result: %d", static_cast<int>(import_result));
     }
     if (standalone_app && !original_game_directory.empty()) {
         // However the folder was found, a LANGUAGE.INI beside the original files is read from there.

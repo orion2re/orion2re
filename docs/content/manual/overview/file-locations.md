@@ -67,7 +67,9 @@ To make the app look again, quit it and delete `game-folder.txt` from the folder
 
 ### Copying existing saves
 
-The standalone app does not move files for you. To bring saves from another install, quit the game and copy your `SAVE*.GAM` files into `~/Library/Application Support/orion2re/`. Copy `HOF.M2` too if you want your Hall of Fame. Keep a backup of the originals.
+The first time the standalone app starts with no saves of its own, it looks for `SAVE*.GAM` files next to the game files it found. It also looks at the top level of the app that holds them and at the folder that holds that app. If it finds some, it asks whether to copy them. Choose the folder to copy from if there are several. The original files stay where they are and are not changed.
+
+The app never replaces a save it already has. If the copy fails, you are told, nothing is left half copied, and you are asked again at the next start. If you choose Don't Copy, it does not ask again. To copy saves later, quit the game and copy your `SAVE*.GAM` files into `~/Library/Application Support/orion2re/` yourself. Copy `HOF.M2` too if you want your Hall of Fame. Only `SAVE*.GAM` files are copied for you. The question is not asked when you start the game with `-game-dir`.
 
 ### Building the standalone macOS app
 
