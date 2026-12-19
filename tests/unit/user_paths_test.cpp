@@ -149,6 +149,16 @@ DOCTEST_TEST_SUITE("user paths") {
     }
 
 #if !defined(_WIN32)
+    DOCTEST_TEST_CASE("Find_Home_Directory drops the trailing separator") {
+        s_user_environment environment;
+        std::string home;
+        DOCTEST_REQUIRE(user_paths::Find_Home_Directory(&home));
+        DOCTEST_CHECK(home == environment.Path("home"));
+        Set_Variable_("HOME", environment.Path("home") + "/");
+        DOCTEST_REQUIRE(user_paths::Find_Home_Directory(&home));
+        DOCTEST_CHECK(home == environment.Path("home"));
+    }
+
     DOCTEST_TEST_CASE("XDG mode uses home defaults and private directories") {
         s_user_environment environment;
         DOCTEST_REQUIRE(environment.Init());

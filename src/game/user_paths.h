@@ -28,6 +28,9 @@ namespace user_paths {
     // (the bundle's Contents/Resources/, with trailing separator) for
     // installation files. Ignores XDG variables, the marker and writability.
     bool Init_Mac_Application(const char* resources_directory);
+    // The user's home folder without a trailing separator, from an absolute HOME or the
+    // account database. Needs no Init.
+    bool Find_Home_Directory(std::string* home);
     void Shutdown();
     bool Is_Enabled();
 

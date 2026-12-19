@@ -266,6 +266,14 @@ namespace user_paths {
         return true;
     }
 
+    bool Find_Home_Directory(std::string* home) {
+        std::string found;
+        if (!Find_Home_Directory_(&found)) return false;
+        if (found.size() > 1) found.pop_back();
+        *home = found;
+        return true;
+    }
+
     void Shutdown() {
         state = {};
     }

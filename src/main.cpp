@@ -10,6 +10,7 @@
 #include "game/user_paths.h"
 #include "game/turn_oracle.h"
 #include "lua/lua_mod_runtime.h"
+#include "standalone_game_files.h"
 #include "startup_directory.h"
 #include "startup_options.h"
 
@@ -263,6 +264,31 @@ int main(int argc, char** argv) {
         Shutdown_Game_Log_();
         return EXIT_FAILURE;
     }
+    if (standalone_app && original_game_directory.empty()) {
+        // Never remembered when --game-dir was given, so this only runs without it.
+        std::string home;
+        bool remembered = false;
+        // Init_Mac_Application already needed a home, so this lookup does not fail here.
+        user_paths::Find_Home_Directory(&home);
+        const startup::s_game_files_roots roots = startup::Default_Mac_Game_Files_Roots(home);
+        if (startup::Resolve_Standalone_Game_Files(user_paths::Get_Directory(user_paths::USER_DIRECTORY_CONFIG),
+                                                   roots, &original_game_directory, &remembered)) {
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "game files from %s: %s",
+                        remembered ? "memory" : "discovery", original_game_directory.c_str());
+        } else {
+            // The next step replaces this message with a folder picker.
+            const char* message = "Orion2 Redone needs the original Master of Orion 2 version 1.31 game files "
+                                  "from GOG or Steam, and could not find them.";
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", message);
+            Show_Message_Box(nullptr, message, "Orion2 Redone", true);
+            Shutdown_Game_Log_();
+            return EXIT_FAILURE;
+        }
+    }
+    if (standalone_app && !original_game_directory.empty()) {
+        // However the folder was found, a LANGUAGE.INI beside the original files is read from there.
+        user_paths::Add_Game_Asset_Directory(original_game_directory);
+    }
 
 #if defined(ORION2RE_DEBUG_BUILD)
     if (!turn_oracle::Prepare(&startup_options, &startup_error)) {
@@ -283,7 +309,6 @@ int main(int argc, char** argv) {
     } else
 #endif
     if (standalone_app) {
-        // Next step: locate the original game files here when no --game-dir was given.
         game_directory = user_paths::Get_Directory(user_paths::USER_DIRECTORY_DATA);
         game_directory_ready = startup::Set_Working_Directory(game_directory, &startup_error);
     } else {
