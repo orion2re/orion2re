@@ -161,6 +161,13 @@ function(orion2re_add_game_test TARGET_NAME)
     )
 endfunction()
 
+orion2re_add_unit_test(test_game_files_locator
+    SOURCES
+        tests/unit/game_files_locator_test.cpp
+    PRODUCTION_SOURCES
+        src/game_files_locator.cpp
+)
+
 orion2re_add_unit_test(test_user_paths
     SOURCES
         tests/unit/user_paths_test.cpp
