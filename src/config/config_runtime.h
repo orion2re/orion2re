@@ -210,7 +210,14 @@ namespace config {
         mutable bool validated = false;
     };
 
-    using t_state_validator = bool (*)(const s_config_state* state);
+    struct s_state_validation_error {
+        std::string message;
+        // Fields to try in order when locating the source of an invalid combination.
+        t_variable_id fields[3] = {UINT32_MAX, UINT32_MAX, UINT32_MAX};
+    };
+
+    using t_state_validator = bool (*)(const s_config_state* state,
+        s_state_validation_error* error);
     using t_commit_listener = void (*)();
 
     struct s_config_snapshot_descriptor {
@@ -292,7 +299,8 @@ namespace config {
     bool Apply_Write_Set(const s_config_write_set* write_set, s_config_state* state, s_cfg_diagnostic* diagnostic);
     void Register_State_Validator(t_state_validator validator);
     void Register_Commit_Listener(t_commit_listener listener);
-    bool Validate_State(const s_config_state* state);
+    bool Validate_State(const s_config_state* state,
+        s_state_validation_error* error = nullptr);
     bool Commit_Config_Transition(uint32_t group_mask,
         const s_config_state* prior,
         const s_config_state* current);

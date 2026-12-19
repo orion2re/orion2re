@@ -101,7 +101,8 @@ namespace MAPGEN {
                 scaled_height <= INT16_MAX;
         }
 
-        bool Validate_Map_Config_(const config::s_config_state* state) {
+        bool Validate_Map_Config_(const config::s_config_state* state,
+            config::s_state_validation_error*) {
             config::t_variable_id map_variable = config::CONFIG_NO_VARIABLE;
             if (!config::Find_Variable("map.star_count.0", strlen("map.star_count.0"), &map_variable)) {
                 return true;

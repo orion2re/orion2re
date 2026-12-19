@@ -36,7 +36,8 @@ namespace aidesign {
             return true;
         }
 
-        bool Validate_Ship_Design_Config_(const config::s_config_state* state) {
+        bool Validate_Ship_Design_Config_(const config::s_config_state* state,
+            config::s_state_validation_error*) {
             config::t_variable_id variable_id = config::CONFIG_NO_VARIABLE;
             if (!config::Find_Variable("ai.ship_design.c1_bio_weapon.1.item",
                     strlen("ai.ship_design.c1_bio_weapon.1.item"),

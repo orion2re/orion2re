@@ -4,7 +4,8 @@
 
 namespace ERICNET {
     namespace {
-        bool Validate_Crew_Experience_(const config::s_config_state* state) {
+        bool Validate_Crew_Experience_(const config::s_config_state* state,
+            config::s_state_validation_error*) {
             char elite_path[48];
             char ultra_elite_path[48];
             snprintf(elite_path, sizeof(elite_path), "combat.crew.%d.experience", CREW_QUALITY_ELITE);

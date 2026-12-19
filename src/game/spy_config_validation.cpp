@@ -4,7 +4,8 @@
 
 namespace spy {
     namespace {
-        bool Validate_Count_Bonus_(const config::s_config_state* state) {
+        bool Validate_Count_Bonus_(const config::s_config_state* state,
+            config::s_state_validation_error*) {
             config::t_variable_id plus_two_id = config::CONFIG_NO_VARIABLE;
             config::t_variable_id plus_one_id = config::CONFIG_NO_VARIABLE;
             if (!config::Find_Variable("spy.count_bonus.plus_two",

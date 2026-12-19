@@ -449,6 +449,7 @@ TEST_CASE("player trait reads include canonical built-in traits") {
         {"test.selected", 1},
         {"test.poor", 1},
         {"test.false", 1},
+        {"test.unrelated", 1},
         {"test.invalid", 1},
     };
     const char source[] =
@@ -488,12 +489,11 @@ TEST_CASE("player trait reads include canonical built-in traits") {
         "    end\n"
         "  end\n"
         "end)\n"
+        "events.on('test.unrelated', function()\n"
+        "  assert(game.players:get(0):has_trait('lithovore'))\n"
+        "end)\n"
         "events.on('test.invalid', function()\n"
-        "  if pcall(function()\n"
-        "      return game.players:get(0):has_trait('low_gravity')\n"
-        "    end) then\n"
-        "    error('invalid native trait value was accepted')\n"
-        "  end\n"
+        "  game.players:get(0):has_trait('artifacts_home_world')\n"
         "end)\n";
     orion2re::lua::s_lua_mod_limits limits;
     orion2re::lua::s_lua_result result;
@@ -531,9 +531,15 @@ TEST_CASE("player trait reads include canonical built-in traits") {
         TRAIT_COUNT - TRAIT_LOW_G_WORLD);
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
         runtime, "test.false", nullptr, nullptr, &result));
-    MOX::player[0].traits[TRAIT_LOW_G_WORLD] = 2;
+    strlcpy(MOX::player[0].race_name, "Psilon", sizeof(MOX::player[0].race_name));
+    MOX::player[0].traits[TRAIT_EATS_MINERALS] = 1;
+    MOX::player[0].traits[TRAIT_ANCIENT_HOME_WORLD] = 2;
     REQUIRE(orion2re::lua::Dispatch_Mod_Event(
+        runtime, "test.unrelated", nullptr, nullptr, &result));
+    CHECK_FALSE(orion2re::lua::Dispatch_Mod_Event(
         runtime, "test.invalid", nullptr, nullptr, &result));
+    CHECK(result.diagnostic.find("player 0 (Psilon) has invalid native race trait "
+        "'artifacts_home_world' (16): value 2; expected 0..1") != std::string::npos);
     orion2re::lua::Destroy_Mod_Runtime(runtime);
 }
 
@@ -597,11 +603,15 @@ TEST_CASE("built-in player trait reads reject malformed metadata and players") {
     CHECK(Read_Player_Builtin_Trait(
               0, "poor_home_world", metadata, &has_trait) ==
         e_player_builtin_trait_result::invalid);
-    MOX::player[0].traits[TRAIT_RICH_HOME_WORLD] = 0;
+    MOX::player[0].traits[TRAIT_LOW_G_WORLD] = 0;
     MOX::player[0].traits[TRAIT_WARLORD] = 2;
     CHECK(Read_Player_Builtin_Trait(
               0, "low_gravity", metadata, &has_trait) ==
-        e_player_builtin_trait_result::invalid);
+        e_player_builtin_trait_result::valid);
+    CHECK_FALSE(has_trait);
+    CHECK(Read_Player_Builtin_Trait(
+              0, "missing", metadata, &has_trait) ==
+        e_player_builtin_trait_result::unknown);
 }
 
 TEST_CASE("scavenger trait awards research and retains event history") {

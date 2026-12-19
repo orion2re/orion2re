@@ -530,6 +530,7 @@ orion2re_add_unit_test(test_config_loader
         src/config/mod_manager.cpp
         src/game/netturn.cpp
         src/game/net_host_selection.cpp
+        src/game/racecust_config_validation.cpp
         src/lua/lua_fingerprint.cpp
         src/lua/lua_fingerprint_compare.cpp
         src/lua/lua_mod_runtime.cpp

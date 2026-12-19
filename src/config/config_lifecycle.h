@@ -52,6 +52,8 @@ namespace config {
 
     bool Initialize_Effective_Config(s_effective_config* effective);
     bool Read_Effective_Native_Config(s_effective_config* effective);
+    bool Validate_Effective_Config(const s_effective_config* effective,
+        s_cfg_diagnostic* diagnostic);
     bool Freeze_Config_Baseline(s_effective_config* effective,
         s_config_baseline* baseline);
     bool Begin_Config_Stage(const s_config_baseline* baseline,

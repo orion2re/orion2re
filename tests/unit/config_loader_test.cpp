@@ -1015,6 +1015,58 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
     }
 
+    DOCTEST_TEST_CASE("invalid AI race variants report their included config location") {
+        const auto scroll_interval = Variable_Id_("interface.scroll_interval");
+        s_config_test_directory files;
+        files.Write("main.cfg",
+            "interface scroll_interval = 80;\n"
+            "include AIRACES.CFG;\n");
+        files.Write("AIRACES.CFG",
+            "# Psilon variants\n"
+            "ai race_variants customization psilon hard 3 = "
+            "1 16 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0;\n");
+        files.Initialize_Vfs();
+        Set_Native_Defaults_();
+        config::s_effective_config effective;
+        DOCTEST_REQUIRE(config::Read_Effective_Native_Config(&effective));
+        config::s_cfg_diagnostic diagnostic;
+
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+            "main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK(diagnostic.location.source == "airaces.cfg");
+        DOCTEST_CHECK(diagnostic.location.line == 2);
+        DOCTEST_CHECK(diagnostic.message ==
+            "invalid AI race customization for psilon hard variant 3: "
+            "trait 'artifacts_home_world' (16) has value 2; expected 0..1");
+        DOCTEST_CHECK(effective.state.values[scroll_interval].integer_value == 1);
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
+    }
+
+    DOCTEST_TEST_CASE("AI race variant validation uses final active trait pairs") {
+        s_config_test_directory files;
+        files.Write("main.cfg",
+            "ai race_variants customization psilon hard 3 = "
+            "4 0 7 7 3 15 -1 16 2 16 99 0 0 0 0 0 0;\n"
+            "ai race_variants customization psilon hard 3 traits 3 value = 1;\n"
+            "ai race_variants evolution psilon hard 3 = 1 16 0 0 0;\n");
+        files.Write("bad-evolution.cfg",
+            "ai race_variants evolution psilon hard 3 = 1 7 4 0 0;\n");
+        files.Initialize_Vfs();
+        Set_Native_Defaults_();
+        config::s_effective_config effective;
+        DOCTEST_REQUIRE(config::Read_Effective_Native_Config(&effective));
+        config::s_cfg_diagnostic diagnostic;
+
+        DOCTEST_REQUIRE(config::Load_Config_File(
+            "main.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Load_Config_File(
+            "bad-evolution.cfg", "base_game", &effective, &diagnostic));
+        DOCTEST_CHECK(diagnostic.location.source == "bad-evolution.cfg");
+        DOCTEST_CHECK(diagnostic.message ==
+            "invalid AI race evolution for psilon hard variant 3: "
+            "trait 'ship_attack' (7) has value 4; expected 0..3");
+    }
+
     DOCTEST_TEST_CASE("invalid include paths cannot escape the VFS root") {
         s_config_test_directory files;
         files.Write("config/main.cfg", "include ../../outside.cfg;\n");

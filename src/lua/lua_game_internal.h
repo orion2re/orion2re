@@ -21,6 +21,12 @@ namespace orion2re::lua::game::internal {
         invalid,
     };
 
+    struct s_invalid_builtin_trait_value {
+        int trait = -1;
+        int value = 0;
+        int minimum = 0;
+    };
+
     struct s_destroyed_ship_record {
         std::int16_t ship_id = -1;
         std::int16_t owner_id = -1;
@@ -48,7 +54,8 @@ namespace orion2re::lua::game::internal {
         std::int16_t player_id,
         const char* trait_id,
         const config::s_generated_enum* metadata,
-        bool* has_trait);
+        bool* has_trait,
+        s_invalid_builtin_trait_value* invalid_value = nullptr);
     bool Read_Player_Storage_Reference(lua_State* lua_state,
         int index,
         s_lua_storage_reference* reference);

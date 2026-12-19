@@ -276,6 +276,24 @@ namespace config {
         return true;
     }
 
+    bool Validate_Effective_Config(const s_effective_config* effective,
+        s_cfg_diagnostic* diagnostic) {
+        s_state_validation_error error;
+        if (Validate_State(&effective->state, &error)) return true;
+        if (!error.message.empty()) {
+            diagnostic->message = std::move(error.message);
+            for (t_variable_id field : error.fields) {
+                if (field >= effective->provenance.size()) continue;
+                const s_value_provenance& source = effective->provenance.Read(field);
+                if (source.has_override && !source.location.source.empty()) {
+                    diagnostic->location = source.location;
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+
     bool Freeze_Config_Baseline(s_effective_config* effective,
         s_config_baseline* baseline) {
         if (effective == nullptr || baseline == nullptr ||
@@ -508,9 +526,12 @@ namespace config {
         const uint32_t group_mask = CONFIG_GROUP_COUNT == 32
             ? UINT32_MAX
             : (UINT32_C(1) << CONFIG_GROUP_COUNT) - 1;
-        if (!Commit_Config_Transition(
+        if (!Validate_Effective_Config(&candidate, diagnostic) ||
+            !Commit_Config_Transition(
                 group_mask, &effective->state, &candidate.state)) {
-            diagnostic->message = "unable to commit configuration state";
+            if (diagnostic->message.empty()) {
+                diagnostic->message = "unable to commit configuration state";
+            }
             return false;
         }
         *effective = std::move(candidate);

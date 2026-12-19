@@ -15,7 +15,8 @@ namespace INITSHIP {
             return true;
         }
 
-        bool Validate_FTL_Speeds_(const config::s_config_state* state) {
+        bool Validate_FTL_Speeds_(const config::s_config_state* state,
+            config::s_state_validation_error*) {
             int64_t td_bonus = 0;
             if (!State_Integer_(state, "movement.td_ftl_bonus", &td_bonus)) {
                 return false;

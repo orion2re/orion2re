@@ -370,10 +370,13 @@ namespace config {
         const uint32_t group_mask = CONFIG_GROUP_COUNT == 32
             ? UINT32_MAX
             : (UINT32_C(1) << CONFIG_GROUP_COUNT) - 1;
-        if (!Commit_Config_Transition(group_mask,
+        if (!Validate_Effective_Config(&candidate.baseline.effective, diagnostic) ||
+            !Commit_Config_Transition(group_mask,
                 &active_config.baseline.effective.state,
                 &candidate.baseline.effective.state)) {
-            diagnostic->message = "unable to commit active configuration overrides";
+            if (diagnostic->message.empty()) {
+                diagnostic->message = "unable to commit active configuration overrides";
+            }
             return false;
         }
         active_config = std::move(candidate);

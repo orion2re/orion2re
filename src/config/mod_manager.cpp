@@ -813,7 +813,7 @@ namespace config {
         }
         if (!Overlay_Snapshot(
                 snapshot_descriptor, snapshot_state, &candidate, diagnostic) ||
-            !Validate_State(&candidate.state)) {
+            !Validate_Effective_Config(&candidate, diagnostic)) {
             if (diagnostic->message.empty()) {
                 diagnostic->message = "unable to validate configuration state";
             }
@@ -941,7 +941,7 @@ namespace config {
         resolver.load_document = load_document;
         if (!Resolve_Enabled_Packages(base_document, nullptr, &resolver) ||
             !Build_Candidate(base_document, package_id, resolver, candidate, diagnostic) ||
-            !Validate_State(&candidate->state)) {
+            !Validate_Effective_Config(candidate, diagnostic)) {
             if (diagnostic->message.empty()) {
                 diagnostic->message = "unable to validate configuration state";
             }
@@ -994,7 +994,7 @@ namespace config {
                 snapshot_state,
                 &staged->effective,
                 diagnostic) ||
-            !Validate_State(&staged->effective.state)) {
+            !Validate_Effective_Config(&staged->effective, diagnostic)) {
             if (diagnostic->message.empty()) {
                 diagnostic->message = "unable to validate configuration state";
             }

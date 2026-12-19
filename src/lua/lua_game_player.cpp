@@ -28,6 +28,37 @@ namespace orion2re::lua::game {
             "orion2re.player_technologies";
         constexpr char BUILTIN_TRAIT_ENUM_[] = "race_special_choice";
 
+        const config::s_generated_enum* Builtin_Trait_Metadata_() {
+            static const auto* metadata = config::Find_Generated_Enum(BUILTIN_TRAIT_ENUM_);
+            return metadata;
+        }
+
+        bool Validate_Builtin_Trait_Metadata_(const config::s_generated_enum* metadata,
+            const config::s_generated_enum* canonical) {
+            if (metadata == nullptr || metadata->name == nullptr ||
+                strcmp(metadata->name, BUILTIN_TRAIT_ENUM_) != 0 ||
+                metadata->values == nullptr ||
+                metadata->value_count != raceopt::SPECIAL_PICK_COUNT) {
+                return false;
+            }
+            for (std::size_t index = 0; index < metadata->value_count; ++index) {
+                const auto& symbol = metadata->values[index];
+                const auto& canonical_symbol = canonical->values[index];
+                if (symbol.name == nullptr ||
+                    symbol.value != static_cast<std::int64_t>(index) ||
+                    strcmp(canonical_symbol.name, symbol.name) != 0) {
+                    return false;
+                }
+                const auto& identity = raceopt::special_pick_identities[index];
+                if (identity.trait < TRAIT_LOW_G_WORLD || identity.trait >= TRAIT_COUNT ||
+                    (identity.selected_value != 1 &&
+                        (identity.trait != TRAIT_RICH_HOME_WORLD || identity.selected_value != -1))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         struct s_player_proxy {
             std::int16_t player_id = -1;
         };
@@ -511,16 +542,24 @@ namespace orion2re::lua::game {
             const bool lua_defined = Find_Race_Trait_Prototype(
                 Get_Active_Game_Traits(), trait_id, nullptr);
             bool builtin = false;
+            internal::s_invalid_builtin_trait_value invalid_value;
             const internal::e_player_builtin_trait_result builtin_result =
                 internal::Read_Player_Builtin_Trait(proxy->player_id,
-                    trait_id,
-                    config::Find_Generated_Enum(BUILTIN_TRAIT_ENUM_),
-                    &builtin);
+                    trait_id, Builtin_Trait_Metadata_(), &builtin, &invalid_value);
             if (builtin_result ==
                 internal::e_player_builtin_trait_result::invalid) {
+                if (invalid_value.trait >= 0) {
+                    const s_player& player = MOX::player[proxy->player_id];
+                    internal::Push_Game_Text(lua_state, player.race_name, sizeof(player.race_name));
+                    const char* race_name = lua_tostring(lua_state, -1);
+                    return luaL_error(lua_state,
+                        "player %d (%s) has invalid native race trait '%s' (%d): "
+                        "value %d; expected %d..1",
+                        proxy->player_id, race_name[0] != '\0' ? race_name : "unnamed race",
+                        trait_id, invalid_value.trait, invalid_value.value, invalid_value.minimum);
+                }
                 return luaL_error(lua_state,
-                    "player %d has invalid native race trait state",
-                    proxy->player_id);
+                    "invalid native race trait metadata for '%s'", trait_id);
             }
             if (builtin_result ==
                     internal::e_player_builtin_trait_result::unknown &&
@@ -781,69 +820,22 @@ namespace orion2re::lua::game {
             std::int16_t player_id,
             const char* trait_id,
             const config::s_generated_enum* metadata,
-            bool* has_trait) {
+            bool* has_trait,
+            s_invalid_builtin_trait_value* invalid_value) {
+            if (invalid_value != nullptr) *invalid_value = {};
             if (has_trait == nullptr) {
                 return e_player_builtin_trait_result::invalid;
             }
             *has_trait = false;
-            const config::s_generated_enum* canonical =
-                config::Find_Generated_Enum(BUILTIN_TRAIT_ENUM_);
+            const auto* canonical = Builtin_Trait_Metadata_();
+            static const bool canonical_valid = Validate_Builtin_Trait_Metadata_(canonical, canonical);
             if (!Valid_Player_(player_id) || trait_id == nullptr ||
-                canonical == nullptr || canonical->name == nullptr ||
-                canonical->values == nullptr ||
-                canonical->value_count != raceopt::SPECIAL_PICK_COUNT ||
-                metadata == nullptr || metadata->name == nullptr ||
-                strcmp(metadata->name, BUILTIN_TRAIT_ENUM_) != 0 ||
-                metadata->values == nullptr ||
-                metadata->value_count != raceopt::SPECIAL_PICK_COUNT) {
+                !canonical_valid || (metadata != canonical &&
+                    !Validate_Builtin_Trait_Metadata_(metadata, canonical))) {
                 return e_player_builtin_trait_result::invalid;
             }
 
-            for (std::size_t index = 0;
-                 index < metadata->value_count;
-                 ++index) {
-                const config::s_generated_enum_symbol& symbol =
-                    metadata->values[index];
-                const config::s_generated_enum_symbol& canonical_symbol =
-                    canonical->values[index];
-                if (symbol.name == nullptr || canonical_symbol.name == nullptr ||
-                    symbol.value != static_cast<std::int64_t>(index)) {
-                    return e_player_builtin_trait_result::invalid;
-                }
-                if (canonical_symbol.value != symbol.value ||
-                    strcmp(canonical_symbol.name, symbol.name) != 0) {
-                    return e_player_builtin_trait_result::invalid;
-                }
-                const raceopt::s_special_pick_identity& identity =
-                    raceopt::special_pick_identities[index];
-                if (identity.trait < TRAIT_LOW_G_WORLD ||
-                    identity.trait >= TRAIT_COUNT ||
-                    (identity.trait == TRAIT_RICH_HOME_WORLD
-                            ? identity.selected_value != -1 &&
-                                identity.selected_value != 1
-                            : identity.selected_value != 1)) {
-                    return e_player_builtin_trait_result::invalid;
-                }
-                const std::int8_t native_value =
-                    MOX::player[player_id].traits[identity.trait];
-                if (identity.trait == TRAIT_RICH_HOME_WORLD) {
-                    if (native_value < -1 || native_value > 1) {
-                        return e_player_builtin_trait_result::invalid;
-                    }
-                } else if (native_value < 0 || native_value > 1) {
-                    return e_player_builtin_trait_result::invalid;
-                }
-            }
-
-            const config::s_generated_enum_symbol* symbol = nullptr;
-            for (std::size_t index = 0;
-                 index < metadata->value_count;
-                 ++index) {
-                if (strcmp(metadata->values[index].name, trait_id) == 0) {
-                    symbol = &metadata->values[index];
-                    break;
-                }
-            }
+            const auto* symbol = config::Find_Generated_Enum_Symbol(metadata, trait_id);
             if (symbol == nullptr) {
                 return e_player_builtin_trait_result::unknown;
             }
@@ -852,6 +844,13 @@ namespace orion2re::lua::game {
                 raceopt::special_pick_identities[symbol->value];
             const std::int8_t native_value =
                 MOX::player[player_id].traits[identity.trait];
+            const int min_value = identity.trait == TRAIT_RICH_HOME_WORLD ? -1 : 0;
+            if (native_value < min_value || native_value > 1) {
+                if (invalid_value != nullptr) {
+                    *invalid_value = {identity.trait, native_value, min_value};
+                }
+                return e_player_builtin_trait_result::invalid;
+            }
             *has_trait = native_value == identity.selected_value;
             return e_player_builtin_trait_result::valid;
         }

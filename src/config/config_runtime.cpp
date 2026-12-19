@@ -593,7 +593,8 @@ namespace config {
             return true;
         }
 
-        bool Validate_State(const s_config_state* state, bool baseline) {
+        bool Validate_State(const s_config_state* state, bool baseline,
+            s_state_validation_error* error = nullptr) {
             if (state == nullptr || state->values.size() != variable_count) {
                 return false;
             }
@@ -662,7 +663,7 @@ namespace config {
             }
             if (!baseline) {
                 for (t_state_validator validator : State_Validators()) {
-                    if (!validator(state)) return false;
+                    if (!validator(state, error)) return false;
                 }
             }
             return true;
@@ -1827,9 +1828,11 @@ namespace config {
         }
     }
 
-    bool Validate_State(const s_config_state* state) {
+    bool Validate_State(const s_config_state* state,
+        s_state_validation_error* error) {
         s_config_profile profile("validate-state");
-        const bool valid = Validate_State(state, false);
+        if (error != nullptr) *error = {};
+        const bool valid = Validate_State(state, false, error);
         if (state != nullptr) state->validated = valid;
         return valid;
     }
