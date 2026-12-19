@@ -14,7 +14,7 @@ The defaults are Medium size, Average age, and five players.
 | Huge | 71 | The largest classic-style layout. |
 | Maximum | 99 | The widest map and the greatest management and display workload. |
 
-The values above are the native defaults. Maximum uses 99 stars by default, but the engine supports up to 1,024 total stars. The `map star_count` setting accepts up to 1,023 regular stars because Orion can occupy the remaining slot.
+The values above are the native defaults. The engine supports up to 1,024 total stars in Maximum, but because Antares occupies the last slot, the setting `map star_count` accepts up to 1,023 regular stars.
 
 Orion2 Redone offers these five size choices. Cluster is a legacy galaxy type retained for compatibility with existing saved games, but it is not available when starting a new game.
 
@@ -22,11 +22,11 @@ Larger maps provide more systems to explore and can increase travel time, the nu
 
 ## Galaxy age
 
-Young, Average, and Old change the weights used when stars and planets are generated. Young galaxies favor hotter stars and more mineral-rich or lifeless worlds. Old galaxies favor cooler stars and more farmable climates. Average, the default, lies between them. Age does not change the selected number of stars.
+Young (Mineral Rich), Average, and Old (Organic Rich) change the weights used when stars and planets are generated. Young galaxies favor hotter stars and more mineral-rich or lifeless worlds. Old galaxies favor cooler stars and more farmable climates. Average, the default, lies between them. Age does not change the selected number of stars.
 
 ## Navigating large maps
 
-Press `+` to zoom in and `-` to zoom out. In Maximum galaxies, each zoom-in step halves the visible width and height by default, so the next level shows one quarter of the previous map area. Set `interface maximum_galaxy_zoom_mode = classic;` to use the wider 72-star-style zoom scales instead. With `interface maximum_galaxy_display = overview;`, the farthest zoom level of Maximum draws automatic range outlines for empires known through exploration or diplomatic contact. These outlines do not reveal unknown empires.
+Press `+` to zoom in and `-` to zoom out. In Maximum galaxies that have lots of stars (for example map star_count maximum = 1000;), the classic zoom scales may not be adequate anymore. Set `interface maximum_galaxy_zoom_mode = half;`, where each zoom-in step halves the visible width and height by default, so the next level shows one quarter of the previous map area. With `interface maximum_galaxy_display = overview;`, the farthest zoom level of Maximum does not display star names and draws automatic range outlines for empires known through exploration or diplomatic contact. These outlines do not reveal unknown empires.
 
 Zooming out past the classic range brings systems closer together on screen but does not shrink the star artwork further. Stars and black holes use the original farthest-zoom sprites at their native size.
 
