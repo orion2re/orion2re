@@ -92,6 +92,14 @@ namespace {
         char output[1024] = {};
         return user_paths::Redirect_Legacy_Path(path, writing, output, sizeof(output)) ? output : "";
     }
+
+#if !defined(_WIN32)
+    // File names are matched without regard to case, so the spelling of the answer
+    // depends on the file system.
+    bool Same_Path_(const std::string& actual, const std::string& expected) {
+        return strcasecmp(actual.c_str(), expected.c_str()) == 0;
+    }
+#endif
 } // namespace
 
 DOCTEST_TEST_SUITE("user paths") {
@@ -177,6 +185,131 @@ DOCTEST_TEST_SUITE("user paths") {
         DOCTEST_CHECK(paths[2] == environment.Path("first/orion2re/game/"));
         DOCTEST_CHECK(paths[3] == environment.Path("second/orion2re/game/"));
     }
+
+#if !defined(_WIN32)
+    DOCTEST_TEST_CASE("macOS app directories ignore XDG and portable-mode inputs") {
+        s_user_environment environment;
+        Set_Variable_("XDG_CONFIG_HOME", environment.Path("xdg/config"));
+        Set_Variable_("XDG_DATA_HOME", environment.Path("xdg/data"));
+        Set_Variable_("XDG_STATE_HOME", environment.Path("xdg/state"));
+        Set_Variable_("XDG_CACHE_HOME", environment.Path("xdg/cache"));
+        Set_Variable_("ORION2RE_XDG", "0");
+        environment.Write_File("install/ORIONCD.INI", ".");
+        environment.Write_File("install/LANGUAGE.INI", "english");
+        DOCTEST_REQUIRE(user_paths::Init_Mac_Application((environment.Path("install") + "/").c_str()));
+        DOCTEST_CHECK(user_paths::Is_Enabled());
+        const char* expected[] = {
+            "home/Library/Application Support/orion2re/",
+            "home/Library/Application Support/orion2re/",
+            "home/Library/Logs/orion2re/",
+            "home/Library/Caches/orion2re/",
+        };
+        for (int index = 0; index < user_paths::USER_DIRECTORY_COUNT; ++index) {
+            const char* path = user_paths::Get_Directory(static_cast<user_paths::e_user_directory>(index));
+            DOCTEST_CHECK(std::string(path) == environment.Path(expected[index]));
+            struct stat info;
+            DOCTEST_REQUIRE(stat(path, &info) == 0);
+            DOCTEST_CHECK(S_ISDIR(info.st_mode));
+            DOCTEST_CHECK((info.st_mode & 0777) == 0700);
+        }
+        DOCTEST_CHECK_FALSE(fs::exists(environment.Path("xdg")));
+        DOCTEST_CHECK_FALSE(fs::exists(environment.Path("home/.local")));
+        DOCTEST_CHECK(user_paths::Get_Game_Asset_Directories().empty());
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == environment.Path("home/Library/Application Support/orion2re/saves/"));
+    }
+
+    DOCTEST_TEST_CASE("macOS app redirects legacy files into the user directories") {
+        s_user_environment environment;
+        environment.Write_File("install/ORIONCD.INI", ".");
+        environment.Write_File("install/LANGUAGE.INI", "english");
+        DOCTEST_REQUIRE(user_paths::Init_Mac_Application((environment.Path("install") + "/").c_str()));
+        const std::string support = environment.Path("home/Library/Application Support/orion2re/");
+        for (const char* name : {"SAVE3.GAM", GAME_SETTINGS_FILENAME, "HOF.M2", "ORION2RE.RAC"}) {
+            DOCTEST_CHECK(Redirect_(name, true) == support + name);
+            DOCTEST_CHECK(Redirect_(name, false) == support + name);
+        }
+        DOCTEST_CHECK(Redirect_("TEMP.TMP", true) == environment.Path("home/Library/Caches/orion2re/TEMP.TMP"));
+        // Read-only installation files still come from the app's resources.
+        DOCTEST_CHECK(Redirect_("ORIONCD.INI") == environment.Path("install/ORIONCD.INI"));
+        DOCTEST_CHECK(Redirect_("LANGUAGE.INI") == environment.Path("install/LANGUAGE.INI"));
+        DOCTEST_CHECK(Redirect_("LANGUAGE.INI", true) == support + "LANGUAGE.INI");
+        DOCTEST_CHECK(Redirect_("explicit/SAVE1.GAM", true).empty());
+        user_paths::Shutdown();
+        DOCTEST_CHECK_FALSE(user_paths::Is_Enabled());
+        DOCTEST_CHECK(Redirect_("SAVE3.GAM", true).empty());
+    }
+
+    DOCTEST_TEST_CASE("macOS app finds language.ini and ORIONCD.INI beside the original game files") {
+        s_user_environment environment;
+        // Not meaningful while user paths are disabled.
+        DOCTEST_CHECK_FALSE(user_paths::Add_Game_Asset_Directory(environment.Path("game")));
+        DOCTEST_CHECK(user_paths::Get_Game_Asset_Directories().empty());
+
+        environment.Write_File("game/Language.ini", "german");
+        environment.Write_File("game/orioncd.ini", "cd");
+        DOCTEST_REQUIRE(user_paths::Init_Mac_Application((environment.Path("install") + "/").c_str()));
+        // No installation copy yet: the answer is the user folder, where the player's copy would go.
+        DOCTEST_CHECK(Same_Path_(Redirect_("LANGUAGE.INI"), environment.Path("home/Library/Application Support/orion2re/LANGUAGE.INI")));
+        DOCTEST_CHECK(Redirect_("ORIONCD.INI").empty());
+
+        DOCTEST_CHECK_FALSE(user_paths::Add_Game_Asset_Directory(""));
+        DOCTEST_REQUIRE(user_paths::Add_Game_Asset_Directory(environment.Path("game")));
+        DOCTEST_REQUIRE(user_paths::Add_Game_Asset_Directory(environment.Path("game") + "/"));
+        const auto& paths = user_paths::Get_Game_Asset_Directories();
+        DOCTEST_REQUIRE(paths.size() == 1);
+        DOCTEST_CHECK(paths[0] == environment.Path("game") + "/");
+
+        Clear_Directory_Indexes();
+        // Case variants of the file name are found; the folder itself is never written.
+        DOCTEST_CHECK(Same_Path_(Redirect_("LANGUAGE.INI"), environment.Path("game/Language.ini")));
+        DOCTEST_CHECK(Same_Path_(Redirect_("language.ini"), environment.Path("game/Language.ini")));
+        DOCTEST_CHECK(Same_Path_(Redirect_("ORIONCD.INI"), environment.Path("game/orioncd.ini")));
+        DOCTEST_CHECK(Same_Path_(Redirect_("LANGUAGE.INI", true), environment.Path("home/Library/Application Support/orion2re/LANGUAGE.INI")));
+        DOCTEST_CHECK(Redirect_("ORIONCD.INI", true).empty());
+        DOCTEST_CHECK(Same_Path_(Redirect_("HOF.M2"), environment.Path("home/Library/Application Support/orion2re/HOF.M2")));
+
+        // The player's own copy wins, whatever its case.
+        environment.Write_File("home/Library/Application Support/orion2re/language.INI", "english");
+        Clear_Directory_Indexes();
+        DOCTEST_CHECK(Same_Path_(Redirect_("LANGUAGE.INI"), environment.Path("home/Library/Application Support/orion2re/language.INI")));
+
+        // The app's own copy is searched before the game folder.
+        environment.Write_File("install/LANGUAGE.INI", "french");
+        Clear_Directory_Indexes();
+        fs::remove(environment.root / "home/Library/Application Support/orion2re/language.INI");
+        DOCTEST_CHECK(Same_Path_(Redirect_("LANGUAGE.INI"), environment.Path("install/LANGUAGE.INI")));
+
+        DOCTEST_CHECK(fs::exists(environment.root / "game/Language.ini"));
+        DOCTEST_CHECK(fs::exists(environment.root / "game/orioncd.ini"));
+        size_t entries = 0;
+        for (const auto& entry : fs::directory_iterator(environment.root / "game")) {
+            (void)entry;
+            ++entries;
+        }
+        DOCTEST_CHECK(entries == 2);
+    }
+
+    DOCTEST_TEST_CASE("macOS app initialization failure stays disabled") {
+        s_user_environment environment;
+        // A reinitialization must not keep the previous enabled state.
+        DOCTEST_REQUIRE(user_paths::Init_Mac_Application((environment.Path("install") + "/").c_str()));
+        environment.Write_File("blocked", "not a directory");
+        Set_Variable_("HOME", environment.Path("blocked"));
+        DOCTEST_CHECK_FALSE(user_paths::Init_Mac_Application((environment.Path("install") + "/").c_str()));
+        DOCTEST_CHECK_FALSE(user_paths::Is_Enabled());
+        DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_DATA)).empty());
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == "data/saves/");
+        DOCTEST_CHECK(Redirect_("SAVE1.GAM", true).empty());
+        DOCTEST_CHECK_FALSE(user_paths::Init_Mac_Application(nullptr));
+        DOCTEST_CHECK_FALSE(user_paths::Is_Enabled());
+    }
+#else
+    DOCTEST_TEST_CASE("macOS app directories are unavailable on Windows") {
+        s_user_environment environment;
+        DOCTEST_CHECK_FALSE(user_paths::Init_Mac_Application((environment.Path("install") + "/").c_str()));
+        DOCTEST_CHECK_FALSE(user_paths::Is_Enabled());
+    }
+#endif
 
     DOCTEST_TEST_CASE("environment override takes precedence over marker and clears all XDG state") {
         s_user_environment environment;

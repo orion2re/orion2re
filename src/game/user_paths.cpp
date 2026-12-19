@@ -101,6 +101,28 @@ namespace user_paths {
 #endif
         }
 
+        // Only the data directory is required; the others are best effort.
+        bool Create_User_Directories_() {
+            bool data_created = true;
+            for (int index = 0; index < USER_DIRECTORY_COUNT; ++index) {
+                const std::string& directory = state.directories[index];
+                if (!Create_Directories_(directory)) {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "user paths: unable to create '%s': %s", directory.c_str(), strerror(errno));
+                    data_created = data_created && index != USER_DIRECTORY_DATA;
+                }
+            }
+            return data_created;
+        }
+
+        void Enable_(const char* executable_directory, const char* installed_data_directory) {
+            state.executable_directory = executable_directory;
+            if (installed_data_directory != nullptr && installed_data_directory[0] != '\0') {
+                state.installed_data_directory = With_Trailing_Separator_(installed_data_directory);
+            }
+            state.enabled = true;
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "user paths: config '%s', data '%s', state '%s', cache '%s'", state.directories[USER_DIRECTORY_CONFIG].c_str(), state.directories[USER_DIRECTORY_DATA].c_str(), state.directories[USER_DIRECTORY_STATE].c_str(), state.directories[USER_DIRECTORY_CACHE].c_str());
+        }
+
         bool Xdg_Mode_Selected_(const char* executable_directory) {
             const char* value = SDL_getenv("ORION2RE_XDG");
             if (value != nullptr && value[0] != '\0') {
@@ -199,17 +221,48 @@ namespace user_paths {
             cursor = end + 1;
         }
 
-        for (const std::string& directory : state.directories) {
-            if (!Create_Directories_(directory)) {
-                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "user paths: unable to create '%s': %s", directory.c_str(), strerror(errno));
-            }
+        Create_User_Directories_();
+        Enable_(executable_directory, installed_data_directory);
+        return true;
+    }
+
+    bool Init_Mac_Application(const char* resources_directory) {
+        Shutdown();
+#if defined(_WIN32)
+        return false;
+#else
+        if (resources_directory == nullptr || resources_directory[0] == '\0') {
+            return false;
         }
-        state.executable_directory = executable_directory;
-        if (installed_data_directory != nullptr && installed_data_directory[0] != '\0') {
-            state.installed_data_directory = With_Trailing_Separator_(installed_data_directory);
+        std::string home;
+        if (!Find_Home_Directory_(&home)) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "user paths: no home directory for the macOS app");
+            return false;
         }
-        state.enabled = true;
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "user paths: config '%s', data '%s', state '%s', cache '%s'", state.directories[USER_DIRECTORY_CONFIG].c_str(), state.directories[USER_DIRECTORY_DATA].c_str(), state.directories[USER_DIRECTORY_STATE].c_str(), state.directories[USER_DIRECTORY_CACHE].c_str());
+
+        // Config and data share one folder, as the legacy files expect.
+        state.directories[USER_DIRECTORY_CONFIG] = home + "Library/Application Support/" + APPLICATION_DIRECTORY_NAME;
+        state.directories[USER_DIRECTORY_DATA] = state.directories[USER_DIRECTORY_CONFIG];
+        state.directories[USER_DIRECTORY_STATE] = home + "Library/Logs/" + APPLICATION_DIRECTORY_NAME;
+        state.directories[USER_DIRECTORY_CACHE] = home + "Library/Caches/" + APPLICATION_DIRECTORY_NAME;
+        // Without a writable data folder the caller must not fall back to the bundle.
+        if (!Create_User_Directories_()) {
+            Shutdown();
+            return false;
+        }
+        Enable_(resources_directory, resources_directory);
+        return true;
+#endif
+    }
+
+    bool Add_Game_Asset_Directory(const std::string& directory) {
+        if (!state.enabled || directory.empty()) {
+            return false;
+        }
+        const std::string entry = With_Trailing_Separator_(directory);
+        if (std::find(state.game_asset_directories.begin(), state.game_asset_directories.end(), entry) == state.game_asset_directories.end()) {
+            state.game_asset_directories.push_back(entry);
+        }
         return true;
     }
 
