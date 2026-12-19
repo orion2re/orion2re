@@ -896,6 +896,17 @@ namespace fonts {
 
         struct_::Copy_Structure(&font_header, font_blob, sizeof(font_header));
         font_blob += sizeof(font_header);
+        font_header.font_style_height = little_endian::Convert(font_header.font_style_height);
+        font_header.font_style = little_endian::Convert(font_header.font_style);
+        font_header.current_height = little_endian::Convert(font_header.current_height);
+        font_header.line_height = little_endian::Convert(font_header.line_height);
+        font_header.leading_offset = little_endian::Convert(font_header.leading_offset);
+        font_header.font_style_spacing = little_endian::Convert(font_header.font_style_spacing);
+        little_endian::Convert_Array<uint32_t>(font_header.font_style_offsets, std::size(font_header.font_style_offsets));
+        little_endian::Convert_Array<int16_t>(font_header.font_heights, std::size(font_header.font_heights));
+        little_endian::Convert_Array<int16_t>(font_header.font_spacing, std::size(font_header.font_spacing));
+        little_endian::Convert_Array<int16_t>(font_header.leading_extra, std::size(font_header.leading_extra));
+        little_endian::Convert_Array<uint32_t>(font_header.font_glyph_offsets, sizeof(font_header.font_glyph_offsets) / sizeof(uint32_t));
 
         font_data = font_blob;
 

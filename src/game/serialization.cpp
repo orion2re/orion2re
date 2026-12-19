@@ -50,31 +50,31 @@ namespace SERIAL {
     uint16_t Reader_::Read_Uint16() {
         uint16_t value;
         Read_Bytes(&value, sizeof(value));
-        return value;
+        return little_endian::Convert(value);
     }
 
     int16_t Reader_::Read_Int16() {
         int16_t value;
         Read_Bytes(&value, sizeof(value));
-        return value;
+        return little_endian::Convert(value);
     }
 
     uint32_t Reader_::Read_Uint32() {
         uint32_t value;
         Read_Bytes(&value, sizeof(value));
-        return value;
+        return little_endian::Convert(value);
     }
 
     int32_t Reader_::Read_Int32() {
         int32_t value;
         Read_Bytes(&value, sizeof(value));
-        return value;
+        return little_endian::Convert(value);
     }
 
     uint64_t Reader_::Read_Uint64() {
         uint64_t value;
         Read_Bytes(&value, sizeof(value));
-        return value;
+        return little_endian::Convert(value);
     }
 
     void Reader_::Read_Bytes(void* dest, size_t size) {
@@ -145,22 +145,27 @@ namespace SERIAL {
     }
 
     void Writer_::Write_Uint16(uint16_t value) {
+        value = little_endian::Convert(value);
         Write_Bytes(&value, sizeof(value));
     }
 
     void Writer_::Write_Int16(int16_t value) {
+        value = little_endian::Convert(value);
         Write_Bytes(&value, sizeof(value));
     }
 
     void Writer_::Write_Uint32(uint32_t value) {
+        value = little_endian::Convert(value);
         Write_Bytes(&value, sizeof(value));
     }
 
     void Writer_::Write_Int32(int32_t value) {
+        value = little_endian::Convert(value);
         Write_Bytes(&value, sizeof(value));
     }
 
     void Writer_::Write_Uint64(uint64_t value) {
+        value = little_endian::Convert(value);
         Write_Bytes(&value, sizeof(value));
     }
 

@@ -18,7 +18,7 @@ namespace file_ani {
 
     int16_t __cdecl Get_File_Animation_Frame() {
         file_animation_header = (uint8_t*)init::io_buffer;
-        return *(int16_t*)(file_animation_header + 4);
+        return little_endian::Load<int16_t>(file_animation_header + 4);
     }
 
     void __cdecl Set_File_Animation_Buffer(void* buffer) {
@@ -412,18 +412,18 @@ namespace file_ani {
 
     int16_t __cdecl Get_Multi_File_Animation_Frame(int16_t anim_idx) {
         file_animation_header = ((uint8_t*)init::io_buffer) + anim_idx * FILE_ANI_MULTI_SLOT_SIZE;
-        return *(int16_t*)(file_animation_header + 4);
+        return little_endian::Load<int16_t>(file_animation_header + 4);
     }
 
     void __cdecl Set_Multi_File_Animation_Frame(int16_t anim_idx, int16_t frame_index) {
         file_animation_header = ((uint8_t*)init::io_buffer) + anim_idx * FILE_ANI_MULTI_SLOT_SIZE;
 
-        int16_t max_frames = *(int16_t*)(file_animation_header + 6);
+        int16_t max_frames = little_endian::Load<int16_t>(file_animation_header + 6);
         if (max_frames <= frame_index) {
             frame_index = max_frames - 1;
         }
 
-        *(int16_t*)(file_animation_header + 4) = frame_index;
+        little_endian::Store<int16_t>(file_animation_header + 4, frame_index);
     }
 
     void __cdecl Draw_Multi_File_Animation_Palette(int32_t anim_idx) {

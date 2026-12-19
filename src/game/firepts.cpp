@@ -15,6 +15,7 @@ namespace FIREPTS {
                 fp_data_ptr[i] = (uint8_t*)farload::Far_Reload_Next_Data(
                     COLONY::FIREPTS_LBX, 0, fp_seg, i, 1, 0x310);
             }
+            little_endian::Convert_Array<int16_t>(fp_data_ptr[i], 0x310 / sizeof(int16_t));
         }
     }
 

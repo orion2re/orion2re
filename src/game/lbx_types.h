@@ -1,5 +1,7 @@
 #pragma once
 
+#include "little_endian.h"
+
 struct s_vfs_file;
 
 // Computed in-memory metadata; this is not read directly from the LBX file.
@@ -12,9 +14,9 @@ struct s_lbx_stream_entry {
 #pragma pack(push, 1)
 
 struct s_lbx_disk_header {
-    uint16_t entry_count;
-    uint16_t magic;
-    uint32_t header_data;
+    le_uint16_t entry_count;
+    le_uint16_t magic;
+    le_uint32_t header_data;
 };
 
 #pragma pack(pop)

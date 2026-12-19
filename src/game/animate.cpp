@@ -347,11 +347,13 @@ namespace animate {
                 reinterpret_cast<const uint8_t*>(palette_header) + sizeof(s_palette_header);
 
             for (int16_t i = 0; i < count; ++i) {
-                const uint32_t src_val = unaligned::Load<uint32_t>(src + i * sizeof(uint32_t));
-                const uint32_t dst_val = unaligned::Load<uint32_t>(&dst[i]);
+                // Little-endian access keeps the entry's byte layout, so the
+                // increment lands on its first byte on every host.
+                const uint32_t src_val = little_endian::Load<uint32_t>(src + i * sizeof(uint32_t));
+                const uint32_t dst_val = little_endian::Load<uint32_t>(&dst[i]);
 
                 if (dst_val != src_val) {
-                    unaligned::Store<uint32_t>(&dst[i], src_val + 1);
+                    little_endian::Store<uint32_t>(&dst[i], src_val + 1);
                     dst[i].changed = 1;
                 }
             }
