@@ -136,3 +136,94 @@ DOCTEST_TEST_CASE("explicit original game directory resolves at launch and leave
     DOCTEST_CHECK(assets.empty());
     DOCTEST_CHECK(error.empty());
 }
+
+namespace {
+    // Fake .app trees under a temp directory; only paths matter, not contents.
+    struct s_bundle_fixture {
+        fs::path root = fs::temp_directory_path() /
+            ("orion2re-bundle-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        s_bundle_fixture() { fs::create_directories(root); }
+        ~s_bundle_fixture() {
+            std::error_code error;
+            fs::remove_all(root, error);
+        }
+    };
+
+    void Make_Bundle_(const fs::path& app, bool with_data) {
+        fs::create_directories(app / "Contents" / "MacOS");
+        Write_File_(app / "Contents" / "MacOS" / "orion2re", "exe");
+        if (with_data) {
+            fs::create_directories(app / "Contents" / "Resources" / "data");
+            Write_File_(app / "Contents" / "Resources" / "data" / "base.zip", "zip");
+        }
+    }
+} // namespace
+
+DOCTEST_TEST_CASE("standalone resources are found for a real bundle") {
+    s_bundle_fixture fixture;
+    const fs::path app = fixture.root / "Orion2 Redone.app";
+    Make_Bundle_(app, true);
+    std::string resources = "stale";
+    DOCTEST_REQUIRE(startup::Find_Standalone_Resources((app / "Contents" / "MacOS" / "orion2re").string(), &resources));
+    DOCTEST_CHECK(resources == (app / "Contents" / "Resources").string() + "/");
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources("x", nullptr));
+}
+
+DOCTEST_TEST_CASE("standalone resources are not found without bundled data") {
+    s_bundle_fixture fixture;
+    const fs::path app = fixture.root / "Empty.app";
+    Make_Bundle_(app, false);
+    std::string resources;
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources((app / "Contents" / "MacOS" / "orion2re").string(), &resources));
+    DOCTEST_CHECK(resources.empty());
+    // A base.zip that is not a regular file does not count.
+    fs::create_directories(app / "Contents" / "Resources" / "data" / "base.zip");
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources((app / "Contents" / "MacOS" / "orion2re").string(), &resources));
+}
+
+DOCTEST_TEST_CASE("the existing symlink app layout is not standalone") {
+    s_bundle_fixture fixture;
+    // The symlink app's executable resolves into the build tree, beside its data.
+    const fs::path build = fixture.root / "build";
+    fs::create_directories(build / "data");
+    Write_File_(build / "data" / "base.zip", "zip");
+    Write_File_(build / "orion2re", "exe");
+    const fs::path app = fixture.root / "Link.app";
+    fs::create_directories(app / "Contents" / "MacOS");
+    std::error_code error;
+    fs::create_symlink(build / "orion2re", app / "Contents" / "MacOS" / "orion2re", error);
+    if (error) return; // This system cannot create symlinks.
+    std::string resources;
+    // Callers pass the resolved path.
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources(fs::canonical(app / "Contents" / "MacOS" / "orion2re").string(), &resources));
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources((build / "orion2re").string(), &resources));
+}
+
+DOCTEST_TEST_CASE("plain directories and misplaced executables are not standalone") {
+    s_bundle_fixture fixture;
+    std::string resources;
+    fs::create_directories(fixture.root / "MacOS");
+    Write_File_(fixture.root / "MacOS" / "orion2re", "exe");
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources((fixture.root / "MacOS" / "orion2re").string(), &resources));
+    // Right shape, but not inside a .app directory.
+    const fs::path fake = fixture.root / "NotApp";
+    Make_Bundle_(fake, true);
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources((fake / "Contents" / "MacOS" / "orion2re").string(), &resources));
+    // Data present but executable not in Contents/MacOS.
+    const fs::path app = fixture.root / "Odd.app";
+    Make_Bundle_(app, true);
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources((app / "Contents" / "orion2re").string(), &resources));
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources("orion2re", &resources));
+    DOCTEST_CHECK_FALSE(startup::Find_Standalone_Resources("", &resources));
+}
+
+DOCTEST_TEST_CASE("Set_Working_Directory changes the directory and reports failure") {
+    s_startup_directory_fixture fixture;
+    std::string error;
+    DOCTEST_REQUIRE(startup::Set_Working_Directory(fixture.launch_directory.string(), &error));
+    DOCTEST_CHECK(fs::equivalent(fs::current_path(), fixture.launch_directory));
+    DOCTEST_CHECK_FALSE(startup::Set_Working_Directory((fixture.launch_directory / "missing").string(), &error));
+    DOCTEST_CHECK_FALSE(error.empty());
+    DOCTEST_CHECK(fs::equivalent(fs::current_path(), fixture.launch_directory));
+    DOCTEST_CHECK_FALSE(startup::Set_Working_Directory("x", nullptr));
+}

@@ -215,10 +215,24 @@ int main(int argc, char** argv) {
 #else
     const char* installed_datadir = nullptr;
 #endif
+    // Standalone app: everything it writes lives in the user's Library folders,
+    // never in the bundle, so this is decided before any path is used.
+    std::string standalone_resources;
+    bool standalone_app = false;
 #if defined(ORION2RE_DEBUG_BUILD)
     if (!save_load_smoke::Is_Enabled())
 #endif
-        user_paths::Init(SDL_GetBasePath(), user_paths::PLATFORM_USES_XDG, installed_datadir);
+    {
+        standalone_app = startup::Get_Standalone_Resources(&standalone_resources);
+        if (standalone_app) {
+            if (!user_paths::Init_Mac_Application(standalone_resources.c_str())) {
+                Show_Message_Box(nullptr, "Unable to create the Orion2 Redone folders in your Library.", "Orion2 Redone", true);
+                return EXIT_FAILURE;
+            }
+        } else {
+            user_paths::Init(SDL_GetBasePath(), user_paths::PLATFORM_USES_XDG, installed_datadir);
+        }
+    }
     if (logging_enabled) {
         Configure_Game_Log_();
     }
@@ -268,7 +282,13 @@ int main(int argc, char** argv) {
         game_directory_ready = save_load_smoke::Enter_Workspace(&startup_error);
     } else
 #endif
+    if (standalone_app) {
+        // Next step: locate the original game files here when no --game-dir was given.
+        game_directory = user_paths::Get_Directory(user_paths::USER_DIRECTORY_DATA);
+        game_directory_ready = startup::Set_Working_Directory(game_directory, &startup_error);
+    } else {
         game_directory_ready = startup::Set_Game_Directory(&game_directory, &startup_error);
+    }
     if (!game_directory_ready) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", startup_error.c_str());
         Shutdown_Game_Log_();
@@ -276,9 +296,15 @@ int main(int argc, char** argv) {
     }
 
     std::string data_directory;
-    if (!startup::Resolve_Data_Directory(game_directory,
-            startup_options.save_load_smoke.empty() ? installed_datadir : nullptr, &data_directory) ||
-        vfs::Init(data_directory.c_str()) == 0) {
+    bool data_directory_found = true;
+    if (standalone_app) {
+        // The bundle's data always wins; a base.zip under the user's folder must not take over.
+        data_directory = standalone_resources;
+    } else {
+        data_directory_found = startup::Resolve_Data_Directory(game_directory,
+            startup_options.save_load_smoke.empty() ? installed_datadir : nullptr, &data_directory);
+    }
+    if (!data_directory_found || vfs::Init(data_directory.c_str()) == 0) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: unable to initialize data directory '%s'", data_directory.c_str());
         Shutdown_Game_Log_();
         return -1;
