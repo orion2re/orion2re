@@ -17,6 +17,7 @@ namespace startup {
         std::string oracle_record;
         std::string oracle_replay;
         int32_t oracle_turns = 100;
+        std::string save_load_smoke;
     };
 
     bool Parse_Startup_Options(int argc, const char* const* argv, s_startup_options* options, std::string* error, char prefix = command_line::OPTION_PREFIX);

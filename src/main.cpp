@@ -6,6 +6,7 @@
 #endif
 
 #include "config/config_loader.h"
+#include "game/save_load_smoke.h"
 #include "game/user_paths.h"
 #include "game/turn_oracle.h"
 #include "lua/lua_mod_runtime.h"
@@ -37,7 +38,7 @@ static void Lua_Output_(const char* package_id, const char* text, bool dialog) {
         return;
     }
 #if defined(ORION2RE_DEBUG_BUILD)
-    if (turn_oracle::Is_Enabled()) return;
+    if (turn_oracle::Is_Enabled() || save_load_smoke::Is_Enabled()) return;
 #endif
     // Repeated events (e.g. planet.generated) must not trap the player in dialogs.
     static Uint64 next_dialog = 0;
@@ -76,6 +77,9 @@ static void SDLCALL Game_Log_Output_(void* userdata, int category, SDL_LogPriori
 }
 
 static const char* Logs_Parent_Path_() {
+#if defined(ORION2RE_DEBUG_BUILD)
+    if (save_load_smoke::Is_Enabled()) return save_load_smoke::Workspace();
+#endif
     return user_paths::Is_Enabled() ? user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE) : SDL_GetBasePath();
 }
 
@@ -194,6 +198,10 @@ int main(int argc, char** argv) {
     std::string startup_error;
     const bool startup_options_valid = startup::Parse_Startup_Options(argc, argv, &startup_options, &startup_error);
 #if defined(ORION2RE_DEBUG_BUILD)
+    if (startup_options_valid && !save_load_smoke::Prepare(&startup_options, &startup_error)) {
+        fprintf(stderr, "%s\n", startup_error.c_str());
+        return EXIT_FAILURE;
+    }
     const bool logging_enabled = true;
 #else
     const bool logging_enabled = startup_options_valid && startup_options.log_requested;
@@ -207,7 +215,10 @@ int main(int argc, char** argv) {
 #else
     const char* installed_datadir = nullptr;
 #endif
-    user_paths::Init(SDL_GetBasePath(), user_paths::PLATFORM_USES_XDG, installed_datadir);
+#if defined(ORION2RE_DEBUG_BUILD)
+    if (!save_load_smoke::Is_Enabled())
+#endif
+        user_paths::Init(SDL_GetBasePath(), user_paths::PLATFORM_USES_XDG, installed_datadir);
     if (logging_enabled) {
         Configure_Game_Log_();
     }
@@ -246,18 +257,27 @@ int main(int argc, char** argv) {
         Shutdown_Game_Log_();
         return EXIT_FAILURE;
     }
-    if (turn_oracle::Is_Enabled()) MOX2::skip_intro = 1;
+    if (turn_oracle::Is_Enabled() || save_load_smoke::Is_Enabled()) MOX2::skip_intro = 1;
 #endif
 
     std::string game_directory;
-    if (!startup::Set_Game_Directory(&game_directory, &startup_error)) {
+    bool game_directory_ready;
+#if defined(ORION2RE_DEBUG_BUILD)
+    if (save_load_smoke::Is_Enabled()) {
+        game_directory = save_load_smoke::Workspace();
+        game_directory_ready = save_load_smoke::Enter_Workspace(&startup_error);
+    } else
+#endif
+        game_directory_ready = startup::Set_Game_Directory(&game_directory, &startup_error);
+    if (!game_directory_ready) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: %s", startup_error.c_str());
         Shutdown_Game_Log_();
         return -1;
     }
 
     std::string data_directory;
-    if (!startup::Resolve_Data_Directory(game_directory, installed_datadir, &data_directory) ||
+    if (!startup::Resolve_Data_Directory(game_directory,
+            startup_options.save_load_smoke.empty() ? installed_datadir : nullptr, &data_directory) ||
         vfs::Init(data_directory.c_str()) == 0) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "main: unable to initialize data directory '%s'", data_directory.c_str());
         Shutdown_Game_Log_();
@@ -302,7 +322,9 @@ int main(int argc, char** argv) {
         char config_error[2048];
         snprintf(config_error, sizeof(config_error), "Failed to load configuration:\n%s:%u:%u: %s", config_diagnostic.location.source.empty() ? startup_config_path : config_diagnostic.location.source.c_str(), config_diagnostic.location.line, config_diagnostic.location.column, config_diagnostic.message.c_str());
         SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION, "%s", config_error);
-        Show_Message_Box(nullptr, config_error, "Orion2 Redone", true);
+        if (startup_options.save_load_smoke.empty()) {
+            Show_Message_Box(nullptr, config_error, "Orion2 Redone", true);
+        }
         orion2re::lua::Shutdown_Lua();
         config::Shutdown_Config_Loader();
         config::Shutdown_Runtime();
@@ -315,6 +337,7 @@ int main(int argc, char** argv) {
 
     int result = platform::Run_Main_Loop(nullptr);
 #if defined(ORION2RE_DEBUG_BUILD)
+    if (save_load_smoke::Is_Enabled() && result == 0) result = save_load_smoke::Exit_Status();
     if (turn_oracle::Is_Enabled()) {
         if (result == 0) result = turn_oracle::Exit_Status();
         turn_oracle::Shutdown();

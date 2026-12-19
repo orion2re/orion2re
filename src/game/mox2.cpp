@@ -3,6 +3,7 @@
 #include "config/config_loader.h"
 #include "game/config_refresh.h"
 #include "game/turn_oracle.h"
+#include "game/save_load_smoke.h"
 
 namespace ALLOC = allocate;
 
@@ -441,6 +442,10 @@ namespace MOX2 {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: assets and strings loaded");
 
 #if defined(ORION2RE_DEBUG_BUILD)
+        if (save_load_smoke::Is_Enabled()) {
+            save_load_smoke::Run();
+            return;
+        }
         if (turn_oracle::Is_Enabled()) {
             turn_oracle::Run();
             return;

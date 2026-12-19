@@ -21,6 +21,7 @@ namespace startup {
             {"oracle-record", true},
             {"oracle-replay", true},
             {"oracle-turns", true},
+            {"save-load-smoke", true},
 #endif
         };
         std::vector<command_line::s_option> parsed;
@@ -72,6 +73,7 @@ namespace startup {
                     }
                     break;
                 }
+                case 9: options->save_load_smoke = option.value; break;
             }
         }
         if ((!options->oracle_record.empty() && !options->oracle_replay.empty()) ||
@@ -84,6 +86,12 @@ namespace startup {
                 *error = "oracle-turns requires oracle-record; replay uses the recorded turn count";
                 return false;
             }
+        }
+        if (!options->save_load_smoke.empty() &&
+            (!options->oracle_record.empty() || !options->oracle_replay.empty() ||
+                !options->config_selected || options->game_directory.empty() || options->load_save > 1)) {
+            *error = "save-load-smoke requires config and game-dir, permits only load-save 1, and cannot be combined with the oracle";
+            return false;
         }
         return true;
     }

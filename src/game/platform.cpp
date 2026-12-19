@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "config/config_runtime.h"
+#include "game/save_load_smoke.h"
 #include "game/scalers/scaler.h"
 #include "vfs.h"
 
@@ -1784,7 +1785,10 @@ namespace platform {
         }
 
         const int exit_status = Exit_Status();
-        exitm::Present_Exit_Message(g_main_window);
+#if defined(ORION2RE_DEBUG_BUILD)
+        if (!save_load_smoke::Is_Enabled())
+#endif
+            exitm::Present_Exit_Message(g_main_window);
 
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "platform: Run_Main_Loop shutdown");
         debug_overlay::Shutdown();

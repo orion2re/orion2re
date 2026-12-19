@@ -220,3 +220,22 @@ DOCTEST_TEST_CASE("oracle switches are debug-only and validate conflicting modes
     DOCTEST_CHECK_FALSE(Parse_({"-oracle-turns=1"}, '-', &options, &error));
 #endif
 }
+
+DOCTEST_TEST_CASE("the save-load smoke switch is debug-only and requires isolated inputs") {
+    startup::s_startup_options options;
+    std::string error;
+#if defined(ORION2RE_DEBUG_BUILD)
+    DOCTEST_REQUIRE(Parse_({"-save-load-smoke=work dir", "-config=smoke.cfg",
+        "-game-dir=assets", "-load-save=1"}, '-', &options, &error));
+    DOCTEST_CHECK(options.save_load_smoke == "work dir");
+    DOCTEST_CHECK(options.load_save == 1);
+    DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work"}, '-', &options, &error));
+    DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg",
+        "-game-dir=assets", "-load-save=2"}, '-', &options, &error));
+    DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg",
+        "-game-dir=assets", "-oracle-record=history"}, '-', &options, &error));
+#else
+    DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg",
+        "-game-dir=assets"}, '-', &options, &error));
+#endif
+}

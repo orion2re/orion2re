@@ -94,6 +94,31 @@ tools/run-tests.sh
 
 Test relevant platform presets or configurations when a change affects platform-specific code. See [README.md](README.md) and `CMakePresets.json` for available presets and build instructions.
 
+### New-game and save/load smoke test
+
+Build the `orion2re` target in Debug, then run:
+
+```sh
+python3 tools/smoke_test_mods.py \
+  --orion2re /path/to/debug/orion2re \
+  --data-dir data \
+  --game-dir /path/to/original/moo2
+```
+
+`--data-dir` accepts either the repository's `data/` or a built `data/`
+directory. `--game-dir` supplies the original game's LBX files. The script
+enables each mod individually (plus its declared dependencies), creates a
+seeded Hard game with AI players, writes `SAVE1.GAM`, and loads it in a fresh
+process without UI interaction. It does not change your normal config or saves.
+
+Use `--mod improved` to select one mod, `--seed` to reproduce a galaxy, or
+`--timeout` to change the per-process time limit. Failed cases retain their
+logs and any save files in the printed temporary directory. Use
+`--keep-artifacts` to retain successful cases too. Any failed case makes the
+script return a nonzero exit code.
+
+### CI and test targets
+
 CI runs the C++ tests with ASan + UBSan on Linux x64 and macOS ARM64, and with
 ASan on Windows x64 using native MSVC (which does not support UBSan).
 It uses `linux-debug-asan-tests`, `osx-debug-asan-tests`, and
