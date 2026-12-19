@@ -121,19 +121,59 @@ DOCTEST_TEST_CASE("maximum zoom can preserve the three wider classic zoom scales
     DOCTEST_CHECK(MAP_SCALE::Classic_Zoom_Level_For_Scale_(100, 3) == 3);
 }
 
-DOCTEST_TEST_CASE("star scaling preserves legacy galaxies and close zoom levels") {
-    DOCTEST_CHECK(MAP_SCALE::Star_Scale_Percent_(72, 72, 100) == 100);
-    DOCTEST_CHECK(MAP_SCALE::Star_Scale_Percent_(73, 72, 30) == 100);
-    DOCTEST_CHECK(MAP_SCALE::Star_Scale_Percent_(73, 72, 60) == 50);
-    DOCTEST_CHECK(MAP_SCALE::Star_Scale_Percent_(73, 72, 100) == 30);
+DOCTEST_TEST_CASE("extended zoom changes star coordinates without shrinking the classic artwork") {
+    s_star_data test_star = {};
+    test_star.x = 360;
+    test_star.y = 180;
+    uint16_t dimensions[] = {33, 29, 25, 23, 21, 17};
+    std::swap(dimensions, MOX::star_fields_dim);
+    s_star_data* previous_stars = std::exchange(MOX::star, &test_star);
+    const int16_t previous_star_count = std::exchange(MOX::NUM_STARS, 99);
+    const int16_t previous_map_x = std::exchange(MOX::cur_map_x, 60);
+    const int16_t previous_map_y = std::exchange(MOX::cur_map_y, 30);
+    const int16_t previous_zoom_count = std::exchange(MOX::max_zoom_count, 3);
+    const int16_t previous_map_scale = MOX::cur_map_scale;
 
-    DOCTEST_CHECK(MAP_SCALE::Scale_Star_Dimension_(33, 100) == 33);
-    DOCTEST_CHECK(MAP_SCALE::Scale_Star_Dimension_(2, 100) == 2);
-    DOCTEST_CHECK(MAP_SCALE::Scale_Star_Dimension_(33, 50) == 16);
-    DOCTEST_CHECK(MAP_SCALE::Scale_Star_Dimension_(8, 30) == 3);
+    struct s_zoom_case {
+        int16_t scale;
+        int16_t artwork_level;
+        int16_t x;
+        int16_t y;
+        int16_t dimensions[3];
+    };
+    const s_zoom_case cases[] = {
+        {20, 2, 171, 96, {25, 23, 21}},
+        {30, 3, 121, 71, {23, 21, 17}},
+        {36, 3, 104, 62, {23, 21, 17}},
+        {100, 3, 51, 36, {23, 21, 17}},
+    };
+    for (const auto& test_case : cases) {
+        DOCTEST_CAPTURE(test_case.scale);
+        MOX::cur_map_scale = test_case.scale;
+        DOCTEST_CHECK(HAROLD::Map_Scale_To_Zoom_Level() == test_case.artwork_level);
+
+        int16_t x = 0, y = 0;
+        MAINSCR::Get_Star_Draw_Coords(0, &x, &y);
+        DOCTEST_CHECK(x == test_case.x);
+        DOCTEST_CHECK(y == test_case.y);
+
+        for (int8_t size = 0; size < 3; ++size) {
+            DOCTEST_CAPTURE(size);
+            test_star.size = size;
+            DOCTEST_CHECK(HAROLD::Map_Scale_Star_Size_To_Zoom_Level(0) == test_case.dimensions[size]);
+        }
+    }
+
+    MOX::cur_map_scale = previous_map_scale;
+    MOX::max_zoom_count = previous_zoom_count;
+    MOX::cur_map_y = previous_map_y;
+    MOX::cur_map_x = previous_map_x;
+    MOX::NUM_STARS = previous_star_count;
+    MOX::star = previous_stars;
+    std::swap(dimensions, MOX::star_fields_dim);
 }
 
-DOCTEST_TEST_CASE("maximum extended zoom enables the overview and delays black hole animation") {
+DOCTEST_TEST_CASE("maximum extended zoom can enable overview markers") {
     DOCTEST_CHECK_FALSE(MAP_SCALE::Is_Extended_Max_Map_View_(72, 72, 100, 100));
     DOCTEST_CHECK_FALSE(MAP_SCALE::Is_Extended_Max_Map_View_(73, 72, 50, 100));
     DOCTEST_CHECK(MAP_SCALE::Is_Extended_Max_Map_View_(73, 72, 100, 100));
@@ -142,9 +182,6 @@ DOCTEST_TEST_CASE("maximum extended zoom enables the overview and delays black h
     DOCTEST_CHECK_FALSE(MAP_SCALE::Use_Main_Map_Overview_Markers_(true, false, 99, 72, 54, 54));
     DOCTEST_CHECK_FALSE(MAP_SCALE::Use_Main_Map_Overview_Markers_(true, true, 99, 72, 30, 54));
     DOCTEST_CHECK(MAP_SCALE::Use_Main_Map_Overview_Markers_(true, true, 99, 72, 54, 54));
-
-    DOCTEST_CHECK(MAP_SCALE::Advance_Black_Hole_Animation_(100));
-    DOCTEST_CHECK_FALSE(MAP_SCALE::Advance_Black_Hole_Animation_(99));
 }
 
 DOCTEST_TEST_CASE("overview star markers distinguish ownership and exploration") {

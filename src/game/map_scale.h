@@ -78,22 +78,6 @@ namespace MAP_SCALE {
         return max_zoom_level;
     }
 
-    inline int16_t Star_Scale_Percent_(int16_t star_count, int16_t original_max_stars, int16_t map_scale) {
-        if (!Uses_Extended_Scaling_(star_count, original_max_stars) || map_scale <= 30) {
-            return 100;
-        }
-        return static_cast<int16_t>(3000 / map_scale);
-    }
-
-    inline int16_t Scale_Star_Dimension_(int16_t dimension, int16_t scale_percent) {
-        if (scale_percent >= 100) {
-            return dimension;
-        }
-
-        dimension = static_cast<int16_t>((static_cast<int32_t>(dimension) * scale_percent) / 100);
-        return dimension < 3 ? 3 : dimension;
-    }
-
     inline bool Is_Extended_Max_Map_View_(
         int16_t star_count,
         int16_t original_max_stars,
@@ -175,9 +159,5 @@ namespace MAP_SCALE {
             screen_radius = static_cast<int16_t>(screen_radius + star_dimension / 2);
         }
         return screen_radius;
-    }
-
-    inline bool Advance_Black_Hole_Animation_(int16_t star_scale_percent) {
-        return star_scale_percent >= 100;
     }
 } // namespace MAP_SCALE

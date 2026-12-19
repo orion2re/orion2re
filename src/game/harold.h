@@ -76,6 +76,7 @@ namespace HAROLD {
     /** Applies the player's palette-derived colors to the active font style. */
     void __cdecl Set_Player_Font_Style(int16_t player_idx, bool apply_selected_color_offset);
 
+    /** Returns the classic artwork level, including the farthest artwork for extended zoom-out. */
     int16_t __cdecl Map_Scale_To_Zoom_Level();
 
     /** Returns the navigation slot for the current map scale. */
@@ -83,9 +84,6 @@ namespace HAROLD {
 
     /** Returns whether the current galaxy exceeds the original 72-star capacity. */
     bool __cdecl Has_Massive_Star_Count();
-
-    /** Returns the percentage used to scale main-map star sprites at the current zoom. */
-    int16_t __cdecl Map_Star_Scale_Percent();
 
     void __cdecl Decrement_Zoom_Count();
 
@@ -97,6 +95,7 @@ namespace HAROLD {
 
     void __cdecl Draw_Multi_Colored_Box(int16_t x1, int16_t y1, int16_t x2, int16_t y2, s_colors* colors, int16_t color_offset);
 
+    /** Returns the native star field dimension for the selected artwork level. */
     int16_t __cdecl Map_Scale_Star_Size_To_Zoom_Level(int16_t star_idx);
 
     int16_t __cdecl Galaxy_Size_From_N_Stars();

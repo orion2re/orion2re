@@ -902,17 +902,12 @@ namespace HAROLD {
         return MAP_SCALE::Uses_Extended_Scaling_(MOX::NUM_STARS, ORIGINAL_MAX_STARS);
     }
 
-    int16_t __cdecl Map_Star_Scale_Percent() {
-        return MAP_SCALE::Star_Scale_Percent_(MOX::NUM_STARS, ORIGINAL_MAX_STARS, MOX::cur_map_scale);
-    }
-
     int16_t __cdecl Map_Scale_Star_Size_To_Zoom_Level(int16_t star_idx) {
         int8_t star_size = MOX::star[star_idx].size;
         int16_t zoom_offset = Map_Scale_To_Zoom_Level();
 
         int16_t combined_index = (int16_t)(zoom_offset + (int16_t)star_size);
-        int16_t field_size = static_cast<int16_t>(MOX::star_fields_dim[combined_index]);
-        return MAP_SCALE::Scale_Star_Dimension_(field_size, Map_Star_Scale_Percent());
+        return static_cast<int16_t>(MOX::star_fields_dim[combined_index]);
     }
 
     void __cdecl Decrement_Zoom_Count() {

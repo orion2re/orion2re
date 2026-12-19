@@ -9,9 +9,7 @@
 
 namespace MAINSCR {
     namespace {
-        int16_t Scaled_Star_Map_Dimension(int16_t dimension) {
-            return MAP_SCALE::Scale_Star_Dimension_(dimension, HAROLD::Map_Star_Scale_Percent());
-        }
+        constexpr int16_t black_hole_dimensions[4] = {39, 33, 33, 24};
 
         bool Use_Main_Map_Overview_Markers() {
             return Use_Maximum_Galaxy_Overview() && MAP_SCALE::Use_Main_Map_Overview_Markers_(
@@ -70,31 +68,6 @@ namespace MAINSCR {
                 graphics::Dot(dot_x, dot_y + 1, dot_color);
                 graphics::Dot(dot_x + 1, dot_y + 1, dot_color);
             }
-        }
-
-        void Draw_Scaled_Star_Picture(
-            int16_t center_x,
-            int16_t center_y,
-            int16_t unscaled_dimension,
-            s_animation_header* picture) {
-            int16_t scale_percent = HAROLD::Map_Star_Scale_Percent();
-            if (scale_percent >= 100) {
-                animate::Draw(center_x - unscaled_dimension / 2, center_y - unscaled_dimension / 2, picture);
-                return;
-            }
-
-            allocate::Push_Block(MOX::screen_seg);
-            uint32_t source_size = bitmap::Get_Bitmap_Size(picture->width, picture->height);
-            s_animation_header* source_bitmap = static_cast<s_animation_header*>(
-                allocate::Allocate_Next_Block(MOX::screen_seg, source_size));
-            s_animation_header* scaled_bitmap = static_cast<s_animation_header*>(
-                allocate::Allocate_Next_Block(MOX::screen_seg, source_size));
-
-            bitmap::Draw_Picture_To_Bitmap(source_bitmap, picture);
-            bitmap::Scale_Bitmap(scaled_bitmap, source_bitmap, scale_percent, scale_percent);
-            animate::Draw(center_x - scaled_bitmap->width / 2, center_y - scaled_bitmap->height / 2, scaled_bitmap);
-
-            allocate::Pop_Block(MOX::screen_seg);
         }
     } // namespace
 
@@ -582,7 +555,7 @@ namespace MAINSCR {
             animate::Set_Animation_Frame(star_seg, current_frame);
         }
 
-        Draw_Scaled_Star_Picture(screen_x, screen_y, zoom_size, star_seg);
+        animate::Draw(screen_x - zoom_size / 2, screen_y - zoom_size / 2, star_seg);
         if (draw_visited_uncolonized_marker) {
             Draw_Visited_Uncolonized_Star_Marker(screen_x, screen_y, zoom_size);
         }
@@ -787,7 +760,6 @@ namespace MAINSCR {
             return;
         }
 
-        static const int16_t zoom_dist[4] = {0x27, 0x21, 0x21, 0x18};
         int16_t window_status;
         int16_t star_idx;
         int16_t black_hole_slot = 0;
@@ -808,20 +780,14 @@ namespace MAINSCR {
                         MOX::star[star_idx].pict_type,
                         MOX::star[star_idx].size);
 
-                    int16_t scale_percent = HAROLD::Map_Star_Scale_Percent();
-                    if (Use_Classic_Maximum_Galaxy_Display() ||
-                        MAP_SCALE::Advance_Black_Hole_Animation_(scale_percent)) {
-                        int16_t slot = black_hole_slot;
-                        int8_t count = MOX::black_hole_anim_count[slot];
-                        int16_t frame_count = animate::Get_Animation_Frame_Count(seg);
-                        int8_t new_count = (int8_t)((count + 1) % (frame_count * 2));
-                        MOX::black_hole_anim_count[slot] = new_count;
-                        animate::Set_Animation_Frame(seg, new_count / 2);
-                    } else {
-                        animate::Set_Animation_Frame(seg, 0);
-                    }
+                    int8_t count = MOX::black_hole_anim_count[black_hole_slot];
+                    int16_t frame_count = animate::Get_Animation_Frame_Count(seg);
+                    int8_t new_count = (int8_t)((count + 1) % (frame_count * 2));
+                    MOX::black_hole_anim_count[black_hole_slot] = new_count;
+                    animate::Set_Animation_Frame(seg, new_count / 2);
 
-                    Draw_Scaled_Star_Picture(x, y, zoom_dist[zoom_level], seg);
+                    const int16_t half_dimension = black_hole_dimensions[zoom_level] / 2;
+                    animate::Draw(x - half_dimension, y - half_dimension, seg);
 
                     black_hole_slot++;
                 }
@@ -1767,19 +1733,13 @@ namespace MAINSCR {
 
             int16_t screen_x, screen_y;
             Get_Star_Draw_Coords(star_idx, &screen_x, &screen_y);
-            HAROLD::Map_Scale_To_Zoom_Level();
-
             const s_star_data& star = MOX::star[star_idx];
-
-            if (star.spectral_class != STAR_CLASS_BLACK_HOLE) {
-                HAROLD::Map_Scale_Star_Size_To_Zoom_Level(star_idx);
-            }
 
             int32_t dx = (int32_t)screen_x - (int32_t)x;
             int32_t dy = (int32_t)screen_y - (int32_t)y;
             int32_t dist_sq = dx * dx + dy * dy;
 
-            int32_t threshold = Scaled_Star_Map_Dimension(static_cast<int16_t>(thresholds[(int32_t)star.size]));
+            const int32_t threshold = thresholds[star.size];
             if (dist_sq <= threshold * threshold) {
                 MOX::mouse_XY.star_idx = star_idx;
                 MOX::mouse_XY.selected = selected;
@@ -2484,19 +2444,16 @@ namespace MAINSCR {
     }
 
     void __cdecl Add_Star_Fields() {
-        int16_t zoom_radii[4] = {0x27, 0x21, 0x21, 0x18};
-
         for (int16_t star_idx = 0; star_idx < MOX::NUM_STARS; ++star_idx) {
             int16_t x_coord;
             int16_t y_coord;
 
             MAINSCR::Get_Star_Draw_Coords(star_idx, &x_coord, &y_coord);
 
-            int16_t scale = HAROLD::Map_Scale_To_Zoom_Level();
             int16_t radius;
 
             if (MOX::star[star_idx].spectral_class == STAR_CLASS_BLACK_HOLE) {
-                radius = Scaled_Star_Map_Dimension(zoom_radii[scale]);
+                radius = black_hole_dimensions[HAROLD::Map_Scale_To_Zoom_Level()];
             } else {
                 radius = HAROLD::Map_Scale_Star_Size_To_Zoom_Level(star_idx);
             }
@@ -2916,8 +2873,7 @@ namespace MAINSCR {
             int16_t box_size;
 
             if (MOX::star[star_idx].spectral_class == STAR_CLASS_BLACK_HOLE) {
-                static const int16_t zoom_box_sizes[4] = {39, 33, 33, 24};
-                box_size = Scaled_Star_Map_Dimension(zoom_box_sizes[HAROLD::Map_Scale_To_Zoom_Level()]);
+                box_size = black_hole_dimensions[HAROLD::Map_Scale_To_Zoom_Level()];
             } else {
                 box_size = HAROLD::Map_Scale_Star_Size_To_Zoom_Level(star_idx);
             }
@@ -2926,8 +2882,7 @@ namespace MAINSCR {
             int32_t dy = (int32_t)star_draw_y - (int32_t)mouse_y;
             int32_t dist_sq = (dx * dx) + (dy * dy);
 
-            int32_t range = Scaled_Star_Map_Dimension(
-                static_cast<int16_t>(star_range_by_size[(int32_t)MOX::star[star_idx].size]));
+            const int32_t range = star_range_by_size[MOX::star[star_idx].size];
             if (dist_sq <= (range * range) && MOX::mouse_XY.hovering_ship_icon_idx == -1) {
                 s_colors font_colors;
                 font_colors.colors[0] = 0;
