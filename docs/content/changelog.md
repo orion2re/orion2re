@@ -4,17 +4,41 @@
 
 ### Interface and startup
 
-- Added `interface window_x` and `interface window_y` to request a startup window position. Leave both unset for automatic placement. Some window managers may ignore the requested position. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
-- Added `interface window_resizable = false;` to disable resizing in windowed mode. The window can still be moved, and resizing remains enabled by default.
+- Set `interface window_x` and `interface window_y` to choose where the game window opens. Leave both unset for automatic placement. Some window managers may ignore the request. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
+- The game window is resizable by default. Set `interface window_resizable = false;` to keep it at a fixed size. You can still move it.
+- When you [zoom out past the classic range](manual/user-facing-changes/galaxy-setup.md#navigating-large-maps), stars and black holes stay the same size as they were at the old zoom limit.
 
 ### Fixes
 
 - Bulk ship relocation confirmations no longer reveal the names of unexplored destination systems.
-- Fixed a new-game startup failure with bundled mirror mods, including Improved Multiplayer. The game now accepts valid home colonies whose owners are hidden from the local player and refreshes displayed star owners after postprocessing.
+- Fixed a bug that could prevent new games from starting with bundled mirror mods, including Improved Multiplayer, when some home colony owners weren't visible to the local player. The map now updates star ownership after the mirror mod finishes setting up the galaxy.
+- Auto combat no longer hangs when the AI picks a missile that's out of range of its area weapon.
+- When you load a save with a damaged ship build queue, the warning now appears on the main game screen rather than over the closing Load Game dialog.
 
 ### Multiplayer
 
-- Moved the host’s player-disconnect confirmation from a system dialog into the game. The choices are unchanged: continue with AI control, or autosave and end the session.
+- When a player disconnects, the host now sees the prompt in-game instead of in a system dialog. The choices are unchanged: let the AI take over, or autosave and end the session.
+
+### Modding and configuration
+
+- Ships without Transporters can bomb from up to three tactical squares away by default. Change that distance with `combat bomb_range normal`. Ships with Transporters still use `combat board_range transporters`.
+- Leaders normally reach level 5 through experience alone. Set `leaders progression max_level = 6;` to let them reach level 6 without Warlord. Even with Warlord, no leader can go past level 6. See [Leader experience](manual/game-mechanics/leaders.md#experience).
+- Set `leaders instructor_xp_ratio` to give leaders a share of their empire's best eligible Instructor bonus as extra XP each turn. This is off by default and does not change XP from combat or ship-crew training.
+- Lua scripts can now read more about [players, colonies, ships, ship designs, and leaders](authoring-mods/events-and-api.md#game-collections-and-objects), including spy counts, settlers in transit, and where ships are headed.
+- Lua mods can set a star's `size` and `picture` during galaxy generation and `new_game.postprocess`. The game saves `picture` but doesn't use it on the galaxy map yet. Use `spectral_class` for star color instead of the old `color` alias. See [Systems](authoring-mods/events-and-api.md#systems).
+- To debug a Lua mod, use [`print(...)` to write to the game log or `msgbox(...)` to show a local message](authoring-mods/lua-modding.md#debugging-with-print-and-msgbox). If the dialog can't be shown, `msgbox` writes to the log instead. The [1.50 mod migration guide](authoring-mods/migrating-150.md) covers these functions and the new game details Lua can read.
+- If an AI race variant has an invalid trait value, the game now points to the setting in the configuration file before starting a new game.
+
+### Bundled mods
+
+These changes apply when the named mod is enabled, not to every game profile.
+
+- **Improved:** Updated Psilon and Bulrathi AI race variants on Impossible.
+- **Full Mirror, Full Mirror except home systems, and Home Systems Mirrored:** The current versions now accept saves that used older versions of these mods.
+
+### Development and testing
+
+- The new `tools/smoke_test_mods.py` test starts a seeded game with each mod, saves it, and checks that it loads after restarting the game. If a check fails, the test keeps the logs and any save files.
 
 ## 2.0.3
 
