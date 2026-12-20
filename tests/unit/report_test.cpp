@@ -321,12 +321,12 @@ DOCTEST_TEST_CASE("serious-first summary order preserves queue order within each
     TEST_REPORT::Reset_();
     s_MSG draft{.msg_type = MSG_TYPE_COLONY};
     draft.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
-    MSG_::msgs[5] = s_message(draft);
-    MSG_::msgs[6] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
+    game::current_state.messages[5] = s_message(draft);
+    game::current_state.messages[6] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
     draft.u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
-    MSG_::msgs[7] = s_message(draft);
-    MSG_::msgs[8] = s_message(s_MSG{.msg_type = MSG_TYPE_HYPERSPACE_FLUX});
-    MSG_::msgs[9] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_DEFENDING_SPY});
+    game::current_state.messages[7] = s_message(draft);
+    game::current_state.messages[8] = s_message(s_MSG{.msg_type = MSG_TYPE_HYPERSPACE_FLUX});
+    game::current_state.messages[9] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_DEFENDING_SPY});
 
     uint8_t order[5] = {};
     REPORT::Order_Turn_Summary_Messages(order, 5, 5, false);
@@ -356,21 +356,21 @@ DOCTEST_TEST_CASE("summary sorting uses serious-only trigger classification") {
 
 DOCTEST_TEST_CASE("summary sorting config does not change serious-only triggers") {
     TEST_REPORT::Reset_();
-    MSG_::first_msg[0] = 0;
-    MSG_::n_msgs[0] = 1;
+    game::current_state.first_message[0] = 0;
+    game::current_state.message_count[0] = 1;
     s_MSG draft{.msg_type = MSG_TYPE_COLONY};
     draft.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
-    MSG_::msgs[0] = s_message(draft);
+    game::current_state.messages[0] = s_message(draft);
     MOX::settings.end_of_turn_summary = 1;
     MOX::settings.only_show_serious_turn_summary_reports = 1;
     REPORT::sort_serious_turn_summary_first = true;
     REPORT::displayed_msgs.reset();
     DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 0);
 
-    MSG_::msgs[0] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
+    game::current_state.messages[0] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_ATTACKING_SPY});
     DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 4);
     draft.u.colony.subtype = MSG_COLONY_SUBTYPE_REBELLION;
-    MSG_::msgs[0] = s_message(draft);
+    game::current_state.messages[0] = s_message(draft);
     DOCTEST_CHECK(REPORT::Has_Msg(game::id_player{0}, 0) == 4);
     REPORT::sort_serious_turn_summary_first = false;
 }

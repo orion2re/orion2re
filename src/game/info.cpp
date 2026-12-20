@@ -59,7 +59,7 @@ namespace {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(buffer, sizeof(buffer), &MSG_::msgs[msg_idx]);
+            MSG_::sprintf_msg(buffer, sizeof(buffer), &game::current_state.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 345, buffer, 0);
         }
@@ -1980,7 +1980,7 @@ namespace INFO {
                 item->group_color_index = 0;
                 item->tech_app_ids[0] = (uint8_t)msg_idx;
 
-                MSG_::sprintf_msg(buffer, sizeof(buffer), &MSG_::msgs[msg_idx]);
+                MSG_::sprintf_msg(buffer, sizeof(buffer), &game::current_state.messages[msg_idx]);
 
                 int16_t height = FMTPARA::Get_Formatted_Paragraph_Max_Height(state->item_width, buffer);
                 item->app_count = (uint8_t)(height / font_lf);
@@ -2098,7 +2098,7 @@ namespace INFO {
                 }
 
                 if (input_field >= g_first_list_field && input_field <= g_last_list_field) {
-                    if (MSG_::Goto_Msg_Colony(&MSG_::msgs[g_selected_msg_p->group_id])) {
+                    if (MSG_::Goto_Msg_Colony(&game::current_state.messages[g_selected_msg_p->group_id])) {
                         g_turn_message_ix = g_selected_msg_p->group_id;
                         MOX::current_screen = SCREEN_COLONY;
                         MOX::return_screen = SCREEN_INFO;

@@ -94,13 +94,13 @@ namespace REPORT {
         int16_t output = 0;
         if (serious_first) {
             for (int16_t i = 0; i < count; ++i) {
-                if (Is_Serious_Msg(MSG_::msgs[first_idx + i].View())) {
+                if (Is_Serious_Msg(game::current_state.messages[first_idx + i].View())) {
                     indices[output++] = (uint8_t)(first_idx + i);
                 }
             }
         }
         for (int16_t i = 0; i < count; ++i) {
-            if (!serious_first || !Is_Serious_Msg(MSG_::msgs[first_idx + i].View())) {
+            if (!serious_first || !Is_Serious_Msg(game::current_state.messages[first_idx + i].View())) {
                 indices[output++] = (uint8_t)(first_idx + i);
             }
         }
@@ -120,7 +120,7 @@ namespace REPORT {
 
                 // Scan messages backwards from newest to oldest
                 for (int i = num_msgs - 1; i >= 0; --i) {
-                    const auto view = MSG_::msgs[first_idx + i].View();
+                    const auto view = game::current_state.messages[first_idx + i].View();
                     const auto* msg = &view;
 
                     switch (msg->msg_type) {
