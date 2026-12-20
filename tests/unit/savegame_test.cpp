@@ -2106,7 +2106,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     enroute_msg.u.colony.planet_id = game::id_planet{359};
     enroute_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
     enroute_msg.u.colony.c.settlers_enroute = {300, 7};
-    MSG_::msgs[MAX_MESSAGES - 1] = s_message(enroute_msg);
+    game::current_state.messages[MAX_MESSAGES - 1] = s_message(enroute_msg);
 
     memcpy(expected_boxes, MOX::moveable_box, sizeof(MOX::moveable_box));
     memcpy(expected_box_order, MOX::moveable_box_order, sizeof(MOX::moveable_box_order));

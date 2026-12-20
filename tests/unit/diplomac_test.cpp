@@ -200,11 +200,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         TEST_DIPLOMAC::Reset_();
         diplomac::Clear_Treaty_Gift_Acknowledgment();
         diplomac::alternate_diplomacy = 0;
-        MOX::player[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
-        MOX::player[1].objectives = PLAYER_OBJECTIVE_HUMAN;
-        MOX::player[0].time_since_last_attack[1] = 120;
-        MOX::player[0].relations[1] = 100;
-        MOX::player[1].relations[0] = 100;
+        auto& players = game::current_state.players;
+        players[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
+        players[0].time_since_last_attack[1] = 120;
+        players[0].relations[1] = 100;
+        players[1].relations[0] = 100;
 
         const uint32_t seed = 9;
         game_random::Set_Random_Seed(seed);
@@ -217,7 +218,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         const uint32_t expected_seed = game_random::Get_Random_Seed();
 
         const auto check_reply = [&](int16_t expected_response) {
-            MOX::player[0].treaty_modifier[1] = 0;
+            players[0].treaty_modifier[1] = 0;
             game_random::Set_Random_Seed(seed);
             int16_t response = 0;
             DOCTEST_CHECK(Check_Proposal_(proposal.proposal_type, &response) == 3);
@@ -228,16 +229,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         check_reply(proposal.default_response);
 
         int16_t gift_response = 0;
-        diplomac::Get_Gift_Response(0, 1, 2, 1, &gift_response);
+        diplomac::Get_Gift_Response(game::id_player{0}, game::id_player{1}, 2, 1, &gift_response);
         check_reply(proposal.default_response);
 
-        diplomac::Get_Gift_Response(1, 0, 2, 1, &gift_response);
+        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response);
         check_reply(0x89);
         check_reply(proposal.default_response);
 
-        diplomac::Get_Gift_Response(1, 0, 2, 1, &gift_response);
+        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response);
         diplomac::Clear_Treaty_Gift_Acknowledgment();
         check_reply(proposal.default_response);
-        DOCTEST_CHECK(MOX::player[0].last_gift[1] == 2);
+        DOCTEST_CHECK(players[0].last_gift[1] == 2);
     }
 }

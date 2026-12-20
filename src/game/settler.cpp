@@ -219,26 +219,25 @@ namespace SETTLER {
     }
 
     void Add_Enroute_Msgs() {
-        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
-            const s_player& player = MOX::player[player_idx];
-            std::map<std::pair<int16_t, uint8_t>, uint16_t> counts;
+        const auto& world = game::current_state;
+        for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
+            const auto& player = world.players[player_idx];
+            std::map<std::pair<game::id_planet, uint8_t>, uint16_t> counts;
             for (int i = 0; i < player.settlers_freighted && i < MAX_FREIGHTED_SETTLERS; ++i) {
-                const value_type settler = player.settlers[i].val;
-                const int16_t planet_idx = Get_Dest_Planet(settler);
-                const uint8_t eta = static_cast<uint8_t>(Get_Eta(settler));
-                if (eta != 0 && planet_idx >= 0 && planet_idx < MOX::planet_count) {
-                    ++counts[{planet_idx, eta}];
+                const auto& settler = player.settlers[i];
+                if (settler.eta != 0 && world.planets.contains(settler.destination)) {
+                    ++counts[{settler.destination, settler.eta}];
                 }
             }
 
             for (const auto& [destination, count] : counts) {
-                const auto& [planet_idx, eta] = destination;
+                const auto& [planet_id, eta] = destination;
                 s_MSG msg = {};
                 msg.msg_type = MSG_TYPE_COLONY;
-                msg.u.colony.planet_idx = planet_idx;
+                msg.u.colony.planet_id = planet_id;
                 msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
                 msg.u.colony.c.settlers_enroute = {count, eta};
-                MSG_::Add_Msg(msg, player_idx);
+                MSG_::Add_Msg(msg, player.id);
             }
         }
     }

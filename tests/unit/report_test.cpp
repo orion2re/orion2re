@@ -377,20 +377,22 @@ DOCTEST_TEST_CASE("summary sorting config does not change serious-only triggers"
 
 DOCTEST_TEST_CASE("enroute reports remain available when they do not trigger the summary popup") {
     TEST_REPORT::Reset_();
-    MSG_::msgs[0].msg_type = MSG_TYPE_COLONY;
-    MSG_::msgs[0].u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
-    MSG_::n_msgs[0] = 1;
+    const game::id_player player{0};
+    s_MSG notice{.msg_type = MSG_TYPE_COLONY};
+    notice.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
+    game::current_state.messages[0] = s_message(notice);
+    game::current_state.message_count[0] = 1;
     MOX::settings.end_of_turn_summary = 1;
     MOX::settings.only_show_serious_turn_summary_reports = 1;
-    DOCTEST_CHECK_FALSE(REPORT::Is_Serious_Msg(MSG_::msgs[0]));
-    DOCTEST_CHECK(REPORT::Has_Msg(0, 1) == 0);
+    DOCTEST_CHECK_FALSE(REPORT::Is_Serious_Msg(notice));
+    DOCTEST_CHECK(REPORT::Has_Msg(player, 1) == 0);
 
     uint8_t order[] = {0xff};
-    REPORT::Order_Turn_Summary_Messages(order, MSG_::First_Msg_For_Player(0), MSG_::N_Msgs_For_Player(0), true);
+    REPORT::Order_Turn_Summary_Messages(order, MSG_::First_Msg_For_Player(player), MSG_::N_Msgs_For_Player(player), true);
     DOCTEST_CHECK(order[0] == 0);
 
     MOX::settings.only_show_serious_turn_summary_reports = 0;
-    DOCTEST_CHECK(REPORT::Has_Msg(0, 1) == 4);
+    DOCTEST_CHECK(REPORT::Has_Msg(player, 1) == 4);
     DOCTEST_CHECK(MOX::current_screen == SCREEN_TURN_SUMMARY);
 }
 

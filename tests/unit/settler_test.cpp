@@ -30,16 +30,19 @@ static void Add_Inbound_Settler_(s_player* player, int32_t race_idx, int16_t des
     player->settlers_freighted++;
 }
 
+static void Prepare_Interstar_Move_();
+
 DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, destination and ETA") {
     TEST_SETTLER::Reset_();
-    TEST_SETTLER::Set_Pop_Limit_(0, 42);
-    MOX::NUM_PLAYERS = 2;
-    Add_Inbound_Settler_(&MOX::player[0], 0, 0, 1);
-    Add_Inbound_Settler_(&MOX::player[0], 0, 1, 2);
-    Add_Inbound_Settler_(&MOX::player[0], 0, 0, 3);
-    Add_Inbound_Settler_(&MOX::player[0], 0, 0, 2);
-    Add_Inbound_Settler_(&MOX::player[0], 1, 0, 2);
-    Add_Inbound_Settler_(&MOX::player[1], 1, 0, 2);
+    Prepare_Interstar_Move_();
+    auto& world = game::current_state;
+    world.player_count = 2;
+    Add_Inbound_Settler_(&world.players[0], 0, 0, 1);
+    Add_Inbound_Settler_(&world.players[0], 0, 1, 2);
+    Add_Inbound_Settler_(&world.players[0], 0, 0, 3);
+    Add_Inbound_Settler_(&world.players[0], 0, 0, 2);
+    Add_Inbound_Settler_(&world.players[0], 1, 0, 2);
+    Add_Inbound_Settler_(&world.players[1], 1, 0, 2);
 
     SETTLER::Move_Settlers();
     SETTLER::Add_Enroute_Msgs();
@@ -57,7 +60,7 @@ DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, des
         DOCTEST_CHECK(player_idx == expected_players[i]);
         DOCTEST_REQUIRE(msg.msg_type == MSG_TYPE_COLONY);
         DOCTEST_REQUIRE(msg.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
-        DOCTEST_CHECK((msg.u.colony.planet_idx == expected_planets[i]));
+        DOCTEST_CHECK(msg.u.colony.planet_id.get() == game::id_planet{static_cast<uint32_t>(expected_planets[i])});
         DOCTEST_CHECK((msg.u.colony.c.settlers_enroute.count == expected_counts[i]));
         DOCTEST_CHECK(msg.u.colony.c.settlers_enroute.eta == expected_etas[i]);
     }
