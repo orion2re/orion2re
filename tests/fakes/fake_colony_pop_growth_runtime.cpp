@@ -236,6 +236,7 @@ namespace MOX {
     int16_t NUM_PLAYERS = 1;
     int16_t NUM_STARS = 0;
     int16_t NUM_SHIPS = 1;
+    int16_t planet_count = static_cast<int16_t>(std::size(planet_storage) - 1);
     int32_t stardate = 35000;
     char* race_names[20];
     s_colony* colony = colonies;
