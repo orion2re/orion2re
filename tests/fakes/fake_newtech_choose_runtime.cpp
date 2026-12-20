@@ -45,8 +45,8 @@ s_rules rules;
 }
 
 namespace COLCALC {
-bool Player_May_Get_Tech_App(const s_player*, int app, bool strategic, bool) {
-    return !strategic || TECHDATA::technology_applications[app].in_strategic != 0;
+bool Player_May_Get_Tech_App(const s_player*, int, bool strategic, bool, const s_tech_app_data& app) {
+    return !strategic || app.in_strategic != 0;
 }
 }
 

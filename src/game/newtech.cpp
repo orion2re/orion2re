@@ -37,7 +37,7 @@ namespace newtech {
         14800,
     };
 
-    static int16_t Get_Competition_Tech_Values(const game::s_game_state& world, int16_t target_ai_group, game::id_player excluded) {
+    static int16_t Get_Competition_Tech_Values(const game::s_game_state& world, int16_t target_ai_group, game::id_player excluded, const s_research_context& context) {
         int16_t max_ai_group = 0;
 
         if (world.player_count > 0) {
@@ -48,10 +48,10 @@ namespace newtech {
                 }
 
                 for (int app_idx = 0; app_idx < 75; ++app_idx) {
-                    if (TECHDATA::technology_applications[app_idx].ai_category == target_ai_group) {
+                    if (context.applications[app_idx].ai_category == target_ai_group) {
                         if (player->tech_applications[app_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                            int16_t field_id = TECHDATA::technology_applications[app_idx].tech_field_id;
-                            uint8_t field_ai_group = TECHDATA::technology_fields[field_id].ai_tier;
+                            int16_t field_id = context.applications[app_idx].tech_field_id;
+                            uint8_t field_ai_group = context.fields[field_id].ai_tier;
 
                             if (max_ai_group < (int16_t)field_ai_group) {
                                 max_ai_group = (int16_t)field_ai_group;
@@ -65,23 +65,23 @@ namespace newtech {
         return max_ai_group;
     }
 
-    static void Compute_Competition_Tech_Values(const game::s_game_state& world, game::id_player player_id, std::span<int16_t, 12> scores) {
+    static void Compute_Competition_Tech_Values(const game::s_game_state& world, game::id_player player_id, std::span<int16_t, 12> scores, const s_research_context& context) {
         constexpr int16_t groups[] = {0x19, 0x12, 0x0a, 0x13, 0x0c, 0x10, 0x0f, 0x1c, 0x18, 0x1a, 0x15, 0x21};
-        for (size_t i = 0; i < scores.size(); ++i) scores[i] = Get_Competition_Tech_Values(world, groups[i], player_id);
+        for (size_t i = 0; i < scores.size(); ++i) scores[i] = Get_Competition_Tech_Values(world, groups[i], player_id, context);
     }
 
     void __cdecl Set_Competition_Tech_Values(game::id_player player_id) {
-        Compute_Competition_Tech_Values(game::current_state, player_id, best_category);
+        Compute_Competition_Tech_Values(game::current_state, player_id, best_category, Live_Research_Context(game::current_state));
     }
 
-    static int32_t Get_Competition_Player_Tech_Value(const s_player& player, uint16_t target_ai_group) {
+    static int32_t Get_Competition_Player_Tech_Value(const s_player& player, uint16_t target_ai_group, const s_research_context& context) {
         int32_t max_field_ai_group = 0;
 
         for (int i = 0; i < 75; ++i) {
-            if (TECHDATA::technology_applications[i].ai_category == target_ai_group) {
+            if (context.applications[i].ai_category == target_ai_group) {
                 if (player.tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                    uint8_t field_ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
+                    int16_t tech_field_id = context.applications[i].tech_field_id;
+                    uint8_t field_ai_group = context.fields[tech_field_id].ai_tier;
 
                     if (field_ai_group > max_field_ai_group) {
                         max_field_ai_group = (int16_t)field_ai_group;
@@ -93,14 +93,15 @@ namespace newtech {
         return max_field_ai_group;
     }
 
-    static s_research_context Live_Research_Context() {
-        const auto& world = game::current_state;
-        return {world.rules.game_difficulty, world.rules.strategic_combat_flag != 0, world.stardate, world.rules.xenons_exist != 0};
+    s_research_context Live_Research_Context(const game::s_game_state& world) {
+        return {world.rules.game_difficulty, world.rules.strategic_combat_flag != 0, world.stardate, world.rules.xenons_exist != 0,
+            TECHDATA::technology_applications, TECHDATA::technology_fields, MOX::tech_categories,
+            tech_research_level_values, tech_priority, aitech::rules.hypertech_threshold};
     }
 
     static int32_t Calc_Tech_Value_For_Player(const s_player* player, int16_t tech_app_idx, std::span<const int16_t, 12> scores, const s_research_context& context) {
         if (!player || tech_app_idx < 0 || tech_app_idx >= TECH_APP_COUNT) return 0;
-        if (!COLCALC::Player_May_Get_Tech_App(player, tech_app_idx, context.strategic_combat, context.xenons_exist)) {
+        if (!COLCALC::Player_May_Get_Tech_App(player, tech_app_idx, context.strategic_combat, context.xenons_exist, context.applications[tech_app_idx])) {
             return 0;
         }
 
@@ -112,19 +113,19 @@ namespace newtech {
             return 0;
         }
 
-        const uint8_t ai_group = TECHDATA::technology_applications[tech_app_idx].ai_category;
+        const uint8_t ai_group = context.applications[tech_app_idx].ai_category;
         // Legacy mods can use IDs outside the scoring table (e.g. VDC-GM3 uses 59).
         constexpr int8_t unweighted_category[2] = {0, 0};
-        const auto& category = ai_group < std::size(MOX::tech_categories)
-            ? MOX::tech_categories[ai_group] : unweighted_category;
+        const auto& category = ai_group < context.categories.size()
+            ? context.categories[ai_group] : unweighted_category;
         int category_is_multi = category[1];
 
-        int tech_field_ai_group = TECHDATA::technology_fields[TECHDATA::technology_applications[tech_app_idx].tech_field_id].ai_tier;
+        int tech_field_ai_group = context.fields[context.applications[tech_app_idx].tech_field_id].ai_tier;
         if (tech_field_ai_group > 22) {
             tech_field_ai_group = 22;
         }
 
-        int base_value = newtech::tech_research_level_values[tech_field_ai_group];
+        int base_value = context.level_values[tech_field_ai_group];
         int modifier = category[0];
 
         switch (player->ship_design_theme) {
@@ -302,9 +303,9 @@ namespace newtech {
         if (category_is_multi == 0) {
             int last_known_field_ai_group = 0;
             for (int i = 0; i < TECH_APP_BIOLOGY; ++i) {
-                if (TECHDATA::technology_applications[i].ai_category == ai_group &&
+                if (context.applications[i].ai_category == ai_group &&
                     player->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    last_known_field_ai_group = TECHDATA::technology_fields[TECHDATA::technology_applications[i].tech_field_id].ai_tier;
+                    last_known_field_ai_group = context.fields[context.applications[i].tech_field_id].ai_tier;
                 }
             }
 
@@ -340,8 +341,8 @@ namespace newtech {
             val = (scores[6] - base_value) * val;
         }
         if (ai_group == 0x8) {
-            uint32_t val1 = newtech::Get_Competition_Player_Tech_Value(*player, 0xF);
-            uint32_t val2 = newtech::Get_Competition_Player_Tech_Value(*player, 0x10);
+            uint32_t val1 = newtech::Get_Competition_Player_Tech_Value(*player, 0xF, context);
+            uint32_t val2 = newtech::Get_Competition_Player_Tech_Value(*player, 0x10, context);
             if (val1 + val2 < (uint32_t)(scores[6] * 2)) {
                 val *= 2;
             }
@@ -365,7 +366,7 @@ namespace newtech {
             val *= 2;
         }
 
-        int16_t tech_field_id = TECHDATA::technology_applications[tech_app_idx].tech_field_id;
+        int16_t tech_field_id = context.applications[tech_app_idx].tech_field_id;
         if (Player_Tech_Field_Status_(player, tech_field_id) == 3) {
             val = (val * 5) >> 2;
         }
@@ -375,7 +376,7 @@ namespace newtech {
             for (int i = 0; i < TECH_APP_BIOLOGY; ++i) {
                 if (found) break;
                 if (i == tech_app_idx) continue;
-                if (TECHDATA::technology_applications[i].tech_field_id == tech_field_id) {
+                if (context.applications[i].tech_field_id == tech_field_id) {
                     if (player->tech_applications[i] != TECH_RESEARCH_STATUS_RESEARCHED) {
                         found = true;
                     }
@@ -443,16 +444,16 @@ namespace newtech {
     }
 
     int16_t __cdecl Choose_Tech_Application(game::id_player player_id) {
-        return Choose_Tech_Application(game::current_state, player_id, Live_Research_Context());
+        return Choose_Tech_Application(game::current_state, player_id, Live_Research_Context(game::current_state));
     }
 
     int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx) {
-        return Calc_Tech_Value_For_Player(player_roster::Find(game::current_state, player_id), tech_app_idx, best_category, Live_Research_Context());
+        return Calc_Tech_Value_For_Player(player_roster::Find(game::current_state, player_id), tech_app_idx, best_category, Live_Research_Context(game::current_state));
     }
 
     int16_t Choose_Tech_Application(game::s_game_state& world, game::id_player player_id, const s_research_context& context) {
         const auto* player = player_roster::Find(world, player_id);
-        if (!player) return TECH_APP_NO_TECH;
+        if (!player || !context.applications || !context.fields || context.categories.empty() || !context.level_values) return TECH_APP_NO_TECH;
         uint32_t tech_values[TECH_APP_COUNT] = {0};
         uint32_t weighted_choices[TECH_APP_COUNT] = {0};
         const int32_t tech_choice_count = (int32_t)(sizeof(tech_values) / sizeof(tech_values[0]));
@@ -461,13 +462,13 @@ namespace newtech {
 
         bool all_gray_boxes = All_Gray_Boxes_Researched(player) != 0;
         int16_t scores[12];
-        Compute_Competition_Tech_Values(world, player_id, scores);
+        Compute_Competition_Tech_Values(world, player_id, scores, context);
         if (&world == &game::current_state) std::ranges::copy(scores, best_category);
 
         for (int32_t i = 1; i < tech_choice_count; ++i) {
             if (player->tech_applications[i] == TECH_RESEARCH_STATUS_AVAILABLE &&
-                (!context.strategic_combat || TECHDATA::technology_applications[i].in_strategic != 0)) {
-                int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
+                (!context.strategic_combat || context.applications[i].in_strategic != 0)) {
+                int16_t tech_field_id = context.applications[i].tech_field_id;
 
                 if (tech_field_id < TECH_FIELD_BIOLOGY && Player_Tech_Field_Status_(player, tech_field_id) == 2) {
                     uint32_t value = Calc_Tech_Value_For_Player(player, i, scores, context);
@@ -487,10 +488,10 @@ namespace newtech {
                                 break;
                         }
                     } else {
-                        if (tech_field_id == tech_priority.double_field_1) value *= 2;
-                        if (i == tech_priority.double_application) value *= 2;
-                        if (i == tech_priority.quintuple_application) value *= 5;
-                        if (tech_field_id == tech_priority.double_field_2) value *= 2;
+                        if (tech_field_id == context.priorities.double_field_1) value *= 2;
+                        if (i == context.priorities.double_application) value *= 2;
+                        if (i == context.priorities.quintuple_application) value *= 5;
+                        if (tech_field_id == context.priorities.double_field_2) value *= 2;
                         if (value == 0) value = 1;
                     }
 
@@ -516,8 +517,8 @@ namespace newtech {
                     if (tech_values[i] == 0) {
                         weighted_choices[i] = 0;
                     } else {
-                        int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                        uint32_t cost = TECHDATA::technology_fields[tech_field_id].cost;
+                        int16_t tech_field_id = context.applications[i].tech_field_id;
+                        uint32_t cost = context.fields[tech_field_id].cost;
                         int32_t turns = cost / research_produced;
                         if (turns == 0) {
                             turns = 1;

@@ -6,6 +6,8 @@
 
 #include "strbuild.h"
 
+struct s_tech_app_data;
+
 namespace COLCALC {
     int16_t Planet_Max_Population_For_Player(const game::s_game_state& world, const s_planet_data* planet, game::id_player player);
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player, int16_t difficulty);
@@ -559,6 +561,8 @@ namespace COLCALC {
 
     bool __cdecl Player_May_Get_Tech_App(const s_player* plr, int tech_app);
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist);
+    bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist,
+        const s_tech_app_data& application);
 
     void __cdecl Player_Gets_Tech_App(s_player* plr, int16_t tech_app_id);
     void Player_Gets_Tech_App(game::s_game_state& state, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context);

@@ -70,7 +70,7 @@ namespace {
         Measure(phases, "colonization_research", [&] {
             COLONIZE::All_AI_Colonize();
             aitech::All_AI_Tech_Select(&AIDATA::state, &game::current_state,
-                MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag);
+                newtech::Live_Research_Context(game::current_state));
             RUSS::Mox_Update();
         });
         Measure(phases, "production_movement", [&] {

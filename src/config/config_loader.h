@@ -11,6 +11,8 @@ namespace orion2re::lua {
     struct s_lua_save_snapshot;
 } // namespace orion2re::lua
 
+namespace game { struct s_ruleset_context; }
+
 namespace config {
 
     struct s_network_config_candidate;
@@ -38,9 +40,14 @@ namespace config {
         const s_config_snapshot_descriptor* descriptor,
         const s_prepared_config_snapshot** snapshot,
         s_cfg_diagnostic* diagnostic);
+    bool Get_Prepared_Config_Snapshot(const game::s_ruleset_context& ruleset,
+        const s_config_snapshot_descriptor* descriptor,
+        const s_prepared_config_snapshot** snapshot, s_cfg_diagnostic* diagnostic);
     bool Get_Canonical_Active_Config_Identity(
         const std::vector<uint8_t>** identity,
         s_cfg_diagnostic* diagnostic);
+    bool Get_Canonical_Config_Identity(const game::s_ruleset_context& ruleset,
+        const std::vector<uint8_t>** identity, s_cfg_diagnostic* diagnostic);
     bool Commit_Config_Snapshot(const s_config_snapshot_descriptor* descriptor,
         const s_config_state* state,
         s_cfg_diagnostic* diagnostic);

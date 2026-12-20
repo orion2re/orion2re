@@ -14,7 +14,7 @@
 
 #include "config/mod_manifest.h"
 #include "game/consts.h"
-#include "game/game_state.h"
+#include "game/game_runtime.h"
 #include "game/legacy_ship_location_codec.h"
 #include "game/random.h"
 #include "game/vfs.h"
@@ -2680,6 +2680,25 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
     REQUIRE(captured.ship_generation_count == 2);
     CHECK(captured.ship_generations[0] == 1);
     CHECK(captured.ship_generations[1] == 1);
+    {
+        auto detached = std::make_unique<game::s_game>();
+        auto& runtime = game::Ensure_Game_Runtime(*detached);
+        orion2re::lua::s_lua_mod_runtime_set* mods = nullptr;
+        REQUIRE(orion2re::lua::Stage_Mod_Runtimes(
+            &packages, &limits, &runtime.lua.registry, &mods, &config_diagnostic));
+        runtime.lua.mods = {mods, &orion2re::lua::Destroy_Mod_Runtime_Set};
+        ship_slots::Resize(detached->world, 1);
+        detached->world.ship_generations[0] = 77;
+        orion2re::lua::s_lua_save_snapshot detached_capture;
+        REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(*detached, &detached_capture, &diagnostic));
+        REQUIRE(detached_capture.storage.size() == 1);
+        REQUIRE(captured.storage.size() == 1);
+        CHECK(detached_capture.storage[0].bytes != captured.storage[0].bytes);
+        CHECK(detached_capture.trait_assignments.empty());
+        CHECK(detached_capture.ship_generation_count == 1);
+        CHECK(detached_capture.ship_generations[0] == 77);
+        CHECK(game::current_state.ship_generations[0] == 1);
+    }
     const uint32_t encoded_size =
         orion2re::lua::Lua_Save_Snapshot_Size(&captured);
     REQUIRE(encoded_size != 0);

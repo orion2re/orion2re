@@ -1501,6 +1501,12 @@ namespace COLCALC {
     }
 
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist) {
+        if (tech_app < 0 || tech_app >= TECH_APP_COUNT) return false;
+        return Player_May_Get_Tech_App(plr, tech_app, strategic_combat, xenons_exist, TECHDATA::technology_applications[tech_app]);
+    }
+
+    bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist,
+        const s_tech_app_data& application) {
         if (plr->tech_applications[tech_app] == TECH_RESEARCH_STATUS_RESEARCHED) {
             return false;
         }
@@ -1538,7 +1544,7 @@ namespace COLCALC {
 
             default:
                 if (strategic_combat) {
-                    if (TECHDATA::technology_applications[tech_app].in_strategic == 0) {
+                    if (application.in_strategic == 0) {
                         return false;
                     }
                 }
@@ -1547,7 +1553,7 @@ namespace COLCALC {
                     return false;
                 }
 
-                if (TECHDATA::technology_applications[tech_app].tech_field_id == TECH_FIELD_INVALID) {
+                if (application.tech_field_id == TECH_FIELD_INVALID) {
                     return false;
                 }
                 break;
