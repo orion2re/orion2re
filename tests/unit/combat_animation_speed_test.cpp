@@ -245,6 +245,45 @@ DOCTEST_TEST_CASE("beam target visuals distinguish projectile slots from ship sl
     DOCTEST_CHECK(size_class == 4);
 }
 
+DOCTEST_TEST_CASE("auto missile targeting uses the Pulsar's actual firing radius") {
+    s_combat_state state;
+    test::s_saved_value saved_radius{CMBTFIRE::spherical_range_to_missile.pulsar};
+    CMBTFIRE::spherical_range_to_missile.pulsar = 30;
+    state.Set_Target_Stack(3);
+
+    auto& pulsar = TECHDATA::weapons[WEAPON_PULSAR];
+    pulsar.type = WEAPON_TYPE_SPECIAL;
+    pulsar.min_damage = pulsar.max_damage = 12;
+    pulsar.natural_mods = 0;
+    auto& nuclear_missile = TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE];
+    nuclear_missile.type = WEAPON_TYPE_MISSILE;
+    nuclear_missile.min_damage = nuclear_missile.max_damage = 8;
+
+    auto& source = state.combat[1];
+    auto& weapon = source.weapons[0];
+    weapon.weapon_id = WEAPON_PULSAR;
+    weapon.active = 1;
+    weapon.ammo = weapon.shots_left = weapon.count = 1;
+    weapon.arc = WEAPON_FIRING_ARC_ALL_SECTORS;
+
+    int16_t center_x, center_y;
+    COMBINIT::Ship_Center_Offsets(1, &center_x, &center_y);
+    auto& missile = state.missiles[3];
+    missile.y = source.y * 20 + center_y;
+    int32_t score = 0;
+
+    missile.x = source.x * 20 + center_x + 30;
+    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(1, 3) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(0, 1, 3, TARGET_TYPE_MISSILE, 0) != 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(1, &score) == 3);
+    DOCTEST_CHECK(score > 0);
+
+    missile.x = source.x * 20 + center_x + 40;
+    DOCTEST_REQUIRE(CMBTAI::Range_To_Missile(1, 3) == 1);
+    DOCTEST_CHECK(CMBTFIRE::Weapon_In_Range(0, 1, 3, TARGET_TYPE_MISSILE, 0) == 0);
+    DOCTEST_CHECK(CMBTAI::Get_Current_Missile_Target(1, &score) == -1);
+}
+
 DOCTEST_TEST_CASE("real ship firing applies queued beam kills exactly once without rendering") {
     for (int mode = 0; mode < 4; ++mode) {
         s_combat_state state;

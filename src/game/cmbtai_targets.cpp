@@ -268,7 +268,8 @@ namespace CMBTAI {
 
         int16_t total_expected_pd_damage = 0;
         for (int16_t weapon_idx = 0; weapon_idx < 8; ++weapon_idx) {
-            total_expected_pd_damage += Expected_Weapon_Damage(unit_idx, weapon_idx, m_idx, 1, range);
+            // Use the firing geometry for live targets, not the rounded distance used to estimate damage.
+            total_expected_pd_damage += Expected_Weapon_Damage(unit_idx, weapon_idx, m_idx, TARGET_TYPE_MISSILE, range, range_sensitive > 0);
         }
 
         s_missile* missile = &MOX::missile[m_idx];

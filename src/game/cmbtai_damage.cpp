@@ -311,7 +311,7 @@ namespace CMBTAI {
         return count * actual_dmg;
     }
 
-    int16_t __cdecl Expected_Weapon_Damage(int16_t source_idx, int16_t weapon_slot, int16_t target_idx, int16_t target_type, int16_t range) {
+    int16_t __cdecl Expected_Weapon_Damage(int16_t source_idx, int16_t weapon_slot, int16_t target_idx, int16_t target_type, int16_t range, bool use_actual_range) {
         int32_t expected_damage = 0;
 
         int16_t weapon_id = MOX::combat_data[source_idx].weapons[weapon_slot].weapon_id;
@@ -346,7 +346,7 @@ namespace CMBTAI {
                             }
                         }
 
-                        if (can_fire && CMBTFIRE::Weapon_In_Range(weapon_slot, source_idx, target_idx, target_type, range)) {
+                        if (can_fire && CMBTFIRE::Weapon_In_Range(weapon_slot, source_idx, target_idx, target_type, use_actual_range ? 0 : range)) {
                             count = MOX::combat_data[source_idx].weapons[weapon_slot].shots_left;
                         }
                     }
