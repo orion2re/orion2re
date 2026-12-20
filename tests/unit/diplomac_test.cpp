@@ -50,15 +50,14 @@ namespace {
         }
     };
 
-    void Check_Proposal_(int16_t proposal_type) {
-        int16_t response = 0;
+    int16_t Check_Proposal_(int16_t proposal_type, int16_t* response) {
         int16_t demand_type = 0;
         int16_t demand_tech = 0;
         int16_t demand_gold = 0;
         int16_t demand_system = 0;
         int16_t demand_tribute = 0;
-        diplomac::Check_Treaty_Proposal(
-            0, 1, proposal_type, &response, &demand_type, &demand_tech,
+        return diplomac::Check_Treaty_Proposal(
+            0, 1, proposal_type, response, &demand_type, &demand_tech,
             &demand_gold, &demand_system, &demand_tribute);
     }
 }
@@ -134,7 +133,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "alternate diplomacy selects propos
             diplomac::alternate_diplomacy = enabled;
             MOX::player[0].time_since_last_attack[1] = 10;
 
-            Check_Proposal_(proposal.proposal_type);
+            int16_t response = 0;
+            Check_Proposal_(proposal.proposal_type, &response);
 
             const int16_t selected =
                 enabled != 0 ? proposal.alternate_modifier_type : 0;
@@ -149,4 +149,64 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "alternate diplomacy selects propos
     }
 
     diplomac::alternate_diplomacy = 0;
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer for a gift once in the same conversation") {
+    const struct {
+        int16_t proposal_type;
+        int16_t default_response;
+        bool rolls_for_alliance;
+    } cases[] = {
+        {1, 0x83, true},
+        {2, 0x84, false},
+        {3, 0x87, false},
+        {7, 0x85, true},
+        {8, 0x86, true},
+    };
+
+    for (const auto& proposal : cases) {
+        DOCTEST_CAPTURE(proposal.proposal_type);
+        TEST_DIPLOMAC::Reset_();
+        diplomac::Clear_Treaty_Gift_Acknowledgment();
+        diplomac::alternate_diplomacy = 0;
+        MOX::player[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        MOX::player[1].objectives = PLAYER_OBJECTIVE_HUMAN;
+        MOX::player[0].time_since_last_attack[1] = 120;
+        MOX::player[0].relations[1] = 100;
+        MOX::player[1].relations[0] = 100;
+
+        const uint32_t seed = 9;
+        game_random::Set_Random_Seed(seed);
+        game_random::Random(100);
+        game_random::Random(30);
+        if (proposal.rolls_for_alliance) {
+            game_random::Random(3);
+        }
+        DOCTEST_REQUIRE(game_random::Random(4) == 1);
+        const uint32_t expected_seed = game_random::Get_Random_Seed();
+
+        const auto check_reply = [&](int16_t expected_response) {
+            MOX::player[0].treaty_modifier[1] = 0;
+            game_random::Set_Random_Seed(seed);
+            int16_t response = 0;
+            DOCTEST_CHECK(Check_Proposal_(proposal.proposal_type, &response) == 3);
+            DOCTEST_CHECK(response == expected_response);
+            DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+        };
+
+        check_reply(proposal.default_response);
+
+        int16_t gift_response = 0;
+        diplomac::Get_Gift_Response(0, 1, 2, 1, &gift_response);
+        check_reply(proposal.default_response);
+
+        diplomac::Get_Gift_Response(1, 0, 2, 1, &gift_response);
+        check_reply(0x89);
+        check_reply(proposal.default_response);
+
+        diplomac::Get_Gift_Response(1, 0, 2, 1, &gift_response);
+        diplomac::Clear_Treaty_Gift_Acknowledgment();
+        check_reply(proposal.default_response);
+        DOCTEST_CHECK(MOX::player[0].last_gift[1] == 2);
+    }
 }

@@ -1168,6 +1168,7 @@ namespace DIP_SCRN {
     }
 
     void __cdecl Diplomacy_Screen(int player_idx) {
+        diplomac::Clear_Treaty_Gift_Acknowledgment();
         diplomacy_current_music = -1;
         synch_up_established_flag = 0;
 
@@ -1243,6 +1244,7 @@ namespace DIP_SCRN {
             }
         }
 
+        diplomac::Clear_Treaty_Gift_Acknowledgment();
         JIM::jim_current_stream = -1;
         JIM::Play_Background_Music();
         fields::Deactivate_Auto_Function();

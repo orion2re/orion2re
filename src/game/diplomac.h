@@ -180,6 +180,8 @@ namespace diplomac {
      */
     int16_t __cdecl Check_Treaty_Proposal(int16_t player_idx, int16_t target_idx, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute);
 
+    // Clears the conversation's pending treaty thanks without changing last_gift used by dialogue text.
+    void Clear_Treaty_Gift_Acknowledgment();
     void __cdecl Get_Gift_Response(int16_t plr_a, int16_t plr_b, int16_t gift_type, int16_t gift_data, int16_t* response_code);
 
     /**

@@ -6,6 +6,22 @@ namespace diplomac {
     namespace {
         constexpr std::intptr_t kInvalidTributePlayerMarker = -1599;
         constexpr std::intptr_t kImpossiblePeaceEndedPlayerMarker = -1839;
+
+        struct s_pending_treaty_gift {
+            int16_t giver = -1;
+            int16_t recipient = -1;
+        };
+
+        s_pending_treaty_gift pending_treaty_gift;
+
+        bool Consume_Treaty_Gift_Acknowledgment(int16_t recipient, int16_t giver) {
+            if (pending_treaty_gift.recipient != recipient || pending_treaty_gift.giver != giver) {
+                return false;
+            }
+
+            pending_treaty_gift = {};
+            return true;
+        }
     } // namespace
 
     uint8_t alternate_diplomacy = 0;
@@ -2700,10 +2716,17 @@ namespace diplomac {
         return ratio;
     }
 
+    void Clear_Treaty_Gift_Acknowledgment() {
+        pending_treaty_gift = {};
+    }
+
     void __cdecl Get_Gift_Response(int16_t plr_a, int16_t plr_b, int16_t gift_type, int16_t gift_data, int16_t* response_code) {
         int32_t gift_value = 0;
 
         MOX::player[plr_b].last_gift[plr_a] = (int8_t)gift_type;
+        if (gift_type >= 1 && gift_type <= 4) {
+            pending_treaty_gift = {plr_a, plr_b};
+        }
 
         switch (gift_type) {
             case 1: /* BC gift */
@@ -3187,7 +3210,7 @@ namespace diplomac {
                     case 3:
                         if (game_random::Random(3) == 1 && MOX::player[player_idx].treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && MOX::player[target_idx].last_gift[player_idx] != '\0') {
+                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
                             *response = 0x89;
                         } else {
                             *response = 0x83;
@@ -3251,7 +3274,7 @@ namespace diplomac {
                         }
                         break;
                     case 3:
-                        if (game_random::Random(4) == 1 && MOX::player[target_idx].last_gift[player_idx] != '\0') {
+                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
                             *response = 0x89;
                         } else {
                             *response = 0x84;
@@ -3332,7 +3355,7 @@ namespace diplomac {
                         }
                         break;
                     case 3:
-                        if (game_random::Random(4) == 1 && MOX::player[target_idx].last_gift[player_idx] != '\0') {
+                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
                             *response = 0x89;
                         } else {
                             *response = 0x87;
@@ -3365,7 +3388,7 @@ namespace diplomac {
                     case 3:
                         if (game_random::Random(3) == 1 && MOX::player[player_idx].treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && MOX::player[target_idx].last_gift[player_idx] != '\0') {
+                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
                             *response = 0x89;
                         } else {
                             *response = 0x85;
@@ -3399,7 +3422,7 @@ namespace diplomac {
                     case 3:
                         if (game_random::Random(3) == 1 && MOX::player[player_idx].treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && MOX::player[target_idx].last_gift[player_idx] != '\0') {
+                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
                             *response = 0x89;
                         } else {
                             *response = 0x86;
