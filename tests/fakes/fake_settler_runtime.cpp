@@ -31,11 +31,6 @@ namespace TEST_SETTLER {
     }
 }
 
-namespace MOX {
-
-
-}
-
 namespace COLCALC {
     short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony* colony, int16_t race) {
         return Colony_Race_Pop_Limit(colony, race);
