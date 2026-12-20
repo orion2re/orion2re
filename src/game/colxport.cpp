@@ -71,7 +71,7 @@ namespace COLXPORT {
         }
 
         int16_t colony_count = 0;
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
 
             if (colony->owner == player && colony->outpost_flag == 0) {
@@ -92,7 +92,7 @@ namespace COLXPORT {
     void __cdecl Build_Global_Colony_List() {
         int16_t count = 0;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             if (legacy_world::Encode_Player_Slot(roster_colony.owner) == (char)MOX::Legacy_Local_Player_Slot() && roster_colony.outpost_flag == 0) {
                 g_colony_list_ptr[count] = roster_id;
                 count++;

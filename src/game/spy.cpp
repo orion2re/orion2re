@@ -395,7 +395,7 @@ namespace spy {
         int32_t target_building = -1;
         int32_t total_weight = 0;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
             if (colony->owner == victim_player_key) {
                 for (int32_t b_idx = 0; b_idx < BUILDING_COUNT; ++b_idx) {

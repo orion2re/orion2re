@@ -1,6 +1,6 @@
 #pragma once
 
-#include "game_state.h"
+#include "colony_slots.h"
 
 namespace entity_allocation {
     inline size_t Ship_Count(const game::s_game_state& state) {
@@ -38,6 +38,8 @@ namespace entity_allocation {
             ++state.creation_budget.colonies[entry->second.owner.id];
         }
         state.colonies.erase(entry);
+        if (const auto slot = std::find(state.colony_slots.begin(), state.colony_slots.end(), key);
+            slot != state.colony_slots.end()) *slot = game::NO_COLONY;
         return true;
     }
 
@@ -119,7 +121,7 @@ namespace entity_allocation {
         state.creation_budget.peer = peer;
         state.creation_budget.colony_id_floor = state.next_colony_id;
         state.creation_budget.colonies.fill(0);
-        for (auto& queue : state.colony_reservations) queue.clear();
+        game::Clear_Colony_Reservations(state);
         const auto free = MAX_COLONIES - std::min<size_t>(MAX_COLONIES, state.colonies.size());
         Distribute(state, free, demand, stardate, state.creation_budget.colonies, true);
     }

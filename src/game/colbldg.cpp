@@ -2014,10 +2014,14 @@ namespace COLBLDG {
         ERIC::Draw_Centered(244, 56, anim);
     }
 
-    void __cdecl Clear_Colony_Queue(game::s_game_state& state, game::id_colony colony_id) {
+    static void Delete_Queue_Slot(game::s_game_state& state, game::id_colony colony_id,
+        int16_t queue_idx, game::id_player queued_owner);
+
+    void __cdecl Clear_Colony_Queue(game::s_game_state& state, game::id_colony colony_id, game::id_player queued_owner) {
+        if (queued_owner == game::NO_PLAYER) queued_owner = state.colonies.at(colony_id).owner;
         int16_t count = 7;
         do {
-            Delete_From_Colony_Queue(state, colony_id, 0);
+            Delete_Queue_Slot(state, colony_id, 0, queued_owner);
             count--;
         } while (count != 0);
     }
@@ -2079,7 +2083,8 @@ namespace COLBLDG {
      * @param colony_idx Index of the colony in the global colony array.
      * @param queue_idx Index of the production queue slot to delete.
      */
-    void __cdecl Delete_From_Colony_Queue(game::s_game_state& state, game::id_colony colony_id, int16_t queue_idx) {
+    static void Delete_Queue_Slot(game::s_game_state& state, game::id_colony colony_id,
+        int16_t queue_idx, game::id_player queued_owner) {
         if (queue_idx != -1) {
             if (queue_idx == 0 &&
                 !BUILD_QUEUE::Unbuy_Product(state, &state.colonies.at(colony_id))) {
@@ -2091,13 +2096,17 @@ namespace COLBLDG {
             // Queued ship production items use the queued-ship encoding helper/base.
             if (COLBLDG::Colony_Production_Is_Queued_Ship(producing_id)) {
                 if (auto* ship = game::Find_Queued_Ship(state, producing_id);
-                    ship && game::Can_Complete_Queued_Hull(state, state.colonies.at(colony_id), *ship)) {
+                    ship && game::Is_Queued_Hull_At_Colony(state, state.colonies.at(colony_id).planet_id, queued_owner, *ship)) {
                     COLBLDG::Delete_Ship(state, *ship);
                 }
             }
 
             COLBLDG::Squish_Out_Colony_Queue_Slot(state, colony_id, queue_idx);
         }
+    }
+
+    void __cdecl Delete_From_Colony_Queue(game::s_game_state& state, game::id_colony colony_id, int16_t queue_idx) {
+        if (queue_idx != -1) Delete_Queue_Slot(state, colony_id, queue_idx, state.colonies.at(colony_id).owner);
     }
 
     void __cdecl Add_Refited_Ship_To_Queue() {

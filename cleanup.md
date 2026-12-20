@@ -20,6 +20,9 @@ projection. Do not accept old v7 fingerprint substitutions or strip origin
 metadata: origin, gameplay, RNG, configuration, and Lua-source differences remain
 visible. Empty keyed rows have no redirect history; project only their validated
 `NO_STAR`/zero payload to the positional format's zero-filled metadata.
+Keep temporary colony slots while checking equivalence: a new stable key may
+reuse a vacant slot, but turn traversal and the v8 oracle must still observe
+the original slot order.
 
 ## Leaders
 

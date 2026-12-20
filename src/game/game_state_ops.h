@@ -2,6 +2,7 @@
 
 #include "game_state.h"
 #include "entity_allocation.h"
+#include "colony_slots.h"
 
 namespace game {
     inline void Reset_Stars(s_game_state& state) {
@@ -47,8 +48,9 @@ namespace game {
 
     inline void Reset_Colonies(s_game_state& state) {
         state.colonies.clear();
+        state.colony_slots.clear();
         state.next_colony_id = 0;
-        for (auto& reservations : state.colony_reservations) reservations.clear();
+        Clear_Colony_Reservations(state);
         state.creation_budget.colonies.fill(0);
         state.creation_budget.colony_id_floor = 0;
     }
@@ -67,6 +69,7 @@ namespace game {
         const auto [it, inserted] = state.colonies.try_emplace(key, colony);
         if (!inserted) return std::nullopt;
         it->second.id = key;
+        Place_New_Colony_In_Slot(state, key);
         state.next_colony_id = key.id + 1;
         if (state.creation_budget.enabled) --state.creation_budget.colonies[colony.owner.id];
         return key;

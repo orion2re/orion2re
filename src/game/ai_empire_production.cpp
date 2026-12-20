@@ -43,7 +43,7 @@ namespace aidudes {
         game::id_colony* colony_queue = colony_queue_storage.data();
 
         if (std::ssize(world->colonies) > 0) {
-            for (auto& [roster_id, roster_colony] : world->colonies) {
+            for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
                 s_colony* temp_colony = &roster_colony;
 
                 if (legacy_world::Encode_Player_Slot(temp_colony->owner) == (char)player_idx &&

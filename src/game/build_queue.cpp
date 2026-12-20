@@ -537,7 +537,7 @@ namespace BUILD_QUEUE {
         if (player.id >= MAX_PLAYERS || preset_idx < 0 || preset_idx >= PRESET_COUNT) {
             return;
         }
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             const auto colony_idx = roster_id;
             s_colony& colony = roster_colony;
             if (colony.owner == player && colony.outpost_flag == 0) {
@@ -561,7 +561,7 @@ namespace BUILD_QUEUE {
         if (player.id >= MAX_PLAYERS || autobuild_settings.enabled == 0) {
             return;
         }
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             const auto colony_idx = roster_id;
             const s_colony& colony = roster_colony;
             if (colony.owner == player && colony.outpost_flag == 0) {

@@ -1162,12 +1162,13 @@ DOCTEST_TEST_CASE("keyed colony records preserve sparse keys and never reuse del
     DOCTEST_REQUIRE((zero && wide && removed));
     DOCTEST_CHECK(*zero == game::id_colony{0});
     DOCTEST_CHECK(*wide == game::id_colony{70000});
-    DOCTEST_REQUIRE(original.colonies.erase(*removed) == 1);
+    DOCTEST_REQUIRE(entity_allocation::Erase_Colony(original, *removed));
 
     constexpr size_t header_bytes = sizeof(uint16_t) + sizeof(uint32_t);
     original.colony_reservations[0] = {game::id_colony{69999}, game::id_colony{70003}};
     original.colony_reservations[1] = {game::id_colony{70004}};
-    std::array<uint8_t, header_bytes + 2 * SERIAL::COLONY_BYTES + 2 + 3 * SERIAL::COLONY_RESERVATION_BYTES + 4> bytes{};
+    constexpr size_t layout_bytes = 2 + 3 * sizeof(uint32_t) + 3 * sizeof(uint16_t);
+    std::array<uint8_t, header_bytes + 2 * SERIAL::COLONY_BYTES + 2 + 3 * SERIAL::COLONY_RESERVATION_BYTES + layout_bytes + 4> bytes{};
     SERIAL::Writer_ writer(bytes.data(), bytes.size(), "colony roster overflow");
     SERIAL::Write_Keyed_Colony_Block(original, writer);
     DOCTEST_REQUIRE(writer.Length() == bytes.size());
@@ -1196,6 +1197,33 @@ DOCTEST_TEST_CASE("keyed colony records preserve sparse keys and never reuse del
     DOCTEST_CHECK(game::Create_Colony(restored, {}) == game::id_colony{game::NO_COLONY.id - 1});
     DOCTEST_CHECK_FALSE(game::Create_Colony(restored, {}));
     DOCTEST_CHECK_FALSE(restored.colonies.contains(game::NO_COLONY));
+}
+
+DOCTEST_TEST_CASE("colony reservations reuse slots without reusing IDs or moving other colonies") {
+    auto state = std::make_unique<game::s_game_state>();
+    const auto first = game::Create_Colony(*state, {.owner = 0, .planet_id = game::id_planet{0}});
+    const auto second = game::Create_Colony(*state, {.owner = 0, .planet_id = game::id_planet{1}});
+    DOCTEST_REQUIRE(first);
+    DOCTEST_REQUIRE(second);
+    DOCTEST_REQUIRE(entity_allocation::Erase_Colony(*state, *first));
+    const game::id_colony replacement{state->next_colony_id};
+    state->reserved_colony_slots.emplace(replacement, 0);
+    DOCTEST_REQUIRE(game::Create_Colony(*state, {.owner = 0, .planet_id = game::id_planet{2}}) == replacement);
+    DOCTEST_CHECK_FALSE(state->colonies.contains(*first));
+    for (const auto layout : {SERIAL::e_colony_block_layout::save, SERIAL::e_colony_block_layout::packet}) {
+        std::array<uint8_t, 1024> bytes{};
+        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "colony slots overflow");
+        SERIAL::Write_Keyed_Colony_Block(*state, writer, layout);
+        auto restored = std::make_unique<game::s_game_state>();
+        SERIAL::Reader_ reader(bytes.data(), writer.Length(), "colony slots underflow", true);
+        DOCTEST_REQUIRE(SERIAL::Read_Keyed_Colony_Block(*restored, reader, reader.Read_Uint16(), nullptr, layout));
+        DOCTEST_CHECK(reader.Remaining() == 0);
+        DOCTEST_CHECK_FALSE(restored->colonies.contains(*first));
+        std::vector<game::id_colony> order;
+        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(*restored)) order.push_back(id);
+        const std::vector<game::id_colony> expected{replacement, *second};
+        DOCTEST_CHECK(order == expected);
+    }
 }
 
 DOCTEST_TEST_CASE("colony capacity counts live records, not the allocated ID range") {

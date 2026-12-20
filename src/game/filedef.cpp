@@ -134,7 +134,7 @@ namespace FILEDEF {
             auto& state = game::current_state;
             const int players = state.player_count;
             const int first = (metadata->stardate % players + players) % players;
-            game::Fill_Colony_Reservations(state, players, first);
+            game::Fill_Colony_Reservations(state, players, first, state.colony_slots.size());
         }
         return true;
     }

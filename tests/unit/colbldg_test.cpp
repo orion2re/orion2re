@@ -127,6 +127,34 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "queued ship deletion follows the 
     DOCTEST_CHECK(test_ships::Rows(live)[1] == live_ship);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "clearing captured production retires the former owner's hull and refunds the new owner") {
+    auto& world = game::current_state;
+    const auto star = game::Create_Star(world);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(world, {.star_id = *star});
+    DOCTEST_REQUIRE(planet);
+    const auto colony_id = game::Create_Colony(world, {.owner = 1, .planet_id = *planet});
+    DOCTEST_REQUIRE(colony_id);
+    constexpr game::id_ship key{90000};
+    s_ship_data hull{.status = 6, .id = key};
+    hull.owner = game::owner_slot{0};
+    hull.position.Set({game::e_ship_location::at_star, *star});
+    ships.Replace_Row(0, hull);
+    auto& colony = world.colonies.at(*colony_id);
+    std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+    colony.producing[0] = game::Queued_Ship_Product(key);
+    colony.production_spent = 50;
+    colony.bought_outright = 50;
+    world.players[0].bc = world.players[1].bc = 1000;
+
+    COLBLDG::Clear_Colony_Queue(world, *colony_id, game::id_player{0});
+
+    DOCTEST_CHECK(world.ships.at(key).status == 5);
+    DOCTEST_CHECK(colony.producing[0] == COLONY_PRODUCTION_NONE);
+    DOCTEST_CHECK(world.players[0].bc == 1000);
+    DOCTEST_CHECK(world.players[1].bc == 1100);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "canceling a decoded wrong-system order refunds once without retiring the hull") {
     auto& world = game::current_state;
     const auto star = game::Create_Star(world);

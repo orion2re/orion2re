@@ -172,7 +172,7 @@ namespace combat_ship_sync {
         state.next_ship_id = std::max(state.next_ship_id, host.next_ship_id);
         state.next_colony_id = std::max(state.next_colony_id, host.next_colony_id);
         state.creation_budget = host.creation_budget;
-        for (auto& queue : state.colony_reservations) queue.clear();
+        game::Clear_Colony_Reservations(state);
     }
 
     inline game::s_combat_ship_order Participant_Order(const s_batch& batch, game::s_star_destination destination) {

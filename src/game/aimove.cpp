@@ -350,7 +350,7 @@ namespace AIMOVE {
         }
 
         if (world->players[i_ai].objectives != PLAYER_OBJECTIVE_HUMAN) {
-            for (auto& [roster_id, roster_colony] : world->colonies) {
+            for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
                 s_colony* colony = &roster_colony;
 
                 if (legacy_world::Encode_Player_Slot(colony->owner) == i_ai && colony->producing[0] == BUILDING_COLONY_BASE) {
@@ -1589,7 +1589,7 @@ namespace AIMOVE {
         s_ship_move_info move_info;
         std::vector<uint8_t> visited_stars(std::ssize(world->stars), 0);
         std::vector<game::id_colony> candidates;
-        for (const auto& [id, colony] : world->colonies) candidates.push_back(id);
+        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(*world)) candidates.push_back(id);
         std::vector<int8_t> mission_array(candidates.size());
         std::vector<uint16_t> scores(candidates.size(), 0);
         std::vector<id_ship> ship_list;

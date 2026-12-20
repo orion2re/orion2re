@@ -159,14 +159,24 @@ namespace turn_oracle {
             return count <= MAX_PLANETS && stars + 2 <= bytes.size() ? std::optional{stars} : std::nullopt;
         }
 
-        bool Upgrade_Planet_Colony_Ids(std::vector<uint8_t>& bytes, size_t planets) {
+        struct s_colony_projection {
+            std::vector<game::id_colony> slots;
+            uint32_t next_id = 0;
+            bool explicit_slots = false;
+
+            game::id_colony Key(game::id_colony legacy_slot) const {
+                return explicit_slots && legacy_slot.id < slots.size() ? slots[legacy_slot.id] : legacy_slot;
+            }
+        };
+
+        bool Upgrade_Planet_Colony_Ids(std::vector<uint8_t>& bytes, size_t planets, const s_colony_projection& projection) {
             const uint16_t field = bytes[planets] | (bytes[planets + 1] << 8);
             if (!(field & SERIAL::KEYED_PLANET_COUNT_FLAG) || !Star_Count_Offset(bytes)) return false;
             const size_t count = field & ~SERIAL::KEYED_PLANET_COUNT_FLAG;
             constexpr size_t width = sizeof(uint32_t) + SERIAL::NARROW_COLONY_PLANET_BYTES;
             for (size_t i = count; i-- > 0;) {
                 const size_t offset = planets + 2 + 4 + i * width + sizeof(uint32_t);
-                const auto id = SERIAL::Decode_Legacy_Colony_Reference(static_cast<int16_t>(bytes[offset] | (bytes[offset + 1] << 8)));
+                const auto id = projection.Key(SERIAL::Decode_Legacy_Colony_Reference(static_cast<int16_t>(bytes[offset] | (bytes[offset + 1] << 8))));
                 bytes[offset] = static_cast<uint8_t>(id.id);
                 bytes[offset + 1] = static_cast<uint8_t>(id.id >> 8);
                 bytes.insert(bytes.begin() + offset + 2, {static_cast<uint8_t>(id.id >> 16), static_cast<uint8_t>(id.id >> 24)});
@@ -209,35 +219,42 @@ namespace turn_oracle {
             return true;
         }
 
-        bool Upgrade_Colony_Roster(std::vector<uint8_t>& bytes) {
+        bool Upgrade_Colony_Roster(std::vector<uint8_t>& bytes, const s_colony_projection& projection) {
             constexpr size_t count_offset = 605;
             const uint16_t field = bytes[count_offset] | (bytes[count_offset + 1] << 8);
             const uint16_t slots = field & ~SERIAL::WIDE_COLONY_PLANET_FLAG;
             const auto end = Planet_Count_Offset(bytes);
             if (!end) return false;
+            if (projection.explicit_slots && slots != projection.slots.size()) return false;
             const bool wide = field & SERIAL::WIDE_COLONY_PLANET_FLAG;
             const size_t width = wide ? SERIAL::COLONY_FIELDS_BYTES : SERIAL::LEGACY_COLONY_BYTES;
             std::vector<uint8_t> keyed(bytes.begin(), bytes.begin() + count_offset + 2);
             const auto append_key = [&](uint32_t value) {
                 for (unsigned shift = 0; shift < 32; shift += 8) keyed.push_back(static_cast<uint8_t>(value >> shift));
             };
-            append_key(slots);
-            uint16_t live = 0;
+            append_key(projection.explicit_slots ? projection.next_id : slots);
+            struct s_row { game::id_colony key; const uint8_t* record; game::id_planet planet; };
+            std::vector<s_row> live;
             for (uint32_t id = 0; id < slots; ++id) {
                 const auto* record = bytes.data() + count_offset + 2 + id * width;
                 const auto link = wide ? game::id_planet{static_cast<uint32_t>(record[2]) |
                     (static_cast<uint32_t>(record[3]) << 8) | (static_cast<uint32_t>(record[4]) << 16) |
                     (static_cast<uint32_t>(record[5]) << 24)} : SERIAL::Decode_Legacy_Planet_Reference(
                         static_cast<int16_t>(record[2] | (record[3] << 8)));
-                if (link == game::NO_PLANET || (record[0] == 0 &&
-                    std::all_of(record + 2, record + width, [](uint8_t b) { return b == 0; }))) continue;
-                ++live;
-                append_key(id);
+                const bool occupied = link != game::NO_PLANET && !(record[0] == 0 &&
+                    std::all_of(record + 2, record + width, [](uint8_t b) { return b == 0; }));
+                const auto key = projection.Key(game::id_colony{id});
+                if (projection.explicit_slots && occupied != (key != game::NO_COLONY)) return false;
+                if (occupied) live.push_back({key, record, link});
+            }
+            std::ranges::sort(live, {}, &s_row::key);
+            for (const auto& [key, record, link] : live) {
+                append_key(key.id);
                 keyed.insert(keyed.end(), record, record + 2);
                 append_key(link.id);
                 keyed.insert(keyed.end(), record + (wide ? 6 : 4), record + width);
             }
-            const uint16_t count = live | SERIAL::KEYED_COLONY_COUNT_FLAG;
+            const uint16_t count = live.size() | SERIAL::KEYED_COLONY_COUNT_FLAG;
             keyed[count_offset] = static_cast<uint8_t>(count);
             keyed[count_offset + 1] = static_cast<uint8_t>(count >> 8);
             keyed.insert(keyed.end(), bytes.begin() + *end, bytes.end());
@@ -346,7 +363,7 @@ namespace turn_oracle {
                 ((flags & SERIAL::WIDE_ATTACK_PLANETS_FLAG) ? 18 : 0);
         }
 
-        bool Upgrade_Freight(std::vector<uint8_t>& bytes, size_t player_count_offset) {
+        bool Upgrade_Freight(std::vector<uint8_t>& bytes, size_t player_count_offset, const s_colony_projection& projection) {
             const uint16_t flags = static_cast<uint16_t>(bytes[player_count_offset + 1] << 8);
             const size_t player_bytes = Player_Record_Bytes(flags);
             const size_t freight_bytes = Freight_Record_Bytes(flags);
@@ -379,7 +396,7 @@ namespace turn_oracle {
                     uint64_t word = 0;
                     for (unsigned j = 0; j < 8; ++j) word |= static_cast<uint64_t>(bytes[start++]) << (j * 8);
                     const auto settler = SERIAL::Decode_Packed_Settler(word);
-                    append(settler.source_colony.id, 4);
+                    append(projection.Key(settler.source_colony).id, 4);
                     append(settler.destination.id, 4);
                     append(settler.race, 1);
                     append(settler.eta, 1);
@@ -554,7 +571,7 @@ namespace turn_oracle {
 
         // Mark the fixed v9 fields for the comparison transforms. Reservation
         // and queue-key data have no positional-v8 counterpart in this view.
-        bool Project_V9_For_Legacy_Comparison(std::vector<uint8_t>& bytes, std::vector<bool>* vacant_rows) {
+        bool Project_V9_For_Legacy_Comparison(std::vector<uint8_t>& bytes, std::vector<bool>* vacant_rows, s_colony_projection* projection) {
             constexpr size_t colonies = 605;
             size_t offset = colonies;
             const auto take = [&](size_t width) {
@@ -573,8 +590,32 @@ namespace turn_oracle {
             };
             if (!roster(SERIAL::COLONY_BYTES, std::min(MAX_COLONIES, 0x1fff))) return false;
             const size_t auxiliary = offset;
-            const auto reserved = count(MAX_COLONIES);
-            if (!reserved || !take(*reserved * SERIAL::COLONY_RESERVATION_BYTES) || !take(4)) return false;
+            if (!take(2)) return false;
+            const uint16_t reservation_field = bytes[offset - 2] | (bytes[offset - 1] << 8);
+            const auto reserved = reservation_field & ~SERIAL::COLONY_SLOT_LAYOUT_FLAG;
+            if (reserved > MAX_COLONIES || !take(reserved * SERIAL::COLONY_RESERVATION_BYTES)) return false;
+            if (reservation_field & SERIAL::COLONY_SLOT_LAYOUT_FLAG) {
+                const auto extent = count(MAX_COLONIES);
+                if (!extent || !take(*extent * sizeof(uint32_t))) return false;
+                const auto read_key = [&](size_t pos) {
+                    return uint32_t{bytes[pos]} | (uint32_t{bytes[pos + 1]} << 8) |
+                        (uint32_t{bytes[pos + 2]} << 16) | (uint32_t{bytes[pos + 3]} << 24);
+                };
+                projection->next_id = read_key(colonies + 2);
+                projection->explicit_slots = true;
+                std::set<game::id_colony> records;
+                for (size_t pos = colonies + 6; pos < auxiliary; pos += SERIAL::COLONY_BYTES) {
+                    const auto key = read_key(pos);
+                    if (key >= projection->next_id || !records.insert(game::id_colony{key}).second) return false;
+                }
+                for (size_t pos = offset - *extent * sizeof(uint32_t); pos < offset; pos += sizeof(uint32_t)) {
+                    const game::id_colony key{read_key(pos)};
+                    if (key != game::NO_COLONY && records.erase(key) != 1) return false;
+                    projection->slots.push_back(key);
+                }
+                if (!records.empty() || !take(reserved * sizeof(uint16_t))) return false;
+            }
+            if (!take(4)) return false;
             const uint32_t keys = uint32_t{bytes[offset - 4]} | (uint32_t{bytes[offset - 3]} << 8) |
                 (uint32_t{bytes[offset - 2]} << 16) | (uint32_t{bytes[offset - 1]} << 24);
             if (!take(uint64_t{keys} * SERIAL::COLONY_QUEUE_KEY_BYTES)) return false;
@@ -751,7 +792,7 @@ namespace turn_oracle {
             return true;
         }
 
-        bool Upgrade_Event_Colony_Ids(std::vector<uint8_t>& bytes, size_t count, size_t stars) {
+        bool Upgrade_Event_Colony_Ids(std::vector<uint8_t>& bytes, size_t count, size_t stars, const s_colony_projection& projection) {
             auto storage = std::make_unique<game::s_game_state>();
             auto& roster = *storage;
             if (!Read_Comparison_Stars(roster, bytes, stars)) return false;
@@ -784,7 +825,7 @@ namespace turn_oracle {
                 writer.Write_Int16(amount);
                 writer.Write_Int16(limit);
                 writer.Write_Uint32(planet);
-                writer.Write_Uint32(colony.id);
+                writer.Write_Uint32(projection.Key(colony).id);
             }
             if (reader.Failed()) return false;
             bytes.erase(bytes.begin() + events, bytes.begin() + events + legacy_size);
@@ -961,8 +1002,9 @@ namespace turn_oracle {
         const bool actual_keyed = Has_Save_Version(actual_bytes, VERSION_WITH_LEADER_IDS);
         if ((expected_legacy && actual_keyed) || (actual_legacy && expected_keyed)) {
             std::vector<bool> vacant_rows;
+            s_colony_projection colony_projection;
             if (!Upgrade_Positional_Ids(expected_legacy ? expected_bytes : actual_bytes) ||
-                !Project_V9_For_Legacy_Comparison(expected_keyed ? expected_bytes : actual_bytes, &vacant_rows)) {
+                !Project_V9_For_Legacy_Comparison(expected_keyed ? expected_bytes : actual_bytes, &vacant_rows, &colony_projection)) {
                 *error = "invalid save prefix, planet section, or leader section: " + canonical.string() + " / " + actual.string();
                 return false;
             }
@@ -971,7 +1013,7 @@ namespace turn_oracle {
             const bool expected_keyed_colonies = expected_bytes[606] & (SERIAL::KEYED_COLONY_COUNT_FLAG >> 8);
             const bool actual_keyed_colonies = actual_bytes[606] & (SERIAL::KEYED_COLONY_COUNT_FLAG >> 8);
             if (expected_keyed_colonies != actual_keyed_colonies) {
-                if (!Upgrade_Colony_Roster(expected_keyed_colonies ? actual_bytes : expected_bytes)) {
+                if (!Upgrade_Colony_Roster(expected_keyed_colonies ? actual_bytes : expected_bytes, colony_projection)) {
                     *error = "invalid legacy colony roster";
                     return false;
                 }
@@ -987,8 +1029,8 @@ namespace turn_oracle {
                 const bool expected_wide = expected_bytes[*expected_planets + 1] & wide_flag;
                 const bool actual_wide = actual_bytes[*actual_planets + 1] & wide_flag;
                 if (expected_wide != actual_wide &&
-                    !(expected_wide ? Upgrade_Planet_Colony_Ids(actual_bytes, *actual_planets)
-                                    : Upgrade_Planet_Colony_Ids(expected_bytes, *expected_planets))) {
+                    !(expected_wide ? Upgrade_Planet_Colony_Ids(actual_bytes, *actual_planets, colony_projection)
+                                    : Upgrade_Planet_Colony_Ids(expected_bytes, *expected_planets, colony_projection))) {
                     *error = "invalid legacy planet colony links";
                     return false;
                 }
@@ -1047,8 +1089,8 @@ namespace turn_oracle {
                 const auto expected_freight = expected_bytes[*expected_offset + 1] & freight_flags;
                 const auto actual_freight = actual_bytes[*actual_offset + 1] & freight_flags;
                 if (expected_freight != actual_freight) {
-                    if ((expected_freight != freight_flags && !Upgrade_Freight(expected_bytes, *expected_offset)) ||
-                        (actual_freight != freight_flags && !Upgrade_Freight(actual_bytes, *actual_offset))) {
+                    if ((expected_freight != freight_flags && !Upgrade_Freight(expected_bytes, *expected_offset, colony_projection)) ||
+                        (actual_freight != freight_flags && !Upgrade_Freight(actual_bytes, *actual_offset, colony_projection))) {
                         *error = "invalid legacy freight section";
                         return false;
                     }
@@ -1127,8 +1169,8 @@ namespace turn_oracle {
                         const bool actual_colony = actual_bytes[*actual_notices + 1] & colony_flag;
                         if (expected_colony != actual_colony &&
                             !(expected_stars && actual_stars &&
-                                (expected_colony ? Upgrade_Event_Colony_Ids(actual_bytes, *actual_notices, *actual_stars)
-                                                 : Upgrade_Event_Colony_Ids(expected_bytes, *expected_notices, *expected_stars)))) {
+                                (expected_colony ? Upgrade_Event_Colony_Ids(actual_bytes, *actual_notices, *actual_stars, colony_projection)
+                                                 : Upgrade_Event_Colony_Ids(expected_bytes, *expected_notices, *expected_stars, colony_projection)))) {
                             *error = "invalid colony event section";
                             return false;
                         }

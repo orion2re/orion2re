@@ -14,7 +14,7 @@ namespace aidudes {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             auto& colony = roster_colony;
             if (colony.producing[0] == COLONY_PRODUCTION_AI_TRADE_GOODS) {
                 colony.producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
@@ -280,7 +280,7 @@ namespace aidudes {
         ctx->work->colonies.clear();
         ctx->work->blockaded_count = 0;
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             s_colony* colony_ptr = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony_ptr->owner) == legacy_world::Slot(ctx->i_ai)) {

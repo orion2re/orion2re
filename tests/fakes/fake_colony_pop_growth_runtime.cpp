@@ -389,7 +389,7 @@ namespace BUILD_QUEUE {
 }
 
 namespace COLBLDG {
-    void __cdecl Clear_Colony_Queue(game::s_game_state&, game::id_colony id) {
+    void __cdecl Clear_Colony_Queue(game::s_game_state&, game::id_colony id, game::id_player) {
         const auto colony = static_cast<int16_t>(id.id);
         TEST_COLONY_POP_GROWTH::services.queues.push_back(colony);
         for (int slot = 0; slot < 7; ++slot) {

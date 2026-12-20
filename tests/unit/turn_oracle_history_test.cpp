@@ -3,6 +3,7 @@
 #include <chrono>
 
 #include "doctest/doctest.h"
+#include "game/colony_roster_serialization.h"
 #include "game/event_serialization.h"
 #include "game/game_origin.h"
 #include "game/leader_serialization.h"
@@ -95,6 +96,14 @@ namespace {
         bytes[0] = 0xe1;
         bytes[46] = keyed ? SERIAL::KEYED_STATE_VERSION : SAVEGAME::GAME_ORIGIN_VERSION;
         const auto zeroes = [&](size_t count) { bytes.insert(bytes.end(), count, 0); };
+        const auto empty_freight = [&](size_t count) {
+            const size_t source_bytes = keyed ? sizeof(uint32_t) : sizeof(uint16_t);
+            const size_t record_bytes = keyed ? SERIAL::SETTLER_BYTES : 8;
+            for (size_t i = 0; i < count; ++i) {
+                bytes.insert(bytes.end(), source_bytes, 0xff);
+                zeroes(record_bytes - source_bytes);
+            }
+        };
         zeroes(keyed ? 2 + 4 + 2 + 4 : 2); // Colony roster, reservations, queue keys.
         zeroes(keyed ? 6 : 2);             // Planets.
         zeroes(keyed ? 6 : 2);             // Stars.
@@ -104,7 +113,14 @@ namespace {
             if (keyed) bytes.insert(bytes.end(), 4, 0xff);
         }
         constexpr auto player_bytes = 0xf0e + ORIGINAL_MAX_FREIGHTED_SETTLERS * (SERIAL::SETTLER_BYTES - 8) + 20;
-        zeroes(2 + MAX_PLAYERS * (keyed ? player_bytes : 0xf0e));
+        zeroes(2);
+        for (int i = 0; i < MAX_PLAYERS; ++i) {
+            const size_t before_freight = 0x42 + (keyed ? 2 : 0);
+            zeroes(before_freight);
+            empty_freight(ORIGINAL_MAX_FREIGHTED_SETTLERS);
+            zeroes((keyed ? player_bytes : 0xf0e) - before_freight -
+                ORIGINAL_MAX_FREIGHTED_SETTLERS * (keyed ? SERIAL::SETTLER_BYTES : 8));
+        }
         const auto ship_header = bytes.size();
         zeroes(keyed ? 6 : 2);
         if (ship_kind) {
@@ -152,7 +168,7 @@ namespace {
         zeroes(6 + antaran_bytes + 6);
         if (keyed) bytes.insert(bytes.end(), 4, 0xff);
         zeroes(1000 - (keyed ? 4 : 0) + 2);
-        zeroes(MAX_PLAYERS * (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS) * (keyed ? SERIAL::SETTLER_BYTES : 8));
+        empty_freight(MAX_PLAYERS * (MAX_FREIGHTED_SETTLERS - ORIGINAL_MAX_FREIGHTED_SETTLERS));
         if (ship_kind) {
             if (keyed)
                 bytes.insert(bytes.end(), 4, 0xff);
@@ -272,6 +288,50 @@ DOCTEST_TEST_CASE("oracle compares released positional v8 with keyed v9 after di
     }
     DOCTEST_CHECK_FALSE(compare());
     DOCTEST_CHECK_FALSE(turn_oracle::Compare_Files(actual, canonical, &error));
+}
+
+DOCTEST_TEST_CASE("oracle permits a fresh colony key in a reused slot but rejects permuted slots") {
+    constexpr size_t offset = 605;
+    auto positional = Make_Save(false);
+    auto keyed = Make_Save(true);
+    auto world = std::make_unique<game::s_game_state>();
+    constexpr game::id_colony first{11}, second{10};
+    world->next_colony_id = 12;
+    world->colonies.emplace(first, s_colony{.owner = 0, .planet_id = game::id_planet{29}, .id = first});
+    world->colonies.emplace(second, s_colony{.owner = 0, .planet_id = game::id_planet{25}, .id = second});
+    world->colony_slots = {first, second};
+
+    positional[offset] = 2;
+    size_t position = offset + 2;
+    for (const auto key : world->colony_slots) {
+        std::array<uint8_t, SERIAL::COLONY_FIELDS_BYTES> fields{};
+        SERIAL::Writer_ writer(fields.data(), fields.size(), "test colony overflow");
+        SERIAL::Write_Colony_Fields(writer, world->colonies.at(key));
+        // The released record uses a two-byte planet slot at offset 2.
+        positional.insert(positional.begin() + position, fields.begin(), fields.begin() + 4);
+        positional.insert(positional.begin() + position + 4, fields.begin() + 6, fields.end());
+        position += SERIAL::LEGACY_COLONY_BYTES;
+    }
+
+    const auto write_keyed = [&](const std::filesystem::path& path, std::string* error) {
+        std::array<uint8_t, 1024> block{};
+        SERIAL::Writer_ writer(block.data(), block.size(), "test colony overflow");
+        SERIAL::Write_Keyed_Colony_Block(*world, writer);
+        auto save = keyed;
+        save.erase(save.begin() + offset, save.begin() + offset + 12);
+        save.insert(save.begin() + offset, block.begin(), block.begin() + writer.Length());
+        return turn_oracle::Write_File(path, save, error);
+    };
+    s_history_fixture fixture;
+    const auto expected = turn_oracle::Turn_Path(fixture.directory, 0);
+    const auto actual = turn_oracle::Turn_Path(fixture.directory, 1);
+    std::string error;
+    DOCTEST_REQUIRE(turn_oracle::Write_File(expected, positional, &error));
+    DOCTEST_REQUIRE(write_keyed(actual, &error));
+    DOCTEST_CHECK_MESSAGE(turn_oracle::Compare_Files(expected, actual, &error), error);
+    std::swap(world->colony_slots[0], world->colony_slots[1]);
+    DOCTEST_REQUIRE(write_keyed(actual, &error));
+    DOCTEST_CHECK_FALSE(turn_oracle::Compare_Files(expected, actual, &error));
 }
 
 DOCTEST_TEST_CASE("oracle projects only an absent ship's empty redirect metadata") {

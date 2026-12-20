@@ -1461,7 +1461,7 @@ namespace SAVEGAME {
             ? size_t{ORIGINAL_MAX_SHIPS} : game::current_state.ship_slots.size();
         if (found_creation) {
             game::current_state.creation_budget = loaded_creation;
-            for (auto& queue : game::current_state.colony_reservations) queue.clear();
+            game::Clear_Colony_Reservations(game::current_state);
         } else {
             ship_slots::Allocate_Reservations(game::current_state, game::current_session.local_player,
                 metadata->game_type, metadata->stardate, saved_ship_extent);

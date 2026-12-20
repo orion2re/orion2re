@@ -792,7 +792,7 @@ namespace REPORT {
     int8_t __cdecl Need_To_Set_Occupation_Policy(game::id_player player_key, int8_t show_screen) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)player_idx &&
@@ -902,7 +902,7 @@ namespace REPORT {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         s_colony* target_colony = nullptr;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
             // Check if colony belongs to player, is not an outpost, and its production queue is empty.
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag == 0 && colony->producing[0] == COLONY_PRODUCTION_NONE) {
