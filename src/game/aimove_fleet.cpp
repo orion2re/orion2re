@@ -60,7 +60,7 @@ namespace AIMOVE {
 
         std::optional<AIDATA::s_route> best;
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             const auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != i_ai) continue;
             const auto star = world->planets.at(colony.planet_id).star_id;

@@ -144,7 +144,7 @@ namespace maintain {
         int32_t player_idx = (int32_t)(player->id.id);
         bool any_removed = false;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx) {
@@ -336,7 +336,7 @@ namespace maintain {
             auto best_colony_id = game::NO_COLONY;
             int32_t best_building = 0;
 
-            for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+            for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
                 s_colony* col = &roster_colony;
                 if (legacy_world::Encode_Player_Slot(col->owner) == (int8_t)player_idx) {
                     for (int32_t building_idx = 0; building_idx < (int32_t)(sizeof(col->buildings) / sizeof(col->buildings[0])); ++building_idx) {

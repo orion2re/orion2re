@@ -165,7 +165,7 @@ namespace AIMOVE {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             int8_t owner = legacy_world::Encode_Player_Slot(roster_colony.owner);
             if (owner != -1) {
                 const auto planet_idx = roster_colony.planet_id;

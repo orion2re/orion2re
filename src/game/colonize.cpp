@@ -81,7 +81,7 @@ namespace COLONIZE {
         }
 
         // Phase 2: Check existing colonies with colony bases
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->buildings[BUILDING_COLONY_BASE] != 0) {
                 int16_t star_idx = game::Star_Row(game::current_state, game::current_state.planets.at(colony->planet_id).star_id);
@@ -149,7 +149,7 @@ namespace COLONIZE {
         }
 
         // Phase 5: Cleanup redundant colony bases
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->buildings[BUILDING_COLONY_BASE] != 0) {
                 s_star_data* star = &game::current_state.stars.at(game::current_state.planets.at(colony->planet_id).star_id);

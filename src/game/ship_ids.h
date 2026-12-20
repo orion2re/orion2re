@@ -157,13 +157,18 @@ namespace game {
         return entry == state.ships.end() ? nullptr : &entry->second;
     }
 
-    inline bool Can_Complete_Queued_Hull(const s_game_state& state, const s_colony& colony, const s_ship_data& ship) {
-        const auto planet = state.planets.find(colony.planet_id);
+    inline bool Is_Queued_Hull_At_Colony(const s_game_state& state, id_planet colony_planet, id_player owner,
+        const s_ship_data& ship) {
+        const auto planet = state.planets.find(colony_planet);
         return (ship.status == 4 || ship.status == 6) &&
-            ship.owner == factions::From_Player(colony.owner) &&
+            ship.owner == factions::From_Player(owner) &&
             ship.position.kind == e_ship_location::at_star && ship.position.target == e_ship_target::star &&
             planet != state.planets.end() && planet->second.star_id == ship.position.star_id &&
             state.stars.contains(ship.position.star_id);
+    }
+
+    inline bool Can_Complete_Queued_Hull(const s_game_state& state, const s_colony& colony, const s_ship_data& ship) {
+        return Is_Queued_Hull_At_Colony(state, colony.planet_id, colony.owner, ship);
     }
 
     inline void Import_Colony_Queue(s_game_state& state, s_colony& colony, bool legacy_rows = true) {

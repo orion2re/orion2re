@@ -223,7 +223,7 @@ namespace COLCALC {
         int16_t total_deficit = 0;
         int16_t capacity = player->n_freighters - (player->settlers_freighted * 5);
 
-        for (auto& [roster_id, roster_colony] : world.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony* c = &roster_colony;
             if (legacy_world::Encode_Player_Slot(c->owner) == player_idx && c->outpost_flag == 0) {
                 if (EVENTS::Event_Check_Space_Anomaly(world, roster_id) == 0) {
@@ -469,7 +469,7 @@ namespace COLCALC {
         int total_food_maintenance = 0;
 
         // Process Colonies
-        for (auto& [roster_id, roster_colony] : world.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag == 0) {
                 total_pop += static_cast<uint8_t>(colony->n_pops);
@@ -873,7 +873,7 @@ namespace COLCALC {
         int32_t n_fortresses = 0;
         int32_t warlord_bonus = 0;
 
-        for (auto& [roster_id, roster_colony] : world.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony* col = &roster_colony;
             if (legacy_world::Encode_Player_Slot(col->owner) == player_idx && col->outpost_flag == 0) {
                 plr->maintenance[0] += (uint16_t)(uint8_t)col->maintenance[ECON_BC];

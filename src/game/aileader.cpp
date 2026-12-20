@@ -77,7 +77,7 @@ namespace aileader {
 
         uint32_t skills = state.leaders.at(leader_index.id).special_skills;
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_index && colony->outpost_flag == 0) {

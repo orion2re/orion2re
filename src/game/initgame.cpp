@@ -327,7 +327,8 @@ namespace INITGAME {
             if (existing != state.colonies.end() && existing->second.planet_id != planet_id) return game::NO_COLONY;
             if (!state.colonies.contains(colony_id) && state.colonies.size() >= MAX_COLONIES) return game::NO_COLONY;
             colony.id = colony_id;
-            state.colonies.insert_or_assign(colony.id, colony);
+            const auto [record, inserted] = state.colonies.insert_or_assign(colony.id, colony);
+            if (inserted) Place_New_Colony_In_Slot(state, colony.id);
             state.next_colony_id = std::max(state.next_colony_id, colony_id.id + 1);
         }
         planet.colony_id = colony_id;

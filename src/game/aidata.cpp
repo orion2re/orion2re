@@ -235,7 +235,7 @@ namespace AIDATA {
             ext_range_sq[p] = ext_r * ext_r;
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             s_colony& col = roster_colony;
             if (col.planet_id != game::NO_PLANET) {
                 const auto& home = world->stars.at(world->planets.at(col.planet_id).star_id);
@@ -300,7 +300,7 @@ namespace AIDATA {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             s_colony& col = roster_colony;
             if (legacy_world::Encode_Player_Slot(col.owner) != -1) {
                 s_colony_assessment& ai_col = ai->colonies[roster_id];
@@ -322,7 +322,7 @@ namespace AIDATA {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             s_colony& col = roster_colony;
             if (legacy_world::Encode_Player_Slot(col.owner) != -1) {
                 int owner = legacy_world::Encode_Player_Slot(col.owner);
@@ -389,7 +389,7 @@ namespace AIDATA {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             s_colony& col = roster_colony;
             if (legacy_world::Encode_Player_Slot(col.owner) != -1) {
                 ai->players.at(col.owner.id).empire.colony_count++;
@@ -624,7 +624,7 @@ namespace AIDATA {
         for (const auto& [star_id, star] : world->stars) {
             s_star_neighborhood& ai_info = ai->stars[star_id].neighborhood;
 
-            for (auto& [roster_id, roster_colony] : world->colonies) {
+            for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
                 s_colony& col = roster_colony;
                 int owner = (int)legacy_world::Encode_Player_Slot(col.owner);
 
@@ -702,7 +702,7 @@ namespace AIDATA {
             extended_range_sq[player_idx] = range_sq * 2025;
         }
 
-        for (auto& [roster_id, roster_colony] : world->colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
             auto& colony = roster_colony;
             int8_t owner = legacy_world::Encode_Player_Slot(colony.owner);
 

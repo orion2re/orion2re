@@ -232,7 +232,7 @@ namespace EVENTS {
 } // namespace EVENTS
 
 namespace COLBLDG {
-    void __cdecl Clear_Colony_Queue(game::s_game_state&, game::id_colony) {}
+    void __cdecl Clear_Colony_Queue(game::s_game_state&, game::id_colony, game::id_player) {}
 } // namespace COLBLDG
 
 namespace MSG_ {

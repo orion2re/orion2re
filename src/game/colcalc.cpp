@@ -181,7 +181,7 @@ namespace COLCALC {
         CONTACT::Compute_Contacts();
         RUSS::Mox_Update();
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             Twiddle_Initial_Homeworld(roster_id, &roster_colony);
         }
 
@@ -1105,7 +1105,7 @@ namespace COLCALC {
     void __cdecl All_Colony_Calculations() {
         RUSS::Assert_Settings();
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
                 Pre_Import_Computing(roster_id, colony);
@@ -1116,7 +1116,7 @@ namespace COLCALC {
             Pass_Out_Imports(current_state.players[i].id, game::NO_COLONY);
         }
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
                 Post_Import_Computing(roster_id, colony);
@@ -1139,7 +1139,7 @@ namespace COLCALC {
             player->total_colonies = 0;
         }
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) >= 0 && (uint8_t)colony->n_pops > 4) {
                 game::current_state.players[colony->owner.id].total_colonies++;
@@ -1187,7 +1187,7 @@ namespace COLCALC {
 
     game::id_colony __cdecl Get_First_Player_Colony_Idx(game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        for (const auto& [id, colony] : current_state.colonies) {
+        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(current_state)) {
             if (legacy_world::Encode_Player_Slot(colony.owner) == player_idx) return id;
         }
         return game::NO_COLONY;
@@ -1461,7 +1461,7 @@ namespace COLCALC {
         const bool live = &world == &current_state;
         if (live) RUSS::Mox_Update();
 
-        for (auto& [roster_id, roster_colony] : world.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             auto* colony = &roster_colony;
             if (colony->owner == player_key && colony->outpost_flag == 0) {
                 Pre_Import_Computing(world, roster_id, colony, difficulty);
@@ -1485,7 +1485,7 @@ namespace COLCALC {
         if (player_key.id >= MAX_PLAYERS) return;
         Pass_Out_Imports(world, player_key, game::NO_COLONY, difficulty);
 
-        for (auto& [roster_id, roster_colony] : world.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             auto* colony = &roster_colony;
             if (colony->owner == player_key && colony->outpost_flag == 0) {
                 Post_Import_Computing(world, roster_id, colony, difficulty);
@@ -2135,7 +2135,7 @@ namespace COLCALC {
     int16_t __cdecl Get_Player_Max_Population(game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int16_t total_max_pop = 0;
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             auto* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag == 0) {
                 total_max_pop += Colony_Race_Pop_Limit(colony, player_idx);
@@ -2181,7 +2181,7 @@ namespace COLCALC {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)surrender_id) {
                 Do_Surrender_Colony(roster_id, colony, receiver_key);
@@ -2499,9 +2499,13 @@ namespace COLCALC {
                         } else if (owner_player->surplus_food == 0 && owner_player->traits[TRAIT_EATS_MINERALS] == 0) {
                             bool found_later_owned_colony = false;
 
-                            const auto& colonies = current_state.colonies;
-                            for (auto it = colonies.upper_bound(colony_id); it != colonies.end(); ++it) {
-                                const auto& next = it->second;
+                            bool later = false;
+                            for (const auto& [id, next] : game::Colonies_In_Slot_Order(current_state)) {
+                                if (id == colony_id) {
+                                    later = true;
+                                    continue;
+                                }
+                                if (!later) continue;
                                 if (legacy_world::Encode_Player_Slot(next.owner) == legacy_world::Encode_Player_Slot(colony->owner) && next.outpost_flag == 0) {
                                     found_later_owned_colony = true;
                                     break;
@@ -2570,14 +2574,11 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_All_Colony_Changes() {
-        for (auto it = game::current_state.colonies.begin(); it != game::current_state.colonies.end();) {
-            const auto roster_id = it->first;
-            auto& roster_colony = it->second;
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
                 Apply_Colony_Changes(roster_id, &colony);
             }
-            it = game::current_state.colonies.upper_bound(roster_id);
         }
     }
 
@@ -2864,7 +2865,7 @@ namespace COLCALC {
         memset(has_colonies, 0, sizeof(has_colonies));
 
         // Mark players that currently own at least one colony (excluding outposts)
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             s_colony* colony = &roster_colony;
             if ((uint8_t)legacy_world::Encode_Player_Slot(colony->owner) < MAX_PLAYERS && colony->outpost_flag == 0) {
                 has_colonies[(uint8_t)legacy_world::Encode_Player_Slot(colony->owner)] = 1;
@@ -2976,14 +2977,11 @@ namespace COLCALC {
         player->eliminated = 1;
 
         // Destroy all outposts owned by the eliminated player
-        for (auto it = game::current_state.colonies.begin(); it != game::current_state.colonies.end();) {
-            const auto roster_id = it->first;
-            auto& roster_colony = it->second;
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag != 0) {
                 BOMB::Destroy_Colony(current_state, roster_id, -1);
             }
-            it = game::current_state.colonies.upper_bound(roster_id);
         }
 
         // Release all leaders hired by the eliminated player

@@ -377,7 +377,7 @@ namespace ERIC {
 
     game::id_colony __cdecl Player_Capitol_World(game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             if (roster_colony.buildings[BUILDING_CAPITOL] != 0 && legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx) {
                 return roster_id;
             }
@@ -390,7 +390,7 @@ namespace ERIC {
         int16_t count = 0;
         game::id_colony chosen_colony = game::NO_COLONY;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             if (legacy_world::Encode_Player_Slot(roster_colony.owner) == owner_idx) {
                 count++;
                 if (game_random::Random(count) == 1) {

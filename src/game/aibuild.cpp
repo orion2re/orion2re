@@ -430,7 +430,7 @@ namespace AIBUILD {
             uint16_t max_weight_threatened = 0;
             uint16_t max_weight_safe = 0;
             std::vector<game::id_colony> candidates;
-            for (const auto& [id, colony] : world->colonies) candidates.push_back(id);
+            for (const auto& [id, colony] : game::Colonies_In_Slot_Order(*world)) candidates.push_back(id);
             std::vector<uint16_t> weight_storage(candidates.size());
             uint16_t* weights = weight_storage.data();
 

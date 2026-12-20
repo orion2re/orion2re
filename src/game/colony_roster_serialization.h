@@ -1,5 +1,7 @@
 #pragma once
 
+#include "colony_slots.h"
+
 #include <cassert>
 #include <set>
 #include <utility>
@@ -9,6 +11,7 @@
 
 namespace SERIAL {
     inline constexpr size_t COLONY_RESERVATION_BYTES = sizeof(uint8_t) + sizeof(uint32_t);
+    inline constexpr uint16_t COLONY_SLOT_LAYOUT_FLAG = 0x8000;
     inline constexpr size_t COLONY_QUEUE_KEY_BYTES = 2 * sizeof(uint32_t) + sizeof(uint8_t);
     inline constexpr uint8_t COLONY_COMPLETION_SLOT = std::extent_v<decltype(s_colony::producing)>;
     static_assert(MAX_COLONIES <= UINT16_MAX);
@@ -48,11 +51,24 @@ namespace SERIAL {
         size_t count = 0;
         for (const auto& queue : state.colony_reservations) count += queue.size();
         assert(count <= MAX_COLONIES);
-        writer.Write_Uint16(static_cast<uint16_t>(count));
+        const bool with_slots = !state.colony_slots.empty() || !state.reserved_colony_slots.empty();
+        writer.Write_Uint16(static_cast<uint16_t>(count) | (with_slots ? COLONY_SLOT_LAYOUT_FLAG : 0));
         for (uint8_t player = 0; player < MAX_PLAYERS; ++player) {
             for (const auto id : state.colony_reservations[player]) {
                 writer.Write_Uint8(player);
                 writer.Write_Uint32(id.id);
+            }
+        }
+        if (with_slots) {
+            const auto slots = game::Colony_Slots(state);
+            assert(slots.size() <= MAX_COLONIES);
+            writer.Write_Uint16(static_cast<uint16_t>(slots.size()));
+            for (const auto key : slots) writer.Write_Uint32(key.id);
+            for (const auto& queue : state.colony_reservations) {
+                for (const auto key : queue) {
+                    const auto row = state.reserved_colony_slots.find(key);
+                    writer.Write_Uint16(row == state.reserved_colony_slots.end() ? UINT16_MAX : row->second);
+                }
             }
         }
         if (layout == e_colony_block_layout::save) {
@@ -86,8 +102,11 @@ namespace SERIAL {
             if (!added) return false;
         }
         decltype(state.colony_reservations) reservations;
+        decltype(state.colony_slots) slots;
+        decltype(state.reserved_colony_slots) reserved_slots;
         {
-            const auto count_reserved = reader.Read_Uint16();
+            const auto reservation_field = reader.Read_Uint16();
+            const auto count_reserved = reservation_field & ~COLONY_SLOT_LAYOUT_FLAG;
             if (count_reserved > MAX_COLONIES || !reader.Require(count_reserved * COLONY_RESERVATION_BYTES)) return false;
             std::set<game::id_colony> reserved;
             for (uint16_t i = 0; i < count_reserved; ++i) {
@@ -97,6 +116,28 @@ namespace SERIAL {
                 auto& queue = reservations[player];
                 if (!queue.empty() && id <= queue.back()) return false;
                 queue.push_back(id);
+            }
+            if (reservation_field & COLONY_SLOT_LAYOUT_FLAG) {
+                const auto extent = reader.Read_Uint16();
+                if (extent > MAX_COLONIES || extent < count ||
+                    !reader.Require(extent * sizeof(uint32_t) + count_reserved * sizeof(uint16_t))) return false;
+                std::set<game::id_colony> seen;
+                slots.resize(extent);
+                for (auto& key : slots) {
+                    key = game::id_colony{reader.Read_Uint32()};
+                    if (key != game::NO_COLONY && (!colonies.contains(key) || !seen.insert(key).second)) return false;
+                }
+                if (seen.size() != count) return false;
+                std::set<uint16_t> reserved_rows;
+                for (const auto& queue : reservations) {
+                    for (const auto id : queue) {
+                        const auto row = reader.Read_Uint16();
+                        if (row == UINT16_MAX) continue;
+                        if (row >= MAX_COLONIES || (row < slots.size() && slots[row] != game::NO_COLONY) ||
+                            !reserved_rows.insert(row).second) return false;
+                        reserved_slots.emplace(id, row);
+                    }
+                }
             }
         }
         std::vector<s_colony_queue_key> keys;
@@ -119,6 +160,8 @@ namespace SERIAL {
         }
         if (reader.Failed()) return false;
         state.colonies = std::move(colonies);
+        state.colony_slots = std::move(slots);
+        state.reserved_colony_slots = std::move(reserved_slots);
         state.next_colony_id = next_id;
         state.colony_reservations = std::move(reservations);
         if (queue_keys) *queue_keys = std::move(keys);
@@ -137,6 +180,8 @@ namespace SERIAL {
 
         decltype(state.colonies) colonies;
         decltype(state.colony_reservations) reservations;
+        decltype(state.reserved_colony_slots) reserved_slots;
+        std::vector<game::id_colony> layout(slots, game::NO_COLONY);
         uint32_t next_reservation = slots;
         for (uint32_t slot = 0; slot < slots; ++slot) {
             s_colony colony{};
@@ -146,15 +191,20 @@ namespace SERIAL {
                 // extent. The old writer omitted slots beyond that extent.
                 if (colony.allocated_to.id < MAX_PLAYERS &&
                     (colony.owner == game::NO_PLAYER || (colony.allocated_to.id > 0 && Is_Zeroed_Legacy_Colony_Slot(colony)))) {
-                    reservations[colony.allocated_to.id].push_back(game::id_colony{next_reservation++});
+                    const game::id_colony key{next_reservation++};
+                    reservations[colony.allocated_to.id].push_back(key);
+                    reserved_slots.emplace(key, static_cast<uint16_t>(slot));
                 }
                 continue;
             }
             colonies.try_emplace(colony.id, colony);
+            layout[slot] = colony.id;
         }
         reader.Skip((records - slots) * record_bytes);
         if (reader.Failed()) return false;
         state.colonies = std::move(colonies);
+        state.colony_slots = std::move(layout);
+        state.reserved_colony_slots = std::move(reserved_slots);
         // References to surviving records keep their old slot numbers, but future
         // allocations start beyond those historical slots, even if they had holes.
         state.next_colony_id = slots;

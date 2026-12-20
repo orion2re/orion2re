@@ -1510,20 +1510,22 @@ namespace COLONY {
 
     game::id_colony __cdecl Get_Next_Colony(game::id_colony current_idx, int16_t direction) {
         const auto& colonies = game::current_state.colonies;
-        const auto start = colonies.find(current_idx);
-        if (start == colonies.end()) return current_idx;
-        auto it = start;
+        const auto slots = game::Colony_Traversal_Slots(game::current_state);
+        const auto start = std::find(slots.begin(), slots.end(), current_idx);
+        if (start == slots.end() || current_idx == game::NO_COLONY) return current_idx;
+        const auto owner = colonies.at(current_idx).owner;
+        auto row = start;
         do {
             if (direction == 0) {
-                if (++it == colonies.end()) it = colonies.begin();
+                if (++row == slots.end()) row = slots.begin();
             } else {
-                if (it == colonies.begin()) it = colonies.end();
-                --it;
+                if (row == slots.begin()) row = slots.end();
+                --row;
             }
-            if (legacy_world::Encode_Player_Slot(it->second.owner) == legacy_world::Encode_Player_Slot(start->second.owner) && !it->second.outpost_flag) {
-                return it->first;
-            }
-        } while (it != start);
+            if (*row == game::NO_COLONY) continue;
+            const auto& colony = colonies.at(*row);
+            if (colony.owner == owner && !colony.outpost_flag) return *row;
+        } while (row != start);
 
         return current_idx;
     }

@@ -208,7 +208,7 @@ namespace invasion {
     }
 
     void __cdecl Check_All_Rebellions() {
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
                 Check_Rebellion(roster_id, &colony);
@@ -288,7 +288,7 @@ namespace invasion {
         if (player.id >= MAX_PLAYERS) return;
         int max_pops = 0;
         auto home = game::NO_PLANET;
-        for (const auto& [id, colony] : state.colonies) {
+        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(state)) {
             if (id == excluded_colony || colony.owner != player || colony.outpost_flag) continue;
             const auto pops = static_cast<uint8_t>(colony.n_pops);
             if (pops >= max_pops) {
@@ -636,7 +636,7 @@ namespace invasion {
 
         COLCALC::Colony_Environmental_Stuff(colony);
         invasion::Enforce_Population_Limits_At_Colony(colony);
-        COLBLDG::Clear_Colony_Queue(game::current_state, colony_idx);
+        COLBLDG::Clear_Colony_Queue(game::current_state, colony_idx, old_owner);
 
         colony->production_spent = 0;
         colony->bought_outright = 0;

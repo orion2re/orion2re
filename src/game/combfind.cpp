@@ -85,7 +85,7 @@ namespace COMBFIND {
             (int)MOX::Legacy_Local_Player_Slot(),
             (unsigned int)game::current_state.stardate);
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             int8_t owner = legacy_world::Encode_Player_Slot(roster_colony.owner);
             if (owner != -1) {
                 const auto planet_idx = roster_colony.planet_id;
@@ -591,7 +591,7 @@ namespace COMBFIND {
         int32_t src_x = src_star->x;
         int32_t src_y = src_star->y;
 
-        for (auto& [roster_id, roster_colony] : state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             const s_colony* colony = &roster_colony;
 
             if (colony->owner == player) {
@@ -1838,7 +1838,7 @@ namespace COMBFIND {
  */
     int8_t __cdecl AI_Can_Retreat(game::id_player player, game::id_colony excluded_colony_idx) {
         if (player.id >= MAX_PLAYERS) return 0;
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             if (roster_colony.owner == player && roster_id != excluded_colony_idx) {
                 return 1;
             }

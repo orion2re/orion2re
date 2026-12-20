@@ -1343,7 +1343,7 @@ namespace EVENTS {
 
         // Fallback: sequential search through all colonies
         if (colony_idx == game::NO_COLONY) {
-            for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+            for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
                 if (colony_idx != game::NO_COLONY) {
                     break;
                 }
@@ -1440,7 +1440,7 @@ namespace EVENTS {
 
         // Fallback: if no colony found randomly, scan all colonies linearly
         if (result_colony_idx == game::NO_COLONY) {
-            for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+            for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
                 if (result_colony_idx != game::NO_COLONY) {
                     break;
                 }
@@ -1490,7 +1490,7 @@ namespace EVENTS {
         auto selected_colony_idx = game::NO_COLONY;
         int16_t match_count = 0;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             // Check if the colony is owned by the specified player and is not an outpost (outpost_flag == 0)
             if (legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx && roster_colony.outpost_flag == 0) {
                 match_count++;
@@ -1510,7 +1510,7 @@ namespace EVENTS {
         auto selected_colony_idx = game::NO_COLONY;
         int16_t match_count = 0;
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(game::current_state)) {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx &&

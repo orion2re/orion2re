@@ -258,7 +258,8 @@ namespace COLBLDG {
 
     void __cdecl Squish_Out_Colony_Queue_Slot(game::s_game_state& state, game::id_colony colony_id, int16_t queue_idx);
 
-    void __cdecl Clear_Colony_Queue(game::s_game_state& state, game::id_colony colony_id);
+    void __cdecl Clear_Colony_Queue(game::s_game_state& state, game::id_colony colony_id,
+        game::id_player queued_owner = game::NO_PLAYER);
 
     void __cdecl Print_App_Description(uint16_t x, int16_t y, uint16_t width, int16_t app_id);
 

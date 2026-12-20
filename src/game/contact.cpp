@@ -17,7 +17,8 @@ namespace CONTACT {
             plr->just_established_contact.reset();
         }
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        auto colonies = game::Colonies_In_Slot_Order(game::current_state);
+        for (auto& [roster_id, roster_colony] : colonies) {
             s_colony* colony_a = &roster_colony;
             if (colony_a->planet_id == game::NO_PLANET) {
                 continue;
@@ -28,8 +29,9 @@ namespace CONTACT {
             const auto owner_a = player_a.id;
             s_star_data* star_a = &game::current_state.stars.at(game::current_state.planets.at(colony_a->planet_id).star_id);
 
-            for (auto it = game::current_state.colonies.begin(); it->first < roster_id; ++it) {
-                auto* colony_b = &it->second;
+            for (auto& [id, record] : colonies) {
+                if (id == roster_id) break;
+                auto* colony_b = &record;
                 if (colony_b->planet_id == game::NO_PLANET) {
                     continue;
                 }
