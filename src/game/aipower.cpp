@@ -3,6 +3,9 @@
 #include "ship_ids.h"
 
 namespace AIPOWER {
+    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state* world, game::owner_slot owner);
+    static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state* world, game::owner_slot owner);
+
     uint32_t __cdecl Modified_Weapon_Strength(const s_tech_weapon_mod_data* modifications, uint32_t weapon_strength, uint16_t modification_flags) {
         int16_t total_space = 100;
 
@@ -62,13 +65,13 @@ namespace AIPOWER {
         int16_t temp_defense;
 
         if (strategic_combat != 0) {
-            attack_bonus = AIPOWER::Base_Generic_Ocv(world, factions::Player(ship->owner));
+            attack_bonus = Base_Generic_Ocv_For_Owner(world, ship->owner);
             INITSHIP::Update_Strategic_Ship(*world, strategic_combat, *ship);
         } else {
             INITSHIP::Get_Ship_Combat_Bonuses(*world, strategic_combat, *ship, &temp_attack, &temp_defense, &attack_bonus);
         }
 
-        defense_bonus = Base_Generic_Dcv(world, factions::Player(target));
+        defense_bonus = Base_Generic_Dcv_For_Owner(world, target);
 
         for (int32_t i = 0; i < 8; ++i) {
             int16_t weapon_type = ship->d.ship_weapon[i].type;
@@ -286,17 +289,17 @@ namespace AIPOWER {
     }
 
     int16_t Base_Generic_Ocv(game::s_game_state* world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
-        const auto legacy_player = player_id.id;
-        if (legacy_player >= MAX_PLAYERS) return 0;
-        int16_t computer_idx;
-        int16_t bonus;
+        return Base_Generic_Ocv_For_Owner(world, factions::From_Player(player_id));
+    }
 
-        computer_idx = INITSHIP::Best_Computer(*world, factions::From_Legacy(legacy_player));
-        bonus = TECHDATA::computers[computer_idx].bonus;
+    static int16_t Base_Generic_Ocv_For_Owner(game::s_game_state* world, game::owner_slot owner) {
+        if (!factions::Valid_Design_Owner(owner)) return 0;
+        const auto player = factions::Player(owner);
+        const auto computer_idx = INITSHIP::Best_Computer(*world, owner);
+        int16_t bonus = TECHDATA::computers[computer_idx].bonus;
 
-        if (player_idx < MAX_PLAYERS) {
-            bonus += world->players[player_idx].traits[TRAIT_SHIP_ATTACK];
+        if (player != game::NO_PLAYER) {
+            bonus += world->players[player.id].traits[TRAIT_SHIP_ATTACK];
         }
 
         return bonus;
@@ -318,18 +321,21 @@ namespace AIPOWER {
     }
 
     int16_t Base_Generic_Dcv(game::s_game_state* world, game::id_player player_id) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
-        const auto legacy_player = player_id.id;
-        if (legacy_player >= MAX_PLAYERS) return 0;
-        const int16_t best_drive_idx = INITSHIP::Best_Warp_Drive(*world, factions::From_Legacy(legacy_player));
+        return Base_Generic_Dcv_For_Owner(world, factions::From_Player(player_id));
+    }
+
+    static int16_t Base_Generic_Dcv_For_Owner(game::s_game_state* world, game::owner_slot owner) {
+        if (!factions::Valid_Design_Owner(owner)) return 0;
+        const auto player = factions::Player(owner);
+        const int16_t best_drive_idx = INITSHIP::Best_Warp_Drive(*world, owner);
 
         int16_t dcv =
             (int16_t)TECHDATA::drives[best_drive_idx].combat_speed_min[2];
         dcv = (int16_t)(dcv * 5);
 
-        if (player_idx < MAX_PLAYERS) {
-            dcv = (int16_t)(dcv + world->players[player_idx].traits[TRAIT_SHIP_DEFENSE]);
-            if (world->players[player_idx].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
+        if (player != game::NO_PLAYER) {
+            dcv = (int16_t)(dcv + world->players[player.id].traits[TRAIT_SHIP_DEFENSE]);
+            if (world->players[player.id].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
                 dcv = (int16_t)(dcv + 0x14);
             }
         }
