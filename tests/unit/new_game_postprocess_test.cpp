@@ -240,8 +240,8 @@ end)
 
 TEST_CASE("postprocessing reserves yellow stars for home systems") {
     s_postprocess_state state;
-    MOX::star[0].spectral_class = STAR_CLASS_B;
-    MOX::star[3].spectral_class = STAR_CLASS_M;
+    test_stars::Record(0).spectral_class = STAR_CLASS_B;
+    test_stars::Record(3).spectral_class = STAR_CLASS_M;
     state.Install_Postprocessor(R"lua(
 events.on("new_game.postprocess", function()
     local colors = defines.star_class
@@ -266,12 +266,12 @@ end)
     CAPTURE(diagnostic);
     REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
     REQUIRE(invoked);
-    CHECK(MOX::star[0].spectral_class == STAR_CLASS_G);
-    CHECK(MOX::star[1].spectral_class == STAR_CLASS_G);
-    CHECK(MOX::star[1].size == 2);
-    CHECK(MOX::star[1].pict_type == 1);
-    CHECK(MOX::star[2].spectral_class == STAR_CLASS_K);
-    CHECK(MOX::star[3].spectral_class == STAR_CLASS_M);
+    CHECK(test_stars::Record(0).spectral_class == STAR_CLASS_G);
+    CHECK(test_stars::Record(1).spectral_class == STAR_CLASS_G);
+    CHECK(test_stars::Record(1).size == 2);
+    CHECK(test_stars::Record(1).pict_type == 1);
+    CHECK(test_stars::Record(2).spectral_class == STAR_CLASS_K);
+    CHECK(test_stars::Record(3).spectral_class == STAR_CLASS_M);
 }
 
 TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs") {

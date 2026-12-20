@@ -800,7 +800,7 @@ DOCTEST_TEST_CASE("level six is available through XP and is the absolute leader 
     for (const int8_t type : {LEADER_TYPE_SHIP, LEADER_TYPE_COLONY}) {
         test_ground_commando_runtime::Set_Leader_(0, 0, type, 0);
         s_leader_data* leader = test_ground_commando_runtime::Leader_(0);
-        MOX::player[0].traits[TRAIT_WARLORD] = 0;
+        game::current_state.players[0].traits[TRAIT_WARLORD] = 0;
         OFFICER::leader_warlord_bonus = 0;
 
         leader->xp = 749;
@@ -809,7 +809,7 @@ DOCTEST_TEST_CASE("level six is available through XP and is the absolute leader 
         DOCTEST_CHECK(OFFICER::Get_Officer_Level(0) == 5);
         DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
 
-        MOX::player[0].traits[TRAIT_WARLORD] = 1;
+        game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
         DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
         OFFICER::leader_warlord_bonus = 1;
         DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);

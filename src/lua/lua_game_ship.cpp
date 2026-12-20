@@ -1,4 +1,8 @@
 #include "pch.h"
+
+using game::e_ship_location;
+using game::e_ship_target;
+using game::NO_STAR;
 #include "game/ship_slots.h"
 using game::NO_SHIP_LOCATION;
 using game::NO_SHIP;
@@ -153,7 +157,7 @@ namespace orion2re::lua::game::internal {
             else if (strcmp(key, "picture") == 0)
                 lua_pushinteger(lua_state, design.picture_num);
             else if (strcmp(key, "previous_owner_id") == 0)
-                lua_pushinteger(lua_state, design.previous_owner);
+                lua_pushinteger(lua_state, factions::Legacy_Code(design.previous_owner));
             else if (strcmp(key, "cost") == 0)
                 lua_pushinteger(lua_state, design.cost);
             else if (strcmp(key, "combat_speed") == 0)
@@ -179,7 +183,7 @@ namespace orion2re::lua::game::internal {
                 return NO_STAR;
             }
             return ship.position.kind == e_ship_location::at_star && ship.position.target == e_ship_target::star
-                ? ship.position.star_id.get() : NO_STAR;
+                ? ship.position.star_id : NO_STAR;
         }
 
         int Ship_Index_(lua_State* lua_state) {

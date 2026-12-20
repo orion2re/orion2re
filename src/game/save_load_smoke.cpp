@@ -15,7 +15,7 @@ namespace save_load_smoke {
 
         bool New_Game_And_Save_() {
             // Use the normal new-game initializer without interactive race selection.
-            memset(MOX::player, 0, MAX_PLAYERS * sizeof(*MOX::player));
+            game::current_state.players = player_roster::Make_Roster();
             RUSS::all_ai_game = 1;
             MOX::game_type = 0;
             MOX::settings.game_difficulty = GAME_DIFFICULTY_HARD;
@@ -46,7 +46,7 @@ namespace save_load_smoke {
                 return false;
             }
             CONFIG_REFRESH::Reload_Resources_Between_Screens();
-            return MOX::game_type == 0 && MOX::NUM_PLAYERS == MAX_PLAYERS &&
+            return MOX::game_type == 0 && game::current_state.player_count == MAX_PLAYERS &&
                 strcmp(MOX::save_game_description[0].description, "Save/load smoke") == 0;
         }
     } // namespace

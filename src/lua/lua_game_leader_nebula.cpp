@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "lua/lua_game_internal.h"
+#include "game/player_roster.h"
 
 #include <cstring>
 
@@ -135,15 +136,11 @@ namespace orion2re::lua::game::internal {
             luaL_setmetatable(lua_state, NEBULA_METATABLE_);
         }
 
-        bool Assigned_Ship_Leader_(std::int16_t ship_id, std::int16_t leader_id) {
-            if (!MOX::ship || !MOX::leaders || ship_id < 0 || ship_id >= MOX::NUM_SHIPS ||
-                ship_id >= MAX_SHIPS || leader_id < 0 || leader_id >= MAX_LEADERS) return false;
-            const auto& leader = MOX::leaders[leader_id];
-            const auto& ship = MOX::ship[ship_id];
+        bool Assigned_Ship_Leader_(const s_ship_data& ship, const s_leader_data& leader) {
             return leader.type == LEADER_TYPE_SHIP && leader.status == 1 &&
-                leader.location == ship_id && ship.officer_index == leader_id &&
-                leader.player_index >= 0 && leader.player_index < MOX::NUM_PLAYERS &&
-                leader.player_index == ship.owner;
+                leader.ship_location == ship.id && ship.officer_id == leader.id &&
+                player_roster::Find(current_state, leader.employer) != nullptr &&
+                leader.employer == factions::Player(ship.owner);
         }
 
         int Leader_Index_(lua_State* lua_state) {
@@ -180,19 +177,23 @@ namespace orion2re::lua::game::internal {
             } else if (strcmp(key, "picture") == 0) {
                 lua_pushinteger(lua_state, leader.pict_num);
             } else if (strcmp(key, "owner") == 0 && leader.status >= 0 && leader.status <= 2) {
-                Push_Player(lua_state, leader.player_index);
-            } else if (strcmp(key, "ship") == 0 && Assigned_Ship_Leader_(leader.location, proxy->leader_id)) {
-                Push_Ship(lua_state, leader.location);
+                Push_Player(lua_state, leader.employer);
+            } else if (strcmp(key, "ship") == 0) {
+                const auto* ship = ::game::Find_Leader_Ship(current_state, leader);
+                if (ship && Assigned_Ship_Leader_(*ship, leader))
+                    Push_Ship(lua_state, ::game::Ship_Slot(current_state, ship->id));
+                else
+                    lua_pushnil(lua_state);
             } else if (strcmp(key, "status") == 0) {
                 lua_pushinteger(lua_state, leader.status);
             } else if (strcmp(key, "system") == 0) {
-                const auto owner = leader.player_index;
+                const auto owner = leader.employer;
                 const auto star = current_state.stars.find(leader.star_location);
                 const bool assigned = leader.status == 1 && leader.type == LEADER_TYPE_COLONY &&
-                    owner >= 0 && owner < MOX::NUM_PLAYERS && owner < MAX_PLAYERS &&
-                    star != current_state.stars.end() && star->second.officer_index[owner] == proxy->leader_id;
+                    player_roster::Find(current_state, owner) != nullptr &&
+                    star != current_state.stars.end() && star->second.officer_id[owner.id] == leader.id;
                 if (leader.status == 5 || assigned) {
-                    Push_System(lua_state, Leader_Assignment_Row(current_state, leader));
+                    Push_System(lua_state, leader.star_location);
                 } else {
                     lua_pushnil(lua_state);
                 }
@@ -485,12 +486,16 @@ namespace orion2re::lua::game::internal {
 
     } // namespace
 
-    void Push_Ship_Leader(lua_State* lua_state, std::int16_t ship_id) {
-        const auto leader_id = MOX::ship[ship_id].officer_index;
-        if (Assigned_Ship_Leader_(ship_id, leader_id))
-            Push_Leader_(lua_state, leader_id);
-        else
-            lua_pushnil(lua_state);
+    void Push_Ship_Leader(lua_State* lua_state, ::game::id_ship ship_id) {
+        const auto it = current_state.ships.find(ship_id);
+        if (it != current_state.ships.end() && it->second.officer_id.id < current_state.leaders.size()) {
+            const auto& leader = current_state.leaders[it->second.officer_id.id];
+            if (Assigned_Ship_Leader_(it->second, leader)) {
+                Push_Leader_(lua_state, leader_slots::Encode(leader.id));
+                return;
+            }
+        }
+        lua_pushnil(lua_state);
     }
 
     void Create_Leader_Nebula_Metatables(lua_State* lua_state) {

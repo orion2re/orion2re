@@ -602,7 +602,8 @@ namespace orion2re::lua::game {
         int Player_Spy_Count_(lua_State* lua_state) {
             const auto* player = Check_Player_(lua_state, 1);
             const auto* target = Check_Player_(lua_state, 2);
-            lua_pushinteger(lua_state, BILL::Decode_Spy_Count(MOX::player[player->player_id].spies[target->player_id]));
+            const auto& record = ::game::current_state.players.at(player->player_id.id);
+            lua_pushinteger(lua_state, BILL::Decode_Spy_Count(record.spies[target->player_id.id]));
             return 1;
         }
 
@@ -613,22 +614,22 @@ namespace orion2re::lua::game {
             }
             lua_createtable(lua_state, count, 0);
             for (int i = 0; i < count; ++i) {
-                const auto settler = SETTLER::Load(&player.settlers[i].val);
-                const auto source = SETTLER::Get_Source_Colony(settler);
+                const auto& settler = player.settlers[i];
+                const auto source = settler.source_colony;
                 lua_createtable(lua_state, 0, 6);
-                if (source != SETTLER::SOURCE_COLONY_IN_TRANSIT) {
-                    lua_pushinteger(lua_state, source);
+                if (source != ::game::NO_COLONY) {
+                    lua_pushinteger(lua_state, source.id);
                     lua_setfield(lua_state, -2, "source_colony_id");
                     internal::Push_Colony(lua_state, source);
                     lua_setfield(lua_state, -2, "source_colony");
                 }
-                internal::Push_Planet(lua_state, SETTLER::Get_Dest_Planet(settler));
+                internal::Push_Planet(lua_state, settler.destination);
                 lua_setfield(lua_state, -2, "destination_planet");
-                lua_pushinteger(lua_state, SETTLER::Get_Race(settler));
+                lua_pushinteger(lua_state, settler.race);
                 lua_setfield(lua_state, -2, "race_id");
-                lua_pushinteger(lua_state, SETTLER::Get_Eta(settler));
+                lua_pushinteger(lua_state, settler.eta);
                 lua_setfield(lua_state, -2, "eta");
-                lua_pushinteger(lua_state, SETTLER::Get_Prof(settler));
+                lua_pushinteger(lua_state, settler.profession);
                 lua_setfield(lua_state, -2, "job");
                 internal::Seal_Snapshot(lua_state);
                 lua_rawseti(lua_state, -2, i + 1);
