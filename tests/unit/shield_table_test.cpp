@@ -8,9 +8,9 @@
 
 namespace {
     struct s_shield_state : test::s_game_state {
-        test::s_saved_value<decltype(MOX::combat_data)> combat{MOX::combat_data};
-        test::s_saved_value<decltype(MOX::combat_total_ship_count)> count{MOX::combat_total_ship_count};
-        test::s_saved_value<decltype(MOX::defending_faction)> defender{MOX::defending_faction};
+        test::s_saved_value<s_combat_data*> combat{MOX::combat_data};
+        test::s_saved_value<int16_t> count{MOX::combat_total_ship_count};
+        test::s_saved_value<game::owner_slot> defender{MOX::defending_faction};
         test::s_saved_value<decltype(MOX::in_nebula_flag)> nebula{MOX::in_nebula_flag};
         test::s_saved_array<s_tech_armor_data, ARMOR_COUNT> armor{TECHDATA::armor};
         test::s_saved_array<s_tech_computer_data, COMPUTER_COUNT> computers{TECHDATA::computers};

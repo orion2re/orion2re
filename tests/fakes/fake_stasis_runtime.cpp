@@ -38,6 +38,8 @@ namespace {
 
 namespace TEST_STASIS {
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
+        game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         memset(cleanup_sources, 0xff, sizeof(cleanup_sources));
@@ -276,24 +278,17 @@ namespace TEST_FIGHTER_ORDNANCE {
 }
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missiles;
     s_colony* colony;
 
     int16_t ordnance_bonus[15];
     int16_t fighter_beam_type[9];
     int16_t fighter_bomb_type[9];
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
-    int16_t combat_total_ship_count;
-    game::id_colony cmbt_colony_id;
     int16_t in_nebula_flag;
     int16_t cur_combat_x;
     int16_t cur_combat_y;
     int16_t bio_weapon_flag;
     uint16_t apply_damage_to_planet;
     int16_t super_fast_flag;
-    int16_t cur_ship;
     int16_t ranged_to_hit_penalty[9];
     int16_t ranged_damage_penalty[9];
     s_combat_bomb_result combat_bomb_result;

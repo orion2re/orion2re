@@ -6,7 +6,7 @@
 #include "player_roster.h"
 
 namespace COMBAT1 {
-    static bool time_warp_phase_active;
+    static auto& time_warp_phase_active = game::current_combat.time_warp_phase_active;
     static int16_t reload_config_button;
     static int16_t reload_interface_button;
 

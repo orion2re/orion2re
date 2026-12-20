@@ -150,8 +150,6 @@ namespace MOX {
     int16_t fltscrn_support_button_status;
     int16_t fltscrn_combat_button_status;
     s_mp_screen* mp_screen;
-    int8_t player_mode[15];
-    int16_t cur_ship;
     game::id_player net_destination = game::NO_PLAYER;
     int16_t done_button;
     int16_t msl_impact_warning_button;
@@ -160,14 +158,9 @@ namespace MOX {
     int16_t wait_button;
     int16_t scan_button;
     int16_t missile_field[MAX_COMBAT_FLYERS];
-    int16_t combat_grid_width = ORIGINAL_COMBAT_GRID_WIDTH;
-    int16_t combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
-    int16_t combat_grid[MAX_COMBAT_GRID_WIDTH][MAX_COMBAT_GRID_HEIGHT];
     int16_t weapon_mod_field_status[WEAPON_MOD_COUNT];
     int16_t weapon_button[8];
-    int16_t ship_turn_order[MAX_COMBAT_SHIPS];
     int16_t repl_fields[10];
-    int16_t side_end_of_turn[15];
     int16_t unused_ship_turn_order_marker;
     int16_t design_choice_items[40];
     int16_t weapon_mod_fields[WEAPON_MOD_COUNT];
@@ -580,8 +573,6 @@ namespace MOX {
     s_animation_header* shield_mask_bitmap[16];
     int16_t fighter_beam_type[9];
     int16_t fighter_bomb_type[9];
-    s_combat_data* combat_data;
-    s_missile* missile;
     int16_t missile_hit_radius[6] = {12, 20, 26, 28, 30, 30};
     s_net_tactical_combat_message new_message;
 
@@ -609,17 +600,7 @@ namespace MOX {
     uint16_t star_fields_dim[6];
 
 
-    int16_t combat_defender_count;
-    int16_t combat_attacker_count;
-    s_qship* qcombat_data;
-    int16_t combat_total_ship_count;
-    uint8_t combat_done_waiting;
     s_colors combat_green = {{0x81, 0x89, 0x89, 0x89, 0x89, 0x89, 0x89, 0x89}};
-    game::owner_slot attacking_faction;
-    int16_t combat_turn;
-    uint8_t colony_defense_flags;
-    game::id_colony cmbt_colony_id = game::NO_COLONY;
-    game::owner_slot defending_faction;
     s_combat_bomb_result combat_bomb_result;
 
     s_combat_data global_combat_data;

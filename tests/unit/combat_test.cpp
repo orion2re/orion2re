@@ -105,16 +105,9 @@ namespace MOX {
     s_animation_header* screen_seg;
 
     s_colony* colony = colonies;
-    s_qship* qcombat_data = ::qcombat_data;
-    s_combat_data* combat_data;
-    s_missile* missile;
     int16_t fighter_beam_type[9];
     int16_t fighter_bomb_type[9];
-    game::id_colony cmbt_colony_id;
     uint16_t apply_damage_to_planet;
-    int16_t combat_total_ship_count;
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
     s_combat_bomb_result combat_bomb_result;
 } // namespace MOX
 

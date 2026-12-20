@@ -10,6 +10,7 @@ namespace {
 
 namespace TEST_ABSORBER_CLEANUP {
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
         memset(combat_data, 0, sizeof(combat_data));
         test_ships::Rows(game::current_state).assign(1, s_ship_data{.id = game::id_ship{90000}});
         ship_slots::Resize(game::current_state, 1);
@@ -53,7 +54,6 @@ namespace TEST_ABSORBER_CLEANUP {
 }
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
     uint16_t apply_damage_to_planet;
 }
 

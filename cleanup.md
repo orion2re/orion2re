@@ -661,11 +661,10 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Temporary contexts, not persistent world fields
 
-- [ ] Keep tactical simulation globals separate from the between-turn world
-      when extracting a combat context: combat records/missiles, participant
-      context, combat turn/grid/order, `movement_reserve`, strict-wait state,
-      time-warp phase, and fighter pursuit/failed-target tracking. These are
-      non-UI state, but native saves do not persist an in-progress encounter.
+- [x] Group tactical combat buffers, participants, grid and turn order,
+      movement reserves, strict waits, time warp, and fighter tracking in a
+      transient `s_combat_context`. The screen arena still owns the buffers;
+      native saves do not persist in-progress encounters.
 - [ ] Localize remaining calculation scratch as those operations are migrated:
       `newtech::best_category`, `spy::spy_bonuses`, `npcdiplo::human_tech` and
       `target_tech`, `maintain::ship_worths`, and `COMBFIND` search buffers.

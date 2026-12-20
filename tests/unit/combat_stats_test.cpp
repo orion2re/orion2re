@@ -9,11 +9,18 @@
 #include "game/cmbtdrw1.h"
 #include "game/cmbtmov1.h"
 #include "game/combat1.h"
+#include "game/combat1_turn_order.h"
 #include "game/combinit.h"
 
 namespace {
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
     s_missile missiles[MAX_COMBAT_FLYERS];
+    const struct s_combat_buffer_binding {
+        s_combat_buffer_binding() {
+            game::current_combat.combat_data = combat_data;
+            game::current_combat.missile = missiles;
+        }
+    } combat_buffer_binding;
 
     int16_t last_interpolation_step;
     auto& players = game::current_state.players;
@@ -155,6 +162,27 @@ DOCTEST_TEST_CASE("ship legality rejects coordinates outside the combat grid") {
     DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, 0, -20, 0, 0) == 0);
 }
 
+DOCTEST_TEST_CASE("strict initiative reset uses only the supplied combat context") {
+    auto detached = std::make_unique<game::s_combat_context>();
+    detached->strict_wait_stage = true;
+    detached->strict_ship_waited[1] = true;
+    detached->ship_turn_order[1] = 3;
+    detached->combat_turn = 7;
+    const test::s_saved_value stage{game::current_combat.strict_wait_stage};
+    const test::s_saved_value order{game::current_combat.strict_initial_order[1]};
+    game::current_combat.strict_wait_stage = true;
+    game::current_combat.strict_initial_order[1] = 9;
+
+    COMBAT1::Reset_Strict_Combat_Sequence(*detached);
+
+    DOCTEST_CHECK_FALSE(detached->strict_wait_stage);
+    DOCTEST_CHECK_FALSE(detached->strict_ship_waited[1]);
+    DOCTEST_CHECK(detached->strict_initial_order[1] == 3);
+    DOCTEST_CHECK(detached->combat_turn == 7);
+    DOCTEST_CHECK(game::current_combat.strict_wait_stage);
+    DOCTEST_CHECK(game::current_combat.strict_initial_order[1] == 9);
+}
+
 namespace TEST_STRICT_COMBAT_SEQUENCE {
     void Reset_() {
         memset(combat_data, 0, sizeof(combat_data));
@@ -215,16 +243,11 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
 } // namespace TEST_STRICT_COMBAT_SEQUENCE
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missiles;
 
     s_animation_header* screen_seg;
     s_animation_header* combat_map_planet_seg;
     int16_t ship_frame;
     s_settings settings;
-    game::id_colony cmbt_colony_id;
-    int16_t combat_total_ship_count;
-    int16_t cur_ship;
     s_net_tactical_combat_message new_message;
     int16_t msl_impact_warning_flag;
     int16_t saved_msl_warn;
@@ -232,10 +255,7 @@ namespace MOX {
     int16_t ship_status_display;
     s_help_box help_entry_list[50];
     int16_t cur_ptr;
-    int16_t ship_turn_order[MAX_COMBAT_SHIPS];
-    int16_t side_end_of_turn[15];
 
-    int16_t combat_turn;
     uint16_t combat_init;
     uint16_t missile_warning;
     int16_t auto_combat_flag[2];
@@ -243,15 +263,11 @@ namespace MOX {
     int16_t speedx2_flag;
     int16_t auto_combat;
     int16_t take_control_flag;
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
     int16_t tactical_net_choice;
-    uint8_t combat_done_waiting;
     int16_t cur_combat_x;
     int16_t cur_combat_y;
     int16_t in_nebula_flag;
     int16_t ordnance_bonus[15];
-    int16_t combat_grid[MAX_COMBAT_GRID_WIDTH][MAX_COMBAT_GRID_HEIGHT];
     int16_t fighter_beam_type[9];
     int16_t fighter_bomb_type[9];
 } // namespace MOX

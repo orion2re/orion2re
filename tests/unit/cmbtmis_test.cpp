@@ -23,6 +23,8 @@ namespace {
 
 namespace TEST_FIGHTER_RETARGETING {
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
+        game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         players = ::player_roster::Make_Roster();
@@ -69,13 +71,7 @@ namespace TEST_FIGHTER_RETARGETING {
 }
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missiles;
 
-    int16_t combat_total_ship_count;
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
-    int16_t combat_turn;
     uint16_t apply_damage_to_planet;
     int16_t missile_hit_radius[6] = {12, 20, 26, 28, 30, 30};
 }
