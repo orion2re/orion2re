@@ -7,6 +7,8 @@ static s_star_data stars[2];
 static int16_t pop_limits[10];
 
 namespace TEST_SETTLER {
+    std::vector<std::pair<int16_t, s_MSG>> messages;
+
     void Reset_() {
         memset(colonies, 0, sizeof(colonies));
         memset(planets, 0, sizeof(planets));
@@ -16,6 +18,8 @@ namespace TEST_SETTLER {
         SETTLER::allow_last_population_transfer = false;
         SETTLER::max_pop_freighted = ORIGINAL_MAX_FREIGHTED_SETTLERS;
         MOX::NUM_PLAYERS = 1;
+        MOX::planet_count = 2;
+        messages.clear();
     }
 
     void Set_Pop_Limit_(int32_t race_idx, int16_t pop_limit) {
@@ -25,6 +29,7 @@ namespace TEST_SETTLER {
 
 namespace MOX {
     int16_t NUM_PLAYERS;
+    int16_t planet_count;
     s_colony* colony = colonies;
     s_planet_data* planet = planets;
     s_player* player = players;
@@ -58,6 +63,7 @@ namespace GEO {
 }
 
 namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG, int16_t) {
+    void __cdecl Add_Msg(s_MSG msg, int16_t player_idx) {
+        TEST_SETTLER::messages.emplace_back(player_idx, msg);
     }
 }

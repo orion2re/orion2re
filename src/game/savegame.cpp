@@ -1192,6 +1192,11 @@ namespace SAVEGAME {
                     writer->Write_Uint8(colony->c.settlers.blockaded ? 1 : 0);
                     Write_Zeroes(writer, 3);
                     break;
+                case MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE:
+                    writer->Write_Uint16(colony->c.settlers_enroute.count);
+                    writer->Write_Uint8(colony->c.settlers_enroute.eta);
+                    Write_Zeroes(writer, 3);
+                    break;
                 case MSG_COLONY_SUBTYPE_REBELLION:
                     writer->Write_Int8(colony->c.rebels.owner_player);
                     writer->Write_Int8(colony->c.rebels.rebels);
@@ -1237,6 +1242,11 @@ namespace SAVEGAME {
                     colony->c.settlers.settlers = reader->Read_Int8();
                     colony->c.settlers.over_limit = reader->Read_Int8();
                     colony->c.settlers.blockaded = reader->Read_Uint8() != 0;
+                    reader->Skip(3);
+                    break;
+                case MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE:
+                    colony->c.settlers_enroute.count = reader->Read_Uint16();
+                    colony->c.settlers_enroute.eta = reader->Read_Uint8();
                     reader->Skip(3);
                     break;
                 case MSG_COLONY_SUBTYPE_REBELLION:

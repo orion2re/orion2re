@@ -43,6 +43,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
             "Rebellion",
             "No room for android",
             "Android killed",
+            "Settlers enroute",
         };
 
         int16_t g_nebula_x = 0;
@@ -338,6 +339,11 @@ namespace RUNTIME_SNOOPS_DEBUG {
                                 (int)message.u.colony.c.settlers.settlers,
                                 (int)message.u.colony.c.settlers.over_limit,
                                 message.u.colony.c.settlers.blockaded ? "yes" : "no");
+                            break;
+                        case MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE:
+                            ImGui::Text("Settlers: %u, ETA: %u",
+                                (unsigned)message.u.colony.c.settlers_enroute.count,
+                                (unsigned)message.u.colony.c.settlers_enroute.eta);
                             break;
                         case MSG_COLONY_SUBTYPE_REBELLION:
                             ImGui::Text("Owner: %d, rebels: %d, lost: %d",

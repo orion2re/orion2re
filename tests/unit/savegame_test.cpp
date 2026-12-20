@@ -119,12 +119,13 @@ namespace {
     }
 
     void Fill_Messages_() {
+        constexpr int legacy_colony_subtype_count = MSG_COLONY_SUBTYPE_ANDROID_KILLED_ORGANIC + 1;
         memset(MSG_::msgs, 0, sizeof(MSG_::msgs));
         for (int i = 0; i < MAX_MESSAGES; ++i) {
             s_MSG& message = MSG_::msgs[i];
             message.msg_type = static_cast<int8_t>(
                 i < MSG_TYPE_SCRAP_LEADER + 1 ? i
-                    : i < MSG_TYPE_SCRAP_LEADER + MSG_COLONY_SUBTYPE_COUNT + 1
+                    : i < MSG_TYPE_SCRAP_LEADER + legacy_colony_subtype_count + 1
                     ? MSG_TYPE_COLONY
                     : i % (MSG_TYPE_SCRAP_LEADER + 1));
             message.priority = static_cast<uint8_t>(i * 3);
@@ -133,9 +134,9 @@ namespace {
                     message.u.colony.planet_idx = static_cast<uint8_t>(i);
                     message.u.colony.subtype = static_cast<MSG_COLONY_SUBTYPE>(
                         i >= MSG_TYPE_SCRAP_LEADER + 1 &&
-                                i < MSG_TYPE_SCRAP_LEADER + MSG_COLONY_SUBTYPE_COUNT + 1
+                                i < MSG_TYPE_SCRAP_LEADER + legacy_colony_subtype_count + 1
                             ? i - (MSG_TYPE_SCRAP_LEADER + 1)
-                            : i % MSG_COLONY_SUBTYPE_COUNT);
+                            : i % legacy_colony_subtype_count);
                     switch (message.u.colony.subtype) {
                         case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED:
                             message.u.colony.c.scrap.building_id = static_cast<int16_t>(100 + i);
@@ -939,6 +940,13 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
                 break;
         }
     }
+    s_MSG enroute_msg = {};
+    enroute_msg.msg_type = MSG_TYPE_COLONY;
+    enroute_msg.u.colony.planet_idx = 359;
+    enroute_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
+    enroute_msg.u.colony.c.settlers_enroute = {300, 7};
+    MSG_::msgs[MAX_MESSAGES - 1] = enroute_msg;
+
     memcpy(expected_boxes, MOX::moveable_box, sizeof(MOX::moveable_box));
     memcpy(expected_box_order, MOX::moveable_box_order, sizeof(MOX::moveable_box_order));
     memcpy(expected_bill, MOX::bill_savegame, sizeof(MOX::bill_savegame));

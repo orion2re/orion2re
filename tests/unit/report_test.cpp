@@ -365,6 +365,25 @@ DOCTEST_TEST_CASE("summary sorting config does not change serious-only triggers"
     REPORT::sort_serious_turn_summary_first = false;
 }
 
+DOCTEST_TEST_CASE("enroute reports remain available when they do not trigger the summary popup") {
+    TEST_REPORT::Reset_();
+    MSG_::msgs[0].msg_type = MSG_TYPE_COLONY;
+    MSG_::msgs[0].u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
+    MSG_::n_msgs[0] = 1;
+    MOX::settings.end_of_turn_summary = 1;
+    MOX::settings.only_show_serious_turn_summary_reports = 1;
+    DOCTEST_CHECK_FALSE(REPORT::Is_Serious_Msg(MSG_::msgs[0]));
+    DOCTEST_CHECK(REPORT::Has_Msg(0, 1) == 0);
+
+    uint8_t order[] = {0xff};
+    REPORT::Order_Turn_Summary_Messages(order, MSG_::First_Msg_For_Player(0), MSG_::N_Msgs_For_Player(0), true);
+    DOCTEST_CHECK(order[0] == 0);
+
+    MOX::settings.only_show_serious_turn_summary_reports = 0;
+    DOCTEST_CHECK(REPORT::Has_Msg(0, 1) == 4);
+    DOCTEST_CHECK(MOX::current_screen == SCREEN_TURN_SUMMARY);
+}
+
 DOCTEST_TEST_CASE("filtered colony prompt retains its ship for assignment cleanup") {
     TEST_REPORT::Reset_();
     TEST_REPORT::Add_Colony_Ship_();

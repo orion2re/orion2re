@@ -4,6 +4,7 @@
 #include "game/settler.h"
 
 namespace TEST_SETTLER {
+    extern std::vector<std::pair<int16_t, s_MSG>> messages;
     void Reset_();
     void Set_Pop_Limit_(int32_t race_idx, int16_t pop_limit);
 }
@@ -15,12 +16,46 @@ static void Add_Resident_Pops_(s_colony* colony, int32_t race_idx, int32_t pop_c
     }
 }
 
-static void Add_Inbound_Settler_(s_player* player, int32_t race_idx, int16_t dest_planet) {
+static void Add_Inbound_Settler_(s_player* player, int32_t race_idx, int16_t dest_planet, uint8_t eta = 0) {
     SETTLER::value_type settler_data = 0;
     SETTLER::Set_Race(&settler_data, (uint32_t)race_idx);
     SETTLER::Set_Dest_Planet(&settler_data, dest_planet);
+    SETTLER::Set_Eta(&settler_data, eta);
     player->settlers[player->settlers_freighted].val = settler_data;
     player->settlers_freighted++;
+}
+
+DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, destination and ETA") {
+    TEST_SETTLER::Reset_();
+    TEST_SETTLER::Set_Pop_Limit_(0, 42);
+    MOX::NUM_PLAYERS = 2;
+    Add_Inbound_Settler_(&MOX::player[0], 0, 0, 1);
+    Add_Inbound_Settler_(&MOX::player[0], 0, 1, 2);
+    Add_Inbound_Settler_(&MOX::player[0], 0, 0, 3);
+    Add_Inbound_Settler_(&MOX::player[0], 0, 0, 2);
+    Add_Inbound_Settler_(&MOX::player[0], 1, 0, 2);
+    Add_Inbound_Settler_(&MOX::player[1], 1, 0, 2);
+
+    SETTLER::Move_Settlers();
+    SETTLER::Add_Enroute_Msgs();
+
+    const auto& messages = TEST_SETTLER::messages;
+    DOCTEST_REQUIRE(messages.size() == 5);
+    DOCTEST_CHECK(messages[0].second.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED);
+    DOCTEST_CHECK(messages[0].second.u.colony.c.settlers.settlers == 1);
+    const int16_t expected_players[] = {0, 0, 0, 1};
+    const int16_t expected_planets[] = {0, 0, 1, 0};
+    const uint8_t expected_etas[] = {1, 2, 1, 1};
+    const uint16_t expected_counts[] = {2, 1, 1, 1};
+    for (int i = 0; i < 4; ++i) {
+        const auto& [player_idx, msg] = messages[i + 1];
+        DOCTEST_CHECK(player_idx == expected_players[i]);
+        DOCTEST_REQUIRE(msg.msg_type == MSG_TYPE_COLONY);
+        DOCTEST_REQUIRE(msg.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
+        DOCTEST_CHECK((msg.u.colony.planet_idx == expected_planets[i]));
+        DOCTEST_CHECK((msg.u.colony.c.settlers_enroute.count == expected_counts[i]));
+        DOCTEST_CHECK(msg.u.colony.c.settlers_enroute.eta == expected_etas[i]);
+    }
 }
 
 static void Prepare_Interstar_Move_() {

@@ -1333,6 +1333,11 @@ struct s_MSG_colony_settlers {
     bool blockaded;
 };
 
+struct s_MSG_colony_settlers_enroute {
+    uint16_t count;
+    uint8_t eta;
+};
+
 struct s_MSG_players {
     int16_t player_a_idx;
     int16_t player_b_idx;
@@ -1423,6 +1428,7 @@ union s_MSG_colony_union {
     struct s_MSG_colony_assimilation assimilation;
     struct s_MSG_colony_starvation starvation;
     struct s_MSG_colony_settlers settlers;
+    struct s_MSG_colony_settlers_enroute settlers_enroute;
     struct s_MSG_colony_rebellion rebels;
     struct s_MSG_colony_android_killed android_killed;
 };

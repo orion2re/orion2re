@@ -208,6 +208,31 @@ namespace SETTLER {
         } while (curr_player < MOX::player + MOX::NUM_PLAYERS);
     }
 
+    void Add_Enroute_Msgs() {
+        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
+            const s_player& player = MOX::player[player_idx];
+            std::map<std::pair<int16_t, uint8_t>, uint16_t> counts;
+            for (int i = 0; i < player.settlers_freighted && i < MAX_FREIGHTED_SETTLERS; ++i) {
+                const value_type settler = player.settlers[i].val;
+                const int16_t planet_idx = Get_Dest_Planet(settler);
+                const uint8_t eta = static_cast<uint8_t>(Get_Eta(settler));
+                if (eta != 0 && planet_idx >= 0 && planet_idx < MOX::planet_count) {
+                    ++counts[{planet_idx, eta}];
+                }
+            }
+
+            for (const auto& [destination, count] : counts) {
+                const auto& [planet_idx, eta] = destination;
+                s_MSG msg = {};
+                msg.msg_type = MSG_TYPE_COLONY;
+                msg.u.colony.planet_idx = planet_idx;
+                msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
+                msg.u.colony.c.settlers_enroute = {count, eta};
+                MSG_::Add_Msg(msg, player_idx);
+            }
+        }
+    }
+
     int32_t __cdecl Settler_ETA(s_player* player, int16_t source_star, int16_t dest_star) {
         int32_t distance = GEO::Parsecs_Between_Stars(source_star, dest_star);
         if (distance == 0) {

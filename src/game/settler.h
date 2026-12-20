@@ -117,6 +117,9 @@ namespace SETTLER {
      */
     void __cdecl Move_Settlers();
 
+    /** Reports remaining transports, grouped by destination and ETA. */
+    void Add_Enroute_Msgs();
+
     /**
      * Validates whether the selected pop can settle the destination colony and records the result flags.
      * @param source_colony Colony providing the pop.

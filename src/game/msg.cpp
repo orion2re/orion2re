@@ -268,6 +268,13 @@ namespace MSG_ {
                         }
                         return;
                     }
+                    case MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE: {
+                        const auto& transit = colony_msg.c.settlers_enroute;
+                        snprintf(out_text, out_text_size, "%u settler%s enroute to %s, ETA %u turn%s",
+                            (unsigned)transit.count, transit.count == 1 ? "" : "s",
+                            planet_name, (unsigned)transit.eta, transit.eta == 1 ? "" : "s");
+                        return;
+                    }
                     case MSG_COLONY_SUBTYPE_PLAGUE:
                         snprintf(out_text, out_text_size, msg_colony_plague_fmt, planet_name);
                         return;

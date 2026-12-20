@@ -116,6 +116,8 @@ namespace NEXTTURN {
         }
 
         MSG_::Add_Ongoing_Event_Msgs();
+        // Queue routine transit updates last so other reports get space first.
+        SETTLER::Add_Enroute_Msgs();
 
         if (capture::Check_Release_Version() == 0) {
             OFFICER::Assert_Marooned_Leaders();
