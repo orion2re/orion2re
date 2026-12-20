@@ -6830,6 +6830,34 @@
       default: { normal: 3, transporters: 12 },
     },
 
+    bomb_range: {
+      title: "Tactical bombing range",
+      description: "Configures how close a ship must be to a planet to fire its bombs.",
+      remarks: "The default is 3. Use 2 for a shorter reach or 1 for point-blank bombing. Ships with Transporters still use combat board_range transporters.",
+      examples: ["combat bomb_range normal = 1;"],
+      units: "tactical squares",
+      group: "gameplay",
+      namespace: "combat",
+      type: {
+        kind: "record",
+        fields: [
+          {
+            id: "normal",
+            title: "Ordinary bombing",
+            description: "Maximum bombing distance for ships without Transporters.",
+            type: "uint8",
+            constraints: { min: 1 },
+            bind: ["normal"],
+          },
+        ],
+      },
+      bind_root: {
+        header: "game/cmbtfire.h",
+        symbol: "CMBTFIRE::bomb_range",
+      },
+      default: { normal: 3 },
+    },
+
     boarding: {
       title: "Tactical boarding rules",
       description: "Configures special restrictions and outcomes for tactical boarding actions.",

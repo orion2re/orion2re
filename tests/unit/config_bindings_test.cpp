@@ -6126,6 +6126,25 @@ DOCTEST_TEST_CASE("teleporter and boarding ranges preserve 1.50 defaults") {
     DOCTEST_CHECK(BOARDING::board_range.transporters == 15);
 }
 
+DOCTEST_TEST_CASE("ordinary bombing range preserves the classic default") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(CMBTFIRE::bomb_range.normal == 3);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "combat bomb_range normal = 1;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(CMBTFIRE::bomb_range.normal == 1);
+
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "combat bomb_range normal = 0;", &writes, &diagnostic));
+}
+
 DOCTEST_TEST_CASE("Damper Field transporter survival preserves the classic divisor") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));

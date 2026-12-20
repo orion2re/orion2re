@@ -570,7 +570,7 @@ namespace CMBTFIRE {
                 return 0;
             }
 
-            uint8_t bombing_range = 3;
+            uint8_t bombing_range = bomb_range.normal;
             if (COMBINIT::Does_Combat_Ship_Have_Special(
                     ship_idx, SPECIAL_TRANSPORTERS) != 0) {
                 bombing_range = BOARDING::board_range.transporters;

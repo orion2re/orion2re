@@ -28,6 +28,7 @@ namespace CMBTFIRE {
     uint8_t damper_field_ratio = 25;
     uint8_t defensive_range_bonus = 0;
     uint8_t broken_engine_explodes = 1;
+    s_bomb_range bomb_range = {3};
     s_weapon_range weapon_range = {
         8,
         5,

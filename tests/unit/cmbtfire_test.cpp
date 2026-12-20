@@ -83,9 +83,27 @@ DOCTEST_TEST_CASE("bombing uses unrounded point distance") {
         CMBTFIRE::Weapon_In_Range(0, 1, 0, 0, 0) == 0);
 }
 
-DOCTEST_TEST_CASE("Transporters use configured bombing range") {
+DOCTEST_TEST_CASE("ordinary bombing uses the configured range") {
+    TEST_BOMBING_RANGE::Reset_();
+    MOX::combat_data[1].weapons[0].weapon_id = WEAPON_NUCLEAR_BOMB;
+    TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].type = WEAPON_TYPE_BOMB;
+
+    for (uint8_t range = 1; range <= 2; ++range) {
+        CMBTFIRE::bomb_range.normal = range;
+        MOX::combat_data[1].x = range;
+        DOCTEST_CHECK(
+            CMBTFIRE::Weapon_In_Range(0, 1, 0, 0, 0) == 1);
+
+        MOX::combat_data[1].x = range + 1;
+        DOCTEST_CHECK(
+            CMBTFIRE::Weapon_In_Range(0, 1, 0, 0, 0) == 0);
+    }
+}
+
+DOCTEST_TEST_CASE("Transporters use configured transporter boarding range for bombing") {
     TEST_BOMBING_RANGE::Reset_();
     TEST_BOMBING_RANGE::Set_Has_Transporters_(true);
+    CMBTFIRE::bomb_range.normal = 1;
     BOARDING::board_range.transporters = 5;
     MOX::combat_data[1].weapons[0].weapon_id = WEAPON_NUCLEAR_BOMB;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].type = WEAPON_TYPE_BOMB;

@@ -254,6 +254,7 @@ namespace TEST_BOMBING_RANGE {
     void Reset_() {
         TEST_STASIS::Reset_();
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
+        CMBTFIRE::bomb_range = {3};
         BOARDING::board_range = {3, 12};
     }
 

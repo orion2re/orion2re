@@ -7,6 +7,10 @@
 #define COMBAT_PLANET_DEFENSE_FIGHTER_GARRISON 0x8
 
 namespace CMBTFIRE {
+    struct s_bomb_range {
+        uint8_t normal;
+    };
+
     struct s_weapon_range {
         uint8_t proton_torpedo;
         uint8_t dragon_breath;
@@ -72,6 +76,7 @@ namespace CMBTFIRE {
     extern uint8_t damper_field_ratio;
     extern uint8_t defensive_range_bonus;
     extern uint8_t broken_engine_explodes;
+    extern s_bomb_range bomb_range;
     extern s_weapon_range weapon_range;
     extern s_spherical_range_to_ship spherical_range_to_ship;
     extern s_spherical_range_to_missile spherical_range_to_missile;
