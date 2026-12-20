@@ -96,7 +96,7 @@ namespace MSG_ {
     char* msg_colony_d_settlers_arrived_over_limit_fmt;
 
     int16_t __cdecl N_Msgs_For_Player(game::id_player player) {
-        return player.id < MAX_PLAYERS ? n_msgs[player.id] : 0;
+        return player.id < MAX_PLAYERS ? current_state.message_count[player.id] : 0;
     }
 
     void __cdecl Add_Msg(s_MSG msg, game::id_player recipient) {
@@ -105,12 +105,12 @@ namespace MSG_ {
             return;
         }
 
-        const int16_t first_msg = MSG_::first_msg[plr_idx];
+        const int16_t first_msg = current_state.first_message[plr_idx];
         if (first_msg < 0 || first_msg >= MAX_MESSAGES) {
             return;
         }
 
-        int16_t capacity = max_msgs[plr_idx];
+        int16_t capacity = current_state.message_capacity[plr_idx];
         const int16_t remaining_capacity = MAX_MESSAGES - first_msg;
         if (capacity > remaining_capacity) {
             capacity = remaining_capacity;
@@ -119,11 +119,11 @@ namespace MSG_ {
             return;
         }
 
-        MSG_QUEUE::Add(&msgs[first_msg], capacity, &n_msgs[plr_idx], s_message(msg));
+        MSG_QUEUE::Add(&current_state.messages[first_msg], capacity, &current_state.message_count[plr_idx], s_message(msg));
     }
 
     int16_t __cdecl First_Msg_For_Player(game::id_player player) {
-        return player.id < MAX_PLAYERS ? first_msg[player.id] : -1;
+        return player.id < MAX_PLAYERS ? current_state.first_message[player.id] : -1;
     }
 
     /** Calculates and allocates message pool slices for all active players. */
@@ -140,9 +140,9 @@ namespace MSG_ {
 
         // Reset message tracking arrays for all potential players
         for (int i = 0; i < MAX_PLAYERS; ++i) {
-            first_msg[i] = 0;
-            n_msgs[i] = 0;
-            max_msgs[i] = 0;
+            current_state.first_message[i] = 0;
+            current_state.message_count[i] = 0;
+            current_state.message_capacity[i] = 0;
         }
 
         // Second pass: Distribute message slots among active players
@@ -154,8 +154,8 @@ namespace MSG_ {
                     cumulative_pool += MAX_MESSAGES;
                     uint8_t end_slot = (uint8_t)(cumulative_pool / active_players);
 
-                    first_msg[i] = start_slot;
-                    max_msgs[i] = end_slot - start_slot;
+                    current_state.first_message[i] = start_slot;
+                    current_state.message_capacity[i] = end_slot - start_slot;
                 }
             }
         }

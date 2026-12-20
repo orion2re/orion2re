@@ -50,7 +50,7 @@ namespace {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(buffer, sizeof(buffer), &MSG_::msgs[msg_idx]);
+            MSG_::sprintf_msg(buffer, sizeof(buffer), &game::current_state.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 320, buffer, 0);
         }
@@ -189,7 +189,7 @@ namespace TURNSUM {
 
                     if (input_field >= INFO::g_first_list_field && input_field <= INFO::g_last_list_field) {
                         uint8_t msg_idx = g_selected_msg_p->group_id;
-                        if (MSG_::Goto_Msg_Colony(&MSG_::msgs[msg_idx]) != 0) {
+                        if (MSG_::Goto_Msg_Colony(&game::current_state.messages[msg_idx]) != 0) {
                             input_field = field_hidden_bg;
                             MOX::current_screen = SCREEN_COLONY;
                             MOX::return_screen = SCREEN_TURN_SUMMARY;

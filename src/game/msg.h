@@ -1,10 +1,6 @@
 #pragma once
 
 namespace MSG_ {
-    inline auto& first_msg = game::current_state.first_message;
-    inline auto& n_msgs = game::current_state.message_count;
-    inline auto& msgs = game::current_state.messages;
-    inline auto& max_msgs = game::current_state.message_capacity;
 
     void __cdecl Allocate_Msg_Slots();
     int16_t __cdecl N_Msgs_For_Player(game::id_player player);

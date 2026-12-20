@@ -497,7 +497,7 @@ namespace {
                 default:
                     break;
             }
-            MSG_::msgs[i] = s_message(message);
+            game::current_state.messages[i] = s_message(message);
         }
     }
 
@@ -611,9 +611,9 @@ namespace {
             SERIAL::Reader_ reader(bytes, SERIAL::LEGACY_EVENT_BYTES, "test event underflow");
             SERIAL::Read_Event(reader, game::current_state, game::current_state.events.records[i], i, 7);
         }
-        memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
-        memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
-        memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
+        std::ranges::fill(game::current_state.first_message, 0);
+        std::ranges::fill(game::current_state.message_capacity, 0);
+        std::ranges::fill(game::current_state.message_count, 0);
         Fill_Reports_();
         Fill_Messages_();
 
@@ -670,10 +670,10 @@ namespace {
         game::current_state.history_metadata = {};
         memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
         memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
-        std::ranges::fill(MSG_::msgs, s_message{});
-        memset(MSG_::first_msg, 0, sizeof(MSG_::first_msg));
-        memset(MSG_::max_msgs, 0, sizeof(MSG_::max_msgs));
-        memset(MSG_::n_msgs, 0, sizeof(MSG_::n_msgs));
+        std::ranges::fill(game::current_state.messages, s_message{});
+        std::ranges::fill(game::current_state.first_message, 0);
+        std::ranges::fill(game::current_state.message_capacity, 0);
+        std::ranges::fill(game::current_state.message_count, 0);
         game::current_state.next_colony_id = 0;
         test_planets::Resize_Dense(0);
         test_stars::Resize(0);
@@ -2011,7 +2011,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     expected.ships[0].crew_experience = UINT16_MAX;
     test_ships::Rows(game::current_state)[0].crew_experience = UINT16_MAX;
     auto expected_legacy_reports = game::current_state.reports;
-    std::ranges::transform(MSG_::msgs, expected_legacy_messages, &s_message::View);
+    std::ranges::transform(game::current_state.messages, expected_legacy_messages, &s_message::View);
     for (s_MSG& message : expected_legacy_messages) {
         switch (message.msg_type) {
             case MSG_TYPE_LOST_SHIP:
@@ -2057,7 +2057,7 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     expected.players[0].diplomacy_proposal_system_bribe[1] = game::id_star{510};
     std::get<s_report_sabotage>(game::current_state.reports[2].payload).planet_id = game::id_planet{359};
     std::get<s_report_enemy_sabotage>(game::current_state.reports[3].payload).planet_id = game::id_planet{358};
-    for (auto& entry : MSG_::msgs) {
+    for (auto& entry : game::current_state.messages) {
         auto message = entry.View();
         switch (message.msg_type) {
             case MSG_TYPE_COLONY:
@@ -2113,12 +2113,12 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     const auto expected_history = game::current_state.history_metadata;
     const auto expected_reports = game::current_state.reports;
     const auto expected_events = game::current_state.events.records;
-    std::ranges::transform(MSG_::msgs, expected_messages, &s_message::View);
+    std::ranges::transform(game::current_state.messages, expected_messages, &s_message::View);
     memcpy(expected_interesting, REPORT::something_interesting_happened, sizeof(expected_interesting));
     memcpy(expected_colonize_check, REPORT::done_colonize_check, sizeof(expected_colonize_check));
-    memcpy(expected_first_msg, MSG_::first_msg, sizeof(expected_first_msg));
-    memcpy(expected_max_msgs, MSG_::max_msgs, sizeof(expected_max_msgs));
-    memcpy(expected_n_msgs, MSG_::n_msgs, sizeof(expected_n_msgs));
+    std::ranges::copy(game::current_state.first_message, expected_first_msg);
+    std::ranges::copy(game::current_state.message_capacity, expected_max_msgs);
+    std::ranges::copy(game::current_state.message_count, expected_n_msgs);
 
     uint8_t* versioned = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
     DOCTEST_REQUIRE(versioned != nullptr);
@@ -2449,16 +2449,26 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             DOCTEST_CAPTURE(i);
             auto message = format == 0 ? expected_messages[i] : expected_legacy_messages[i];
             if (format != 0) SERIAL::Import_Legacy_Notice_Ships(game::current_state, message, 0, 0);
-            DOCTEST_CHECK(MSG_::msgs[i] == s_message(message));
+            const auto expected_message = s_message(message);
+            const auto& loaded_message = game::current_state.messages[i];
+            DOCTEST_CAPTURE(format);
+            DOCTEST_CAPTURE(int(loaded_message.View().msg_type));
+            DOCTEST_CAPTURE(int(message.msg_type));
+            DOCTEST_CHECK(int(loaded_message.priority) == int(message.priority));
+            DOCTEST_CHECK(loaded_message == expected_message);
         }
         DOCTEST_CHECK(memcmp(REPORT::something_interesting_happened, expected_interesting, sizeof(expected_interesting)) == 0);
         const size_t colonize_check_size = format == 0 ? sizeof(expected_colonize_check) : BITMAP(ORIGINAL_MAX_STARS);
         DOCTEST_CHECK(memcmp(REPORT::done_colonize_check, expected_colonize_check, colonize_check_size) == 0);
         DOCTEST_CHECK(Is_Zero_(REPORT::done_colonize_check + colonize_check_size,
             sizeof(expected_colonize_check) - colonize_check_size));
-        DOCTEST_CHECK(memcmp(MSG_::first_msg, expected_first_msg, sizeof(expected_first_msg)) == 0);
-        DOCTEST_CHECK(memcmp(MSG_::max_msgs, expected_max_msgs, sizeof(expected_max_msgs)) == 0);
-        DOCTEST_CHECK(memcmp(MSG_::n_msgs, expected_n_msgs, sizeof(expected_n_msgs)) == 0);
+        for (int i = 0; i < MAX_PLAYERS; ++i) {
+            DOCTEST_CAPTURE(format);
+            DOCTEST_CAPTURE(i);
+            DOCTEST_CHECK(int(game::current_state.first_message[i]) == int(expected_first_msg[i]));
+            DOCTEST_CHECK(int(game::current_state.message_capacity[i]) == int(expected_max_msgs[i]));
+            DOCTEST_CHECK(int(game::current_state.message_count[i]) == int(expected_n_msgs[i]));
+        }
         DOCTEST_CHECK(game::current_state.next_colony_id == (format == 0 ? 700 : 249));
         DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == (format == 0 ? 900 : 359));
         DOCTEST_CHECK(std::ssize(game::current_state.stars) == (format == 0 ? 512 : 71));
@@ -2882,13 +2892,13 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     MOX::moveable_box[0].star_id = *high_star;
     s_MSG artemis{.msg_type = MSG_TYPE_ARTEMIS};
     artemis.u.artemis.destination = {game::e_star_destination::star, *high_star};
-    MSG_::msgs[0] = s_message(artemis);
+    game::current_state.messages[0] = s_message(artemis);
     s_MSG scrap{.msg_type = MSG_TYPE_SCRAP_SHIP};
     scrap.u.scrap_ship.destination = {game::e_star_destination::star, *high_star};
     game::Set_Ship_Notice(scrap.u.scrap_ship, 1, game::id_ship{90001});
-    MSG_::msgs[1] = s_message(scrap);
+    game::current_state.messages[1] = s_message(scrap);
     scrap.u.scrap_ship.ship_idx = 1;
-    MSG_::msgs[2] = s_message(scrap);
+    game::current_state.messages[2] = s_message(scrap);
     const auto owned_size = write();
     DOCTEST_REQUIRE((bytes[COLONY_RECORDS_OFFSET - 2] | (bytes[COLONY_RECORDS_OFFSET - 1] << 8)) == roster.colonies.size());
     const auto reservation_count_offset = COLONY_RECORDS_OFFSET + 4 + roster.colonies.size() * SERIAL::COLONY_BYTES;
@@ -2913,12 +2923,12 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.leaders[2].location == -1);
     DOCTEST_CHECK(roster.leaders[2].ship_location == game::id_ship{90001});
     DOCTEST_CHECK(records[EVENT_FREAK_ACCIDENT].ship_target == game::id_ship{90001});
-    DOCTEST_CHECK(MSG_::msgs[1].View().u.scrap_ship.ship_id.get() == game::id_ship{90001});
-    DOCTEST_CHECK(MSG_::msgs[2].View().u.scrap_ship.ship_idx == 1);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[2].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::current_state.messages[1].View().u.scrap_ship.ship_id.get() == game::id_ship{90001});
+    DOCTEST_CHECK(game::current_state.messages[2].View().u.scrap_ship.ship_idx == 1);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[2].View().u.scrap_ship) == nullptr);
     DOCTEST_CHECK(test_ships::Rows(roster)[0] == before);
     DOCTEST_CHECK(MOX::moveable_box[0].star_id.get() == *high_star);
-    DOCTEST_CHECK(MSG_::msgs[0].View().u.artemis.destination.star_id.get() == *high_star);
+    DOCTEST_CHECK(game::current_state.messages[0].View().u.artemis.destination.star_id.get() == *high_star);
     DOCTEST_CHECK(records[EVENT_SUPERNOVA].star_target == *high_star);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].amount == EVENTS::UNSTABLE_WORMHOLE_ANTARES);
     DOCTEST_CHECK(records[EVENT_UNSTABLE_WORMHOLE].star_target == game::NO_STAR);
@@ -2929,7 +2939,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].prior_jump_gate_destination == *high_star);
     test_ships::Rows(roster).Replace_Row(1, s_ship_data{.id = game::id_ship{90002}});
     DOCTEST_CHECK(game::Find_Leader_Ship(roster, roster.leaders[2]) == nullptr);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[1].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[1].View().u.scrap_ship) == nullptr);
 
     setup();
     ship_slots::Resize(roster, 2);
@@ -2985,7 +2995,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     accident = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1};
     s_MSG notice{.msg_type = MSG_TYPE_SCRAP_SHIP};
     notice.u.scrap_ship.ship_idx = 0;
-    MSG_::msgs[0] = s_message(notice);
+    game::current_state.messages[0] = s_message(notice);
     const auto repair_size = write();
     DOCTEST_CHECK_FALSE(load(repair_size - 10));
     DOCTEST_CHECK(roster.players[0].bc == 1000);
@@ -2999,7 +3009,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(repaired.producing[2] == BUILDING_RESEARCH_LAB);
     DOCTEST_CHECK(repaired.just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[0].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[0].View().u.scrap_ship) == nullptr);
 
     constexpr game::id_ship reused{91001};
     test_ships::Rows(roster).Replace_Row(0, s_ship_data{.id = reused});
@@ -3012,7 +3022,7 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
     DOCTEST_CHECK(roster.colonies.at(game::id_colony{0}).just_produced == COLONY_PRODUCTION_NONE);
     DOCTEST_CHECK(accident.status == 3);
     DOCTEST_CHECK(accident.ship_target == game::NO_SHIP);
-    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, MSG_::msgs[0].View().u.scrap_ship) == nullptr);
+    DOCTEST_CHECK(game::Find_Ship_For_Notice(roster, game::current_state.messages[0].View().u.scrap_ship) == nullptr);
     DOCTEST_CHECK(roster.ships.contains(reused));
 
     setup();
@@ -3127,12 +3137,12 @@ DOCTEST_TEST_CASE("save validation rejects corrupt input and restores the prior 
             case 6: game::current_state.report_count = MAX_REPORTS + 1; break;
             case 7: game::current_state.report_count = -1; break;
             case 8:
-                MSG_::first_msg[0] = MAX_MESSAGES;
-                MSG_::n_msgs[0] = 1;
+                game::current_state.first_message[0] = MAX_MESSAGES;
+                game::current_state.message_count[0] = 1;
                 break;
             case 9:
-                MSG_::first_msg[0] = MAX_MESSAGES;
-                MSG_::max_msgs[0] = 1;
+                game::current_state.first_message[0] = MAX_MESSAGES;
+                game::current_state.message_capacity[0] = 1;
                 break;
             case 10: test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(5000)}; break;
             case 11: test_planets::Record(0).orbit = -1; break;

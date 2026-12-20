@@ -1125,14 +1125,14 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         const auto origin = game::Create_Star(world);
         DOCTEST_REQUIRE(origin);
         world.player_count = 2;
-        test::s_saved_array saved_first{MSG_::first_msg};
-        test::s_saved_array saved_max{MSG_::max_msgs};
-        test::s_saved_array saved_n{MSG_::n_msgs};
-        test::s_saved_array saved_msgs{MSG_::msgs};
-        MSG_::first_msg[0] = 0;
-        MSG_::first_msg[1] = 10;
-        MSG_::max_msgs[0] = MSG_::max_msgs[1] = 10;
-        MSG_::n_msgs[0] = MSG_::n_msgs[1] = 0;
+        test::s_saved_array saved_first{world.first_message};
+        test::s_saved_array saved_max{world.message_capacity};
+        test::s_saved_array saved_n{world.message_count};
+        test::s_saved_array saved_msgs{world.messages};
+        world.first_message[0] = 0;
+        world.first_message[1] = 10;
+        world.message_capacity[0] = world.message_capacity[1] = 10;
+        world.message_count[0] = world.message_count[1] = 0;
         ship_slots::Resize(world, 5);
         for (uint32_t i = 0; i < 4; ++i) {
             s_ship_data ship{.status = 9, .id = game::id_ship{90000 + i}};
@@ -1147,8 +1147,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         world.next_ship_id = 90005;
         COMBFIND::Process_Retreating_Ships();
         for (int owner = 0; owner < 2; ++owner) {
-            DOCTEST_REQUIRE(MSG_::n_msgs[owner] == 1);
-            const auto report = MSG_::msgs[MSG_::first_msg[owner]].View();
+            DOCTEST_REQUIRE(world.message_count[owner] == 1);
+            const auto report = world.messages[world.first_message[owner]].View();
             DOCTEST_CHECK(report.msg_type == MSG_TYPE_FAILED_RETREAT);
             DOCTEST_CHECK(report.u.retreat.destination.star_id.get() == *origin);
             DOCTEST_CHECK(static_cast<int>(report.u.retreat.ships_lost) == 2);
@@ -1166,14 +1166,14 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         portal.has_dimensional_portal.set_slot(0);
         portal.x = 120;
         portal.y = 80;
-        test::s_saved_array saved_first{MSG_::first_msg};
-        test::s_saved_array saved_max{MSG_::max_msgs};
-        test::s_saved_array saved_n{MSG_::n_msgs};
-        test::s_saved_array saved_msgs{MSG_::msgs};
+        test::s_saved_array saved_first{world.first_message};
+        test::s_saved_array saved_max{world.message_capacity};
+        test::s_saved_array saved_n{world.message_count};
+        test::s_saved_array saved_msgs{world.messages};
         for (int i = 0; i < 2; ++i) {
-            MSG_::first_msg[i] = 10 * i;
-            MSG_::max_msgs[i] = 10;
-            MSG_::n_msgs[i] = 0;
+            world.first_message[i] = 10 * i;
+            world.message_capacity[i] = 10;
+            world.message_count[i] = 0;
         }
         ship_slots::Resize(world, 3);
         for (int i = 0; i < 3; ++i) {
@@ -1193,10 +1193,10 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
             DOCTEST_CHECK(ship.x == portal.x);
             DOCTEST_CHECK(ship.y == portal.y);
         }
-        DOCTEST_CHECK(MSG_::n_msgs[0] == 0);
+        DOCTEST_CHECK(world.message_count[0] == 0);
         DOCTEST_CHECK(ship_slots::At(world, 0).status == 5);
-        DOCTEST_REQUIRE(MSG_::n_msgs[1] == 1);
-        const auto report = MSG_::msgs[MSG_::first_msg[1]].View();
+        DOCTEST_REQUIRE(world.message_count[1] == 1);
+        const auto report = world.messages[world.first_message[1]].View();
         DOCTEST_CHECK(report.msg_type == MSG_TYPE_FAILED_RETREAT);
         DOCTEST_CHECK(report.u.retreat.destination.kind == game::e_star_destination::antares);
     }

@@ -433,10 +433,10 @@ namespace RUNTIME_SNOOPS_DEBUG {
         void Draw_Messages_() {
             ImGui::Checkbox("Show unused allocated slots", &g_show_empty_message_slots);
             for (int16_t player = 0; player < MAX_PLAYERS; ++player) {
-                const int32_t first = MSG_::first_msg[player];
-                const int32_t capacity = std::min<int32_t>(MSG_::max_msgs[player],
+                const int32_t first = game::current_state.first_message[player];
+                const int32_t capacity = std::min<int32_t>(game::current_state.message_capacity[player],
                     first < MAX_MESSAGES ? MAX_MESSAGES - first : 0);
-                const int32_t used = std::min<int32_t>(MSG_::n_msgs[player], capacity);
+                const int32_t used = std::min<int32_t>(game::current_state.message_count[player], capacity);
                 char player_name[64];
                 char header[128];
                 snprintf(header, sizeof(header), "%s - %d / %d messages, first slot %d",
@@ -452,7 +452,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 const int32_t shown = g_show_empty_message_slots ? capacity : used;
                 for (int32_t offset = 0; offset < shown; ++offset) {
                     const int32_t index = first + offset;
-                    const auto message = MSG_::msgs[index].View();
+                    const auto message = game::current_state.messages[index].View();
                     ImGui::PushID(index);
                     char label[128];
                     snprintf(label, sizeof(label), "Slot %d%s: %s, priority %u",

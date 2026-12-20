@@ -108,14 +108,14 @@ namespace debug_game_editors {
         bool Planet_In_Messages(game::id_planet planet_index) {
             const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
             for (int16_t player = 0; player < player_count; ++player) {
-                const int32_t first = MSG_::first_msg[player];
-                int32_t count = std::min<int32_t>(MSG_::n_msgs[player], MSG_::max_msgs[player]);
+                const int32_t first = game::current_state.first_message[player];
+                int32_t count = std::min<int32_t>(game::current_state.message_count[player], game::current_state.message_capacity[player]);
                 if (first < 0 || first >= MAX_MESSAGES) {
                     continue;
                 }
                 count = std::clamp<int32_t>(count, 0, MAX_MESSAGES - first);
                 for (int32_t offset = 0; offset < count; ++offset) {
-                    const auto message = MSG_::msgs[first + offset].View();
+                    const auto message = game::current_state.messages[first + offset].View();
                     if ((message.msg_type == MSG_TYPE_COLONY &&
                             message.u.colony.planet_id.get() == planet_index) ||
                         (message.msg_type == MSG_TYPE_LOST_COLONY &&
