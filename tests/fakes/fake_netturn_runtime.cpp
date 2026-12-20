@@ -174,10 +174,6 @@ namespace TEST_NETTURN_SYNC {
 }
 
 namespace COMBFIND {
-    s_combfind_star_has_player* current_star_has_player = nullptr;
-    uint8_t* current_star_has_nonplayer = nullptr;
-    s_combfind_star_has_player (*star_has_player)[MAX_STARS + 1][MAX_PLAYERS] = nullptr;
-    uint8_t (*star_has_nonplayer)[MAX_STARS + 1] = nullptr;
 
     void __cdecl Client_Combat_Loop() {
         if (TEST_NETTURN_SYNC::combat_hook != nullptr) TEST_NETTURN_SYNC::combat_hook();

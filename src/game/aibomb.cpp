@@ -9,9 +9,10 @@ namespace aibomb {
 
         invasion::Get_Invasion_Info(attacker, ship_list, colony_id, colony, &invader, &defender);
 
-        if (COMBFIND::current_star_has_player[attacker.id].transport_count > 0) {
+        const auto transport_count = COMBFIND::s_scoped_combat_selection::Get()->current_star->players[attacker.id].transport_count;
+        if (transport_count > 0) {
             invader.current_troop_type_idx = UNIT_MARINES;
-            invader.unit_counts[UNIT_MARINES] += COMBFIND::current_star_has_player[attacker.id].transport_count * 4 - 2;
+            invader.unit_counts[UNIT_MARINES] += transport_count * 4 - 2;
         }
 
         if (invader.unit_counts[UNIT_MARINES] > 0) {

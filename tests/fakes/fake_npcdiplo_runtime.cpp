@@ -51,10 +51,13 @@ namespace game_random {
 }
 
 namespace newtech {
-    void __cdecl Set_Competition_Tech_Values(game::id_player) {
+    s_competition_scores Competition_Tech_Scores(game::id_player player) {
+        s_competition_scores scores;
+        scores.categories[0] = static_cast<int16_t>(player.id + 1);
+        return scores;
     }
 
-    int32_t __cdecl Calc_Tech_Value(game::id_player, int16_t app) {
+    int32_t Calc_Tech_Value(game::id_player, int16_t app, const s_competition_scores&) {
         return tech_values[app];
     }
 }

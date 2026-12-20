@@ -37,7 +37,8 @@ namespace maintain {
     /**
      * Iteratively scraps the cheapest ships matching criteria until player maintenance deficit is resolved.
      */
-    void __cdecl Kill_Ships(s_player* player, bool at_colony_only, bool restricted_mission, int16_t ship_type) {
+    void Kill_Ships(s_player* player, bool at_colony_only, bool restricted_mission, int16_t ship_type,
+        std::span<const int32_t, MAX_SHIPS> worths) {
         int16_t player_idx = (int16_t)(player->id.id);
         bool no_more_ships_found = false;
 
@@ -62,7 +63,7 @@ namespace maintain {
                         }
                     }
 
-                    int16_t worth = (*maintain::ship_worths)[i];
+                    int16_t worth = worths[i];
                     if (worth < min_worth) {
                         min_worth = worth;
                         cheapest_ship = ship;

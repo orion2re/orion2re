@@ -1399,7 +1399,8 @@ namespace DIP_SCRN {
         int16_t differential_tech_count = 0;
         uint8_t differential_tech_ids[TECH_APP_COUNT];
         int32_t differential_tech_scores[TECH_APP_COUNT];
-        npcdiplo::Get_Differential_Tech_List(player, ambassador, 0, 0xc343cb00, differential_tech_ids, differential_tech_scores, &differential_tech_count, 1);
+        newtech::s_competition_scores competition;
+        npcdiplo::Get_Differential_Tech_List(player, ambassador, 0, 0xc343cb00, differential_tech_ids, differential_tech_scores, &differential_tech_count, 1, &competition);
         if (differential_tech_count > 0 && noreport == 0) {
             demand_list_flags[6] = 1;
         }
@@ -1558,7 +1559,7 @@ namespace DIP_SCRN {
                 if (game::current_state.players[ambassador_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     Get_Human_Demand_Response(player, ambassador, 6, tech_val, &response, game::NO_STAR);
                 } else {
-                    diplomac::Get_Demand_Response(player, ambassador, 6, tech_val, &response, &response_message);
+                    diplomac::Get_Demand_Response(player, ambassador, 6, tech_val, &response, &response_message, &competition);
                 }
                     diplomac::Adjust_Diplomat_Modifiers(player, ambassador);
                 if (response == 1) {

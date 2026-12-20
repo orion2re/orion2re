@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <span>
 #include "object_ids.h"
@@ -8,7 +9,9 @@ struct s_tech_app_data;
 struct s_tech_field_data;
 
 namespace newtech {
-    extern int16_t best_category[12];
+    struct s_competition_scores {
+        std::array<int16_t, 12> categories{};
+    };
 
     extern int32_t tech_research_level_values[30];
 
@@ -22,10 +25,10 @@ namespace newtech {
     extern s_ai_tech_priority tech_priority;
 
     /**
-     * Caches the best competitor field levels used by the tech chooser for the specified player.
+     * Computes the best competitor field levels for the specified player.
      * @param player_id Player whose competition baseline is being prepared.
      */
-    void __cdecl Set_Competition_Tech_Values(game::id_player player_id);
+    s_competition_scores Competition_Tech_Scores(game::id_player player_id);
 
     /**
      * Calculates the AI desirability score for researching a specific technology application.
@@ -33,6 +36,7 @@ namespace newtech {
      * @param tech_app_idx Technology application index to score.
      */
     int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx);
+    int32_t Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores);
 
     /**
      * Checks whether the player's required gray-box tech fields are all fully researched.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 struct s_player;
 
 namespace maintain {
@@ -13,8 +15,6 @@ namespace maintain {
     /// Scraps player assets until the maintenance deficit is resolved.
     /// @param player Player whose upkeep is being processed.
     void __cdecl Player_Maintenance(s_player* player);
-
-    extern int32_t (*ship_worths)[MAX_SHIPS];
 
     extern uint8_t ship_scrap_refund_percent;
 
@@ -55,7 +55,8 @@ namespace maintain {
     /// @param at_colony_only Whether ships must be at an owned colony.
     /// @param restricted_mission Whether only a restricted set of missions is allowed.
     /// @param ship_type Ship class to target.
-    void __cdecl Kill_Ships(s_player* player, bool at_colony_only, bool restricted_mission, int16_t ship_type);
+    void Kill_Ships(s_player* player, bool at_colony_only, bool restricted_mission, int16_t ship_type,
+        std::span<const int32_t, MAX_SHIPS> worths);
 
     /// Reduces spy allocations until the player's deficit is resolved.
     /// @param player Player whose spy counts may be reduced.

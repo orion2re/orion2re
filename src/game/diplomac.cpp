@@ -2883,7 +2883,8 @@ namespace diplomac {
         game::current_state.players[plr_b].relations[plr_a] = game::current_state.players[plr_a].relations[plr_b];
     }
 
-    void __cdecl Get_Demand_Response(game::id_player player_a_key, game::id_player player_b_key, int16_t demand_type, int16_t demand_value, int16_t* accepted, int16_t* response_code) {
+    void __cdecl Get_Demand_Response(game::id_player player_a_key, game::id_player player_b_key, int16_t demand_type, int16_t demand_value, int16_t* accepted, int16_t* response_code,
+        const newtech::s_competition_scores* competition) {
         int player_a = legacy_world::Encode_Player_Slot(player_a_key);
         int player_b = legacy_world::Encode_Player_Slot(player_b_key);
         int32_t tech_comp = Tech_Comparison(player_a_key, player_b_key);
@@ -2944,7 +2945,8 @@ namespace diplomac {
                 break;
             }
             case 6: {
-                uint32_t tech_val = newtech::Calc_Tech_Value(player_a_key, demand_value);
+                uint32_t tech_val = competition ? newtech::Calc_Tech_Value(player_a_key, demand_value, *competition)
+                                                : newtech::Calc_Tech_Value(player_a_key, demand_value);
                 int32_t max_tech_val = aitech::Get_Max_Technology_Value(&game::current_state, player_a_key);
                 modifier -= (int16_t)((tech_val * 100) / max_tech_val);
                 break;

@@ -397,13 +397,42 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     DOCTEST_CHECK(world.stars.at(*replacement).surrender_to[0].Is_None());
 
     game::owner_bitmap pending[MAX_STARS + 1]{};
-    test::s_saved_value saved_pending{COMBFIND::player_needs_to_attack};
-    COMBFIND::player_needs_to_attack = &pending;
     pending[game::Star_Slot(world, *keeper)].set(0);
     pending[game::ANTARES_POSITION].set(NONPLAYER_SHIP_TYPE_ANTARAN);
-    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({game::e_star_destination::star, *keeper}) == game::owner_slot{0});
-    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({game::e_star_destination::antares, game::NO_STAR}) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
-    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({}) == game::NO_OWNER);
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({game::e_star_destination::star, *keeper}, pending) == game::owner_slot{0});
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({game::e_star_destination::antares, game::NO_STAR}, pending) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({}, pending) == game::NO_OWNER);
+}
+
+DOCTEST_TEST_CASE("client combat presence decoding stays within the bound selection") {
+    COMBFIND::s_star_presence outer;
+    COMBFIND::s_star_presence inner;
+    COMBFIND::s_combat_selection outer_selection{.current_star = &outer};
+    COMBFIND::s_combat_selection inner_selection{.current_star = &inner};
+    outer.players[0].transport_count = 3;
+    COMBFIND::s_star_presence incoming;
+    incoming.players[0].transport_count = 7;
+    incoming.nonplayer = 0x12;
+    std::array<uint8_t, sizeof(incoming.players) + 1> payload{};
+    NETPROTO::Packet_Writer_ writer(payload.data(), payload.size(), "test presence overflow");
+    writer.Write_Bytes(incoming.players, sizeof(incoming.players));
+    writer.Write_Uint8(incoming.nonplayer);
+
+    DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == nullptr);
+    {
+        const COMBFIND::s_scoped_combat_selection outer_binding(outer_selection);
+        {
+            const COMBFIND::s_scoped_combat_selection inner_binding(inner_selection);
+            NETPROTO::Packet_Reader_ reader(payload.data(), payload.size(), "test presence underflow");
+            COMBFIND::Decode_Star_Player_Presence(&reader, -1);
+            DOCTEST_CHECK(reader.Remaining() == 0);
+            DOCTEST_CHECK(inner.players[0].transport_count == 7);
+            DOCTEST_CHECK(inner.nonplayer == 0x12);
+            DOCTEST_CHECK(outer.players[0].transport_count == 3);
+        }
+        DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == &outer_selection);
+    }
+    DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == nullptr);
 }
 
 DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses its own hull price") {

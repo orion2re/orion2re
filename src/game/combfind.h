@@ -1,5 +1,8 @@
 #pragma once
 
+#include <span>
+#include <utility>
+
 namespace COMBFIND {
     struct s_system_discovery_bc {
         uint8_t space_debris;
@@ -14,15 +17,29 @@ namespace COMBFIND {
 
     extern uint8_t messed_up_fleet_palette;
     extern uint8_t in_net_update;
-    extern s_combfind_target target;
-    extern game::owner_bitmap (*player_needs_to_attack)[MAX_STARS + 1];
-    extern int16_t* battle_stars;
-    extern uint8_t (*star_has_nonplayer)[MAX_STARS + 1];
-    extern int16_t n_battle_stars;
-    extern int8_t (*attack_confirmed)[MAX_PLAYERS][MAX_PLAYERS];
-    extern s_combfind_star_has_player (*star_has_player)[MAX_STARS + 1][MAX_PLAYERS];
-    extern uint8_t* current_star_has_nonplayer;
-    extern s_combfind_star_has_player* current_star_has_player;
+    struct s_star_presence {
+        s_combfind_star_has_player players[MAX_PLAYERS]{};
+        uint8_t nonplayer = 0;
+    };
+
+    struct s_combat_selection {
+        s_combfind_target target{};
+        s_star_presence* current_star = nullptr;
+        int8_t (*attack_confirmed)[MAX_PLAYERS][MAX_PLAYERS] = nullptr;
+    };
+
+    class s_scoped_combat_selection {
+        inline static s_combat_selection* active = nullptr;
+        s_combat_selection* prior;
+
+    public:
+        explicit s_scoped_combat_selection(s_combat_selection& selection) : prior(std::exchange(active, &selection)) {}
+        ~s_scoped_combat_selection() { active = prior; }
+        s_scoped_combat_selection(const s_scoped_combat_selection&) = delete;
+        s_scoped_combat_selection& operator=(const s_scoped_combat_selection&) = delete;
+
+        static s_combat_selection* Get() { return active; }
+    };
     extern char* research_treaty_msg;
     extern char* s_attacks_you_at_s_msg;
     extern char* outpost_destroyed_msg;
@@ -124,7 +141,8 @@ namespace COMBFIND {
 
     int8_t __cdecl Some_Star_Player_Is_Busy(int16_t star_idx);
 
-    game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination);
+    game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
+        std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
 
     void __cdecl Collect_Targets_For_Combat(int16_t star_idx, game::owner_slot attacker);
 

@@ -246,8 +246,6 @@ namespace MOX2 {
                 NETMOX::is_updating = 0;
                 NETMOX::sending_msg = 0;
                 CHAT::chat_info = nullptr;
-                COMBFIND::current_star_has_player = nullptr;
-                COMBFIND::current_star_has_nonplayer = nullptr;
 
                 fields::Deactivate_Auto_Function();
                 fields::function = nullptr;
