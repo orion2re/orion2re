@@ -116,6 +116,26 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses the detached ro
     DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(&world, settings.strategic_combat_flag, game::id_ship{1}, game::owner_slot{1}) == 0);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI ship strength uses nonplayer computer and drive bonuses") {
+    auto world = std::make_unique<game::s_game_state>();
+    const game::owner_slot crystal{NONPLAYER_SHIP_TYPE_CRYSTAL};
+    test::s_saved_value saved_crystal_drive{SHIP_CONFIG::monster.drives.crystal};
+    SHIP_CONFIG::monster.drives.crystal = DRIVE_FUSION_DRIVE;
+    TECHDATA::computers[COMPUTER_MOLECULARTRONIC_COMPUTER].bonus = 40;
+    TECHDATA::drives[DRIVE_FUSION_DRIVE].combat_speed_min[2] = 4;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 100;
+
+    const game::id_ship key{0};
+    s_ship_data ship{.owner = crystal, .id = key};
+    ship.d.ship_weapon[0].type = WEAPON_LASER_CANNON;
+    ship.d.ship_weapon[0].current_count = 1;
+    world->ships.emplace(key, ship);
+
+    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(world.get(), 1, key, game::NO_OWNER) == 90);
+    DOCTEST_CHECK(AIPOWER::Ship_Strength_Vs_Ships(world.get(), 1, key, crystal) == 70);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Antaran Fortress loader uses configured weapon and special data") {
     TEST_SHIELD_TABLE::Reset_();
     s_combat_data* fortress = TEST_SHIELD_TABLE::Combat_Ship_();
