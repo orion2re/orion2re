@@ -1585,7 +1585,10 @@ DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata
     game::current_state.stardate = 35900;
     game::current_state.random_seed = 456;
     game::current_state.rules = {};
-    game::current_session = {.local_player = game::id_player{1}, .game_type = 1};
+    game::s_session_state hotseat_session{};
+    hotseat_session.local_player = game::id_player{1};
+    hotseat_session.game_type = 1;
+    game::current_session = hotseat_session;
     SAVEGAME::s_metadata metadata = {};
     s_settings settings = {};
     uint32_t seed = 0;
