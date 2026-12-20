@@ -61,6 +61,8 @@ namespace TEST_COMBAT_REPAIR {
     }
 
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
+        game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         players = ::player_roster::Make_Roster();
@@ -472,18 +474,10 @@ namespace TEST_COMBINIT {
 
 namespace MOX {
     s_settings settings{};
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missiles;
 
     int16_t bio_weapon_flag;
-    int16_t combat_total_ship_count;
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
     int16_t net_flag;
-    game::id_colony cmbt_colony_id;
-    int16_t combat_turn;
     uint16_t combat_init;
-    int16_t cur_ship;
     int16_t cur_combat_x;
     int16_t cur_combat_y;
     int16_t combat_near_x;

@@ -14,6 +14,9 @@ namespace {
 
 namespace TEST_STASIS_AREA_EFFECTS {
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
+        game::current_combat.missile = missile_data;
+        game::current_combat.qcombat_data = ::qcombat_data;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missile_data, 0, sizeof(missile_data));
         memset(qcombat_data, 0, sizeof(qcombat_data));
@@ -154,17 +157,9 @@ namespace TEST_COMBAT1 {
 } // namespace TEST_COMBAT1
 
 namespace MOX {
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missile_data;
-    s_qship* qcombat_data = ::qcombat_data;
     int16_t in_nebula_flag;
     uint16_t ken_trace;
-    int16_t combat_total_ship_count;
-    int16_t combat_attacker_count;
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
     uint16_t combat_init;
-    int16_t cur_ship;
     int16_t ordnance_bonus[15];
 
     s_crew_data crew_data[CREW_QUALITY_COUNT];

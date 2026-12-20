@@ -390,7 +390,8 @@ namespace COMBINIT {
             (colony_idx != game::NO_COLONY && !state.colonies.contains(colony_idx))) return 0;
 
         MOX::ai_retreat_flag = (int16_t)retreat_flag;
-        MOX::combat_turn = 0;
+        auto& combat = game::current_combat;
+        combat.combat_turn = 0;
         MOX::combat_clock_frame = 15;
         MOX::bio_weapon_flag = 0;
         MOX::last_ship_status = -2;
@@ -424,15 +425,15 @@ namespace COMBINIT {
         MOX::combat_mid_y = 0;
         MOX::combat_near_y = 0;
         MOX::net_flag = 0;
-        MOX::combat_total_ship_count = 1;
-        MOX::cmbt_colony_id = colony_idx;
+        combat.combat_total_ship_count = 1;
+        combat.cmbt_colony_id = colony_idx;
 
-        MOX::combat_data = static_cast<s_combat_data*>(
+        combat.combat_data = static_cast<s_combat_data*>(
             allocate::Allocate_First_Block_Aligned(MOX::screen_seg, kCombatDataBytes, alignof(s_combat_data)));
         // Resetting the screen pool invalidates resources from the previous combat.
-        MOX::missile = nullptr;
+        combat.missile = nullptr;
         MOX::darken_plasma_map = nullptr;
-        struct_::Clear_Structure(MOX::combat_data, kCombatDataBytes);
+        struct_::Clear_Structure(combat.combat_data, kCombatDataBytes);
 
         MOX::attacking_faction = lead_attacker->owner;
 

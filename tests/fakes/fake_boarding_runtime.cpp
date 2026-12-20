@@ -70,6 +70,8 @@ namespace {
 
 namespace TEST_BOARDING {
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
+        game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         MOX::combat_init = 0;
@@ -304,17 +306,9 @@ namespace TEST_BOARDING {
 }
 
 namespace MOX {
-    s_missile* missile = missiles;
     uint16_t combat_init;
-    s_combat_data* combat_data = ::combat_data;
 
-    int16_t ship_turn_order[MAX_COMBAT_SHIPS];
-    game::owner_slot attacking_faction;
-    game::owner_slot defending_faction;
-    int16_t combat_total_ship_count;
-    int16_t cur_ship;
     int16_t cur_ptr;
-    int16_t combat_turn;
     int16_t cur_combat_x;
     int16_t cur_combat_y;
     int16_t board_flag;

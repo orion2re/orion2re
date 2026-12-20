@@ -47,6 +47,8 @@ namespace TEST_CMBTSPEC {
     void Set_Frames_(uint16_t count) { animation.frame_count = count; }
 
     void Reset_() {
+        game::current_combat.combat_data = ::combat_data;
+        game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
         memset(missiles, 0, sizeof(missiles));
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
@@ -172,16 +174,12 @@ namespace TEST_CMBTSPEC {
 }
 
 namespace MOX {
-    int16_t ship_frame, auto_combat, cur_ship;
-    game::owner_slot defending_faction;
+    int16_t ship_frame, auto_combat;
     s_animation_header* ship_bitmap;
     s_animation_header* small_tractor_seg;
     void* tractor_remap_colors;
     void* plasma_web_remap_colors;
     void* stasis_bubble_remap_colors;
-    s_combat_data* combat_data = ::combat_data;
-    s_missile* missile = missiles;
-    int16_t combat_total_ship_count;
     uint16_t apply_damage_to_planet;
     int16_t super_fast_flag;
     int16_t cur_combat_x;

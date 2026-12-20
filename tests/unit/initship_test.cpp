@@ -49,6 +49,7 @@ namespace {
     char doom_star_name[] = "Doom Star";
 
     void Reset_Initship_() {
+        game::current_combat.combat_data = ::combat_data;
         players = ::player_roster::Make_Roster();
         ships.assign(1, s_ship_data{});
         stars.Reset();
@@ -116,7 +117,6 @@ namespace {
 
 namespace MOX {
 
-    s_combat_data* combat_data = ::combat_data;
     char* race_names[20] = {};
     int16_t cur_combat_x;
     s_crew_data crew_data[CREW_QUALITY_COUNT];

@@ -25,6 +25,7 @@ namespace {
 namespace TEST_LUA_GAME {
 
     void Reset_() {
+        game::current_combat.combat_data = combat_ships;
         players = ::player_roster::Make_Roster();
         memset(combat_ships, 0, sizeof(combat_ships));
         systems.Reset();
@@ -126,9 +127,7 @@ namespace MOX {
 
 
 
-    int16_t combat_total_ship_count;
 
-    s_combat_data* combat_data = combat_ships;
 
     s_settings settings = {};
     void* techname_seg;

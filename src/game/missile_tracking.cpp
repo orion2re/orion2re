@@ -3,40 +3,14 @@
 #include "missile_tracking.h"
 
 namespace CMBTMIS {
-    int16_t incoming_x[MAX_COMBAT_FLYERS];
-    int16_t incoming_y[MAX_COMBAT_FLYERS];
-    bool incoming_valid[MAX_COMBAT_FLYERS];
-
-    struct s_fighter_pursuit_history {
-        bool valid;
-        bool target_is_missile;
-        int16_t target_idx;
-        int16_t round;
-        int16_t fighter_x;
-        int16_t fighter_y;
-        int16_t target_x;
-        int16_t target_y;
-        int32_t range;
-        int32_t closing;
-        uint8_t failed_rounds;
-        bool escaping;
-    };
-
-    static s_fighter_pursuit_history fighter_pursuit[MAX_COMBAT_FLYERS];
-
-    struct s_failed_fighter_target {
-        bool valid;
-        bool target_is_missile;
-        int16_t target_idx;
-        int16_t round;
-        uint8_t failures;
-    };
+    using game::s_failed_fighter_target;
+    using game::s_fighter_pursuit_history;
+    static auto& fighter_pursuit = game::current_combat.fighter_pursuit;
 
     // A sortie remembers several recent chases so switching targets cannot
     // immediately erase escape evidence. Old entries permit periodic retries.
-    static constexpr int kFailedTargetSlots = 4;
     static constexpr int kFailedTargetCooldown = 3;
-    static s_failed_fighter_target failed_fighter_targets[MAX_COMBAT_FLYERS][kFailedTargetSlots];
+    static auto& failed_fighter_targets = game::current_combat.failed_fighter_targets;
 
     static s_failed_fighter_target* Failed_Fighter_Target(
         int16_t missile_idx, int16_t target_idx, bool is_missile) {
@@ -88,8 +62,12 @@ namespace CMBTMIS {
     }
 
     void Reset_Fighter_Pursuit_History() {
-        memset(fighter_pursuit, 0, sizeof(fighter_pursuit));
-        memset(failed_fighter_targets, 0, sizeof(failed_fighter_targets));
+        Reset_Fighter_Pursuit_History(game::current_combat);
+    }
+
+    void Reset_Fighter_Pursuit_History(game::s_combat_context& combat) {
+        memset(combat.fighter_pursuit, 0, sizeof(combat.fighter_pursuit));
+        memset(combat.failed_fighter_targets, 0, sizeof(combat.failed_fighter_targets));
     }
 
     static void Fighter_Target_Position(

@@ -5,22 +5,22 @@
 
 namespace {
     struct s_combat_state : test::s_game_state {
-        test::s_saved_value<decltype(MOX::combat_data)> saved_combat{MOX::combat_data};
-        test::s_saved_value<decltype(MOX::missile)> saved_missiles{MOX::missile};
-        test::s_saved_value<decltype(MOX::combat_total_ship_count)> saved_count{MOX::combat_total_ship_count};
+        test::s_saved_value<s_combat_data*> saved_combat{MOX::combat_data};
+        test::s_saved_value<s_missile*> saved_missiles{MOX::missile};
+        test::s_saved_value<int16_t> saved_count{MOX::combat_total_ship_count};
         test::s_saved_value<decltype(MOX::super_fast_flag)> saved_fast{MOX::super_fast_flag};
         test::s_saved_value<decltype(MOX::speedx2_flag)> saved_x2{MOX::speedx2_flag};
         test::s_saved_value<decltype(MOX::net_flag)> saved_net{MOX::net_flag};
         test::s_saved_value<decltype(MOX::apply_damage_to_planet)> saved_damage{MOX::apply_damage_to_planet};
-        test::s_saved_value<decltype(MOX::cur_ship)> saved_current{MOX::cur_ship};
+        test::s_saved_value<int16_t> saved_current{MOX::cur_ship};
         test::s_saved_value<decltype(MOX::cur_combat_x)> saved_view_x{MOX::cur_combat_x};
         test::s_saved_value<decltype(MOX::cur_combat_y)> saved_view_y{MOX::cur_combat_y};
-        test::s_saved_value<decltype(MOX::combat_grid_width)> saved_width{MOX::combat_grid_width};
-        test::s_saved_value<decltype(MOX::combat_grid_height)> saved_height{MOX::combat_grid_height};
-        test::s_saved_value<decltype(MOX::attacking_faction)> saved_attacker{MOX::attacking_faction};
-        test::s_saved_value<decltype(MOX::defending_faction)> saved_defender{MOX::defending_faction};
+        test::s_saved_value<int16_t> saved_width{MOX::combat_grid_width};
+        test::s_saved_value<int16_t> saved_height{MOX::combat_grid_height};
+        test::s_saved_value<game::owner_slot> saved_attacker{MOX::attacking_faction};
+        test::s_saved_value<game::owner_slot> saved_defender{MOX::defending_faction};
         test::s_saved_value<decltype(MOX::combat_init)> saved_initiative{MOX::combat_init};
-        test::s_saved_value<decltype(MOX::combat_turn)> saved_turn{MOX::combat_turn};
+        test::s_saved_value<int16_t> saved_turn{MOX::combat_turn};
         test::s_saved_value<decltype(MOX::dont_draw_ship)> saved_hidden{MOX::dont_draw_ship};
         test::s_saved_value<decltype(MOX::shields_flag)> saved_shields{MOX::shields_flag};
         test::s_saved_value<decltype(MOX::missile_warning)> saved_warning{MOX::missile_warning};

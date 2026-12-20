@@ -5,11 +5,10 @@
 #include "player_roster.h"
 
 namespace COMBAT1 {
-    bool strict_wait_stage;
     int16_t side_wait_button;
-    static bool strict_ship_waited[MAX_COMBAT_SHIPS];
-    static int16_t strict_initial_order[MAX_COMBAT_SHIPS];
-    static bool side_waiting[15];
+    static auto& strict_ship_waited = game::current_combat.strict_ship_waited;
+    static auto& strict_initial_order = game::current_combat.strict_initial_order;
+    static auto& side_waiting = game::current_combat.side_waiting;
 
     static bool Is_Human_Combat_Owner(game::owner_slot owner) {
         const auto* player = player_roster::Find(game::current_state, factions::Player(owner));
@@ -187,9 +186,13 @@ namespace COMBAT1 {
     }
 
     void Reset_Strict_Combat_Sequence() {
-        strict_wait_stage = false;
-        memset(strict_ship_waited, 0, sizeof(strict_ship_waited));
-        memcpy(strict_initial_order, MOX::ship_turn_order, sizeof(strict_initial_order));
+        Reset_Strict_Combat_Sequence(game::current_combat);
+    }
+
+    void Reset_Strict_Combat_Sequence(game::s_combat_context& combat) {
+        combat.strict_wait_stage = false;
+        std::ranges::fill(combat.strict_ship_waited, false);
+        std::ranges::copy(combat.ship_turn_order, combat.strict_initial_order);
     }
 
     void Reset_Combat_Side_Waits() {
