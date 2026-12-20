@@ -15,6 +15,7 @@
 #include "game/vfs.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_save.h"
+#include "game/game_runtime.h"
 
 namespace config {
     struct s_network_config_candidate {
@@ -31,17 +32,12 @@ namespace config {
         constexpr size_t CONFIG_MAX_INCLUDE_DEPTH = 64;
         constexpr size_t CONFIG_MAX_FILE_SIZE = 16 * 1024 * 1024;
         constexpr size_t CONFIG_MAX_PATH = 1024;
-        s_active_config active_config;
+        auto& active_ruleset = game::Ensure_Game_Runtime(game::current_game).ruleset;
+        auto& active_config = active_ruleset.config;
         s_active_config launch_config;
         s_cfg_document launch_document;
         bool loaded_game_config = false;
-        bool active_config_ready;
-        s_prepared_config_snapshot saved_snapshot_cache;
-        s_prepared_config_snapshot synchronized_snapshot_cache;
-        std::vector<uint8_t> synchronized_identity_cache;
-        bool saved_snapshot_ready;
-        bool synchronized_snapshot_ready;
-        bool synchronized_identity_ready;
+        auto& active_config_ready = active_ruleset.ready;
         struct s_document_cache {
             s_cfg_document document;
             std::vector<std::pair<std::string, std::string>> sources;
@@ -289,12 +285,7 @@ namespace config {
         }
 
         void Invalidate_Snapshot_Cache() {
-            saved_snapshot_cache.bytes.clear();
-            synchronized_snapshot_cache.bytes.clear();
-            synchronized_identity_cache.clear();
-            saved_snapshot_ready = false;
-            synchronized_snapshot_ready = false;
-            synchronized_identity_ready = false;
+            active_ruleset.Invalidate_Caches();
         }
 
     } // namespace
@@ -510,33 +501,35 @@ namespace config {
         const s_config_snapshot_descriptor* descriptor,
         const s_prepared_config_snapshot** snapshot,
         s_cfg_diagnostic* diagnostic) {
-        if (!active_config_ready || descriptor == nullptr ||
+        return Get_Prepared_Config_Snapshot(active_ruleset, descriptor, snapshot, diagnostic);
+    }
+
+    bool Get_Prepared_Config_Snapshot(const game::s_ruleset_context& ruleset,
+        const s_config_snapshot_descriptor* descriptor,
+        const s_prepared_config_snapshot** snapshot, s_cfg_diagnostic* diagnostic) {
+        if (!ruleset.ready || descriptor == nullptr ||
             snapshot == nullptr || diagnostic == nullptr) {
             return false;
         }
         *diagnostic = {};
         s_prepared_config_snapshot* cache = nullptr;
-        bool* ready = nullptr;
         if (descriptor == &saved_config_snapshot) {
-            cache = &saved_snapshot_cache;
-            ready = &saved_snapshot_ready;
+            cache = &ruleset.save_cache;
         } else if (descriptor == &synchronized_config_snapshot) {
-            cache = &synchronized_snapshot_cache;
-            ready = &synchronized_snapshot_ready;
+            cache = &ruleset.sync_cache;
         } else {
             diagnostic->message =
                 "configuration snapshot descriptor is not cacheable";
             return false;
         }
-        if (!*ready &&
+        if (cache->bytes.empty() &&
             !Prepare_Config_Snapshot(descriptor,
-                &active_config.baseline.effective.state,
-                &active_config.required_mods,
+                &ruleset.config.baseline.effective.state,
+                &ruleset.config.required_mods,
                 cache)) {
             diagnostic->message = "unable to prepare active configuration snapshot";
             return false;
         }
-        *ready = true;
         *snapshot = cache;
         return true;
     }
@@ -544,26 +537,30 @@ namespace config {
     bool Get_Canonical_Active_Config_Identity(
         const std::vector<uint8_t>** identity,
         s_cfg_diagnostic* diagnostic) {
-        if (!active_config_ready || identity == nullptr ||
+        return Get_Canonical_Config_Identity(active_ruleset, identity, diagnostic);
+    }
+
+    bool Get_Canonical_Config_Identity(const game::s_ruleset_context& ruleset,
+        const std::vector<uint8_t>** identity, s_cfg_diagnostic* diagnostic) {
+        if (!ruleset.ready || identity == nullptr ||
             diagnostic == nullptr) {
             return false;
         }
         *diagnostic = {};
-        if (!synchronized_identity_ready) {
+        if (ruleset.identity_cache.empty()) {
             std::string identity_diagnostic;
             if (!Build_Sparse_Config_Identity(
                     &synchronized_config_snapshot,
-                    &active_config.baseline.effective.state,
-                    &synchronized_identity_cache,
+                    &ruleset.config.baseline.effective.state,
+                    &ruleset.identity_cache,
                     &identity_diagnostic)) {
                 diagnostic->message = identity_diagnostic.empty()
                     ? "unable to build active configuration identity"
                     : identity_diagnostic;
                 return false;
             }
-            synchronized_identity_ready = true;
         }
-        *identity = &synchronized_identity_cache;
+        *identity = &ruleset.identity_cache;
         return true;
     }
 

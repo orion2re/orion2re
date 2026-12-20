@@ -44,7 +44,7 @@ namespace TEST_CONFIG_SNAPSHOT {
     extern int commit_count;
     extern config::s_config_state committed_state;
     extern std::vector<config::s_mod_requirement> required_mods;
-    extern config::s_active_config active_config;
+    extern config::s_active_config& active_config;
     extern bool reapply_succeeds;
     extern std::string reapply_error;
 } // namespace TEST_CONFIG_SNAPSHOT
@@ -1556,6 +1556,20 @@ DOCTEST_TEST_CASE("version 0 ship locations migrate to configured ranges") {
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1071) == SHIP_LOCATION_WORMHOLE_OFFSET + 71);
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1499) == SHIP_LOCATION_WORMHOLE_OFFSET + 499);
     DOCTEST_CHECK(SAVEGAME::Convert_Legacy_Ship_Location(1500) == 1500);
+}
+
+DOCTEST_TEST_CASE("explicit save capture refuses to borrow another game's ruleset") {
+    auto detached = std::make_unique<game::s_game>();
+    std::array<uint8_t, 100> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
+    const char description[37] = "Unbound world";
+    std::string error;
+    const game::s_session_state session{};
+    const s_settings settings{};
+    const game_origin::s_origin origin{};
+    DOCTEST_CHECK_FALSE(SAVEGAME::Write_Game(*detached, session, settings, origin, &writer, description, 123, &error));
+    DOCTEST_CHECK(writer.Length() == 0);
+    DOCTEST_CHECK(error == "unable to save game configuration");
 }
 
 DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata on a failed load") {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -105,5 +106,13 @@ namespace game {
         bool operator==(const s_game_state&) const = default;
     };
 
-    inline s_game_state current_state;
+    struct s_game_runtime;
+
+    struct s_game {
+        s_game_state world;
+        std::unique_ptr<s_game_runtime, void (*)(s_game_runtime*)> runtime{nullptr, nullptr};
+    };
+
+    inline s_game current_game;
+    inline s_game_state& current_state = current_game.world;
 } // namespace game

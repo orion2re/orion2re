@@ -17,6 +17,7 @@
 #include "config/mod_manager.h"
 #include "doctest/doctest.h"
 #include "game/build_queue.h"
+#include "game/game_runtime.h"
 #include "game/netmox.h"
 #include "game/netstart_roster.h"
 #include "game/netturn.h"
@@ -471,6 +472,36 @@ DOCTEST_TEST_CASE("all shipped mods load their configuration and Lua successfull
             }
         }
     }
+}
+
+DOCTEST_TEST_CASE("save config and synchronized identity caches belong to the supplied ruleset") {
+    game::s_ruleset_context first;
+    game::s_ruleset_context second;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&first.config.baseline.effective.state));
+    second.config = first.config;
+    first.ready = second.ready = true;
+    const auto variable = Variable_Id_("leaders.leader_warlord_bonus");
+    DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+    auto value = second.config.baseline.effective.state.values.Read(variable);
+    value.bool_value = !value.bool_value;
+    DOCTEST_REQUIRE(config::Set_State_Value(&second.config.baseline.effective.state, variable, value));
+
+    config::s_cfg_diagnostic diagnostic;
+    const config::s_prepared_config_snapshot* first_save = nullptr;
+    const config::s_prepared_config_snapshot* second_save = nullptr;
+    DOCTEST_REQUIRE(config::Get_Prepared_Config_Snapshot(first, &config::saved_config_snapshot, &first_save, &diagnostic));
+    const auto original_save = first_save->bytes;
+    DOCTEST_REQUIRE(config::Get_Prepared_Config_Snapshot(second, &config::saved_config_snapshot, &second_save, &diagnostic));
+    DOCTEST_CHECK(second_save->bytes != original_save);
+    DOCTEST_CHECK(first_save->bytes == original_save);
+    const std::vector<uint8_t>* first_identity = nullptr;
+    const std::vector<uint8_t>* second_identity = nullptr;
+    DOCTEST_REQUIRE(config::Get_Canonical_Config_Identity(first, &first_identity, &diagnostic));
+    const auto original_identity = *first_identity;
+    DOCTEST_REQUIRE(config::Get_Canonical_Config_Identity(second, &second_identity, &diagnostic));
+    DOCTEST_CHECK(*second_identity != original_identity);
+    second.Invalidate_Caches();
+    DOCTEST_CHECK(*first_identity == original_identity);
 }
 
 DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {

@@ -649,14 +649,15 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 
 ### Ruleset and Lua ownership
 
-- [ ] Associate the saved configuration snapshot and Lua runtime snapshot with
-      the same game as the native world. Native record ownership alone does not
-      isolate worlds using different rules or Lua state. The required CONFIG
-      and LUA save sections must remain intact.
-- [ ] Distinguish mutable rule tables in `*_config.cpp`, `TECHDATA`, and related
-      modules from evolving game records. Use an explicit rules/runtime context
-      or ownership boundary rather than adding every tuning global to the
-      entity-state struct.
+- [x] Bind native state, effective config and its snapshot caches, and the Lua
+      registry and mod runtime set to one game owner. Capture required `CONF`
+      and `LUA` sections from that owner. Keep the live load transaction and
+      the existing disk and network payloads.
+- [x] Pass native research tables, priorities, and hypertech thresholds through
+      the research context instead of reading live bindings for a detached world.
+- [ ] Migrate remaining consumers of mutable `*_config.cpp` and `TECHDATA`
+      tables to explicit rule views where they need detached execution. Native
+      bindings and resource mounts still serve one active game environment.
 
 ### Temporary contexts, not persistent world fields
 

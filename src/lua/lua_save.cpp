@@ -1,4 +1,5 @@
 #include "lua/lua_save.h"
+#include "game/game_runtime.h"
 
 #include <algorithm>
 #include <limits>
@@ -473,11 +474,21 @@ namespace orion2re::lua {
 
     bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
+        return Capture_Lua_Save_Snapshot(::game::current_game, snapshot, diagnostic);
+    }
+
+    bool Capture_Lua_Save_Snapshot(const ::game::s_game& game,
+        s_lua_save_snapshot* snapshot, std::string* diagnostic) {
         if (snapshot == nullptr || diagnostic == nullptr) return false;
         *snapshot = {};
         diagnostic->clear();
-        snapshot->registry = *Get_Active_Registry();
-        const s_lua_game_traits* traits = Get_Active_Game_Traits();
+        if (!game.runtime || !game.runtime->lua.mods) {
+            *diagnostic = "world has no bound Lua runtime";
+            return false;
+        }
+        auto* runtimes = game.runtime->lua.mods.get();
+        snapshot->registry = game.runtime->lua.registry;
+        const s_lua_game_traits* traits = Get_Game_Traits(runtimes);
         const size_t assignment_count =
             Get_Player_Race_Trait_Assignment_Count(traits);
         if (assignment_count > LUA_SAVE_MAX_RECORD_COUNT) {
@@ -498,17 +509,14 @@ namespace orion2re::lua {
         std::sort(snapshot->trait_assignments.begin(),
             snapshot->trait_assignments.end(),
             Trait_Assignment_Less);
-        size_t generation_count = 0;
-        if (!game::Capture_Ship_Generations(
-                snapshot->ship_generations,
-                MAX_SHIPS,
-                &generation_count)) {
+        const auto generation_count = game.world.ship_slots.size();
+        if (generation_count > MAX_SHIPS) {
             *diagnostic = "unable to capture Lua ship generations";
             return false;
         }
         snapshot->ship_generation_count =
             static_cast<uint32_t>(generation_count);
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        std::copy_n(game.world.ship_generations.begin(), generation_count, snapshot->ship_generations);
         const size_t count = Get_Mod_Runtime_Count(runtimes);
         if (count != snapshot->registry.runtime_packages.size()) {
             *diagnostic = "active Lua runtime and identity package counts differ";

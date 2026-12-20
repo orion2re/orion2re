@@ -14,6 +14,7 @@
 #include "config/generated/config_enums.h"
 #include "game/sha256.h"
 #include "game/vfs.h"
+#include "game/game_runtime.h"
 #include "lua/lua_game_ship_identity.h"
 #include "lua/lua_game_state.h"
 #include "lua/lua_game_storage_reference.h"
@@ -178,7 +179,13 @@ namespace orion2re::lua {
 
     namespace {
 
-        s_lua_mod_runtime_set active_runtimes_;
+        s_lua_mod_runtime_set& Active_Runtime_Set() {
+            auto& mods = ::game::Ensure_Game_Runtime(::game::current_game).lua.mods;
+            mods = {new s_lua_mod_runtime_set, &Destroy_Mod_Runtime_Set};
+            return *mods;
+        }
+
+        auto& active_runtimes_ = Active_Runtime_Set();
         thread_local size_t cross_mod_call_depth_ = 0;
         thread_local e_lua_callback_kind active_callback_kind_ =
             LUA_CALLBACK_EVENT;

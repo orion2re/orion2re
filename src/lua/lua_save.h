@@ -13,6 +13,8 @@ namespace SERIAL {
     class Writer_;
 } // namespace SERIAL
 
+namespace game { struct s_game; }
+
 namespace orion2re::lua {
 
     inline constexpr uint32_t LUA_SAVE_FORMAT_VERSION = 6;
@@ -45,6 +47,8 @@ namespace orion2re::lua {
 
     bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
         std::string* diagnostic);
+    bool Capture_Lua_Save_Snapshot(const ::game::s_game& game,
+        s_lua_save_snapshot* snapshot, std::string* diagnostic);
     uint32_t Lua_Save_Snapshot_Size(const s_lua_save_snapshot* snapshot);
     void Write_Lua_Save_Snapshot(SERIAL::Writer_* writer,
         const s_lua_save_snapshot* snapshot);

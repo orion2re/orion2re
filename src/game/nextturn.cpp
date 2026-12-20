@@ -45,8 +45,7 @@ namespace NEXTTURN {
         aidudes::All_Colony_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world->stardate, MOX::cur_combat_x);
         AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag);
         COLONIZE::All_AI_Colonize();
-        aitech::All_AI_Tech_Select(ai, world, {rules.game_difficulty, rules.strategic_combat_flag != 0,
-            world->stardate, rules.xenons_exist != 0});
+        aitech::All_AI_Tech_Select(ai, world, newtech::Live_Research_Context(*world));
         RUSS::Mox_Update();
         maintain::Make_Scrap_Ships_Dead();
         REPORT::Initialize_Reports();

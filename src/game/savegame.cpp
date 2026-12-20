@@ -20,6 +20,7 @@
 #include "history_serialization.h"
 #include "nebula_serialization.h"
 #include "colony_reservations.h"
+#include "game_runtime.h"
 
 #include "config/config_loader.h"
 #include "config/config_snapshot.h"
@@ -1059,22 +1060,28 @@ namespace SAVEGAME {
     }
 
     bool Write_Game(SERIAL::Writer_* writer, const char* description, uint32_t random_seed, std::string* error_text) {
+        return Write_Game(game::current_game, game::current_session, MOX::settings, game_origin::state,
+            writer, description, random_seed, error_text);
+    }
+
+    bool Write_Game(const game::s_game& game, const game::s_session_state& session,
+        const s_settings& settings, const game_origin::s_origin& origin,
+        SERIAL::Writer_* writer, const char* description, uint32_t random_seed, std::string* error_text) {
         if (error_text != nullptr) error_text->clear();
-        if (game::current_state.ship_slots.size() > MAX_SHIPS) {
+        const auto& world = game.world;
+        if (world.ship_slots.size() > MAX_SHIPS) {
             if (error_text != nullptr) *error_text = "invalid ship count";
             return false;
         }
-        const auto& session = game::current_session;
-        const bool save_allowances = game::current_state.creation_budget.enabled && session.Is_Networked();
-        if (save_allowances && !entity_allocation::Valid(game::current_state, game::current_state.creation_budget)) {
+        const bool save_allowances = world.creation_budget.enabled && session.Is_Networked();
+        if (save_allowances && !entity_allocation::Valid(world, world.creation_budget)) {
             if (error_text) *error_text = "invalid creation allowances";
             return false;
         }
-        const config::s_active_config* active_config = config::Get_Active_Config();
         const config::s_prepared_config_snapshot* config_snapshot = nullptr;
         config::s_cfg_diagnostic config_diagnostic;
-        if (active_config == nullptr ||
-            !config::Get_Prepared_Active_Config_Snapshot(
+        if (!game.runtime ||
+            !config::Get_Prepared_Config_Snapshot(game.runtime->ruleset,
                 &config::saved_config_snapshot,
                 &config_snapshot,
                 &config_diagnostic)) {
@@ -1085,8 +1092,7 @@ namespace SAVEGAME {
         }
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         std::string lua_diagnostic;
-        if (!orion2re::lua::Capture_Lua_Save_Snapshot(
-                &lua_snapshot, &lua_diagnostic)) {
+        if (!orion2re::lua::Capture_Lua_Save_Snapshot(game, &lua_snapshot, &lua_diagnostic)) {
             if (error_text != nullptr) {
                 *error_text = "unable to save Lua runtime";
                 if (!lua_diagnostic.empty()) {
@@ -1096,7 +1102,7 @@ namespace SAVEGAME {
             return false;
         }
         const std::vector<uint8_t>* config_identity = nullptr;
-        if (!config::Get_Canonical_Active_Config_Identity(
+        if (!config::Get_Canonical_Config_Identity(game.runtime->ruleset,
                 &config_identity, &config_diagnostic) ||
             !orion2re::lua::Finalize_Registry_Fingerprint_With_Config_Identity(
                 &lua_snapshot.registry,
@@ -1128,12 +1134,12 @@ namespace SAVEGAME {
         const uint32_t extension_size = Extension_Size(payload_size, section_count);
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
-        writer->Write_Int32(game::current_state.stardate);
+        writer->Write_Int32(world.stardate);
         writer->Write_Int8(session.game_type);
         writer->Write_Uint16(CURRENT_VERSION);
-        auto saved_settings = MOX::settings;
-        MOX::Write_Rules(saved_settings, game::current_state.rules);
-        Write_Game_State(game::current_state, session, writer, &saved_settings, random_seed);
+        auto saved_settings = settings;
+        MOX::Write_Rules(saved_settings, world.rules);
+        Write_Game_State(world, session, writer, &saved_settings, random_seed);
         if (extension_size == 0 || writer->Length() > BUFFER_CAPACITY ||
             extension_size > BUFFER_CAPACITY - writer->Length()) {
             if (error_text != nullptr) {
@@ -1157,11 +1163,11 @@ namespace SAVEGAME {
         if (save_allowances) {
             Write_Section_Header(writer, SECTION_TYPE_ALLOCATION, SECTION_FORMAT_VERSION,
                 SECTION_FLAG_REQUIRED, SERIAL::CREATION_ALLOWANCES_BYTES);
-            SERIAL::Write_Creation_Allowances(*writer, game::current_state.creation_budget);
+            SERIAL::Write_Creation_Allowances(*writer, world.creation_budget);
         }
         Write_Section_Header(writer, SECTION_TYPE_ORIGIN, SECTION_FORMAT_VERSION,
             SECTION_FLAG_REQUIRED, game_origin::SERIALIZED_SIZE);
-        game_origin::Write(writer, &game_origin::state);
+        game_origin::Write(writer, &origin);
         return true;
     }
 
@@ -1198,17 +1204,15 @@ namespace SAVEGAME {
         const auto prior_random_seed = game::current_state.random_seed;
         const auto prior_rules = game::current_state.rules;
         const auto prior_spare_ship_owners = game::current_state.spare_ship_owners;
+        const auto prior_ship_generations =
+            std::make_unique<decltype(game::current_state.ship_generations)>(game::current_state.ship_generations);
         const auto prior_creation = game::current_state.creation_budget;
         // A load from the menu can replace a world with no leader catalog yet.
         const auto prior_leaders = game::current_state.leaders;
         orion2re::lua::game::s_semantic_state_replacement
             semantic_state_replacement;
         bool queued_network_lua_state = false;
-        const auto publish_state = [](game::s_game_state&& state) {
-            // The Lua transaction publishes its generation table separately.
-            state.ship_generations = game::current_state.ship_generations;
-            game::current_state = std::move(state);
-        };
+        auto& world = game::current_game.world;
         const auto restore_prior_state = [&]() {
             SERIAL::Reader_ prior_reader(prior_state, prior_state_size, "native load rollback underflow");
             s_settings ignored_settings = {};
@@ -1224,7 +1228,8 @@ namespace SAVEGAME {
             prior->spare_ship_owners = prior_spare_ship_owners;
             prior->creation_budget = prior_creation;
             prior->leaders = prior_leaders;
-            publish_state(std::move(*prior));
+            prior->ship_generations = *prior_ship_generations;
+            world = std::move(*prior);
             game::current_session = prior_session;
         };
         const auto fail_after_native_read = [&]() {
@@ -1264,7 +1269,9 @@ namespace SAVEGAME {
             loaded.stardate = prior_stardate;
             loaded.random_seed = prior_random_seed;
             loaded.rules = prior_rules;
-            publish_state(std::move(loaded));
+            // The staged Lua runtime supplies the replacement generation table.
+            loaded.ship_generations = *prior_ship_generations;
+            world = std::move(loaded);
             game::current_session = loaded_session;
         }
         if (metadata->version == LEGACY_VERSION) {

@@ -207,6 +207,10 @@ namespace aitech {
     void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state*) {}
 }
 
+namespace newtech {
+    s_research_context Live_Research_Context(const game::s_game_state&) { return {}; }
+}
+
 namespace maintain {
     void __cdecl Make_Scrap_Ships_Dead() {}
 }
