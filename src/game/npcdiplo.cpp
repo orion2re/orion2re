@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace npcdiplo {
-    s_npcdiplo_tech target_tech[TECH_APP_COUNT];
 
     void __cdecl Clear_Last_Proposal_Turn(game::id_player player_id_1, game::id_player player_id_2) {
         auto& first = game::current_state.players.at(player_id_1.id);
@@ -986,11 +985,12 @@ namespace npcdiplo {
             }
 
             int32_t num_elements = 0;
-            newtech::Set_Competition_Tech_Values(player);
+            const auto scores = newtech::Competition_Tech_Scores(player);
+            s_npcdiplo_tech human_tech[TECH_APP_COUNT];
 
             for (int32_t i = 0; i < 204; ++i) {
                 if (game::current_state.players[target_player_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    int32_t tech_value = newtech::Calc_Tech_Value(player, i);
+                    int32_t tech_value = newtech::Calc_Tech_Value(player, i, scores);
                     if (tech_value * 2 != 0) {
                         human_tech[num_elements].index = i;
                         human_tech[num_elements].value = tech_value * 2;
@@ -1026,13 +1026,15 @@ namespace npcdiplo {
             return;
         }
 
-        newtech::Set_Competition_Tech_Values(recipient);
+        const auto recipient_scores = newtech::Competition_Tech_Scores(recipient);
+        s_npcdiplo_tech human_tech[TECH_APP_COUNT];
+        s_npcdiplo_tech target_tech[TECH_APP_COUNT];
         int human_count = 0;
 
         for (int i = 0; i < 204; i++) {
             if (game::current_state.players[player_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_b], i)) {
-                    int32_t val = Tech_Trade_Value(recipient, offerer, i);
+                    int32_t val = Tech_Trade_Value(recipient, offerer, i, recipient_scores);
                     if (val != 0) {
                         human_tech[human_count].index = (uint8_t)i;
                         human_tech[human_count].value = val;
@@ -1054,14 +1056,14 @@ namespace npcdiplo {
         }
 
         int target_count = 0;
-        newtech::Set_Competition_Tech_Values(offerer);
+        const auto offerer_scores = newtech::Competition_Tech_Scores(offerer);
 
         int max_target_val = (reaction_modifier * max_human_tech) / reaction_modifier;
 
         for (int i = 0; i < TECH_APP_COUNT; i++) {
             if (game::current_state.players[player_b].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_a], i)) {
-                    int32_t val = Tech_Trade_Value(offerer, recipient, i);
+                    int32_t val = Tech_Trade_Value(offerer, recipient, i, offerer_scores);
                     if (val != 0 && val <= max_target_val) {
                         target_tech[target_count].index = (uint8_t)i;
                         target_tech[target_count].value = val;

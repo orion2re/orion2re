@@ -82,8 +82,6 @@ namespace spy {
     /* Resolves the turn's global spy phase for all active players. */
     void __cdecl Resolve_Spies(const AIDATA::s_player_assessment* players);
 
-    extern int16_t spy_bonuses[16];
-
     /* Resolves assassin attempts made by eligible leaders this turn. */
     void __cdecl Resolve_Assassins();
 
@@ -91,16 +89,6 @@ namespace spy {
      * @param leader Leader targeted by the assassination event.
      */
     void Leader_Assassinates(game::s_game_state& state, game::id_leader leader);
-
-    /* Allocates an AI player's available spies across home and foreign targets.
-     * @param player AI player whose spies are being reassigned.
-     */
-    void __cdecl Allocate_AI_Spies(s_player* player, int16_t contact_count);
-
-    /* Resolves all spy actions currently targeting the given player.
-     * @param player Player whose incoming spy actions are processed.
-     */
-    void __cdecl Resolve_Player_Spies(s_player* player);
 
     /* Returns the player's spies home from the specified enemy.
      * @param player_idx Player whose spies are being recalled.

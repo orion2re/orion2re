@@ -23,6 +23,7 @@ namespace {
 } // namespace
 
 namespace TEST_AIDUDES {
+    std::span<const int32_t, MAX_SHIPS> Ship_Worths_() { return ship_worths; }
     bool colony_researching;
     game::s_game_state* World_() {
         return &game::current_state;
@@ -62,7 +63,6 @@ namespace TEST_AIDUDES {
         status_during_recalculation = -1;
         pooled_officer = -1;
         ship_slots::Resize(game::current_state, add_replacement ? 2 : 1);
-        maintain::ship_worths = &ship_worths;
 
         players[0].bc = -10;
         players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
@@ -177,7 +177,6 @@ namespace AIBUILD {
 }
 
 namespace maintain {
-    int32_t (*ship_worths)[MAX_SHIPS];
 }
 
 namespace game_random {

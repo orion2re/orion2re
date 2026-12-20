@@ -1,12 +1,20 @@
 #include "pch.h"
 
 namespace spy {
-    int16_t spy_bonuses[MAX_PLAYERS * 2];
+    struct s_player_spy_bonus {
+        int16_t defense;
+        int16_t attack;
+    };
+
+    using s_spy_bonuses = std::array<s_player_spy_bonus, MAX_PLAYERS>;
+    static void Allocate_AI_Spies(s_player* player, int16_t contact_count, const s_spy_bonuses& bonuses);
+    static void Resolve_Player_Spies(s_player* player, const s_spy_bonuses& bonuses);
 
 
     void __cdecl Resolve_Spies(const AIDATA::s_player_assessment* players) {
         uint8_t num_active_players = 0;
         int8_t active_player_indices[MAX_PLAYERS];
+        s_spy_bonuses bonuses{};
 
         Resolve_Assassins();
 
@@ -18,8 +26,8 @@ namespace spy {
 
                 Compute_Spy_Bonuses(
                     &game::current_state.players[i],
-                    &spy_bonuses[i * 2],
-                    &spy_bonuses[i * 2 + 1]);
+                    &bonuses[i].defense,
+                    &bonuses[i].attack);
             }
         }
 
@@ -29,7 +37,7 @@ namespace spy {
             for (int16_t j = 0; j < (int16_t)num_active_players; ++j) {
                 int8_t player_idx = active_player_indices[j];
                 if (game::current_state.players[player_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    Allocate_AI_Spies(&game::current_state.players[player_idx], players[player_idx].empire.contact_count);
+                    Allocate_AI_Spies(&game::current_state.players[player_idx], players[player_idx].empire.contact_count, bonuses);
                 }
             }
         }
@@ -39,13 +47,13 @@ namespace spy {
         if (num_active_players != 0) {
             for (int16_t j = 0; j < (int16_t)num_active_players; ++j) {
                 int8_t player_idx = active_player_indices[j];
-                Resolve_Player_Spies(&game::current_state.players[player_idx]);
+                Resolve_Player_Spies(&game::current_state.players[player_idx], bonuses);
             }
         }
     }
 
 
-    void __cdecl Allocate_AI_Spies(s_player* player, int16_t contact_count) {
+    static void Allocate_AI_Spies(s_player* player, int16_t contact_count, const s_spy_bonuses& bonuses) {
         if (player->eliminated != 0) {
             return;
         }
@@ -79,13 +87,13 @@ namespace spy {
                     int32_t val = their_spies_here;
                     if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
                         sum_spies_100 += val;
-                        sum_spies_100_bonused += val * spy_bonuses[i * 2];
+                        sum_spies_100_bonused += val * bonuses[i].defense;
                         if (max_spy_val_100 < val) {
                             max_spy_val_100 = val;
                         }
                     } else {
                         sum_spies_other += val;
-                        sum_spies_other_bonused += val * spy_bonuses[i * 2];
+                        sum_spies_other_bonused += val * bonuses[i].defense;
                         if (max_spy_val_other < val) {
                             max_spy_val_other = val;
                         }
@@ -127,7 +135,7 @@ namespace spy {
         }
 
         int32_t allocated_home = 0;
-        if (spy_bonuses[player_idx * 2] >= 0) {
+        if (bonuses[player_idx].defense >= 0) {
             if (game::current_state.rules.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
                 allocated_home = max_spy_val_100;
             } else {
@@ -193,7 +201,7 @@ namespace spy {
                                 total_cost = (u_sum * total_cost) / (uint32_t)remaining_spies;
                             }
 
-                            int32_t their_spy_bonus = spy_bonuses[i * 2 + 1];
+                            int32_t their_spy_bonus = bonuses[i].attack;
                             uint32_t mult1 = 100 - their_spy_bonus;
                             total_cost = (total_cost * mult1) / 100;
 
@@ -253,7 +261,7 @@ namespace spy {
         }
     }
 
-    void __cdecl Resolve_Player_Spies(s_player* player) {
+    static void Resolve_Player_Spies(s_player* player, const s_spy_bonuses& bonuses) {
         int16_t player_idx = (int16_t)(player->id.id);
         int16_t def_spies = BILL::Get_Their_Spy_Number(player->id, player->id);
         int32_t def_spies_bonus = spy::N_Spies_Bonus(def_spies);
@@ -275,8 +283,9 @@ namespace spy {
             int32_t rand1 = game_random::Random(random_bonus.attacker);
             int32_t rand2 = game_random::Random(random_bonus.defender);
 
-            int32_t other_off = spy_bonuses[other_plr_idx * 2];
-            int32_t my_def = spy_bonuses[player_idx * 2 + 1];
+            // Preserve the legacy roll's use of the two computed bonuses.
+            int32_t other_off = bonuses[other_plr_idx].defense;
+            int32_t my_def = bonuses[player_idx].attack;
 
             int32_t roll = other_spies_bonus + other_off - my_def - def_spies_bonus - rand2 + rand1;
 

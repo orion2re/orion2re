@@ -124,8 +124,6 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace COMBFIND {
-    s_combfind_star_has_player* current_star_has_player;
-    uint8_t* current_star_has_nonplayer;
 
     void __cdecl Client_Combat_Loop() {}
 } // namespace COMBFIND

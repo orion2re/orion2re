@@ -2,7 +2,6 @@
 #include "legacy_ids.h"
 
 namespace maintain {
-    int32_t (*ship_worths)[MAX_SHIPS];
     uint8_t research_building_table[4] = {
         BUILDING_AUTOLAB,
         BUILDING_SUPERCOMPUTER,
@@ -39,7 +38,9 @@ namespace maintain {
 
         int32_t worths[MAX_SHIPS];
         memset(worths, 0, sizeof(worths));
-        ship_worths = &worths;
+        const auto kill_ships = [&](bool at_colony_only, bool restricted_mission, int16_t ship_type) {
+            Kill_Ships(player, at_colony_only, restricted_mission, ship_type, worths);
+        };
 
         uint8_t eligible_players[MAX_PLAYERS];
         memset(eligible_players, 0, sizeof(eligible_players));
@@ -89,39 +90,38 @@ namespace maintain {
         }
 
         if (((int32_t)player->command_points * 4) / 3 < (int32_t)player->command_points_used) {
-            Kill_Ships(player, 1, 1, SHIP_TYPE_OUTPOST);
-            Kill_Ships(player, 1, 0, SHIP_TYPE_OUTPOST);
-            Kill_Ships(player, 1, 1, SHIP_TYPE_TRANSPORT);
-            Kill_Ships(player, 1, 1, SHIP_TYPE_COMBAT);
-            Kill_Ships(player, 0, 1, SHIP_TYPE_OUTPOST);
-            Kill_Ships(player, 0, 0, SHIP_TYPE_OUTPOST);
-            Kill_Ships(player, 0, 1, SHIP_TYPE_TRANSPORT);
-            Kill_Ships(player, 0, 1, SHIP_TYPE_COMBAT);
+            kill_ships(1, 1, SHIP_TYPE_OUTPOST);
+            kill_ships(1, 0, SHIP_TYPE_OUTPOST);
+            kill_ships(1, 1, SHIP_TYPE_TRANSPORT);
+            kill_ships(1, 1, SHIP_TYPE_COMBAT);
+            kill_ships(0, 1, SHIP_TYPE_OUTPOST);
+            kill_ships(0, 0, SHIP_TYPE_OUTPOST);
+            kill_ships(0, 1, SHIP_TYPE_TRANSPORT);
+            kill_ships(0, 1, SHIP_TYPE_COMBAT);
         }
 
         Kill_Buildings(player, Phase1_Building);
-        Kill_Ships(player, 1, 1, SHIP_TYPE_OUTPOST);
-        Kill_Ships(player, 1, 0, SHIP_TYPE_OUTPOST);
-        Kill_Ships(player, 0, 1, SHIP_TYPE_OUTPOST);
-        Kill_Ships(player, 0, 0, SHIP_TYPE_OUTPOST);
-        Kill_Ships(player, 1, 1, SHIP_TYPE_TRANSPORT);
-        Kill_Ships(player, 1, 1, SHIP_TYPE_COMBAT);
-        Kill_Ships(player, 0, 1, SHIP_TYPE_TRANSPORT);
-        Kill_Ships(player, 0, 1, SHIP_TYPE_COMBAT);
+        kill_ships(1, 1, SHIP_TYPE_OUTPOST);
+        kill_ships(1, 0, SHIP_TYPE_OUTPOST);
+        kill_ships(0, 1, SHIP_TYPE_OUTPOST);
+        kill_ships(0, 0, SHIP_TYPE_OUTPOST);
+        kill_ships(1, 1, SHIP_TYPE_TRANSPORT);
+        kill_ships(1, 1, SHIP_TYPE_COMBAT);
+        kill_ships(0, 1, SHIP_TYPE_TRANSPORT);
+        kill_ships(0, 1, SHIP_TYPE_COMBAT);
         Kill_Buildings(player, Phase2_Building);
-        Kill_Ships(player, 1, 0, SHIP_TYPE_TRANSPORT);
-        Kill_Ships(player, 0, 0, SHIP_TYPE_TRANSPORT);
-        Kill_Ships(player, 1, 1, SHIP_TYPE_COLONY);
-        Kill_Ships(player, 0, 1, SHIP_TYPE_COLONY);
-        Kill_Ships(player, 1, 0, SHIP_TYPE_COLONY);
-        Kill_Ships(player, 0, 0, SHIP_TYPE_COLONY);
+        kill_ships(1, 0, SHIP_TYPE_TRANSPORT);
+        kill_ships(0, 0, SHIP_TYPE_TRANSPORT);
+        kill_ships(1, 1, SHIP_TYPE_COLONY);
+        kill_ships(0, 1, SHIP_TYPE_COLONY);
+        kill_ships(1, 0, SHIP_TYPE_COLONY);
+        kill_ships(0, 0, SHIP_TYPE_COLONY);
         Kill_Spy(player);
-        Kill_Ships(player, 1, 0, SHIP_TYPE_COMBAT);
-        Kill_Ships(player, 0, 0, SHIP_TYPE_COMBAT);
+        kill_ships(1, 0, SHIP_TYPE_COMBAT);
+        kill_ships(0, 0, SHIP_TYPE_COMBAT);
         Kill_Leaders(player);
         Kill_Buildings(player, All_But_Capitol);
 
-        ship_worths = nullptr;
     }
 
     bool __cdecl Phase2_Building(int16_t building_idx) {

@@ -1,5 +1,7 @@
 #pragma once
 
+namespace newtech { struct s_competition_scores; }
+
 namespace diplomac {
     constexpr int STARTING_RELATIONS_RACE_COUNT = 14;
 
@@ -192,7 +194,8 @@ namespace diplomac {
      * @param accepted Receives 1 when the demand is accepted, otherwise 0.
      * @param response_code Receives the response message code.
      */
-    void __cdecl Get_Demand_Response(game::id_player player_a, game::id_player player_b, int16_t demand_type, int16_t demand_value, int16_t* accepted, int16_t* response_code);
+    void __cdecl Get_Demand_Response(game::id_player player_a, game::id_player player_b, int16_t demand_type, int16_t demand_value, int16_t* accepted, int16_t* response_code,
+        const newtech::s_competition_scores* competition = nullptr);
 
     int32_t __cdecl Tech_Comparison(game::id_player player_1, game::id_player player_2);
 

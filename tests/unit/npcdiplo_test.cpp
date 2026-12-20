@@ -115,3 +115,19 @@ DOCTEST_TEST_CASE("technology trade sorts multiple eligible applications by valu
     DOCTEST_CHECK(sorted_values[1] == 20);
     DOCTEST_CHECK(sorted_values[2] == 10);
 }
+
+DOCTEST_TEST_CASE("differential trade passes keep their own prepared competition scores") {
+    Prepare_Human_Trade_();
+    uint8_t indices[TECH_APP_COUNT]{};
+    int32_t values[TECH_APP_COUNT]{};
+    int16_t count = 0;
+    newtech::s_competition_scores first;
+    newtech::s_competition_scores second;
+    npcdiplo::Get_Differential_Tech_List(game::id_player{0}, game::id_player{1}, 0, UINT32_MAX,
+        indices, values, &count, 1, &first);
+    npcdiplo::Get_Differential_Tech_List(game::id_player{1}, game::id_player{0}, 0, UINT32_MAX,
+        indices, values, &count, 1, &second);
+
+    DOCTEST_CHECK(first.categories[0] == 1);
+    DOCTEST_CHECK(second.categories[0] == 2);
+}

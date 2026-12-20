@@ -12,6 +12,7 @@ namespace TEST_AIDUDES {
     aidudes::s_ai_colony_context Context_();
     void Reset_();
     void Reset_Maintenance_Scrap_(bool add_replacement);
+    std::span<const int32_t, MAX_SHIPS> Ship_Worths_();
     void Reset_Maintenance_Scrap_With_Incomparable_Replacements_();
     void Reset_Doom_Star_Update_();
     void Reset_Doom_Star_Refit_();
@@ -52,7 +53,7 @@ DOCTEST_TEST_CASE("blockaded colony stops assigning farmers when recalculation d
 DOCTEST_TEST_CASE("maintenance marks a ship scrapped before recalculation and reassigns its officer") {
     TEST_AIDUDES::Reset_Maintenance_Scrap_(true);
 
-    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT);
+    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT, TEST_AIDUDES::Ship_Worths_());
 
     DOCTEST_CHECK(TEST_AIDUDES::Status_During_Recalculation_() == 7);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 7);
@@ -65,7 +66,7 @@ DOCTEST_TEST_CASE("maintenance marks a ship scrapped before recalculation and re
 DOCTEST_TEST_CASE("maintenance considers officer replacements in descending ship order") {
     TEST_AIDUDES::Reset_Maintenance_Scrap_With_Incomparable_Replacements_();
 
-    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT);
+    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT, TEST_AIDUDES::Ship_Worths_());
 
     DOCTEST_CHECK(TEST_AIDUDES::Status_During_Recalculation_() == 7);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].officer_id == game::NO_LEADER);
@@ -78,12 +79,20 @@ DOCTEST_TEST_CASE("maintenance considers officer replacements in descending ship
 DOCTEST_TEST_CASE("maintenance pools an officer when the scrapped ship has no replacement") {
     TEST_AIDUDES::Reset_Maintenance_Scrap_(false);
 
-    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT);
+    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT, TEST_AIDUDES::Ship_Worths_());
 
     DOCTEST_CHECK(TEST_AIDUDES::Status_During_Recalculation_() == 7);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].officer_id == game::NO_LEADER);
     DOCTEST_CHECK(game::current_state.leaders[0].location == -1);
     DOCTEST_CHECK(TEST_AIDUDES::Pooled_Officer_() == 0);
+}
+
+DOCTEST_TEST_CASE("maintenance scraps the first eligible slot when ship worths tie") {
+    TEST_AIDUDES::Reset_Maintenance_Scrap_(true);
+    const int32_t worths[MAX_SHIPS]{};
+    maintain::Kill_Ships(&game::current_state.players[0], false, false, SHIP_TYPE_COMBAT, worths);
+    DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 7);
+    DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].status != 7);
 }
 
 DOCTEST_TEST_CASE("ship scrapping uses the configured refund percentage") {

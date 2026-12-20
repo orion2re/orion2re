@@ -2,8 +2,6 @@
 #include "player_roster.h"
 
 namespace newtech {
-    int16_t best_category[12];
-
     int32_t tech_research_level_values[30] = {
         0,
         1,
@@ -70,8 +68,10 @@ namespace newtech {
         for (size_t i = 0; i < scores.size(); ++i) scores[i] = Get_Competition_Tech_Values(world, groups[i], player_id, context);
     }
 
-    void __cdecl Set_Competition_Tech_Values(game::id_player player_id) {
-        Compute_Competition_Tech_Values(game::current_state, player_id, best_category, Live_Research_Context(game::current_state));
+    s_competition_scores Competition_Tech_Scores(game::id_player player_id) {
+        s_competition_scores scores;
+        Compute_Competition_Tech_Values(game::current_state, player_id, scores.categories, Live_Research_Context(game::current_state));
+        return scores;
     }
 
     static int32_t Get_Competition_Player_Tech_Value(const s_player& player, uint16_t target_ai_group, const s_research_context& context) {
@@ -448,7 +448,13 @@ namespace newtech {
     }
 
     int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx) {
-        return Calc_Tech_Value_For_Player(player_roster::Find(game::current_state, player_id), tech_app_idx, best_category, Live_Research_Context(game::current_state));
+        if (!player_roster::Find(game::current_state, player_id)) return 0;
+        return Calc_Tech_Value(player_id, tech_app_idx, Competition_Tech_Scores(player_id));
+    }
+
+    int32_t Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores) {
+        return Calc_Tech_Value_For_Player(player_roster::Find(game::current_state, player_id), tech_app_idx,
+            scores.categories, Live_Research_Context(game::current_state));
     }
 
     int16_t Choose_Tech_Application(game::s_game_state& world, game::id_player player_id, const s_research_context& context) {
@@ -463,7 +469,6 @@ namespace newtech {
         bool all_gray_boxes = All_Gray_Boxes_Researched(player) != 0;
         int16_t scores[12];
         Compute_Competition_Tech_Values(world, player_id, scores, context);
-        if (&world == &game::current_state) std::ranges::copy(scores, best_category);
 
         for (int32_t i = 1; i < tech_choice_count; ++i) {
             if (player->tech_applications[i] == TECH_RESEARCH_STATUS_AVAILABLE &&

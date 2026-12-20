@@ -368,9 +368,6 @@ namespace NETTURN {
     }
 
     void __cdecl Client_Next_Turn() {
-        uint8_t star_has_nonplayer;
-        s_combfind_star_has_player star_has_player[MAX_PLAYERS];
-
         NETMOX::Net_Debug_Log(
             "Client_Next_Turn_: start local_player=%d stardate=%u local_net_id=%d host_id=%d sync=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
@@ -393,22 +390,22 @@ namespace NETTURN {
             "Client_Next_Turn_: left NEXT_TURN_READY sync=%u",
             (unsigned int)NETMOX::net.sync_state);
 
-        COMBFIND::current_star_has_player = star_has_player;
-        COMBFIND::current_star_has_nonplayer = &star_has_nonplayer;
+        std::optional<Turn_Checkpoint> checkpoint;
+        {
+            COMBFIND::s_star_presence presence;
+            COMBFIND::s_combat_selection selection{.current_star = &presence};
+            const COMBFIND::s_scoped_combat_selection binding(selection);
+            while (NETTURN::Must_Broadcast_AI_Player_Data()) {
+                MULTPLAY::Chat_Box_Input_Loop();
+            }
 
-        while (NETTURN::Must_Broadcast_AI_Player_Data()) {
-            MULTPLAY::Chat_Box_Input_Loop();
+            NETMOX::Send_Game_Orders();
+            NETMOX::Net_Debug_Log(
+                "Client_Next_Turn_: sent game orders sync=%u",
+                (unsigned int)NETMOX::net.sync_state);
+            checkpoint.emplace();
+            COMBFIND::Client_Combat_Loop();
         }
-
-        NETMOX::Send_Game_Orders();
-        NETMOX::Net_Debug_Log(
-            "Client_Next_Turn_: sent game orders sync=%u",
-            (unsigned int)NETMOX::net.sync_state);
-        const Turn_Checkpoint checkpoint;
-        COMBFIND::Client_Combat_Loop();
-
-        COMBFIND::current_star_has_player = nullptr;
-        COMBFIND::current_star_has_nonplayer = nullptr;
 
         strlcpy(MOX::temp_string, NETTURN::waiting_message_fmt, sizeof(MOX::temp_string));
         NETMOX::Net_Debug_Log("Client_Next_Turn_: waiting for broadcast game data payload");
@@ -445,7 +442,5 @@ namespace NETTURN {
                 (int)NETMOX::net.num_connected_players);
         }
 
-        COMBFIND::current_star_has_player = nullptr;
-        COMBFIND::current_star_has_nonplayer = nullptr;
     }
 } // namespace NETTURN

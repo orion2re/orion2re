@@ -665,10 +665,11 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
       movement reserves, strict waits, time warp, and fighter tracking in a
       transient `s_combat_context`. The screen arena still owns the buffers;
       native saves do not persist in-progress encounters.
-- [ ] Localize remaining calculation scratch as those operations are migrated:
-      `newtech::best_category`, `spy::spy_bonuses`, `npcdiplo::human_tech` and
-      `target_tech`, `maintain::ship_worths`, and `COMBFIND` search buffers.
-      Do not promote them or the extracted AI assessments into persistent state.
+- [x] Keep research scores, diplomacy candidates, spy bonuses, and maintenance
+      ship worths local to their passes. Carry prepared scores through the
+      technology demand menu instead of using a shared cache.
+- [x] Give `COMBFIND` search tables and client presence buffers separate scoped
+      lifetimes. Do not persist either scratch context or the AI assessments.
 - [ ] Keep map/homeworld generation counters and work buffers, temporary
       diplomacy proposals, network transport/cache data, and turn-checkpoint
       buffers in their operation/session contexts rather than serializing them

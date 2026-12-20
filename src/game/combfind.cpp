@@ -34,15 +34,24 @@ namespace COMBFIND {
 
     uint8_t messed_up_fleet_palette;
     uint8_t in_net_update;
-    s_combfind_target target;
-    game::owner_bitmap (*player_needs_to_attack)[MAX_STARS + 1];
-    int16_t* battle_stars;
-    uint8_t (*star_has_nonplayer)[MAX_STARS + 1];
-    int16_t n_battle_stars;
-    int8_t (*attack_confirmed)[MAX_PLAYERS][MAX_PLAYERS];
-    s_combfind_star_has_player (*star_has_player)[MAX_STARS + 1][MAX_PLAYERS];
-    uint8_t* current_star_has_nonplayer;
-    s_combfind_star_has_player* current_star_has_player;
+    namespace {
+        struct s_battle_search {
+            s_star_presence stars[MAX_STARS + 1];
+            game::owner_bitmap pending[MAX_STARS + 1]{};
+            int16_t battle_stars[MAX_STARS + 2];
+            int16_t count = 0;
+        };
+
+        s_battle_search* active_search;
+
+        struct s_search_binding {
+            s_battle_search* prior;
+            explicit s_search_binding(s_battle_search& search) : prior(std::exchange(active_search, &search)) {}
+            ~s_search_binding() { active_search = prior; }
+        };
+
+        s_combat_selection& Selection() { return *s_scoped_combat_selection::Get(); }
+    }
     char* research_treaty_msg;
     char* s_attacks_you_at_s_msg;
     char* outpost_destroyed_msg;
@@ -54,7 +63,7 @@ namespace COMBFIND {
     char* really_risk_war_msg;
     char* trade_treaty_msg;
 
-    void __cdecl Search_For_Battles() {
+    static void Run_Battle_Search() {
         MOX2::action_func_t saved_auto_fn;
         MOX2::Get_Auto_Function(&saved_auto_fn);
 
@@ -64,21 +73,10 @@ namespace COMBFIND {
 
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
 
-        s_combfind_star_has_player star_has_player_stack[MAX_STARS + 1][MAX_PLAYERS];
-        uint8_t star_has_nonplayer_stack[MAX_STARS + 1];
-        game::owner_bitmap player_needs_to_attack_stack[MAX_STARS + 1]{};
-        int16_t battle_stars_stack[MAX_STARS + 2];
-        int8_t attack_confirmed_buf[MAX_PLAYERS][MAX_PLAYERS];
-
-        star_has_player = &star_has_player_stack;
-        memset(&star_has_player_stack, 0, sizeof(star_has_player_stack));
-
-        star_has_nonplayer = &star_has_nonplayer_stack;
-        memset(&star_has_nonplayer_stack, 0, sizeof(star_has_nonplayer_stack));
-
-        player_needs_to_attack = &player_needs_to_attack_stack;
-
-        battle_stars = battle_stars_stack;
+        s_battle_search search;
+        const s_search_binding binding(search);
+        s_combat_selection selection;
+        const s_scoped_combat_selection selection_binding(selection);
 
         NETMOX::Net_Debug_Log(
             "Search_For_Battles: scratch ready player=%d stardate=%u",
@@ -90,11 +88,11 @@ namespace COMBFIND {
             if (owner != -1) {
                 const auto planet_idx = roster_colony.planet_id;
                 int16_t star_idx = game::Star_Row(current_state, current_state.planets.at(planet_idx).star_id);
-                (*star_has_player)[star_idx][owner].colony_count++;
+                search.stars[star_idx].players[owner].colony_count++;
             }
         }
 
-        (*star_has_nonplayer)[game::ANTARES_POSITION] |= 1;
+        search.stars[game::ANTARES_POSITION].nonplayer |= 1;
 
         for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
             if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
@@ -105,46 +103,46 @@ namespace COMBFIND {
                     int8_t owner = factions::Legacy_Code(ship->owner);
                     if (owner < MAX_PLAYERS) {
                         uint8_t ship_type = ship->d.ship_type;
-                        (*star_has_player)[loc][owner].has_player = 1;
-                        (*star_has_player)[loc][owner].ship_sizes[ship_type] = 1;
+                        auto& presence = search.stars[loc].players[owner];
+                        presence.has_player = 1;
+                        presence.ship_sizes[ship_type] = 1;
                         if (ship_type == SHIP_TYPE_TRANSPORT) {
-                            (*star_has_player)[loc][owner].has_transport = 1;
+                            presence.has_transport = 1;
                         } else if (ship_type == SHIP_TYPE_COMBAT) {
-                            (*player_needs_to_attack)[loc].set(owner);
+                            search.pending[loc].set(owner);
                         }
                     } else {
-                        (*star_has_nonplayer)[loc] |= (1 << ((owner - MAX_PLAYERS) & 0x1F));
-                        (*player_needs_to_attack)[loc].set(owner);
+                        search.stars[loc].nonplayer |= (1 << ((owner - MAX_PLAYERS) & 0x1F));
+                        search.pending[loc].set(owner);
                     }
                 }
             } else if (ship->d.ship_type == SHIP_TYPE_TRANSPORT && ship->status == 1) {
                 const int16_t star_idx = game::Ship_Target_Row(current_state, ship->position);
                 if (ship->position.kind != game::e_ship_location::in_flight || !Is_Star_Or_Antares_Location(star_idx, std::ssize(current_state.stars))) continue;
                 if (ship->turns_left == 1) {
-                    (*star_has_player)[star_idx][factions::Legacy_Code(ship->owner)].transport_count++;
+                    search.stars[star_idx].players[factions::Legacy_Code(ship->owner)].transport_count++;
                 } else {
-                    (*star_has_player)[star_idx][factions::Legacy_Code(ship->owner)].transport_unk = 1;
+                    search.stars[star_idx].players[factions::Legacy_Code(ship->owner)].transport_unk = 1;
                 }
             }
         }
 
-        n_battle_stars = 0;
         for (int16_t position = 0; position <= std::ssize(current_state.stars); ++position) {
             const auto i = position == std::ssize(current_state.stars) ? game::ANTARES_POSITION : position;
-            if ((*player_needs_to_attack)[i].any()) {
+            if (search.pending[i].any()) {
                 if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, i) == 0) {
-                    battle_stars[n_battle_stars++] = i;
+                    search.battle_stars[search.count++] = i;
                 }
             }
         }
 
-        RUSS::Shuffle_Sint(battle_stars, n_battle_stars);
+        RUSS::Shuffle_Sint(search.battle_stars, search.count);
 
         if (MOX::game_type < 2) { /* Case 0 (Single), Case 1 (Host) */
-            memset(attack_confirmed_buf, 0, sizeof(attack_confirmed_buf));
-            attack_confirmed = &attack_confirmed_buf;
+            int8_t attack_confirmed_buf[MAX_PLAYERS][MAX_PLAYERS]{};
+            selection.attack_confirmed = &attack_confirmed_buf;
 
-            while (n_battle_stars > 0) {
+            while (search.count > 0) {
                 int16_t star_idx;
                 auto attacker = game::NO_OWNER;
                 Pick_Star_And_Attacker(&star_idx, &attacker);
@@ -200,22 +198,21 @@ namespace COMBFIND {
                         const auto planet_idx = COMBFIND::Target_Colony_To_Planet(colony_idx);
                         game::Destination_Record_At_Row(current_state, star_idx).ignore_combat_ships.reset();
                         Do_1_Combat(game::Destination_At_Row(current_state, star_idx), attacker, factions::From_Legacy(defender_idx), planet_idx, nullptr, unk_flag);
-                        current_star_has_player = 0;
-                        current_star_has_nonplayer = 0;
+                        selection.current_star = nullptr;
                         Update_Player_Needs_To_Attack(star_idx, attacker, factions::From_Legacy(final_defender_idx));
                     }
                 } else {
                     break;
                 }
             }
-            attack_confirmed = nullptr;
+            selection.attack_confirmed = nullptr;
         } else if (MOX::game_type < 4) {
             NETMOX::net.sync_state = NET_SYNC_STATE_COMBAT_READY;
             Client_Combat_Loop();
             NETMOX::Net_Debug_Log(
                 "Search_For_Battles: combat loop exited sync=%u pending_stars=%d",
                 (unsigned int)NETMOX::net.sync_state,
-                (int)n_battle_stars);
+                (int)search.count);
             NETMOX::Mox_Send_Message((int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_COMBAT_PHASE_COMPLETE, nullptr, 0);
         }
 
@@ -233,14 +230,12 @@ namespace COMBFIND {
         MOX2::Put_Auto_Function(&saved_auto_fn);
         NETMOX::Net_Debug_Log(
             "Search_For_Battles: releasing scratch pending_stars=%d sync=%u",
-            (int)n_battle_stars,
+            (int)search.count,
             (unsigned int)NETMOX::net.sync_state);
-        n_battle_stars = 0;
-        star_has_player = nullptr;
-        star_has_nonplayer = nullptr;
-        player_needs_to_attack = nullptr;
-        battle_stars = nullptr;
+    }
 
+    void __cdecl Search_For_Battles() {
+        Run_Battle_Search();
         COLCALC::Check_For_Eliminated_Players();
     }
 
@@ -405,7 +400,7 @@ namespace COMBFIND {
     }
 
     void __cdecl Client_Combat_Loop() {
-        int8_t local_attack_confirmed[MAX_PLAYERS][MAX_PLAYERS];
+        int8_t local_attack_confirmed[MAX_PLAYERS][MAX_PLAYERS]{};
         s_battle_results local_battle_results_1;
         s_battle_results local_battle_results_2;
         s_battle_results local_battle_results_main{};
@@ -413,8 +408,8 @@ namespace COMBFIND {
         int16_t result;
 
         NETMOX::net.combat_results_data = &local_battle_results_main;
-        memset(local_attack_confirmed, 0, sizeof(local_attack_confirmed));
-        COMBFIND::attack_confirmed = (int8_t(*)[MAX_PLAYERS][MAX_PLAYERS])local_attack_confirmed;
+        auto& selection = Selection();
+        const auto prior_confirmed = std::exchange(selection.attack_confirmed, &local_attack_confirmed);
 
         while (NETMOX::net.sync_state >= NET_SYNC_STATE_COMBAT_READY && NETMOX::net.sync_state < NET_SYNC_STATE_COMBAT_COMPLETE) {
             RUSS::Mox_Update();
@@ -548,7 +543,7 @@ namespace COMBFIND {
         }
 
         NETMOX::net.combat_results_data = nullptr;
-        COMBFIND::attack_confirmed = nullptr;
+        selection.attack_confirmed = prior_confirmed;
         game::received_combat_order.reset();
         RUSS::Mox_Update();
     }
@@ -578,7 +573,7 @@ namespace COMBFIND {
 
         record.bc -= static_cast<int32_t>(dragon_bribe_bc);
 
-        (*star_has_nonplayer)[star_idx] &= 0xEF;
+        active_search->stars[star_idx].nonplayer &= 0xEF;
     }
 
     game::id_star Closest_Other_Colony_Star(const game::s_game_state& state, game::id_player player, game::id_star source) {
@@ -625,6 +620,8 @@ namespace COMBFIND {
  * @param player_idx Attacker whose legal targets are being collected.
  */
     void __cdecl Collect_Targets_For_Combat(int16_t star_idx, game::owner_slot attacker) {
+        auto& target = Selection().target;
+        auto& presence = active_search->stars[star_idx];
         const auto player_idx = attacker.code;
         target.num_colony_targets = 0;
 
@@ -646,7 +643,7 @@ namespace COMBFIND {
         target.num_player_targets = 0;
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             if (player_idx != i) {
-                s_combfind_star_has_player* status = &(*star_has_player)[star_idx][i];
+                auto* status = &presence.players[i];
                 if (status->has_player && status->colony_count == 0) {
                     if (Player_May_Attack_Player(attacker, current_state.players[i].id)) {
                         target.faction_targets[target.num_player_targets] = factions::From_Player(current_state.players.at(i).id);
@@ -656,7 +653,7 @@ namespace COMBFIND {
             }
         }
 
-        uint8_t mask = (*star_has_nonplayer)[star_idx];
+        uint8_t mask = presence.nonplayer;
         if (mask != 0) {
             for (int i = 0; i < 7; ++i) {
                 // Indices 8-14 represent non-player factions/monsters
@@ -670,10 +667,11 @@ namespace COMBFIND {
         }
     }
 
-    game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination) {
+    game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
+        std::span<const game::owner_bitmap, MAX_STARS + 1> pending) {
         const auto star_idx = game::Destination_Row(current_state, destination);
         if (star_idx < 0) return game::NO_OWNER;
-        const auto needs_attack = (*player_needs_to_attack)[star_idx];
+        const auto needs_attack = pending[star_idx];
         auto attacker = game::NO_OWNER;
         int32_t count = 0;
 
@@ -708,7 +706,9 @@ namespace COMBFIND {
     }
 
     void __cdecl Pick_Star_And_Attacker(int16_t* star_idx_ptr, game::owner_slot* attacker) {
-        int16_t star_list_idx = n_battle_stars - 1;
+        auto& search = *active_search;
+        const auto& target = Selection().target;
+        int16_t star_list_idx = search.count - 1;
         *star_idx_ptr = -1;
         *attacker = game::NO_OWNER;
 
@@ -716,7 +716,7 @@ namespace COMBFIND {
             RUSS::Mox_Update();
 
             // Get star index from the pending battle stars list
-            int16_t star_idx = battle_stars[star_list_idx];
+            int16_t star_idx = search.battle_stars[star_list_idx];
             *star_idx_ptr = star_idx;
 
             if ((MOX::game_type == 2 || MOX::game_type == 3) && COMBFIND::Some_Star_Player_Is_Busy(*star_idx_ptr)) {
@@ -725,18 +725,18 @@ namespace COMBFIND {
                 *star_idx_ptr = -1;
             } else {
                 do {
-                    *attacker = COMBFIND::Pick_Attacker_At_Star(game::Destination_At_Row(current_state, *star_idx_ptr));
+                    *attacker = Pick_Attacker_At_Star(game::Destination_At_Row(current_state, *star_idx_ptr), search.pending);
 
                     if (*attacker == game::NO_OWNER) {
                         // No valid attacker found at this star, remove the star from the list by swapping with last
                         int16_t current_list_idx = star_list_idx;
                         *star_idx_ptr = -1;
-                        n_battle_stars--;
+                        search.count--;
                         star_list_idx--;
-                        battle_stars[current_list_idx] = battle_stars[n_battle_stars];
+                        search.battle_stars[current_list_idx] = search.battle_stars[search.count];
                     } else {
                         // Mark this player as processed for this star in the current pick
-                        (*player_needs_to_attack)[*star_idx_ptr].reset(attacker->code);
+                        search.pending[*star_idx_ptr].reset(attacker->code);
 
                         COMBFIND::Collect_Targets_For_Combat(*star_idx_ptr, *attacker);
 
@@ -795,12 +795,13 @@ namespace COMBFIND {
         star_idx = game::Star_Row(game::current_state, star->id);
         Reset_One_Shot_System_Special(star);
 
-        if (star->system_special != SYSTEM_SPECIAL_NO_SPECIAL && (*star_has_nonplayer)[star_idx] == 0) {
+        auto& presence = active_search->stars[star_idx];
+        if (star->system_special != SYSTEM_SPECIAL_NO_SPECIAL && presence.nonplayer == 0) {
             eligible_player_count = 0;
             memset(player_present, 0, sizeof(player_present));
 
             for (int i = 0; i < game::current_state.player_count; ++i) {
-                if ((*star_has_player)[star_idx][i].has_player != 0) {
+                if (presence.players[i].has_player != 0) {
                     player_present[i] = 1;
                     eligible_player_count++;
                 }
@@ -826,7 +827,7 @@ namespace COMBFIND {
                         const auto colony_id = INITGAME::Init_Colony(current_state, game::NO_COLONY, id, current_state.players[player_idx].id);
                         if (colony_id == game::NO_COLONY) break;
                         star->system_special = player_idx + 70;
-                        (*star_has_player)[star_idx][player_idx].colony_count = 1;
+                        presence.players[player_idx].colony_count = 1;
                         auto* colony = &game::current_state.colonies.at(colony_id);
 
                         limit = COLCALC::Colony_Race_Pop_Limit(colony, player_idx);
@@ -945,7 +946,8 @@ namespace COMBFIND {
         const auto star = destination.star_id.get();
         if (!current_state.stars.contains(star)) return;
 
-        if (COMBFIND::target.num_colony_targets > 0 || COMBFIND::target.num_player_targets > 0) {
+        const auto& target = Selection().target;
+        if (target.num_colony_targets > 0 || target.num_player_targets > 0) {
             video::Set_Page_Off();
             MAINSCR::Draw_Mini_Main_Screen();
             video::Copy_Off_To_Back();
@@ -1022,7 +1024,8 @@ namespace COMBFIND {
         const auto star_idx = game::Destination_Row(current_state, destination);
         if (star_idx < 0) return;
 
-        if (COMBFIND::target.num_colony_targets > 0 || COMBFIND::target.num_player_targets > 0) {
+        const auto& target = Selection().target;
+        if (target.num_colony_targets > 0 || target.num_player_targets > 0) {
             s_player* player = &game::current_state.players[player_idx];
             auto sneak_attack_target = game::NO_PLAYER;
 
@@ -1054,8 +1057,8 @@ namespace COMBFIND {
 
             // Only consider player targets if there is no sneak attack target at this star or no valid colony target found
             if (sneak_attack_target == game::NO_PLAYER || best_colony_idx == game::NO_COLONY) {
-                for (int16_t i = 0; i < COMBFIND::target.num_player_targets; ++i) {
-                    const auto enemy = COMBFIND::target.faction_targets[i].get();
+                for (int16_t i = 0; i < target.num_player_targets; ++i) {
+                    const auto enemy = target.faction_targets[i].get();
                     const auto enemy_idx = enemy.code;
                     const bool is_sneak_target = sneak_attack_target != game::NO_PLAYER && factions::From_Player(sneak_attack_target) == enemy;
                     uint32_t enemy_str = enemy_strength[enemy_idx];
@@ -1129,13 +1132,15 @@ namespace COMBFIND {
     }
 
     void __cdecl Update_Player_Needs_To_Attack(int16_t star_idx, game::owner_slot first, game::owner_slot second) {
+        auto& search = *active_search;
+        const auto& presence = search.stars[star_idx];
         for (const auto owner : {first, second}) {
             const auto slot = owner.code;
             if (slot < 0 || slot >= 15) continue;
             const bool present = slot < MAX_PLAYERS
-                ? (*star_has_player)[star_idx][slot].has_player != 0
-                : (((*star_has_nonplayer)[star_idx] >> slot) & 1) != 0;
-            if (!present) (*player_needs_to_attack)[star_idx].reset(slot);
+                ? presence.players[slot].has_player != 0
+                : ((presence.nonplayer >> slot) & 1) != 0;
+            if (!present) search.pending[star_idx].reset(slot);
         }
     }
 
@@ -1167,14 +1172,15 @@ namespace COMBFIND {
         }
         if (!current_state.stars.contains(destination.star_id.get())) return;
 
-        if (COMBFIND::target.num_colony_targets > 0) {
+        const auto& target = Selection().target;
+        if (target.num_colony_targets > 0) {
             lucky_count = 0;
             non_lucky_count = 0;
             lucky_target = game::NO_COLONY;
             non_lucky_target = game::NO_COLONY;
 
-            for (i = 0; i < (int)COMBFIND::target.num_colony_targets; ++i) {
-                game::id_colony colony_idx = COMBFIND::target.colony_targets[i].get();
+            for (i = 0; i < (int)target.num_colony_targets; ++i) {
+                game::id_colony colony_idx = target.colony_targets[i].get();
                 const auto owner = current_state.colonies.at(colony_idx).owner;
 
                 if (current_state.players.at(owner.id).traits[TRAIT_LUCKY] != 0) {
@@ -1198,14 +1204,14 @@ namespace COMBFIND {
             return;
         }
 
-        if (COMBFIND::target.num_player_targets > 0) {
+        if (target.num_player_targets > 0) {
             lucky_count = 0;
             non_lucky_count = 0;
             auto lucky_player = game::NO_OWNER;
             auto non_lucky_player = game::NO_OWNER;
 
-            for (i = 0; i < (int)COMBFIND::target.num_player_targets; ++i) {
-                const auto faction = COMBFIND::target.faction_targets[i].get();
+            for (i = 0; i < (int)target.num_player_targets; ++i) {
+                const auto faction = target.faction_targets[i].get();
                 const auto player = factions::Player(faction);
 
                 // If player is valid index and not lucky, prioritize them
@@ -1276,6 +1282,7 @@ namespace COMBFIND {
  * @return Nonzero when the attack is confirmed.
  */
     int8_t __cdecl Human_Confirms_Attack(game::id_player player, game::owner_slot target) {
+        const auto attack_confirmed = Selection().attack_confirmed;
         const auto opponent = factions::Player(target);
         const auto player_idx = player.id;
         const auto target_idx = opponent.id;
@@ -1335,7 +1342,7 @@ namespace COMBFIND {
  * @param src Source target-selection state.
  */
     void __cdecl Copy_Target_Info(s_combfind_target* src) {
-        target = *src;
+        if (auto* selection = s_scoped_combat_selection::Get()) selection->target = *src;
     }
 
     int8_t __cdecl Player_May_Attack_Player(game::owner_slot attacking_owner, game::id_player target) {
@@ -1397,7 +1404,7 @@ namespace COMBFIND {
     int8_t __cdecl Some_Star_Player_Is_Busy(int16_t star_idx) {
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                s_combfind_star_has_player& star_info = (*COMBFIND::star_has_player)[star_idx][i];
+                const auto& star_info = active_search->stars[star_idx].players[i];
 
                 if (star_info.colony_count != 0 || star_info.has_player != 0) {
                     if (NETMOX::net.player_net_info[i].combat_attacker_id.get().code != -1) {
@@ -1417,21 +1424,15 @@ namespace COMBFIND {
     }
 
     void __cdecl Decode_Star_Player_Presence(NETPROTO::Packet_Reader_* reader, int16_t star_idx) {
-        s_combfind_star_has_player* dest;
-
-        if (star_idx == -1) {
-            dest = current_star_has_player;
-        } else {
-            dest = (*star_has_player)[star_idx];
+        const auto* selection = s_scoped_combat_selection::Get();
+        auto* presence = star_idx == -1 ? (selection ? selection->current_star : nullptr)
+            : active_search && star_idx >= 0 && star_idx <= MAX_STARS ? &active_search->stars[star_idx] : nullptr;
+        if (!presence) {
+            reader->Skip(sizeof(s_star_presence::players) + sizeof(uint8_t));
+            return;
         }
-
-        reader->Read_Bytes(dest, MAX_PLAYERS * sizeof(*dest));
-
-        if (star_idx == -1) {
-            *current_star_has_nonplayer = reader->Read_Uint8();
-        } else {
-            (*star_has_nonplayer)[star_idx] = reader->Read_Uint8();
-        }
+        reader->Read_Bytes(presence->players, sizeof(presence->players));
+        presence->nonplayer = reader->Read_Uint8();
     }
 
     static int16_t Russ_Combat(game::owner_slot attacker, game::owner_slot defender, game::s_combat_fleets& fleets,
@@ -1471,13 +1472,12 @@ namespace COMBFIND {
             memset(result, 0, sizeof(*result));
         }
 
+        auto& selection = Selection();
         if (MOX::game_type < 2 || MOX::game_type > 3) {
-            current_star_has_player = &(*star_has_player)[star_idx][0];
-            current_star_has_nonplayer = &(*star_has_nonplayer)[star_idx];
+            selection.current_star = &active_search->stars[star_idx];
         } else {
             if (NETMOX::net.local_net_id == NETMOX::net.net_host_id) {
-                current_star_has_player = &(*star_has_player)[star_idx][0];
-                current_star_has_nonplayer = &(*star_has_nonplayer)[star_idx];
+                selection.current_star = &active_search->stars[star_idx];
             }
             if (MOX::Legacy_Local_Player_Slot() == plr1_idx && current_state.rules.strategic_combat_flag == 0) {
                 char* star_or_planet_name;
@@ -1516,13 +1516,13 @@ namespace COMBFIND {
 
         if (result->player_info.combat_result >= 0) {
             if (const auto player = factions::Player(defending_owner); player != game::NO_PLAYER) {
-                if (current_star_has_player[plr1_idx].ship_sizes[SHIP_TYPE_COMBAT] == 0 && colony_idx == game::NO_COLONY) {
+                if (selection.current_star->players[plr1_idx].ship_sizes[SHIP_TYPE_COMBAT] == 0 && colony_idx == game::NO_COLONY) {
                     Kill_Noncombat_Ships(fleets.defender, star_idx, player);
                 } else {
                     Determine_Retreat_Ships(star_idx, player, colony_idx);
                 }
             } else {
-                *current_star_has_nonplayer &= ~(1 << (plr1_idx - MAX_PLAYERS));
+                selection.current_star->nonplayer &= ~(1 << (plr1_idx - MAX_PLAYERS));
             }
         }
 
@@ -1530,7 +1530,7 @@ namespace COMBFIND {
             if (const auto player = factions::Player(attacking_owner); player != game::NO_PLAYER) {
                 Determine_Retreat_Ships(star_idx, player, game::NO_COLONY);
             } else {
-                *current_star_has_nonplayer &= ~(1 << (plr2_idx - MAX_PLAYERS));
+                selection.current_star->nonplayer &= ~(1 << (plr2_idx - MAX_PLAYERS));
             }
 
             if (plr2_idx == 9) { // Guardian defeated
@@ -1550,7 +1550,7 @@ namespace COMBFIND {
                     if (plr1_idx < MAX_PLAYERS) {
                         Reset_Combat_Ships_At_Current_Star_Has_Player(factions::Player(defending_owner));
                     } else {
-                        *current_star_has_nonplayer &= ~(1 << (plr1_idx - MAX_PLAYERS));
+                        selection.current_star->nonplayer &= ~(1 << (plr1_idx - MAX_PLAYERS));
                     }
                 }
             }
@@ -1568,14 +1568,14 @@ namespace COMBFIND {
 
             if (star_idx == game::ANTARES_POSITION) { // Antares victory
                 game::current_state.players[plr2_idx].captured_antares = 1;
-                for (auto& waiting : *player_needs_to_attack) waiting.reset();
+                for (auto& waiting : active_search->pending) waiting.reset();
             } else {
                 fleets = gather_fleets();
                 if (fleets.attacker.empty()) {
                     if (plr2_idx < MAX_PLAYERS) {
                         Reset_Combat_Ships_At_Current_Star_Has_Player(factions::Player(attacking_owner));
                     } else {
-                        *current_star_has_nonplayer &= ~(1 << (plr2_idx - MAX_PLAYERS));
+                        selection.current_star->nonplayer &= ~(1 << (plr2_idx - MAX_PLAYERS));
                     }
                 }
                 if (colony_idx != game::NO_COLONY && legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner) != -1) {
@@ -1745,19 +1745,20 @@ namespace COMBFIND {
                 game::Ship_Orbit_Row(current_state, ship->position) == star_idx) SHIPS::Kill_Ship(*ship);
         }
 
-        current_star_has_player[owner_idx].has_player = 0;
+        Selection().current_star->players[owner_idx].has_player = 0;
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
     }
 
     void __cdecl Determine_Retreat_Ships(int16_t star_idx, game::id_player player, game::id_colony colony_idx) {
+        auto& presence = Selection().current_star->players;
         if (player.id >= MAX_PLAYERS) return;
         const auto p_idx = player.id;
         const auto owner = factions::From_Player(player);
         bool should_retreat_or_die = false;
         const auto ships = game::Ships_In_Battle_Orbit(current_state, star_idx, game::Received_Combat_Order(current_state, star_idx));
 
-        if (colony_idx != game::NO_COLONY || COMBFIND::current_star_has_player[p_idx].colony_count == 0) {
-            if (COMBFIND::current_star_has_player[p_idx].colony_count < 2) {
+        if (colony_idx != game::NO_COLONY || presence[p_idx].colony_count == 0) {
+            if (presence[p_idx].colony_count < 2) {
                 should_retreat_or_die = true;
             }
         }
@@ -1786,7 +1787,7 @@ namespace COMBFIND {
                         SHIPS::Kill_Ship(*ship);
                     }
                 }
-                COMBFIND::current_star_has_player[p_idx].has_player = 0;
+                presence[p_idx].has_player = 0;
                 return;
             } else {
                 // Otherwise the fleet enters retreat status.
@@ -1797,7 +1798,7 @@ namespace COMBFIND {
                         ship->status = 9; // Status 9: retreating/travelling
                     }
                 }
-                COMBFIND::current_star_has_player[p_idx].has_player = 0;
+                presence[p_idx].has_player = 0;
                 MAINSCR::Update_Ship_Icons_In_Between_Turns();
                 return;
             }
@@ -1815,19 +1816,20 @@ namespace COMBFIND {
         }
 
         if (!ships_remaining) {
-            COMBFIND::current_star_has_player[p_idx].has_player = 0;
+            presence[p_idx].has_player = 0;
         }
     }
 
     void __cdecl Reset_Combat_Ships_At_Current_Star_Has_Player(game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         const auto player_idx = player.id;
-        current_star_has_player[player_idx].ship_sizes[SHIP_TYPE_COMBAT] = 0;
-        current_star_has_player[player_idx].has_player = 0;
+        auto& presence = Selection().current_star->players[player_idx];
+        presence.ship_sizes[SHIP_TYPE_COMBAT] = 0;
+        presence.has_player = 0;
 
         for (int i = 0; i < SHIP_TYPE_COUNT; ++i) {
-            if (current_star_has_player[player_idx].ship_sizes[i] != 0) {
-                current_star_has_player[player_idx].has_player = 1;
+            if (presence.ship_sizes[i] != 0) {
+                presence.has_player = 1;
             }
         }
     }
@@ -1847,6 +1849,8 @@ namespace COMBFIND {
     }
 
     void __cdecl Get_Ship_Strength_Info(uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, game::id_player player) {
+        const auto& search = *active_search;
+        const auto& presence = search.stars[star_idx];
         const auto player_owner = factions::From_Player(player);
         uint32_t ship_size_sum = 0;
 
@@ -1865,16 +1869,16 @@ namespace COMBFIND {
 
                     for (int16_t p = 0; p < game::current_state.player_count; ++p) {
                         if (player != current_state.players[p].id) {
-                            if ((*star_has_player)[star_idx][p].has_player != 0 ||
-                                (*star_has_player)[star_idx][p].colony_count != 0) {
+                            if (presence.players[p].has_player != 0 ||
+                                presence.players[p].colony_count != 0) {
                                 player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, factions::From_Player(current_state.players[p].id));
                             }
                         }
                     }
 
                     for (int16_t np = MAX_PLAYERS; np < 15; ++np) {
-                        if ((((*star_has_nonplayer)[star_idx] >> (np - MAX_PLAYERS)) & 1) != 0 &&
-                            !(*player_needs_to_attack)[star_idx].test(np)) {
+                        if (((presence.nonplayer >> (np - MAX_PLAYERS)) & 1) != 0 &&
+                            !search.pending[star_idx].test(np)) {
                             player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, factions::From_Legacy(np));
                         }
                     }
@@ -1912,6 +1916,8 @@ namespace COMBFIND {
         uint32_t* best_score,
         game::id_colony* best_colony_idx,
         game::id_player preferred_owner) {
+        const auto& presence = active_search->stars[star_idx];
+        const auto& target = Selection().target;
         *best_score = 0;
         *best_colony_idx = game::NO_COLONY;
 
@@ -1943,19 +1949,19 @@ namespace COMBFIND {
 
                 bool is_valid = false;
                 if (our_space_str != 0 || our_ground_str != 0 ||
-                    (*star_has_player)[star_idx][player_idx].has_transport != 0 ||
+                    presence.players[player_idx].has_transport != 0 ||
                     player_is_omni ||
                     colony->outpost_flag != 0) {
                     if (our_space_str > enemy_space_str && our_ground_str > enemy_ground_str) {
-                        bool condition2 = ((*star_has_player)[star_idx][owner].colony_count < 2 ||
+                        bool condition2 = (presence.players[owner].colony_count < 2 ||
                             our_ground_str != 0 ||
-                            (*star_has_player)[star_idx][player_idx].has_transport != 0 ||
+                            presence.players[player_idx].has_transport != 0 ||
                             player_is_omni);
 
                         if (condition2 || enemy_space_str_vs != 0) {
                             if (colony->n_pops != 1 ||
                                 POP::Group_Player(colony->pop[0]) != player ||
-                                (*star_has_player)[star_idx][player_idx].ship_sizes[SHIP_TYPE_TRANSPORT] != 0 ||
+                                presence.players[player_idx].ship_sizes[SHIP_TYPE_TRANSPORT] != 0 ||
                                 game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_RUTHLESS) {
                                 is_valid = true;
                             }
@@ -2017,6 +2023,7 @@ namespace COMBFIND {
 
     static void Do_Attacker_Beat_Colony_Stuff(std::span<const game::id_ship> keys, game::owner_slot attacking_owner, game::id_colony colony_idx, s_battle_results* results) {
         if (keys.empty()) return;
+        auto& presence = *Selection().current_star;
         const auto attacker_id = attacking_owner.code;
         const auto attacker = factions::Player(attacking_owner);
         auto* colony = &current_state.colonies.at(colony_idx);
@@ -2057,7 +2064,7 @@ namespace COMBFIND {
         if (colony->outpost_flag != 0) {
             results->outpost_destroyed_flag = 1;
             BOMB::Destroy_Colony(current_state, colony_id, 1);
-            COMBFIND::current_star_has_player[colony_owner].colony_count--;
+            presence.players[colony_owner].colony_count--;
         } else if (attacker.id < MAX_PLAYERS) {
             if (game::current_state.players[attacker_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
                 bool is_active_player = false;
@@ -2092,7 +2099,7 @@ namespace COMBFIND {
                                 results->info.planet_destroyed_flag = 1;
                                 BOMB::Destroy_Colony(current_state, colony_id, 2);
                                 ERIC::Play_Planetary_Destruction_Flic();
-                                COMBFIND::current_star_has_player[colony_owner].colony_count--;
+                                presence.players[colony_owner].colony_count--;
                                 current_state.planets.at(planet_idx).planet_type = PLANET_TYPE_ASTEROID;
                                 if (current_state.planets.at(planet_idx).planet_special != SYSTEM_SPECIAL_NO_SPECIAL) {
                                     current_state.planets.at(planet_idx).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
@@ -2116,7 +2123,7 @@ namespace COMBFIND {
                                 if (results->bomb.colony_wiped_out != 0) {
                                     if (const auto* target = find_target(); target && legacy_world::Encode_Player_Slot(target->owner) == colony_owner) {
                                         BOMB::Destroy_Colony(current_state, colony_id, 1);
-                                        COMBFIND::current_star_has_player[colony_owner].colony_count--;
+                                        presence.players[colony_owner].colony_count--;
                                     }
                                     loop_done = true;
                                 } else {
@@ -2144,8 +2151,8 @@ namespace COMBFIND {
                                 NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, 0);
 
                                 if (const auto* target = find_target(); target && legacy_world::Encode_Player_Slot(target->owner) == attacker_id) {
-                                    COMBFIND::current_star_has_player[attacker_id].colony_count++;
-                                    COMBFIND::current_star_has_player[colony_owner].colony_count--;
+                                    presence.players[attacker_id].colony_count++;
+                                    presence.players[colony_owner].colony_count--;
                                 }
                                 COMBFIND::messed_up_fleet_palette = 1;
                                 loop_done = true;
@@ -2159,8 +2166,8 @@ namespace COMBFIND {
                                     SCIENCE::Show_Off_Captured_Tech_At_Planet(results->info.captured_techs_data, results->info.captured_tech_id, planet_idx);
                                 }
                                 NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, remaining_pop);
-                                COMBFIND::current_star_has_player[attacker_id].colony_count++;
-                                COMBFIND::current_star_has_player[colony_owner].colony_count--;
+                                presence.players[attacker_id].colony_count++;
+                                presence.players[colony_owner].colony_count--;
                                 loop_done = true;
                                 break;
                             }
@@ -2186,8 +2193,8 @@ namespace COMBFIND {
                 if (ERIC::Player_Can_Mind_Control_Colony(attacker, colony_idx)) {
                     results->info.is_mind_controlled = 1;
                     invasion::Change_Colony_Ownership(colony_id, colony, attacker, &results->info);
-                    COMBFIND::current_star_has_player[attacker_id].colony_count++;
-                    COMBFIND::current_star_has_player[colony_owner].colony_count--;
+                    presence.players[attacker_id].colony_count++;
+                    presence.players[colony_owner].colony_count--;
                 } else {
                     const auto attackers = active_keys();
                     if (attackers.empty()) return;
@@ -2317,8 +2324,8 @@ namespace COMBFIND {
                         NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, 0);
 
                         if (const auto* target = find_target(); target && legacy_world::Encode_Player_Slot(target->owner) == attacker_id) {
-                            COMBFIND::current_star_has_player[attacker_id].colony_count++;
-                            COMBFIND::current_star_has_player[colony_owner].colony_count--;
+                            presence.players[attacker_id].colony_count++;
+                            presence.players[colony_owner].colony_count--;
                         }
 
                         if (game::current_state.players[attacker_id].objectives == PLAYER_OBJECTIVE_HUMAN || game::current_state.players[colony_owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
@@ -2385,14 +2392,8 @@ namespace COMBFIND {
                     SHIPS::Kill_Ship(*ship);
                 }
             }
-            uint8_t* star_has_nonplayer = COMBFIND::current_star_has_nonplayer;
-            if (COMBFIND::star_has_nonplayer != nullptr) {
-                star_has_nonplayer = &(*COMBFIND::star_has_nonplayer)[star_idx];
-            }
-            // Multiplayer clients only track the active combat star through current_star_has_nonplayer.
-            if (star_has_nonplayer != nullptr) {
-                *star_has_nonplayer &= 0xFE;
-            }
+            auto& nonplayer = active_search ? active_search->stars[star_idx].nonplayer : presence.nonplayer;
+            nonplayer &= 0xFE;
         }
 
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
@@ -2474,18 +2475,8 @@ namespace COMBFIND {
             return;
         }
 
-        if (battle_stars == nullptr ||
-            player_needs_to_attack == nullptr ||
-            star_has_player == nullptr ||
-            star_has_nonplayer == nullptr) {
-            if (n_battle_stars != 0) {
-                NETMOX::Net_Debug_Log(
-                    "Do_Net_Combat_Update: deferred outside battle search pending_stars=%d sync=%u",
-                    (int)n_battle_stars,
-                    (unsigned int)NETMOX::net.sync_state);
-            }
-            return;
-        }
+        if (!active_search) return;
+        auto& search = *active_search;
 
         (void)unused;
         RUSS::Mox_Update();
@@ -2577,7 +2568,7 @@ namespace COMBFIND {
                     case NET_PLAYER_STATE_HUMAN_DIPLOMACY_IGNORED: {
                         Do_Nonhuman_Attack_Against_Human(current_state.players[i].id);
                         if (const auto position = game::Destination_Row(current_state, NETMOX::net.player_net_info[i].combat_destination); position >= 0)
-                            (*star_has_nonplayer)[position] &= 0xef;
+                            search.stars[position].nonplayer &= 0xef;
                         NETMOX::net.player_net_info[i].player_state = NET_PLAYER_STATE_COMBAT_RESULTS_POPUP;
                         NETMOX::net.sync_phase_active_flag = 0;
                         NETMOX::net.player_net_info[12].combat_attacker_id = game::NO_OWNER;
@@ -2598,7 +2589,7 @@ namespace COMBFIND {
             }
         }
 
-        if (n_battle_stars == 0) {
+        if (search.count == 0) {
             bool waiting_for_combat_ready_player = false;
             for (int16_t i = 0; i < game::current_state.player_count; ++i) {
                 if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN && NETMOX::net.player_net_info[i].player_state != NET_PLAYER_STATE_COMBAT_READY) {
@@ -2637,6 +2628,7 @@ namespace COMBFIND {
         auto target_defender = game::NO_OWNER;
         game::id_colony target_colony_idx = game::NO_COLONY;
 
+        auto& target = Selection().target;
         for (int16_t j = 0; j < target.num_player_targets; ++j) {
             const auto target_player = target.faction_targets[j].get().code;
             NETMOX::net.player_net_info[target_player].combat_destination = game::Destination_At_Row(current_state, star_id);
@@ -2784,20 +2776,9 @@ namespace COMBFIND {
     }
 
     void __cdecl Send_Star_Player_Presence(NETPROTO::Packet_Writer_* writer, int16_t star_idx) {
-        s_combfind_star_has_player* src;
-        if (star_idx == -1) {
-            src = current_star_has_player;
-        } else {
-            src = (*star_has_player)[star_idx];
-        }
-
-        writer->Write_Bytes(src, MAX_PLAYERS * sizeof(*src));
-
-        if (star_idx != -1) {
-            writer->Write_Uint8((*star_has_nonplayer)[star_idx]);
-        } else {
-            writer->Write_Uint8(*current_star_has_nonplayer);
-        }
+        const auto& presence = star_idx == -1 ? *Selection().current_star : active_search->stars[star_idx];
+        writer->Write_Bytes(presence.players, sizeof(presence.players));
+        writer->Write_Uint8(presence.nonplayer);
     }
 
     void __cdecl GNN_Reports_Combat(game::owner_slot first, game::owner_slot second) {

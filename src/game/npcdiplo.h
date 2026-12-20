@@ -3,11 +3,11 @@
 #include <cstdint>
 #include "object_ids.h"
 
-namespace npcdiplo {
-    int32_t Tech_Trade_Value(game::id_player player, game::id_player other, int16_t tech_app_idx);
-    extern s_npcdiplo_tech human_tech[TECH_APP_COUNT];
+namespace newtech { struct s_competition_scores; }
 
-    extern s_npcdiplo_tech target_tech[TECH_APP_COUNT];
+namespace npcdiplo {
+    int32_t Tech_Trade_Value(game::id_player player, game::id_player other, int16_t tech_app_idx,
+        const newtech::s_competition_scores& scores);
     extern uint16_t ai_surrender_delay;
 
     /// Computes the reaction score for a proposed technology exchange.
@@ -112,7 +112,8 @@ namespace npcdiplo {
         uint8_t* tech_list_indices,
         int32_t* tech_list_values,
         int16_t* tech_count,
-        int16_t sort_flag);
+        int16_t sort_flag,
+        newtech::s_competition_scores* prepared_scores = nullptr);
 
     /// Rewrites a diplomacy message into a rejection when proposal fatigue is too high.
     /// @param player_idx Player evaluating the proposal.

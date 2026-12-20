@@ -1,20 +1,20 @@
 #include "pch.h"
 
 namespace npcdiplo {
-    s_npcdiplo_tech human_tech[TECH_APP_COUNT];
     uint16_t ai_surrender_delay = 150;
 
     int32_t Tech_Trade_Value(
         game::id_player recipient,
         game::id_player other,
-        int16_t tech_app_idx) {
+        int16_t tech_app_idx,
+        const newtech::s_competition_scores& scores) {
         s_player* player = &game::current_state.players.at(recipient.id);
         if (player->tech_applications[tech_app_idx] == TECH_RESEARCH_STATUS_RESEARCHED ||
             !COLCALC::Player_May_Get_Tech_App(player, tech_app_idx)) {
             return 0;
         }
 
-        int32_t tech_value = newtech::Calc_Tech_Value(recipient, tech_app_idx);
+        int32_t tech_value = newtech::Calc_Tech_Value(recipient, tech_app_idx, scores);
         if (tech_value == 0 &&
             player->objectives == PLAYER_OBJECTIVE_HUMAN &&
             game::current_state.players.at(other.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
@@ -36,17 +36,20 @@ namespace npcdiplo {
         uint8_t* tech_list_indices,
         int32_t* tech_list_values,
         int16_t* tech_count,
-        int16_t sort_flag) {
+        int16_t sort_flag,
+        newtech::s_competition_scores* prepared_scores) {
         *tech_count = 0;
 
         if (player.id >= MAX_PLAYERS || other.id >= MAX_PLAYERS) return;
         const auto player_idx = player.id;
         const auto other_player_idx = other.id;
-        newtech::Set_Competition_Tech_Values(player);
+        const auto scores = newtech::Competition_Tech_Scores(player);
+        if (prepared_scores) *prepared_scores = scores;
+        s_npcdiplo_tech human_tech[TECH_APP_COUNT];
 
         for (int16_t tech_idx = 0; tech_idx < 204; ++tech_idx) {
             if (game::current_state.players[other_player_idx].tech_applications[tech_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                uint32_t tech_value = Tech_Trade_Value(player, other, tech_idx);
+                uint32_t tech_value = Tech_Trade_Value(player, other, tech_idx, scores);
 
                 if (tech_idx == TECH_APP_CONFEDERATION && game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_FEUDAL) {
                     tech_value = 0;
