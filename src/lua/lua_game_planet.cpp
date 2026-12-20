@@ -342,17 +342,18 @@ namespace orion2re::lua::game::internal {
         }
 
         struct s_colony_proxy {
-            std::int16_t colony_id;
-            std::int16_t planet_id;
+            id_colony colony_id;
+            id_planet planet_id;
             std::uint64_t topology_generation;
             std::uint64_t planet_generation;
         };
 
-        std::int16_t Colony_Planet_(std::int16_t id) {
-            if (MOX::colony == nullptr || id < 0 || id >= MOX::NUM_COLONIES || MOX::NUM_COLONIES > MAX_COLONIES) return -1;
-            const auto planet = MOX::colony[id].planet;
+        id_planet Colony_Planet_(id_colony id) {
+            const auto colony = current_state.colonies.find(id);
+            if (colony == current_state.colonies.end()) return NO_PLANET;
+            const auto planet = colony->second.planet_id;
             std::int16_t system;
-            return Resolve_Planet_System(planet, &system) && MOX::planet[planet].colony_index == id ? planet : -1;
+            return Resolve_Planet_System(planet, &system) && Resolve_Planet_Record_(planet)->colony_id == id ? planet : NO_PLANET;
         }
 
         int Colony_Index_(lua_State* lua_state) {
@@ -360,17 +361,17 @@ namespace orion2re::lua::game::internal {
             const char* key = luaL_checkstring(lua_state, 2);
             const bool valid = proxy->topology_generation == topology_generation_ &&
                 Colony_Planet_(proxy->colony_id) == proxy->planet_id &&
-                Current_Generation_(planet_generations_, proxy->planet_id) == proxy->planet_generation;
+                Planet_Generation_(proxy->planet_id) == proxy->planet_generation;
             if (strcmp(key, "valid") == 0) {
                 lua_pushboolean(lua_state, valid);
                 return 1;
             }
             if (!valid || !Game_State_Access_Allowed()) return luaL_error(lua_state, "expired colony reference");
-            const auto& colony = MOX::colony[proxy->colony_id];
+            const auto& colony = current_state.colonies.at(proxy->colony_id);
             if (strcmp(key, "kind") == 0)
                 lua_pushliteral(lua_state, "colony");
             else if (strcmp(key, "id") == 0)
-                lua_pushinteger(lua_state, proxy->colony_id);
+                lua_pushinteger(lua_state, proxy->colony_id.id);
             else if (strcmp(key, "planet") == 0)
                 Push_Planet(lua_state, proxy->planet_id);
             else if (strcmp(key, "owner") == 0)
@@ -421,21 +422,21 @@ namespace orion2re::lua::game::internal {
             luaL_checkudata(lua_state, 1, COLONY_COLLECTION_METATABLE_);
             if (!Game_State_Access_Allowed()) return luaL_error(lua_state, "game state is unavailable outside a callback");
             const auto id = luaL_checkinteger(lua_state, 2);
-            if (id < 0 || id >= MAX_COLONIES)
+            if (id < 0 || id >= UINT32_MAX)
                 lua_pushnil(lua_state);
             else
-                Push_Colony(lua_state, static_cast<std::int16_t>(id));
+                Push_Colony(lua_state, id_colony{static_cast<uint32_t>(id)});
             return 1;
         }
 
         int Colony_Collection_All_(lua_State* lua_state) {
             luaL_checkudata(lua_state, 1, COLONY_COLLECTION_METATABLE_);
-            if (!Game_State_Access_Allowed() || MOX::NUM_COLONIES < 0 || MOX::NUM_COLONIES > MAX_COLONIES || MOX::colony == nullptr) {
+            if (!Game_State_Access_Allowed() || current_state.colonies.size() > MAX_COLONIES) {
                 return luaL_error(lua_state, "native colony collection is unavailable");
             }
-            lua_createtable(lua_state, MOX::NUM_COLONIES, 0);
+            lua_createtable(lua_state, static_cast<int>(current_state.colonies.size()), 0);
             int index = 1;
-            for (std::int16_t id = 0; id < MOX::NUM_COLONIES; ++id) {
+            for (const auto& [id, colony] : current_state.colonies) {
                 if (Push_Colony(lua_state, id))
                     lua_rawseti(lua_state, -2, index++);
                 else
@@ -465,10 +466,7 @@ namespace orion2re::lua::game::internal {
             if (strcmp(key, "system") == 0) {
                 Push_System(lua_state, proxy->system_key);
             } else if (strcmp(key, "colony") == 0) {
-                if (planet.colony_id.id <= INT16_MAX && Colony_Planet_(static_cast<int16_t>(planet.colony_id.id)) == proxy->planet_id)
-                    Push_Colony(lua_state, static_cast<int16_t>(planet.colony_id.id));
-                else
-                    lua_pushnil(lua_state);
+                Push_Colony(lua_state, planet.colony_id);
             } else if (strcmp(key, "orbit") == 0) {
                 lua_pushinteger(lua_state, planet.orbit);
             } else if (strcmp(key, "planet_type") == 0) {
@@ -548,9 +546,9 @@ namespace orion2re::lua::game::internal {
             if (strcmp(key, "name") == 0) {
                 Push_Game_Text(lua_state, system.name, sizeof(system.name));
             } else if (strcmp(key, "sg_mask") == 0) {
-                lua_pushinteger(lua_state, system.has_stargate);
+                lua_pushinteger(lua_state, system.has_stargate.To_Byte());
             } else if (strcmp(key, "jg_mask") == 0) {
-                lua_pushinteger(lua_state, system.has_jumpgate);
+                lua_pushinteger(lua_state, system.has_jumpgate.To_Byte());
             } else if (strcmp(key, "in_nebula") == 0) {
                 lua_pushboolean(lua_state, system.in_nebula != 0);
             } else if (strcmp(key, "x") == 0) {
@@ -1092,14 +1090,14 @@ namespace orion2re::lua::game::internal {
         luaL_setmetatable(lua_state, COLONY_COLLECTION_METATABLE_);
     }
 
-    bool Push_Colony(lua_State* lua_state, std::int16_t colony_id) {
+    bool Push_Colony(lua_State* lua_state, id_colony colony_id) {
         const auto planet = Colony_Planet_(colony_id);
-        if (planet < 0) {
+        if (planet == NO_PLANET) {
             lua_pushnil(lua_state);
             return false;
         }
         auto* proxy = static_cast<s_colony_proxy*>(lua_newuserdatauv(lua_state, sizeof(s_colony_proxy), 0));
-        *proxy = {colony_id, planet, topology_generation_, Current_Generation_(planet_generations_, planet)};
+        *proxy = {colony_id, planet, topology_generation_, Planet_Generation_(planet)};
         luaL_setmetatable(lua_state, COLONY_METATABLE_);
         return true;
     }

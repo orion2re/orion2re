@@ -3427,31 +3427,28 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(group->synchronize);
 
     struct s_world_scope {
-        s_leader_data* saved_leaders = MOX::leaders;
-        s_player* saved_players = MOX::player;
-        s_leader_data leaders[MAX_LEADERS] = {};
-        s_player players[MAX_PLAYERS] = {};
-
-        s_world_scope() {
-            MOX::leaders = leaders;
-            MOX::player = players;
-        }
+        decltype(game::current_state.leaders) saved_leaders = std::exchange(game::current_state.leaders, {});
+        decltype(game::current_state.players) saved_players = std::exchange(game::current_state.players, {});
+        int16_t saved_count = std::exchange(game::current_state.player_count, MAX_PLAYERS);
+        auto& Leaders() { return game::current_state.leaders; }
 
         ~s_world_scope() {
-            MOX::leaders = saved_leaders;
-            MOX::player = saved_players;
+            game::current_state.leaders = saved_leaders;
+            game::current_state.players = saved_players;
+            game::current_state.player_count = saved_count;
         }
     } world;
 
     const auto check_turn = [&](int16_t instructor_xp, int16_t learner_xp) {
-        for (auto& leader : world.leaders) {
+        auto& leaders = world.Leaders();
+        for (uint32_t i = 0; i < leaders.size(); ++i) {
+            auto& leader = leaders[i];
             leader = {};
-            leader.player_index = -1;
+            leader.id = game::id_leader{i};
             leader.location = -1;
         }
-        auto* leaders = world.leaders;
         for (int idx = 0; idx < 6; ++idx) {
-            leaders[idx].player_index = 0;
+            leaders[idx].employer = game::id_player{0};
             leaders[idx].type = LEADER_TYPE_SHIP;
         }
         leaders[0].type = LEADER_TYPE_COLONY;
@@ -3464,9 +3461,9 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
         leaders[3].special_skills = LEADER_COLONY_SKILL_INSTRUCTOR2;
         leaders[3].xp = 500;
         leaders[3].eta = 1; // Stronger, but hasn't arrived yet.
-        leaders[4].player_index = 1;
+        leaders[4].employer = game::id_player{1};
         leaders[5].status = 3; // Not eligible for turn XP.
-        leaders[6].player_index = 0;
+        leaders[6].employer = game::id_player{0};
         leaders[6].type = LEADER_TYPE_SHIP;
         leaders[6].xp = 29999;
 
@@ -3493,8 +3490,8 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.numerator == 1);
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.denominator == 2);
     check_turn(151, 2);
-    OFFICER::Give_Officer_XP(0, 2, 5);
-    DOCTEST_CHECK(static_cast<int>(world.leaders[2].xp) == 7); // Explicit awards are not scaled.
+    OFFICER::Give_Officer_XP(game::id_player{0}, 2, 5);
+    DOCTEST_CHECK(static_cast<int>(world.Leaders()[2].xp) == 7); // Explicit awards are not scaled.
 
     configure_ratio("leaders instructor_xp_ratio = 32767/1;");
     check_turn(30000, 30000);
