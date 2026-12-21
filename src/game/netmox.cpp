@@ -28,10 +28,6 @@
 #include "lua/lua_network.h"
 
 namespace NETMOX {
-    s_network net;
-
-    uint8_t sending_msg;
-
     char* lost_net_user_error;
 
     char* only_1_host_allowed_error;
@@ -40,19 +36,11 @@ namespace NETMOX {
 
     char* net_snapshot_cache_error;
 
-    s_net_snapshot_cache net_snapshot_cache;
-
     char* incompatible_versions_error;
 
     char* ambassador_left_before_you_arrived_fmt;
 
     char* net_send_error;
-
-    uint8_t in_receive_message;
-
-    uint8_t is_updating;
-
-    uint8_t next_update_player_counter;
 
     namespace {
         uint32_t suspended_net_update_depth;
@@ -61,6 +49,14 @@ namespace NETMOX {
         constexpr uint32_t O2GD_MAGIC = 0x4447324F;
         constexpr uint16_t O2GD_VERSION = 1;
         constexpr uint16_t O2GD_HEADER_SIZE = 20;
+
+        std::span<const uint8_t> Read_Snapshot_Baseline() {
+            RUSS::Mox_Update();
+            if (network_session.snapshot_baseline.empty()) {
+                exitm::Exit_With_message2(net_snapshot_cache_error);
+            }
+            return network_session.snapshot_baseline;
+        }
 
         std::optional<game::s_star_destination> Read_Combat_Destination(NETPROTO::Packet_Reader_& reader) {
             const auto destination = SERIAL::Read_Star_Destination(reader);
@@ -796,7 +792,6 @@ namespace NETMOX {
         uint8_t* block = (uint8_t*)allocate::Allocate_Next_Block(MOX::screen_seg, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
         uint8_t* send_ptr;
         int32_t send_size = 0;
-        s_net_snapshot_cache* cache;
         uint32_t block_size = Encode_Broadcast_Game_Data_Snapshot(block, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
 
         Net_Debug_Log(
@@ -808,20 +803,18 @@ namespace NETMOX {
             (unsigned int)net.sync_state);
 
         if (use_diff != 0) {
-            cache = Open_Net_Snapshot_Cache(block_size);
-            Write_Net_Snapshot_Cache(cache, block, block_size);
+            Store_Snapshot_Baseline({block, block_size});
             send_ptr = block;
             send_size = block_size;
         } else {
-            cache = Open_Net_Snapshot_Cache(0);
+            const auto baseline = Read_Snapshot_Baseline();
             Net_Debug_Log("Broadcast_Game_Data_Differential_: baseline_bytes=%u snapshot_bytes=%u",
-                (unsigned int)cache->buffer_size,
+                (unsigned int)baseline.size(),
                 (unsigned int)block_size);
             send_ptr = block + block_size;
-            send_size = Make_Difference_Buffer(cache, block, block_size, send_ptr, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - block_size);
+            send_size = Make_Difference_Buffer(baseline, block, block_size, send_ptr, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - block_size);
 
-            cache = Open_Net_Snapshot_Cache(block_size);
-            Write_Net_Snapshot_Cache(cache, block, block_size);
+            Store_Snapshot_Baseline({block, block_size});
         }
 
         RUSS::Mox_Update();
@@ -1060,8 +1053,7 @@ namespace NETMOX {
         size_t full_size = size;
         if (flag == 0) {
             full = received + size;
-            s_net_snapshot_cache* cache = Open_Net_Snapshot_Cache(0);
-            const int decoded = Decode_Difference_Buffer(cache,
+            const int decoded = Decode_Difference_Buffer(Read_Snapshot_Baseline(),
                 full,
                 static_cast<int>(NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES - size),
                 received,
@@ -1145,9 +1137,7 @@ namespace NETMOX {
             }
         }
 
-        s_net_snapshot_cache* cache = Open_Net_Snapshot_Cache(
-            static_cast<uint32_t>(full_size));
-        Write_Net_Snapshot_Cache(cache, full, full_size);
+        Store_Snapshot_Baseline({full, full_size});
         return 1;
     }
 
@@ -1534,8 +1524,8 @@ namespace NETMOX {
         return coordinator != game::NO_PLAYER && game::current_state.players[coordinator.id].network_player_id == sender_network_id;
     }
 
-    int __cdecl Decode_Difference_Buffer(s_net_snapshot_cache* cache, uint8_t* out_buffer, int max_out_len, uint8_t* diff_buffer, int diff_len) {
-        if (cache == nullptr || cache->buffer == nullptr || out_buffer == nullptr ||
+    int Decode_Difference_Buffer(std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len) {
+        if (baseline.empty() || out_buffer == nullptr ||
             diff_buffer == nullptr || max_out_len < 0 || diff_len <= 0) {
             exitm::Exit_With_Message("invalid network snapshot difference");
             return 0;
@@ -1557,11 +1547,11 @@ namespace NETMOX {
                 break;
             }
             if (token <= 0xF4) {
-                if (static_cast<uint32_t>(out_size) > cache->buffer_size ||
-                    static_cast<uint32_t>(count) > cache->buffer_size - out_size) {
+                if (static_cast<size_t>(out_size) > baseline.size() ||
+                    static_cast<size_t>(count) > baseline.size() - out_size) {
                     break;
                 }
-                memcpy(out_buffer + out_size, cache->buffer + out_size, count);
+                memcpy(out_buffer + out_size, baseline.data() + out_size, count);
             } else {
                 if (count > diff_len - position) {
                     break;
@@ -1577,66 +1567,16 @@ namespace NETMOX {
         return 0;
     }
 
-    size_t __cdecl fread_net_snapshot_cache(void* ptr, size_t size, size_t count, s_net_snapshot_cache* cache) {
-        if (cache->buffer == nullptr) {
-            return 0;
-        }
-
-        size_t total_size = count * size;
-        memcpy(ptr, cache->current_ptr, total_size);
-
-        cache->current_ptr += total_size;
-
-        if (cache->buffer + cache->buffer_size < cache->current_ptr) {
-            return 0;
-        }
-
-        return count;
-    }
-
-    size_t __cdecl fwrite_net_snapshot_cache(const void* ptr, size_t size, size_t count, s_net_snapshot_cache* cache) {
-        if (cache->buffer != nullptr) {
-            size_t total_size = count * size;
-
-            // BUG: potential overflow if total_size > (buffer + buffer_size - current_ptr)
-            memcpy(cache->current_ptr, ptr, total_size);
-
-            uint8_t* new_ptr = cache->current_ptr + total_size;
-            cache->current_ptr = new_ptr;
-
-            if (cache->buffer + cache->buffer_size < new_ptr) {
-                return 0;
-            }
-
-            return count;
-        }
-
-        return 0;
-    }
-
-    int32_t __cdecl fgetc_net_snapshot_cache(s_net_snapshot_cache* cache) {
-        if (cache->buffer != nullptr) {
-            if (cache->buffer + cache->buffer_size == cache->current_ptr) {
-                return -1;
-            }
-            uint8_t val = *cache->current_ptr;
-            cache->current_ptr++;
-            return val;
-        }
-
-        return 0;
-    }
-
-    int32_t __cdecl Make_Difference_Buffer(s_net_snapshot_cache* cache, uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size) {
-        if (cache == nullptr || cache->buffer == nullptr || buffer == nullptr ||
+    int32_t Make_Difference_Buffer(std::span<const uint8_t> baseline, const uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size) {
+        if (baseline.empty() || buffer == nullptr ||
             diff_buffer == nullptr || buffer_size < 0 || diff_buffer_max_size <= 0) {
             exitm::Exit_With_Message("invalid network snapshot difference buffers");
             return 0;
         }
 
         const auto matches = [&](int32_t offset) {
-            return static_cast<uint32_t>(offset) < cache->buffer_size &&
-                buffer[offset] == cache->buffer[offset];
+            return static_cast<size_t>(offset) < baseline.size() &&
+                buffer[offset] == baseline[offset];
         };
         int32_t position = 0;
         int32_t out_size = 0;
@@ -1672,19 +1612,16 @@ namespace NETMOX {
         return out_size;
     }
 
-    void __cdecl Write_Net_Snapshot_Cache(s_net_snapshot_cache* cache, const void* buffer, size_t size) {
+    void Store_Snapshot_Baseline(std::span<const uint8_t> snapshot) {
         RUSS::Mox_Update();
-
-        if (fseek_net_snapshot_cache(cache, 0, 0) != 0) {
+        // Preserve the update cadence of the former cache open/write path.
+        RUSS::Mox_Update();
+        RUSS::Mox_Update();
+        try {
+            network_session.snapshot_baseline.assign(snapshot.begin(), snapshot.end());
+        } catch (const std::bad_alloc&) {
             exitm::Exit_With_message2(net_snapshot_cache_error);
         }
-
-        RUSS::Mox_Update();
-
-        if (fwrite_net_snapshot_cache(buffer, size, 1, cache) != 1) {
-            exitm::Exit_With_message2(net_snapshot_cache_error);
-        }
-
         RUSS::Mox_Update();
     }
 
@@ -1727,23 +1664,6 @@ namespace NETMOX {
                     sizeof(packet));
             }
         }
-    }
-
-    int __cdecl fseek_net_snapshot_cache(s_net_snapshot_cache* cache, int offset, int origin) {
-        if (cache->buffer == nullptr) {
-            return -1;
-        }
-
-        if (origin == 0 /* SEEK_SET */) {
-            cache->current_ptr = cache->buffer + offset;
-            return 0;
-        }
-        if (origin == 1 /* SEEK_CUR */) {
-            cache->current_ptr = cache->current_ptr + offset;
-            return 0;
-        }
-
-        return -1;
     }
 
     static bool Process_Game_Orders(const void* data, uint32_t len, game::id_player expected_player,
@@ -2065,33 +1985,6 @@ namespace NETMOX {
 
     bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic) {
         return Process_Reported_Game_Orders(data, len, true, diagnostic);
-    }
-
-    s_net_snapshot_cache* __cdecl Open_Net_Snapshot_Cache(uint32_t size) {
-        RUSS::Mox_Update();
-
-        if (net_snapshot_cache.buffer != nullptr && size != 0 && size != net_snapshot_cache.buffer_size) {
-            free(net_snapshot_cache.buffer);
-            net_snapshot_cache.buffer = nullptr;
-        }
-
-        if (net_snapshot_cache.buffer == nullptr) {
-            if (size == 0) {
-                exitm::Exit_With_message2(net_snapshot_cache_error);
-                return &net_snapshot_cache;
-            }
-
-            net_snapshot_cache.buffer = static_cast<uint8_t*>(malloc(size));
-            if (net_snapshot_cache.buffer == nullptr) {
-                exitm::Exit_With_message2(net_snapshot_cache_error);
-                return &net_snapshot_cache;
-            }
-
-            net_snapshot_cache.buffer_size = size;
-        }
-
-        net_snapshot_cache.current_ptr = net_snapshot_cache.buffer;
-        return &net_snapshot_cache;
     }
 
     game::id_player __cdecl Get_Next_AI_Talker(game::id_player target) {

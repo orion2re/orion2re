@@ -119,7 +119,7 @@ namespace {
         test::s_saved_value<int32_t> date{game::current_state.stardate};
         test::s_saved_value<s_settings> settings{MOX::settings};
         test::s_saved_value<s_animation_header*> screen{MOX::screen_seg};
-        test::s_saved_value<s_net_snapshot_cache> cache{NETMOX::net_snapshot_cache};
+        std::vector<uint8_t> saved_baseline = std::exchange(NETMOX::network_session.snapshot_baseline, {});
         test::s_saved_value<game_origin::s_origin> origin{game_origin::state};
         test::s_saved_array<int32_t, 2> marks{allocate::mark_stack_pos};
         test::s_saved_array<allocate::s_mark_stack_entry, MARK_STACK_COUNT> mark_entries{allocate::mark_stack};
@@ -155,7 +155,6 @@ namespace {
             NETMOX::net.num_connected_players = 2;
             NETTURN::Net_Init_Host_Election();
             NETMOX::net.sync_state = NET_SYNC_STATE_READY;
-            NETMOX::net_snapshot_cache = {};
             MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
                 NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
             allocate::mark_stack_pos[0] = 0;
@@ -165,7 +164,7 @@ namespace {
         }
 
         ~s_turn_snapshot_fixture() {
-            std::free(NETMOX::net_snapshot_cache.buffer);
+            NETMOX::network_session.snapshot_baseline = std::move(saved_baseline);
             std::free((s_alloc_header*)MOX::screen_seg - 1);
             game_random::Set_Random_Seed(seed);
         }
@@ -225,7 +224,7 @@ namespace {
                 TEST_LUA_NETWORK::Set_Queued_Load_State_(lua_enabled);
                 std::vector<uint8_t> initial(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
                 const uint32_t initial_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(initial.data(), initial.size());
-                NETMOX::Write_Net_Snapshot_Cache(NETMOX::Open_Net_Snapshot_Cache(initial_size), initial.data(), initial_size);
+                NETMOX::Store_Snapshot_Baseline({initial.data(), initial_size});
                 netcode::g_net_send_hook = Route_Turn_Packet_;
                 MULTPLAY::g_chat_box_input_loop_hook = Drive_Turn_Waits_;
                 TEST_NETTURN_SYNC::combat_hook = early_snapshot ? Deliver_Turn_Snapshot_ : nullptr;
@@ -237,8 +236,7 @@ namespace {
                 };
                 host_turn_count = 0;
                 for (int turn = 0; turn < 3; ++turn) {
-                    const std::vector<uint8_t> baseline(NETMOX::net_snapshot_cache.buffer,
-                        NETMOX::net_snapshot_cache.buffer + NETMOX::net_snapshot_cache.buffer_size);
+                    const auto baseline = NETMOX::network_session.snapshot_baseline;
                     const int32_t previous_date = game::current_state.stardate;
                     snapshot_pending = false;
                     turn_snapshot.clear();
@@ -257,8 +255,7 @@ namespace {
                     NETMOX::net.net_host_id = 4;
                     game::current_state.stardate = previous_date;
                     turn_chat_calls = 0;
-                    NETMOX::Write_Net_Snapshot_Cache(NETMOX::Open_Net_Snapshot_Cache(baseline.size()),
-                        baseline.data(), baseline.size());
+                    NETMOX::Store_Snapshot_Baseline(baseline);
                     NETTURN::Net_Next_Turn();
                     DOCTEST_CHECK((game::current_state.stardate == previous_date + 1));
                     DOCTEST_CHECK((NETMOX::net.host_election_id == 1));
@@ -787,6 +784,10 @@ DOCTEST_TEST_CASE_FIXTURE(Network_Flags_Fixture_, "No during resolution saves th
     DOCTEST_CHECK(saved_stardate == stardate.saved);
     DOCTEST_CHECK(saved_objectives[1] == PLAYER_OBJECTIVE_HUMAN);
     DOCTEST_CHECK(players[1].objectives == PLAYER_OBJECTIVE_HUMAN);
+
+    // Unwinding the turn must stop later prompts from seeing its checkpoint.
+    DOCTEST_CHECK_THROWS_AS(NETTURN::Confirm_Player_Drop(game::id_player{1}), netcode::session_lost);
+    DOCTEST_CHECK(saved_stardate == stardate.saved + 1);
 }
 
 DOCTEST_TEST_CASE("client next turn preserves a payload that arrives before the final wait loop") {

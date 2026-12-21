@@ -19,7 +19,6 @@ namespace MOX {
 } // namespace MOX
 
 namespace NETMOX {
-    s_network net;
 
     int32_t __cdecl Mox_Send_Message(
         int16_t, uint16_t msg_type, void* packet, uint32_t packet_len) {

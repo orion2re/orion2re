@@ -1,14 +1,8 @@
 #pragma once
 
 #include <string>
-
-typedef struct s_net_snapshot_cache s_net_snapshot_cache, *Ps_net_snapshot_cache;
-
-struct s_net_snapshot_cache {
-    uint8_t* buffer;
-    uint8_t* current_ptr;
-    uint32_t buffer_size;
-};
+#include <span>
+#include <vector>
 
 namespace NETMOX {
     /** Keeps an eligible established host, otherwise chooses the lowest eligible slot, excluding a departing peer. */
@@ -19,9 +13,21 @@ namespace NETMOX {
 
     constexpr uint32_t NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES = 8 * 1024 * 1024;
 
-    extern s_network net;
+    struct s_network_session {
+        s_network transport{};
+        std::vector<uint8_t> snapshot_baseline;
+        uint8_t sending_msg = 0;
+        uint8_t in_receive_message = 0;
+        uint8_t is_updating = 0;
+        uint8_t next_update_player_counter = 0;
+    };
 
-    extern uint8_t sending_msg;
+    inline s_network_session network_session;
+    inline constexpr auto& net = network_session.transport;
+    inline constexpr auto& sending_msg = network_session.sending_msg;
+    inline constexpr auto& in_receive_message = network_session.in_receive_message;
+    inline constexpr auto& is_updating = network_session.is_updating;
+    inline constexpr auto& next_update_player_counter = network_session.next_update_player_counter;
 
     extern char* lost_net_user_error;
 
@@ -31,19 +37,11 @@ namespace NETMOX {
 
     extern char* net_snapshot_cache_error;
 
-    extern s_net_snapshot_cache net_snapshot_cache;
-
     extern char* incompatible_versions_error;
 
     extern char* ambassador_left_before_you_arrived_fmt;
 
     extern char* net_send_error;
-
-    extern uint8_t in_receive_message;
-
-    extern uint8_t is_updating;
-
-    extern uint8_t next_update_player_counter;
 
     game::id_player __cdecl Human_Requesting_Diplomacy();
 
@@ -111,21 +109,11 @@ namespace NETMOX {
 
     int8_t __cdecl Decode_Broadcast_Game_Data_Differential(void* buffer, size_t size, uint8_t flag);
 
-    s_net_snapshot_cache* __cdecl Open_Net_Snapshot_Cache(uint32_t size);
+    int Decode_Difference_Buffer(std::span<const uint8_t> baseline, uint8_t* out_buffer, int max_out_len, const uint8_t* diff_buffer, int diff_len);
 
-    int __cdecl fseek_net_snapshot_cache(s_net_snapshot_cache* cache, int offset, int origin);
+    int32_t Make_Difference_Buffer(std::span<const uint8_t> baseline, const uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size);
 
-    size_t __cdecl fread_net_snapshot_cache(void* ptr, size_t size, size_t count, s_net_snapshot_cache* stream);
-
-    size_t __cdecl fwrite_net_snapshot_cache(const void* buffer, size_t size, size_t count, s_net_snapshot_cache* stream);
-
-    int __cdecl Decode_Difference_Buffer(s_net_snapshot_cache* cache, uint8_t* out_buffer, int max_out_len, uint8_t* diff_buffer, int diff_len);
-
-    int32_t __cdecl Make_Difference_Buffer(s_net_snapshot_cache* cache, uint8_t* buffer, int32_t buffer_size, uint8_t* diff_buffer, int32_t diff_buffer_max_size);
-
-    int32_t __cdecl fgetc_net_snapshot_cache(s_net_snapshot_cache* cache);
-
-    void __cdecl Write_Net_Snapshot_Cache(s_net_snapshot_cache* cache, const void* buffer, size_t size);
+    void Store_Snapshot_Baseline(std::span<const uint8_t> snapshot);
 
     void __cdecl Send_Game_Orders();
 

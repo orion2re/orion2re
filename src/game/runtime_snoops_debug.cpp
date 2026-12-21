@@ -824,10 +824,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                     (unsigned)NETMOX::is_updating,
                     (unsigned)NETMOX::next_update_player_counter);
                 ImGui::Text("Receive callback: %p", (void*)netcode::recv_fn);
-                ImGui::Text("Snapshot buffer: %p; current: %p; size: %u",
-                    (void*)NETMOX::net_snapshot_cache.buffer,
-                    (void*)NETMOX::net_snapshot_cache.current_ptr,
-                    (unsigned)NETMOX::net_snapshot_cache.buffer_size);
+                ImGui::Text("Snapshot baseline: %zu bytes", NETMOX::network_session.snapshot_baseline.size());
             }
 
             if (ImGui::CollapsingHeader("Traffic, rates, and compression", ImGuiTreeNodeFlags_DefaultOpen)) {

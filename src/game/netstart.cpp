@@ -547,8 +547,7 @@ namespace NETSTART {
         orion2re::lua::Reset_Lua_Network_Session();
         netcode::Net_Uninit();
         NETMOX::Clear_Leader_Deassignments();
-        free(NETMOX::net_snapshot_cache.buffer);
-        NETMOX::net_snapshot_cache = {};
+        std::vector<uint8_t>().swap(NETMOX::network_session.snapshot_baseline);
 
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             game::current_state.players[i].network_player_id = -1;

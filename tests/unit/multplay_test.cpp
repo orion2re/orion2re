@@ -25,7 +25,6 @@ namespace MOX {
 } // namespace MOX
 
 namespace NETMOX {
-    s_network net;
 }
 
 namespace fields {
