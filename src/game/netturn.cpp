@@ -310,7 +310,7 @@ namespace NETTURN {
             if (NETMOX::net.num_connected_players == 1) {
                 NETSTART::Mox_Net_Uninit();
                 MOX::game_type = 0;
-                REPORT::something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
+                game::current_state.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
             }
         }
 

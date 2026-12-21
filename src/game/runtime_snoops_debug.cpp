@@ -235,7 +235,7 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 char header[96];
                 snprintf(header, sizeof(header), "%s - interesting: %u",
                     Player_Name_(player, player_label, sizeof(player_label)),
-                    (unsigned)REPORT::something_interesting_happened[player]);
+                    (unsigned)game::current_state.report_progress.something_interesting_happened[player]);
                 if (!ImGui::CollapsingHeader(header)) {
                     continue;
                 }

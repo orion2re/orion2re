@@ -529,7 +529,7 @@ namespace MAINSCR2 {
 
         if (MOX::settings.end_of_turn_wait != 0 ||
             cancel_turn != 0 ||
-            REPORT::something_interesting_happened[MOX::Legacy_Local_Player_Slot()] != 0 ||
+            game::current_state.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] != 0 ||
             MAINSCR::next_turn_hit == 0 ||
             MOX::game_type != 0 ||
             enemy_ship_coming) {

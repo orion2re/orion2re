@@ -201,7 +201,7 @@ namespace REPORT {
             const auto star_id_ = state.star_order[star_idx];
             auto& star_record = state.stars.at(star_id_);
             if (factions::Legacy_Code(star_record.colonize_player) == player_idx) {
-                if (struct_::Test_Bit_Field(done_colonize_check, star_idx) == 0) {
+                if (struct_::Test_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx) == 0) {
                     auto colony_base_id = Player_Colony_Base_At_Star(player_key, star_idx);
                     const auto select_ship_key = [&](int16_t type) {
                         const auto* ship = Player_Ship_Type_At_Star(player_key, type, star_idx, 0);
@@ -295,7 +295,7 @@ namespace REPORT {
                                 if (planet_id != game::NO_PLANET &&
                 !(is_colony ? COLONIZE::Make_New_Colony(planet_id, player_key)
                             : COLONIZE::Make_New_Outpost(planet_id, player_key))) {
-                                    struct_::Set_Bit_Field(done_colonize_check, star_idx);
+                                    struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
                                     break;
                                 }
                                 auto* colony_ship = Find_Eligible_Founding_Ship(state, colony_key, player_idx, SHIP_TYPE_COLONY, star_id_);
@@ -308,7 +308,7 @@ namespace REPORT {
                                 }
 
                                 if (planet_id == game::NO_PLANET) {
-                                    struct_::Set_Bit_Field(done_colonize_check, star_idx);
+                                    struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
                                     live_star->second.ignore_colony_ships.set_slot(player_idx);
                                 } else {
                                     if (is_colony) {
@@ -323,7 +323,7 @@ namespace REPORT {
                                         }
 
             if (COLONIZE::Star_N_Colonizable_Planets_For_Player(&live_star->second, player_key) == 0) {
-                                            struct_::Set_Bit_Field(done_colonize_check, star_idx);
+                                            struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
                                             if (colony_base_id != game::NO_COLONY) {
                                                 do {
                                                     COLONIZE::Scrap_Colony_Base(&game::current_state.colonies.at(colony_base_id));
@@ -351,7 +351,7 @@ namespace REPORT {
                         }
                         return 1;
                     } else {
-                        struct_::Set_Bit_Field(done_colonize_check, star_idx);
+                        struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
                     }
                 }
             }
@@ -461,7 +461,7 @@ namespace REPORT {
         displayed_gnn.reset();
 
         // Reset colonization checks for all tracked stars.
-        memset(done_colonize_check, 0, sizeof(done_colonize_check));
+        std::ranges::fill(game::current_state.report_progress.done_colonize_check, 0);
 
         game::current_state.antarans.attack_notified_mask.reset();
     }
@@ -470,7 +470,7 @@ namespace REPORT {
         game::current_state.report_count = 0;
 
         // Clear per-player "something interesting happened" flags.
-        memset(something_interesting_happened, 0, sizeof(something_interesting_happened));
+        std::ranges::fill(game::current_state.report_progress.something_interesting_happened, 0);
 
         Client_Initialize_Reports();
     }

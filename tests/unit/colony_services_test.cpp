@@ -58,7 +58,7 @@ DOCTEST_TEST_CASE("player turn accounting skips eliminated players and reports s
     DOCTEST_CHECK((services.stats == std::vector<int16_t>{0}));
     DOCTEST_CHECK((game::current_state.players[0].bc == 35));
     DOCTEST_CHECK((game::current_state.players[0].research_accumulated == 3));
-    DOCTEST_CHECK((REPORT::something_interesting_happened[0] == 1));
+    DOCTEST_CHECK((game::current_state.report_progress.something_interesting_happened[0] == 1));
     DOCTEST_REQUIRE(services.messages.size() == 1);
     DOCTEST_CHECK((services.message_players == std::vector<int16_t>{0}));
     DOCTEST_CHECK((services.messages[0].msg_type == MSG_TYPE_FINANCIAL));
