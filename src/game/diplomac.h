@@ -8,11 +8,17 @@ namespace diplomac {
     extern uint8_t alternate_diplomacy;
 
 
-    extern int8_t diplomacy_proposal_tribute_bribe;
+    struct s_demand_draft {
+        int8_t tribute = 0;
+        int16_t gold = 0;
+        uint8_t tech = 0;
+        game::id_star system = game::NO_STAR;
+    };
 
-    extern int16_t diplomacy_proposal_gold_bribe;
-
-    extern uint8_t diplomacy_proposal_tech_bribe1;
+    struct s_conversation {
+        game::id_player gift_giver = game::NO_PLAYER;
+        game::id_player gift_recipient = game::NO_PLAYER;
+    };
 
     extern int16_t starting_relations[STARTING_RELATIONS_RACE_COUNT][STARTING_RELATIONS_RACE_COUNT];
 
@@ -112,7 +118,7 @@ namespace diplomac {
      * @param out_message_id Receives the diplomacy message id for the chosen action.
      * @param out_unused Preserved unused output slot from the original call signature.
      */
-    int16_t __cdecl Sneak_Attack_Evaluations(game::id_player player_idx, game::id_player target_idx, int16_t* out_eval_threshold, int16_t* out_message_id, int16_t* out_unused);
+    int16_t __cdecl Sneak_Attack_Evaluations(game::id_player player_idx, game::id_player target_idx, int16_t* out_eval_threshold, int16_t* out_message_id, int16_t* out_unused, s_demand_draft& draft);
 
     int16_t __cdecl Get_Player_Diplomacy_Personality(game::id_player player_idx, game::id_player target_idx);
 
@@ -132,7 +138,7 @@ namespace diplomac {
     int16_t __cdecl Diplomacy_Test(game::id_player evaluator_idx, game::id_player proposer_idx, int16_t difficulty_mod, int16_t treaty_type);
 
     /**
-     * Chooses a tribute, tech, gold, or system demand and stores it in the proposal globals.
+     * Clears the caller's draft and chooses a tribute, tech, gold, or system demand.
      * @param player_idx Demanding player index.
      * @param target_idx Player being evaluated as the demand target.
      * @param severity Demand strength from 1 to 10.
@@ -141,9 +147,9 @@ namespace diplomac {
      * @param demands_gold Nonzero to allow gold demands.
      * @param demands_system Nonzero to allow system demands.
      */
-    int16_t __cdecl Get_Demands(game::id_player player_idx, game::id_player target_idx, int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system);
+    int16_t __cdecl Get_Demands(game::id_player player_idx, game::id_player target_idx, int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system, s_demand_draft& draft);
 
-    void __cdecl Set_Demands(game::id_player current_player, game::id_player target_player);
+    void __cdecl Set_Demands(game::id_player current_player, game::id_player target_player, const s_demand_draft& draft);
 
     void __cdecl Start_Tribute_Treaty(game::id_player player_idx, game::id_player target_idx, int16_t amount);
 
@@ -179,11 +185,9 @@ namespace diplomac {
      * @param demand_system Receives the demanded system id when applicable.
      * @param demand_tribute Receives the demanded tribute level when applicable.
      */
-    int16_t __cdecl Check_Treaty_Proposal(game::id_player player_idx, game::id_player target_idx, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute);
+    int16_t __cdecl Check_Treaty_Proposal(game::id_player player_idx, game::id_player target_idx, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute, s_conversation* conversation);
 
-    // Clears the conversation's pending treaty thanks without changing last_gift used by dialogue text.
-    void Clear_Treaty_Gift_Acknowledgment();
-    void __cdecl Get_Gift_Response(game::id_player plr_a, game::id_player plr_b, int16_t gift_type, int16_t gift_data, int16_t* response_code);
+    void __cdecl Get_Gift_Response(game::id_player plr_a, game::id_player plr_b, int16_t gift_type, int16_t gift_data, int16_t* response_code, s_conversation* conversation);
 
     /**
      * Evaluates whether a player accepts a diplomacy demand and selects the reply message.

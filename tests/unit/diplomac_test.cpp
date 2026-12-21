@@ -39,7 +39,7 @@ namespace {
         }
     };
 
-    int16_t Check_Proposal_(int16_t proposal_type, int16_t* response) {
+    int16_t Check_Proposal_(int16_t proposal_type, int16_t* response, diplomac::s_conversation* conversation = nullptr) {
         int16_t demand_type = 0;
         int16_t demand_tech = 0;
         int16_t demand_gold = 0;
@@ -47,7 +47,7 @@ namespace {
         int16_t demand_tribute = 0;
         return diplomac::Check_Treaty_Proposal(
             game::id_player{0}, game::id_player{1}, proposal_type, response, &demand_type, &demand_tech,
-            &demand_gold, &demand_system, &demand_tribute);
+            &demand_gold, &demand_system, &demand_tribute, conversation);
     }
 }
 
@@ -182,6 +182,32 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "alternate diplomacy selects propos
     diplomac::alternate_diplomacy = 0;
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "demand drafts remain independent until explicitly published") {
+    TEST_DIPLOMAC::Reset_();
+    constexpr game::id_player requester{0};
+    constexpr game::id_player target{1};
+    auto& players = game::current_state.players;
+    players[0].total_maintenance = 10;
+    players[1].bc = 1000;
+    diplomac::s_demand_draft first;
+    diplomac::s_demand_draft second;
+
+    DOCTEST_REQUIRE(diplomac::Get_Demands(requester, target, 2, 0, 0, 1, 0, first) == 1);
+    DOCTEST_REQUIRE(diplomac::Get_Demands(requester, target, 4, 0, 0, 1, 0, second) == 1);
+    DOCTEST_CHECK(first.gold == 200);
+    DOCTEST_CHECK(second.gold == 400);
+    DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 0);
+    DOCTEST_CHECK(players[1].diplomacy_proposal_gold_bribe[0] == 0);
+
+    diplomac::Set_Demands(requester, target, first);
+    DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 200);
+    DOCTEST_CHECK(players[1].diplomacy_proposal_gold_bribe[0] == 200);
+    DOCTEST_CHECK(diplomac::Get_Demands(requester, target, 0, 0, 0, 1, 0, second) == 0);
+    DOCTEST_CHECK(second.gold == 0);
+    DOCTEST_CHECK(first.gold == 200);
+    DOCTEST_CHECK(players[0].diplomacy_proposal_gold_bribe[1] == 200);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer for a gift once in the same conversation") {
     const struct {
         int16_t proposal_type;
@@ -198,7 +224,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
     for (const auto& proposal : cases) {
         DOCTEST_CAPTURE(proposal.proposal_type);
         TEST_DIPLOMAC::Reset_();
-        diplomac::Clear_Treaty_Gift_Acknowledgment();
+        diplomac::s_conversation conversation;
         diplomac::alternate_diplomacy = 0;
         auto& players = game::current_state.players;
         players[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
@@ -217,28 +243,29 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty replies thank the proposer 
         DOCTEST_REQUIRE(game_random::Random(4) == 1);
         const uint32_t expected_seed = game_random::Get_Random_Seed();
 
-        const auto check_reply = [&](int16_t expected_response) {
+        const auto check_reply = [&](int16_t expected_response, diplomac::s_conversation& active) {
             players[0].treaty_modifier[1] = 0;
             game_random::Set_Random_Seed(seed);
             int16_t response = 0;
-            DOCTEST_CHECK(Check_Proposal_(proposal.proposal_type, &response) == 3);
+            DOCTEST_CHECK(Check_Proposal_(proposal.proposal_type, &response, &active) == 3);
             DOCTEST_CHECK(response == expected_response);
             DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
         };
 
-        check_reply(proposal.default_response);
+        check_reply(proposal.default_response, conversation);
 
         int16_t gift_response = 0;
-        diplomac::Get_Gift_Response(game::id_player{0}, game::id_player{1}, 2, 1, &gift_response);
-        check_reply(proposal.default_response);
+        diplomac::Get_Gift_Response(game::id_player{0}, game::id_player{1}, 2, 1, &gift_response, &conversation);
+        check_reply(proposal.default_response, conversation);
 
-        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response);
-        check_reply(0x89);
-        check_reply(proposal.default_response);
+        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
+        diplomac::s_conversation next_conversation;
+        check_reply(proposal.default_response, next_conversation);
+        check_reply(0x89, conversation);
+        check_reply(proposal.default_response, conversation);
 
-        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response);
-        diplomac::Clear_Treaty_Gift_Acknowledgment();
-        check_reply(proposal.default_response);
+        diplomac::Get_Gift_Response(game::id_player{1}, game::id_player{0}, 2, 1, &gift_response, &conversation);
+        check_reply(proposal.default_response, next_conversation);
         DOCTEST_CHECK(players[0].last_gift[1] == 2);
     }
 }

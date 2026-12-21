@@ -8,32 +8,17 @@ namespace diplomac {
     namespace {
         constexpr std::intptr_t kImpossiblePeaceEndedPlayerMarker = -1839;
 
-        struct s_pending_treaty_gift {
-            int16_t giver = -1;
-            int16_t recipient = -1;
-        };
-
-        s_pending_treaty_gift pending_treaty_gift;
-
-        bool Consume_Treaty_Gift_Acknowledgment(int16_t recipient, int16_t giver) {
-            if (pending_treaty_gift.recipient != recipient || pending_treaty_gift.giver != giver) {
+        bool Consume_Treaty_Gift_Acknowledgment(s_conversation* conversation, game::id_player recipient, game::id_player giver) {
+            if (!conversation || conversation->gift_recipient != recipient || conversation->gift_giver != giver) {
                 return false;
             }
 
-            pending_treaty_gift = {};
+            *conversation = {};
             return true;
         }
     } // namespace
 
     uint8_t alternate_diplomacy = 0;
-
-    static game::id_star diplomacy_proposal_system_bribe = game::NO_STAR;
-
-    int8_t diplomacy_proposal_tribute_bribe;
-
-    int16_t diplomacy_proposal_gold_bribe;
-
-    uint8_t diplomacy_proposal_tech_bribe1;
 
     int16_t starting_relations[STARTING_RELATIONS_RACE_COUNT][STARTING_RELATIONS_RACE_COUNT] = {
         0,
@@ -271,7 +256,7 @@ namespace diplomac {
         0,
     };
 
-    int16_t __cdecl Sneak_Attack_Evaluations(game::id_player player_key, game::id_player target_key, int16_t* out_eval_threshold, int16_t* out_message_id, int16_t* out_unused) {
+    int16_t __cdecl Sneak_Attack_Evaluations(game::id_player player_key, game::id_player target_key, int16_t* out_eval_threshold, int16_t* out_message_id, int16_t* out_unused, s_demand_draft& draft) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
         (void)out_unused;
@@ -423,7 +408,7 @@ namespace diplomac {
         int16_t demands_count = (int16_t)(Fleet_Strength_Comparison(player_key, target_key) / 40) - 1 + game_random::Random(3);
         if (demands_count < 1) demands_count = 1;
 
-        if (Get_Demands(player_key, target_key, demands_count, 1, 1, 1, 1) == 0) {
+        if (Get_Demands(player_key, target_key, demands_count, 1, 1, 1, 1, draft) == 0) {
             demands_count = 0;
         }
 
@@ -494,6 +479,8 @@ namespace diplomac {
             }
 
             if (plr1->sneak_attack_planet == game::NO_PLANET && human_war_count == 0) {
+                // Publication uses the last evaluated draft, as in the original two-pass loop.
+                s_demand_draft last_draft;
                 for (int16_t p2 = 0; p2 < (int16_t)game::current_state.player_count; ++p2) {
                     if (plr1->opportunity_planet_id[p2] == game::NO_PLANET) {
                         plr1->opportunity_planet_value[p2] = 0;
@@ -511,7 +498,7 @@ namespace diplomac {
                         plr1->last_turn_treaty[p2] != 1 &&
                         plr1->last_turn_treaty[p2] != 2 &&
                         plr1->last_turn_treaty[p2] != 3) {
-                        eval_results[p2] = Sneak_Attack_Evaluations(plr1->id, plr2->id, &eval_ratios[p2], &eval_messages[p2], &eval_unused[p2]);
+                        eval_results[p2] = Sneak_Attack_Evaluations(plr1->id, plr2->id, &eval_ratios[p2], &eval_messages[p2], &eval_unused[p2], last_draft);
                     } else {
                         eval_results[p2] = 0;
                     }
@@ -563,14 +550,14 @@ namespace diplomac {
                         plr1->diplomacy_severity[p2] = 10000;
                         plr1->diplomacy_incident[p2] = 0;
                         plr1->diplomacy_message[p2] = 0x6a;
-                        Set_Demands(plr1->id, game::current_state.players[p2].id);
+                        Set_Demands(plr1->id, game::current_state.players[p2].id, last_draft);
                     } else if (eval_results[p2] == 3) {
                         Clear_Last_Threat_Turn(plr1->id, game::current_state.players[p2].id);
                         plr1->diplomacy_severity[p2] = 10000;
                         plr1->diplomacy_incident[p2] = 0;
                         plr1->diplomacy_message[p2] = 0x69;
                         plr1->war_buildup_duration = (int8_t)game_random::Random(20) + 10;
-                        Set_Demands(plr1->id, game::current_state.players[p2].id);
+                        Set_Demands(plr1->id, game::current_state.players[p2].id, last_draft);
                     } else if (eval_results[p2] == 4) {
                         plr1->council_threat = game::current_state.players[p2].id;
                         Clear_Last_Threat_Turn(plr1->id, game::current_state.players[p2].id);
@@ -578,7 +565,7 @@ namespace diplomac {
                         plr1->diplomacy_incident[p2] = 0;
                         plr1->diplomacy_message[p2] = 0x7c;
                         plr1->war_buildup_duration = (int8_t)game_random::Random(20) + 20;
-                        Set_Demands(plr1->id, game::current_state.players[p2].id);
+                        Set_Demands(plr1->id, game::current_state.players[p2].id, last_draft);
                     }
                 }
             } else if (plr1->war_buildup_duration == 0) {
@@ -1659,13 +1646,13 @@ namespace diplomac {
                 } else if (game_random::Random(100) + game::current_state.players[player_idx].relations[other_player_idx] >= 75 /* 0x4B */) {
                     game::current_state.players[player_idx].diplomacy_message[other_player_idx] = '^';
                 } else {
-                    int16_t demands = 0;
+                    s_demand_draft draft;
                     if (game_random::Random(3) == 1 &&
-                        (demands = Get_Demands(other_player_key, player_key, 4, 0, 1, 1, 0)) == 1) {
-                        game::current_state.players[player_idx].reward_amount[other_player_idx] = diplomacy_proposal_gold_bribe;
-                        game::current_state.players[player_idx].reward_tech[other_player_idx] = diplomacy_proposal_tech_bribe1;
+                        Get_Demands(other_player_key, player_key, 4, 0, 1, 1, 0, draft) == 1) {
+                        game::current_state.players[player_idx].reward_amount[other_player_idx] = draft.gold;
+                        game::current_state.players[player_idx].reward_tech[other_player_idx] = draft.tech;
                         game::current_state.players[player_idx].diplomacy_message[other_player_idx] = ']';
-                        Set_Demands(player_key, other_player_key);
+                        Set_Demands(player_key, other_player_key, draft);
                     } else {
                         game::current_state.players[player_idx].diplomacy_message[other_player_idx] = '\\';
                     }
@@ -1674,11 +1661,11 @@ namespace diplomac {
 
             case 16: /* 0x10 */
             {
-                int16_t demands = 0;
+                s_demand_draft draft;
                 if (game_random::Random(4) == 1 &&
-                    (demands = Get_Demands(other_player_key, player_key, 4, 0, 1, 1, 0)) == 1) {
+                    Get_Demands(other_player_key, player_key, 4, 0, 1, 1, 0, draft) == 1) {
                     game::current_state.players[player_idx].diplomacy_message[other_player_idx] = '`';
-                    Set_Demands(player_key, other_player_key);
+                    Set_Demands(player_key, other_player_key, draft);
                 } else {
                     game::current_state.players[player_idx].diplomacy_message[other_player_idx] = '_';
                 }
@@ -1771,9 +1758,10 @@ namespace diplomac {
                     int16_t p_idx = Get_Player_Diplomacy_Personality(current_player_key, target_player_key);
                     int16_t demand_chance = diplodef::threat_demand_chance[p_idx];
                     if ((int16_t)game_random::Random(100) <= demand_chance) {
-                        if (Get_Demands(current_player_key, target_player_key, 6, 1, 1, 1, 1) == 1) {
+                        s_demand_draft draft;
+                        if (Get_Demands(current_player_key, target_player_key, 6, 1, 1, 1, 1, draft) == 1) {
                             plr->diplomacy_message[target_player] = incident + 0x1B;
-                            Set_Demands(current_player_key, target_player_key);
+                            Set_Demands(current_player_key, target_player_key, draft);
                             return;
                         }
                     }
@@ -1836,19 +1824,20 @@ namespace diplomac {
             return;
         }
 
+        s_demand_draft draft;
         if (score < -10) {
             int16_t demand_val = (int16_t)((-10 - score) / 5 + 2);
-            if (Get_Demands(target_key, player_key, demand_val, 1, 1, 1, 1) == 1) {
+            if (Get_Demands(target_key, player_key, demand_val, 1, 1, 1, 1, draft) == 1) {
                 plr->diplomacy_message[target_idx] = 'U'; /* 0x55 */
-                Set_Demands(player_key, target_key);
+                Set_Demands(player_key, target_key, draft);
             } else {
                 plr->diplomacy_message[target_idx] = 'S'; /* 0x53 */
             }
         } else if (score > 10) {
             int16_t demand_val = (int16_t)((score - 10) / 5 + 2);
-            if (Get_Demands(player_key, target_key, demand_val, 1, 1, 1, 1) == 1) {
+            if (Get_Demands(player_key, target_key, demand_val, 1, 1, 1, 1, draft) == 1) {
                 plr->diplomacy_message[target_idx] = 'T'; /* 0x54 */
-                Set_Demands(player_key, target_key);
+                Set_Demands(player_key, target_key, draft);
             } else {
                 plr->diplomacy_message[target_idx] = 'S'; /* 0x53 */
             }
@@ -2027,13 +2016,14 @@ namespace diplomac {
                 int32_t ratio = player.ship_war_losses[victim_idx] / (game::current_state.players[victim_idx].ship_war_losses[player_idx] + 1);
                 if (ratio > 6) ratio = 6;
 
-                if (Get_Demands(target_key, player_key, (int16_t)ratio, 0, 1, 1, 0) == 1) {
+                s_demand_draft draft;
+                if (Get_Demands(target_key, player_key, (int16_t)ratio, 0, 1, 1, 0, draft) == 1) {
                     player.diplomacy_message[target_idx] = '}' /* PROPOSAL_ATTACK_PLAYER */;
-                    player.reward_amount[target_idx] = diplomacy_proposal_gold_bribe;
-                    player.reward_tech[target_idx] = diplomacy_proposal_tech_bribe1;
+                    player.reward_amount[target_idx] = draft.gold;
+                    player.reward_tech[target_idx] = draft.tech;
                     player.reward_attack_player[target_idx] = game::current_state.players[victim_idx].id;
                     npcdiplo::Clear_Last_Proposal_Turn(player_key, target_key);
-                    Set_Demands(player_key, target_key);
+                    Set_Demands(player_key, target_key, draft);
                     return;
                 }
             }
@@ -2081,22 +2071,22 @@ namespace diplomac {
     /**
      * Updates mutual diplomacy demands between two players using globally stored proposal values.
      */
-    void __cdecl Set_Demands(game::id_player p1_key, game::id_player p2_key) {
+    void __cdecl Set_Demands(game::id_player p1_key, game::id_player p2_key, const s_demand_draft& draft) {
         int p1 = legacy_world::Encode_Player_Slot(p1_key);
         int p2 = legacy_world::Encode_Player_Slot(p2_key);
         s_player* players = game::current_state.players.data();
 
         // Set demands for player 1 against player 2
-        players[p1].diplomacy_proposal_tribute_bribe[p2] = diplomacy_proposal_tribute_bribe;
-        players[p1].diplomacy_proposal_tech_bribe1[p2] = diplomacy_proposal_tech_bribe1;
-        players[p1].diplomacy_proposal_gold_bribe[p2] = diplomacy_proposal_gold_bribe;
-        players[p1].diplomacy_proposal_system_bribe[p2] = diplomacy_proposal_system_bribe;
+        players[p1].diplomacy_proposal_tribute_bribe[p2] = draft.tribute;
+        players[p1].diplomacy_proposal_tech_bribe1[p2] = draft.tech;
+        players[p1].diplomacy_proposal_gold_bribe[p2] = draft.gold;
+        players[p1].diplomacy_proposal_system_bribe[p2] = draft.system;
 
         // Set demands for player 2 against player 1
-        players[p2].diplomacy_proposal_tribute_bribe[p1] = diplomacy_proposal_tribute_bribe;
-        players[p2].diplomacy_proposal_tech_bribe1[p1] = diplomacy_proposal_tech_bribe1;
-        players[p2].diplomacy_proposal_gold_bribe[p1] = diplomacy_proposal_gold_bribe;
-        players[p2].diplomacy_proposal_system_bribe[p1] = diplomacy_proposal_system_bribe;
+        players[p2].diplomacy_proposal_tribute_bribe[p1] = draft.tribute;
+        players[p2].diplomacy_proposal_tech_bribe1[p1] = draft.tech;
+        players[p2].diplomacy_proposal_gold_bribe[p1] = draft.gold;
+        players[p2].diplomacy_proposal_system_bribe[p1] = draft.system;
     }
 
     void Diplomacy_Growth() {
@@ -2778,18 +2768,14 @@ namespace diplomac {
         return ratio;
     }
 
-    void Clear_Treaty_Gift_Acknowledgment() {
-        pending_treaty_gift = {};
-    }
-
-    void __cdecl Get_Gift_Response(game::id_player plr_a_key, game::id_player plr_b_key, int16_t gift_type, int16_t gift_data, int16_t* response_code) {
+    void __cdecl Get_Gift_Response(game::id_player plr_a_key, game::id_player plr_b_key, int16_t gift_type, int16_t gift_data, int16_t* response_code, s_conversation* conversation) {
         int plr_a = legacy_world::Encode_Player_Slot(plr_a_key);
         int plr_b = legacy_world::Encode_Player_Slot(plr_b_key);
         int32_t gift_value = 0;
 
         game::current_state.players[plr_b].last_gift[plr_a] = (int8_t)gift_type;
-        if (gift_type >= 1 && gift_type <= 4) {
-            pending_treaty_gift = {static_cast<int16_t>(plr_a), static_cast<int16_t>(plr_b)};
+        if (conversation && gift_type >= 1 && gift_type <= 4) {
+            *conversation = {plr_a_key, plr_b_key};
         }
 
         switch (gift_type) {
@@ -3036,13 +3022,10 @@ namespace diplomac {
         }
     }
 
-    int16_t __cdecl Get_Demands(game::id_player player_key, game::id_player target_key, int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system) {
+    int16_t __cdecl Get_Demands(game::id_player player_key, game::id_player target_key, int16_t severity, int16_t demands_tribute, int16_t demands_tech, int16_t demands_gold, int16_t demands_system, s_demand_draft& draft) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
-        diplomacy_proposal_gold_bribe = 0;
-        diplomacy_proposal_tribute_bribe = 0;
-        diplomacy_proposal_tech_bribe1 = 0;
-        diplomacy_proposal_system_bribe = game::NO_STAR;
+        draft = {};
 
         if (severity > 10) {
             severity = 10;
@@ -3151,9 +3134,9 @@ namespace diplomac {
 
         if (chosen_demand_type == 4) {
             if (severity < 3) {
-                diplomacy_proposal_tribute_bribe = 1;
+                draft.tribute = 1;
             } else {
-                diplomacy_proposal_tribute_bribe = 2;
+                draft.tribute = 2;
             }
             return 1;
         }
@@ -3186,7 +3169,7 @@ namespace diplomac {
                 final_gold = 32000;
             }
 
-            diplomacy_proposal_gold_bribe = (int16_t)final_gold;
+            draft.gold = (int16_t)final_gold;
             return 1;
         }
 
@@ -3194,7 +3177,7 @@ namespace diplomac {
             int16_t system_idx = COLCALC::Get_Surrender_System(target_key, player_key, severity > 6 ? 1 : 0);
             if (system_idx != -1) {
             if (COLCALC::May_Surrender_Star(game::current_state, game::Star_Key_At_Row(game::current_state, system_idx), target_key, player_key)) {
-                    diplomacy_proposal_system_bribe = game::Star_Key_At_Row(game::current_state, system_idx);
+                    draft.system = game::Star_Key_At_Row(game::current_state, system_idx);
                     return 1;
                 }
             }
@@ -3212,20 +3195,43 @@ namespace diplomac {
                 tech_idx = num_techs - 1;
             }
 
-            diplomacy_proposal_tech_bribe1 = diff_tech_list[tech_idx];
+            draft.tech = diff_tech_list[tech_idx];
             return 1;
         }
 
         return 0;
     }
 
-    int16_t __cdecl Check_Treaty_Proposal(game::id_player player_key, game::id_player target_key, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute) {
+    int16_t __cdecl Check_Treaty_Proposal(game::id_player player_key, game::id_player target_key, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute, s_conversation* conversation) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
         int16_t result = 0;
         int16_t demand_category = 0;
 
         *demand_type = 0;
+        s_demand_draft draft;
+        const auto publish_counter_demand = [&] {
+            if (draft.tribute != 0) {
+                *demand_type = 3;
+                *demand_tribute = draft.tribute;
+            }
+            if (draft.gold != 0) {
+                *demand_type = 1;
+                *demand_gold = draft.gold;
+            }
+            if (const auto position = game::Star_Row(game::current_state, draft.system); position >= 0) {
+                *demand_type = 2;
+                *demand_system = position;
+            }
+            if (draft.tech != 0) {
+                *demand_type = 4;
+                *demand_tech = draft.tech;
+            }
+            if (*demand_type != 0) {
+                *response = 0xAA;
+                Set_Demands(player_key, target_key, draft);
+            }
+        };
 
         switch (proposal_type) {
             case 1: {
@@ -3249,31 +3255,8 @@ namespace diplomac {
                         demand_category = 8;
                         // fallthrough
                     case 1:
-                        if (game_random::Random(2) == 1 && Get_Demands(player_key, target_key, demand_category, 0, 1, 1, 0) == 1) {
-                            if (diplomacy_proposal_tribute_bribe != 0) {
-                                *demand_type = 3;
-                                *demand_tribute = diplomacy_proposal_tribute_bribe;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (diplomacy_proposal_gold_bribe != 0) {
-                                *demand_type = 1;
-                                *demand_gold = diplomacy_proposal_gold_bribe;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (const auto position = game::Star_Row(game::current_state, diplomacy_proposal_system_bribe); position >= 0) {
-                                *demand_type = 2;
-                                *demand_system = position;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (diplomacy_proposal_tech_bribe1 != 0) {
-                                *demand_type = 4;
-                                *demand_tech = diplomacy_proposal_tech_bribe1;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
+                        if (game_random::Random(2) == 1 && Get_Demands(player_key, target_key, demand_category, 0, 1, 1, 0, draft) == 1) {
+                            publish_counter_demand();
                         } else {
                             result = 0;
                             *response = 0x8A;
@@ -3282,7 +3265,7 @@ namespace diplomac {
                     case 3:
                         if (game_random::Random(3) == 1 && game::current_state.players[player_idx].treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
+                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x83;
@@ -3315,38 +3298,15 @@ namespace diplomac {
                         demand_category = 8;
                         // fallthrough
                     case 1:
-                        if (game_random::Random(4) == 1 && Get_Demands(player_key, target_key, demand_category, 0, 1, 1, 0) == 1) {
-                            if (diplomacy_proposal_tribute_bribe != 0) {
-                                *demand_type = 3;
-                                *demand_tribute = diplomacy_proposal_tribute_bribe;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (diplomacy_proposal_gold_bribe != 0) {
-                                *demand_type = 1;
-                                *demand_gold = diplomacy_proposal_gold_bribe;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (const auto position = game::Star_Row(game::current_state, diplomacy_proposal_system_bribe); position >= 0) {
-                                *demand_type = 2;
-                                *demand_system = position;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (diplomacy_proposal_tech_bribe1 != 0) {
-                                *demand_type = 4;
-                                *demand_tech = diplomacy_proposal_tech_bribe1;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
+                        if (game_random::Random(4) == 1 && Get_Demands(player_key, target_key, demand_category, 0, 1, 1, 0, draft) == 1) {
+                            publish_counter_demand();
                         } else {
                             result = 0;
                             *response = 0x8A;
                         }
                         break;
                     case 3:
-                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
+                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x84;
@@ -3396,38 +3356,15 @@ namespace diplomac {
                         demand_category = 8;
                         // fallthrough
                     case 1:
-                        if (Get_Demands(player_key, target_key, demand_category, 1, 1, 1, 1) == 1) {
-                            if (diplomacy_proposal_tribute_bribe != 0) {
-                                *demand_type = 3;
-                                *demand_tribute = diplomacy_proposal_tribute_bribe;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (diplomacy_proposal_gold_bribe != 0) {
-                                *demand_type = 1;
-                                *demand_gold = diplomacy_proposal_gold_bribe;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (const auto position = game::Star_Row(game::current_state, diplomacy_proposal_system_bribe); position >= 0) {
-                                *demand_type = 2;
-                                *demand_system = position;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
-                            if (diplomacy_proposal_tech_bribe1 != 0) {
-                                *demand_type = 4;
-                                *demand_tech = diplomacy_proposal_tech_bribe1;
-                                *response = 0xAA;
-                                Set_Demands(player_key, target_key);
-                            }
+                        if (Get_Demands(player_key, target_key, demand_category, 1, 1, 1, 1, draft) == 1) {
+                            publish_counter_demand();
                         } else {
                             result = 0;
                             *response = 0x8A;
                         }
                         break;
                     case 3:
-                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
+                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x87;
@@ -3460,7 +3397,7 @@ namespace diplomac {
                     case 3:
                         if (game_random::Random(3) == 1 && game::current_state.players[player_idx].treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
+                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x85;
@@ -3494,7 +3431,7 @@ namespace diplomac {
                     case 3:
                         if (game_random::Random(3) == 1 && game::current_state.players[player_idx].treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(player_idx, target_idx)) {
+                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x86;

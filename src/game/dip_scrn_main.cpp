@@ -5,6 +5,20 @@
 #include "ship_ids.h"
 
 namespace DIP_SCRN {
+    namespace {
+        diplomac::s_conversation* active_conversation;
+
+        struct s_conversation_scope {
+            diplomac::s_conversation conversation;
+            diplomac::s_conversation* prior = std::exchange(active_conversation, &conversation);
+
+            s_conversation_scope() = default;
+            ~s_conversation_scope() { active_conversation = prior; }
+            s_conversation_scope(const s_conversation_scope&) = delete;
+            s_conversation_scope& operator=(const s_conversation_scope&) = delete;
+        };
+    }
+
     /**
      * @brief Resolves a treaty proposal and determines whether it succeeds.
      *
@@ -29,7 +43,8 @@ namespace DIP_SCRN {
         if (game::current_state.players[target_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
             proposal_result = Check_Human_Treaty_Proposal(proposer, target, treaty_type);
         } else {
-            proposal_result = diplomac::Check_Treaty_Proposal(target, proposer, treaty_type, &response_message, &offer_type, &offered_tech_app, &offered_bc, &offered_star_idx, &offered_tribute);
+            proposal_result = diplomac::Check_Treaty_Proposal(target, proposer, treaty_type, &response_message,
+                &offer_type, &offered_tech_app, &offered_bc, &offered_star_idx, &offered_tribute, active_conversation);
         }
 
         if ((proposal_result == 0) || (proposal_result == 3)) {
@@ -357,7 +372,7 @@ namespace DIP_SCRN {
                 old_response_message = -1;
                 diplomac::Start_Tribute_Treaty(player, target, 1);
                 if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    diplomac::Get_Gift_Response(player, target, 2, 1, &response_message);
+                    diplomac::Get_Gift_Response(player, target, 2, 1, &response_message, active_conversation);
                     npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                 } else {
                     Get_Human_Gift_Response(player, target, 2, 1);
@@ -368,7 +383,7 @@ namespace DIP_SCRN {
                 old_response_message = -1;
                 diplomac::Start_Tribute_Treaty(player, target, 2);
                 if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    diplomac::Get_Gift_Response(player, target, 2, 2, &response_message);
+                    diplomac::Get_Gift_Response(player, target, 2, 2, &response_message, active_conversation);
                     npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                 } else {
                     Get_Human_Gift_Response(player, target, 2, 2);
@@ -385,7 +400,7 @@ namespace DIP_SCRN {
                     COLCALC::Player_Gets_Tech_App(&game::current_state.players[target_idx], tech_app);
 
                     if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                        diplomac::Get_Gift_Response(player, target, 3, tech_app, &response_message);
+                        diplomac::Get_Gift_Response(player, target, 3, tech_app, &response_message, active_conversation);
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                         npcdiplo::Get_Exchange_Tech_List(player, target, &exchange_tech_count, target_tech_list, exchange_tech_list);
                     } else {
@@ -404,7 +419,7 @@ namespace DIP_SCRN {
                     if (selected == game::NO_STAR) break;
                     old_response_message = -1;
                     if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                        diplomac::Get_Gift_Response(player, target, 4, system_idx, &response_message);
+                        diplomac::Get_Gift_Response(player, target, 4, system_idx, &response_message, active_conversation);
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                     } else {
                         Get_Human_Gift_Response(player, target, 4, system_idx);
@@ -926,7 +941,7 @@ namespace DIP_SCRN {
                 if (game::current_state.players[target_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     Get_Human_Gift_Response(player, target, 1, result_bc);
                 } else {
-                    diplomac::Get_Gift_Response(player, target, 1, result_bc, &response_message);
+                    diplomac::Get_Gift_Response(player, target, 1, result_bc, &response_message, active_conversation);
                     if ((int)(game::current_state.stardate * 5 - 175000) <= (int)result_bc) {
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                     }
@@ -1175,7 +1190,7 @@ namespace DIP_SCRN {
 
     void Diplomacy_Screen(game::id_player player) {
         if (!player_roster::Contains(game::current_state, player)) return;
-        diplomac::Clear_Treaty_Gift_Acknowledgment();
+        s_conversation_scope conversation_scope;
         diplomacy_current_music = -1;
         synch_up_established_flag = 0;
 
@@ -1253,7 +1268,6 @@ namespace DIP_SCRN {
             }
         }
 
-        diplomac::Clear_Treaty_Gift_Acknowledgment();
         JIM::jim_current_stream = -1;
         JIM::Play_Background_Music();
         fields::Deactivate_Auto_Function();
@@ -1269,6 +1283,7 @@ namespace DIP_SCRN {
         if (!ambassador || ambassador->eliminated == 1) {
             return;
         }
+        s_conversation_scope conversation_scope;
 
         fields::Deactivate_Help_List();
         fields::Enable_Draw_All_Fields();
