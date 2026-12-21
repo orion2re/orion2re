@@ -703,6 +703,10 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
         without changing the prior native world, transport, local session,
         settings, origin, or snapshot baseline. Cover full and differential
         payloads; receiving and Lua setup still use the active game environment.
+  - [x] Restore galaxy candidate bindings and topology generation on C++
+        exceptions during callbacks or geometry refresh. Verify discarded draft
+        handles expire while retained live handles remain usable after callback
+        failure. The temporary live-world swap remains a detached-execution bridge.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

@@ -47,6 +47,8 @@ namespace {
     bool postprocess_observed_finalization;
     bool galaxy_provider_fails;
     bool galaxy_provider_invalid;
+    bool throw_in_galaxy_provider;
+    bool throw_in_galaxy_refresh;
     int galaxy_provider_calls;
     bool galaxy_provider_isolated;
     uint64_t galaxy_provider_topology_generation;
@@ -120,6 +122,8 @@ namespace TEST_MAPGEN {
         postprocess_observed_finalization = false;
         galaxy_provider_fails = false;
         galaxy_provider_invalid = false;
+        throw_in_galaxy_provider = false;
+        throw_in_galaxy_refresh = false;
         galaxy_provider_calls = 0;
         galaxy_provider_isolated = false;
         galaxy_provider_topology_generation = 0;
@@ -207,6 +211,11 @@ namespace TEST_MAPGEN {
         postprocess_active = true;
     }
 
+    void Set_Galaxy_Exceptions_(bool provider, bool refresh) {
+        throw_in_galaxy_provider = provider;
+        throw_in_galaxy_refresh = refresh;
+    }
+
     bool Postprocess_Observed_Finalization_() {
         return postprocess_observed_finalization;
     }
@@ -267,6 +276,7 @@ namespace orion2re::lua {
         current_state.planets.at(orion2re::id_planet{0}).climate = PLANET_CLIMATE_GAIA;
         ++current_state.leaders[0].xp;
         game_random::Random(100);
+        if (throw_in_galaxy_provider) throw std::out_of_range("galaxy provider missing key");
         if (galaxy_provider_fails) {
             *diagnostic = "provider failed";
             return false;
@@ -427,7 +437,9 @@ namespace game_random {
 namespace GEO {
     void __cdecl Initialize_Black_Hole_Blocks(int16_t) {}
 
-    void __cdecl Initialize_Star_In_Nebula_Info() {}
+    void __cdecl Initialize_Star_In_Nebula_Info() {
+        if (throw_in_galaxy_refresh) throw std::out_of_range("galaxy refresh missing key");
+    }
 
     bool __cdecl Map_Is_Connected() {
         return true;
