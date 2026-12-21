@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <span>
 
 struct s_planet_data;
 
@@ -12,16 +13,9 @@ namespace HOMEGEN {
 #pragma pack(pop)
 
     extern const char s_Orion[8];
-    extern int32_t HOME_WORLD_GEN_MAX_CTR;
-    extern s_good_star* good_stars;
-    extern int16_t nearest_food_worlds[MAX_PLAYERS];
-    extern s_star_dist* star_list;
-
-    /** Returns whether world_id is already tracked in the nearest food-world list. */
-    bool __cdecl Is_Added_Food_World(int16_t world_id);
 
     /** Generates player home worlds and Orion, returning nonzero on success. */
-    uint16_t __cdecl Generate_Home_Worlds();
+    uint16_t Generate_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds);
 
 #pragma pack(push, 1)
     struct CandidateList {
@@ -43,9 +37,6 @@ namespace HOMEGEN {
     /** Compares Orion placement candidates by distance. */
     int __cdecl qsort_1(const void* candidate_a, const void* candidate_b);
 
-    /** Builds a candidate list of home stars that satisfy the minimum separation. */
-    uint8_t __cdecl Build_Home_Star_List(int16_t* home_stars_out, int32_t min_dist_sq);
-
     /** Compares star-distance records by their distance field. */
     int32_t __cdecl qsort_star_dist_list(const void* star_dist_a, const void* star_dist_b);
 
@@ -55,26 +46,11 @@ namespace HOMEGEN {
     /** Returns the squared distance between two map points. */
     int32_t __cdecl Dist_Between_Points(int16_t x1, int16_t y1, int16_t x2, int16_t y2);
 
-    /** Prepares the home-world generation progress message and backing bitmap. */
-    void __cdecl Set_Up_Home_Gen_Msg();
-
-    /** Builds per-star distance data for stars at or beyond min_dist_sq. */
-    void __cdecl Build_Min_Star_Distances(int32_t min_dist_sq);
-
     /** Randomizes the order of the selected home star IDs. */
     void __cdecl Randomize_Home_Worlds(int16_t* home_star_ids);
 
-    /** Applies homeworld guarantees and trait-based adjustments to player starts. */
-    void __cdecl Modify_Home_Worlds();
-
-    /** Creates the Orion system and returns the relocated star index. */
-    int16_t __cdecl Generate_Orion();
-
-    /** Chooses a star to receive the Orion system. */
-    int16_t __cdecl Get_Orion_Star_Id();
-
     /** Places space monsters on eligible systems. */
-    void __cdecl Make_System_Monsters();
+    void Make_System_Monsters(std::span<const int16_t> food_worlds);
 
     /** Assigns race-specific names to home stars. */
     void __cdecl Assign_Home_Star_Names();
@@ -109,9 +85,6 @@ namespace HOMEGEN {
 
     /** Guarantees a nearby planet-bearing system within min_dist of a home star. */
     void __cdecl Guarantee_A_Planet_At_Min_Dist(int16_t star_idx, int16_t min_dist, int16_t* home_star_ids);
-
-    /** Ensures each non-lithovore colony has at least one nearby food planet. */
-    uint8_t __cdecl Ensure_At_Least_1_Food_Planet();
 
     /** Appends planets from a non-food system to planet_list and updates count_in_out. */
     void __cdecl Add_Non_Food_Planets_To_List(int16_t star_idx, game::id_planet* planet_list, int16_t* count_in_out);

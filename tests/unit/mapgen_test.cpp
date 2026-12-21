@@ -20,7 +20,6 @@ namespace TEST_MAPGEN {
     void Reset_();
     void Set_Planet_(int16_t planet_idx, int16_t star_idx, int8_t orbit,
                      int8_t planet_type, game::id_colony colony_idx);
-    void Set_Food_Star_(int16_t star_idx);
     void Set_Weighted_Choices_(const int16_t* choices, int16_t count);
     int16_t Weighted_Choice_Count_();
     const uint16_t* Last_Short_Weights_();
@@ -233,9 +232,9 @@ DOCTEST_TEST_CASE("planet trimming preserves generated Orion and stable referenc
     test_planets::Record(1).planet_special = SYSTEM_SPECIAL_ORION_STAR;
     game::current_state.players[0].home_planet_id = game::id_planet{2};
     test_colonies::Record(0).planet_id = game::id_planet{2};
-    TEST_MAPGEN::Set_Food_Star_(3);
+    const int16_t food_worlds[] = {3};
 
-    MAPGEN::Enforce_Planet_Max(5);
+    MAPGEN::Enforce_Planet_Max(5, food_worlds);
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 4);
     DOCTEST_CHECK_FALSE(game::current_state.planets.contains(game::id_planet{0}));
@@ -267,7 +266,7 @@ DOCTEST_TEST_CASE("planet trimming counts and removes gas giants at the threshol
         game::current_state.players[0].home_planet_id = game::id_planet{1};
         test_colonies::Record(0).planet_id = game::id_planet{1};
 
-        MAPGEN::Enforce_Planet_Max(limit);
+        MAPGEN::Enforce_Planet_Max(limit, {});
 
         const bool trimmed = limit <= 3;
         DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == (trimmed ? 2 : 3));
@@ -292,9 +291,9 @@ DOCTEST_TEST_CASE("planet trimming retains gas giants in protected systems") {
     test_planets::Resize_Dense(6);
     game::current_state.players[0].home_planet_id = game::id_planet{2};
     test_colonies::Record(0).planet_id = game::id_planet{2};
-    TEST_MAPGEN::Set_Food_Star_(2);
+    const int16_t food_worlds[] = {2};
 
-    MAPGEN::Enforce_Planet_Max(2);
+    MAPGEN::Enforce_Planet_Max(2, food_worlds);
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 5);
     DOCTEST_CHECK(test_stars::Record(3).orbit_planet_ids[1] == game::NO_PLANET);
@@ -318,7 +317,7 @@ DOCTEST_TEST_CASE("planet trimming does not protect star zero when Orion is disa
     game::current_state.players[0].home_planet_id = game::id_planet{1};
     test_colonies::Record(0).planet_id = game::id_planet{1};
 
-    MAPGEN::Enforce_Planet_Max(2);
+    MAPGEN::Enforce_Planet_Max(2, {});
 
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 1);
     DOCTEST_CHECK_FALSE(game::current_state.planets.contains(game::id_planet{0}));
@@ -328,6 +327,25 @@ DOCTEST_TEST_CASE("planet trimming does not protect star zero when Orion is disa
     DOCTEST_CHECK(test_stars::Record(0).orbit_planet_ids[0] == game::NO_PLANET);
     DOCTEST_CHECK(test_stars::Record(1).orbit_planet_ids[0] == game::id_planet{1});
 
+    MAPGEN::special_generation_config.generate_orion = 1;
+}
+
+DOCTEST_TEST_CASE("planet trimming protects only the supplied food worlds") {
+    for (int16_t protected_star : {1, 0}) {
+        TEST_MAPGEN::Reset_();
+        test_stars::Resize(2);
+        MAPGEN::special_generation_config.generate_orion = 0;
+        TEST_MAPGEN::Set_Planet_(0, 0, 0, PLANET_TYPE_PLANET, game::NO_COLONY);
+        TEST_MAPGEN::Set_Planet_(1, 1, 0, PLANET_TYPE_PLANET, game::NO_COLONY);
+        test_planets::Resize_Dense(2);
+        const int16_t food_worlds[] = {protected_star, -1};
+
+        MAPGEN::Enforce_Planet_Max(2, food_worlds);
+
+        DOCTEST_REQUIRE(game::current_state.planets.size() == 1);
+        DOCTEST_CHECK(game::current_state.planets.begin()->second.star_id == game::id_star{static_cast<uint32_t>(protected_star)});
+        DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
+    }
     MAPGEN::special_generation_config.generate_orion = 1;
 }
 
@@ -367,7 +385,7 @@ DOCTEST_TEST_CASE("configured planet threshold allows crowded classic galaxies")
                 planet, planet / 5, planet % 5, types[planet % 3], game::NO_COLONY);
         }
 
-        MAPGEN::Enforce_Configured_Planet_Max();
+        MAPGEN::Enforce_Configured_Planet_Max({});
 
         DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == test_case.retained);
         for (const auto& [id, body] : game::current_state.planets) {
@@ -389,16 +407,20 @@ DOCTEST_TEST_CASE("forced food climate retries the configured weighted distribut
         PLANET_CLIMATE_GAIA][PLANET_GROUP_LIFE_SUPPORTING] = 1;
     MOX::food_per_farmer_table[PLANET_CLIMATE_TERRAN] = 2;
     MOX::food_per_farmer_table[PLANET_CLIMATE_GAIA] = 2;
-    MAPGEN::make_food_planet = 1;
     const int16_t choices[] = {
         PLANET_CLIMATE_TOXIC,
         PLANET_CLIMATE_TERRAN,
     };
     TEST_MAPGEN::Set_Weighted_Choices_(choices, 2);
 
-    DOCTEST_CHECK(MAPGEN::Generate_Climate(PLANET_GROUP_LIFE_SUPPORTING) ==
+    DOCTEST_CHECK(MAPGEN::Generate_Climate(PLANET_GROUP_LIFE_SUPPORTING, true) ==
                   PLANET_CLIMATE_TERRAN);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 2);
+
+    TEST_MAPGEN::Set_Weighted_Choices_(choices, 2);
+    DOCTEST_CHECK(MAPGEN::Generate_Climate(PLANET_GROUP_LIFE_SUPPORTING, false) ==
+                  PLANET_CLIMATE_TOXIC);
+    DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 1);
 }
 
 DOCTEST_TEST_CASE("forced food climate uses its unique configured choice directly") {
@@ -408,9 +430,7 @@ DOCTEST_TEST_CASE("forced food climate uses its unique configured choice directl
         MOX::normal_gal_climate_roll_table[
             PLANET_CLIMATE_GAIA][group] = UINT8_MAX;
         MOX::food_per_farmer_table[PLANET_CLIMATE_GAIA] = UINT8_MAX;
-        MAPGEN::make_food_planet = 1;
-
-        DOCTEST_CHECK(MAPGEN::Generate_Climate(group) == PLANET_CLIMATE_GAIA);
+        DOCTEST_CHECK(MAPGEN::Generate_Climate(group, true) == PLANET_CLIMATE_GAIA);
         DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 0);
     }
 }

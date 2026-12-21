@@ -700,7 +700,6 @@ namespace MAPGEN {
 
         while (true) {
             evan_ptr = MOX::climate_modifier_table;
-            make_food_planet = 0;
             num_maps_to_generate = 1;
             ++n_maps_generated;
             RUSS::Mox_Update();

@@ -670,10 +670,13 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
       technology demand menu instead of using a shared cache.
 - [x] Give `COMBFIND` search tables and client presence buffers separate scoped
       lifetimes. Do not persist either scratch context or the AI assessments.
-- [ ] Keep map/homeworld generation counters and work buffers, temporary
+- [x] Keep homeworld distance and progress scratch local to generation. Pass
+      the current attempt's food-world selections to planet pruning and monster
+      placement, and request food climates explicitly for each planet.
+- [ ] Localize the remaining map-generation counters and work buffers, temporary
       diplomacy proposals, network transport/cache data, and turn-checkpoint
-      buffers in their operation/session contexts rather than serializing them
-      as additional world records.
+      buffers in their operation/session contexts. Do not persist them as
+      additional world records.
 
 ### Ownership migration verification
 

@@ -5,9 +5,18 @@
 namespace HOMEGEN {
     const char s_Orion[8] = "Orion";
 
-    int32_t HOME_WORLD_GEN_MAX_CTR;
-    s_good_star* good_stars;
-    int16_t nearest_food_worlds[MAX_PLAYERS];
+    struct s_home_generation_work {
+        s_good_star* good_stars = nullptr;
+        s_animation_header* progress_bitmap = nullptr;
+        char progress_message[36]{};
+        int16_t progress_count = 0;
+        int32_t progress_max = 0;
+    };
+
+    static void Set_Up_Home_Gen_Msg(s_home_generation_work& work);
+    static void Modify_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds);
+    static uint8_t Ensure_At_Least_1_Food_Planet(std::span<int16_t, MAX_PLAYERS> food_worlds);
+    static int16_t Generate_Orion(std::span<const int16_t> food_worlds);
 
     static int16_t Generation_Update_Interval() {
         return std::ssize(game::current_state.stars) <= ORIGINAL_MAX_STARS ? 1 : 32;
@@ -44,7 +53,7 @@ namespace HOMEGEN {
         return (dx * dx) + (dy * dy);
     }
 
-    void __cdecl Build_Min_Star_Distances(int32_t min_dist_sq) {
+    static void Build_Min_Star_Distances(s_good_star* good_stars, int32_t min_dist_sq) {
         for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
             if (Should_Update_Generation(i)) {
                 RUSS::Mox_Update();
@@ -67,7 +76,7 @@ namespace HOMEGEN {
         }
     }
 
-    uint8_t __cdecl Build_Home_Star_List(int16_t* home_stars_out, int32_t min_distance_sq) {
+    static uint8_t Build_Home_Star_List(s_home_generation_work& work, int16_t* home_stars_out, int32_t min_distance_sq) {
         s_colors colors1 = *MISC::Font_Colors2(4, 0x77, 0x79);
         s_colors colors2 = *MISC::Font_Colors2(4, 0x77, 0x7c);
 
@@ -88,23 +97,23 @@ namespace HOMEGEN {
                 list->count = 1;
                 list->stars[0] = current_star;
 
-                if (update_progress && MAPGEN::fill_msg_ctr < HOME_WORLD_GEN_MAX_CTR) {
+                if (update_progress && work.progress_count < work.progress_max) {
                     fonts::Set_Font_Style(4, &colors1);
-                    int16_t width = fonts::Get_String_Width(MAPGEN::fill_msg);
-                    MISC::Draw_Advancing_Fill_Message(4, &MAPGEN::fill_msg_ctr, (uint16_t)HOME_WORLD_GEN_MAX_CTR, &colors1, &colors2, (640 - width) / 2, 215, MAPGEN::fill_msg, MAPGEN::fill_msg_bitmap, 0);
+                    int16_t width = fonts::Get_String_Width(work.progress_message);
+                    MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &colors1, &colors2, (640 - width) / 2, 215, work.progress_message, work.progress_bitmap, 0);
                     RUSS::Mox_Sync_Update();
                 }
 
                 for (int16_t star_j = 1; star_j < std::ssize(game::current_state.stars); ++star_j) {
                     if (star_j == current_star) continue;
 
-                    s_good_star* field = &good_stars[current_star];
+                    s_good_star* field = &work.good_stars[current_star];
                     if (struct_::Test_Bit_Field(field->star_bitmap, star_j)) {
                         bool valid = true;
                         for (int k = 0; k < list->count; ++k) {
                             int16_t existing_star = list->stars[k];
                             int32_t dist = Dist_Between_Stars(existing_star, star_j);
-                            s_good_star* field_k = &good_stars[existing_star];
+                            s_good_star* field_k = &work.good_stars[existing_star];
                             int16_t bit = struct_::Test_Bit_Field(field_k->star_bitmap, star_j);
 
                             if (existing_star != star_j && (bit == 0 || dist < min_distance_sq)) {
@@ -159,13 +168,8 @@ namespace HOMEGEN {
         return 1; // Failure
     }
 
-    bool __cdecl Is_Added_Food_World(int16_t food_world_idx) {
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (nearest_food_worlds[i] == food_world_idx) {
-                return true;
-            }
-        }
-        return false;
+    static bool Is_Added_Food_World(std::span<const int16_t> food_worlds, int16_t star_idx) {
+        return std::ranges::find(food_worlds, star_idx) != food_worlds.end();
     }
 
     void __cdecl Randomize_Home_Worlds(int16_t* home_star_ids) {
@@ -181,18 +185,17 @@ namespace HOMEGEN {
         }
     }
 
-    uint16_t __cdecl Generate_Home_Worlds() {
+    uint16_t Generate_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds) {
         int16_t home_star_ids[MAX_PLAYERS];
+        s_home_generation_work work;
 
         s_colors local_color1 = *MISC::Font_Colors2(4, 0x77, 0x79);
         s_colors local_color2 = *MISC::Font_Colors2(4, 0x77, 0x7c);
 
-        good_stars = (s_good_star*)allocate::Allocate_First_Block(MOX::screen_seg, MAX_STARS * sizeof(*good_stars));
-        memset(good_stars, 0, MAX_STARS * sizeof(*good_stars));
+        work.good_stars = (s_good_star*)allocate::Allocate_First_Block(MOX::screen_seg, MAX_STARS * sizeof(*work.good_stars));
+        memset(work.good_stars, 0, MAX_STARS * sizeof(*work.good_stars));
 
-        for (int i = 0; i < MAX_PLAYERS; ++i) {
-            nearest_food_worlds[i] = -1;
-        }
+        std::ranges::fill(food_worlds, -1);
 
         RUSS::Mox_Update();
         video::Set_Refresh_Full();
@@ -205,7 +208,7 @@ namespace HOMEGEN {
         int16_t max_retries = adj_players + 4;
 
         RUSS::Mox_Update();
-        Set_Up_Home_Gen_Msg();
+        Set_Up_Home_Gen_Msg(work);
 
         while (true) {
             RUSS::Mox_Update();
@@ -221,26 +224,26 @@ namespace HOMEGEN {
                 min_dist_sq = 15000;
             }
 
-            if (MAPGEN::fill_msg_ctr < (uint16_t)HOME_WORLD_GEN_MAX_CTR) {
+            if (work.progress_count < (uint16_t)work.progress_max) {
                 fonts::Set_Font_Style(4, &local_color1);
-                int16_t text_width = fonts::Get_String_Width(MAPGEN::fill_msg);
+                int16_t text_width = fonts::Get_String_Width(work.progress_message);
                 int16_t x_pos = (0x280 - text_width) / 2;
-                MISC::Draw_Advancing_Fill_Message(4, &MAPGEN::fill_msg_ctr, (uint16_t)HOME_WORLD_GEN_MAX_CTR, &local_color1, &local_color2, x_pos, 215, MAPGEN::fill_msg, MAPGEN::fill_msg_bitmap, 0);
+                MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 0);
                 RUSS::Mox_Sync_Update();
             }
 
             RUSS::Mox_Update();
-            Build_Min_Star_Distances(min_dist_sq);
+            Build_Min_Star_Distances(work.good_stars, min_dist_sq);
 
-            if (MAPGEN::fill_msg_ctr < (uint16_t)HOME_WORLD_GEN_MAX_CTR) {
+            if (work.progress_count < (uint16_t)work.progress_max) {
                 fonts::Set_Font_Style(4, &local_color1);
-                int16_t text_width = fonts::Get_String_Width(MAPGEN::fill_msg);
+                int16_t text_width = fonts::Get_String_Width(work.progress_message);
                 int16_t x_pos = (0x280 - text_width) / 2;
-                MISC::Draw_Advancing_Fill_Message(4, &MAPGEN::fill_msg_ctr, (uint16_t)HOME_WORLD_GEN_MAX_CTR, &local_color1, &local_color2, x_pos, 215, MAPGEN::fill_msg, MAPGEN::fill_msg_bitmap, 0);
+                MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 0);
                 RUSS::Mox_Sync_Update();
             }
 
-            uint8_t ok = Build_Home_Star_List(home_star_ids, min_dist_sq);
+            uint8_t ok = Build_Home_Star_List(work, home_star_ids, min_dist_sq);
             RUSS::Mox_Update();
 
             if (!ok) {
@@ -259,21 +262,21 @@ namespace HOMEGEN {
             game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, home_star_ids[i])).owner = factions::From_Legacy((char)i);
         }
 
-        Modify_Home_Worlds();
+        Modify_Home_Worlds(food_worlds);
 
         fonts::Set_Font_Style(4, &local_color1);
-        int16_t text_width = fonts::Get_String_Width(MAPGEN::fill_msg);
+        int16_t text_width = fonts::Get_String_Width(work.progress_message);
         int16_t x_pos = (0x280 - text_width) / 2;
-        MISC::Draw_Advancing_Fill_Message(4, &MAPGEN::fill_msg_ctr, (uint16_t)HOME_WORLD_GEN_MAX_CTR, &local_color1, &local_color2, x_pos, 215, MAPGEN::fill_msg, MAPGEN::fill_msg_bitmap, 1);
+        MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, (uint16_t)work.progress_max, &local_color1, &local_color2, x_pos, 215, work.progress_message, work.progress_bitmap, 1);
         RUSS::Mox_Sync_Update();
 
         if (MAPGEN::special_generation_config.generate_orion) {
-            Generate_Orion();
+            Generate_Orion(food_worlds);
         }
         return 1;
     }
 
-    void __cdecl Set_Up_Home_Gen_Msg() {
+    static void Set_Up_Home_Gen_Msg(s_home_generation_work& work) {
         // Retrieve and cache font colors for rendering
         s_colors colors1 = *MISC::Font_Colors2(4, 0x77, 0x79);
         s_colors colors2 = *MISC::Font_Colors2(4, 0x77, 0x7C);
@@ -281,20 +284,13 @@ namespace HOMEGEN {
 
         // Determine home world generation counter limits
         if (std::ssize(game::current_state.stars) <= ORIGINAL_MAX_STARS) {
-            HOME_WORLD_GEN_MAX_CTR = ((int32_t)std::ssize(game::current_state.stars) * 25) / 20;
+            work.progress_max = ((int32_t)std::ssize(game::current_state.stars) * 25) / 20;
         } else {
-            HOME_WORLD_GEN_MAX_CTR =
+            work.progress_max =
                 (std::ssize(game::current_state.stars) + Generation_Update_Interval() - 1) / Generation_Update_Interval() + 2;
         }
         if (std::ssize(game::current_state.stars) > 54 && std::ssize(game::current_state.stars) <= ORIGINAL_MAX_STARS) {
-            HOME_WORLD_GEN_MAX_CTR = 372;
-        }
-
-        // Potential redundant logic preserved from binary:
-        // concatenates companion star name if fill_msg is short,
-        // but fill_msg is completely overwritten later by H_Message.
-        if (strlen(MAPGEN::fill_msg) < 35) {
-            strlcat(MAPGEN::fill_msg, ".", sizeof(MAPGEN::fill_msg));
+            work.progress_max = 372;
         }
 
         video::Set_Page_Back();
@@ -304,17 +300,16 @@ namespace HOMEGEN {
 
         // Initialize background bitmap for the progress message
         uint32_t bmp_size = bitmap::Get_Bitmap_Size(325, 30);
-        MAPGEN::fill_msg_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bmp_size);
-        bitmap::Create_Blank_Bitmap(325, 30, MAPGEN::fill_msg_bitmap);
-        MAPGEN::fill_msg_ctr = 0;
+        work.progress_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bmp_size);
+        bitmap::Create_Blank_Bitmap(325, 30, work.progress_bitmap);
 
         // Load specific UI string and render it to the cached bitmap
         const char* msg_str = HAROLD::H_Message(0xA1);
-        strlcpy(MAPGEN::fill_msg, msg_str, sizeof(MAPGEN::fill_msg));
+        strlcpy(work.progress_message, msg_str, sizeof(work.progress_message));
 
         fonts::Set_Font_Style_Outline_Heavy(4, &colors1);
         fonts::Set_Outline_Color(2, 1);
-        fonts::Print_To_Bitmap(0, 0, MAPGEN::fill_msg, MAPGEN::fill_msg_bitmap);
+        fonts::Print_To_Bitmap(0, 0, work.progress_message, work.progress_bitmap);
     }
 
     void __cdecl Assign_Home_Star_Names() {
@@ -351,7 +346,7 @@ namespace HOMEGEN {
     /**
      * @brief Generates space monsters at eligible star systems based on user preferences and map scale.
      */
-    void __cdecl Make_System_Monsters() {
+    void Make_System_Monsters(std::span<const int16_t> food_worlds) {
         int16_t scaled_x = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_x);
         int16_t scaled_y = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_y);
         uint32_t dist_limit_sq = (uint32_t)(scaled_x * scaled_x + scaled_y * scaled_y);
@@ -368,7 +363,7 @@ namespace HOMEGEN {
                 if (HAROLD::Star_Is_Orion(i) ||
                     HAROLD::Is_Home_Star(i) ||
                     HAROLD::Is_Colony_Star(i) ||
-                    Is_Added_Food_World(i) ||
+                    Is_Added_Food_World(food_worlds, i) ||
                     HAROLD::Empty_System(i) ||
                     game::current_state.stars.at(star_id).spectral_class == STAR_CLASS_BLACK_HOLE) {
                     invalid_stars_count++;
@@ -403,7 +398,7 @@ namespace HOMEGEN {
         for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
             const auto star_id = game::current_state.star_order[i];
             if (!HAROLD::Star_Is_Orion(i) &&
-                !Is_Added_Food_World(i) &&
+                !Is_Added_Food_World(food_worlds, i) &&
                 !HAROLD::Is_Home_Star(i) &&
                 !HAROLD::Is_Colony_Star(i) &&
                 !HAROLD::Empty_System(i) &&
@@ -553,7 +548,7 @@ namespace HOMEGEN {
         Set_Special_For_Star_Guarded_By_Monster(star, monster_type);
     }
 
-    void __cdecl Modify_Home_Worlds() {
+    static void Modify_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds) {
         int16_t home_star_ids[MAX_PLAYERS + 1];
         int16_t home_star_count = 0;
 
@@ -640,7 +635,7 @@ namespace HOMEGEN {
         }
 
         Assign_Home_Star_Names();
-        Ensure_At_Least_1_Food_Planet();
+        Ensure_At_Least_1_Food_Planet(food_worlds);
     }
 
     game::id_planet Enforce_Climate(game::s_game_state& state, game::id_star star_id, int16_t climate_id) {
@@ -756,7 +751,7 @@ namespace HOMEGEN {
         }
     }
 
-    uint8_t __cdecl Ensure_At_Least_1_Food_Planet() {
+    static uint8_t Ensure_At_Least_1_Food_Planet(std::span<int16_t, MAX_PLAYERS> food_worlds) {
         game::id_planet planet_buffer[MAX_PLANETS];
         uint8_t overall_success = 1;
 
@@ -835,7 +830,7 @@ namespace HOMEGEN {
                     }
                 }
 
-                nearest_food_worlds[owner] = food_star;
+                food_worlds[owner] = food_star;
 
                 if (food_star >= 0 &&
                     game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, food_star)).system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
@@ -858,7 +853,7 @@ namespace HOMEGEN {
         }
     }
 
-    int16_t __cdecl Get_Orion_Star_Id() {
+    static int16_t Get_Orion_Star_Id(std::span<const int16_t> food_worlds) {
         int16_t scale = MOX::cur_map_scale;
         int16_t x_center = (scale * 253) / 10 + 21;
         int16_t y_center = (scale * 200) / 10 + 21;
@@ -882,7 +877,7 @@ namespace HOMEGEN {
                 auto& star_record = game::current_state.stars.at(star_id);
                 // Potential buffer overflow if NUM_STARS > MAX_STARS
                 if (visited[i] == 0) {
-                    if (HAROLD::Is_Home_Star(i) == 0 && Is_Added_Food_World(i) == 0) {
+                    if (HAROLD::Is_Home_Star(i) == 0 && !Is_Added_Food_World(food_worlds, i)) {
                         int16_t d = GEO::Parsecs_Between_Points(star_record.x, star_record.y, x_center, y_center);
                         if (d < dist_limit) {
                             visited[i] = 1;
@@ -913,7 +908,7 @@ namespace HOMEGEN {
             bool found = false;
             do {
                 selected_star = game_random::Random((int)std::ssize(game::current_state.stars)) - 1;
-                if (HAROLD::Is_Home_Star(selected_star) == 0 && Is_Added_Food_World(selected_star) == 0) {
+                if (HAROLD::Is_Home_Star(selected_star) == 0 && !Is_Added_Food_World(food_worlds, selected_star)) {
                     found = true;
                 }
             } while (!found);
@@ -925,8 +920,8 @@ namespace HOMEGEN {
         return selected_star;
     }
 
-    int16_t __cdecl Generate_Orion() {
-        int16_t orion_star_idx = Get_Orion_Star_Id();
+    static int16_t Generate_Orion(std::span<const int16_t> food_worlds) {
+        int16_t orion_star_idx = Get_Orion_Star_Id(food_worlds);
         int16_t selected_orbit = -1;
         auto& first_star = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, 0));
 
