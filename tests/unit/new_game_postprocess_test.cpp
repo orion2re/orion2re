@@ -9,6 +9,7 @@
 #include "game/vfs.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_registry.h"
+#include "lua/lua_game.h"
 #include "fixtures/game_state.h"
 
 namespace {
@@ -270,6 +271,55 @@ end)
     CHECK(test_stars::Record(1).pict_type == 1);
     CHECK(test_stars::Record(2).spectral_class == STAR_CLASS_K);
     CHECK(test_stars::Record(3).spectral_class == STAR_CLASS_M);
+}
+
+TEST_CASE("failed postprocessing preserves live handles and expires candidate handles") {
+    s_postprocess_state state;
+    orion2re::lua::game::Reset_Semantic_State();
+    game::current_state.geometry.nebula_count = 1;
+    game::current_state.geometry.nebulas[0] = {50, 60, 0};
+    state.Install_Postprocessor(R"lua(
+local live, candidate
+local function capture()
+    return {
+        system = game.systems:get(0),
+        planet = game.planets:get(0),
+        leader = game.leaders:get(34),
+        nebula = game.nebulas:get(0),
+    }
+end
+events.on("game.initialized", function()
+    if not live then
+        live = capture()
+        return
+    end
+    for key, handle in pairs(live) do
+        assert(handle.valid, "live " .. key .. " expired")
+        assert(not candidate[key].valid, "candidate " .. key .. " survived")
+    end
+    assert(live.system.x == 100)
+    assert(live.planet.size == defines.planet_size.medium)
+    assert(live.leader.name == "Source Hero")
+    assert(live.nebula.x == 50)
+end)
+events.on("new_game.postprocess", function()
+    candidate = capture()
+    candidate.system.x = 199
+    candidate.nebula.x = 111
+    error("requested postprocess failure")
+end)
+)lua");
+    std::string diagnostic;
+    REQUIRE(orion2re::lua::Dispatch_Active_Initialized_Event(&diagnostic));
+    const auto before = std::make_unique<game::s_game_state>(game::current_state);
+    bool invoked = false;
+
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
+    CHECK(invoked);
+    CHECK(diagnostic.find("requested postprocess failure") != std::string::npos);
+    CHECK(game::current_state == *before);
+    const bool checked_handles = orion2re::lua::Dispatch_Active_Initialized_Event(&diagnostic);
+    REQUIRE_MESSAGE(checked_handles, diagnostic);
 }
 
 TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs") {

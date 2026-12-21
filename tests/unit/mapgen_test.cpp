@@ -36,6 +36,7 @@ namespace TEST_MAPGEN {
     int16_t Generated_Planet_Event_Planet_(int index);
     void Enable_Galaxy_Provider_(bool fails, bool invalid);
     void Enable_Postprocess_(bool fails, bool invalid);
+    void Set_Galaxy_Exceptions_(bool provider, bool refresh);
     bool Postprocess_Observed_Finalization_();
     int Galaxy_Provider_Calls_();
     bool Galaxy_Provider_Isolated_();
@@ -810,6 +811,46 @@ DOCTEST_TEST_CASE(
         before.ship_generations[0] + 1);
     Check_Galaxy_Equals_(before);
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
+}
+
+DOCTEST_TEST_CASE("galaxy draft exceptions restore the world and its identity bindings") {
+    for (const bool postprocess : {false, true}) {
+        for (const bool during_refresh : {false, true}) {
+            DOCTEST_CAPTURE(postprocess);
+            DOCTEST_CAPTURE(during_refresh);
+            TEST_MAPGEN::Reset_();
+            Set_Valid_Galaxy_Candidate_();
+            if (postprocess) TEST_MAPGEN::Enable_Postprocess_(false, false);
+            else TEST_MAPGEN::Enable_Galaxy_Provider_(false, false);
+            TEST_MAPGEN::Set_Galaxy_Exceptions_(!during_refresh, during_refresh);
+            const auto before = Capture_Galaxy_();
+            auto unrelated = std::make_unique<game::s_game_state>(game::current_state);
+            unrelated->geometry.max_x = 999;
+            const auto unrelated_before = std::make_unique<game::s_game_state>(*unrelated);
+            struct s_candidate_binding {
+                game::s_game_state* prior;
+                explicit s_candidate_binding(game::s_game_state* candidate) :
+                    prior(std::exchange(orion2re::lua::game::internal::galaxy_planet_candidate, candidate)) {}
+                ~s_candidate_binding() { orion2re::lua::game::internal::galaxy_planet_candidate = prior; }
+            } binding(unrelated.get());
+            std::string diagnostic;
+            bool invoked = false;
+            const auto apply = [&] {
+                return postprocess
+                    ? MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic)
+                    : MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic);
+            };
+
+            DOCTEST_CHECK_THROWS_AS(apply(), std::out_of_range);
+
+            Check_Galaxy_Equals_(before);
+            DOCTEST_CHECK(orion2re::lua::game::internal::galaxy_planet_candidate == unrelated.get());
+            DOCTEST_CHECK(*unrelated == *unrelated_before);
+            DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Isolated_());
+            DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Topology_Generation_() == before.topology_generation + 1);
+            DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
+        }
+    }
 }
 
 DOCTEST_TEST_CASE("galaxy generator rejects a leader assigned to a vacant ship row") {

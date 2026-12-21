@@ -813,6 +813,15 @@ namespace MAPGEN {
             }
         };
 
+        struct s_galaxy_topology_scope {
+            const uint64_t prior = orion2re::lua::game::internal::Topology_Generation();
+
+            s_galaxy_topology_scope() { orion2re::lua::game::internal::Advance_Topology_Generation(); }
+            ~s_galaxy_topology_scope() { orion2re::lua::game::internal::Restore_Topology_Generation(prior); }
+            s_galaxy_topology_scope(const s_galaxy_topology_scope&) = delete;
+            s_galaxy_topology_scope& operator=(const s_galaxy_topology_scope&) = delete;
+        };
+
         bool Valid_Galaxy_Candidate(const game::s_game_state& state) {
             const auto& geometry = state.geometry;
             if (!Valid_Generated_Map(state) ||
@@ -1437,8 +1446,6 @@ namespace MAPGEN {
         auto draft = std::make_unique<game::s_game_state>(current_state);
         auto& candidate_state = *draft;
         uint64_t ship_generations[MAX_SHIPS];
-        const std::uint64_t topology_generation =
-            orion2re::lua::game::internal::Topology_Generation();
         if (!orion2re::lua::game::Capture_Ship_Generation_State(
                 ship_generations, MAX_SHIPS)) {
             *diagnostic = "unable to capture galaxy ship identities";
@@ -1453,8 +1460,8 @@ namespace MAPGEN {
         }
 
         bool valid = false;
-        orion2re::lua::game::internal::Advance_Topology_Generation();
         {
+            const s_galaxy_topology_scope topology_scope;
             s_galaxy_candidate_scope scope(candidate_state);
             orion2re::lua::game::s_ship_generation_scope generation_scope(
                 ship_generations);
@@ -1463,19 +1470,13 @@ namespace MAPGEN {
                       invoked, diagnostic)
                 : orion2re::lua::Dispatch_Active_Galaxy_Generator(
                       invoked, diagnostic);
-            if (!succeeded) {
-                orion2re::lua::game::internal::Restore_Topology_Generation(
-                    topology_generation);
-                return false;
-            }
+            if (!succeeded) return false;
             valid = *invoked && Compact_Galaxy_Candidate(current_state) && Valid_Galaxy_Candidate(current_state);
             if (valid) {
                 for (auto& [id, planet] : current_state.planets) Refresh_Configured_Planet(planet);
                 GEO::Initialize_Star_In_Nebula_Info();
             }
         }
-        orion2re::lua::game::internal::Restore_Topology_Generation(
-            topology_generation);
         if (!valid) {
             if (diagnostic->empty()) {
                 *diagnostic = std::string(postprocess
