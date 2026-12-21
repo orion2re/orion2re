@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "game/game_wire_version.h"
+#include "game/game_runtime.h"
 
 #include "lua/lua_network.h"
 
@@ -987,11 +988,20 @@ namespace orion2re::lua {
         uint32_t capacity,
         uint32_t* size,
         std::string* diagnostic) {
+        return Capture_Lua_Network_State(::game::current_game, buffer, capacity, size, diagnostic);
+    }
+
+    bool Capture_Lua_Network_State(const ::game::s_game& owner,
+        void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic) {
         if (buffer == nullptr || size == nullptr || diagnostic == nullptr) {
             return false;
         }
         diagnostic->clear();
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        if (!owner.runtime || !owner.runtime->lua.mods) {
+            *diagnostic = "world has no bound Lua runtime";
+            return false;
+        }
+        auto* runtimes = owner.runtime->lua.mods.get();
         const size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count > LUA_SAVE_MAX_PACKAGE_COUNT) {
             *diagnostic = "Lua network storage package limit exceeded";
@@ -1016,7 +1026,7 @@ namespace orion2re::lua {
                 }
                 storage.push_back(std::move(saved));
             }
-            const s_lua_game_traits* traits = Get_Active_Game_Traits();
+            const s_lua_game_traits* traits = Get_Game_Traits(runtimes);
             const size_t assignment_count =
                 Get_Player_Race_Trait_Assignment_Count(traits);
             if (assignment_count > LUA_SAVE_MAX_RECORD_COUNT) {
@@ -1038,11 +1048,12 @@ namespace orion2re::lua {
             *diagnostic = "unable to allocate Lua network state";
             return false;
         }
-        if (!game::Capture_Ship_Generations(
-                generations, MAX_SHIPS, &generation_count)) {
+        generation_count = owner.world.ship_slots.size();
+        if (generation_count > MAX_SHIPS) {
             *diagnostic = "unable to capture Lua network ship generations";
             return false;
         }
+        std::copy_n(owner.world.ship_generations.begin(), generation_count, generations);
         uint64_t required = LUNS_HEADER_BYTES + sizeof(uint32_t);
         for (const s_lua_saved_storage& saved : storage) {
             required += sizeof(uint32_t) + saved.package_id.size() +

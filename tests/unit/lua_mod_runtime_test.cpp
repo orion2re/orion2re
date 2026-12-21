@@ -2702,6 +2702,28 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
         CHECK(detached_capture.ship_generation_count == 1);
         CHECK(detached_capture.ship_generations[0] == 77);
         CHECK(game::current_state.ship_generations[0] == 1);
+
+        std::vector<uint8_t> network(orion2re::lua::LUA_NETWORK_MAX_BYTES);
+        uint32_t network_size = 0;
+        REQUIRE(orion2re::lua::Capture_Lua_Network_State(*detached,
+            network.data(), network.size(), &network_size, &diagnostic));
+        SERIAL::Reader_ network_reader(network.data(), network_size, "network ownership underflow", true);
+        network_reader.Skip(8); // Magic, version, and header size.
+        REQUIRE(network_reader.Read_Uint32() == 1); // Packages.
+        CHECK(network_reader.Read_Uint32() == 0); // No separate RNG records.
+        const auto package_size = network_reader.Read_Uint32();
+        network_reader.Skip(package_size);
+        CHECK(network_reader.Read_Uint32() == detached_capture.storage[0].storage_version);
+        const auto storage_size = network_reader.Read_Uint32();
+        REQUIRE(storage_size == detached_capture.storage[0].bytes.size());
+        REQUIRE(network_reader.Remaining() >= storage_size);
+        CHECK(std::memcmp(network_reader.Ptr(), detached_capture.storage[0].bytes.data(), storage_size) == 0);
+        network_reader.Skip(storage_size);
+        CHECK(network_reader.Read_Uint32() == 0); // Detached trait assignments.
+        REQUIRE(network_reader.Read_Uint32() == 1);
+        CHECK(network_reader.Read_Uint64() == 77);
+        CHECK(network_reader.Remaining() == 0);
+        CHECK_FALSE(network_reader.Failed());
     }
     const uint32_t encoded_size =
         orion2re::lua::Lua_Save_Snapshot_Size(&captured);

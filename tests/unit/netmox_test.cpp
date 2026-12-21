@@ -17,6 +17,7 @@
 
 #include "doctest/doctest.h"
 #include "game/game_origin.h"
+#include "game/game_runtime.h"
 #include "game/build_queue.h"
 #include "game/netproto.h"
 #include "game/creation_serialization.h"
@@ -43,6 +44,7 @@ namespace netcode {
 namespace TEST_LUA_NETWORK {
     void Set_Network_Lua_Enabled_(bool enabled);
     void Set_Queued_Load_State_(bool queued);
+    extern bool queued_load_state;
     int Prepared_Payload_Count_();
 }
 
@@ -952,6 +954,124 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(payload_roundtrip_len == payload_len);
     DOCTEST_CHECK(std::memcmp(payload_roundtrip.data(), payload.data(), payload_len) == 0);
 
+}
+
+DOCTEST_TEST_CASE("explicit snapshots use their owner without borrowing the live transport or Lua load queue") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_();
+    const auto encode_live = [] {
+        std::vector<uint8_t> bytes(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+        bytes.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(bytes.data(), bytes.size()));
+        return bytes;
+    };
+    const auto before = encode_live();
+    const auto prior_transport = NETMOX::net;
+    const auto prior_session = game::current_session;
+    auto owner = std::make_unique<game::s_game>();
+    owner->world = game::current_state;
+    auto& world = owner->world;
+    world.stardate += 9;
+    world.random_seed = 98765;
+    world.rules.start_of_game_seed = 87654;
+    world.players[1].bc += 777;
+    world.antarans.attack_pressure = 19;
+    world.events.delay_count = 11;
+    world.council.next_meeting_turn = 82;
+    world.history_metadata.next_sample = 17;
+    world.geometry.nebulas[0].x = 123;
+    world.messages[0].priority = 7;
+    const game_origin::s_origin origin{{2026, 11, 29}, "_detached"};
+    std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    const auto size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(*owner, 306, origin, false,
+        payload.data(), payload.size());
+    DOCTEST_CHECK(encode_live() == before);
+    DOCTEST_CHECK(std::memcmp(&prior_transport, &NETMOX::net, sizeof(prior_transport)) == 0);
+    DOCTEST_REQUIRE(NETMOX::Decode_Broadcast_Game_Data_Differential(payload.data(), size, 1));
+    DOCTEST_CHECK(game::current_session == prior_session);
+    const auto& live = game::current_state;
+    DOCTEST_CHECK(live.stardate == world.stardate);
+    DOCTEST_CHECK(live.random_seed == world.random_seed);
+    DOCTEST_CHECK(live.rules == world.rules);
+    DOCTEST_CHECK((live.players[1].bc == world.players[1].bc));
+    DOCTEST_CHECK(live.antarans == world.antarans);
+    DOCTEST_CHECK(live.events == world.events);
+    DOCTEST_CHECK(live.council == world.council);
+    DOCTEST_CHECK(live.history_metadata == world.history_metadata);
+    DOCTEST_CHECK(live.geometry.nebulas == world.geometry.nebulas);
+    DOCTEST_CHECK(live.messages[0] == world.messages[0]);
+    DOCTEST_CHECK(NETMOX::net.host_election_id == 306);
+    DOCTEST_CHECK(std::string(game_origin::state.player_names) == origin.player_names);
+
+    game::Ensure_Game_Runtime(*owner);
+    TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
+    const auto lua_size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(*owner, 306, origin, true,
+        payload.data(), payload.size());
+    DOCTEST_CHECK(lua_size == size + 20 + 1);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::queued_load_state);
+    owner->runtime.reset();
+    DOCTEST_CHECK_THROWS_WITH(NETMOX::Encode_Broadcast_Game_Data_Snapshot(*owner, 306, origin, true,
+        payload.data(), payload.size()), "world has no bound Lua runtime");
+    DOCTEST_CHECK(TEST_LUA_NETWORK::queued_load_state);
+}
+
+DOCTEST_TEST_CASE("rejected snapshots restore native state and keep the peer session and baseline") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Fill_Netmox_Roundtrip_State_();
+    auto& world = game::current_state;
+    std::vector<uint8_t> payload(NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    uint32_t size = 0;
+    bool lua_payload = false;
+    DOCTEST_SUBCASE("late native rejection") {
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+        // A trailing byte is rejected after the native records have been read.
+        payload[size++] = 0;
+    }
+    DOCTEST_SUBCASE("late Lua rejection") {
+        lua_payload = true;
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
+        TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
+        size = NETMOX::Encode_Broadcast_Game_Data_Snapshot(payload.data(), payload.size());
+        payload[size - 1] = 0;
+    }
+    TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
+    world.stardate += 17;
+    world.random_seed = 65432;
+    world.events.delay_count = 8;
+    world.antarans.attack_pressure = 9;
+    world.players[1].bc += 321;
+    world.geometry.max_x = 987;
+    game_origin::state = {{2026, 11, 28}, "_receiver"};
+    game::current_session.map.cur_map_x = 83;
+    MOX::settings.animations_on = 0;
+    NETMOX::net.host_election_id = 312;
+    const auto prior_transport = NETMOX::net;
+    const auto prior_session = game::current_session;
+    const auto prior_settings = MOX::settings;
+    const auto prior_world = std::make_unique<game::s_game_state>(world);
+    const std::vector<uint8_t> baseline{1, 2, 3};
+    NETMOX::Store_Snapshot_Baseline(baseline);
+    std::vector<uint8_t> before(payload.size());
+    before.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(before.data(), before.size()));
+    for (const bool differential : {false, true}) {
+        DOCTEST_CAPTURE(differential);
+        std::vector<uint8_t> received(payload.size());
+        const auto received_size = differential
+            ? NETMOX::Make_Difference_Buffer(baseline, payload.data(), size, received.data(), received.size())
+            : static_cast<int32_t>(size);
+        if (!differential) std::copy_n(payload.begin(), size, received.begin());
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(lua_payload);
+        DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(
+            received.data(), received_size, differential ? 0 : 1));
+        TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);
+        std::vector<uint8_t> after(payload.size());
+        after.resize(NETMOX::Encode_Broadcast_Game_Data_Snapshot(after.data(), after.size()));
+        DOCTEST_CHECK(after == before);
+        DOCTEST_CHECK(world == *prior_world);
+        DOCTEST_CHECK(game::current_session == prior_session);
+        DOCTEST_CHECK(std::memcmp(&prior_transport, &NETMOX::net, sizeof(prior_transport)) == 0);
+        DOCTEST_CHECK(std::memcmp(&prior_settings, &MOX::settings, sizeof(prior_settings)) == 0);
+        DOCTEST_CHECK(NETMOX::network_session.snapshot_baseline == baseline);
+    }
 }
 
 DOCTEST_TEST_CASE("loaded Lua state extends the current native snapshot") {

@@ -658,12 +658,13 @@ namespace NETMOX {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    static uint32_t Encode_Native_Game_Data_Snapshot(const game::s_game_state& state, void* buffer, uint32_t len) {
+    static uint32_t Encode_Native_Game_Data_Snapshot(const game::s_game_state& state,
+        int16_t host_id, const game_origin::s_origin& origin, void* buffer, uint32_t len) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         NETPROTO::Packet_Writer_ writer(buffer, len, "invalid broadcast game data payload");
 
         // Assemble a packed byte stream from primitive values using the original x86 little-endian layout.
-        writer.Write_Int16(net.host_election_id);
+        writer.Write_Int16(host_id);
         writer.Write_Int32(state.stardate);
         const auto& rules = state.rules;
         writer.Write_Uint8(rules.random_events);
@@ -739,7 +740,7 @@ namespace NETMOX {
 
         SERIAL::Write_History_Metadata(writer, state.history_metadata);
         writer.Write_Uint32(rules.start_of_game_seed);
-        game_origin::Write(&writer, &game_origin::state);
+        game_origin::Write(&writer, &origin);
         SERIAL::Write_Creation_Allowances(writer, state.creation_budget);
 
         RUSS::Mox_Update();
@@ -747,9 +748,11 @@ namespace NETMOX {
         return writer.Length();
     }
 
-    uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len) {
-        if (!orion2re::lua::Network_Lua_Enabled()) {
-            return Encode_Native_Game_Data_Snapshot(game::current_state, buffer, len);
+    static uint32_t Encode_Snapshot(const game::s_game& owner, int16_t host_id,
+        const game_origin::s_origin& origin, bool lua_enabled, bool use_queued_load, void* buffer, uint32_t len) {
+        Scoped_Net_Update_Suspension_ suspend_net_updates;
+        if (!lua_enabled) {
+            return Encode_Native_Game_Data_Snapshot(owner.world, host_id, origin, buffer, len);
         }
         if (buffer == nullptr || len <= O2GD_HEADER_SIZE) {
             exitm::Exit_With_Message("Lua-enabled game data buffer too small");
@@ -757,15 +760,17 @@ namespace NETMOX {
         std::string diagnostic;
         uint8_t* bytes = static_cast<uint8_t*>(buffer);
         const uint32_t native_size = Encode_Native_Game_Data_Snapshot(
-            game::current_state, bytes + O2GD_HEADER_SIZE, len - O2GD_HEADER_SIZE);
+            owner.world, host_id, origin, bytes + O2GD_HEADER_SIZE, len - O2GD_HEADER_SIZE);
         uint32_t lua_state_size = 0;
         uint32_t flags = 0;
-        const bool captured = orion2re::lua::Capture_Lua_Network_Payload(
+        const bool captured = use_queued_load ? orion2re::lua::Capture_Lua_Network_Payload(
             bytes + O2GD_HEADER_SIZE + native_size,
             len - O2GD_HEADER_SIZE - native_size,
             &lua_state_size,
             &flags,
-            &diagnostic);
+            &diagnostic) : orion2re::lua::Capture_Lua_Network_State(owner,
+                bytes + O2GD_HEADER_SIZE + native_size, len - O2GD_HEADER_SIZE - native_size,
+                &lua_state_size, &diagnostic);
         if (!captured) {
             exitm::Exit_With_Message(diagnostic.c_str());
         }
@@ -784,6 +789,16 @@ namespace NETMOX {
         writer.Write_Uint32(lua_state_size);
         writer.Write_Uint32(flags);
         return static_cast<uint32_t>(total);
+    }
+
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner,
+        int16_t host_id, const game_origin::s_origin& origin, bool lua_enabled, void* buffer, uint32_t len) {
+        return Encode_Snapshot(owner, host_id, origin, lua_enabled, false, buffer, len);
+    }
+
+    uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len) {
+        return Encode_Snapshot(game::current_game, net.host_election_id, game_origin::state,
+            orion2re::lua::Network_Lua_Enabled(), true, buffer, len);
     }
 
     void __cdecl Broadcast_Game_Data_Differential(uint8_t use_diff) {
@@ -966,7 +981,7 @@ namespace NETMOX {
 
         reader.Read_Bytes(state.message_count, state.player_count);
 
-        for (auto& entry : state.messages) SERIAL::Read_Message(&reader, &entry);
+        for (auto& entry : state.messages) SERIAL::Read_Message(&reader, &entry, SERIAL::KEYED_STATE_VERSION, &state);
         RUSS::Mox_Update();
 
         if (!SERIAL::Read_Council(reader, state.council)) {
@@ -1098,19 +1113,25 @@ namespace NETMOX {
             lua_flags = flags;
         }
 
-        std::vector<uint8_t> prior_native;
-        if (lua_enabled) {
-            try {
-                prior_native.resize(NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
-            } catch (...) {
-                exitm::Exit_With_Message(
-                    "unable to allocate game data rollback checkpoint");
+        struct s_snapshot_rollback {
+            std::unique_ptr<game::s_game_state> world = std::make_unique<game::s_game_state>(game::current_state);
+            s_network transport = net;
+            s_settings settings = MOX::settings;
+            game::s_session_state session = game::current_session;
+            game_origin::s_origin origin = game_origin::state;
+            decltype(game::received_combat_order) combat_order = game::received_combat_order;
+            bool committed = false;
+
+            ~s_snapshot_rollback() {
+                if (committed) return;
+                game::current_state = std::move(*world);
+                net = transport;
+                MOX::settings = settings;
+                game::current_session = session;
+                game_origin::state = origin;
+                game::received_combat_order = combat_order;
             }
-            const uint32_t prior_size = Encode_Native_Game_Data_Snapshot(
-                game::current_state, prior_native.data(),
-                static_cast<uint32_t>(prior_native.size()));
-            prior_native.resize(prior_size);
-        }
+        } rollback;
 
         // Snapshots populate the backing storage, not the guest's local pointers into it.
         Decode_Native_Game_Data_Snapshot(game::current_state, native, native_size);
@@ -1128,8 +1149,7 @@ namespace NETMOX {
                 &committed,
                 &diagnostic);
             if (!prepared) {
-                Decode_Native_Game_Data_Snapshot(
-                    game::current_state, prior_native.data(), prior_native.size());
+                orion2re::lua::Discard_Lua_Network_State(&lua_transaction);
                 exitm::Exit_With_Message(diagnostic.c_str());
             }
             if (!committed) {
@@ -1138,6 +1158,7 @@ namespace NETMOX {
         }
 
         Store_Snapshot_Baseline({full, full_size});
+        rollback.committed = true;
         return 1;
     }
 
