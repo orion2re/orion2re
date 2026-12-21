@@ -696,6 +696,13 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Save a bound detached world with distinct native state, session inputs,
         and ruleset data. Verify that writing it and a late disk-load failure
         leave the live save byte-identical, then load the same save successfully.
+  - [x] Capture network snapshots from a supplied world, host ID, origin, and
+        Lua runtime without borrowing another game's state or consuming the
+        live session's queued Lua load payload. Keep config identity in setup.
+  - [x] Reject malformed native snapshots and failed Lua payload preparation
+        without changing the prior native world, transport, local session,
+        settings, origin, or snapshot baseline. Cover full and differential
+        payloads; receiving and Lua setup still use the active game environment.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

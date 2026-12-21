@@ -1,5 +1,6 @@
 #include "lua/lua_network.h"
 #include "lua/lua_mod_runtime.h"
+#include "game/game_runtime.h"
 
 namespace TEST_LUA_NETWORK {
     bool network_lua_enabled;
@@ -43,6 +44,17 @@ namespace orion2re::lua {
         *size = 1;
         *flags = 1;
         TEST_LUA_NETWORK::queued_load_state = false;
+        return true;
+    }
+
+    bool Capture_Lua_Network_State(const ::game::s_game& owner,
+        void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic) {
+        if (!owner.runtime || !buffer || capacity == 0 || !size) {
+            if (diagnostic) *diagnostic = "world has no bound Lua runtime";
+            return false;
+        }
+        *static_cast<uint8_t*>(buffer) = 0xA5;
+        *size = 1;
         return true;
     }
 
@@ -114,10 +126,11 @@ namespace orion2re::lua {
         uint32_t,
         s_lua_network_state_transaction** transaction,
         bool* committed,
-        std::string*) {
+        std::string* diagnostic) {
         if (buffer == nullptr || size != 1 || flags != 1 ||
             *static_cast<const uint8_t*>(buffer) != 0xA5 ||
             transaction == nullptr || committed == nullptr) {
+            if (diagnostic) *diagnostic = "invalid test Lua payload";
             return false;
         }
         *transaction = nullptr;

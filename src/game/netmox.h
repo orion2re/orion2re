@@ -4,6 +4,9 @@
 #include <span>
 #include <vector>
 
+namespace game { struct s_game; }
+namespace game_origin { struct s_origin; }
+
 namespace NETMOX {
     /** Keeps an eligible established host, otherwise chooses the lowest eligible slot, excluding a departing peer. */
     int32_t Determine_Host_Player(const s_player* players, int32_t num_players, int16_t established_host_id, int32_t excluded_player = -1);
@@ -104,6 +107,9 @@ namespace NETMOX {
     bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic);
 
     uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len);
+    /** Captures the supplied owner without consuming the live session's queued Lua load state. */
+    uint32_t Encode_Broadcast_Game_Data_Snapshot(const game::s_game& owner,
+        int16_t host_id, const game_origin::s_origin& origin, bool lua_enabled, void* buffer, uint32_t len);
 
     void __cdecl Broadcast_Game_Data_Differential(uint8_t use_diff);
 
