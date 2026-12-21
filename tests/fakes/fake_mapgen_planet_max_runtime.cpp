@@ -76,7 +76,6 @@ namespace TEST_MAPGEN {
         memset(MOX::climate_modifier_table, 0, sizeof(MOX::climate_modifier_table));
         memset(MOX::class_to_num_satellites, 0, sizeof(MOX::class_to_num_satellites));
         memset(MOX::orbit_to_satellite_type, MAPGEN_SATELLITE_ASTEROID, sizeof(MOX::orbit_to_satellite_type));
-        MAPGEN::companion_star = 0;
         COLCALC::food_farmer_bonus.soil_enrichment = 2;
         memset(MOX::normal_gal_climate_roll_table, 0,
                sizeof(MOX::normal_gal_climate_roll_table));

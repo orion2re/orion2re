@@ -346,14 +346,14 @@ namespace HOMEGEN {
     /**
      * @brief Generates space monsters at eligible star systems based on user preferences and map scale.
      */
-    void Make_System_Monsters(std::span<const int16_t> food_worlds) {
+    void Make_System_Monsters(std::span<const int16_t> food_worlds, uint8_t space_monsters) {
         int16_t scaled_x = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_x);
         int16_t scaled_y = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_y);
         uint32_t dist_limit_sq = (uint32_t)(scaled_x * scaled_x + scaled_y * scaled_y);
 
         if (MOX2::user_wants_n_space_monsters == 255) {
-            if (MAPGEN::n_space_monsters > MAPGEN::monster_generation_config.natural_count_cap) {
-                MAPGEN::n_space_monsters = MAPGEN::monster_generation_config.natural_count_cap;
+            if (space_monsters > MAPGEN::monster_generation_config.natural_count_cap) {
+                space_monsters = MAPGEN::monster_generation_config.natural_count_cap;
             }
         } else {
             int invalid_stars_count = 0;
@@ -377,13 +377,13 @@ namespace HOMEGEN {
                 desired_monsters = valid_stars_count;
             }
 
-            MAPGEN::n_space_monsters = (uint8_t)desired_monsters;
-            MOX2::user_wants_n_space_monsters = MAPGEN::n_space_monsters;
+            space_monsters = (uint8_t)desired_monsters;
+            MOX2::user_wants_n_space_monsters = space_monsters;
             // Disable distance constraints for custom monster counts
             dist_limit_sq = 0;
         }
 
-        if (MAPGEN::n_space_monsters == 0) {
+        if (space_monsters == 0) {
             return;
         }
 
@@ -407,7 +407,7 @@ namespace HOMEGEN {
             }
         }
 
-        for (int m = 0; m < (int)MAPGEN::n_space_monsters; ++m) {
+        for (int m = 0; m < (int)space_monsters; ++m) {
             int divisor = (m * 2 > 1) ? (m * 2) : 1;
             int32_t current_min_dist = dist_limit_sq / divisor;
 

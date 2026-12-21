@@ -50,7 +50,7 @@ namespace HOMEGEN {
     void __cdecl Randomize_Home_Worlds(int16_t* home_star_ids);
 
     /** Places space monsters on eligible systems. */
-    void Make_System_Monsters(std::span<const int16_t> food_worlds);
+    void Make_System_Monsters(std::span<const int16_t> food_worlds, uint8_t space_monsters);
 
     /** Assigns race-specific names to home stars. */
     void __cdecl Assign_Home_Star_Names();

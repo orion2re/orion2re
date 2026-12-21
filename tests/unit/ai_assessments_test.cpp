@@ -112,14 +112,11 @@ DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its 
     test::s_game_state fixture;
     s_saved_rng rng;
     test::s_saved_value settings{MOX::settings};
-    test::s_saved_value count{MAPGEN::n_planets};
-    test::s_saved_value companion{MAPGEN::companion_star};
     test::s_saved_array farms{MOX::planet_max_farms};
     test::s_saved_array food{MOX::food_per_farmer_table};
     s_saved_table types{MOX::orbit_to_satellite_type};
     for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
     MOX::settings.galaxy_age = 0;
-    MAPGEN::companion_star = 0;
     std::ranges::fill(MOX::planet_max_farms, 7);
     std::ranges::fill(MOX::food_per_farmer_table, 3);
     auto& live = game::current_state;
@@ -144,7 +141,6 @@ DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its 
     for (auto& orbit : live.stars.at(*star).orbit_planet_ids) orbit = game::id_planet{80000};
     const auto changed_live = live.stars;
     game_random::Set_Random_Seed(1);
-    MAPGEN::companion_star = 0;
     MAPGEN::Planet_Generation(*initial, *star);
     DOCTEST_CHECK(initial->planets == world->planets);
     DOCTEST_CHECK(initial->stars == world->stars);
@@ -155,8 +151,6 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
     test::s_game_state fixture;
     s_saved_rng rng;
     test::s_saved_value settings{MOX::settings};
-    test::s_saved_value count{MAPGEN::n_planets};
-    test::s_saved_value companion{MAPGEN::companion_star};
     s_saved_table satellites{MOX::class_to_num_satellites};
     s_saved_table types{MOX::orbit_to_satellite_type};
     for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
@@ -178,7 +172,6 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
         system.visited.set_slot(0);
         const s_nebula geometry[]{{static_cast<int16_t>(100 + dx), static_cast<int16_t>(200 + dy), 0}};
         game_random::Set_Random_Seed(1);
-        MAPGEN::companion_star = 0;
         MAPGEN::Black_Hole_Fix(*world, 0, geometry);
         DOCTEST_CHECK(system.spectral_class < STAR_CLASS_BLACK_HOLE);
         DOCTEST_REQUIRE(world->planets.size() == 1);

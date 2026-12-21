@@ -163,8 +163,10 @@ namespace INITGAME {
         rules.start_of_game_seed = game_random::Get_Random_Seed();
 
         int16_t food_worlds[MAX_PLAYERS];
+        const auto generation = std::make_unique<MAPGEN::s_map_generation>();
+        const MAPGEN::s_map_generation_scope generation_binding(*generation);
         do {
-            MAPGEN::Universe_Generation((uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
+            MAPGEN::Universe_Generation(*generation, (uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
             RUSS::Mox_Update();
 
             generation_success = HOMEGEN::Generate_Home_Worlds(food_worlds);
@@ -214,11 +216,11 @@ namespace INITGAME {
         }
 
         RUSS::Mox_Update();
-        HOMEGEN::Make_System_Monsters(food_worlds);
+        HOMEGEN::Make_System_Monsters(food_worlds, generation->rolls.space_monsters);
         RUSS::Mox_Update();
         Make_System_Monsters_Into_Ships();
         RUSS::Mox_Update();
-        MAPGEN::Generate_Wormhole_Links();
+        MAPGEN::Generate_Wormhole_Links(generation->rolls.wormholes);
         RUSS::Mox_Update();
 
         if (rules.starting_civilization_level ==

@@ -33,6 +33,7 @@ extern "C" {
 }
 
 namespace TEST_LUA_GAME {
+    void Prepare_Names_(MAPGEN::s_map_generation& generation);
     void Reset_();
 }
 
@@ -1168,18 +1169,23 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
     Shutdown_Files_(&files);
 }
 
-TEST_CASE("resetting generated star names prevents reuse of the previous galaxy cache") {
-    TEST_LUA_GAME::Reset_();
+TEST_CASE("generated star names are visible only in their bound generation") {
+    auto first = std::make_unique<MAPGEN::s_map_generation>();
+    auto second = std::make_unique<MAPGEN::s_map_generation>();
+    TEST_LUA_GAME::Prepare_Names_(*first);
     char name[15] = {};
-    REQUIRE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
-    CHECK(std::string(name) == "Star 0");
-
-    MAPGEN::Reset_Generated_Star_Names();
     CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
-    CHECK(std::string(name) == "Star 0");
-
-    TEST_LUA_GAME::Reset_();
-    CHECK(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
+    {
+        const MAPGEN::s_map_generation_scope first_scope(*first);
+        REQUIRE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
+        CHECK(std::string(name) == "Star 0");
+        {
+            const MAPGEN::s_map_generation_scope second_scope(*second);
+            CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
+        }
+        CHECK(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
+    }
+    CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
 }
 
 TEST_CASE("stable game collections honor callback capabilities") {

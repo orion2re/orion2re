@@ -23,6 +23,8 @@ namespace {
         test::s_saved_value<uint8_t> reveal{MAPGEN::starting_reveal_radius};
         test::s_saved_value<int8_t> game_type{MOX::game_type};
         fs::path root;
+        std::unique_ptr<MAPGEN::s_map_generation> generation = std::make_unique<MAPGEN::s_map_generation>();
+        MAPGEN::s_map_generation_scope generation_scope{*generation};
 
         s_postprocess_state() {
             MAPGEN::special_generation_config = {};
@@ -90,11 +92,7 @@ namespace {
                 snprintf(names[index].data(), names[index].size(), "Star %d", index);
                 indices[index] = static_cast<uint16_t>(index);
             }
-            test::s_saved_value prior_names{MAPGEN::name_seg};
-            test::s_saved_value prior_indices{MAPGEN::name_index};
-            MAPGEN::name_seg = names.data();
-            MAPGEN::name_index = indices.data();
-            MAPGEN::Prepare_Generated_Star_Names();
+            MAPGEN::Prepare_Generated_Star_Names(*generation, names.data(), indices.data());
             game_random::Set_Random_Seed(0x12345678);
         }
 

@@ -70,22 +70,25 @@ DOCTEST_TEST_CASE("satellite count uses the spectral column and one-based random
 
 DOCTEST_TEST_CASE("satellite type rejects impossible inner gas giants and creates companion stars") {
     TEST_MAPGEN::Reset_();
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, -1) == MAPGEN_SATELLITE_ASTEROID);
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 5) == MAPGEN_SATELLITE_ASTEROID);
+    bool companion = false;
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, -1, companion) == MAPGEN_SATELLITE_ASTEROID);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 5, companion) == MAPGEN_SATELLITE_ASTEROID);
     for (int roll = 0; roll < 10; ++roll) {
         MOX::orbit_to_satellite_type[roll][0] = MAPGEN_SATELLITE_GAS_GIANT;
     }
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 0) == MAPGEN_SATELLITE_ASTEROID);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 0, companion) == MAPGEN_SATELLITE_ASTEROID);
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 0);
     test_stars::Record(0).spectral_class = STAR_CLASS_B;
     MOX::orbit_to_satellite_type[1][0] = MAPGEN_SATELLITE_COMPANION_STAR;
     TEST_MAPGEN::Set_Random_Result_(2);
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 0) == 5);
-    DOCTEST_CHECK(MAPGEN::companion_star == 1);
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 0, companion) == 5);
+    DOCTEST_CHECK(companion);
     DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 2);
     MOX::orbit_to_satellite_type[0][4] = MAPGEN_SATELLITE_INVALID;
     TEST_MAPGEN::Set_Random_Result_(1);
-    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 4) == MAPGEN_SATELLITE_ASTEROID);
+    bool next_star_companion = false;
+    DOCTEST_CHECK(MAPGEN::Generate_Satellite_Type(0, 4, next_star_companion) == MAPGEN_SATELLITE_ASTEROID);
+    DOCTEST_CHECK_FALSE(next_star_companion);
 }
 
 DOCTEST_TEST_CASE("legacy planet pruning chooses positions but returns sparse identities") {
@@ -490,22 +493,24 @@ DOCTEST_TEST_CASE("Marooned Hero eligibility follows galaxy size instead of loca
         game::current_state.rules.galaxy_size = test_case.galaxy_size;
         MOX::zoom_count = 15;
         MOX::planet_special_weighted_chance[SYSTEM_SPECIAL_MAROONED_HERO] = 37;
-        MAPGEN::n_marooned_heroes = test_case.maximum_heroes + 1;
+        MAPGEN::s_generation_rolls exhausted;
+        exhausted.marooned_heroes = test_case.maximum_heroes + 1;
         const int16_t choice = SYSTEM_SPECIAL_SPACE_DEBRIS;
         TEST_MAPGEN::Set_Weighted_Choices_(&choice, 1);
 
         int16_t wormhole = 0;
         int8_t special = SYSTEM_SPECIAL_NO_SPECIAL;
-        MAPGEN::Get_A_Planet_Or_Star_Special(
-            0, &wormhole, &special, 0, 0);
+        MAPGEN::Get_A_Planet_Or_Star_Special(game::current_state,
+            0, &wormhole, &special, 0, 0, exhausted);
 
         DOCTEST_CHECK(TEST_MAPGEN::Last_Short_Weights_()
                           [SYSTEM_SPECIAL_MAROONED_HERO] == 0);
 
-        MAPGEN::n_marooned_heroes = test_case.maximum_heroes;
+        MAPGEN::s_generation_rolls eligible;
+        eligible.marooned_heroes = test_case.maximum_heroes;
         TEST_MAPGEN::Set_Weighted_Choices_(&choice, 1);
-        MAPGEN::Get_A_Planet_Or_Star_Special(
-            0, &wormhole, &special, 0, 0);
+        MAPGEN::Get_A_Planet_Or_Star_Special(game::current_state,
+            0, &wormhole, &special, 0, 0, eligible);
 
         DOCTEST_CHECK(TEST_MAPGEN::Last_Short_Weights_()
                           [SYSTEM_SPECIAL_MAROONED_HERO] == 37);
@@ -522,20 +527,20 @@ DOCTEST_TEST_CASE("star-special gate uses its independent threshold") {
     const int16_t choices[] = {SYSTEM_SPECIAL_SPACE_DEBRIS};
     TEST_MAPGEN::Set_Weighted_Choices_(choices, 1);
 
-    int16_t wormhole = 0;
-    uint8_t counts[SYSTEM_SPECIAL_COUNT] = {};
+    MAPGEN::s_generation_rolls rolls;
     TEST_MAPGEN::Set_Random_Result_(64);
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;
-    DOCTEST_REQUIRE(game::Create_Star(state));
-    MAPGEN::Generate_Star_Special(state, 0, &wormhole, counts);
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    MAPGEN::Generate_Star_Special(state, 0, rolls);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 0);
-    DOCTEST_CHECK(counts[SYSTEM_SPECIAL_NO_SPECIAL] == 1);
+    DOCTEST_CHECK(state.stars.at(*star).system_special == SYSTEM_SPECIAL_NO_SPECIAL);
 
     TEST_MAPGEN::Set_Random_Result_(65);
-    MAPGEN::Generate_Star_Special(state, 0, &wormhole, counts);
+    MAPGEN::Generate_Star_Special(state, 0, rolls);
     DOCTEST_CHECK(TEST_MAPGEN::Weighted_Choice_Count_() == 1);
-    DOCTEST_CHECK(counts[SYSTEM_SPECIAL_SPACE_DEBRIS] == 1);
+    DOCTEST_CHECK(state.stars.at(*star).system_special == SYSTEM_SPECIAL_SPACE_DEBRIS);
 }
 
 DOCTEST_TEST_CASE("detached special selection resolves and updates both records in its own world") {
