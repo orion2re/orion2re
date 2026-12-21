@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace HOMEGEN {
-    s_star_dist* star_list;
 
     static void Add_Planet_To_System(int16_t star_idx) {
         int16_t orbit = Usable_Orbit(star_idx);
@@ -65,8 +64,8 @@ namespace HOMEGEN {
     }
 
     void __cdecl Guarantee_A_Planet_At_Min_Dist(int16_t origin_star_idx, int16_t min_dist, int16_t* player_home_stars) {
-        star_list = (s_star_dist*)allocate::Allocate_First_Block(
-            MOX::global_data_seg, sizeof(*star_list) * MAX_STARS);
+        auto* star_list = (s_star_dist*)allocate::Allocate_First_Block(
+            MOX::global_data_seg, sizeof(s_star_dist) * MAX_STARS);
 
         for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
             star_list[i].dist = 999;
@@ -172,16 +171,13 @@ namespace HOMEGEN {
                 MAPGEN::Generate_Non_Black_Hole_Spectral_Class(game::current_state.rules.galaxy_age);
         }
 
-        MAPGEN::make_food_planet = (uint8_t)is_food_planet;
-
         s_planet_data planet{};
         planet.planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
 
         planet.orbit = (int8_t)orbit_idx;
         planet.planet_type = PLANET_TYPE_PLANET;
 
-        MAPGEN::Generate_Satellite(planet, star_idx);
-        MAPGEN::make_food_planet = 0;
+        MAPGEN::Generate_Satellite(planet, star_idx, is_food_planet != 0);
 
         return planet;
     }

@@ -34,7 +34,6 @@ namespace TEST_HOMEGEN {
         test_planets::Record(0).planet_type = PLANET_TYPE_ASTEROID;
 
         test_planets::Resize_Dense(1);
-        MAPGEN::make_food_planet = 0;
         movement_count = 0;
         orbit_roll_count = 0;
         satellite_generation_count = 0;
@@ -129,7 +128,6 @@ namespace HACCESS {
 }
 
 namespace MAPGEN {
-    uint8_t make_food_planet = 0;
     s_home_system_config home_system_config = {3};
     int8_t mineral_class[10][6];
     int8_t planet_gravity[MINERAL_RESOURCE_COUNT][PLANET_SIZE_COUNT];
@@ -164,7 +162,7 @@ namespace MAPGEN {
         }
     }
 
-    void __cdecl Generate_Satellite(s_planet_data& planet, int16_t star_idx) {
+    void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool) {
         planet.star_id = game::id_star{static_cast<uint32_t>(star_idx)};
         satellite_generation_count++;
     }

@@ -162,18 +162,19 @@ namespace INITGAME {
         MOX2::Set_Game_Seed();
         rules.start_of_game_seed = game_random::Get_Random_Seed();
 
+        int16_t food_worlds[MAX_PLAYERS];
         do {
             MAPGEN::Universe_Generation((uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
             RUSS::Mox_Update();
 
-            generation_success = HOMEGEN::Generate_Home_Worlds();
+            generation_success = HOMEGEN::Generate_Home_Worlds(food_worlds);
             RUSS::Mox_Update();
 
             if (generation_success != 0) {
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
                 platform::Toggle_Pages_Stub();
-                MAPGEN::Enforce_Configured_Planet_Max();
+                MAPGEN::Enforce_Configured_Planet_Max(food_worlds);
                 MAPGEN::Set_Black_Hole_Visited_Flags();
                 HAROLD::Confirm_Planet_And_Star_Index_Link(HAROLD::s_after_home_world_gen);
 
@@ -213,7 +214,7 @@ namespace INITGAME {
         }
 
         RUSS::Mox_Update();
-        HOMEGEN::Make_System_Monsters();
+        HOMEGEN::Make_System_Monsters(food_worlds);
         RUSS::Mox_Update();
         Make_System_Monsters_Into_Ships();
         RUSS::Mox_Update();

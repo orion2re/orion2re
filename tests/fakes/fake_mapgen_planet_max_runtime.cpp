@@ -26,7 +26,6 @@ namespace {
         return rows;
     }();
     uint32_t allocation_offset;
-    int16_t food_star;
     int16_t weighted_choices[8];
     int16_t weighted_choice_count;
     int16_t weighted_choice_index;
@@ -99,7 +98,6 @@ namespace TEST_MAPGEN {
         orion2re::lua::game::Restore_Ship_Generation_State(
             empty_ship_generations, MAX_SHIPS);
         allocation_offset = 0;
-        food_star = -1;
         memset(weighted_choices, 0, sizeof(weighted_choices));
         weighted_choice_count = 0;
         weighted_choice_index = 0;
@@ -139,9 +137,6 @@ namespace TEST_MAPGEN {
         stars[star_idx].orbit_planet_ids[(uint8_t)orbit] = game::id_planet{static_cast<uint32_t>(planet_idx)};
     }
 
-    void Set_Food_Star_(int16_t star_idx) {
-        food_star = star_idx;
-    }
 
     void Set_Weighted_Choices_(const int16_t* choices, int16_t count) {
         memcpy(weighted_choices, choices, (size_t)count * sizeof(*choices));
@@ -486,12 +481,6 @@ namespace HAROLD {
     int16_t __cdecl Planet_Type(int16_t star_idx, int16_t orbit) {
         const auto planet_id = test_stars::Record(star_idx).orbit_planet_ids[orbit];
         return planet_id == game::NO_PLANET ? -1 : game::current_state.planets.at(planet_id).planet_type;
-    }
-}
-
-namespace HOMEGEN {
-    bool __cdecl Is_Added_Food_World(int16_t star_idx) {
-        return star_idx == food_star;
     }
 }
 

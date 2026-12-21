@@ -14,7 +14,7 @@ namespace MAPGEN {
     int8_t Generate_Orbit(const s_star_data& star);
     int8_t Generate_Mineral_Class(const s_star_data& star);
     uint8_t Generate_Satellite_Type(const s_star_data& star, int8_t orbit);
-    void Generate_Satellite(s_planet_data& planet, const s_star_data& star);
+    void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet = false);
     void Set_Secondary_Planet_Data(s_planet_data& planet, const s_star_data& star);
     int16_t Get_Planet_Group(const s_planet_data& planet, const s_star_data& star);
     int16_t Generate_Number_Of_Satellites(const s_star_data& star);
@@ -98,7 +98,6 @@ namespace MAPGEN {
     extern int8_t planet_gravity[MINERAL_RESOURCE_COUNT][PLANET_SIZE_COUNT];
     extern uint8_t n_marooned_heroes;
     extern uint8_t n_wormholes;
-    extern uint8_t make_food_planet;
     extern uint8_t n_space_monsters;
     extern uint16_t companion_star;
     extern uint8_t n_maps_generated;
@@ -136,7 +135,7 @@ namespace MAPGEN {
     uint8_t __cdecl Generate_Max_Farms(const s_planet_data& planet, int16_t star_idx);
     int8_t __cdecl Generate_Orbit(int16_t star_id);
     uint8_t __cdecl Generate_Satellite_Type(int16_t star_idx, int8_t orbit);
-    void __cdecl Generate_Satellite(s_planet_data& planet, int16_t star_idx);
+    void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool food_planet = false);
     uint8_t __cdecl Generate_Size();
 
     int8_t __cdecl Generate_Mineral_Class(int16_t star_index);
@@ -149,7 +148,7 @@ namespace MAPGEN {
 
     void __cdecl Update_Planet_Group_Cache();
 
-    int8_t __cdecl Generate_Climate(int16_t planet_group);
+    int8_t Generate_Climate(int16_t planet_group, bool food_planet);
 
     /**
      * Generates a full galaxy map for the requested size, age, and nebula frequency.
@@ -199,10 +198,10 @@ namespace MAPGEN {
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age);
 
     /** Removes excess non-home, non-gas-giant planets until the map reaches the requested cap. */
-    void __cdecl Enforce_Planet_Max(int16_t max_planets);
+    void Enforce_Planet_Max(int16_t max_planets, std::span<const int16_t> food_worlds);
 
     /** Applies the configured classic-galaxy threshold or the extended capacity. */
-    void Enforce_Configured_Planet_Max();
+    void Enforce_Configured_Planet_Max(std::span<const int16_t> food_worlds);
 
     void __cdecl Set_Black_Hole_Visited_Flags();
 

@@ -76,7 +76,6 @@ namespace MAPGEN {
     };
     uint8_t n_marooned_heroes;
     uint8_t n_wormholes;
-    uint8_t make_food_planet;
     uint8_t n_space_monsters;
     uint16_t companion_star;
     uint8_t n_maps_generated;
@@ -265,18 +264,18 @@ namespace MAPGEN {
     /**
      * @brief Generates initial data for a satellite (moon) in a star system.
      */
-    void __cdecl Generate_Satellite(s_planet_data& planet, int16_t star_idx) {
-        Generate_Satellite(planet, current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)));
+    void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool food_planet) {
+        Generate_Satellite(planet, current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)), food_planet);
     }
 
-    void Generate_Satellite(s_planet_data& planet, const s_star_data& star) {
+    void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet) {
         planet.star_id = star.id;
         planet.size = Generate_Size();
         planet.mineral_class = Generate_Mineral_Class(star);
         Get_Climate_Modifier(planet.mineral_class);
         planet.gravity_class = Generate_Gravity_Class(planet);
         planet.group = (int8_t)Get_Planet_Group(planet, star);
-        planet.climate = Generate_Climate(planet.group);
+        planet.climate = Generate_Climate(planet.group, food_planet);
         planet.climate_bg_type = (int8_t)(game_random::Random(3) - 1);
         Set_Secondary_Planet_Data(planet, star);
     }
@@ -353,7 +352,7 @@ namespace MAPGEN {
      * If the galaxy is young or normal, it uses one weight table; if old, another.
      * If forced to be a food planet, it ensures the chosen climate supports agriculture.
      */
-    int8_t __cdecl Generate_Climate(int16_t planet_group) {
+    int8_t Generate_Climate(int16_t planet_group, bool food_planet) {
         uint8_t weights[PLANET_CLIMATE_COUNT];
         memset(&weights, 0, sizeof(weights));
 
@@ -370,7 +369,7 @@ namespace MAPGEN {
         int16_t match_count = 0;
 
         // 2. Specialized handling for food-producing planets
-        if (make_food_planet != 0) {
+        if (food_planet) {
             uint8_t match_index = 0;
             for (int i = 0; i < PLANET_CLIMATE_COUNT; ++i) {
                 // Check if climate has a non-zero weight and supports food production
@@ -388,7 +387,7 @@ namespace MAPGEN {
 
         // 3. Perform weighted selection if no unique result was forced
         if (result == -1) {
-            if (make_food_planet == 0) {
+            if (!food_planet) {
                 result = RUSS::Get_Weighted_Choice_Char(weights, PLANET_CLIMATE_COUNT);
             } else if (match_count > 0) {
                 do {
@@ -399,12 +398,12 @@ namespace MAPGEN {
         return result >= 0 ? (int8_t)result : PLANET_CLIMATE_TERRAN;
     }
 
-    void Enforce_Configured_Planet_Max() {
+    void Enforce_Configured_Planet_Max(std::span<const int16_t> food_worlds) {
         if (std::ssize(current_state.stars) <= ORIGINAL_MAX_STARS) {
             if (planet_limit == 0) return;
-            Enforce_Planet_Max(planet_limit);
+            Enforce_Planet_Max(planet_limit, food_worlds);
         } else {
-            Enforce_Planet_Max(MAX_PLANETS);
+            Enforce_Planet_Max(MAX_PLANETS, food_worlds);
         }
     }
 
@@ -435,13 +434,13 @@ namespace MAPGEN {
         for (const auto id : removed) game::Erase_Planet(state, id);
     }
 
-    void __cdecl Enforce_Planet_Max(int16_t max_planets) {
+    void Enforce_Planet_Max(int16_t max_planets, std::span<const int16_t> food_worlds) {
         if (max_planets > static_cast<int>(current_state.planets.size())) return;
 
         std::array<uint8_t, MAX_STARS> protected_stars{};
         protected_stars[0] = special_generation_config.generate_orion != 0;
-        for (int16_t star = 0; star < std::ssize(current_state.stars); ++star) {
-            if (HOMEGEN::Is_Added_Food_World(star)) protected_stars[star] = 1;
+        for (const auto star : food_worlds) {
+            if (star >= 0 && star < std::ssize(current_state.stars)) protected_stars[star] = 1;
         }
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             const auto home = current_state.planets.find(game::current_state.players[i].home_planet_id);
