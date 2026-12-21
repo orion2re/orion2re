@@ -5,8 +5,6 @@ namespace REPORT {
     extern uint8_t initial_tech_prompt;
     extern bool sort_serious_turn_summary_first;
     inline auto& done_player_reports = game::current_state.report_progress.done_player_reports;
-    inline auto& something_interesting_happened = game::current_state.report_progress.something_interesting_happened;
-    inline auto& done_colonize_check = game::current_state.report_progress.done_colonize_check;
     inline auto& displayed_msgs = game::current_state.report_progress.displayed_msgs;
     inline auto& displayed_gnn = game::current_state.report_progress.displayed_gnn;
 

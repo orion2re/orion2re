@@ -136,7 +136,7 @@ namespace council {
 
         fields::Deactivate_Auto_Function();
         fields::Clear_Fields();
-        REPORT::something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
+        game::current_state.report_progress.something_interesting_happened[MOX::Legacy_Local_Player_Slot()] = 1;
         file_ani::Reset_File_Animation_Buffer();
         JIM::Play_Background_Music();
         ERIC::Set_Fade_Percent(0);

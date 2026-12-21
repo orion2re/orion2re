@@ -69,7 +69,7 @@ namespace TEST_REPORT {
         players = ::player_roster::Make_Roster();
         test_stars::Reset(1, true);
         game::current_state = game::s_game_state{};
-        memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
+        std::ranges::fill(game::current_state.report_progress.done_colonize_check, 0);
         memset(&MOX::settings, 0, sizeof(MOX::settings));
         std::ranges::fill(game::current_state.messages, s_message{});
         memset(TECHDATA::technology_applications, 0, sizeof(TECHDATA::technology_applications));

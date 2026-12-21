@@ -758,7 +758,7 @@ namespace SHIPMOVE {
         }
 
         if (owner < MAX_PLAYERS) {
-            REPORT::something_interesting_happened[owner] = 1;
+            game::current_state.report_progress.something_interesting_happened[owner] = 1;
 
             if (game::current_state.players[owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
                 destination.not_used3 = 0;

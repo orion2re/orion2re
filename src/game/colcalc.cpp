@@ -2026,7 +2026,7 @@ namespace COLCALC {
 
                 // Flag interesting events like food or freighter shortages
                 if (plr->surplus_food < 0 || plr->surplus_freighters < 0) {
-                    REPORT::something_interesting_happened[i] = 1;
+                    game::current_state.report_progress.something_interesting_happened[i] = 1;
                 }
             }
         }

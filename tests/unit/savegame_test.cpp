@@ -603,8 +603,9 @@ namespace {
         MOX::moveable_box[0].star_id = game::id_star{0};
         Fill_Bytes_(MOX::moveable_box_order, sizeof(MOX::moveable_box_order), 11);
         game::current_state.history_metadata = {12, 7, 21, 24, 27, 30};
-        Fill_Bytes_(REPORT::something_interesting_happened, sizeof(REPORT::something_interesting_happened), 13);
-        Fill_Bytes_(REPORT::done_colonize_check, sizeof(REPORT::done_colonize_check), 14);
+        auto& progress = game::current_state.report_progress;
+        Fill_Bytes_(progress.something_interesting_happened, sizeof(progress.something_interesting_happened), 13);
+        Fill_Bytes_(progress.done_colonize_check, sizeof(progress.done_colonize_check), 14);
         std::array<uint8_t, EVENT_COUNT * SERIAL::LEGACY_EVENT_BYTES> events{};
         Fill_Bytes_(events.data(), events.size(), 15);
         for (int i = 0; i < EVENT_COUNT; ++i) {
@@ -670,8 +671,8 @@ namespace {
         std::ranges::fill(MOX::moveable_box, s_movable_box{});
         memset(MOX::moveable_box_order, 0, sizeof(MOX::moveable_box_order));
         game::current_state.history_metadata = {};
-        memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
-        memset(REPORT::done_colonize_check, 0, sizeof(REPORT::done_colonize_check));
+        std::ranges::fill(game::current_state.report_progress.something_interesting_happened, 0);
+        std::ranges::fill(game::current_state.report_progress.done_colonize_check, 0);
         std::ranges::fill(game::current_state.messages, s_message{});
         std::ranges::fill(game::current_state.first_message, 0);
         std::ranges::fill(game::current_state.message_capacity, 0);
@@ -1631,6 +1632,8 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
         notice.u.colony.c.settlers_enroute = {static_cast<uint16_t>(300 + tag), 7};
         world.messages[0] = s_message(notice);
         world.message_count[0] = world.message_capacity[0] = 1;
+        std::ranges::fill(world.report_progress.something_interesting_happened, static_cast<uint8_t>(tag));
+        std::ranges::fill(world.report_progress.done_colonize_check, static_cast<uint8_t>(tag + 1));
     };
     populate(live, 17);
     populate(source, 31);
@@ -1715,6 +1718,7 @@ DOCTEST_TEST_CASE("detached save captures its owner and a late load failure rest
     DOCTEST_CHECK((live.players[0].population_history[0] == source.players[0].population_history[0]));
     DOCTEST_CHECK(live.messages[0] == source.messages[0]);
     DOCTEST_CHECK(live.message_count[0] == source.message_count[0]);
+    DOCTEST_CHECK(live.report_progress == source.report_progress);
     DOCTEST_CHECK(game::current_session.game_type == live_session.game_type);
     DOCTEST_CHECK(game::current_session.local_player == source_session.local_player);
     DOCTEST_CHECK(game::current_session.map == source_session.map);
@@ -2265,8 +2269,8 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
     const auto expected_reports = game::current_state.reports;
     const auto expected_events = game::current_state.events.records;
     std::ranges::transform(game::current_state.messages, expected_messages, &s_message::View);
-    memcpy(expected_interesting, REPORT::something_interesting_happened, sizeof(expected_interesting));
-    memcpy(expected_colonize_check, REPORT::done_colonize_check, sizeof(expected_colonize_check));
+    std::ranges::copy(game::current_state.report_progress.something_interesting_happened, expected_interesting);
+    std::ranges::copy(game::current_state.report_progress.done_colonize_check, expected_colonize_check);
     std::ranges::copy(game::current_state.first_message, expected_first_msg);
     std::ranges::copy(game::current_state.message_capacity, expected_max_msgs);
     std::ranges::copy(game::current_state.message_count, expected_n_msgs);
@@ -2608,11 +2612,19 @@ DOCTEST_TEST_CASE("latest and version 0 save streams restore the complete persis
             DOCTEST_CHECK(int(loaded_message.priority) == int(message.priority));
             DOCTEST_CHECK(loaded_message == expected_message);
         }
-        DOCTEST_CHECK(memcmp(REPORT::something_interesting_happened, expected_interesting, sizeof(expected_interesting)) == 0);
+        const auto& progress = game::current_state.report_progress;
+        for (size_t byte = 0; byte < std::size(expected_interesting); ++byte) {
+            DOCTEST_CAPTURE(format);
+            DOCTEST_CAPTURE(byte);
+            DOCTEST_CHECK(int(progress.something_interesting_happened[byte]) == int(expected_interesting[byte]));
+        }
         const size_t colonize_check_size = format == 0 ? sizeof(expected_colonize_check) : BITMAP(ORIGINAL_MAX_STARS);
-        DOCTEST_CHECK(memcmp(REPORT::done_colonize_check, expected_colonize_check, colonize_check_size) == 0);
-        DOCTEST_CHECK(Is_Zero_(REPORT::done_colonize_check + colonize_check_size,
-            sizeof(expected_colonize_check) - colonize_check_size));
+        for (size_t byte = 0; byte < std::size(expected_colonize_check); ++byte) {
+            DOCTEST_CAPTURE(format);
+            DOCTEST_CAPTURE(byte);
+            const int expected_byte = byte < colonize_check_size ? expected_colonize_check[byte] : 0;
+            DOCTEST_CHECK(int(progress.done_colonize_check[byte]) == expected_byte);
+        }
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             DOCTEST_CAPTURE(format);
             DOCTEST_CAPTURE(i);

@@ -954,7 +954,7 @@ namespace COMBFIND {
             RUSS::Mox_Sync_Update();
             MAINSCR::Draw_Mini_Main_Screen();
 
-            REPORT::something_interesting_happened[player.id] = 1;
+            game::current_state.report_progress.something_interesting_happened[player.id] = 1;
             if (auto system = current_state.stars.find(star); system != current_state.stars.end()) system->second.visited.set(player);
             else return;
             MOX::local_player = player;
@@ -1629,10 +1629,10 @@ namespace COMBFIND {
         }
 
         if (attacker_idx < MAX_PLAYERS) {
-            REPORT::something_interesting_happened[attacker_idx] = 1;
+            game::current_state.report_progress.something_interesting_happened[attacker_idx] = 1;
         }
         if (defender_idx < MAX_PLAYERS) {
-            REPORT::something_interesting_happened[defender_idx] = 1;
+            game::current_state.report_progress.something_interesting_happened[defender_idx] = 1;
         }
 
         // Display attacker alerts in single player mode

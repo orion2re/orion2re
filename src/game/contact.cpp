@@ -81,7 +81,7 @@ namespace CONTACT {
             }
 
             if (changed) {
-                REPORT::something_interesting_happened[i] = 1;
+                game::current_state.report_progress.something_interesting_happened[i] = 1;
             }
         }
 

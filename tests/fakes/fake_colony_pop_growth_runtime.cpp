@@ -39,7 +39,7 @@ namespace TEST_COLONY_POP_GROWTH {
         services = {};
         test_stars::Resize(0);
         ship_slots::Resize(game::current_state, 1);
-        memset(REPORT::something_interesting_happened, 0, sizeof(REPORT::something_interesting_happened));
+        std::ranges::fill(game::current_state.report_progress.something_interesting_happened, 0);
         for (char*& name : MOX::race_names) {
             name = race_name;
         }
