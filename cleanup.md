@@ -693,6 +693,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 - [ ] Test two worlds with different geometry, event/Antaran/council state,
       histories, pending notices, clock, and RNG as each category moves. Verify
       operations and failed loads leave the unrelated live world unchanged.
+  - [x] Save a bound detached world with distinct native state, session inputs,
+        and ruleset data. Verify that writing it and a late disk-load failure
+        leave the live save byte-identical, then load the same save successfully.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

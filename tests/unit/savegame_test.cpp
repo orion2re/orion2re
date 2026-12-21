@@ -24,6 +24,8 @@
 #include "game/settler_serialization.h"
 #include "game/save_sections.h"
 #include "game/game_origin.h"
+#include "game/game_runtime.h"
+#include "../fixtures/game_state.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
 #include "game/antaran_serialization.h"
@@ -1570,6 +1572,155 @@ DOCTEST_TEST_CASE("explicit save capture refuses to borrow another game's rulese
     DOCTEST_CHECK_FALSE(SAVEGAME::Write_Game(*detached, session, settings, origin, &writer, description, 123, &error));
     DOCTEST_CHECK(writer.Length() == 0);
     DOCTEST_CHECK(error == "unable to save game configuration");
+}
+
+DOCTEST_TEST_CASE("detached save captures its owner and a late load failure restores the live world") {
+    struct s_saved_world {
+        std::unique_ptr<game::s_game_state> prior =
+            std::make_unique<game::s_game_state>(std::move(game::current_state));
+        ~s_saved_world() { game::current_state = std::move(*prior); }
+    } saved_world;
+    game::current_state = std::move(*std::make_unique<game::s_game_state>());
+    test::s_saved_value saved_session{game::current_session};
+    test::s_saved_value saved_origin{game_origin::state};
+    test::s_saved_value saved_settings{MOX::settings};
+    test::s_saved_value saved_config_prompt{SAVEGAME::loaded_config_prompt};
+    MOX::settings = {};
+    SAVEGAME::loaded_config_prompt = false;
+    test::s_saved_value saved_active_config{TEST_CONFIG_SNAPSHOT::active_config};
+    test::s_saved_value saved_commit_count{TEST_CONFIG_SNAPSHOT::commit_count};
+    test::s_saved_value saved_committed_config{TEST_CONFIG_SNAPSHOT::committed_state};
+    test::s_saved_value saved_required_mods{TEST_CONFIG_SNAPSHOT::required_mods};
+    test::s_saved_value saved_reapply{TEST_CONFIG_SNAPSHOT::reapply_succeeds};
+    test::s_saved_value saved_reapply_error{TEST_CONFIG_SNAPSHOT::reapply_error};
+    test::s_saved_value saved_fingerprint_count{TEST_LUA_SAVE::finalize_fingerprint_count};
+
+    auto detached = std::make_unique<game::s_game>();
+    auto& live = game::current_state;
+    auto& source = detached->world;
+    const auto populate = [](game::s_game_state& world, int16_t tag) {
+        world.player_count = 2;
+        world.next_star_id = 100 + tag;
+        world.next_planet_id = 200 + tag;
+        const auto star = game::Create_Star(world, {.x = tag});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(world, {.star_id = *star});
+        DOCTEST_REQUIRE(planet);
+        world.stars.at(*star).orbit_planet_ids[0] = *planet;
+        world.players[0].home_planet_id = *planet;
+        for (uint32_t i = 0; i < MAX_LEADERS; ++i) world.leaders[i].id = game::id_leader{i};
+        world.stardate = 35000 + tag;
+        world.random_seed = 41000 + tag;
+        world.rules.start_of_game_seed = 51000 + tag;
+        world.geometry.max_x = 600 + tag;
+        world.geometry.max_y = 400 + tag;
+        world.geometry.nebula_count = 1;
+        world.geometry.nebulas[0] = {tag, tag, 2};
+        world.events.last_event_stardate = world.stardate - 1;
+        world.events.delay_count = tag;
+        world.events.records[EVENT_SUPERNOVA] = {.status = 1, .turn_count = 4, .star_target = *star};
+        world.antarans.attack_pressure = tag;
+        world.antarans.offensive_titan_built = tag > 20;
+        world.council.next_meeting_turn = tag;
+        world.history_metadata.next_sample = tag;
+        world.players[0].population_history[0] = static_cast<int8_t>(tag);
+        s_MSG notice{};
+        notice.msg_type = MSG_TYPE_COLONY;
+        notice.u.colony.planet_id = *planet;
+        notice.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
+        notice.u.colony.c.settlers_enroute = {static_cast<uint16_t>(300 + tag), 7};
+        world.messages[0] = s_message(notice);
+        world.message_count[0] = world.message_capacity[0] = 1;
+    };
+    populate(live, 17);
+    populate(source, 31);
+    source.council.phase = game::e_council_phase::convened;
+
+    game::s_session_state live_session{};
+    live_session.map.cur_map_scale = 10;
+    live_session.map.max_map_scale = 30;
+    live_session.map.moveable_box[0].id = -1;
+    game::current_session = live_session;
+    auto source_session = live_session;
+    source_session.game_type = 1;
+    source_session.local_player = game::id_player{1};
+    source_session.map.cur_map_x = 75;
+    source_session.save_load_ui_lock_code = 0xBEEF;
+    game_origin::state = {{2026, 11, 28}, "_live"};
+    const game_origin::s_origin origin{{2026, 11, 29}, "_detached"};
+    s_settings preferences{};
+    preferences.animations_on = 1;
+
+    auto& live_config = TEST_CONFIG_SNAPSHOT::active_config;
+    live_config.required_mods.clear();
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&live_config.baseline.effective.state));
+    auto& ruleset = game::Ensure_Game_Runtime(*detached).ruleset;
+    ruleset.config = live_config;
+    ruleset.ready = true;
+    const auto variable = Variable_("leaders.leader_warlord_bonus");
+    DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+    auto& source_config = ruleset.config.baseline.effective.state;
+    auto value = source_config.values.Read(variable);
+    value.bool_value = !value.bool_value;
+    DOCTEST_REQUIRE(config::Set_State_Value(&source_config, variable, value));
+
+    const char description[37] = "Ownership test";
+    const auto capture_live = [&] {
+        std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
+        DOCTEST_REQUIRE(SAVEGAME::Write_Game(&writer, description, live.random_seed));
+        bytes.resize(writer.Length());
+        return bytes;
+    };
+    const auto before = capture_live();
+    std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test save overflow");
+    std::string error;
+    DOCTEST_REQUIRE(SAVEGAME::Write_Game(*detached, source_session, preferences, origin,
+        &writer, description, source.random_seed, &error));
+    DOCTEST_CHECK(capture_live() == before);
+
+    const auto load = [&] {
+        SERIAL::Reader_ reader(bytes.data(), writer.Length(), "test save underflow", true);
+        SAVEGAME::s_metadata metadata{};
+        s_settings settings{};
+        uint32_t seed = 0;
+        if (!SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed, &error)) return false;
+        DOCTEST_CHECK(reader.Remaining() == 0);
+        DOCTEST_CHECK(metadata.game_type == source_session.game_type);
+        DOCTEST_CHECK((settings.animations_on == preferences.animations_on));
+        DOCTEST_CHECK(seed == source.random_seed);
+        return true;
+    };
+    TEST_CONFIG_SNAPSHOT::reapply_succeeds = false;
+    TEST_CONFIG_SNAPSHOT::reapply_error = "Forced configuration restore failure";
+    DOCTEST_CHECK_FALSE(load());
+    DOCTEST_CHECK_MESSAGE(error.find(TEST_CONFIG_SNAPSHOT::reapply_error) != std::string::npos, error);
+    DOCTEST_CHECK(game::current_session == live_session);
+    DOCTEST_CHECK(capture_live() == before);
+
+    TEST_CONFIG_SNAPSHOT::reapply_succeeds = true;
+    const bool loaded = load();
+    DOCTEST_REQUIRE_MESSAGE(loaded, error);
+    DOCTEST_CHECK(live.stars == source.stars);
+    DOCTEST_CHECK(live.planets == source.planets);
+    DOCTEST_CHECK(live.stardate == source.stardate);
+    DOCTEST_CHECK(live.random_seed == source.random_seed);
+    DOCTEST_CHECK(live.rules == source.rules);
+    DOCTEST_CHECK(live.geometry == source.geometry);
+    DOCTEST_CHECK(live.events == source.events);
+    DOCTEST_CHECK(live.antarans == source.antarans);
+    DOCTEST_CHECK(live.council == source.council);
+    DOCTEST_CHECK(live.history_metadata == source.history_metadata);
+    DOCTEST_CHECK((live.players[0].population_history[0] == source.players[0].population_history[0]));
+    DOCTEST_CHECK(live.messages[0] == source.messages[0]);
+    DOCTEST_CHECK(live.message_count[0] == source.message_count[0]);
+    DOCTEST_CHECK(game::current_session.game_type == live_session.game_type);
+    DOCTEST_CHECK(game::current_session.local_player == source_session.local_player);
+    DOCTEST_CHECK(game::current_session.map == source_session.map);
+    DOCTEST_CHECK(game::current_session.save_load_ui_lock_code == source_session.save_load_ui_lock_code);
+    DOCTEST_CHECK(std::string(game_origin::state.player_names) == origin.player_names);
+    DOCTEST_CHECK(TEST_CONFIG_SNAPSHOT::committed_state.values.Read(variable).bool_value == value.bool_value);
 }
 
 DOCTEST_TEST_CASE("version 9 preserves game origin and rolls back world metadata on a failed load") {
