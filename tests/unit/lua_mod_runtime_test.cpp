@@ -36,6 +36,7 @@ extern "C" {
 
 namespace TEST_LUA_GAME {
     void Reset_();
+    void Prepare_Names_(MAPGEN::s_map_generation& generation);
 }
 
 namespace config {
@@ -728,6 +729,9 @@ TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities"
     const auto first_new = candidate.next_planet_id;
     const auto live_count = static_cast<int16_t>(game::current_state.planets.size());
     CAPTURE(diagnostic);
+    auto generation = std::make_unique<MAPGEN::s_map_generation>();
+    TEST_LUA_GAME::Prepare_Names_(*generation);
+    const MAPGEN::s_map_generation_scope binding(*generation);
     orion2re::lua::game::internal::galaxy_planet_candidate = &candidate;
     const bool dispatched = orion2re::lua::Dispatch_Active_Galaxy_Generator(&invoked, &diagnostic);
     orion2re::lua::game::internal::galaxy_planet_candidate = nullptr;

@@ -18,11 +18,19 @@ namespace {
     test_stars::Slots<MAX_STARS> systems;
 
     test_colonies::Slots<MAX_PLAYERS> colonies;
-    char star_names[829][15];
-    uint16_t star_name_indices[829];
 } // namespace
 
 namespace TEST_LUA_GAME {
+
+    void Prepare_Names_(MAPGEN::s_map_generation& generation) {
+        char star_names[MAPGEN::STAR_NAME_COUNT][15];
+        uint16_t star_name_indices[MAPGEN::STAR_NAME_COUNT];
+        for (int index = 0; index < MAPGEN::STAR_NAME_COUNT; ++index) {
+            snprintf(star_names[index], sizeof(star_names[index]), "Star %d", index);
+            star_name_indices[index] = static_cast<uint16_t>(index);
+        }
+        MAPGEN::Prepare_Generated_Star_Names(generation, star_names, star_name_indices);
+    }
 
     void Reset_() {
         game::current_combat.combat_data = combat_ships;
@@ -34,15 +42,6 @@ namespace TEST_LUA_GAME {
         game::current_state = std::move(*std::make_unique<game::s_game_state>());
         game::current_state.geometry.max_x = 506;
         game::current_state.geometry.max_y = 400;
-        for (int index = 0; index < 829; ++index) {
-            snprintf(star_names[index], sizeof(star_names[index]), "Star %d", index);
-            star_name_indices[index] = static_cast<uint16_t>(index);
-        }
-        MAPGEN::name_seg = star_names;
-        MAPGEN::name_index = star_name_indices;
-        MAPGEN::Prepare_Generated_Star_Names();
-        MAPGEN::name_seg = nullptr;
-        MAPGEN::name_index = nullptr;
         MOX::game_type = 0;
         game::current_state.player_count = 2;
         ship_slots::Resize(game::current_state, 2);

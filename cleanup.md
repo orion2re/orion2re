@@ -673,10 +673,12 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 - [x] Keep homeworld distance and progress scratch local to generation. Pass
       the current attempt's food-world selections to planet pruning and monster
       placement, and request food climates explicitly for each planet.
-- [ ] Localize the remaining map-generation counters and work buffers, temporary
-      diplomacy proposals, network transport/cache data, and turn-checkpoint
-      buffers in their operation/session contexts. Do not persist them as
-      additional world records.
+- [x] Keep map layout scratch local and give generation rolls and the copied
+      star-name vocabulary a new-game lifetime. Pass monster and wormhole counts
+      to final placement without persisting them.
+- [ ] Localize temporary diplomacy proposals, network transport/cache data, and
+      turn-checkpoint buffers in their operation/session contexts. Do not
+      persist them as additional world records.
 
 ### Ownership migration verification
 

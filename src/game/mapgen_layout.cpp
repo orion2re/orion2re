@@ -43,7 +43,18 @@ namespace MAPGEN {
         }
     } // namespace
 
-    bool __cdecl Set_Star_XYs(int16_t x_cells, int16_t y_cells, int16_t galaxy_age, int8_t generate_spectral, int8_t use_names) {
+    struct s_layout_work {
+        uint8_t attempts = 0;
+        uint32_t maps_to_generate = 1;
+        s_animation_header* progress_bitmap = nullptr;
+        char progress_message[36]{};
+        int16_t progress_count = 0;
+    };
+
+    static bool Star_XY_Invalid(int16_t target_idx, int16_t limit_x, int16_t limit_y, int16_t offset_val);
+
+    static bool Set_Star_XYs(s_layout_work& work, const s_map_generation& generation,
+        int16_t x_cells, int16_t y_cells, int16_t galaxy_age, int8_t generate_spectral, int8_t use_names) {
         int16_t x_cell_size = current_state.geometry.max_x / x_cells;
         int16_t y_cell_size = current_state.geometry.max_y / y_cells;
         int16_t scaled_max_x = HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
@@ -80,16 +91,15 @@ namespace MAPGEN {
         if (std::ssize(current_state.stars) <= 0) return false;
 
         for (int16_t i = 0; i < std::ssize(current_state.stars); ++i) {
-            MAPGEN::star_count = i;
             bool update_progress = (generate_spectral || use_names) && Should_Update_Generation_Progress(i);
             if (update_progress) {
                 RUSS::Mox_Update();
             }
 
-            if (MAPGEN::num_maps_to_generate == 1 && update_progress) {
+            if (work.maps_to_generate == 1 && update_progress) {
                 fonts::Set_Font_Style(4, &font_colors_main);
-                int16_t str_w = fonts::Get_String_Width(MAPGEN::fill_msg);
-                MISC::Draw_Advancing_Fill_Message(4, &MAPGEN::fill_msg_ctr, Generation_Progress_Max(), &font_colors_main, &font_colors_alt, (0x280 - str_w) / 2, 0xD7, MAPGEN::fill_msg, MAPGEN::fill_msg_bitmap, 0);
+                int16_t str_w = fonts::Get_String_Width(work.progress_message);
+                MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, Generation_Progress_Max(), &font_colors_main, &font_colors_alt, (0x280 - str_w) / 2, 0xD7, work.progress_message, work.progress_bitmap, 0);
                 RUSS::Mox_Sync_Update();
             }
 
@@ -99,7 +109,8 @@ namespace MAPGEN {
 
             int16_t collision_w;
             if (use_names) {
-                MAPGEN::Get_Star_Name(i);
+                auto& star = current_state.stars.at(game::Star_Key_At_Row(current_state, i));
+                strlcpy(star.name, generation.names[i].data(), sizeof(star.name));
                 HAROLD::Set_Player_Font_Style(game::owner_slot{0}, 0);
                 char formatted_name[32];
                 snprintf(formatted_name, sizeof(formatted_name), HAROLD::s___s__00556ae4, game::current_state.stars.at(game::Star_Key_At_Row(current_state, i)).name);
@@ -113,7 +124,7 @@ namespace MAPGEN {
                 }
 
                 collision_w = fonts::Get_String_Width(formatted_name);
-                if (MAPGEN::n_maps_generated <= 2) goto START_POS_GEN;
+                if (work.attempts <= 2) goto START_POS_GEN;
             }
 
             collision_w = (int16_t)((int16_t)game_random::Random(8) +
@@ -142,7 +153,7 @@ namespace MAPGEN {
                 } while (scaled_y < 0x16 || ((scaled_max_y - (MOX::star_height / 2)) - y_collision_padding) < scaled_y);
                 game::current_state.stars.at(game::Star_Key_At_Row(current_state, i)).y = ry;
 
-                collision = MAPGEN::Star_XY_Invalid(i, collision_w, collision_h, scaled_x);
+                collision = Star_XY_Invalid(i, collision_w, collision_h, scaled_x);
                 if (!collision) break;
 
                 if (++retry_count > 0x96) {
@@ -159,7 +170,7 @@ namespace MAPGEN {
                         game::current_state.stars.at(game::Star_Key_At_Row(current_state, i)).x = (int16_t)HAROLD::Get_Up_Scaled_Value((int16_t)fx);
                         game::current_state.stars.at(game::Star_Key_At_Row(current_state, i)).y = (int16_t)HAROLD::Get_Up_Scaled_Value((int16_t)fy);
 
-                        if (!MAPGEN::Star_XY_Invalid(i, collision_w, collision_h, (int16_t)fx)) {
+                        if (!Star_XY_Invalid(i, collision_w, collision_h, (int16_t)fx)) {
                             fallback_found = true;
                             break;
                         }
@@ -206,7 +217,7 @@ namespace MAPGEN {
         }
     }
 
-    void __cdecl Generate_Wormhole_Links() {
+    void Generate_Wormhole_Links(uint8_t wormholes) {
         if (!special_generation_config.generate_wormholes) return;
 
         uint8_t star_used[MAX_STARS];
@@ -220,8 +231,8 @@ namespace MAPGEN {
             }
         }
 
-        if (n_wormholes != 0) {
-            for (int16_t wormhole_idx = 0; wormhole_idx < (int16_t)n_wormholes; ++wormhole_idx) {
+        if (wormholes != 0) {
+            for (int16_t wormhole_idx = 0; wormhole_idx < (int16_t)wormholes; ++wormhole_idx) {
                 int16_t found_star_idx = -1;
                 for (int attempt = 0; attempt <= 200; ++attempt) {
                     int16_t star_idx = game_random::Random(std::ssize(current_state.stars) - 1);
@@ -536,7 +547,7 @@ namespace MAPGEN {
         }
     }
 
-    bool __cdecl Star_XY_Invalid(int16_t target_idx, int16_t limit_x, int16_t limit_y, int16_t offset_val) {
+    static bool Star_XY_Invalid(int16_t target_idx, int16_t limit_x, int16_t limit_y, int16_t offset_val) {
         int16_t scaled_max_x = HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
         HAROLD::Get_Scaled_Value(current_state.geometry.max_y);
 
@@ -578,10 +589,6 @@ namespace MAPGEN {
                 bool test3 = ((limit_x * 2 / 3) + offset_val > scaled_max_x);
 
                 if (test0 || test1 || test2 || test3) {
-                    tests_failed[0] += (uint16_t)test0;
-                    tests_failed[1] += (uint16_t)test1;
-                    tests_failed[2] += (uint16_t)test2;
-                    tests_failed[3] += (uint16_t)test3;
                     is_invalid = true;
                 }
             }
@@ -672,16 +679,17 @@ namespace MAPGEN {
             }
         }
     }
-    void __cdecl Universe_Generation(uint8_t gal_size, uint8_t gal_age, int8_t nebula_freq) {
-        Reset_Generated_Star_Names();
+    void Universe_Generation(s_map_generation& generation, uint8_t gal_size, uint8_t gal_age, int8_t nebula_freq) {
+        static bool first_generation = true;
+        const s_map_generation_scope binding(generation);
+        generation.names_ready = false;
+        s_layout_work work;
         s_colors local_colors1;
         s_colors local_colors2;
         uint32_t last_stat_clock;
         uint32_t stats_start_clock = 0;
-        char planets_per_star[MAX_STARS];
         char error_buf[80];
         int16_t grid_x, grid_y;
-        int16_t unused_wormhole_flag;
         int32_t galaxy_size = (int32_t)gal_size;
 
         s_colors* font_colors_ptr = MISC::Font_Colors2(4, 'w', 'y');
@@ -694,42 +702,39 @@ namespace MAPGEN {
         last_stat_clock = clock();
         MOX::g_galaxy_size = Galaxy_Size_For_Classic_Rules_(gal_size);
         MOX::g_galaxy_age = gal_age;
-        n_maps_generated = 0;
-        memset(tests_failed, 0, sizeof(tests_failed));
         RUSS::Mox_Update();
 
         while (true) {
-            evan_ptr = MOX::climate_modifier_table;
-            num_maps_to_generate = 1;
-            ++n_maps_generated;
+            work.maps_to_generate = 1;
+            ++work.attempts;
             RUSS::Mox_Update();
             RUSS::Mox_Update();
             RUSS::Mox_Update();
 
             MOX::star_width = 37;
             MOX::star_height = 37;
-            companion_star = 0;
+            generation.rolls.companion_star = false;
             RUSS::Mox_Update();
 
-            name_seg = farload::Far_Reload_Data("starname.lbx", 1, MOX::screen_seg, 0, 0x33D, 0xF);
+            auto* name_seg = static_cast<char*>(farload::Far_Reload_Data("starname.lbx", 1, MOX::screen_seg, 0, 0x33D, 0xF));
             for (int i = 0; i < STAR_NAME_COUNT; ++i) {
-                string_overrides::Apply_String("starname.lbx", 13 + i + 1, (char*)name_seg + i * 15, 15);
+                string_overrides::Apply_String("starname.lbx", 13 + i + 1, name_seg + i * 15, 15);
             }
             RUSS::Mox_Update();
-            name_index = (uint16_t*)allocate::Allocate_Next_Block(MOX::screen_seg, 0xCF4);
+            auto* name_index = static_cast<uint16_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, 0xCF4));
             RUSS::Mox_Update();
             RUSS::Mox_Update();
 
             if (MOX::n_stats_to_generate != 0) {
-                num_maps_to_generate = MOX::n_stats_to_generate;
+                work.maps_to_generate = MOX::n_stats_to_generate;
                 stats_start_clock = clock();
             }
 
             RUSS::Mox_Update();
             Randomize_Star_Names(name_index);
-            Prepare_Generated_Star_Names();
+            Prepare_Generated_Star_Names(generation, name_seg, name_index);
 
-            if (num_maps_to_generate == 1) {
+            if (work.maps_to_generate == 1) {
                 if (ERIC::Get_Fade_Percent() != 0) {
                     ERIC::Fast_Fade_In();
                 }
@@ -741,22 +746,22 @@ namespace MAPGEN {
                 video::Copy_Back_To_Off();
 
                 char* msg = (char*)HAROLD::H_Message(0xF2);
-                strlcpy(fill_msg, msg, sizeof(fill_msg));
+                strlcpy(work.progress_message, msg, sizeof(work.progress_message));
 
                 uint32_t bsize = bitmap::Get_Bitmap_Size(325, 30);
-                fill_msg_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bsize);
-                bitmap::Create_Blank_Bitmap(325, 30, fill_msg_bitmap);
-                fill_msg_ctr = 0;
+                work.progress_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bsize);
+                bitmap::Create_Blank_Bitmap(325, 30, work.progress_bitmap);
+                work.progress_count = 0;
                 RUSS::Mox_Update();
                 fonts::Set_Font_Style_Outline_Heavy(4, &local_colors1);
                 fonts::Set_Outline_Color(2, 1);
-                fonts::Print_To_Bitmap(0, 0, fill_msg, fill_msg_bitmap);
+                fonts::Print_To_Bitmap(0, 0, work.progress_message, work.progress_bitmap);
                 RUSS::Mox_Update();
             }
 
-            if (first_time_map_is_generated != 0) {
+            if (first_generation) {
                 game_random::Set_Random_Seed(game::current_state.rules.start_of_game_seed);
-                first_time_map_is_generated = 0;
+                first_generation = false;
             }
 
             switch (Galaxy_Size_For_Classic_Rules_((int8_t)galaxy_size)) {
@@ -809,46 +814,40 @@ namespace MAPGEN {
             int16_t map_idx = 0;
             bool restart_setup = false;
 
-            while ((int32_t)map_idx < (int32_t)num_maps_to_generate) {
-                if (num_maps_to_generate != 1) {
+            while ((int32_t)map_idx < (int32_t)work.maps_to_generate) {
+                if (work.maps_to_generate != 1) {
                     game::current_state.rules.start_of_game_seed = game_random::Get_Random_Seed();
                 }
 
-                n_space_monsters = 0;
+                generation.rolls = {};
                 if (MOX::n_stats_to_generate != 0) {
                     Generate_Number_Of_Nebulas(gal_size, nebula_freq);
                 }
 
-                n_planets = 0;
-                n_stars = 0;
-                n_marooned_heroes = 0;
-                n_wormholes = 0;
-                memset(special_count, 0, sizeof(special_count));
                 game::Reset_Planets(current_state);
                 auto& layout_state = current_state;
                 reset_layout_stars();
-                memset(planets_per_star, 0, sizeof(planets_per_star));
 
-                if (Set_Star_XYs(grid_x, grid_y, gal_age, 1, 1)) {
+                if (Set_Star_XYs(work, generation, grid_x, grid_y, gal_age, 1, 1)) {
                     fonts::Set_Font_Style(4, &local_colors1);
-                    int16_t swidth = fonts::Get_String_Width(fill_msg);
-                    MISC::Draw_Advancing_Fill_Message(4, &fill_msg_ctr, std::ssize(current_state.stars) * 2, &local_colors1, &local_colors2, (640 - swidth) / 2, 215, fill_msg, fill_msg_bitmap, 1);
+                    int16_t swidth = fonts::Get_String_Width(work.progress_message);
+                    MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, std::ssize(current_state.stars) * 2, &local_colors1, &local_colors2, (640 - swidth) / 2, 215, work.progress_message, work.progress_bitmap, 1);
                     RUSS::Mox_Sync_Update();
                     restart_setup = true;
                     break;
                 }
 
-                for (star_count = 0; star_count < std::ssize(current_state.stars); ++star_count) {
+                for (int16_t star_count = 0; star_count < std::ssize(current_state.stars); ++star_count) {
                     RUSS::Mox_Update();
                     memset(game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).relocate_ship_to, 0xFF, sizeof(game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).relocate_ship_to));
                     std::ranges::fill(current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).officer_id, game::NO_LEADER);
                     game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).wormhole_star_id = game::NO_STAR;
 
-                    if (num_maps_to_generate == 1 && map_idx < 1) {
+                    if (work.maps_to_generate == 1 && map_idx < 1) {
                         if (Should_Update_Generation_Progress(star_count)) {
                             fonts::Set_Font_Style(4, &local_colors1);
-                            int16_t swidth = fonts::Get_String_Width(fill_msg);
-                            MISC::Draw_Advancing_Fill_Message(4, &fill_msg_ctr, Generation_Progress_Max(), &local_colors1, &local_colors2, (640 - swidth) / 2, 215, fill_msg, fill_msg_bitmap, 0);
+                            int16_t swidth = fonts::Get_String_Width(work.progress_message);
+                            MISC::Draw_Advancing_Fill_Message(4, &work.progress_count, Generation_Progress_Max(), &local_colors1, &local_colors2, (640 - swidth) / 2, 215, work.progress_message, work.progress_bitmap, 0);
                             RUSS::Mox_Sync_Update();
                         }
                     }
@@ -861,29 +860,25 @@ namespace MAPGEN {
                     game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).pict_type = (int8_t)(game_random::Random(3) - 1);
                     for (auto& link : game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).orbit_planet_ids) link = game::NO_PLANET;
 
-                    companion_star = 0;
+                    generation.rolls.companion_star = false;
+                    int8_t n_sat = 0;
                     if (HAROLD::Habitable_Spectral_Class(star_count)) {
-                        int8_t n_sat = (int8_t)Generate_Number_Of_Satellites(star_count);
-                        planets_per_star[star_count] = n_sat;
+                        n_sat = (int8_t)Generate_Number_Of_Satellites(star_count);
                         if (n_sat > 0) {
                             int16_t planet_ctr = n_sat;
                             do {
                                 RUSS::Mox_Update();
-                                Planet_Generation(layout_state, game::Star_Key_At_Slot(layout_state, star_count));
+                                Planet_Generation(layout_state, game::Star_Key_At_Slot(layout_state, star_count), generation.rolls.companion_star);
                                 --planet_ctr;
                             } while (planet_ctr != 0);
                         }
-                        if (MOX::n_stats_to_generate != 0) {
-                            ++satellite_stat[(uint8_t)n_sat];
-                        }
                     }
 
-                    if (game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).spectral_class != STAR_CLASS_BLACK_HOLE && planets_per_star[star_count] > 0 && star_count > 0) {
-                        Generate_Star_Special(layout_state, star_count, &unused_wormhole_flag, special_count);
+                    if (game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).spectral_class != STAR_CLASS_BLACK_HOLE && n_sat > 0 && star_count > 0) {
+                        Generate_Star_Special(layout_state, star_count, generation.rolls);
                     }
 
                     game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).wormhole_star_id = game::NO_STAR;
-                    ++n_stars;
                 }
 
                 bool connected = false;
@@ -895,14 +890,12 @@ namespace MAPGEN {
                     if (GEO::Map_Is_Connected()) {
                         connected = true;
                     } else {
-                        Set_Star_XYs(grid_x, grid_y, gal_age, 0, 0);
+                        Set_Star_XYs(work, generation, grid_x, grid_y, gal_age, 0, 0);
                     }
                 } while (!connected);
 
 
                 if (MOX::n_stats_to_generate != 0) {
-                    ++nebula_stat[current_state.geometry.nebula_count];
-
                     if (MOX::n_stats_to_generate < 100 ||
                         (map_idx % (MOX::n_stats_to_generate / 100)) == 0) {
                         uint32_t prev_stat_clock = last_stat_clock;
