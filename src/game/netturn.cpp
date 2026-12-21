@@ -26,15 +26,18 @@ namespace NETTURN {
 
         struct Turn_Checkpoint {
             std::vector<uint8_t> bytes;
+            const std::vector<uint8_t>* prior = nullptr;
 
             Turn_Checkpoint() {
                 if (!MULTPLAY::silent_player_drop) {
                     Serialize_Autosave(bytes);
                 }
-                turn_checkpoint = &bytes;
+                prior = std::exchange(turn_checkpoint, &bytes);
             }
 
-            ~Turn_Checkpoint() { turn_checkpoint = nullptr; }
+            ~Turn_Checkpoint() { turn_checkpoint = prior; }
+            Turn_Checkpoint(const Turn_Checkpoint&) = delete;
+            Turn_Checkpoint& operator=(const Turn_Checkpoint&) = delete;
         };
     }
 
@@ -46,7 +49,8 @@ namespace NETTURN {
 
     void Confirm_Player_Drop(game::id_player player) {
         const auto& name = game::current_state.players.at(player.id).name;
-        const bool mid_turn = turn_checkpoint != nullptr;
+        const auto* checkpoint = turn_checkpoint;
+        const bool mid_turn = checkpoint != nullptr;
         bool save_failed = false;
         while (true) {
             char message[320];
@@ -63,7 +67,7 @@ namespace NETTURN {
             if (!mid_turn) {
                 Serialize_Autosave(current_save);
             }
-            const auto& save = mid_turn ? *turn_checkpoint : current_save;
+            const auto& save = mid_turn ? *checkpoint : current_save;
             if (!save.empty() && FILEDEF::Write_Autosave(save.data(), save.size())) {
                 netcode::Net_End_Game_After_Save(player);
                 throw netcode::session_lost{netcode::e_session_end_reason::local_save};

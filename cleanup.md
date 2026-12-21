@@ -679,9 +679,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
 - [x] Keep demand drafts in the evaluation that creates them and gift
       acknowledgments in the active conversation. Publish selected demands to
       the existing per-player proposal records.
-- [ ] Localize network transport/cache data and turn-checkpoint buffers in
-      their operation/session contexts. Do not persist them as additional
-      world records.
+- [x] Keep transport state and the owned snapshot baseline in the network
+      session. Keep incoming arena buffers borrowed, and bind disconnect
+      checkpoint bytes only for the duration of turn resolution.
 
 ### Ownership migration verification
 

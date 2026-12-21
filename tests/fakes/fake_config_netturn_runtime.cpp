@@ -45,7 +45,6 @@ namespace MOX {
 } // namespace MOX
 
 namespace NETMOX {
-    s_network net;
 
     void __cdecl Net_Debug_Log(const char*, ...) {}
     void __cdecl Clear_Leader_Deassignments() {}

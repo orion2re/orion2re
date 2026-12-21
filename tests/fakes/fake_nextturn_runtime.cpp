@@ -67,7 +67,6 @@ namespace MOX {
 }
 
 namespace NETMOX {
-    s_network net;
 }
 
 namespace orion2re::lua::game {
