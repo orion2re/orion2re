@@ -216,6 +216,24 @@ class AdvisoryTests(unittest.TestCase):
              patch.object(audit.urllib.request, "urlopen", return_value=response):
             audit.audit([])
 
+    def test_pillow_exception_is_limited_to_the_exact_pin_and_advisory(self):
+        accepted = {"id": "GHSA-rr9w-vmjp-9cg9"}
+        for package, vulnerabilities, allowed in (
+            (("pillow", "13.0.0"), [accepted], True),
+            (("pillow", "13.0.0"), [accepted, {"id": "NEW-ADVISORY"}], False),
+            (("pillow", "12.0.0"), [accepted], False),
+            (("other", "13.0.0"), [accepted], False),
+        ):
+            response = io.BytesIO(json.dumps({"results": [{"vulns": vulnerabilities}]}).encode())
+            with self.subTest(package=package, vulnerabilities=vulnerabilities), \
+                 patch.object(audit, "locked_packages", return_value=[package]), \
+                 patch.object(audit.urllib.request, "urlopen", return_value=response):
+                if allowed:
+                    audit.audit([])
+                else:
+                    with self.assertRaises(ValueError):
+                        audit.audit([])
+
 
 if __name__ == "__main__":
     unittest.main()

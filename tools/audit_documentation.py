@@ -7,6 +7,10 @@ import re
 import urllib.request
 
 
+# Keep the reviewed, hash-pinned PDF wheel until a fixed replacement has been reviewed.
+ACCEPTED_ADVISORIES = {("pillow", "13.0.0", "GHSA-rr9w-vmjp-9cg9")}
+
+
 def locked_packages(paths):
     packages = set()
     for path in paths:
@@ -36,11 +40,16 @@ def audit(paths):
     for (name, version), result in zip(packages, results):
         if result.get("error") or result.get("next_page_token"):
             raise ValueError(f"Incomplete OSV advisory response for {name}")
-        if result.get("vulns"):
-            findings.append(f"{name}=={version}: " + ", ".join(v["id"] for v in result["vulns"]))
+        for advisory in result.get("vulns", []):
+            advisory_id = advisory["id"]
+            finding = f"{name}=={version}: {advisory_id}"
+            if (name, version, advisory_id) in ACCEPTED_ADVISORIES:
+                print(f"OSV: accepted risk: {finding}")
+            else:
+                findings.append(finding)
     if findings:
         raise ValueError("Known vulnerable documentation packages:\n" + "\n".join(findings))
-    print(f"OSV: no known advisories for {len(packages)} pinned package versions")
+    print(f"OSV: no unaccepted advisories for {len(packages)} pinned package versions")
 
 
 if __name__ == "__main__":
