@@ -4,7 +4,7 @@ The internal debugger is an optional testing and experimentation tool. It is not
 
 ## Enable and open it
 
-Add this setting to [your `user.cfg`](../legacy-modding/configuration.md), then restart the game:
+Add this setting to `data/orion2re.cfg`, then restart the game:
 
 ```text
 interface debugger_enabled = true;

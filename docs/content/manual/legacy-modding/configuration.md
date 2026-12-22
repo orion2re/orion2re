@@ -1,22 +1,12 @@
 # Manual: Configuration
 
-## Change a setting without editing the shipped files
+The `data/orion2re.cfg` file contains player settings and the list of enabled mods. It is a plain text file and can be edited with a text editor while the game is closed.
 
-1. Close Orion2 Redone and open your
-   [personal files folder](../overview/file-locations.md#find-your-saves-and-settings).
-   In portable mode, use the folder beside the Redone executable.
-2. Open `user.cfg` in a plain-text editor, or create it if it doesn't exist.
-   In Windows Notepad, choose **All files** when saving so it doesn't add `.txt`.
-   In macOS TextEdit, choose **Format → Make Plain Text** if you see that option.
-   Check that the file is named `user.cfg`, not `user.cfg.txt`.
-3. Add the setting you want to change, including the semicolon. Save the file
-   and reopen the game.
+The game automatically loads `data/user.cfg` after the main configuration if it exists. Put personal settings and build queue presets there to keep them separate from the shipped `orion2re.cfg` when upgrading. You create this optional file yourself; it uses the same syntax and supports settings, `enable`, and `include` commands just like the main file.
 
-For example, add `interface fullscreen = true;` to start in full screen. You don't need to copy the shipped config just to change one setting. `user.cfg` also accepts mod selections and build queue presets.
+Both files execute top to bottom: an `enable` applies the package's dependencies and then its configuration at that point, and an `include` executes its contents at that point. Later assignments to the same field win. Cross-field validation checks the combined final state, and loading commits only if the complete configuration succeeds. File boundaries do not change these rules.
 
-If you prefer to use a complete `orion2re.cfg` of your own, put it in the same folder. It replaces the shipped `data/orion2re.cfg` when Redone loads. Redone reads `user.cfg` after the main config, so a setting there can override the main file. An older installation may also have `data/user.cfg`; copy your changes out of `data/` so they're easier to keep when upgrading. Leave the contents of the macOS app alone.
-
-Redone reads settings from top to bottom. An `enable` line applies a mod's settings at that point, and an `include` reads the named file at that point. Put your own changes after any mod that sets the same option. Missing optional config files are skipped; if no config is found, the game uses its built-in defaults. Redone does not rewrite your config files.
+Missing optional configuration files are skipped. If neither file exists, Orion2 Redone uses its built-in defaults. The game does not rewrite either file. To restore all defaults, close the game and temporarily rename or remove both `data/orion2re.cfg` and `data/user.cfg`.
 
 ## Startup options
 
@@ -98,7 +88,7 @@ The configuration must parse and validate completely before the game starts. An 
 - a missing included file; or
 - an invalid `enable` line or mod package.
 
-If the error is unclear, close the game and temporarily rename the config files in your [personal files folder](../overview/file-locations.md#find-your-saves-and-settings), for example `user.cfg` to `user.cfg.backup`. Reopen the game without an explicit `/config` or `-config` option. Redone will use the shipped config if present. If the error points to an edited file in `data/`, restore that file from a clean copy of Redone. Once the game starts, add your personal settings back a few at a time until you find the problem. Keep the backup until you're done.
+If the error is unclear, close the game, rename both `data/orion2re.cfg` and `data/user.cfg`, and start with built-in defaults. Restore the files and add their settings back in small groups until the invalid entry is found. User settings are not automatically migrated between versions; update any entries that a newer version rejects.
 
 ## Reloading settings
 

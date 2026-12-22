@@ -117,13 +117,6 @@ logs and any save files in the printed temporary directory. Use
 `--keep-artifacts` to retain successful cases too. Any failed case makes the
 script return a nonzero exit code.
 
-Add `--compact-layout` to exercise normal three-root startup instead of the
-legacy workspace adapter. The script makes its copied distributed resources
-read-only on Unix, checks that they remain unchanged, and expects saves under
-the compact root's `saves/`. The original game directory is always read-only
-from the application's perspective; keep proprietary assets outside this
-repository and its build directories.
-
 ### CI and test targets
 
 CI runs the C++ tests with ASan + UBSan on Linux x64 and macOS ARM64, and with

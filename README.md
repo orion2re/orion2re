@@ -15,39 +15,44 @@ To play, download a prebuilt ZIP. You do not need CMake, Ninja, or a compiler.
 1. Install your copy of Master of Orion II from CD, GOG, or Steam.
 2. If installed from CD, update to the 1.31 patch.
 3. Open [GitHub Releases](https://github.com/orion2re/orion2re/releases) and expand
-   **Assets** for the release you want. Download the game ZIP for your platform:
+   Assets for the release you want. Download the game ZIP for your platform:
    `orion2re-win-win32-<tag>.zip` (Windows 32-bit),
    `orion2re-win-win64-<tag>.zip` (Windows 64-bit), or
    `orion2re-osx-arm64-<tag>.zip` (macOS on Apple Silicon).
    The Source code (zip) and Source code (tar.gz) downloads are for building the
    game yourself, not for installing it.
-4. If you're updating, [back up your saves and custom settings first](docs/content/manual/overview/file-locations.md#migrating-previous-layouts).
-5. **Choose where to extract the ZIP:**
-    - **Into your existing Master of Orion II folder.** On Windows, put
-      `orion2re.exe` beside the original game files. If that folder allows
-      saves, Redone normally keeps its saves and settings there too. This is
-      called *portable mode* and keeps existing portable saves in place. If
-      the game folder is read-only, Redone uses your personal files folder.
-    - **Into a separate folder of your choice.** Redone looks for your original
-      installation and asks you to choose it if needed. Redone keeps its own
-      saves and settings in your [personal files folder](docs/content/manual/overview/file-locations.md#find-your-saves-and-settings),
-      away from the original game. Choose this if you want to keep the two
-      installations separate or cannot save in the game folder.
-6. Open `orion2re.exe` on Windows or `Orion2 Redone.app` on macOS, not the
-   original game's launcher. If asked, [choose the original game's folder or app](docs/content/manual/overview/file-locations.md#original-game-discovery).
+4. If you're updating, back up `data/orion2re.cfg` first. Release ZIPs include
+   the default configuration, which will replace your custom settings.
+5. Extract the ZIP into the original game folder or a separate folder of your
+   choice. On Windows, extracting beside the original files in a writable
+   folder keeps saves and settings there (portable mode). Otherwise Redone
+   uses your personal files folder. The macOS app always uses that folder.
+6. Open `orion2re.exe` on Windows or `Orion2 Redone.app` on macOS. If asked,
+   select the folder or app where the original game is installed.
 
-**On Windows:** Keep the `data` folder that came with the ZIP beside
-`orion2re.exe`. You don't need to move any of the original game's files.
-
-**On macOS:** You can extract to either location. Open the ZIP with Archive
-Utility, then open **Orion2 Redone.app**. You can move the app on its own, and it
-always keeps your saves in your personal files folder, even if you put it beside
-the original game. The app is not notarized by Apple, so macOS may ask you to
-review it in **System Settings → Privacy & Security**.
+On Windows, keep the supplied `data/` folder beside `orion2re.exe`. On macOS,
+the `.app` can be moved on its own. It is not notarized by Apple, so you may
+need to allow it in **System Settings → Privacy & Security**.
 
 Linux is supported, but we don't currently provide prebuilt Linux packages.
 To run the game natively on Linux, you'll need to [build it from source](#build).
 The ZIP instructions above are for Windows and macOS.
+
+### Finding your optional configuration
+
+You don't need a config file to play. To customize Redone, look for or create
+`orion2re.cfg` in the folder where Redone keeps your personal files:
+
+| Setup | Folder |
+| --- | --- |
+| Portable mode | Beside the Redone executable |
+| Windows | Paste `%LOCALAPPDATA%\orion2re` into File Explorer's address bar |
+| macOS | In Finder, choose **Go → Go to Folder…** and enter `~/Library/Application Support/orion2re/` |
+| Linux | Open `~/.local/share/orion2re/` (or `$XDG_DATA_HOME/orion2re/` if set) |
+
+This copy takes precedence over `data/orion2re.cfg` when one ships with the game.
+To check which folder Redone is using, run it with `-print-paths` (`/print-paths`
+on Windows) and look for `writable:`.
 
 ### Verify a download
 
@@ -83,8 +88,8 @@ The workflow run shows which commit it was built from.
 Install these ZIPs in the same way as releases. Development (`main`) packages omit
 `data/orion2re.cfg`, so your configuration survives intermediate updates.
 
-For help finding your original game, saves, or settings, see
-[File locations](docs/content/manual/overview/file-locations.md).
+Redone can be launched from any directory. Linux desktop launchers do not need
+a `Path=` entry pointing to the installation directory.
 
 ## License
 
@@ -231,21 +236,15 @@ For additional profiles, including sanitizer and router-only builds, see
 Debug builds log by default. Release builds leave SDL logging and the game log
 file off unless you launch with `-log` on Linux/macOS or `/log` on Windows.
 When enabled, messages go to SDL's usual platform output and to
-`logs/game.<pid>.log` beside the standalone executable in portable mode. If you
-launch the macOS `.app` with `open -n "Orion2 Redone.app" --args -log`, look in
-`~/Library/Application Support/orion2re/logs/`. Linux user mode uses
-`$XDG_DATA_HOME/orion2re/logs/` (by default `~/.local/share/orion2re/logs/`).
-Windows user mode uses the Local AppData `orion2re/logs/` directory. Use
-`-print-paths` (`/print-paths` on Windows) to inspect the selected locations.
-The log is flushed after every message, so it
-can show what happened just before a crash.
+`logs/game.<pid>.log` in your [personal files folder](#finding-your-optional-configuration).
+The log is flushed after every message, so it can show what happened just before a crash.
 
 #### Debugging a crash without ASan
 
 On Windows (including the Win7 build), an unhandled native exception can
-automatically save a small minidump under the writable directory, for example
-`crashes\2026-11-22-14-35-08.dmp` (local time, `YYYY-MM-DD-HH-MM-SS`). Redone needs
-permission to write to that location. No registry changes, admin rights, or `/log` switch
+automatically save a small minidump in `crashes/` under your
+[personal files folder](#finding-your-optional-configuration).
+No registry changes, admin rights, or `/log` switch
 are needed. The handler is disabled in ASan builds so ASan can report the fault.
 Nothing is uploaded automatically; send the dump privately along with the game
 log, if enabled.
@@ -297,9 +296,8 @@ cmake --build --preset linux-release --target deploy-supported-mods
 The second command requires `ORION2RE_GAME_DIR` to be set. Mod archives are written
 under the build directory at `data/mods/<package>.zip`.
 
-Put personal settings and mod selections in `user.cfg` in your
-[personal files folder](docs/content/manual/overview/file-locations.md#find-your-saves-and-settings).
-Redone reads that file after the main configuration. For example, add
+To select a mod, edit your [optional configuration](#finding-your-optional-configuration).
+For example, add
 `enable v150;` for standard 1.50, `enable v150i;` for the single-player 1.50
 Improved profile, or `enable v150i-mp;` for its multiplayer overrides.
 See [Configuration](docs/content/manual/legacy-modding/configuration.md).

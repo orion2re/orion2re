@@ -4,17 +4,18 @@ Mods are optional packages that change game rules, replace game data, or add scr
 
 ## Installing a mod
 
-You do not need to install the [included mods](included-mods.md) again. For a mod you downloaded:
+Install a mod as either:
 
-1. Close the game and open your [personal files folder](../overview/file-locations.md#find-your-saves-and-settings).
-2. Open `mods/` inside it, or create the folder if it isn't there yet.
-3. Put the mod's ZIP file or its unpacked folder there, following the mod author's instructions. Use one form, not both. The package must be made for Orion2 Redone and contain `mod.json5`.
+- a directory named `data/mods/<id>/`; or
+- a ZIP file named `data/mods/<id>.zip`.
 
-Leave Redone's `data/mods/` folder alone: it holds the included packages. If your own copy uses the same package ID as an included mod, Redone uses your copy instead. A loose file from a 1.50 mod is not a Redone package.
+In Linux XDG mode, user packages can also live in `~/.local/share/orion2re/mods/`, enabled through `~/.config/orion2re/orion2re.cfg`. See [File locations](../overview/file-locations.md).
+
+Use only one form for the same mod ID. The package must be made for Orion2 Redone and include a `mod.json5` manifest. A loose 1.50 configuration, LBX replacement, or Lua script is not an Orion2 Redone package and should not be copied directly into `data/mods`.
 
 ## Enabling a mod
 
-Close the game and add an `enable` line to [your `user.cfg`](configuration.md#change-a-setting-without-editing-the-shipped-files). For example, to use the included `v150` package, add this line, save the file, and reopen the game:
+Close the game and add an `enable` line to `data/orion2re.cfg`:
 
 ```text
 enable v150;
@@ -28,13 +29,13 @@ If you want to create or convert a package, see [Authoring Mods](../../authoring
 
 ## Disabling or removing a mod
 
-To disable a mod, remove or comment out its `enable` line in the file you used to turn it on, then restart the game. A `#` tells the game to skip that line:
+To disable a mod, remove or comment out its `enable` line and restart the game. A `#` starts a comment:
 
 ```text
 # enable v150;
 ```
 
-To remove a mod you added, first disable it, then remove its folder or ZIP file from `mods/` in your personal files folder. To stop using an included mod, just disable it; you do not need to delete any files.
+To remove a mod completely, first disable it, then remove its directory or ZIP file from `data/mods`.
 
 Do not remove a package needed by a saved game. Orion2 Redone records the required package IDs and versions and may refuse to load the game if a required package is missing or incompatible.
 
@@ -73,4 +74,4 @@ Configuration and package errors identify the source and usually the affected li
 - incorrect package order; or
 - an incomplete package, missing resource, or script failure.
 
-Disable the most recently added package and restart. If the game starts, check the mod author's instructions before enabling it again. If it still does not start, follow the [config troubleshooting steps](configuration.md#configuration-errors).
+Disable the most recently added package and restart. If the game starts, check that package's instructions and dependencies before enabling it again. If it still does not start, temporarily rename `data/orion2re.cfg` to confirm that the game can start with its built-in defaults.

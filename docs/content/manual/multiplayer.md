@@ -14,7 +14,7 @@ For a local-network game, the host's game starts this service automatically. For
 | Online | A game over the Internet | Every player configures the same separately running meeting service and chooses the host's game. |
 | Hotseat | Several players sharing one computer | No network connection or meeting service is used. |
 
-Network and Online games use the same game rules. In a Network game, Redone starts the router on the local network. For an Online game, players connect to a router that is already running. Its address comes from your [configuration](legacy-modding/configuration.md).
+Network and Online games use the same game rules. The difference is whether the game starts the router automatically on the local network or the players connect to a separately running router configured in `data/orion2re.cfg`.
 
 ## Changes since versions 1.31 and 1.50
 
@@ -80,7 +80,7 @@ The router is built as a separate program and might not be included in every gam
 
 ### Connect the game to the router
 
-Ask the person running the router for its name or IP address and port. Add it to [your `user.cfg`](legacy-modding/configuration.md) before starting the game:
+The router operator gives every player its DNS name or IPv4 address and port. Configure the endpoint in `data/orion2re.cfg` before starting the game:
 
 ```cfg
 interface router = "router.example.com:47800";
@@ -141,7 +141,7 @@ If a player disconnects, that empire becomes AI-controlled and the remaining pla
 
 The turn host is asked before the empire is handed over to AI. **Yes** hands over control and continues the game. **No** writes an autosave (`SAVE10.GAM`) without changing the disconnected player's empire to AI, then ends the game for everyone. The other players receive a notice and return to the main menu. If the drop interrupts turn resolution, the autosave uses the checkpoint taken before resolution began. If saving fails, the prompt stays open.
 
-If you are the host and want the game to continue without a prompt, add this setting to [your `user.cfg`](legacy-modding/configuration.md):
+To keep the previous behavior and continue without a prompt, add this local setting to the host's `data/orion2re.cfg`:
 
 ```text
 multiplayer silent_player_drop = true;

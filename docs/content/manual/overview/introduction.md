@@ -8,6 +8,6 @@ Orion2 Redone keeps the rules and character of the original game while bringing 
 
 Orion2 Redone does not include the original game, so you will need your own copy before you begin.
 
-See [File locations](file-locations.md) for help choosing your original game folder, finding your saves, or bringing over your settings from an older version.
+See [File locations and native installation](file-locations.md) for portable setups, Linux system installations, and per-user XDG configuration, saves, and mods.
 
 Read the [Orion2 Redone highlights](highlights.md) to see what is new. Returning players should also review [Compatibility](compatibility.md) before continuing an older game or bringing over custom content.
