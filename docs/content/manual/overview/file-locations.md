@@ -78,11 +78,18 @@ turn on backups and restore an earlier turn.
 
 ## Configuration and mods
 
-Configuration files are optional. If you want to customize Redone, put
-`orion2re.cfg` in the personal files folder shown above, or beside the
-executable in portable mode. This copy takes precedence over the one in
-`data/`, if present. Before installing a numbered release over an older one,
-back up any custom `data/orion2re.cfg`. Nightly ZIPs omit that file.
+You don't need a configuration file to play. To keep your own settings,
+create `user.cfg` in the personal files folder shown above. In portable mode,
+put it beside the Redone executable. Redone reads these files in order, skipping
+any that are missing:
+
+1. `data/orion2re.cfg` — the default configuration, when included.
+2. `data/user.cfg` — an optional settings file in Redone's `data/` folder.
+3. `user.cfg` in your personal files folder — your settings, applied last.
+
+Redone does not read `orion2re.cfg` from beside the executable or from your
+personal files folder. If you used such a copy before, move your custom
+settings into `user.cfg`. Nightly ZIPs still omit `orion2re.cfg`.
 
 Put add-on mods in `mods/` under the same folder as your optional config.
 Shipped mods are kept separately in `data/mods/`.

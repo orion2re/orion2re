@@ -483,6 +483,20 @@ namespace vfs {
         delete transaction;
     }
 
+    s_vfs_file* Open_Config_Layer(e_config_layer layer, const char* path, bool* exists) {
+        *exists = false;
+        char asset_path[vfs_detail::VFS_MAX_PATH];
+        char resolved_path[vfs_detail::VFS_MAX_PATH];
+        if (!vfs_detail::g_vfs_state.initialized || !vfs_detail::Normalize_Asset_Path_(path, asset_path, sizeof(asset_path))) return nullptr;
+        const bool writable = layer == CONFIG_LAYER_WRITABLE;
+        *exists = writable
+            ? vfs_detail::Resolve_User_Config_Asset_Path_(asset_path, resolved_path, sizeof(resolved_path))
+            : vfs_detail::Resolve_Data_Asset_Path_(asset_path, resolved_path, sizeof(resolved_path));
+        if (!*exists) return nullptr;
+        return With_Source_(vfs_detail::Open_Raw_File_(resolved_path, "rb"),
+            writable ? vfs_detail::VFS_SOURCE_USER_CONFIG : vfs_detail::VFS_SOURCE_DATA);
+    }
+
     s_vfs_file* fopen(const char* path, const char* mode, e_vfs_missing_policy missing_policy) {
         char asset_path[vfs_detail::VFS_MAX_PATH];
         char resolved_path[vfs_detail::VFS_MAX_PATH];
@@ -614,8 +628,8 @@ namespace vfs {
             } else {
                 const size_t raw_layer = source - layers.size() - 4;
                 const size_t asset_length = strlen(asset_path);
-                if (!vfs_detail::g_vfs_state.legacy_raw_base && (raw_layer == 0 ||
-                    (asset_length >= 4 && strcasecmp(asset_path + asset_length - 4, ".cfg") == 0))) continue;
+                if (strcasecmp(asset_path, "orion2re.cfg") == 0 ||
+                    (!vfs_detail::g_vfs_state.legacy_raw_base && (raw_layer == 0 || (asset_length >= 4 && strcasecmp(asset_path + asset_length - 4, ".cfg") == 0)))) continue;
                 const bool fallback = raw_layer == raw_paths.size() + 1;
                 const char* base_path = fallback
                     ? vfs_detail::g_vfs_state.fallback_path

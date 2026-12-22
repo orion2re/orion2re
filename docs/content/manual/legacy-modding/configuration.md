@@ -1,12 +1,10 @@
 # Manual: Configuration
 
-The `data/orion2re.cfg` file contains player settings and the list of enabled mods. It is a plain text file and can be edited with a text editor while the game is closed.
+Config files are optional. To save personal settings, mod selections, or build queue presets, create a plain-text `user.cfg` in your [personal files folder](../overview/file-locations.md#configuration-and-mods). Redone loads `data/orion2re.cfg`, then `data/user.cfg`, then your personal `user.cfg`, skipping files that don't exist. It does not read a copy of `orion2re.cfg` beside the executable or in the personal files folder.
 
-The game automatically loads `data/user.cfg` after the main configuration if it exists. Put personal settings and build queue presets there to keep them separate from the shipped `orion2re.cfg` when upgrading. You create this optional file yourself; it uses the same syntax and supports settings, `enable`, and `include` commands just like the main file.
+Each file executes top to bottom: an `enable` applies the package's dependencies and then its configuration at that point, and an `include` executes its contents at that point. Later assignments to the same field win. Cross-field validation checks the combined final state, and loading commits only if the complete configuration succeeds.
 
-Both files execute top to bottom: an `enable` applies the package's dependencies and then its configuration at that point, and an `include` executes its contents at that point. Later assignments to the same field win. Cross-field validation checks the combined final state, and loading commits only if the complete configuration succeeds. File boundaries do not change these rules.
-
-Missing optional configuration files are skipped. If neither file exists, Orion2 Redone uses its built-in defaults. The game does not rewrite either file. To restore all defaults, close the game and temporarily rename or remove both `data/orion2re.cfg` and `data/user.cfg`.
+If no config file exists, Redone uses its built-in defaults. It does not rewrite these files.
 
 ## Startup options
 
@@ -23,7 +21,7 @@ Options with values also accept `=`, for example `/config=configs/test.cfg`, `-l
 
 Without `seed`, new games use a time-based random seed. The override applies to each new game started during that process; loading a save restores its saved RNG state instead. Reproducing a game also requires the same game settings, mods, and engine version. The debug oracle recorder also accepts this override, defaulting to seed `1` when it is omitted; replay restores the recorded save's RNG state.
 
-Configuration paths use forward slashes on all platforms and are VFS paths, not absolute filesystem paths; for example, `configs/test.cfg` normally selects `data/configs/test.cfg`. An explicitly selected configuration must exist. The implicit `orion2re.cfg` may be missing; `user.cfg` is still loaded if present. Configuration selection does not create separate saved games or `ORION2RE.SET` files. Reloading configuration uses the selected file followed by the optional `user.cfg` at the VFS root, not beside the selected file.
+Configuration paths use forward slashes on all platforms and are VFS paths, not absolute filesystem paths; for example, `configs/test.cfg` normally selects `data/configs/test.cfg`. An explicitly selected configuration must exist. It replaces the first layer, and Redone still reads both optional `user.cfg` files in the same order, including on reload. Configuration selection does not create separate saved games or `ORION2RE.SET` files.
 
 Automatic save loading is attempted once and follows the normal Continue path, including its interactive error messages and multiplayer-save restrictions. A failed attempt returns to the main menu after any error is dismissed; it is not a headless test mode. Combine it with `skip-intro` to reach a saved game faster.
 
@@ -88,7 +86,7 @@ The configuration must parse and validate completely before the game starts. An 
 - a missing included file; or
 - an invalid `enable` line or mod package.
 
-If the error is unclear, close the game, rename both `data/orion2re.cfg` and `data/user.cfg`, and start with built-in defaults. Restore the files and add their settings back in small groups until the invalid entry is found. User settings are not automatically migrated between versions; update any entries that a newer version rejects.
+If the error is unclear, close the game and temporarily rename the config file you changed. Restart Redone, then add your settings back in small groups until you find the problem. To try the built-in defaults, start without `/config` or `-config` and with none of the three config files present. Keep backups and avoid editing files inside the macOS app; use a fresh copy of the app to rule out changes there.
 
 ## Reloading settings
 

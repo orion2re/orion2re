@@ -22,6 +22,12 @@ namespace config {
     };
 
     namespace {
+        enum e_document_source {
+            DOCUMENT_VFS,
+            DOCUMENT_DATA,
+            DOCUMENT_WRITABLE,
+        };
+
         constexpr size_t CONFIG_MAX_INCLUDE_DEPTH = 64;
         constexpr size_t CONFIG_MAX_FILE_SIZE = 16 * 1024 * 1024;
         constexpr size_t CONFIG_MAX_PATH = 1024;
@@ -80,10 +86,28 @@ namespace config {
             return Canonicalize_Path(combined, resolved);
         }
 
-        bool Read_File(s_loader* loader, const std::string& path, const s_source_location& location, std::string* source) {
-            s_vfs_file* file = vfs::fopen(path.c_str(), "rb");
+        s_vfs_file* Open_Document(const std::string& path, e_document_source source, bool* exists) {
+            if (source != DOCUMENT_VFS) {
+                return vfs::Open_Config_Layer(source == DOCUMENT_DATA ? vfs::CONFIG_LAYER_DATA : vfs::CONFIG_LAYER_WRITABLE,
+                    path.c_str(),
+                    exists);
+            }
+            s_vfs_file* file = vfs::fopen(path.c_str(), "rb", vfs::VFS_ALLOW_MISSING);
+            *exists = file != nullptr || vfs::File_Exists(path.c_str()) != 0;
+            return file;
+        }
+
+        std::string Document_Label(const std::string& path, e_document_source layer) {
+            if (layer == DOCUMENT_DATA) return "data/" + path;
+            if (layer == DOCUMENT_WRITABLE) return "writable/" + path;
+            return path;
+        }
+
+        bool Read_File(s_loader* loader, const std::string& path, const s_source_location& location, std::string* source, e_document_source layer = DOCUMENT_VFS) {
+            bool exists;
+            s_vfs_file* file = Open_Document(path, layer, &exists);
             if (file == nullptr) {
-                return Fail(loader, location, "configuration file not found: '" + path + "'");
+                return Fail(loader, location, (exists ? "unable to open configuration file: '" : "configuration file not found: '") + path + "'");
             }
             const int32_t size = vfs::fsize(file);
             if (size < 0 || static_cast<size_t>(size) > CONFIG_MAX_FILE_SIZE) {
@@ -111,7 +135,7 @@ namespace config {
             return chain;
         }
 
-        bool Load_Recursive(s_loader* loader, const std::string& path, const s_source_location& include_location) {
+        bool Load_Recursive(s_loader* loader, const std::string& path, const s_source_location& include_location, e_document_source layer = DOCUMENT_VFS) {
             if (loader->stack.size() >= CONFIG_MAX_INCLUDE_DEPTH) {
                 return Fail(loader, include_location, "include depth exceeds 64 files");
             }
@@ -122,12 +146,13 @@ namespace config {
             }
 
             std::string source;
-            if (!Read_File(loader, path, include_location, &source)) {
+            if (!Read_File(loader, path, include_location, &source, layer)) {
                 return false;
             }
             loader->sources.emplace_back(path, source);
             s_cfg_document document;
-            if (!Parse_Cfg(path.c_str(), source.data(), source.size(), &document, loader->diagnostic)) {
+            const std::string label = Document_Label(path, layer);
+            if (!Parse_Cfg(label.c_str(), source.data(), source.size(), &document, loader->diagnostic)) {
                 return false;
             }
 
@@ -156,20 +181,23 @@ namespace config {
             return true;
         }
 
-        bool Load_Document(const std::string& entry_path, s_cfg_document* document, s_cfg_diagnostic* diagnostic) {
+        bool Load_Document_From(const std::string& entry_path, s_cfg_document* document, s_cfg_diagnostic* diagnostic, e_document_source layer) {
             s_loader loader;
             loader.diagnostic = diagnostic;
-            const auto cached = document_cache.find(entry_path);
+            const std::string cache_key = std::to_string(layer) + ":" + entry_path;
+            const auto cached = document_cache.find(cache_key);
             if (cached != document_cache.end()) {
                 bool unchanged = true;
+                bool first = true;
                 for (const auto& prior : cached->second.sources) {
                     std::string source;
                     s_source_location location;
                     location.source = prior.first;
-                    if (!Read_File(&loader, prior.first, location, &source) || source != prior.second) {
+                    if (!Read_File(&loader, prior.first, location, &source, first ? layer : DOCUMENT_VFS) || source != prior.second) {
                         unchanged = false;
                         break;
                     }
+                    first = false;
                 }
                 if (unchanged) {
                     *document = cached->second.document;
@@ -178,31 +206,58 @@ namespace config {
                 *diagnostic = {};
             }
             s_source_location entry_location;
-            entry_location.source = entry_path;
-            if (!Load_Recursive(&loader, entry_path, entry_location)) {
+            entry_location.source = Document_Label(entry_path, layer);
+            if (!Load_Recursive(&loader, entry_path, entry_location, layer)) {
                 return false;
             }
             *document = std::move(loader.flattened);
             document->source_revision = next_source_revision++;
-            document_cache[entry_path] = {*document, std::move(loader.sources)};
+            document_cache[cache_key] = {*document, std::move(loader.sources)};
             return true;
+        }
+
+        bool Load_Document(const std::string& entry_path, s_cfg_document* document, s_cfg_diagnostic* diagnostic) {
+            return Load_Document_From(entry_path, document, diagnostic, DOCUMENT_VFS);
         }
 
         bool Load_Startup_Document(const std::string& entry_path,
             s_cfg_document* document,
-            s_cfg_diagnostic* diagnostic) {
+            s_cfg_diagnostic* diagnostic,
+            bool require_entry = false,
+            bool* loaded = nullptr) {
             // Startup config is read before any new mount transaction can clear stale listings.
             Clear_Directory_Indexes();
             *document = {};
-            for (const std::string& path : {entry_path, std::string("user.cfg")}) {
-                if (vfs::File_Exists(path.c_str()) == 0) continue;
+            bool found_any = false;
+            const auto append = [&](const std::string& path, e_document_source layer, bool required) {
+                bool exists;
+                s_vfs_file* file = Open_Document(path, layer, &exists);
+                if (file != nullptr) vfs::fclose(file);
+                if (!exists) {
+                    if (required) {
+                        diagnostic->location.source = path;
+                        diagnostic->message = "selected startup configuration not found";
+                    }
+                    return !required;
+                }
                 s_cfg_document part;
-                if (!Load_Document(path, &part, diagnostic)) return false;
+                if (!Load_Document_From(path, &part, diagnostic, layer)) return false;
                 for (auto& statement : part.statements) {
                     document->statements.push_back(std::move(statement));
                 }
-                if (entry_path == "user.cfg") break;
+                found_any = true;
+                return true;
+            };
+            const bool user_entry = strcasecmp(entry_path.c_str(), "user.cfg") == 0;
+            const auto entry_layer = strcasecmp(entry_path.c_str(), "orion2re.cfg") == 0 ? DOCUMENT_DATA : DOCUMENT_VFS;
+            if ((!user_entry && !append(entry_path, entry_layer, require_entry)) ||
+                !append("user.cfg", DOCUMENT_DATA, false) || !append("user.cfg", DOCUMENT_WRITABLE, false)) return false;
+            if (user_entry && require_entry && !found_any) {
+                diagnostic->location.source = entry_path;
+                diagnostic->message = "selected startup configuration not found";
+                return false;
             }
+            if (loaded != nullptr) *loaded = found_any;
             return true;
         }
 
@@ -282,13 +337,10 @@ namespace config {
             diagnostic->message = "unable to initialize configuration defaults";
             return false;
         }
-        if (require_file && vfs::File_Exists(normalized_entry.c_str()) == 0) {
-            diagnostic->location.source = entry_path;
-            diagnostic->message = "selected startup configuration not found";
-            return false;
-        }
-        if (vfs::File_Exists(normalized_entry.c_str()) == 0 &&
-            vfs::File_Exists("user.cfg") == 0) {
+        s_cfg_document document;
+        bool found_files = false;
+        if (!Load_Startup_Document(normalized_entry, &document, diagnostic, require_file, &found_files)) return false;
+        if (!found_files) {
             if (!Commit_Initial_State(&effective->state)) {
                 diagnostic->message = "unable to commit configuration defaults";
                 return false;
@@ -296,7 +348,7 @@ namespace config {
             internal::Reset_Loaded_Mods();
             active_config = {};
             active_config.baseline.effective = *effective;
-            active_config.entry_path = entry_path;
+            active_config.entry_path = normalized_entry;
             active_config.base_package = package_id;
             active_config_ready = true;
             launch_config = active_config;
@@ -304,10 +356,6 @@ namespace config {
             loaded_game_config = false;
             Invalidate_Snapshot_Cache();
             return true;
-        }
-        s_cfg_document document;
-        if (!Load_Startup_Document(normalized_entry, &document, diagnostic)) {
-            return false;
         }
         std::vector<std::string> package_order;
         std::vector<s_mod_requirement> required_mods;

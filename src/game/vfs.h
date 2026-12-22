@@ -51,6 +51,13 @@ namespace vfs {
 
     // Optional probes do not log or consume missing-file diagnostics.
     s_vfs_file* fopen(const char* path, const char* mode, e_vfs_missing_policy missing_policy = VFS_WARN_IF_MISSING);
+    enum e_config_layer {
+        CONFIG_LAYER_DATA,
+        CONFIG_LAYER_WRITABLE,
+    };
+    // Open a loose startup config from just the selected layer. Distinguish a
+    // missing optional file from one that exists but cannot be opened.
+    s_vfs_file* Open_Config_Layer(e_config_layer layer, const char* path, bool* exists);
     s_vfs_file* fopen_lbx(const char* lbx_name, int32_t entry_idx);
 
     // Start cursor at zero; close each returned file. Do not change mounts while

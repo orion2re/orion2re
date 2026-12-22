@@ -161,7 +161,7 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         test_dir.Write_File("broken/base.zip", "broken archive");
         DOCTEST_CHECK_FALSE(vfs::Check_Resources((test_dir.root_path() / "broken").string().c_str()));
         DOCTEST_REQUIRE(vfs::Init_Directories(resources.c_str(), game.c_str(), user.c_str()));
-        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "user config");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "editable distributed config");
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("base.dat") == "distributed");
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("diplomat.lbx") == "original asset");
         DOCTEST_CHECK_FALSE(vfs::File_Exists("unwanted.cfg"));
@@ -173,7 +173,6 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("priority.dat") == "personal");
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("other.dat") == "shipped other");
         test_dir.Write_File("resources/orion2re.cfg", "updated distributed config");
-        std::filesystem::remove(test_dir.root_path() / "user/orion2re.cfg");
         DOCTEST_REQUIRE(vfs::Init_Directories(resources.c_str(), game.c_str(), user.c_str()));
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "updated distributed config");
     }
@@ -184,6 +183,7 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         test_dir.Write_File("install/data/shared.cfg", "installed include");
         test_dir.Write_File("install/data/theme.dat", "installed theme");
         test_dir.Write_File("config/orion2re.cfg", "user");
+        test_dir.Write_File("config/shared.cfg", "user include");
         test_dir.Write_File("config/theme.dat", "not a config");
         test_dir.Write_File("config/mods/sample/private.cfg", "not a package");
         const std::string base = (test_dir.root_path() / "install").string();
@@ -191,13 +191,13 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "installed");
         DOCTEST_REQUIRE(vfs::Set_User_Config_Path(config.c_str()) == 1);
-        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "user");
-        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("shared.cfg") == "installed include");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "installed");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("shared.cfg") == "user include");
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("theme.dat") == "installed theme");
         DOCTEST_CHECK(vfs::File_Exists("mods/sample/private.cfg") == 0);
         DOCTEST_CHECK(vfs::File_Exists("orion2re.cfg") == 1);
         char resolved[1024] = {};
-        DOCTEST_REQUIRE(vfs::Resolve_Read_Path_No_Zip("orion2re.cfg", resolved, sizeof(resolved)) == 1);
+        DOCTEST_REQUIRE(vfs::Resolve_Read_Path_No_Zip("shared.cfg", resolved, sizeof(resolved)) == 1);
         DOCTEST_CHECK(std::string(resolved).find(config) == 0);
         DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "installed");
