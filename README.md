@@ -40,19 +40,9 @@ The ZIP instructions above are for Windows and macOS.
 
 ### Finding your optional configuration
 
-You don't need a config file to play. To customize Redone, look for or create
-`orion2re.cfg` in the folder where Redone keeps your personal files:
-
-| Setup | Folder |
-| --- | --- |
-| Portable mode | Beside the Redone executable |
-| Windows | Paste `%LOCALAPPDATA%\orion2re` into File Explorer's address bar |
-| macOS | In Finder, choose **Go → Go to Folder…** and enter `~/Library/Application Support/orion2re/` |
-| Linux | Open `~/.local/share/orion2re/` (or `$XDG_DATA_HOME/orion2re/` if set) |
-
-This copy takes precedence over `data/orion2re.cfg` when one ships with the game.
-To check which folder Redone is using, run it with `-print-paths` (`/print-paths`
-on Windows) and look for `writable:`.
+You don't need a config file to play. See the [installation and file locations
+guide](docs/content/manual/overview/file-locations.md) to find your settings and
+saves or get help choosing the original game folder.
 
 ### Verify a download
 
