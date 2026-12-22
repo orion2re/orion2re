@@ -3,9 +3,9 @@
 
 #include "windows_crash_dump.h"
 
-int main(int argc, char**) {
+int wmain(int argc, wchar_t** argv) {
     SetErrorMode(SEM_NOGPFAULTERRORBOX);
-    if (!crash_dump::Install_Windows_Handler()) {
+    if (!crash_dump::Install_Windows_Handler(argc > 2 ? argv[2] : nullptr)) {
         return 1;
     }
     if (argc > 1) {

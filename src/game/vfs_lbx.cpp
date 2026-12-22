@@ -27,19 +27,19 @@ namespace {
             }
             case vfs_detail::VFS_SOURCE_OVERRIDE:
                 source = "'data/overrides'";
-                source_path = state.base_path;
+                source_path = state.resources_path;
                 break;
             case vfs_detail::VFS_SOURCE_BASE_ZIP:
                 if (file->source_layer >= state.zip_archives.size()) return;
                 source = "archive '" + std::string(state.zip_archives[file->source_layer].archive_path) + "'";
                 break;
             case vfs_detail::VFS_SOURCE_DATA:
-                source = "'data/' under '" + std::string(state.base_path) + "'";
+                source = "resource folder '" + std::string(state.resources_path) + "'";
                 break;
             case vfs_detail::VFS_SOURCE_RAW: {
                 if (file->source_layer > state.raw_search_paths.size()) return;
                 const char* path = file->source_layer == 0
-                    ? state.base_path
+                    ? state.legacy_base_path
                     : state.raw_search_paths[file->source_layer - 1].c_str();
                 source = "game folder '" + std::string(path) + "'";
                 break;

@@ -89,6 +89,8 @@ jobs:
       - run: cmake --build --preset ${{ matrix.preset }} --parallel -- -k 0
       - name: Native game build smoke test
         run: cmake --build --preset ${{ matrix.preset }} --target orion2re --parallel
+      - name: Native startup path smoke test
+        run: python3 tests/startup_smoke.py "out/build/${{ runner.os == 'macOS' && 'Darwin' || runner.os }}/${{ matrix.preset }}"
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error
       - name: Audit test links without dead stripping
         if: runner.os != 'Windows'
@@ -276,6 +278,9 @@ jobs:
       - name: Build native MSVC Release
         if: runner.os == 'Windows'
         run: cmake --build build --config Release --target orion2re test_windows_crash_dump --parallel
+      - name: Check the packaged Windows build's startup paths
+        if: runner.os == 'Windows'
+        run: python3 tests/startup_smoke.py build/Release
       - name: Check Windows minidump capture
         if: runner.os == 'Windows'
         run: python3 tests/windows/check_crash_dump.py build/Release/test_windows_crash_dump.exe

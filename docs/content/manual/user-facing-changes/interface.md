@@ -4,7 +4,7 @@ Orion2 Redone retains the original 640 by 480 game interface while presenting it
 
 ## Windowed and Full-screen Display
 
-The game starts in a resizable 640 by 480 window by default. Set `interface window_width` and `interface window_height` in `data/orion2re.cfg` to change the initial window dimensions (each from 1 through 16384). Set `interface window_resizable = false;` to prevent resizing in windowed mode. Set `interface fullscreen = true;` to start in full-screen display at the desktop resolution. These settings take effect after restarting the game.
+The built-in default is a resizable 640 by 480 window. To change the starting size, set `interface window_width` and `interface window_height` in [your `user.cfg`](../legacy-modding/configuration.md#change-a-setting-without-editing-the-shipped-files) (each from 1 through 16384). Use `interface window_resizable = false;` to prevent resizing, or `interface fullscreen = true;` to start in full screen. Restart the game to apply the changes.
 
 Set `interface window_x` and `interface window_y` to request a startup position in desktop coordinates. For example, `interface window_x = 100;` and `interface window_y = 100;` request a position near the upper-left of the primary display. Negative coordinates are allowed for displays to the left or above. Leave both settings commented out to keep automatic placement. If you set only one, SDL centers the window on the other axis. Some window managers, notably Wayland compositors, may ignore the requested position.
 
@@ -27,7 +27,7 @@ This local preference does not suppress error messages and is not stored in save
 
 ## Display Scaling
 
-Set `interface scaler` in `data/orion2re.cfg` to choose how the game image is enlarged. Close the game, edit the setting with a text editor, and restart the game. The default is `pixelart`.
+Set `interface scaler` in [your `user.cfg`](../legacy-modding/configuration.md) to choose how the game image is enlarged. Restart the game to apply the change. The default is `pixelart`.
 
 | Choice | Appearance and use |
 | --- | --- |
@@ -79,7 +79,7 @@ point in your game. It is off by default.
 
 #### Turn it on
 
-Close the game and open `data/orion2re.cfg` in a text editor. Add this line:
+Close the game and open or create [your `user.cfg`](../legacy-modding/configuration.md#change-a-setting-without-editing-the-shipped-files). Add this line:
 
 ```cfg
 interface auto_backup = true;
@@ -95,26 +95,21 @@ names in the backup folder name:
 interface auto_backup_player_names = true;
 ```
 
-On Linux, your settings may be in your home folder instead. See
-[File locations](../overview/file-locations.md) for where to find them.
-
 #### Find your backups
 
-Open `data/saves` inside your game folder. Backups are grouped into game folders
+Open `saves/` beside the executable in portable mode, or `saves/backups/` in
+your [personal files folder](../overview/file-locations.md#find-your-saves-and-settings). Backups are grouped into game folders
 named with a date and a short game code, plus player names if you enabled them.
 
 Inside, each ZIP file is labeled with the date it was saved and its turn number.
 The first turn is numbered `000`, followed by `001`, `002`, and so on.
 For example, `2026_11_29_042.zip` is a backup of turn 42 saved on November 29.
 
-On Linux, backups may be in `~/.local/share/orion2re/saves/` instead; see
-[File locations](../overview/file-locations.md).
-
 #### Restore an earlier turn
 
 1. Close the game.
 2. Open the ZIP file for the turn you want and extract `SAVE10.GAM`.
-3. Open your normal [save folder](../overview/file-locations.md). Make a copy of
+3. Open your normal [save folder](../overview/file-locations.md#find-your-saves-and-settings). Make a copy of
    the existing `SAVE10.GAM` first, then replace it with the file you extracted.
 4. Start the game and load the Auto Save slot.
 

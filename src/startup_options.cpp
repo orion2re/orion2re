@@ -10,6 +10,13 @@ namespace startup {
             return false;
         }
         *options = {};
+        // Noninteractive flags must also apply to diagnostics for malformed options.
+        for (int index = 1; argv != nullptr && index < argc; ++index) {
+            if (argv[index] == nullptr) continue;
+            const std::string argument = argv[index];
+            if (argument == std::string(1, prefix) + "no-dialog") options->no_dialog = true;
+            if (argument == std::string(1, prefix) + "print-paths") options->print_paths = true;
+        }
         const command_line::s_option_definition definitions[] = {
             {"config", true},
             {"skip-intro", false},
@@ -17,6 +24,11 @@ namespace startup {
             {"game-dir", true},
             {"log", false},
             {"seed", true},
+            {"data-dir", true},
+            {"write-dir", true},
+            {"path-mode", true},
+            {"no-dialog", false},
+            {"print-paths", false},
 #if defined(ORION2RE_DEBUG_BUILD)
             {"oracle-record", true},
             {"oracle-replay", true},
@@ -61,9 +73,21 @@ namespace startup {
                     }
                     break;
                 }
-                case 6: options->oracle_record = option.value; break;
-                case 7: options->oracle_replay = option.value; break;
-                case 8: {
+                case 6: options->data_directory = option.value; break;
+                case 7: options->writable_directory = option.value; break;
+                case 8:
+                    options->path_mode = option.value;
+                    options->path_mode_selected = true;
+                    if (option.value != "auto" && option.value != "portable" && option.value != "user") {
+                        *error = "path-mode expects auto, portable or user";
+                        return false;
+                    }
+                    break;
+                case 9: options->no_dialog = true; break;
+                case 10: options->print_paths = true; break;
+                case 11: options->oracle_record = option.value; break;
+                case 12: options->oracle_replay = option.value; break;
+                case 13: {
                     const char* begin = option.value.data();
                     const char* end = begin + option.value.size();
                     const auto result = std::from_chars(begin, end, options->oracle_turns);
@@ -73,7 +97,7 @@ namespace startup {
                     }
                     break;
                 }
-                case 9: options->save_load_smoke = option.value; break;
+                case 14: options->save_load_smoke = option.value; break;
             }
         }
         if ((!options->oracle_record.empty() && !options->oracle_replay.empty()) ||
@@ -82,17 +106,23 @@ namespace startup {
             return false;
         }
         for (const command_line::s_option& option : parsed) {
-            if (option.definition_index == 8 && options->oracle_record.empty()) {
+            if (option.definition_index == 13 && options->oracle_record.empty()) {
                 *error = "oracle-turns requires oracle-record; replay uses the recorded turn count";
                 return false;
             }
         }
         if (!options->save_load_smoke.empty() &&
             (!options->oracle_record.empty() || !options->oracle_replay.empty() ||
-                !options->config_selected || options->game_directory.empty() || options->load_save > 1)) {
-            *error = "save-load-smoke requires config and game-dir, permits only load-save 1, and cannot be combined with the oracle";
+                !options->config_selected || (options->game_directory.empty() &&
+                    (options->data_directory.empty() || options->writable_directory.empty())) || options->load_save > 1)) {
+            *error = "save-load-smoke requires config and either game-dir or explicit data-dir/write-dir, permits only load-save 1, and cannot be combined with the oracle";
             return false;
         }
+        if (options->print_paths && !options->save_load_smoke.empty()) {
+            *error = "print-paths cannot be combined with save-load-smoke";
+            return false;
+        }
+        if (!options->save_load_smoke.empty()) options->no_dialog = true;
         return true;
     }
 } // namespace startup

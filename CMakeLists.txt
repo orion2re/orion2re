@@ -117,6 +117,20 @@ endif()
 
 option(ORION2RE_BUILD_GAME "Build the SDL game executable" ON)
 option(ORION2RE_BUILD_TESTS "Build tests" OFF)
+if(APPLE AND (ORION2RE_BUILD_GAME OR ORION2RE_BUILD_TESTS))
+    enable_language(OBJCXX)
+endif()
+if(WIN32)
+    set(ORION2RE_PLATFORM_SOURCE src/startup/platform/windows.cpp)
+    set(ORION2RE_PLATFORM_LIBRARIES ole32 shell32 advapi32 uuid)
+elseif(APPLE)
+    set(ORION2RE_PLATFORM_SOURCE src/startup/platform/macos.mm)
+    set(ORION2RE_PLATFORM_LIBRARIES "-framework AppKit")
+else()
+    set(ORION2RE_PLATFORM_SOURCE src/startup/platform/linux.cpp)
+    set(ORION2RE_PLATFORM_LIBRARIES)
+endif()
+set_source_files_properties(${ORION2RE_PLATFORM_SOURCE} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 option(ORION2RE_USE_SYSTEM_PACKAGES
        "Use the system library for every vendored dependency instead of the bundled copy"
@@ -736,6 +750,7 @@ if(ORION2RE_BUILD_GAME OR ORION2RE_BUILD_CONFIG_TOOL)
     list(REMOVE_ITEM ORION2RE_SOURCES ${ORION2RE_CONFIG_GENERATED_FILES})
     list(REMOVE_ITEM ORION2RE_SOURCES ${ORION2RE_SCALER_SOURCES})
     list(REMOVE_ITEM ORION2RE_SOURCES ${ORION2RE_SMACKER_FFMPEG_SOURCES})
+    list(FILTER ORION2RE_SOURCES EXCLUDE REGEX "/startup/platform/")
     list(APPEND ORION2RE_SOURCES ${ORION2RE_CONFIG_GENERATED_FILES})
     list(REMOVE_ITEM ORION2RE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp"
@@ -890,10 +905,13 @@ set(ORION2RE_ROUTER_SOURCES
 if(ORION2RE_BUILD_GAME)
     add_executable(orion2re
         src/main.cpp
+        ${ORION2RE_PLATFORM_SOURCE}
         $<TARGET_OBJECTS:orion2re_game_objects>
         ${ORION2RE_LIBSMACKER_SOURCES}
         ${ORION2RE_YYJSON_SOURCES}
     )
+    set_target_properties(orion2re PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED YES)
+    target_link_libraries(orion2re PRIVATE ${ORION2RE_PLATFORM_LIBRARIES})
     if(WIN32)
         set_source_files_properties(src/windows_crash_dump.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
         target_sources(orion2re PRIVATE src/windows_crash_dump.cpp)
@@ -903,6 +921,9 @@ if(ORION2RE_BUILD_GAME)
             tests/windows/crash_dump_smoke.cpp src/windows_crash_dump.cpp)
         target_include_directories(test_windows_crash_dump PRIVATE src)
         target_link_libraries(test_windows_crash_dump PRIVATE dbghelp)
+        if(MINGW)
+            target_link_options(test_windows_crash_dump PRIVATE -municode)
+        endif()
     endif()
 
     if(ORION2RE_EXCLUDE_RUNTIME_FROM_ALL)
@@ -1029,7 +1050,7 @@ if(ORION2RE_BUILD_GAME)
     endif()
 
     if(APPLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
-        add_custom_target(orion2re-app ALL DEPENDS orion2re)
+        add_custom_target(orion2re-app ALL DEPENDS orion2re package-runtime-data)
         set(ORION2RE_APP_DIRS "${CMAKE_CURRENT_BINARY_DIR}")
         if(ORION2RE_GAME_DIR)
             list(APPEND ORION2RE_APP_DIRS "${ORION2RE_GAME_DIR}")
@@ -1045,9 +1066,21 @@ if(ORION2RE_BUILD_GAME)
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
                     "${CMAKE_CURRENT_SOURCE_DIR}/data/icons/orion2re.icns"
                     "${ORION2RE_APP_CONTENTS}/Resources/orion2re.icns"
-                COMMAND ${CMAKE_COMMAND} -E create_symlink
-                    "../../../$<TARGET_FILE_NAME:orion2re>"
+                COMMAND ${CMAKE_COMMAND} -E rm -f
                     "${ORION2RE_APP_CONTENTS}/MacOS/orion2re"
+                COMMAND ${CMAKE_COMMAND} -E copy
+                    "$<TARGET_FILE:orion2re>"
+                    "${ORION2RE_APP_CONTENTS}/MacOS/orion2re"
+                COMMAND ${CMAKE_COMMAND} -E rm -rf "${ORION2RE_APP_CONTENTS}/Resources/data"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${ORION2RE_APP_CONTENTS}/Resources/data/mods"
+                COMMAND ${CMAKE_COMMAND} -E copy "${ORION2RE_PACKAGED_BASE_ARCHIVE}"
+                    "${ORION2RE_APP_CONTENTS}/Resources/data/base.zip"
+                COMMAND ${CMAKE_COMMAND} -E copy "${ORION2RE_DEFAULT_CONFIG}"
+                    "${ORION2RE_APP_CONTENTS}/Resources/data/orion2re.cfg"
+                COMMAND ${CMAKE_COMMAND} -E copy ${ORION2RE_SUPPORTED_MOD_ARCHIVES}
+                    "${ORION2RE_APP_CONTENTS}/Resources/data/mods"
+                COMMAND codesign --force --sign - "${ORION2RE_APP_DIR}/Orion2 Redone.app"
+                COMMAND codesign --verify --strict "${ORION2RE_APP_DIR}/Orion2 Redone.app"
                 VERBATIM
             )
         endforeach()

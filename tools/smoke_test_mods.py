@@ -62,12 +62,32 @@ def run_mod(args, workspace, mod):
     command = [str(args.orion2re), f"{prefix}save-load-smoke={workspace}",
                f"{prefix}config=smoke.cfg", f"{prefix}game-dir={args.game_dir}",
                f"{prefix}seed={args.seed}"]
+    if args.compact_layout:
+        command += [f"{prefix}data-dir={workspace / 'data'}", f"{prefix}write-dir={workspace}",
+                    f"{prefix}path-mode=user", f"{prefix}no-dialog"]
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
-    run_phase(command, workspace, "new-save", args.timeout, env)
-    save = workspace / "SAVE1.GAM"
-    if not save.is_file() or not save.stat().st_size:
-        raise RuntimeError("new-save did not produce SAVE1.GAM")
-    run_phase([*command, f"{prefix}load-save=1"], workspace, "load", args.timeout, env)
+    resources = workspace / "data"
+    before = {p.relative_to(resources): (p.stat().st_size, p.stat().st_mtime_ns)
+              for p in resources.rglob("*") if p.is_file()}
+    if args.compact_layout and os.name != "nt":
+        for path in resources.rglob("*"):
+            path.chmod(0o555 if path.is_dir() else 0o444)
+        resources.chmod(0o555)
+    try:
+        run_phase(command, workspace, "new-save", args.timeout, env)
+        save = workspace / "saves/SAVE1.GAM" if args.compact_layout else workspace / "SAVE1.GAM"
+        if not save.is_file() or not save.stat().st_size:
+            raise RuntimeError(f"new-save did not produce {save}")
+        run_phase([*command, f"{prefix}load-save=1"], workspace, "load", args.timeout, env)
+        after = {p.relative_to(resources): (p.stat().st_size, p.stat().st_mtime_ns)
+                 for p in resources.rglob("*") if p.is_file()}
+        if args.compact_layout and before != after:
+            raise RuntimeError("distributed resources changed during save/load")
+    finally:
+        if args.compact_layout and os.name != "nt":
+            resources.chmod(0o755)
+            for path in resources.rglob("*"):
+                path.chmod(0o755 if path.is_dir() else 0o644)
 
 
 def show_log_tail(workspace):
@@ -92,6 +112,7 @@ def main():
     parser.add_argument("--seed", type=int, default=1, help="new-game seed (default: 1)")
     parser.add_argument("--timeout", type=float, default=60, help="seconds per process (default: 60)")
     parser.add_argument("--keep-artifacts", action="store_true", help="also keep successful saves and logs")
+    parser.add_argument("--compact-layout", action="store_true", help="exercise normal three-root startup with read-only resources and compact saves")
     args = parser.parse_args()
     for attr in ("orion2re", "data_dir", "game_dir"):
         setattr(args, attr, getattr(args, attr).expanduser().resolve())

@@ -1,7 +1,7 @@
 #pragma once
 
 namespace dos {
-#define DOS_MAX_PATH 512
+#define DOS_MAX_PATH 4096
 
     /**
      * Returns the available free space on the current drive in bytes.

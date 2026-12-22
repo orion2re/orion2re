@@ -60,15 +60,12 @@ namespace vfs {
     }
 
     int8_t Init(const char* base_path) {
-        char clean_base_path[vfs_detail::VFS_MAX_PATH];
-
         Shutdown();
-
-        if (!vfs_detail::Build_Base_Path_(base_path, clean_base_path, sizeof(clean_base_path))) {
-            return 0;
-        }
-
-        strlcpy(vfs_detail::g_vfs_state.base_path, clean_base_path, sizeof(vfs_detail::g_vfs_state.base_path));
+        auto& state = vfs_detail::g_vfs_state;
+        if (!vfs_detail::Build_Base_Path_(base_path, state.legacy_base_path, sizeof(state.legacy_base_path))) return 0;
+        const std::string resources = std::string(state.legacy_base_path) + "data";
+        if (!vfs_detail::Build_Base_Path_(resources.c_str(), state.resources_path, sizeof(state.resources_path))) return 0;
+        state.legacy_raw_base = true;
         if (!vfs_detail::Load_Base_Zip_()) {
             Shutdown();
             return 0;
@@ -86,7 +83,9 @@ namespace vfs {
         vfs_detail::Close_Package_Layers_(&vfs_detail::g_vfs_state.package_layers);
         vfs_detail::Close_Zip_Archives_();
         vfs_detail::g_vfs_state.initialized = false;
-        vfs_detail::g_vfs_state.base_path[0] = '\0';
+        vfs_detail::g_vfs_state.legacy_raw_base = false;
+        vfs_detail::g_vfs_state.resources_path[0] = '\0';
+        vfs_detail::g_vfs_state.legacy_base_path[0] = '\0';
         vfs_detail::g_vfs_state.fallback_path[0] = '\0';
         vfs_detail::g_vfs_state.user_config_path[0] = '\0';
         vfs_detail::g_vfs_state.user_mods_path[0] = '\0';
@@ -110,6 +109,25 @@ namespace vfs {
         return 1;
     }
 
+    int8_t Init_Directories(const char* resources_path, const char* game_path, const char* writable_path) {
+        Shutdown();
+        if (resources_path == nullptr || game_path == nullptr || writable_path == nullptr ||
+            resources_path[0] == '\0' || game_path[0] == '\0' || writable_path[0] == '\0') return 0;
+        auto& state = vfs_detail::g_vfs_state;
+        if (!vfs_detail::Build_Base_Path_(resources_path, state.resources_path, sizeof(state.resources_path)) ||
+            state.resources_path[0] == '\0' || !vfs_detail::Load_Base_Zip_()) {
+            Shutdown();
+            return 0;
+        }
+        state.initialized = true;
+        const std::string mods = std::string(writable_path) + "/mods";
+        if (!Set_User_Config_Path(writable_path) || !Set_User_Mods_Path(mods.c_str()) || !Add_Raw_Search_Path(game_path)) {
+            Shutdown();
+            return 0;
+        }
+        return 1;
+    }
+
     int8_t Set_User_Config_Path(const char* path) {
         return vfs_detail::Build_Base_Path_(path, vfs_detail::g_vfs_state.user_config_path, sizeof(vfs_detail::g_vfs_state.user_config_path)) ? 1 : 0;
     }
@@ -124,7 +142,7 @@ namespace vfs {
             return 0;
         }
         auto& paths = vfs_detail::g_vfs_state.raw_search_paths;
-        if (strcmp(clean_path, vfs_detail::g_vfs_state.base_path) != 0 &&
+        if (strcmp(clean_path, vfs_detail::g_vfs_state.legacy_base_path) != 0 &&
             std::find(paths.begin(), paths.end(), clean_path) == paths.end()) {
             paths.emplace_back(clean_path);
         }
@@ -133,8 +151,8 @@ namespace vfs {
 
     std::vector<std::string> Get_Data_Search_Paths() {
         std::vector<std::string> paths;
-        if (vfs_detail::g_vfs_state.base_path[0] != '\0') {
-            paths.emplace_back(vfs_detail::g_vfs_state.base_path);
+        if (vfs_detail::g_vfs_state.legacy_raw_base && vfs_detail::g_vfs_state.legacy_base_path[0] != '\0') {
+            paths.emplace_back(vfs_detail::g_vfs_state.legacy_base_path);
         }
         for (const std::string& path : vfs_detail::g_vfs_state.raw_search_paths) {
             if (std::find(paths.begin(), paths.end(), path) == paths.end()) paths.push_back(path);
@@ -160,7 +178,7 @@ namespace vfs {
             }
         };
         list(state.user_mods_path, ".");
-        list(state.base_path, "data/mods");
+        list(state.resources_path, "mods");
         std::sort(ids.begin(), ids.end());
         ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
         return ids;
@@ -222,7 +240,7 @@ namespace vfs {
             return have_directory || have_archive;
         };
         if (vfs_detail::g_vfs_state.user_mods_path[0] == '\0' || !find_package(vfs_detail::g_vfs_state.user_mods_path, "")) {
-            find_package(vfs_detail::g_vfs_state.base_path, vfs_detail::VFS_MODS_PATH);
+            find_package(vfs_detail::g_vfs_state.resources_path, vfs_detail::VFS_MODS_PATH);
         }
         if (have_directory == have_archive) {
             *diagnostic = have_directory ? "package '" + std::string(package_id) + "' has both directory and ZIP forms" : "package not found: '" + std::string(package_id) + "'";
@@ -595,10 +613,13 @@ namespace vfs {
                 }
             } else {
                 const size_t raw_layer = source - layers.size() - 4;
+                const size_t asset_length = strlen(asset_path);
+                if (!vfs_detail::g_vfs_state.legacy_raw_base && (raw_layer == 0 ||
+                    (asset_length >= 4 && strcasecmp(asset_path + asset_length - 4, ".cfg") == 0))) continue;
                 const bool fallback = raw_layer == raw_paths.size() + 1;
                 const char* base_path = fallback
                     ? vfs_detail::g_vfs_state.fallback_path
-                    : (raw_layer == 0 ? vfs_detail::g_vfs_state.base_path : raw_paths[raw_layer - 1].c_str());
+                    : (raw_layer == 0 ? vfs_detail::g_vfs_state.legacy_base_path : raw_paths[raw_layer - 1].c_str());
                 if ((!fallback || base_path[0] != '\0') &&
                     vfs_detail::Build_Candidate_Path_(base_path, "", asset_path, candidate_path, sizeof(candidate_path)) &&
                     vfs_detail::Resolve_Candidate_Path_(candidate_path, resolved_path, sizeof(resolved_path))) {

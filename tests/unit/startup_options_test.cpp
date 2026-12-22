@@ -34,6 +34,21 @@ DOCTEST_TEST_CASE("startup defaults do not select a config or save") {
 #endif
 }
 
+DOCTEST_TEST_CASE("path options keep diagnostics noninteractive even on parse failure") {
+    startup::s_startup_options options;
+    std::string error;
+    DOCTEST_REQUIRE(Parse_({"-data-dir=resources", "-write-dir=user", "-path-mode=user", "-no-dialog", "-print-paths"}, '-', &options, &error));
+    DOCTEST_CHECK(options.data_directory == "resources");
+    DOCTEST_CHECK(options.writable_directory == "user");
+    DOCTEST_CHECK(options.path_mode == "user");
+    DOCTEST_CHECK(options.no_dialog);
+    DOCTEST_CHECK(options.print_paths);
+    DOCTEST_CHECK_FALSE(Parse_({"-unknown", "-no-dialog"}, '-', &options, &error));
+    DOCTEST_CHECK(options.no_dialog);
+    DOCTEST_CHECK_FALSE(Parse_({"-path-mode=invalid", "-print-paths"}, '-', &options, &error));
+    DOCTEST_CHECK(options.print_paths);
+}
+
 DOCTEST_TEST_CASE("startup switches accept native prefixes and preserve path arguments") {
     for (char prefix : {'/', '-'}) {
         const std::string p(1, prefix);
@@ -229,6 +244,12 @@ DOCTEST_TEST_CASE("the save-load smoke switch is debug-only and requires isolate
         "-game-dir=assets", "-load-save=1"}, '-', &options, &error));
     DOCTEST_CHECK(options.save_load_smoke == "work dir");
     DOCTEST_CHECK(options.load_save == 1);
+    DOCTEST_REQUIRE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg", "-data-dir=data", "-write-dir=work"}, '-', &options, &error));
+    DOCTEST_CHECK(options.game_directory.empty());
+    DOCTEST_CHECK(options.no_dialog);
+    DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg", "-data-dir=data"}, '-', &options, &error));
+    DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg", "-game-dir=assets", "-print-paths"}, '-', &options, &error));
+    DOCTEST_CHECK(error.find("cannot be combined") != std::string::npos);
     DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work"}, '-', &options, &error));
     DOCTEST_CHECK_FALSE(Parse_({"-save-load-smoke=work", "-config=smoke.cfg",
         "-game-dir=assets", "-load-save=2"}, '-', &options, &error));

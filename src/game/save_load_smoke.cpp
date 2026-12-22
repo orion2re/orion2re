@@ -57,8 +57,13 @@ namespace save_load_smoke {
         std::error_code code;
         const auto directory = std::filesystem::absolute(
             std::filesystem::path(std::u8string(path.begin(), path.end())), code);
-        if (code || !std::filesystem::is_directory(directory / "data", code)) {
-            *error = "save-load smoke requires a workspace containing data/: " + path;
+        if (code || !std::filesystem::is_directory(directory, code) ||
+            (options->data_directory.empty() && !std::filesystem::is_directory(directory / "data", code))) {
+            *error = "save-load smoke requires a workspace (containing data/ unless data-dir is supplied): " + path;
+            return false;
+        }
+        if (!options->data_directory.empty() && options->writable_directory.empty()) {
+            *error = "save-load smoke with data-dir requires write-dir to isolate user files";
             return false;
         }
         const auto utf8 = directory.u8string();

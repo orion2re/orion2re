@@ -27,21 +27,23 @@ def main(executable):
         install_dir.mkdir()
         probe = install_dir / executable.name
         shutil.copy2(executable, probe)
-        crashes = install_dir / "crashes"
-
         subprocess.run([str(probe)], cwd=run_dir, check=True, timeout=30)
-        if crashes.exists():
+        if (install_dir / "crashes").exists():
             raise ValueError("Normal exit created a crash directory")
-
-        result = subprocess.run([str(probe), "crash"], cwd=run_dir, timeout=30)
-        if result.returncode == 0:
-            raise ValueError("The crash probe exited successfully")
-        dumps = list(crashes.glob("*.dmp"))
-        if len(dumps) != 1 or not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2}){5}\.dmp", dumps[0].name):
-            raise ValueError(f"Expected one timestamped minidump next to the executable: {dumps}")
-        if not check_dump(dumps[0]):
-            raise ValueError("Minidump did not record the unhandled exception")
-        print(f"Validated Windows minidump: {dumps[0].name}")
+        user_dir = run_dir / "Player 日本"
+        user_dir.mkdir()
+        for parent, args in ((user_dir, [str(user_dir)]), (install_dir, [])):
+            result = subprocess.run([str(probe), "crash", *args], cwd=run_dir, timeout=30)
+            if result.returncode == 0:
+                raise ValueError("The crash probe exited successfully")
+            dumps = list((parent / "crashes").glob("*.dmp"))
+            if len(dumps) != 1 or not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2}){5}\.dmp", dumps[0].name):
+                raise ValueError(f"Expected one timestamped minidump under {parent}: {dumps}")
+            if parent == user_dir and (install_dir / "crashes").exists():
+                raise ValueError("Explicit writable root also wrote into the installation")
+            if not check_dump(dumps[0]):
+                raise ValueError("Minidump did not record the unhandled exception")
+            print(f"Validated Windows minidump: {dumps[0].relative_to(run_dir)}")
 
 
 if __name__ == "__main__":

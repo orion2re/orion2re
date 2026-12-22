@@ -134,7 +134,7 @@ namespace vfs_detail {
     bool Resolve_Override_Asset_Path_(const char* asset_path, char* resolved_path, size_t resolved_path_size) {
         char candidate_path[VFS_MAX_PATH];
 
-        if (Build_Candidate_Path_(g_vfs_state.base_path, VFS_OVERRIDES_PATH, asset_path, candidate_path, sizeof(candidate_path)) &&
+        if (Build_Candidate_Path_(g_vfs_state.resources_path, VFS_OVERRIDES_PATH, asset_path, candidate_path, sizeof(candidate_path)) &&
             Resolve_Candidate_Path_(candidate_path, resolved_path, resolved_path_size)) {
             return true;
         }
@@ -149,7 +149,7 @@ namespace vfs_detail {
             return false;
         }
 
-        if (Build_Candidate_Path_(g_vfs_state.base_path, VFS_DATA_PATH, asset_path, candidate_path, sizeof(candidate_path)) &&
+        if (Build_Candidate_Path_(g_vfs_state.resources_path, "", asset_path, candidate_path, sizeof(candidate_path)) &&
             Resolve_Candidate_Path_(candidate_path, resolved_path, resolved_path_size)) {
             return true;
         }
@@ -208,7 +208,10 @@ namespace vfs_detail {
         if (used_fallback != nullptr) *used_fallback = false;
         if (raw_layer != nullptr) *raw_layer = 0;
 
-        if (Build_Candidate_Path_(g_vfs_state.base_path, "", asset_path, candidate_path, sizeof(candidate_path)) &&
+        const size_t length = strlen(asset_path);
+        if (!g_vfs_state.legacy_raw_base && length >= 4 && strcasecmp(asset_path + length - 4, ".cfg") == 0) return false;
+
+        if (g_vfs_state.legacy_raw_base && Build_Candidate_Path_(g_vfs_state.legacy_base_path, "", asset_path, candidate_path, sizeof(candidate_path)) &&
             Resolve_Candidate_Path_(candidate_path, resolved_path, resolved_path_size)) {
             if (used_fallback != nullptr) {
                 *used_fallback = false;

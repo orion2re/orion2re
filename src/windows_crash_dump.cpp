@@ -32,6 +32,9 @@ namespace crash_dump {
             if (!CreateDirectoryW(dump_directory, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
                 return 0;
             }
+            const DWORD attributes = GetFileAttributesW(dump_directory);
+            if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+                (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return 0;
 
             SYSTEMTIME now;
             GetLocalTime(&now);
@@ -83,14 +86,21 @@ namespace crash_dump {
         }
     } // namespace
 
-    bool Install_Windows_Handler() {
-        const DWORD exe_path_length = GetModuleFileNameW(nullptr, dump_directory, MAX_PATH);
+    bool Install_Windows_Handler(const wchar_t* writable_parent) {
+        const DWORD exe_path_length = writable_parent != nullptr
+            ? static_cast<DWORD>(wcslen(writable_parent)) : GetModuleFileNameW(nullptr, dump_directory, MAX_PATH);
         if (exe_path_length == 0 || exe_path_length >= MAX_PATH) {
             return false;
         }
         DWORD parent_length = exe_path_length;
-        while (parent_length != 0 && dump_directory[parent_length - 1] != L'\\') {
-            --parent_length;
+        if (writable_parent != nullptr) {
+            for (DWORD index = 0; index < parent_length; ++index) dump_directory[index] = writable_parent[index];
+            if (dump_directory[parent_length - 1] != L'\\' && dump_directory[parent_length - 1] != L'/') {
+                if (parent_length + 1 >= MAX_PATH) return false;
+                dump_directory[parent_length++] = L'\\';
+            }
+        } else {
+            while (parent_length != 0 && dump_directory[parent_length - 1] != L'\\') --parent_length;
         }
         constexpr DWORD directory_length = sizeof(directory_name) / sizeof(wchar_t) - 1;
         constexpr DWORD filename_length_with_null = sizeof(filename_template) / sizeof(wchar_t);

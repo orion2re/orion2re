@@ -11,6 +11,10 @@ struct s_vfs_mount_transaction;
 
 namespace vfs {
     int8_t Init(const char* base_path);
+    bool Check_Resources(const char* resources_path);
+    // resources_path names data/ itself. Raw game paths cannot supply configs.
+    int8_t Init_Directories(const char* resources_path, const char* game_path,
+        const char* writable_path);
     void Shutdown();
     int8_t Set_Raw_Fallback_Path(const char* path);
     int8_t Set_User_Config_Path(const char* path);

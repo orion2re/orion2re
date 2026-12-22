@@ -20,13 +20,11 @@ Save-game versions are backward compatible across the 2.x branch: a newer 2.x re
 
 ## Configuration
 
-Linux XDG installations can keep user configuration outside the installation; see [File locations](file-locations.md).
-
-Orion2 Redone uses `data/orion2re.cfg`. Historical 1.50 configuration files and command-line configuration switches are not a supported replacement for this file. Recreate the settings you need using the [current configuration reference](../../generated/configuration/index.md); do not copy a complete 1.50 configuration and assume that names, values, and defaults are unchanged.
+Put your Redone settings in [your personal config](../legacy-modding/configuration.md). Old 1.50 configuration files and command-line switches are not a supported replacement. Recreate the settings you need using the [current configuration reference](../../generated/configuration/index.md); names, values, and defaults may have changed.
 
 ## Mods
 
-Orion2 Redone mods use packages installed under `data/mods` as directories or ZIP files. A current package identifies its version, engine requirements, dependencies, and conflicts. Historical 1.50 mods are not automatically compatible with this system. The bundled `v150` package enables restored 1.50 behavior; related bundled packages declare their required dependencies.
+Redone mods come as folders or ZIP files. Install add-on mods in `mods/` in your [personal files folder](file-locations.md#find-your-saves-and-settings). Older 1.50 mods do not automatically work with Redone. If you want the restored 1.50 rules, use the included `v150` package.
 
 The active package set is part of save and multiplayer compatibility. Keep the packages required by a game available when returning to it.
 
@@ -36,4 +34,4 @@ Players should use the same Orion2 Redone build, enabled packages, and gameplay 
 
 ## Returning from 1.50
 
-Use the Orion2 Redone executable and configuration workflow rather than the old launcher, command-line switches, or complete 1.50 configuration files. Install current package versions under `data/mods` and enable the bundled `v150` package if the restored 1.50 rules are wanted. Check controls and settings again after moving to Orion2 Redone, and keep backups of older saves before testing them.
+Open Orion2 Redone rather than the old launcher, and don't carry over the old launcher options or a complete 1.50 config. Use the [mod guide](../legacy-modding/index.md) to select the included `v150` package if you want the restored 1.50 rules. Recheck your controls and settings after switching, and keep a backup of any older saves you try to load.
