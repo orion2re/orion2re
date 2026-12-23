@@ -123,6 +123,149 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the suppl
     DOCTEST_CHECK(live == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy preparation and growth retain turn and draw order") {
+    auto draft = std::make_unique<game::s_game_state>();
+    draft->player_count = 2;
+    draft->stardate = 35000;
+    draft->random_seed = 3;
+    draft->next_star_id = 70000;
+    const auto star = game::Create_Star(*draft);
+    DOCTEST_REQUIRE(star);
+    auto& first = draft->players[0];
+    auto& second = draft->players[1];
+    first.objectives = PLAYER_OBJECTIVE_HUMAN;
+    second.objectives = PLAYER_OBJECTIVE_MILITARIST;
+    second.personality = PLAYER_PERSONALITY_RUTHLESS;
+    first.contact[1] = second.contact[0] = 1;
+    first.treaty[1] = second.treaty[0] = 3;
+    first.peace_duration[1] = 1;
+    second.peace_duration[0] = 2;
+    first.trade_treaty[1] = second.trade_treaty[0] = 1;
+    second.diplomacy_severity[0] = -19;
+    second.diplomacy_proposal_gold_bribe[0] = 10;
+    second.stop_spying_duration[0] = 2;
+    first.stop_blockading_duration[1] = 1;
+    for (auto& player : draft->players) {
+        std::ranges::fill(player.treaty_modifier, 50);
+        std::ranges::fill(player.trade_modifier, 50);
+        std::ranges::fill(player.tech_exchange_modifier, 50);
+        std::ranges::fill(player.peace_modifier, 50);
+    }
+    first.treaty_modifier[1] = -5;
+
+    auto& live = game::current_state;
+    live = *draft;
+    live.random_seed = 42;
+    live.players[0].peace_duration[1] = 10;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+
+    diplomac::Clear_Diplomacy_Messages(*draft);
+
+    DOCTEST_CHECK(first.treaty_modifier[1] == 0); // Recovery draws 4, then 1.
+    DOCTEST_CHECK(draft->random_seed == 465823161u);
+    DOCTEST_CHECK(int(first.treaty[1]) == 0);
+    DOCTEST_CHECK(int(second.treaty[0]) == 0);
+    DOCTEST_CHECK(int(first.peace_duration[1]) == 0);
+    DOCTEST_CHECK(int(second.peace_duration[0]) == 1);
+    DOCTEST_CHECK(second.last_turn_diplomacy_severity[0] == -19);
+    DOCTEST_CHECK(second.diplomacy_severity[0] == 0);
+    DOCTEST_CHECK(second.diplomacy_proposal_gold_bribe[0] == 0);
+
+    auto ai = std::make_unique<AIDATA::s_state>();
+    ai->planning.hyperspace_flux = true;
+    diplomac::Diplomacy_Growth(*draft, *ai);
+
+    DOCTEST_CHECK(ai->stars.empty()); // The supplied planning state suppresses threat checks.
+    DOCTEST_CHECK(int(first.relations[1]) == 3);
+    DOCTEST_CHECK(int(second.relations[0]) == 3);
+    DOCTEST_CHECK(first.trade_modifier[1] == 53);
+    DOCTEST_CHECK(second.trade_modifier[0] == 53);
+    DOCTEST_CHECK(int(second.diplomacy_incident[0]) == 12);
+    DOCTEST_CHECK(second.diplomacy_system[0] == *star);
+    DOCTEST_CHECK(int(second.stop_spying_duration[0]) == 1);
+    DOCTEST_CHECK(int(first.stop_blockading_duration[1]) == 0);
+    DOCTEST_CHECK(draft->random_seed == 3239669037u);
+    DOCTEST_CHECK(live == *live_before);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization routes treaty changes before snapshotting them") {
+    auto first = std::make_unique<game::s_game_state>();
+    first->player_count = 3;
+    first->rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    first->random_seed = 0;
+    auto& human = first->players[0];
+    auto& ally = first->players[1];
+    auto& observer = first->players[2];
+    human.objectives = PLAYER_OBJECTIVE_HUMAN;
+    ally.objectives = observer.objectives = PLAYER_OBJECTIVE_MILITARIST;
+    human.contact[1] = human.contact[2] = ally.contact[0] = 1;
+    // Delivery accepts nonzero contact, but this observer cannot open the viewer gate.
+    observer.contact[0] = 2;
+    human.treaty[1] = ally.treaty[0] = 1;
+    observer.personality = PLAYER_PERSONALITY_RUTHLESS;
+    human.relations[2] = 20;
+    ally.trade_treaty[2] = ally.research_treaty[2] = 1; // Disconnected pair.
+    ally.trade_modifier[2] = -33;
+    ally.treaty_modifier[0] = -23;
+    ally.war_buildup_duration = 2;
+    ally.last_diplomacy_proposal_turn[0] = 249;
+    ally.last_diplomacy_threat_turn[0] = 250;
+    human.surplus_food = -1;
+    human.food_shortage_duration = 4;
+    for (int slot = 0; slot < first->player_count; ++slot) {
+        first->first_message[slot] = 4 * slot;
+        first->message_capacity[slot] = 4;
+    }
+
+    auto hidden = std::make_unique<game::s_game_state>(*first);
+    hidden->players[2].contact[0] = 0; // This viewer knows neither treaty party.
+    hidden->random_seed = 3;
+    const auto hidden_before = std::make_unique<game::s_game_state>(*hidden);
+    auto& live = game::current_state;
+    live = *first;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    const auto previous_viewer = MOX::local_player;
+    MOX::local_player = game::id_player{2};
+
+    diplomac::End_Of_Turn_Diplomacy_Adjustments(*first, game::id_player{0});
+
+    MOX::local_player = previous_viewer;
+    s_MSG change{};
+    change.msg_type = MSG_TYPE_DIPLOMACY;
+    change.u.diplomacy.message_kind = 3; // Non-aggression.
+    change.u.diplomacy.first_player = game::id_player{0};
+    change.u.diplomacy.second_player = game::id_player{1};
+    for (int slot = 0; slot < first->player_count; ++slot) {
+        DOCTEST_CHECK(int(first->message_count[slot]) == 1);
+        DOCTEST_CHECK(first->messages[4 * slot] == s_message(change));
+    }
+    DOCTEST_CHECK(int(human.last_turn_treaty[1]) == 1);
+    DOCTEST_CHECK(int(ally.last_turn_treaty[0]) == 1);
+    DOCTEST_CHECK(int(human.food_shortage_duration) == 5);
+    DOCTEST_CHECK(int(ally.war_buildup_duration) == 1);
+    DOCTEST_CHECK(int(ally.last_diplomacy_proposal_turn[0]) == 250);
+    DOCTEST_CHECK(int(ally.last_diplomacy_threat_turn[0]) == 250);
+    DOCTEST_CHECK(int(ally.trade_treaty[2]) == 0);
+    DOCTEST_CHECK(int(ally.research_treaty[2]) == 0);
+    DOCTEST_CHECK(ally.trade_modifier[2] == 0);
+    DOCTEST_CHECK(ally.treaty_modifier[0] == -13);
+    DOCTEST_CHECK(int(human.relations[2]) == 19);
+    DOCTEST_CHECK(int(observer.relations[0]) == 19);
+    DOCTEST_CHECK(first->random_seed == 12345u);
+    DOCTEST_CHECK(*hidden == *hidden_before);
+    DOCTEST_CHECK(live == *live_before);
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+
+    diplomac::End_Of_Turn_Diplomacy_Adjustments(*hidden, game::id_player{2});
+
+    DOCTEST_CHECK(std::ranges::all_of(hidden->message_count, [](uint8_t count) { return count == 0; }));
+    DOCTEST_CHECK(int(hidden->players[0].last_turn_treaty[1]) == 1);
+    DOCTEST_CHECK(int(hidden->players[0].relations[2]) == 20);
+    DOCTEST_CHECK(hidden->random_seed == 3310558080u);
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(live == *live_before);
+}
+
 DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 3;

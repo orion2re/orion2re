@@ -15,9 +15,8 @@ namespace MSG_ {
     /** Queues notices from persisted game events only, without consulting the wall clock. */
     void Add_Ongoing_Event_Msgs(game::s_game_state& state);
 
-    void __cdecl Add_Peace_Ended_Msg(game::id_player first, game::id_player second);
-
-    void __cdecl Add_Peace_Msg(game::id_player first, game::id_player second);
+    void Add_Peace_Ended_Msg(game::s_game_state& state, game::id_player first, game::id_player second);
+    void Add_Diplomacy_Turn_Summary_Messages(game::s_game_state& state, game::id_player viewer);
 
     extern char* msg_artifacts_fmt;
     extern char* msg_colony_your_rebellion_lost_fmt;
@@ -104,9 +103,4 @@ namespace MSG_ {
         return Goto_Msg_Colony(&view);
     }
 
-    void __cdecl Add_Nonaggression_Msg(game::id_player first, game::id_player second);
-
-    void __cdecl Add_Alliance_Msg(game::id_player first, game::id_player second);
-
-    void __cdecl Add_War_Msg(game::id_player first, game::id_player second);
 } // namespace MSG_

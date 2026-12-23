@@ -37,9 +37,9 @@ namespace NEXTTURN {
         if (!AIDATA::Compute_AI_Data(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world->stardate)) return false;
         DIP_SCRN::Resolve_Delayed_Diplomacy_Orders();
         DIP_SCRN::Set_Opportunity_Attacks();
-        diplomac::Clear_Diplomacy_Messages();
+        diplomac::Clear_Diplomacy_Messages(*world);
         npcdiplo::NPC_Diplomacy();
-        diplomac::Diplomacy_Growth();
+        diplomac::Diplomacy_Growth(*world, *ai);
         aileader::Do_AI_Leaders(ai, world, MOX::Tech_Grant_Context());
         AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
         aidudes::All_Colony_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world->stardate, MOX::cur_combat_x);
@@ -85,7 +85,7 @@ namespace NEXTTURN {
         diplomac::Determine_First_Contacts();
         SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags();
         diplomac::Determine_Diplomacy_Messages();
-        diplomac::End_Of_Turn_Diplomacy_Adjustments();
+        diplomac::End_Of_Turn_Diplomacy_Adjustments(*world, MOX::local_player);
 
         if (MOX::game_type == 0 && RUSS::all_ai_game == 0) {
             council::Check_For_Council_Meeting();

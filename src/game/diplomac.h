@@ -1,6 +1,7 @@
 #pragma once
 
 namespace newtech { struct s_competition_scores; }
+namespace AIDATA { struct s_state; }
 
 namespace diplomac {
     constexpr int STARTING_RELATIONS_RACE_COUNT = 14;
@@ -58,13 +59,8 @@ namespace diplomac {
 
     void __cdecl Start_Research_Treaty(game::id_player player_idx, game::id_player other_idx);
 
-    void __cdecl Modifier_Diplomacy_Adjustments();
-
-    void NoOp2();
-
-    void Clear_Diplomacy_Messages();
-
-    void __cdecl Diplomacy_Growth();
+    void Clear_Diplomacy_Messages(game::s_game_state& state);
+    void Diplomacy_Growth(game::s_game_state& state, AIDATA::s_state& ai);
 
     void Determine_First_Contacts();
 
@@ -104,9 +100,7 @@ namespace diplomac {
 
     void __cdecl Unprovoked_Good_Messages(game::id_player player_idx, game::id_player target_idx);
 
-    void __cdecl End_Of_Turn_Diplomacy_Adjustments();
-
-    void __cdecl Reward_Check(int16_t amount, game::id_player p_a, game::id_player p_b, int16_t system, int16_t value);
+    void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state& state, game::id_player viewer);
 
     void __cdecl NPC_Sneak_Attacks();
 
@@ -164,8 +158,6 @@ namespace diplomac {
     void __cdecl Adjust_Diplomat_Modifiers(game::id_player player_idx, game::id_player target_idx);
 
     void __cdecl Get_Declare_War_Message(game::id_player player_a_idx, game::id_player player_b_idx, int16_t* msg_id);
-
-    void __cdecl Diplomacy_Broken_Contacts();
 
     void __cdecl Clear_Last_Threat_Turn(game::id_player player_idx_1, game::id_player player_idx_2);
 

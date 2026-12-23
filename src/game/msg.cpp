@@ -581,20 +581,8 @@ namespace MSG_ {
         }
     }
 
-    static void Add_Diplomacy_Msg(game::id_player first, game::id_player second, int16_t diplomacy_idx);
-
-    void __cdecl Add_Peace_Ended_Msg(game::id_player first, game::id_player second) {
-        Add_Diplomacy_Msg(first, second, DIPLOMACY_MSG_PEACE_ENDED);
-    }
-
-    /**
-     * Adds a diplomacy message indicating peace has been declared between two players.
-     */
-    void __cdecl Add_Peace_Msg(game::id_player first, game::id_player second) {
-        Add_Diplomacy_Msg(first, second, DIPLOMACY_MSG_PEACE);
-    }
-
-    static void Add_Diplomacy_Msg(game::id_player first, game::id_player second, int16_t diplomacy_idx) {
+    static void Add_Diplomacy_Msg(game::s_game_state& state, game::id_player first,
+        game::id_player second, int16_t diplomacy_idx) {
         if (first.id >= MAX_PLAYERS || second.id >= MAX_PLAYERS) return;
         s_MSG msg = {};
         msg.msg_type = MSG_TYPE_DIPLOMACY;
@@ -602,38 +590,48 @@ namespace MSG_ {
         msg.u.diplomacy.first_player = first;
         msg.u.diplomacy.second_player = second;
 
-        if (game::current_state.player_count > 0) {
-            for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-                const auto& observer = game::current_state.players[i];
-                if (diplomacy_idx == DIPLOMACY_MSG_PEACE_ENDED) {
-                    if (observer.id == first || observer.id == second) {
-                        Add_Msg(msg, observer.id);
-                    }
-                } else {
-                    if (observer.contact[first.id] != 0 || observer.contact[second.id] != 0) {
-                        Add_Msg(msg, observer.id);
-                    }
-                }
-            }
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& observer = state.players[i];
+            const bool receives = diplomacy_idx == DIPLOMACY_MSG_PEACE_ENDED
+                ? observer.id == first || observer.id == second
+                : observer.contact[first.id] != 0 || observer.contact[second.id] != 0;
+            if (receives) MSG_QUEUE::Add(state, observer.id, msg);
         }
     }
 
-    void __cdecl Add_Nonaggression_Msg(game::id_player first, game::id_player second) {
-        Add_Diplomacy_Msg(first, second, DIPLOMACY_MSG_NONAGGRESSION);
+    void Add_Peace_Ended_Msg(game::s_game_state& state, game::id_player first, game::id_player second) {
+        Add_Diplomacy_Msg(state, first, second, DIPLOMACY_MSG_PEACE_ENDED);
+    }
+
+    void Add_Diplomacy_Turn_Summary_Messages(game::s_game_state& state, game::id_player viewer) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& first = state.players[i];
+            if (first.eliminated != 0) continue;
+            for (int16_t j = i + 1; j < state.player_count; ++j) {
+                const auto& second = state.players[j];
+                if (second.eliminated != 0) continue;
+                const auto& observer = state.players.at(viewer.id);
+                if (observer.contact[i] != 1 && observer.contact[j] != 1) continue;
+                if (first.last_turn_treaty[j] == first.treaty[j]) continue;
+                int16_t kind;
+                switch (first.treaty[j]) {
+                    case 1: kind = DIPLOMACY_MSG_NONAGGRESSION; break;
+                    case 2: kind = DIPLOMACY_MSG_ALLIANCE; break;
+                    case 3: kind = DIPLOMACY_MSG_PEACE; break;
+                    case 4:
+                    case 5:
+                    case 6: kind = DIPLOMACY_MSG_WAR; break;
+                    default: continue;
+                }
+                Add_Diplomacy_Msg(state, first.id, second.id, kind);
+            }
+        }
     }
 
     void __cdecl Add_Msg_All(s_MSG msg) {
         for (int16_t i = 0; i < game::current_state.player_count; ++i) {
             Add_Msg(msg, game::current_state.players[i].id);
         }
-    }
-
-    void __cdecl Add_Alliance_Msg(game::id_player first, game::id_player second) {
-        Add_Diplomacy_Msg(first, second, DIPLOMACY_MSG_ALLIANCE);
-    }
-
-    void __cdecl Add_War_Msg(game::id_player first, game::id_player second) {
-        Add_Diplomacy_Msg(first, second, DIPLOMACY_MSG_WAR);
     }
 
     /**

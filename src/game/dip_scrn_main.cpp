@@ -1054,46 +1054,6 @@ namespace DIP_SCRN {
         fields::Deactivate_Auto_Function();
     }
 
-    void __cdecl Add_Diplomacy_Turn_Summary_Messages() {
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            for (int16_t j = i + 1; j < game::current_state.player_count; ++j) {
-                if (i == j) {
-                    continue;
-                }
-
-                if (game::current_state.players[j].eliminated != 0) {
-                    continue;
-                }
-
-                if (game::current_state.players[i].eliminated != 0) {
-                    continue;
-                }
-
-                if (game::current_state.players.at(MOX::local_player.id).contact[j] == 1 ||
-                    game::current_state.players.at(MOX::local_player.id).contact[i] == 1) {
-                    if (game::current_state.players[i].last_turn_treaty[j] != game::current_state.players[i].treaty[j]) {
-                        switch (game::current_state.players[i].treaty[j]) {
-                            case 1:
-                                MSG_::Add_Nonaggression_Msg(game::current_state.players[i].id, game::current_state.players[j].id);
-                                break;
-                            case 2:
-                                MSG_::Add_Alliance_Msg(game::current_state.players[i].id, game::current_state.players[j].id);
-                                break;
-                            case 3:
-                                MSG_::Add_Peace_Msg(game::current_state.players[i].id, game::current_state.players[j].id);
-                                break;
-                            case 4:
-                            case 5:
-                            case 6:
-                                MSG_::Add_War_Msg(game::current_state.players[i].id, game::current_state.players[j].id);
-                                break;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     void __cdecl Get_Main_Diplomacy_Choices() {
         bool exit_flag = false;
 

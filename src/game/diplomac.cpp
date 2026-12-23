@@ -574,15 +574,14 @@ namespace diplomac {
         }
     }
 
-    void __cdecl Diplomacy_Broken_Contacts() {
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                // If there is no contact between player i and player j
-                if (game::current_state.players[i].contact[j] == 0) {
-                    // Reset economic and research treaties/modifiers
-                    game::current_state.players[i].trade_modifier[j] = 0;
-                    game::current_state.players[i].trade_treaty[j] = 0;
-                    game::current_state.players[i].research_treaty[j] = 0;
+    static void Diplomacy_Broken_Contacts(game::s_game_state& state) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                if (player.contact[j] == 0) {
+                    player.trade_modifier[j] = 0;
+                    player.trade_treaty[j] = 0;
+                    player.research_treaty[j] = 0;
                 }
             }
         }
@@ -670,17 +669,14 @@ namespace diplomac {
         game::current_state.council = {.next_meeting_turn = 25};
     }
 
-    void NoOp2() {
-        return;
-    }
+    static void Modifier_Diplomacy_Adjustments(game::s_game_state& state);
 
-    void Clear_Diplomacy_Messages() {
-        NoOp2();
-        Modifier_Diplomacy_Adjustments();
+    void Clear_Diplomacy_Messages(game::s_game_state& state) {
+        Modifier_Diplomacy_Adjustments(state);
 
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                s_player* p = &game::current_state.players[i];
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            s_player* p = &state.players[i];
+            for (int16_t j = 0; j < state.player_count; ++j) {
                 p->last_turn_diplomacy_severity[j] = p->diplomacy_severity[j];
                 p->diplomacy_severity[j] = 0;
                 p->diplomacy_incident[j] = 0;
@@ -694,102 +690,92 @@ namespace diplomac {
         }
 
         // Handle peace duration expiration and treaty revocation
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = i + 1; j < (int16_t)game::current_state.player_count; ++j) {
-                if (game::current_state.players[i].peace_duration[j] > 0) {
-                    game::current_state.players[i].peace_duration[j]--;
-                }
-                if (game::current_state.players[j].peace_duration[i] > 0) {
-                    game::current_state.players[j].peace_duration[i]--;
-                }
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& first = state.players[i];
+            for (int16_t j = i + 1; j < state.player_count; ++j) {
+                auto& second = state.players[j];
+                if (first.peace_duration[j] > 0) --first.peace_duration[j];
+                if (second.peace_duration[i] > 0) --second.peace_duration[i];
 
                 // If peace duration hits 0 and the treaty was a Peace Treaty (0x03), break it
-                if (game::current_state.players[i].peace_duration[j] == 0 && game::current_state.players[i].treaty[j] == 3 /* TREATY_PEACE */) {
-                    game::current_state.players[i].treaty[j] = 0;
-                    game::current_state.players[j].treaty[i] = 0;
+                if (first.peace_duration[j] == 0 && first.treaty[j] == 3 /* TREATY_PEACE */) {
+                    first.treaty[j] = 0;
+                    second.treaty[i] = 0;
                 }
             }
         }
 
         // Increment time since last attack for players at war
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = i + 1; j < (int16_t)game::current_state.player_count; ++j) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& first = state.players[i];
+            for (int16_t j = i + 1; j < state.player_count; ++j) {
+                auto& second = state.players[j];
                 // Treaty >= 4 usually represents a state of war
-                if (game::current_state.players[i].treaty[j] >= 4 /* TREATY_WAR */) {
-                    if ((uint8_t)game::current_state.players[i].time_since_last_attack[j] < 250) {
-                        game::current_state.players[i].time_since_last_attack[j]++;
+                if (first.treaty[j] >= 4 /* TREATY_WAR */) {
+                    if ((uint8_t)first.time_since_last_attack[j] < 250) {
+                        first.time_since_last_attack[j]++;
                     }
-                    if ((uint8_t)game::current_state.players[j].time_since_last_attack[i] < 250) {
-                        game::current_state.players[j].time_since_last_attack[i]++;
+                    if ((uint8_t)second.time_since_last_attack[i] < 250) {
+                        second.time_since_last_attack[i]++;
                     }
                 }
             }
         }
     }
 
-    void __cdecl End_Of_Turn_Diplomacy_Adjustments() {
-        Diplomacy_Broken_Contacts();
-        npcdiplo::NPC_Treaty_Hatred(game::current_state);
-        DIP_SCRN::Add_Diplomacy_Turn_Summary_Messages();
+    void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state& state, game::id_player viewer) {
+        Diplomacy_Broken_Contacts(state);
+        npcdiplo::NPC_Treaty_Hatred(state);
+        MSG_::Add_Diplomacy_Turn_Summary_Messages(state, viewer);
+        auto& players = state.players;
 
         // Store current treaties as last turn's state
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                game::current_state.players[i].last_turn_treaty[j] = game::current_state.players[i].treaty[j];
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                players[i].last_turn_treaty[j] = players[i].treaty[j];
             }
         }
 
         // Adjust food shortage duration
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (game::current_state.players[i].surplus_food < 0) {
-                game::current_state.players[i].food_shortage_duration++;
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            if (players[i].surplus_food < 0) {
+                players[i].food_shortage_duration++;
             } else {
-                game::current_state.players[i].food_shortage_duration = 0;
+                players[i].food_shortage_duration = 0;
             }
         }
 
         // Decay diplomatic modifiers towards zero
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                game::current_state.players[i].treaty_modifier[j] += 10;
-                if (game::current_state.players[i].treaty_modifier[j] > 0) {
-                    game::current_state.players[i].treaty_modifier[j] = 0;
-                }
-
-                game::current_state.players[i].trade_modifier[j] += 10;
-                if (game::current_state.players[i].trade_modifier[j] > 0) {
-                    game::current_state.players[i].trade_modifier[j] = 0;
-                }
-
-                game::current_state.players[i].tech_exchange_modifier[j] += 10;
-                if (game::current_state.players[i].tech_exchange_modifier[j] > 0) {
-                    game::current_state.players[i].tech_exchange_modifier[j] = 0;
-                }
-
-                game::current_state.players[i].peace_modifier[j] += 10;
-                if (game::current_state.players[i].peace_modifier[j] > 0) {
-                    game::current_state.players[i].peace_modifier[j] = 0;
-                }
+        const auto decay = [](int16_t& modifier) {
+            modifier += 10;
+            if (modifier > 0) modifier = 0;
+        };
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                decay(players[i].treaty_modifier[j]);
+                decay(players[i].trade_modifier[j]);
+                decay(players[i].tech_exchange_modifier[j]);
+                decay(players[i].peace_modifier[j]);
             }
         }
 
         // Decay war buildup duration
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (game::current_state.players[i].war_buildup_duration != 0) {
-                game::current_state.players[i].war_buildup_duration--;
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            if (players[i].war_buildup_duration != 0) {
+                players[i].war_buildup_duration--;
             }
         }
 
-        // Update diplomacy counters for living players regarding dead players they have contact with
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                if (game::current_state.players[i].objectives != PLAYER_OBJECTIVE_HUMAN && game::current_state.players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (game::current_state.players[i].contact[j] != 0) {
-                        if (game::current_state.players[i].last_diplomacy_proposal_turn[j] < 250) {
-                            game::current_state.players[i].last_diplomacy_proposal_turn[j]++;
+        // Advance NPC proposal and threat counters for contacted human players.
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                if (players[i].objectives != PLAYER_OBJECTIVE_HUMAN && players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                    if (players[i].contact[j] != 0) {
+                        if (players[i].last_diplomacy_proposal_turn[j] < 250) {
+                            players[i].last_diplomacy_proposal_turn[j]++;
                         }
-                        if (game::current_state.players[i].last_diplomacy_threat_turn[j] < 250) {
-                            game::current_state.players[i].last_diplomacy_threat_turn[j]++;
+                        if (players[i].last_diplomacy_threat_turn[j] < 250) {
+                            players[i].last_diplomacy_threat_turn[j]++;
                         }
                     }
                 }
@@ -797,15 +783,15 @@ namespace diplomac {
         }
 
         // Terminate specific peace treaties (Type 3) under special conditions
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                if (game::current_state.players[i].treaty[j] == 3) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                if (players[i].treaty[j] == 3) {
                     // Preserve the original impossible x86 address comparison literally,
                     // but express it as an integer compare to avoid x64 pointer-cast warnings.
-                    if ((std::intptr_t)(game::current_state.players.data() + i) == kImpossiblePeaceEndedPlayerMarker) {
-                        game::current_state.players[i].treaty[j] = 0;
-                        game::current_state.players[j].treaty[i] = 0;
-                        MSG_::Add_Peace_Ended_Msg(game::current_state.players[i].id, game::current_state.players[j].id);
+                    if ((std::intptr_t)(players.data() + i) == kImpossiblePeaceEndedPlayerMarker) {
+                        players[i].treaty[j] = 0;
+                        players[j].treaty[i] = 0;
+                        MSG_::Add_Peace_Ended_Msg(state, players[i].id, players[j].id);
                     }
                 }
             }
@@ -1228,21 +1214,21 @@ namespace diplomac {
         return (int)((maint_1 * 100) / (maint_2 + 1) + 1);
     }
 
-    void __cdecl Reward_Check(int16_t amount, game::id_player p_a_key, game::id_player p_b_key, int16_t system, int16_t value) {
+    static void Change_Relations(game::s_game_state& state, int16_t amount,
+        game::id_player p_a_key, game::id_player p_b_key, int16_t incident, int16_t system, int16_t value);
+
+    static void Reward_Check(game::s_game_state& state, game::id_player p_a_key, game::id_player p_b_key, int16_t system) {
         int p_a = legacy_world::Encode_Player_Slot(p_a_key);
         int p_b = legacy_world::Encode_Player_Slot(p_b_key);
-        (void)amount;
-        (void)value;
-
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
             if (p_a == i || i == p_b) {
                 continue;
             }
 
-            s_player* plr = &game::current_state.players[i];
+            s_player* plr = &state.players[i];
 
             if (legacy_world::Encode_Player_Slot(plr->reward_attack_player[p_a]) == p_b) {
-                Change_Relations(200, p_a_key, plr->id, 15, system, p_b);
+                Change_Relations(state, 200, p_a_key, plr->id, 15, system, p_b);
             } else {
                 if (plr->relations[p_b] <= -50 &&
                     plr->contact[p_a] == 1 &&
@@ -1250,9 +1236,9 @@ namespace diplomac {
                     legacy_world::Encode_Player_Slot(plr->reward_attack_player[p_a]) == -1) {
                     if (plr->ship_war_losses[i] > plr->ship_war_losses[i]) { /* Dead code branch */
                         int16_t chance = diplodef::personality_reward_proposal_chance[(uint8_t)plr->personality];
-                        if (chance > (int16_t)game_random::Random(100)) {
-                            int16_t random_amount = (int16_t)game_random::Random(15) + 15;
-                            Change_Relations(random_amount, p_a_key, plr->id, 15, system, p_b);
+                        if (chance > (int16_t)game_random::Random(state, 100)) {
+                            int16_t random_amount = (int16_t)game_random::Random(state, 15) + 15;
+                            Change_Relations(state, random_amount, p_a_key, plr->id, 15, system, p_b);
                         }
                     }
                 }
@@ -1261,45 +1247,52 @@ namespace diplomac {
     }
 
     void __cdecl Change_Relations(int16_t amount, game::id_player p_a_key, game::id_player p_b_key, int16_t incident, int16_t system, int16_t value) {
-        if (p_a_key == p_b_key || amount == 0 || !player_roster::Contains(game::current_state, p_a_key) ||
-            !player_roster::Contains(game::current_state, p_b_key)) {
+        Change_Relations(game::current_state, amount, p_a_key, p_b_key, incident, system, value);
+    }
+
+    static void Change_Relations(game::s_game_state& state, int16_t amount,
+        game::id_player p_a_key, game::id_player p_b_key, int16_t incident, int16_t system, int16_t value) {
+        if (p_a_key == p_b_key || amount == 0 || !player_roster::Contains(state, p_a_key) ||
+            !player_roster::Contains(state, p_b_key)) {
             return;
         }
         const auto p_a = p_a_key.id;
         const auto p_b = p_b_key.id;
+        auto& first = state.players[p_a];
+        auto& second = state.players[p_b];
 
-        if (game::current_state.players[p_b].objectives == PLAYER_OBJECTIVE_HUMAN) {
+        if (second.objectives == PLAYER_OBJECTIVE_HUMAN) {
             return;
         }
 
-        if (game::current_state.players[p_a].eliminated == 1 || game::current_state.players[p_b].eliminated == 1) {
+        if (first.eliminated == 1 || second.eliminated == 1) {
             return;
         }
 
-        if (game::current_state.players[p_a].contact[p_b] == 0 || game::current_state.players[p_b].contact[p_a] == 0) {
+        if (first.contact[p_b] == 0 || second.contact[p_a] == 0) {
             return;
         }
 
-        if (game::current_state.players[p_a].treaty[p_b] == 6 /* War */) {
+        if (first.treaty[p_b] == 6 /* War */) {
             return;
         }
 
         if (incident == 10) {
-            Reward_Check(amount, p_a_key, p_b_key, system, value);
+            Reward_Check(state, p_a_key, p_b_key, system);
         }
 
         // Special mode: Force a severe diplomatic incident
         if (amount == -10000) {
-            if (game::current_state.players[p_a].objectives == PLAYER_OBJECTIVE_HUMAN && incident > 0) {
-                game::current_state.players[p_b].diplomacy_severity[p_a] = 10000;
-                game::current_state.players[p_b].diplomacy_incident[p_a] = (uint8_t)incident;
-                game::current_state.players[p_b].diplomacy_value[p_a] = value;
-                game::current_state.players[p_b].diplomacy_system[p_a] = game::Star_Key_At_Slot(game::current_state, system);
+            if (first.objectives == PLAYER_OBJECTIVE_HUMAN && incident > 0) {
+                second.diplomacy_severity[p_a] = 10000;
+                second.diplomacy_incident[p_a] = (uint8_t)incident;
+                second.diplomacy_value[p_a] = value;
+                second.diplomacy_system[p_a] = game::Star_Key_At_Slot(state, system);
             }
             return;
         }
 
-        int8_t current_rel = game::current_state.players[p_b].relations[p_a];
+        int8_t current_rel = second.relations[p_a];
         int16_t scaled_amount;
 
         // Relation change scaling based on current relations
@@ -1321,11 +1314,11 @@ namespace diplomac {
         }
 
         // Personality modifiers
-        if (game::current_state.players[p_b].personality == PLAYER_PERSONALITY_HONORABLE && scaled_amount < 0) {
+        if (second.personality == PLAYER_PERSONALITY_HONORABLE && scaled_amount < 0) {
             scaled_amount *= 2;
         }
 
-        if (game::current_state.players[p_b].personality == PLAYER_PERSONALITY_XENOPHOBIC) {
+        if (second.personality == PLAYER_PERSONALITY_XENOPHOBIC) {
             if (scaled_amount < 0) {
                 scaled_amount = (scaled_amount * 3) / 2;
             } else if (scaled_amount > 0) {
@@ -1336,7 +1329,7 @@ namespace diplomac {
         int16_t base_change = scaled_amount;
 
         // Trait modifier: Charismatic
-        if (game::current_state.players[p_a].traits[TRAIT_CHARISMATIC] == 1) {
+        if (first.traits[TRAIT_CHARISMATIC] == 1) {
             if (scaled_amount < 1) {
                 scaled_amount /= 2;
             } else {
@@ -1344,15 +1337,15 @@ namespace diplomac {
             }
         }
 
-        int8_t treaty = game::current_state.players[p_b].treaty[p_a];
+        int8_t treaty = second.treaty[p_a];
         int16_t final_change = scaled_amount;
 
         // Alliance (4, 5) logic
         if ((treaty == 4 || treaty == 5) && incident >= 1 && incident <= 9 && final_change < 0) {
-            if (game::current_state.players[p_a].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            if (first.objectives == PLAYER_OBJECTIVE_HUMAN) {
                 int16_t peace_adj = (int16_t)(((int32_t)final_change + ((final_change >> 15) & 3)) >> 2);
-                game::current_state.players[p_b].peace_modifier[p_a] += peace_adj;
-                game::current_state.players[p_a].peace_modifier[p_b] -= peace_adj;
+                second.peace_modifier[p_a] += peace_adj;
+                first.peace_modifier[p_b] -= peace_adj;
                 return;
             }
             final_change = 0;
@@ -1360,62 +1353,62 @@ namespace diplomac {
 
         // Main relation update (only for non-alliance/war states)
         if (treaty < 4) {
-            if (game::current_state.players[p_a].objectives != PLAYER_OBJECTIVE_HUMAN) {
+            if (first.objectives != PLAYER_OBJECTIVE_HUMAN) {
                 // If late game (stardate > 35100) and both players are AI
-                if (game::current_state.players[p_b].objectives != PLAYER_OBJECTIVE_HUMAN && (game::current_state.stardate > 35100)) {
+                if (second.objectives != PLAYER_OBJECTIVE_HUMAN && (state.stardate > 35100)) {
                     if (final_change > 0) {
                         final_change *= 2;
                     } else if (final_change < 0) {
-                        final_change /= (game::current_state.rules.game_difficulty / 2 + 1);
+                        final_change /= (state.rules.game_difficulty / 2 + 1);
                     }
                 }
             }
 
             if (final_change != 0) {
-                int new_rel = game::current_state.players[p_b].relations[p_a] + final_change;
+                int new_rel = second.relations[p_a] + final_change;
                 if (new_rel < -100) new_rel = -100;
                 if (new_rel > 100) new_rel = 100;
-                game::current_state.players[p_b].relations[p_a] = (int8_t)new_rel;
+                second.relations[p_a] = (int8_t)new_rel;
 
                 // Sync modifiers symmetrically
-                game::current_state.players[p_b].treaty_modifier[p_a] += final_change;
-                game::current_state.players[p_b].trade_modifier[p_a] += final_change;
-                game::current_state.players[p_b].tech_exchange_modifier[p_a] += final_change;
+                second.treaty_modifier[p_a] += final_change;
+                second.trade_modifier[p_a] += final_change;
+                second.tech_exchange_modifier[p_a] += final_change;
 
-                game::current_state.players[p_a].treaty_modifier[p_b] = game::current_state.players[p_b].treaty_modifier[p_a];
-                game::current_state.players[p_a].trade_modifier[p_b] = game::current_state.players[p_b].trade_modifier[p_a];
-                game::current_state.players[p_a].tech_exchange_modifier[p_b] = game::current_state.players[p_b].tech_exchange_modifier[p_a];
+                first.treaty_modifier[p_b] = second.treaty_modifier[p_a];
+                first.trade_modifier[p_b] = second.trade_modifier[p_a];
+                first.tech_exchange_modifier[p_b] = second.tech_exchange_modifier[p_a];
 
                 // Update peace modifier
                 if (base_change < 0) {
                     int16_t peace_adj = (int16_t)(((int32_t)base_change + ((base_change >> 15) & 3)) >> 2);
-                    game::current_state.players[p_a].peace_modifier[p_b] -= peace_adj;
-                    game::current_state.players[p_b].peace_modifier[p_a] += peace_adj;
+                    first.peace_modifier[p_b] -= peace_adj;
+                    second.peace_modifier[p_a] += peace_adj;
                 } else {
-                    game::current_state.players[p_b].peace_modifier[p_a] += base_change;
+                    second.peace_modifier[p_a] += base_change;
                 }
 
                 // Check if this incident is more significant than the current stored incident
-                int current_sev_abs = abs((int)game::current_state.players[p_b].diplomacy_severity[p_a]);
+                int current_sev_abs = abs((int)second.diplomacy_severity[p_a]);
                 int final_chg_abs = abs((int)final_change);
                 if (current_sev_abs < final_chg_abs) {
-                    game::current_state.players[p_b].diplomacy_severity[p_a] = final_change;
-                    game::current_state.players[p_b].diplomacy_incident[p_a] = (uint8_t)incident;
-                    game::current_state.players[p_b].diplomacy_value[p_a] = value;
-                    game::current_state.players[p_b].diplomacy_system[p_a] = game::Star_Key_At_Slot(game::current_state, system);
+                    second.diplomacy_severity[p_a] = final_change;
+                    second.diplomacy_incident[p_a] = (uint8_t)incident;
+                    second.diplomacy_value[p_a] = value;
+                    second.diplomacy_system[p_a] = game::Star_Key_At_Slot(state, system);
                 }
             }
 
             // Cap relations based on treaty status
-            if (game::current_state.players[p_b].treaty[p_a] >= 4 && game::current_state.players[p_b].relations[p_a] > -25) {
-                game::current_state.players[p_b].relations[p_a] = -25;
+            if (second.treaty[p_a] >= 4 && second.relations[p_a] > -25) {
+                second.relations[p_a] = -25;
             }
-            if (game::current_state.players[p_b].treaty[p_a] != 2 /* treaty 2 exempt state */ && game::current_state.players[p_b].relations[p_a] > 65) {
-                game::current_state.players[p_b].relations[p_a] = 65;
+            if (second.treaty[p_a] != 2 /* treaty 2 exempt state */ && second.relations[p_a] > 65) {
+                second.relations[p_a] = 65;
             }
 
             // Sync relations symmetrically
-            game::current_state.players[p_a].relations[p_b] = game::current_state.players[p_b].relations[p_a];
+            first.relations[p_b] = second.relations[p_a];
         }
     }
 
@@ -2089,75 +2082,82 @@ namespace diplomac {
         players[p2].diplomacy_proposal_system_bribe[p1] = draft.system;
     }
 
-    void Diplomacy_Growth() {
+    void Diplomacy_Growth(game::s_game_state& state, AIDATA::s_state& ai) {
+        auto& players = state.players;
+        const auto count = state.player_count;
+        const auto roll = [&state](uint32_t sides) { return game_random::Random(state, sides); };
         // Phase 1: Basic relation changes based on treaties and random factors
-        for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
-            for (int p2 = p1 + 1; p2 < (int)game::current_state.player_count; ++p2) {
-                // Objectives 100 is typically used for specific internal logic (e.g., Orion)
-                if (game::current_state.players[p1].objectives != PLAYER_OBJECTIVE_HUMAN || game::current_state.players[p2].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    if (game_random::Random(2) == 1) {
-                        if (game::current_state.players[p1].relations[p2] < -50 && game::current_state.players[p1].peace_duration[p2] > 0) {
-                            Change_Relations(1, game::current_state.players[p1].id, game::current_state.players[p2].id, 0, 0, 0);
+        for (int p1 = 0; p1 < count; ++p1) {
+            auto& first = players[p1];
+            for (int p2 = p1 + 1; p2 < count; ++p2) {
+                auto& second = players[p2];
+                if (first.objectives != PLAYER_OBJECTIVE_HUMAN || second.objectives != PLAYER_OBJECTIVE_HUMAN) {
+                    if (roll(2) == 1) {
+                        if (first.relations[p2] < -50 && first.peace_duration[p2] > 0) {
+                            Change_Relations(state, 1, first.id, second.id, 0, 0, 0);
                         }
                     }
 
-                    if (game::current_state.players[p1].treaty[p2] == 1 /* Peace */) {
-                        if ((int16_t)game_random::Random(100) <= (100 - game::current_state.players[p1].relations[p2])) {
-                            Change_Relations(game_random::Random(3), game::current_state.players[p1].id, game::current_state.players[p2].id, 0, 0, 0);
+                    if (first.treaty[p2] == 1 /* Non-aggression */) {
+                        if ((int16_t)roll(100) <= (100 - first.relations[p2])) {
+                            Change_Relations(state, roll(3), first.id, second.id, 0, 0, 0);
                         }
                     }
 
-                    if (game::current_state.players[p1].trade_treaty[p2] == 1) {
-                        if ((int16_t)game_random::Random(100) <= (100 - game::current_state.players[p1].relations[p2])) {
-                            Change_Relations(game_random::Random(3), game::current_state.players[p1].id, game::current_state.players[p2].id, 12 /* TRADE_TREATY */, 0, 0);
+                    if (first.trade_treaty[p2] == 1) {
+                        if ((int16_t)roll(100) <= (100 - first.relations[p2])) {
+                            Change_Relations(state, roll(3), first.id, second.id, 12 /* TRADE_TREATY */, 0, 0);
                         }
                     }
 
-                    if (game::current_state.players[p1].research_treaty[p2] == 1) {
-                        if ((int16_t)game_random::Random(100) <= (100 - game::current_state.players[p1].relations[p2])) {
-                            Change_Relations(game_random::Random(3), game::current_state.players[p1].id, game::current_state.players[p2].id, 13 /* RESEARCH_TREATY */, 0, 0);
+                    if (first.research_treaty[p2] == 1) {
+                        if ((int16_t)roll(100) <= (100 - first.relations[p2])) {
+                            Change_Relations(state, roll(3), first.id, second.id, 13 /* RESEARCH_TREATY */, 0, 0);
                         }
                     }
 
-                    if (game::current_state.players[p1].treaty[p2] == 2 /* Alliance */) {
-                        Change_Relations(game_random::Random(5), game::current_state.players[p1].id, game::current_state.players[p2].id, 0, 0, 0);
+                    if (first.treaty[p2] == 2 /* Alliance */) {
+                        Change_Relations(state, roll(5), first.id, second.id, 0, 0, 0);
                     }
 
-                    if (game::current_state.players[p1].tribute_treaty[p2] == 1) {
-                        if ((int16_t)game_random::Random(100) <= (100 - game::current_state.players[p1].relations[p2])) {
-                            Change_Relations(game_random::Random(3), game::current_state.players[p1].id, game::current_state.players[p2].id, 14 /* TRIBUTE */, 0, 0);
+                    if (first.tribute_treaty[p2] == 1) {
+                        if ((int16_t)roll(100) <= (100 - first.relations[p2])) {
+                            Change_Relations(state, roll(3), first.id, second.id, 14 /* TRIBUTE */, 0, 0);
                         }
                     }
 
-                    if (game::current_state.players[p1].tribute_treaty[p2] == 2) {
-                        if ((int16_t)game_random::Random(100) <= (100 - game::current_state.players[p1].relations[p2])) {
-                            Change_Relations(game_random::Random(8), game::current_state.players[p1].id, game::current_state.players[p2].id, 14 /* TRIBUTE */, 0, 0);
+                    if (first.tribute_treaty[p2] == 2) {
+                        if ((int16_t)roll(100) <= (100 - first.relations[p2])) {
+                            Change_Relations(state, roll(8), first.id, second.id, 14 /* TRIBUTE */, 0, 0);
                         }
                     }
 
-                    if (game::current_state.players[p1].relations[p2] > 100) {
-                        game::current_state.players[p1].relations[p2] = 100;
+                    if (first.relations[p2] > 100) {
+                        first.relations[p2] = 100;
                     }
-                    if (game::current_state.players[p2].relations[p1] > 100) {
-                        game::current_state.players[p2].relations[p1] = 100;
+                    if (second.relations[p1] > 100) {
+                        second.relations[p1] = 100;
                     }
                 }
             }
         }
 
         // Phase 2: Adjust relations if a specific objective player threatens a normal player
-        for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
-            for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
-                if (game::current_state.players[p1].objectives == PLAYER_OBJECTIVE_HUMAN && game::current_state.players[p2].objectives != PLAYER_OBJECTIVE_HUMAN && game::current_state.players[p1].treaty[p2] != 2) {
-                    const auto& rules = game::current_state.rules;
-                    auto threat = AIMOVE::Player_Threatens_Player(&AIDATA::state, &game::current_state, rules.game_difficulty, rules.strategic_combat_flag, game::current_state.players[p1].id, game::current_state.players[p2].id);
+        for (int p1 = 0; p1 < count; ++p1) {
+            const auto& first = players[p1];
+            for (int p2 = 0; p2 < count; ++p2) {
+                const auto& second = players[p2];
+                if (first.objectives == PLAYER_OBJECTIVE_HUMAN && second.objectives != PLAYER_OBJECTIVE_HUMAN && first.treaty[p2] != 2) {
+                    const auto& rules = state.rules;
+                    auto threat = AIMOVE::Player_Threatens_Player(&ai, &state, rules.game_difficulty,
+                        rules.strategic_combat_flag, first.id, second.id);
                     if (threat) {
-                        game::id_colony col_idx = game::current_state.planets.at(threat->attack.planet_id).colony_id;
+                        game::id_colony col_idx = state.planets.at(threat->attack.planet_id).colony_id;
                         if (col_idx != game::NO_COLONY) {
                             const auto star_index = threat->source_star.id;
-                            if (star_index < MAX_STARS && game::current_state.colonies.at(col_idx).n_pops > 4 && threat->attack.strength_ratio_percent > 100) {
-                                int amount = -((game::current_state.colonies.at(col_idx).n_pops - 4) + (threat->attack.strength_ratio_percent / 50));
-                                Change_Relations(amount, game::current_state.players[p1].id, game::current_state.players[p2].id, 5, star_index, 0);
+                            if (star_index < MAX_STARS && state.colonies.at(col_idx).n_pops > 4 && threat->attack.strength_ratio_percent > 100) {
+                                int amount = -((state.colonies.at(col_idx).n_pops - 4) + (threat->attack.strength_ratio_percent / 50));
+                                Change_Relations(state, amount, first.id, second.id, 5, star_index, 0);
                             }
                         }
                     }
@@ -2166,19 +2166,20 @@ namespace diplomac {
         }
 
         // Phase 3: Drift relations back toward base relations
-        for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
-            for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
+        for (int p1 = 0; p1 < count; ++p1) {
+            auto& first = players[p1];
+            for (int p2 = 0; p2 < count; ++p2) {
                 int8_t drift = 0;
-                int8_t current_rel = game::current_state.players[p1].relations[p2];
+                int8_t current_rel = first.relations[p2];
 
-                if (abs(current_rel) < (int)game_random::Random(105)) {
-                    if (game_random::Random(4) == 1) {
-                        drift = game_random::Random(2) - 1; // drift is 0 or -1
+                if (abs(current_rel) < (int)roll(105)) {
+                    if (roll(4) == 1) {
+                        drift = roll(2) - 1;
                     }
                 }
 
-                if (p1 != p2 && game::current_state.players[p1].last_turn_diplomacy_severity[p2] == 0) {
-                    int8_t base_rel = game::current_state.players[p1].base_relations[p2];
+                if (p1 != p2 && first.last_turn_diplomacy_severity[p2] == 0) {
+                    int8_t base_rel = first.base_relations[p2];
 
                     if (current_rel < base_rel) {
                         current_rel += drift;
@@ -2195,49 +2196,49 @@ namespace diplomac {
                     // Clamping
                     if (current_rel < -100) current_rel = -100;
                     if (current_rel > 100) current_rel = 100;
-                    game::current_state.players[p1].relations[p2] = current_rel;
+                    first.relations[p2] = current_rel;
                 }
 
                 // Enforce minimum hostility if at war or broken treaties
-                if (game::current_state.players[p1].treaty[p2] >= 4 && game::current_state.players[p1].relations[p2] > -90) {
-                    game::current_state.players[p1].relations[p2] = -90;
-                    game::current_state.players[p2].relations[p1] = -90;
+                if (first.treaty[p2] >= 4 && first.relations[p2] > -90) {
+                    first.relations[p2] = -90;
+                    players[p2].relations[p1] = -90;
                 }
             }
         }
 
         // Phase 4: Synchronize relations between players
-        for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
-            for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
+        for (int p1 = 0; p1 < count; ++p1) {
+            for (int p2 = 0; p2 < count; ++p2) {
                 if (p1 == p2) {
-                    game::current_state.players[p1].relations[p2] = 0;
+                    players[p1].relations[p2] = 0;
                 } else {
-                    game::current_state.players[p1].relations[p2] = game::current_state.players[p2].relations[p1];
+                    players[p1].relations[p2] = players[p2].relations[p1];
                 }
             }
         }
 
         // Phase 5: Decrement diplomatic block/spy durations
-        for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
-            for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
-                if (game::current_state.players[p1].stop_spying_duration[p2] != 0) {
-                    game::current_state.players[p1].stop_spying_duration[p2]--;
+        for (int p1 = 0; p1 < count; ++p1) {
+            for (int p2 = 0; p2 < count; ++p2) {
+                if (players[p1].stop_spying_duration[p2] != 0) {
+                    players[p1].stop_spying_duration[p2]--;
                 }
-                if (game::current_state.players[p1].stop_blockading_duration[p2] != 0) {
-                    game::current_state.players[p1].stop_blockading_duration[p2]--;
+                if (players[p1].stop_blockading_duration[p2] != 0) {
+                    players[p1].stop_blockading_duration[p2]--;
                 }
             }
         }
 
         // Phase 6: Global war if council flag is set
-        if (game::current_state.council.phase == game::e_council_phase::other_nominee_won) {
-            for (int p1 = 0; p1 < (int)game::current_state.player_count; ++p1) {
-                for (int p2 = 0; p2 < (int)game::current_state.player_count; ++p2) {
+        if (state.council.phase == game::e_council_phase::other_nominee_won) {
+            for (int p1 = 0; p1 < count; ++p1) {
+                for (int p2 = 0; p2 < count; ++p2) {
                     if (p1 != p2) {
-                        game::current_state.players[p1].treaty[p2] = 6 /* TOTAL_WAR */;
-                        game::current_state.players[p2].treaty[p1] = 6;
-                        game::current_state.players[p1].relations[p2] = -100;
-                        game::current_state.players[p2].relations[p1] = -100;
+                        players[p1].treaty[p2] = 6 /* TOTAL_WAR */;
+                        players[p2].treaty[p1] = 6;
+                        players[p1].relations[p2] = -100;
+                        players[p2].relations[p1] = -100;
                     }
                 }
             }
@@ -2486,55 +2487,20 @@ namespace diplomac {
         return 1;
     }
 
-    void __cdecl Modifier_Diplomacy_Adjustments() {
-        if (game::current_state.player_count == 0) {
-            return;
-        }
-
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                // If the treaty is not in a specific state (likely contact lost or eliminated)
-                if (game::current_state.players[i].treaty[j] != 6) {
-                    // Gradually improve treaty modifier if it's low or negative
-                    if (game::current_state.players[i].treaty_modifier[j] < 0) {
-                        game::current_state.players[i].treaty_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-                    if (game::current_state.players[i].treaty_modifier[j] < 50) {
-                        game::current_state.players[i].treaty_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-
-                    // Gradually improve trade modifier if it's low or negative
-                    if (game::current_state.players[i].trade_modifier[j] < 0) {
-                        game::current_state.players[i].trade_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-                    if (game::current_state.players[i].trade_modifier[j] < 50) {
-                        game::current_state.players[i].trade_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-
-                    // Gradually improve tech exchange modifier if it's low or negative
-                    if (game::current_state.players[i].tech_exchange_modifier[j] < 0) {
-                        game::current_state.players[i].tech_exchange_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-                    if (game::current_state.players[i].tech_exchange_modifier[j] < 50) {
-                        game::current_state.players[i].tech_exchange_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-
-                    // Gradually improve peace modifier if it's low or negative
-                    if (game::current_state.players[i].peace_modifier[j] < 0) {
-                        game::current_state.players[i].peace_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-                    if (game::current_state.players[i].peace_modifier[j] < 50) {
-                        game::current_state.players[i].peace_modifier[j] += (int16_t)game_random::Random(5);
-                    }
-
-                    // Clamp peace modifier between -200 and 200
-                    if (game::current_state.players[i].peace_modifier[j] < -200) {
-                        game::current_state.players[i].peace_modifier[j] = -200;
-                    }
-                    if (game::current_state.players[i].peace_modifier[j] > 200) {
-                        game::current_state.players[i].peace_modifier[j] = 200;
-                    }
-                }
+    static void Modifier_Diplomacy_Adjustments(game::s_game_state& state) {
+        const auto recover = [&state](int16_t& modifier) {
+            if (modifier < 0) modifier += (int16_t)game_random::Random(state, 5);
+            if (modifier < 50) modifier += (int16_t)game_random::Random(state, 5);
+        };
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                if (player.treaty[j] == 6) continue;
+                recover(player.treaty_modifier[j]);
+                recover(player.trade_modifier[j]);
+                recover(player.tech_exchange_modifier[j]);
+                recover(player.peace_modifier[j]);
+                player.peace_modifier[j] = std::clamp<int16_t>(player.peace_modifier[j], -200, 200);
             }
         }
     }

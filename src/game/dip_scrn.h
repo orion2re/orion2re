@@ -142,7 +142,6 @@ namespace DIP_SCRN {
 
     void __cdecl Get_Human_Surrender_Message(game::id_player player);
 
-    void __cdecl Add_Diplomacy_Turn_Summary_Messages();
 
     void Diplomacy_Mouse_Init(game::id_player ambassador);
 
