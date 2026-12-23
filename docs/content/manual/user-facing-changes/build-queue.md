@@ -6,14 +6,6 @@ Build queue presets are reusable sets of instructions for managing a colony's pr
 
 ## Using queue presets
 
-The preset keys are:
-
-| Key | Preset |
-| --- | ---: |
-| `Q` | 0 |
-| `1` through `9` | 1 through 9 |
-| `0` | 10 |
-
 In the Build screen, a preset applies to the current colony. In the Colonies screen, it applies to the selected colony; hold Shift to apply it to every owned colony other than outposts.
 
 The built-in presets merge a general building priority list with `Q`, prepend ship designs 1 through 6 with the matching number keys, prepend a freighter with `7`, prepend a spy with `8`, add Housing with `9`, and clear removable products with `0`.
@@ -22,16 +14,19 @@ The built-in presets merge a general building priority list with `Q`, prepend sh
 
 Put personal presets in `data/user.cfg`, which is loaded automatically after `data/orion2re.cfg` if present. Both files use the same [configuration syntax](../legacy-modding/configuration.md), and you can use `include` to organize presets into further files. Separate `BUILD.CFG` and `BUILD0.CFG` through `BUILD9.CFG` files are not loaded automatically.
 
-A complete preset assignment contains space-separated instructions and must end with `end`:
+Select the preset by the key you press: `q` for Q, or `0` through `9`. A complete assignment contains space-separated instructions and must end with `end`:
 
 ```text
+colony build_queue q = merge automated_factory end;
 colony build_queue 1 = prepend design1 end;
 colony build_queue 7 = prepend freighter_fleet end;
 colony build_queue 9 = housing end;
-colony build_queue 10 = clear end;
+colony build_queue 0 = clear end;
 ```
 
-Preset numbers range from 0 through 10. A preset has 200 instruction cells, including `end`, so it can contain no more than 199 executable instructions. Individual cells can also be overridden; see the [build queue configuration reference](../../generated/configuration/colonies-and-economy.md#parameter-build-queue) for the accepted form and complete list of building names.
+In older config files, rename selector `0` to `q` and `10` to `0`. Selectors `1` through `9` stay the same.
+
+A preset has 200 instruction cells, including `end`, so it can contain no more than 199 executable instructions. Individual cells can also be overridden; see the [build queue configuration reference](../../generated/configuration/colonies-and-economy.md#parameter-build-queue) for the accepted form and complete list of building names.
 
 ### Products
 
@@ -66,7 +61,7 @@ Modes remain active until another mode is encountered. Products that do not fit 
 
 ### Validation and availability
 
-Configuration loading rejects unknown instruction names, preset indexes outside 0 through 10, oversized lists, and complete lists without `end`.
+Configuration loading rejects unknown instruction names, invalid key labels, oversized lists, and complete lists without `end`.
 
 When a valid preset is applied, every product is checked for the current colony. A product is skipped if it is unavailable, already built or queued where duplicates are forbidden, has no valid target, refers to a missing ship design, cannot allocate a ship, or cannot legally be repeated. A failed instruction does not cancel earlier changes and does not stop later instructions. This allows one preset to be useful at colonies with different technologies and local conditions.
 
@@ -79,7 +74,7 @@ colony autobuild enabled = true;
 colony autobuild default = 0;
 ```
 
-The default value only preselects a preset in the colony prompt; it does not assign Autobuild to existing or new colonies. Enable Autobuild from a colony's production controls and enter a preset number from 0 through 10. Submit an empty value, or use the same control again, to disable it.
+The default value only preselects a preset in the colony prompt; it does not assign Autobuild to existing or new colonies. Enable Autobuild from a colony's production controls and enter a preset number from 0 through 10. Unlike the config key labels, Autobuild numbers use 0 for the Q preset, 10 for the `0` key preset, and 1 through 9 for the matching keys. Submit an empty value, or use the same control again, to disable it.
 
 The selected preset is applied immediately and again when the player submits each next turn, before that turn is processed. It is applied to the queue as it currently exists, not only when the queue is empty. Consequently, an autobuild preset containing `clear`, `buy`, `prepend`, or `merge` can perform that action every turn. Custom Autobuild is not applied to outposts or colonies owned by another player, and it is cleared when a colony changes owner.
 
@@ -108,7 +103,7 @@ Queue operations compact empty slots and remove a leading orphaned Repeat marker
 If a custom preset behaves unexpectedly:
 
 1. Disable Autobuild for the colony so the preset is not reapplied next turn.
-2. Use preset 10 or a custom `clear` preset to remove unpurchased, non-refit products.
+2. Press `0` with the default binding, or use a custom `clear` preset, to remove unpurchased, non-refit products.
 3. Use `unbuy` before `clear` if the purchased front product must also be removed.
 4. Use `clear_refits` only when queued refits should be cancelled.
 5. Correct the preset in its configuration file (normally `data/user.cfg` for personal presets), keeping its final `end`, then restart or reload configuration as required.

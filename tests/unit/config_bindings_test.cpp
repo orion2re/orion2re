@@ -7922,12 +7922,28 @@ DOCTEST_TEST_CASE("shorter build queue assignments replace execution through an 
     DOCTEST_CHECK(BUILD_QUEUE::presets[1][2] == BUILD_QUEUE::INSTRUCTION_DESIGN2);
 }
 
+DOCTEST_TEST_CASE("build queue key labels write to the existing hotkey slots") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+
+    DOCTEST_REQUIRE(Append_Decoded_("colony build_queue q = housing end;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_("colony build_queue 0 = trade_goods end;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+
+    DOCTEST_CHECK(BUILD_QUEUE::presets[0][0] == BUILD_QUEUE::INSTRUCTION_HOUSING);
+    DOCTEST_CHECK(BUILD_QUEUE::presets[1][0] == BUILD_QUEUE::INSTRUCTION_PREPEND);
+    DOCTEST_CHECK(BUILD_QUEUE::presets[10][0] == BUILD_QUEUE::INSTRUCTION_TRADE_GOODS);
+}
+
 DOCTEST_TEST_CASE("shared build queue layouts validate every row terminator") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     config::t_variable_id first = config::CONFIG_NO_VARIABLE;
     DOCTEST_REQUIRE(config::Find_Variable(
-        "colony.build_queue.10.0", std::strlen("colony.build_queue.10.0"), &first));
+        "colony.build_queue.0.0", std::strlen("colony.build_queue.0.0"), &first));
     for (int instruction = 0; instruction < BUILD_QUEUE::INSTRUCTION_CAPACITY;
          ++instruction) {
         state.values[first + instruction].integer_value = BUILD_QUEUE::INSTRUCTION_CLEAR;

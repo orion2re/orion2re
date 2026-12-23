@@ -985,6 +985,17 @@ namespace config {
         return node != nullptr ? node->type : nullptr;
     }
 
+    bool Find_Named_Array_Index(const s_schema_node_descriptor& array, std::string_view name, int32_t* index) {
+        if (array.array_index_names == nullptr) return false;
+        for (int32_t offset = 0; array.array_index_names[offset] != nullptr; ++offset) {
+            if (name == array.array_index_names[offset]) {
+                *index = array.array_index_base + offset;
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool Find_Variable_Accessor(const char* name, size_t name_length, s_variable_accessor* accessor) {
         if (name == nullptr || accessor == nullptr) {
             return false;
@@ -1011,13 +1022,17 @@ namespace config {
                 int32_t external_index = 0;
                 if (parent.kind == CONFIG_NODE_ARRAY || parent.kind == CONFIG_NODE_MAP ||
                     parent.kind == CONFIG_NODE_VECTOR) {
-                    const char* begin = component.data();
-                    const char* component_end = begin + component.size();
-                    const std::from_chars_result parsed =
-                        std::from_chars(begin, component_end, external_index);
-                    if (parsed.ec != std::errc() || parsed.ptr != component_end ||
-                        std::to_string(external_index) != component) {
-                        return false;
+                    if (parent.array_index_names != nullptr) {
+                        if (!Find_Named_Array_Index(parent, component, &external_index)) return false;
+                    } else {
+                        const char* begin = component.data();
+                        const char* component_end = begin + component.size();
+                        const std::from_chars_result parsed =
+                            std::from_chars(begin, component_end, external_index);
+                        if (parsed.ec != std::errc() || parsed.ptr != component_end ||
+                            std::to_string(external_index) != component) {
+                            return false;
+                        }
                     }
                     const int64_t index_offset = static_cast<int64_t>(external_index) -
                         parent.array_index_base;
@@ -1161,6 +1176,16 @@ namespace config {
         return true;
     }
 
+    static void Append_Array_Index(const s_schema_node_descriptor& array, int64_t index,
+        std::string* name) {
+        if (!name->empty()) name->push_back('.');
+        if (array.array_index_names != nullptr) {
+            *name += array.array_index_names[index - array.array_index_base];
+        } else {
+            *name += std::to_string(index);
+        }
+    }
+
     bool Get_Variable_Name(const s_runtime_schema* schema, t_variable_id variable_id, std::string* name) {
         if (schema == nullptr || name == nullptr || variable_id >= schema->variable_count) {
             return false;
@@ -1200,8 +1225,7 @@ namespace config {
                     if (stride == 0) return false;
                     const uint32_t element =
                         (variable_id - node.first_variable - variable_offset) / stride;
-                    if (!name->empty()) name->push_back('.');
-                    *name += std::to_string(node.array_index_base + element);
+                    Append_Array_Index(node, static_cast<int64_t>(node.array_index_base) + element, name);
                     variable_offset += element * stride;
                     node_index = node.first_child;
                     continue;
@@ -1217,8 +1241,7 @@ namespace config {
                     }
                 }
                 if (element == CONFIG_NO_NODE) return false;
-                if (!name->empty()) name->push_back('.');
-                *name += std::to_string(schema->nodes[element].external_index);
+                Append_Array_Index(node, schema->nodes[element].external_index, name);
                 node_index = element;
                 continue;
             }
@@ -1273,8 +1296,7 @@ namespace config {
                 node.array_element_variable_count != 0) {
                 const uint32_t element = (current_leaf - node.first_leaf) /
                     node.array_element_variable_count;
-                name->push_back('.');
-                *name += std::to_string(node.array_index_base + element);
+                Append_Array_Index(node, static_cast<int64_t>(node.array_index_base) + element, name);
                 current_leaf -= element * node.array_element_variable_count;
                 node_index = node.first_child;
                 continue;
@@ -1293,6 +1315,8 @@ namespace config {
             if (schema->nodes[selected].id[0] != '\0') {
                 name->push_back('.');
                 *name += schema->nodes[selected].id;
+            } else if (node.array_index_names != nullptr) {
+                Append_Array_Index(node, schema->nodes[selected].external_index, name);
             }
             node_index = selected;
         }

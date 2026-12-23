@@ -426,10 +426,10 @@ DOCTEST_TEST_SUITE("configuration assignment decode") {
         DOCTEST_CHECK(interval_name == "interface.scroll_interval");
         config::t_variable_id queue_id = config::CONFIG_NO_VARIABLE;
         DOCTEST_REQUIRE(config::Find_Variable(
-            "colony.build_queue.1.199", std::strlen("colony.build_queue.1.199"), &queue_id));
+            "colony.build_queue.q.199", std::strlen("colony.build_queue.q.199"), &queue_id));
         std::string queue_name;
         DOCTEST_REQUIRE(config::Get_Variable_Name(queue_id, &queue_name));
-        DOCTEST_CHECK(queue_name == "colony.build_queue.1.199");
+        DOCTEST_CHECK(queue_name == "colony.build_queue.q.199");
         const config::s_schema_node_descriptor* queue_leaf =
             config::Get_Variable_Node(config::Get_Runtime_Schema(), queue_id);
         DOCTEST_REQUIRE(queue_leaf != nullptr);
@@ -480,6 +480,8 @@ DOCTEST_TEST_SUITE("configuration assignment decode") {
             "interface.SCROLL_INTERVAL", 25, &interval_id));
         DOCTEST_CHECK_FALSE(config::Find_Variable(
             "colony.build_queue.01.199", std::strlen("colony.build_queue.01.199"), &queue_id));
+        DOCTEST_CHECK_FALSE(config::Find_Variable(
+            "colony.build_queue.10.199", std::strlen("colony.build_queue.10.199"), &queue_id));
         DOCTEST_CHECK_FALSE(config::Find_Variable(nullptr, 0, &interval_id));
         DOCTEST_CHECK(config::Get_Variable_Type(config::variable_count) == nullptr);
     }
@@ -711,20 +713,20 @@ DOCTEST_TEST_SUITE("configuration assignment decode") {
         DOCTEST_CHECK(writes.writes[3].value.integer_value == BUILD_QUEUE::INSTRUCTION_END);
 
         DOCTEST_REQUIRE(Decode_(
-            "colony build_queue 1 199 = end;", &writes, &diagnostic));
+            "colony build_queue q 199 = end;", &writes, &diagnostic));
         DOCTEST_REQUIRE(writes.writes.size() == 1);
-        DOCTEST_CHECK(writes.writes[0].canonical_path == "colony.build_queue.1.199");
+        DOCTEST_CHECK(writes.writes[0].canonical_path == "colony.build_queue.q.199");
         DOCTEST_CHECK(writes.writes[0].value.integer_value == BUILD_QUEUE::INSTRUCTION_END);
 
         DOCTEST_CHECK_FALSE(Decode_(
-            "colony build_queue 1 = prepend design1;", &writes, &diagnostic));
+            "colony build_queue q = prepend design1;", &writes, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
-            "assignment to 'colony.build_queue.1' requires its terminator value");
+            "assignment to 'colony.build_queue.q' requires its terminator value");
 
         DOCTEST_CHECK_FALSE(Decode_(
-            "colony build_queue 11 = end;", &writes, &diagnostic));
+            "colony build_queue 10 = end;", &writes, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
-            "unknown configuration variable 'colony.build_queue.11'");
+            "unknown configuration variable 'colony.build_queue.10'");
     }
 
     DOCTEST_TEST_CASE("build queue list capacity includes its end marker") {

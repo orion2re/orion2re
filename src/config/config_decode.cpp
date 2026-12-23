@@ -587,8 +587,14 @@ namespace config {
             if (schema->nodes[parent].kind == CONFIG_NODE_ARRAY ||
                 schema->nodes[parent].kind == CONFIG_NODE_MAP ||
                 schema->nodes[parent].kind == CONFIG_NODE_VECTOR) {
-                has_index = Parse_Index(token, &external_index);
-                if (!has_index && token.kind == CFG_TOKEN_IDENTIFIER) {
+                const s_schema_node_descriptor& array = schema->nodes[parent];
+                if (array.array_index_names != nullptr) {
+                    has_index = (token.kind == CFG_TOKEN_IDENTIFIER || token.kind == CFG_TOKEN_INTEGER) &&
+                        Find_Named_Array_Index(array, token.value, &external_index);
+                } else {
+                    has_index = Parse_Index(token, &external_index);
+                }
+                if (array.array_index_names == nullptr && !has_index && token.kind == CFG_TOKEN_IDENTIFIER) {
                     for (size_t index = 0; index < schema->array_index_alias_count; ++index) {
                         const s_array_index_alias_descriptor& alias =
                             schema->array_index_aliases[index];
@@ -599,7 +605,6 @@ namespace config {
                         }
                     }
                 }
-                const s_schema_node_descriptor& array = schema->nodes[parent];
                 const int64_t offset = static_cast<int64_t>(external_index) -
                     array.array_index_base;
                 if (has_index && array.array_element_variable_count != 0 && offset >= 0 &&
@@ -742,7 +747,8 @@ namespace config {
             } else if (schema->nodes[parent].kind == CONFIG_NODE_VECTOR) {
                 selected_variable = schema->nodes[parent].first_variable;
             }
-            canonical_path += "." + (array_selector ? std::to_string(resolved_index) : token.value);
+            canonical_path += "." + (array_selector && schema->nodes[parent].array_index_names == nullptr
+                ? std::to_string(resolved_index) : token.value);
         }
         if (statement->values.empty()) {
             return Fail(statement->location, "assignment requires a value", write_set, diagnostic);

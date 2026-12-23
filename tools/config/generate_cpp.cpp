@@ -368,6 +368,7 @@ namespace config::tool {
                 left.terminator != right.terminator ||
                 left.implicit_terminator != right.implicit_terminator ||
                 left.unique_values != right.unique_values ||
+                left.index_names != right.index_names ||
                 !Same_Symbols_(left.index_aliases, right.index_aliases) ||
                 children[left_index].size() != children[right_index].size()) {
                 return false;
@@ -749,6 +750,16 @@ namespace config::tool {
             }
             output += "const size_t array_index_alias_count = " +
                 std::to_string(array_index_alias_count) + ";\n\n";
+            for (size_t runtime_index = 0; runtime_index < runtime_nodes.size(); ++runtime_index) {
+                const auto& names = schema->nodes[runtime_nodes[runtime_index]].index_names;
+                if (names.empty()) continue;
+                output += "static const char* const generated_array_index_names_" +
+                    std::to_string(runtime_index) + "[] = { ";
+                for (const std::string& name : names) {
+                    output += Cpp_String_(name) + ", ";
+                }
+                output += "nullptr };\n";
+            }
             output += "const s_schema_node_descriptor schema_nodes[] = {\n";
             std::vector<uint32_t> first_children(runtime_nodes.size(), UINT32_MAX);
             std::vector<uint32_t> next_siblings(runtime_nodes.size(), UINT32_MAX);
@@ -799,7 +810,8 @@ namespace config::tool {
                         (node.has_terminator ? "true" : "false") + ", " +
                         std::to_string(node.terminator) + ", " + first_child + ", " +
                         next_sibling + ", " + runtime_type + ", " +
-                        std::to_string(repeated_layout_arrays[node_index] ? node.array_index_base : 0) +
+                        std::to_string(repeated_layout_arrays[node_index] || !node.index_names.empty()
+                            ? node.array_index_base : 0) +
                         ", " +
                         std::to_string(repeated_layout_arrays[node_index] ? node.array_count : 0) + ", " +
                         std::to_string(element_variable_count) + ", " +
@@ -807,7 +819,11 @@ namespace config::tool {
                         (node.unique_values ? "true" : "false") + ", " +
                         std::to_string(node.first_leaf) + ", " +
                         std::to_string(node.last_leaf) + ", " +
-                        std::to_string(node.leaf_index) + " },\n";
+                        std::to_string(node.leaf_index);
+                    if (!node.index_names.empty()) {
+                        output += ", generated_array_index_names_" + std::to_string(runtime_index);
+                    }
+                    output += " },\n";
                 }
             }
             output +=

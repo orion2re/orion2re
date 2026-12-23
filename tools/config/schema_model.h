@@ -228,6 +228,7 @@ namespace config::tool {
         bool implicit_terminator = false;
         bool unique_values = false;
         std::vector<s_symbol> index_aliases;
+        std::vector<std::string> index_names;
         uint32_t first_parameter = UINT32_MAX;
         uint32_t last_parameter = UINT32_MAX;
         uint32_t parameter = UINT32_MAX;

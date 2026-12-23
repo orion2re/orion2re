@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "config/generated/config_groups.h"
@@ -152,6 +153,7 @@ namespace config {
         uint32_t first_leaf;
         uint32_t last_leaf;
         uint32_t leaf_index;
+        const char* const* array_index_names = nullptr;
     };
 
     struct s_variable_location {
@@ -258,6 +260,7 @@ namespace config {
     const s_config_group_descriptor* Get_Config_Group(t_config_group group);
     bool Find_Variable(const char* name, size_t name_length, t_variable_id* variable_id);
     bool Find_Variable_Accessor(const char* name, size_t name_length, s_variable_accessor* accessor);
+    bool Find_Named_Array_Index(const s_schema_node_descriptor& array, std::string_view name, int32_t* index);
     bool Get_Variable_Name(const s_runtime_schema* schema, t_variable_id variable_id, std::string* name);
     bool Get_Variable_Name(t_variable_id variable_id, std::string* name);
     bool Get_Variable_Leaf_Name(const s_runtime_schema* schema,

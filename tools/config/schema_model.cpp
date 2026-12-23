@@ -1435,6 +1435,7 @@ namespace config::tool {
                 const s_json_value* count_value = Member_(type.aggregate, "count");
                 const s_json_value* index_value = Member_(type.aggregate, "index_base");
                 const s_json_value* index_type_value = Member_(type.aggregate, "index_type");
+                const s_json_value* index_names = Member_(type.aggregate, "index_names");
                 const s_json_value* element = Member_(type.aggregate, "element");
                 const s_json_value* fill = Member_(type.aggregate, "fill");
                 const s_json_value* terminator = Member_(type.aggregate, "terminator");
@@ -1508,6 +1509,28 @@ namespace config::tool {
                     }
                     schema->nodes[node_index].index_aliases = index_type.values;
                 }
+                if (index_names != nullptr) {
+                    if (type.node_kind != NODE_ARRAY || index_type_value != nullptr ||
+                        index_names->kind != JSON_ARRAY ||
+                        index_names->values.size() != static_cast<size_t>(count)) {
+                        *diagnostic = schema_path +
+                            ".index_names: expected one name per fixed array element, without index_type";
+                        return false;
+                    }
+                    auto& names = schema->nodes[node_index].index_names;
+                    for (const s_json_value& entry : index_names->values) {
+                        const std::string& name = entry.string_value;
+                        if (entry.kind != JSON_STRING ||
+                            (!Canonical_Name_(name) &&
+                                !(name.size() == 1 && name[0] >= '0' && name[0] <= '9')) ||
+                            std::find(names.begin(), names.end(), name) != names.end()) {
+                            *diagnostic = schema_path +
+                                ".index_names: expected unique identifiers or single digits";
+                            return false;
+                        }
+                        names.push_back(name);
+                    }
+                }
                 if (local_default != nullptr) {
                     if (local_default->kind != JSON_ARRAY ||
                         (type.node_kind == NODE_VECTOR ? local_default->values.size() != static_cast<size_t>(count) : local_default->values.size() > static_cast<size_t>(count)) ||
@@ -1560,6 +1583,9 @@ namespace config::tool {
                     (type.node_kind == NODE_VECTOR ? 1 : 0);
                 for (int64_t index = 0; index < materialized_count; ++index) {
                     const int64_t external = index_base + index;
+                    const std::string selector = index_names != nullptr
+                        ? schema->nodes[node_index].index_names[index]
+                        : std::to_string(external);
                     std::vector<std::string> element_targets;
                     for (const std::string& target : targets) {
                         element_targets.push_back(target + "[" + std::to_string(index) + "]");
@@ -1575,7 +1601,7 @@ namespace config::tool {
                             static_cast<size_t>(index) < local_default->values.size()
                         ? &local_default->values[static_cast<size_t>(index)]
                         : fill;
-                    if (!Build_Node_(root, "", element, element_default, canonical_path + "." + std::to_string(external), schema_path + ".element", effective_group, inherited_metadata, root_binding, element_targets, element_target_expressions, node_index, (int32_t)external, default_from_native, false, aggregate_stack, schema, diagnostic)) {
+                    if (!Build_Node_(root, "", element, element_default, canonical_path + "." + selector, schema_path + ".element", effective_group, inherited_metadata, root_binding, element_targets, element_target_expressions, node_index, (int32_t)external, default_from_native, false, aggregate_stack, schema, diagnostic)) {
                         return false;
                     }
                 }

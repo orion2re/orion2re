@@ -73,6 +73,11 @@ namespace config::tool {
                     parts.push_back(node.id);
                 } else if (node.parent != UINT32_MAX) {
                     const s_node& array = schema->nodes[node.parent];
+                    if (!array.index_names.empty()) {
+                        parts.push_back(array.index_names[node.external_index - array.array_index_base]);
+                        node_index = node.parent;
+                        continue;
+                    }
                     std::string selector = std::to_string(node.external_index);
                     for (const s_symbol& alias : array.index_aliases) {
                         if (alias.value == node.external_index) {

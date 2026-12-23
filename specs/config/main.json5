@@ -5785,16 +5785,18 @@
     build_queue: {
       title: "Automatic build queues",
       description: "Defines the eleven build lists applied by Q and the digit hotkeys.",
-      remarks: "Q selects list 0; keys 1 through 9 select matching list numbers; key 0 selects list 10. Shift plus a digit applies that list to every owned colony from the colony summary. clear_continuous removes Housing and Trade Goods from the editable queue while preserving a purchased front item.",
+      remarks: "Select a preset by its hotkey label: q or a digit from 0 through 9. Hold Shift to apply the same preset to every owned colony from the colony summary. clear_continuous removes Housing and Trade Goods from the editable queue while preserving a purchased front item.",
       examples: [
+        "colony build_queue q = merge automated_factory end;",
         "colony build_queue 1 = prepend design1 end;",
-        "colony build_queue 9 = housing end;",
+        "colony build_queue 0 = clear end;",
       ],
       group: "interface",
       namespace: "colony",
       bind_root: { header: "game/build_queue.h", symbol: "BUILD_QUEUE::presets" },
       type: {
         kind: "array", count: 11, index_base: 0,
+        index_names: ["q", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
         element: { type: {
           kind: "array", count: 200, index_base: 0,
           fill: "end", terminator: "end",
