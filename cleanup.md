@@ -733,6 +733,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Advance strategic fleet travel, arrivals, and wormhole relocation in
         the supplied world, including visit/report flags and turn cleanup.
         Use that world's clock for jump-gate redirects; refresh icons at the live call sites.
+  - [x] Train fleets and officers from the supplied world's instructors,
+        academies, and owner traits. Refresh the assigned system's colony economy
+        on promotion without borrowing the live world's rosters.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

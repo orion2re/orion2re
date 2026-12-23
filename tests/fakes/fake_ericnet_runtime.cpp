@@ -36,14 +36,14 @@ namespace MOX {
 }
 
 namespace OFFICER {
-    bool __cdecl Officer_Has_Special_Skill(game::id_player, game::id_leader leader, int16_t skill_idx) {
+    bool Officer_Has_Special_Skill(const game::s_game_state&, game::id_leader leader, int16_t skill_idx) {
         return leader.id < MAX_LEADERS &&
             skill_idx >= 0x16 && skill_idx <= 0x17 &&
             test::fakes::instructor_bonuses[leader.id][skill_idx - 0x16] != 0;
     }
 
-    int32_t __cdecl Officer_Skill_Bonus(game::id_leader leader, int16_t skill_idx) {
-        return Officer_Has_Special_Skill(game::id_player{0}, leader, skill_idx)
+    int32_t Officer_Skill_Bonus(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {
+        return Officer_Has_Special_Skill(state, leader, skill_idx)
             ? test::fakes::instructor_bonuses[leader.id][skill_idx - 0x16] : 0;
     }
 }

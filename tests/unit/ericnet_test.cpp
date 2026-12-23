@@ -290,7 +290,7 @@ DOCTEST_TEST_CASE("crew turn updates use the best active colony instructor for e
     test::fakes::instructor_bonuses[5][0] = 99;
     state.leaders[5].status = -1;
     int16_t bonuses[MAX_PLAYERS] = {};
-    ERICNET::Best_Instructor_Bonus(bonuses);
+    ERICNET::Best_Instructor_Bonus(state, bonuses);
     DOCTEST_CHECK(bonuses[0] == 5);
     DOCTEST_CHECK(bonuses[1] == 2);
 
@@ -307,7 +307,7 @@ DOCTEST_TEST_CASE("crew turn updates use the best active colony instructor for e
     test_ships::Rows(game::current_state)[3].owner = factions::From_Legacy(MAX_PLAYERS);
     ERICNET::crew_gains_turn_xp = 1;
     MOX::crew_data[CREW_QUALITY_ELITE].experience = 1000;
-    ERICNET::Do_All_Ships_XP_Check();
+    ERICNET::Do_All_Ships_XP_Check(state);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].crew_experience == 16));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[1].crew_experience == 13));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[2].crew_experience == 10));

@@ -239,7 +239,7 @@ namespace COMBFIND {
 }
 
 namespace ERICNET {
-    void __cdecl Do_All_Ships_XP_Check() {}
+    void Do_All_Ships_XP_Check(game::s_game_state&) {}
 }
 
 namespace lostship {
@@ -252,7 +252,7 @@ namespace SETTLER {
 }
 
 namespace OFFICER {
-    void __cdecl Check_For_Officer_Level() {}
+    void Check_For_Officer_Level(game::s_game_state&) {}
     void __cdecl Decrement_Officer_ETA() {}
     void __cdecl Random_Officer_Check(game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);

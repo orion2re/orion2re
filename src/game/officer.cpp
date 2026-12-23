@@ -2342,17 +2342,23 @@ namespace OFFICER {
         return found;
     }
 
+    static void Give_Officer_XP(game::s_game_state& state, game::id_player player, game::id_leader key, int16_t xp_amount);
+
     void __cdecl Check_For_Officer_Level() {
+        Check_For_Officer_Level(current_state);
+    }
+
+    void Check_For_Officer_Level(game::s_game_state& state) {
         const auto [numerator, denominator] = instructor_xp_ratio;
         int16_t instructor_bonuses[MAX_PLAYERS] = {};
         const bool instructor_trains_leaders = numerator > 0 && denominator > 0;
         if (instructor_trains_leaders) {
             // Take the bonuses before any Instructor can level up this turn.
-            ERICNET::Best_Instructor_Bonus(instructor_bonuses);
+            ERICNET::Best_Instructor_Bonus(state, instructor_bonuses);
         }
 
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            const auto& leader = current_state.leaders.at(i);
+            const auto& leader = state.leaders.at(i);
             const auto owner = leader.employer;
 
             // A status of 0 or 1 indicates the leader is in active service (hired or standby)
@@ -2360,7 +2366,7 @@ namespace OFFICER {
                 const int32_t bonus_xp = instructor_trains_leaders
                     ? static_cast<int32_t>(instructor_bonuses[owner.id]) * numerator / denominator : 0;
                 const auto turn_xp = static_cast<int16_t>(std::min(1 + bonus_xp, MAX_OFFICER_XP));
-                Give_Officer_XP(owner, i, turn_xp);
+                Give_Officer_XP(state, owner, leader_slots::Decode(i), turn_xp);
             }
         }
     }
@@ -2865,30 +2871,29 @@ namespace OFFICER {
     }
 
     void __cdecl Give_Officer_XP(game::id_player player_key, game::id_leader key, int16_t xp_amount) {
-        if (key.id >= current_state.leaders.size()) return;
-        int16_t current_level;
-        int16_t new_level;
+        Give_Officer_XP(current_state, player_key, key, xp_amount);
+    }
 
-        auto& leader = current_state.leaders.at(key.id);
-        if (leader.employer == game::NO_PLAYER) {
-            current_level = Get_Officer_Level(key);
-        } else {
-            current_level = OFFICER::Owned_Officer_Level(key);
-        }
+    static void Give_Officer_XP(game::s_game_state& state, game::id_player player_key, game::id_leader key, int16_t xp_amount) {
+        if (key.id >= state.leaders.size()) return;
+        auto& leader = state.leaders.at(key.id);
+        const auto level = [&] {
+            return leader.employer == game::NO_PLAYER
+                ? Get_Officer_Base_Level(leader.xp, 0)
+                : Owned_Officer_Level(state, key);
+        };
+        const auto current_level = level();
 
         const int32_t total_xp = static_cast<int32_t>(leader.xp) + xp_amount;
         leader.xp = static_cast<int16_t>(std::clamp<int32_t>(
             total_xp, std::numeric_limits<int16_t>::min(), MAX_OFFICER_XP));
 
-        if (leader.employer == game::NO_PLAYER) {
-            new_level = Get_Officer_Level(key);
-        } else {
-            new_level = OFFICER::Owned_Officer_Level(key);
-        }
-
-        if (new_level != current_level) {
-            if (leader.type == LEADER_TYPE_COLONY && game::Leader_Assignment_Row(current_state, leader) != -1) {
-                COLCALC::Star_Colony_Calculation(game::Leader_Assignment_Row(current_state, leader), player_key);
+        if (level() != current_level) {
+            if (leader.type == LEADER_TYPE_COLONY) {
+                const auto row = game::Leader_Assignment_Row(state, leader);
+                if (row != -1) {
+                    COLCALC::Star_Colony_Calculation(state, game::Star_Key_At_Row(state, row), player_key);
+                }
             }
             leader.display_level_popup = 1;
         }

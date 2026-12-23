@@ -70,14 +70,14 @@ namespace NEXTTURN {
         aitech::Apply_Evolutionary_Upgrades(world);
         EVENTS::Determine_Event();
         SHIPMOVE::Unmark_Just_Built_AI_Ships(*world);
-        ERICNET::Do_All_Ships_XP_Check();
+        ERICNET::Do_All_Ships_XP_Check(*world);
         EVENTS::Event_Twiddle();
         lostship::Lose_Out_Of_Range_Ships();
         COLCALC::Compute_Blockades();
         SETTLER::Move_Settlers(*world);
         COLCALC::All_Colony_Calculations();
         SHIPMOVE::Allocate_New_Ship_Slots();
-        OFFICER::Check_For_Officer_Level();
+        OFFICER::Check_For_Officer_Level(*world);
         OFFICER::Decrement_Officer_ETA();
         invasion::Check_All_Rebellions();
         INITSHIP::Repair_Ships_At_Colonies(*world);

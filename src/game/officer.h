@@ -97,6 +97,7 @@ namespace OFFICER {
     int16_t Owned_Officer_Level(const s_leader_data& leader, bool warlord);
 
     int32_t __cdecl Officer_Skill_Bonus(game::id_leader leader, int16_t skill_idx);
+    int32_t Officer_Skill_Bonus(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx);
     inline int32_t Officer_Skill_Bonus(uint32_t, int16_t catalog_slot, int16_t skill_idx) {
         return Officer_Skill_Bonus(leader_slots::Decode(catalog_slot), skill_idx);
     }
@@ -112,6 +113,7 @@ namespace OFFICER {
     }
 
     bool __cdecl Officer_Has_Special_Skill(game::id_player player, game::id_leader leader, int16_t skill_idx);
+    bool Officer_Has_Special_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx);
     inline bool Officer_Has_Special_Skill(game::id_player player, int16_t catalog_slot, int16_t skill_idx) {
         return Officer_Has_Special_Skill(player, leader_slots::Decode(catalog_slot), skill_idx);
     }
@@ -196,6 +198,7 @@ namespace OFFICER {
 
     int8_t __cdecl Officer_Made_Level_Report(game::id_player player_idx, int8_t process_popups);
     void __cdecl Check_For_Officer_Level();
+    void Check_For_Officer_Level(game::s_game_state& state);
     void __cdecl Decrement_Officer_ETA();
     void __cdecl Random_Officer_Check(game::id_player player_idx);
     void __cdecl Generate_Random_Officer(game::id_player player_index);

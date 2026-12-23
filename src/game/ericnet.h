@@ -54,7 +54,7 @@ namespace ERICNET {
     /**
      * Applies periodic experience gains to all eligible ships.
      */
-    void __cdecl Do_All_Ships_XP_Check();
+    void Do_All_Ships_XP_Check(game::s_game_state& state);
 
     /**
      * Grants academy-based experience for a ship at its current location.
@@ -87,5 +87,5 @@ namespace ERICNET {
      * Computes each player's best instructor bonus from available leaders.
      * @param instructor_bonus_by_player Output array indexed by player.
      */
-    void __cdecl Best_Instructor_Bonus(int16_t* instructor_bonus_by_player);
+    void Best_Instructor_Bonus(const game::s_game_state& state, int16_t* instructor_bonus_by_player);
 } // namespace ERICNET

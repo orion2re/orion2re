@@ -438,6 +438,7 @@ namespace COLCALC {
     void __cdecl Compute_Star_Colony_Stuff(s_star_data* star);
 
     void __cdecl Star_Colony_Calculation(int16_t star_idx, game::id_player player_idx);
+    void Star_Colony_Calculation(game::s_game_state& state, game::id_star star, game::id_player player);
 
     void __cdecl Init_Surrenders();
 
