@@ -725,6 +725,8 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
         that world's allocated message slices, preserving turn notice order.
   - [x] Queue ongoing notices from the supplied world's event records and
         recipients. Keep the April Fools calendar check in the live wrapper.
+  - [x] Apply NPC treaty jealousy using the supplied world's relations,
+        difficulty, and RNG. Preserve eligibility, mirror updates, and draw order.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

@@ -92,8 +92,8 @@ namespace npcdiplo {
     /// Performs direct NPC-to-NPC technology trades.
     void __cdecl NPC_Tech_Exchange();
 
-    /// Applies treaty jealousy penalties on higher difficulties.
-    void __cdecl NPC_Treaty_Hatred();
+    /// Applies treaty jealousy penalties using the supplied state's difficulty and RNG.
+    void NPC_Treaty_Hatred(game::s_game_state& state);
 
     /// Builds a filtered list of technologies one player can gain from another.
     /// @param player_idx Player evaluating the technology values.

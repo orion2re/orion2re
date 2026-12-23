@@ -66,6 +66,63 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relat
     DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 25);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the supplied relations, difficulty, and RNG") {
+    auto hard = std::make_unique<game::s_game_state>();
+    hard->player_count = 5;
+    hard->rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    hard->random_seed = 3;
+    auto& human = hard->players[0];
+    human.objectives = PLAYER_OBJECTIVE_HUMAN;
+    for (int16_t slot = 1; slot < hard->player_count; ++slot) {
+        hard->players[slot].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        hard->players[slot].personality = PLAYER_PERSONALITY_RUTHLESS;
+        human.contact[slot] = 1;
+        human.relations[slot] = 14;
+        hard->players[slot].relations[0] = 10;
+    }
+    human.treaty[1] = 1;
+    hard->players[4].personality = PLAYER_PERSONALITY_PACIFIST;
+
+    auto impossible = std::make_unique<game::s_game_state>(*hard);
+    impossible->rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+    impossible->random_seed = 1;
+    auto& other_human = impossible->players[0];
+    other_human.treaty[1] = 2;
+    other_human.trade_treaty[1] = other_human.research_treaty[1] = 1;
+    other_human.tech_applications[TECH_APP_XENO_PSYCHOLOGY] = TECH_RESEARCH_STATUS_RESEARCHED;
+    other_human.relations[2] = -99;
+    other_human.contact[3] = 0;
+    const auto impossible_before = std::make_unique<game::s_game_state>(*impossible);
+
+    auto& live = game::current_state;
+    live = *hard;
+    live.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    live.random_seed = 42;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    auto expected_hard = std::make_unique<game::s_game_state>(*hard);
+    // Score 50: seed 3 misses the first roll and hits the second, in slot order.
+    expected_hard->players[2].relations[0] = 14;
+    expected_hard->players[0].relations[3] = expected_hard->players[3].relations[0] = 13;
+    expected_hard->random_seed = 465823161u;
+
+    npcdiplo::NPC_Treaty_Hatred(*hard);
+
+    DOCTEST_CHECK(*hard == *expected_hard);
+    DOCTEST_CHECK(*impossible == *impossible_before);
+    DOCTEST_CHECK(live == *live_before);
+
+    auto expected_impossible = std::make_unique<game::s_game_state>(*impossible);
+    // Xeno Psychology turns 300 into 200. The one eligible NPC still consumes a roll.
+    expected_impossible->players[0].relations[2] = expected_impossible->players[2].relations[0] = -100;
+    expected_impossible->random_seed = 1103527590u;
+
+    npcdiplo::NPC_Treaty_Hatred(*impossible);
+
+    DOCTEST_CHECK(*impossible == *expected_impossible);
+    DOCTEST_CHECK(*hard == *expected_hard);
+    DOCTEST_CHECK(live == *live_before);
+}
+
 DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 3;

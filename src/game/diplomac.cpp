@@ -729,7 +729,7 @@ namespace diplomac {
 
     void __cdecl End_Of_Turn_Diplomacy_Adjustments() {
         Diplomacy_Broken_Contacts();
-        npcdiplo::NPC_Treaty_Hatred();
+        npcdiplo::NPC_Treaty_Hatred(game::current_state);
         DIP_SCRN::Add_Diplomacy_Turn_Summary_Messages();
 
         // Store current treaties as last turn's state
