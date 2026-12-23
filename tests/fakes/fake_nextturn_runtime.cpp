@@ -97,11 +97,11 @@ namespace MAINSCR {
 }
 
 namespace COLCALC {
-    void __cdecl All_Colony_Calculations() {
+    void Refresh_Colony_Economy(game::s_game_state& state) {
         TEST_NEXTTURN::colony_calculation_population_growth_scope[colony_calculation_count] = population_growth_scope_active;
         if (colony_calculation_count++ == 0) {
-            game::current_state.players[0].surplus_bc = 20;
-            game::current_state.players[0].research_produced = 7;
+            state.players[0].surplus_bc = 20;
+            state.players[0].research_produced = 7;
         }
     }
 

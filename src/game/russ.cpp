@@ -72,11 +72,10 @@ namespace RUSS {
     }
 
     int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count) {
-        auto choice = Choose_Weighted_Index_U32(weights, count > 0 ? (uint32_t)count : 0);
-        return choice ? (int16_t)*choice : -1;
+        return Get_Weighted_Choice_Int(game::current_state, weights, count);
     }
 
-    std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count) {
+    static std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count) {
         const uint8_t* bytes = (const uint8_t*)weights;
         uint32_t total_weight = 0;
         for (uint32_t i = 0; i < count; ++i) {
@@ -87,7 +86,7 @@ namespace RUSS {
             return std::nullopt;
         }
 
-        uint32_t roll = game_random::Random((int32_t)total_weight);
+        uint32_t roll = game_random::Random(state, total_weight);
         uint32_t selected_index = 0;
 
         if (unaligned::Load<uint32_t>(bytes) < roll) {
@@ -98,6 +97,15 @@ namespace RUSS {
         }
 
         return selected_index;
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count) {
+        return Choose_Weighted_Index_U32(game::current_state, weights, count);
+    }
+
+    int16_t Get_Weighted_Choice_Int(game::s_game_state& state, const uint32_t* weights, int16_t count) {
+        auto choice = Choose_Weighted_Index_U32(state, weights, count > 0 ? (uint32_t)count : 0);
+        return choice ? (int16_t)*choice : -1;
     }
 
     void __cdecl Release_All_Blocks(void* segment) {
@@ -177,13 +185,17 @@ namespace RUSS {
     }
 
     void __cdecl Shuffle_Sint(int16_t* data, int16_t count) {
+        Shuffle_Sint(game::current_state, data, count);
+    }
+
+    void Shuffle_Sint(game::s_game_state& state, int16_t* data, int16_t count) {
         if (count <= 0) {
             return;
         }
 
         uint8_t* bytes = (uint8_t*)data;
         for (int16_t i = 0; i < count; ++i) {
-            int32_t random_offset = game_random::Random((int32_t)count - i);
+            int32_t random_offset = game_random::Random(state, (int32_t)count - i);
 
             int16_t target_idx = (int16_t)(i + random_offset - 1);
 

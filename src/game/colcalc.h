@@ -332,8 +332,12 @@ namespace COLCALC {
     void __cdecl Ghost_Colony_Stuff(game::id_colony colony_id);
 
     void __cdecl Apply_All_Colony_Changes();
+    // The live follow-up depends on occupancy before growth, not after it.
+    enum class e_colony_population_step { suspended, empty_at_start, processed };
+    e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id);
     void __cdecl Do_Surrenders();
     void __cdecl All_Colony_Calculations();
+    void Refresh_Colony_Economy(game::s_game_state& state);
     void __cdecl Apply_All_Player_Changes();
     /** Refreshes system blockade flags without applying diplomatic penalties. */
     void Recompute_Blockade_Flags(game::s_game_state& world);
