@@ -335,6 +335,8 @@ namespace COLCALC {
     void __cdecl Do_Surrenders();
     void __cdecl All_Colony_Calculations();
     void __cdecl Apply_All_Player_Changes();
+    /** Refreshes system blockade flags without applying diplomatic penalties. */
+    void Recompute_Blockade_Flags(game::s_game_state& world);
     void __cdecl Compute_Blockades();
 
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
