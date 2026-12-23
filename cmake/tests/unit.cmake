@@ -1101,6 +1101,10 @@ orion2re_add_game_test(test_trade
     tests/unit/trade_test.cpp
 )
 
+orion2re_add_game_test(test_contact
+    tests/unit/contact_test.cpp
+)
+
 orion2re_add_unit_test(test_dip_scrn_network
     SOURCES tests/unit/dip_scrn_network_test.cpp
     PRODUCTION_SOURCES src/game/dip_scrn_network.cpp

@@ -81,7 +81,7 @@ namespace NEXTTURN {
         invasion::Check_All_Rebellions();
         INITSHIP::Repair_Ships_At_Colonies(*world);
         COLONIZE::Allocate_New_Colony_Slots();
-        CONTACT::Compute_Contacts();
+        CONTACT::Compute_Contacts(*world);
         diplomac::Determine_First_Contacts();
         SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags();
         diplomac::Determine_Diplomacy_Messages();
