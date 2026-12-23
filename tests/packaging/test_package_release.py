@@ -6,6 +6,7 @@ from pathlib import Path
 import plistlib
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -307,8 +308,7 @@ class PackagingTests(unittest.TestCase):
         archive = self.mac_archive(link_target=synthetic_executable("osx-arm64") + b"bundle-signature-fixture")
         packaging.verify_archive(archive, "osx-arm64", self.mods)
 
-    @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
-    def test_native_ditto_packaging(self):
+    def native_mac_build(self):
         exe = self.build / "orion2re"
         exe.write_bytes(synthetic_executable("osx-arm64"))
         exe.chmod(0o755)
@@ -322,7 +322,10 @@ class PackagingTests(unittest.TestCase):
         resources.mkdir()
         icon = b"icns\x00\x00\x00\x08"
         (resources / "orion2re.icns").write_bytes(icon)
-        real_run = packaging.subprocess.run
+        return icon
+
+    def package_native_mac(self, version):
+        real_run = subprocess.run
 
         def run(command, **kwargs):
             # The fixture is only a Mach-O header, not signable executable code.
@@ -330,10 +333,15 @@ class PackagingTests(unittest.TestCase):
                 return None
             return real_run(command, **kwargs)
 
+        with mock.patch.object(packaging.subprocess, "run", side_effect=run):
+            return self.package("osx-arm64", version=version)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
+    def test_native_ditto_packaging(self):
+        icon = self.native_mac_build()
         for version in (None, "main", "v2.0.0"):
             with self.subTest(version=version):
-                with mock.patch.object(packaging.subprocess, "run", side_effect=run):
-                    archive = self.package("osx-arm64", version=version)
+                archive = self.package_native_mac(version)
                 packaging.verify_archive(archive, "osx-arm64", self.mods, version=version)
                 with zipfile.ZipFile(archive) as result:
                     self.assertEqual(result.read(f"{packaging.APP}/Contents/Resources/orion2re.icns"), icon)
@@ -345,6 +353,29 @@ class PackagingTests(unittest.TestCase):
                         self.assertNotIn(packaging.CONFIG_PATH, result.namelist())
                         self.assertNotIn(bundled_config, result.namelist())
                 archive.unlink()
+
+    @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
+    def test_native_ditto_omits_extended_attributes(self):
+        self.native_mac_build()
+        stage_distribution = packaging.stage_distribution
+
+        def stage_with_attributes(platform, build_dir, stage, **kwargs):
+            stage_distribution(platform, build_dir, stage, **kwargs)
+            # Staging copies can drop xattrs, so tag the archiver's inputs directly.
+            paths = [stage / "orion2re", stage / "data/base.zip"]
+            if kwargs["version"] == "v2.0.0":
+                paths.append(stage / packaging.CONFIG_PATH)
+            for path in paths:
+                subprocess.run(["xattr", "-w", "com.example.orion2re-test", "1", str(path)], check=True)
+
+        with mock.patch.object(packaging, "stage_distribution", side_effect=stage_with_attributes):
+            for version in ("main", "v2.0.0"):
+                with self.subTest(version=version):
+                    archive = self.package_native_mac(version)
+                    with zipfile.ZipFile(archive) as result:
+                        sidecars = [name for name in result.namelist()
+                                    if "__MACOSX" in name.split("/") or Path(name).name.startswith("._")]
+                        self.assertEqual(sidecars, [])
 
 
 if __name__ == "__main__":
