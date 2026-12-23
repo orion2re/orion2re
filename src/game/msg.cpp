@@ -271,7 +271,7 @@ namespace MSG_ {
                     case MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE: {
                         const auto& transit = colony_msg.c.settlers_enroute;
                         snprintf(out_text, out_text_size, "%u settler%s enroute to %s, ETA %u turn%s",
-                            (unsigned)transit.count, transit.count == 1 ? "" : "s",
+                            (unsigned)transit.count, transit.count == 1 ? " is" : "s are",
                             planet_name, (unsigned)transit.eta, transit.eta == 1 ? "" : "s");
                         return;
                     }
