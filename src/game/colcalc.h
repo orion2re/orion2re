@@ -479,6 +479,7 @@ namespace COLCALC {
 
 
     uint8_t __cdecl Leader_At_Anomaly(s_leader_data* leader);
+    uint8_t Leader_At_Anomaly(const game::s_game_state& world, const s_leader_data* leader);
 
     void __cdecl All_Colony_Calculations();
 

@@ -501,7 +501,7 @@ namespace COLCALC {
         // Process Leaders
         for (int i = 0; i < MAX_LEADERS; ++i) {
             auto* leader = &world.leaders.at(i);
-            if (Player_Owns_Officer(plr, leader) && (&world != &current_state || Leader_At_Anomaly(leader) == 0)) {
+            if (Player_Owns_Officer(plr, leader) && Leader_At_Anomaly(world, leader) == 0) {
                 uint32_t skills = leader->general_skills;
 
                 if (skills & LEADER_GENERAL_SKILL_MEGAWEALTH2) {
@@ -850,7 +850,7 @@ namespace COLCALC {
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
             auto* leader = &world.leaders.at(i);
             if (plr->id != game::NO_PLAYER && leader->employer == plr->id && leader->status >= 0 && leader->status < 3) {
-                if (&world != &current_state || Leader_At_Anomaly(leader) == 0) {
+                if (Leader_At_Anomaly(world, leader) == 0) {
                     plr->maintenance[5] += OFFICER::Officer_Maintenance(world, plr->id, leader->id);
 
                     int32_t cp_val = 0;

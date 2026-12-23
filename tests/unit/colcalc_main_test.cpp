@@ -667,6 +667,180 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured command-point values a
     DOCTEST_CHECK(game::current_state.players[0].command_points_used == 13);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "detached economy totals use their own colonies and leader anomaly state") {
+    auto& live = game::current_state;
+    live.player_count = 2;
+    live.next_star_id = 700;
+    live.next_planet_id = 800;
+    live.next_colony_id = 900;
+    live.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+    const auto first_star = game::Create_Star(live);
+    const auto second_star = game::Create_Star(live);
+    DOCTEST_REQUIRE(first_star);
+    DOCTEST_REQUIRE(second_star);
+    const auto first_planet = game::Create_Planet(live, {.star_id = *first_star});
+    const auto second_planet = game::Create_Planet(live, {.star_id = *second_star});
+    DOCTEST_REQUIRE(first_planet);
+    DOCTEST_REQUIRE(second_planet);
+    const auto first_colony = game::Create_Colony(live, {.owner = 0, .planet_id = *first_planet, .n_pops = 2});
+    const auto second_colony = game::Create_Colony(live, {.owner = 1, .planet_id = *second_planet, .n_pops = 5});
+    DOCTEST_REQUIRE(first_colony);
+    DOCTEST_REQUIRE(second_colony);
+    auto& first = live.colonies.at(*first_colony);
+    first.production[ECON_FOOD] = 6;
+    first.production[ECON_INDUSTRY] = 8;
+    first.production[ECON_RESEARCH] = 10;
+    first.production[ECON_BC] = 12;
+    first.maintenance[ECON_FOOD] = 2;
+    first.maintenance[ECON_BC] = 3;
+    first.buildings[BUILDING_STAR_BASE] = 1;
+    auto& second = live.colonies.at(*second_colony);
+    second.production[ECON_FOOD] = 9;
+    second.production[ECON_INDUSTRY] = 15;
+    second.production[ECON_RESEARCH] = 21;
+    second.production[ECON_BC] = 25;
+    second.maintenance[ECON_FOOD] = 3;
+    second.maintenance[ECON_BC] = 7;
+    second.buildings[BUILDING_BATTLESTATION] = 1;
+    auto& leader = live.leaders[0];
+    leader.id = game::id_leader{0};
+    leader.type = LEADER_TYPE_COLONY;
+    leader.employer = game::id_player{0};
+    leader.status = 1;
+    leader.eta = 0;
+    leader.general_skills = LEADER_GENERAL_SKILL_MEGAWEALTH |
+        LEADER_GENERAL_SKILL_RESEARCHER | LEADER_GENERAL_SKILL_OPERATIONS;
+    leader.Set_Star_Location(*first_star);
+    live.leaders[1] = leader;
+    live.leaders[1].id = game::id_leader{1};
+    live.leaders[1].general_skills = 0;
+    COLCALC::command_points = {5, 2, 4, 6, 1, 3, 5, 3};
+
+    for (const auto [detached_anomaly, relocated] : {
+             std::pair{true, false}, std::pair{false, false}, std::pair{true, true}}) {
+        DOCTEST_CAPTURE(detached_anomaly);
+        DOCTEST_CAPTURE(relocated);
+        auto detached = std::make_unique<game::s_game_state>(live);
+        auto& world = *detached;
+        std::swap(world.star_order[0], world.star_order[1]);
+        world.star_order_sorted = false;
+        world.colonies.at(*first_colony).owner = game::id_player{1};
+        world.colonies.at(*second_colony).owner = game::id_player{0};
+        world.players[0].traits[TRAIT_WARLORD] = 1;
+        if (relocated) {
+            world.leaders[0].Set_Star_Location(*second_star);
+            world.leaders[1].Set_Star_Location(*second_star);
+        }
+        world.events.records[EVENT_TIME_SPACE_ANOMALY] = {
+            .status = 2, .star_target = detached_anomaly ? *first_star : *second_star};
+        live.events.records[EVENT_TIME_SPACE_ANOMALY] = {
+            .status = 2, .star_target = detached_anomaly ? *second_star : *first_star};
+        const auto live_before = std::make_unique<game::s_game_state>(live);
+        const auto level = OFFICER::Owned_Officer_Level(world, game::id_leader{0});
+        const bool suspended = detached_anomaly && !relocated;
+        const int leader_bonus = suspended ? 0 : level + 1;
+        const int full_upkeep = OFFICER::Officer_Maintenance(world, game::id_player{0}, game::id_leader{0}) +
+            OFFICER::Officer_Maintenance(world, game::id_player{0}, game::id_leader{1});
+        DOCTEST_REQUIRE(full_upkeep > 0);
+        const int upkeep = suspended ? 0 : full_upkeep;
+        auto& player = world.players[0];
+
+        COLCALC::Update_Player_Stats(world, &player);
+
+        DOCTEST_CHECK((player.total_pop == 5));
+        DOCTEST_CHECK((player.industry_produced == 15));
+        DOCTEST_CHECK((player.research_produced == 21 + leader_bonus * 5));
+        DOCTEST_CHECK((player.bc_produced == 28 + (suspended ? 0 : 10)));
+        DOCTEST_CHECK((player.command_points == 12 + leader_bonus * 2));
+        DOCTEST_CHECK((player.maintenance[5] == upkeep));
+        DOCTEST_CHECK((player.total_maintenance == 7 + upkeep));
+        DOCTEST_CHECK(live == *live_before);
+
+        COLCALC::Compute_Player_Maintenance(world, &player, nullptr);
+        DOCTEST_CHECK((player.command_points == 12 + leader_bonus * 2));
+        DOCTEST_CHECK((player.maintenance[5] == upkeep));
+        const auto detached_before = std::make_unique<game::s_game_state>(world);
+        COLCALC::Update_Player_Stats(&live.players[0]);
+        DOCTEST_CHECK((live.players[0].total_pop == 2));
+        DOCTEST_CHECK((live.players[0].industry_produced == 8));
+        DOCTEST_CHECK((live.players[0].bc_produced == 14 + (detached_anomaly ? 10 : 0)));
+        DOCTEST_CHECK(world == *detached_before);
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony production refresh keeps two detached economies independent") {
+    auto& live = game::current_state;
+    live.player_count = 2;
+    live.next_star_id = 700;
+    live.next_planet_id = 800;
+    live.next_colony_id = 900;
+    live.players[0].objectives = live.players[1].objectives = PLAYER_OBJECTIVE_HUMAN;
+    const auto star = game::Create_Star(live);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(live, {.star_id = *star, .size = PLANET_SIZE_MEDIUM,
+        .gravity_class = PLANET_GRAVITY_NORMAL_G, .climate = PLANET_CLIMATE_TERRAN, .food_per_farmer = 4});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(live, {.owner = 0, .planet_id = *planet, .n_pops = 2});
+    DOCTEST_REQUIRE(colony);
+    live.players[0].home_planet_id = *planet;
+    auto& populated = live.colonies.at(*colony);
+    populated.buildings[BUILDING_CAPITOL] = 1;
+    populated.pop[0] = {.profession = POP::PROF_FARMER, .assigned = true};
+    populated.pop[1] = populated.pop[0];
+    auto first = std::make_unique<game::s_game_state>(live);
+    auto second = std::make_unique<game::s_game_state>(live);
+    auto& other = second->colonies.at(*colony);
+    other.owner = game::id_player{1};
+    other.n_pops = 5;
+    other.buildings[BUILDING_AUTOMATED_FACTORY] = 1;
+    other.buildings[BUILDING_RESEARCH_LAB] = 1;
+    for (int i = 0; i < other.n_pops; ++i) {
+        other.pop[i] = {.group = 1, .profession = POP::PROF_FARMER, .assigned = true, .original_owner = game::id_player{1}};
+    }
+    second->players[1].home_planet_id = *planet;
+    second->players[1].traits[TRAIT_CYBERNETIC] = 1;
+    second->planets.at(*planet).food_per_farmer = 8;
+    TECHDATA::buildings[BUILDING_AUTOMATED_FACTORY].maintenance = 2;
+    TECHDATA::buildings[BUILDING_RESEARCH_LAB].maintenance = 3;
+
+    DOCTEST_SUBCASE("opposing live economy") {
+        live.planets.at(*planet).food_per_farmer = 0;
+        live.players[0].traits[TRAIT_CYBERNETIC] = 1;
+        live.colonies.at(*colony).n_pops = 1;
+    }
+    DOCTEST_SUBCASE("no live colony or planet with the same key") {
+        game::Reset_Colonies(live);
+        game::Reset_Planets(live);
+    }
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    const auto refresh = [&](game::s_game_state& world, game::id_player owner) {
+        COLCALC::Pre_Import_Computing(world, *colony, &world.colonies.at(*colony));
+        COLCALC::Update_Player_Stats(world, &world.players[owner.id]);
+    };
+
+    refresh(*first, game::id_player{0});
+    DOCTEST_CHECK(*second == *second_before);
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+    refresh(*second, game::id_player{1});
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(live == *live_before);
+    const auto& ordinary = first->colonies.at(*colony);
+    DOCTEST_CHECK((ordinary.food2_per_farmer == 4));
+    DOCTEST_CHECK((ordinary.maintenance[ECON_FOOD] == 2));
+    DOCTEST_CHECK((ordinary.maintenance[ECON_INDUSTRY] == 0));
+    DOCTEST_CHECK((other.food2_per_farmer == 8));
+    DOCTEST_CHECK((other.maintenance[ECON_FOOD] == 3));
+    DOCTEST_CHECK((other.maintenance[ECON_INDUSTRY] == 3));
+    DOCTEST_CHECK((other.maintenance[ECON_BC] == 5));
+    DOCTEST_CHECK(ordinary.production[ECON_FOOD] != other.production[ECON_FOOD]);
+    DOCTEST_CHECK((first->players[0].total_pop == 2));
+    DOCTEST_CHECK((second->players[1].total_pop == 5));
+    refresh(*first, game::id_player{0});
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(live == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "negative command-point settings retain signed capacity and summary semantics") {
     const int8_t values[] = {-1, -128};
     char starting_msg[] = "starting";
