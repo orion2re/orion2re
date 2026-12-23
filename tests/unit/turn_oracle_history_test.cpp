@@ -13,6 +13,7 @@
 #include "game/settler_serialization.h"
 #include "game/ship_serialization.h"
 #include "game/ship_slots.h"
+#include "game/star_serialization.h"
 #include "game/turn_oracle_history.h"
 #include "game/history_serialization.h"
 
@@ -91,7 +92,8 @@ namespace {
     constexpr std::string_view CONFIG_HASH = "v2:15950b9d29e49a6033fd1df8cd6c53cafb3462dfbaf9c2350a991e84520d4a0a";
 
     // ship_kind: zero is an empty roster, one an unmaterialized row, two a retired record.
-    std::vector<uint8_t> Make_Save(bool keyed, int ship_kind = 0, uint16_t ui_lock = 0) {
+    std::vector<uint8_t> Make_Save(bool keyed, int ship_kind = 0, uint16_t ui_lock = 0,
+        size_t* first_message = nullptr, bool with_star = false) {
         std::vector<uint8_t> bytes(605, 0);
         bytes[0] = 0xe1;
         bytes[46] = keyed ? SERIAL::KEYED_STATE_VERSION : SAVEGAME::GAME_ORIGIN_VERSION;
@@ -106,7 +108,18 @@ namespace {
         };
         zeroes(keyed ? 2 + 4 + 2 + 4 : 2); // Colony roster, reservations, queue keys.
         zeroes(keyed ? 6 : 2);             // Planets.
-        zeroes(keyed ? 6 : 2);             // Stars.
+        if (with_star) {
+            bytes.insert(bytes.end(), {1, 0}); // One star, in slot 0.
+            if (keyed) bytes.insert(bytes.end(), {1, 0, 0, 0, 0, 0, 0, 0}); // Next key, record key.
+            constexpr size_t legacy_star_bytes = SERIAL::NARROW_LINK_STAR_BYTES - 10;
+            const auto start = bytes.size();
+            zeroes(keyed ? SERIAL::STAR_BYTES : legacy_star_bytes);
+            const auto orbit_width = keyed ? sizeof(uint32_t) : sizeof(uint16_t);
+            const auto orbit_start = start + SERIAL::NARROW_RELOCATION_OFFSET - 20 + (keyed ? 4 : 0);
+            std::fill_n(bytes.begin() + orbit_start, 5 * orbit_width, 0xff); // No planets.
+        } else {
+            zeroes(keyed ? 6 : 2);
+        }
         for (uint8_t slot = 0; slot < MAX_LEADERS; ++slot) {
             if (keyed) bytes.insert(bytes.end(), {slot, 0, 0, 0});
             zeroes(SERIAL::LEGACY_LEADER_BYTES);
@@ -156,6 +169,7 @@ namespace {
                 SERIAL::Write_Legacy_Event(writer, *roster, event, type);
             bytes.insert(bytes.end(), record.begin(), record.begin() + writer.Length());
         }
+        if (first_message) *first_message = bytes.size();
         for (int i = 0; i < MAX_MESSAGES; ++i) {
             bytes.push_back(0x7f);
             zeroes((keyed ? SERIAL::MESSAGE_BYTES : SERIAL::LEGACY_MESSAGE_BYTES) - 1);
@@ -288,6 +302,67 @@ DOCTEST_TEST_CASE("oracle compares released positional v8 with keyed v9 after di
     }
     DOCTEST_CHECK_FALSE(compare());
     DOCTEST_CHECK_FALSE(turn_oracle::Compare_Files(actual, canonical, &error));
+}
+
+DOCTEST_TEST_CASE("oracle equates only legacy transit scrap destinations with keyed no destination") {
+    s_history_fixture fixture;
+    const auto canonical = turn_oracle::Turn_Path(fixture.directory, 0);
+    const auto actual = turn_oracle::Turn_Path(fixture.directory, 1);
+    size_t legacy_offset = 0, keyed_offset = 0;
+    auto legacy = Make_Save(false, 0, 0, &legacy_offset, true);
+    auto keyed = Make_Save(true, 0, 0, &keyed_offset, true);
+    s_MSG notice{};
+    notice.msg_type = MSG_TYPE_SCRAP_SHIP;
+    notice.priority = 2;
+    notice.u.scrap_ship.refund_bc = 17;
+    notice.u.scrap_ship.ship_idx = 3;
+    const auto write_legacy = [&](int16_t location) {
+        SERIAL::Writer_ writer(legacy.data() + legacy_offset, SERIAL::LEGACY_MESSAGE_BYTES, "test legacy notice overflow");
+        SERIAL::Write_Legacy_Message(&writer, &notice);
+        // The positional payload puts the packed location immediately after type and priority.
+        SERIAL::Writer_ location_writer(legacy.data() + legacy_offset + 2, sizeof(int16_t), "test location overflow");
+        location_writer.Write_Int16(location);
+    };
+    const auto write_keyed = [&](const s_MSG& draft) {
+        SERIAL::Writer_ writer(keyed.data() + keyed_offset, SERIAL::MESSAGE_BYTES, "test keyed notice overflow");
+        SERIAL::Write_Message(&writer, &draft);
+    };
+    std::string error;
+    const auto compare = [&]() {
+        DOCTEST_REQUIRE(turn_oracle::Write_File(canonical, legacy, &error));
+        DOCTEST_REQUIRE(turn_oracle::Write_File(actual, keyed, &error));
+        return turn_oracle::Compare_Files(canonical, actual, &error);
+    };
+    write_keyed(notice);
+    for (const int location : {SHIP_LOCATION_MOVING_OFFSET, SHIP_LOCATION_WORMHOLE_OFFSET, SHIP_LOCATION_MOVING_OFFSET + 1}) {
+        write_legacy(location);
+        DOCTEST_CHECK_MESSAGE(compare(), error);
+        DOCTEST_CHECK_MESSAGE(turn_oracle::Compare_Files(actual, canonical, &error), error);
+    }
+    write_legacy(SHIP_LOCATION_MOVING_OFFSET + 2);
+    DOCTEST_CHECK_FALSE(compare()); // Neither a star slot nor Antares.
+    write_legacy(0);
+    DOCTEST_CHECK_FALSE(compare()); // A ship scrapped at a star must retain its location.
+
+    auto changed = notice;
+    changed.u.scrap_ship.destination = {game::e_star_destination::star, game::id_star{0}};
+    write_keyed(changed);
+    DOCTEST_CHECK_MESSAGE(compare(), error);
+    write_legacy(SHIP_LOCATION_MOVING_OFFSET);
+    DOCTEST_CHECK_FALSE(compare()); // Keyed destinations are not ignored.
+
+    changed = notice;
+    ++changed.u.scrap_ship.refund_bc;
+    write_keyed(changed);
+    DOCTEST_CHECK_FALSE(compare());
+    changed = notice;
+    ++changed.u.scrap_ship.ship_idx;
+    write_keyed(changed);
+    DOCTEST_CHECK_FALSE(compare());
+    changed = notice;
+    ++changed.priority;
+    write_keyed(changed);
+    DOCTEST_CHECK_FALSE(compare());
 }
 
 DOCTEST_TEST_CASE("oracle permits a fresh colony key in a reused slot but rejects permuted slots") {

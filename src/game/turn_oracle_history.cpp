@@ -885,11 +885,16 @@ namespace turn_oracle {
                 const auto type = static_cast<int8_t>(*record);
                 const size_t offset = type == MSG_TYPE_HYPERSPACE_BEAST ? 4 : 2;
                 const auto slot = static_cast<int16_t>(record[offset] | record[offset + 1] << 8);
+                // Legacy scrap notices kept the packed ship location, but displayed
+                // transit scraps without a star. Keyed notices store no destination.
+                const bool scrap_in_transit = type == MSG_TYPE_SCRAP_SHIP &&
+                    slot >= SHIP_LOCATION_MOVING_OFFSET && slot < SHIP_LOCATION_LIMIT &&
+                    slot % SHIP_LOCATION_STEP <= star_count; // Includes the legacy Antares slot.
                 game::s_star_destination destination;
                 if ((type == MSG_TYPE_HYPERSPACE_BEAST || type == MSG_TYPE_FAILED_RETREAT) &&
                     (slot == star_count || slot == game::ANTARES_POSITION)) {
                     destination = {game::e_star_destination::antares, game::NO_STAR};
-                } else if (slot >= 0) {
+                } else if (slot >= 0 && !scrap_in_transit) {
                     destination = slot < star_count ? game::Destination_At_Row(roster, slot)
                         : game::s_star_destination{game::e_star_destination::star, game::id_star{static_cast<uint32_t>(slot)}};
                 }
