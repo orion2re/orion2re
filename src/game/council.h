@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 struct s_colors;
 struct s_animation_header;
 struct s_mouse_list;
@@ -11,6 +13,17 @@ namespace council {
     };
 
     extern s_meeting_schedule meeting_schedule;
+
+    bool Meeting_Is_Due(const game::s_game_state& state, const s_meeting_schedule& schedule);
+    int16_t Get_Num_Votes(const game::s_game_state& state, game::id_player player);
+    game::id_player Select_Nominee(const game::s_game_state& state, game::id_player excluded, game::id_player fallback);
+    bool Vote_Check(game::s_game_state& state, game::id_player candidate, game::id_player voter, game::id_player opponent);
+    int8_t Choose_NPC_Ballot(game::s_game_state& state, game::id_player voter, std::span<const game::id_player, 2> nominees);
+    void Record_Ballot(game::s_game_state& state, game::id_player voter, int8_t choice, int16_t weight,
+        std::span<const game::id_player, 2> nominees, std::span<int16_t, 2> totals);
+    int8_t Resolve_Ballots(game::s_game_state& state, game::id_player local_player, int16_t eligible_votes,
+        std::span<const game::id_player, 2> nominees, std::span<const int16_t, 2> totals);
+    void Record_Accepted_Winner(game::s_game_state& state, game::id_player winner);
 
     extern const char lbx_00559a68[12];
     extern const char LBX_00559a74[12];
@@ -72,20 +85,10 @@ namespace council {
     /* Prompts the human player to cast a council vote. */
     void Council_Player_Vote();
 
-    /* Returns the number of council votes controlled by the specified player.
-       player_idx: Player index whose vote count is computed. */
-    int16_t Get_Num_Votes(game::id_player player);
-
     /* Applies the result of a single council vote and updates diplomacy and state.
        vote_choice: Vote selection code for abstaining or choosing one of the nominees.
        player_idx: Player index that cast the vote. */
     void Council_Vote_Result(int8_t vote_choice, game::id_player player);
-
-    /* Returns whether the voter supports the candidate under the current diplomatic state.
-       candidate_idx: Player index of the candidate being evaluated.
-       voter_idx: Player index of the empire casting the vote.
-       opponent_idx: Player index of the opposing nominee. */
-    bool Vote_Check(game::id_player candidate, game::id_player voter, game::id_player opponent);
 
     /* Rebuilds council assets, nominees, voter ordering, and localized text for the screen. */
     void __cdecl Reload_Main_Council_Screen();

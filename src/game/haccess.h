@@ -90,6 +90,7 @@ namespace HACCESS {
     int16_t __cdecl N_Star_Relocations(game::id_player player);
 
     game::id_player __cdecl Orion_Owner();
+    game::id_player Orion_Owner(const game::s_game_state& state);
 
     int16_t __cdecl Ship_Stack_X(int16_t stack_idx);
     int16_t __cdecl Ship_Stack_Y(int16_t node_idx);
