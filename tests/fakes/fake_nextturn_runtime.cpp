@@ -219,7 +219,7 @@ namespace REPORT {
 }
 
 namespace TRADE {
-    void __cdecl Process_Trade_And_Research_Agreements() {}
+    void Process_Trade_And_Research_Agreements(game::s_game_state&) {}
 }
 
 namespace SHIPMOVE {
