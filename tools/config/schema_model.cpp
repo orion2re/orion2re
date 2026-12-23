@@ -1,5 +1,6 @@
 #include "schema_model.h"
 
+#include <algorithm>
 #include <climits>
 #include <numeric>
 #include <utility>
