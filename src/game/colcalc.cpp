@@ -1822,6 +1822,10 @@ namespace COLCALC {
     }
 
     void Ensure_Uncreative_Field_OK(s_player* player, int field_idx, const game::s_tech_grant_context& context) {
+        Ensure_Uncreative_Field_OK(current_state, player, field_idx, context);
+    }
+
+    void Ensure_Uncreative_Field_OK(game::s_game_state& state, s_player* player, int field_idx, const game::s_tech_grant_context& context) {
         if (player == nullptr || field_idx < 0 || field_idx >= TECH_FIELD_COUNT) return;
         int selected_tech_id = -1;
         int candidates_count = 0;
@@ -1861,7 +1865,7 @@ namespace COLCALC {
                     if (is_valid) {
                         candidates_count++;
                         // Reservoir sampling: pick new candidate with 1/N probability
-                        if (game_random::Random(candidates_count) == 1) {
+                        if (game_random::Random(state, candidates_count) == 1) {
                             selected_tech_id = tech_id;
                         }
                     }
@@ -2022,7 +2026,7 @@ namespace COLCALC {
                 plr->bc += static_cast<int>(plr->surplus_bc);
 
                 Update_Player_Stats(plr);
-                Check_For_Research_Breakthrough(plr);
+                Check_For_Research_Breakthrough(current_state, plr, MOX::Tech_Grant_Context());
                 Compute_Player_Total_Known_Tech_Cost(plr);
 
                 // Notify if the player is running out of money
@@ -2693,6 +2697,10 @@ namespace COLCALC {
     }
 
     void __cdecl Give_Player_Field(s_player* player, int field_id, char get_all_flag) {
+        Give_Player_Field(current_state, player, field_id, get_all_flag, MOX::Tech_Grant_Context());
+    }
+
+    void Give_Player_Field(game::s_game_state& state, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context) {
         if (player == nullptr || field_id < 0 || field_id >= TECH_FIELD_COUNT) return;
         if (field_id < 75 /* HYPER_ADVANCED_THRESHOLD */) {
             Advance_Player_Field(player, field_id, false);
@@ -2723,18 +2731,17 @@ namespace COLCALC {
                 for (int i = 0; i < 4; ++i) {
                     int16_t tech_id = techs[i];
                     if (tech_id > 0 && player->tech_applications[tech_id] == TECH_RESEARCH_STATUS_AVAILABLE) {
-                        Player_Gets_Tech_App(player, (int16_t)tech_id);
+                        Player_Gets_Tech_App(state, player, (int16_t)tech_id, context);
                     }
                 }
             } else {
                 // Non-Creative: only get the specific technology they were researching
                 uint16_t tech_id = static_cast<uint16_t>(static_cast<uint8_t>(player->current_research_application));
-                Player_Gets_Tech_App(player, (int16_t)tech_id);
+                Player_Gets_Tech_App(state, player, (int16_t)tech_id, context);
             }
 
             if (DESIGN::rebuild_ship_designs_after_field[field_id]) {
-                short player_idx = static_cast<short>(player->id.id);
-                INITSHIP::Init_Ship_Designs(game::current_state.players[player_idx].id);
+                INITSHIP::Init_Ship_Designs(state, player->id);
             }
         } else {
             // Hyper-advanced technology increment

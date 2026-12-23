@@ -238,6 +238,7 @@ namespace orion2re::lua::game {
 } // namespace orion2re::lua::game
 
 namespace MOX {
+    int16_t cur_combat_x;
     [[maybe_unused]] const bool initial_player_count = [] { game::current_state.player_count = 1; return true; }();
 
     char* race_names[20];
@@ -440,7 +441,7 @@ namespace INITSHIP {
         TEST_COLONY_POP_GROWTH::services.designs.push_back(legacy_world::Encode_Player_Slot(player));
     }
 
-    void __cdecl Init_Ship_Designs(game::id_player) {
+    void Init_Ship_Designs(game::s_game_state&, game::id_player) {
         ++init_ship_designs_calls;
     }
 }
@@ -473,6 +474,10 @@ namespace COLCALC {
 
     void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app_id) {
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
+    }
+
+    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
+        Player_Gets_Tech_App(player, tech_app_id);
     }
 
     int16_t __cdecl Colony_Empire_Base_Food2_Produced(

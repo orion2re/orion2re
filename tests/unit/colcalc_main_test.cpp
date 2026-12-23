@@ -86,6 +86,93 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unc
     DOCTEST_CHECK(memcmp(&before, &players[0], sizeof(before)) == 0);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology finds, and design rebuilds stay in the supplied world") {
+    test::s_saved_value fixed_cost{COLCALC::fixed_research_cost};
+    test::s_saved_value keep_breakthrough{COLCALC::keep_research_on_breakthrough};
+    test::s_saved_value keep_find{COLCALC::keep_research_on_finds};
+    test::s_saved_value rebuild{DESIGN::rebuild_ship_designs_after_field[TECH_FIELD_COLD_FUSION]};
+    test::s_saved_value combat_position{MOX::cur_combat_x};
+    COLCALC::fixed_research_cost = 0;
+    COLCALC::keep_research_on_breakthrough = 1;
+    COLCALC::keep_research_on_finds = 1;
+    DESIGN::rebuild_ship_designs_after_field[TECH_FIELD_COLD_FUSION] = true;
+    MOX::cur_combat_x = 42;
+
+    char hull_name[] = "Test hull";
+    for (auto& hull : TECHDATA::hull_data) hull.name = hull_name;
+    constexpr int field = TECH_FIELD_COLD_FUSION;
+    constexpr int next_field = 75;
+    constexpr int find_field = 40;
+    TECHDATA::technology_fields[field].tech[0] = TECH_APP_CONFEDERATION;
+    TECHDATA::technology_fields[field].cost = 100;
+    TECHDATA::technology_fields[field].next_field_id = next_field;
+    TECHDATA::technology_applications[TECH_APP_CONFEDERATION].tech_field_id = field;
+    auto& found = TECHDATA::technology_fields[find_field];
+    found.tech[0] = TECH_APP_IMPERIUM;
+    found.tech[1] = TECH_APP_FEDERATION;
+    found.tech[2] = TECH_APP_GALACTIC_UNIFICATION;
+    found.next_field_id = next_field;
+    for (const auto app : {TECH_APP_IMPERIUM, TECH_APP_FEDERATION, TECH_APP_GALACTIC_UNIFICATION}) {
+        TECHDATA::technology_applications[app].tech_field_id = find_field;
+        TECHDATA::technology_applications[app].in_strategic = 1;
+    }
+
+    constexpr game::id_player researcher{1};
+    auto first = std::make_unique<game::s_game_state>(game::current_state);
+    first->player_count = 2;
+    first->random_seed = 0;
+    first->stardate = 35121;
+    first->rules.strategic_combat_flag = 1;
+    first->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    auto& player = first->players[researcher.id];
+    player.objectives = PLAYER_OBJECTIVE_HUMAN;
+    player.current_research_field = field;
+    player.current_research_application = TECH_APP_CONFEDERATION;
+    player.tech_fields[field] = 2;
+    player.tech_applications[TECH_APP_CONFEDERATION] = TECH_RESEARCH_STATUS_AVAILABLE;
+    player.research_accumulated = 250;
+    player.research_produced = 25;
+    auto second = std::make_unique<game::s_game_state>(*first);
+    second->random_seed = 1;
+    second->stardate = 35222;
+    auto& discoverer = second->players[researcher.id];
+    discoverer.traits[TRAIT_UNCREATIVE] = 1;
+    discoverer.tech_fields[find_field] = 2;
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    const game::s_tech_grant_context first_context{GAME_DIFFICULTY_AVERAGE, 1, first->stardate, 0, true};
+    COLCALC::Check_For_Research_Breakthrough(*first, &player, first_context);
+
+    DOCTEST_CHECK(first->random_seed == 12345u);
+    DOCTEST_CHECK(int(player.research_breakthrough) == 1);
+    DOCTEST_CHECK(player.research_accumulated == 75);
+    DOCTEST_CHECK(int(player.tech_fields[field]) == 3);
+    DOCTEST_CHECK(int(player.tech_fields[next_field]) == 2);
+    DOCTEST_CHECK(player.tech_applications[TECH_APP_CONFEDERATION] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(int(player.traits[TRAIT_CURRENT_GOVERNMENT]) == GOVERNMENT_CONFEDERATION);
+    for (int i = 0; i < SHIP_SIZE_COUNT; ++i) {
+        const auto& design = player.ship_designs[i];
+        DOCTEST_CHECK(int(design.date_of_design) == first->stardate);
+        DOCTEST_CHECK(design.previous_owner == factions::From_Player(researcher));
+    }
+    DOCTEST_CHECK(*second == *second_before);
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+
+    const game::s_tech_grant_context second_context{GAME_DIFFICULTY_AVERAGE, 1, second->stardate, 0, true};
+    COLCALC::Player_Gets_Tech_App(*second, &discoverer, TECH_APP_IMPERIUM, second_context);
+
+    DOCTEST_CHECK(second->random_seed == 2524885223u);
+    DOCTEST_CHECK(discoverer.tech_applications[TECH_APP_IMPERIUM] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(discoverer.tech_applications[TECH_APP_FEDERATION] == TECH_RESEARCH_STATUS_AVAILABLE);
+    DOCTEST_CHECK(discoverer.tech_applications[TECH_APP_GALACTIC_UNIFICATION] == TECH_RESEARCH_STATUS_UNAVAILABLE);
+    DOCTEST_CHECK(int(discoverer.tech_fields[find_field]) == 2);
+    DOCTEST_CHECK(discoverer.research_accumulated == 250);
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(MOX::cur_combat_x == 42);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Phase Shifter grants do not require a technology field") {
     namespace fs = std::filesystem;
     test::s_saved_value saved_data{MOX::global_data_seg};
