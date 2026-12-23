@@ -45,9 +45,10 @@ namespace SETTLER {
      * Advances all in-transit settlers by one turn and resolves arrivals.
      */
     void __cdecl Move_Settlers();
+    void Move_Settlers(game::s_game_state& state);
 
     /** Reports remaining transports, grouped by destination and ETA. */
-    void Add_Enroute_Msgs();
+    void Add_Enroute_Msgs(game::s_game_state& state);
 
     /**
      * Validates whether the selected pop can settle the destination colony and records the result flags.

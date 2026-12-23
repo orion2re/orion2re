@@ -49,4 +49,14 @@ namespace MSG_QUEUE {
     void Add(s_message* messages, int16_t capacity, uint8_t* count, const s_message& message) {
         Add_To_Queue(messages, capacity, count, message);
     }
+
+    void Add(game::s_game_state& state, game::id_player recipient, const s_MSG& message) {
+        const auto player = recipient.id;
+        if (player >= MAX_PLAYERS) return;
+        const int16_t first = state.first_message[player];
+        if (first >= MAX_MESSAGES) return;
+        const int16_t capacity = std::min<int16_t>(state.message_capacity[player], MAX_MESSAGES - first);
+        if (capacity <= 0) return;
+        Add(&state.messages[first], capacity, &state.message_count[player], s_message(message));
+    }
 } // namespace MSG_QUEUE

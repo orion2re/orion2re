@@ -73,7 +73,7 @@ namespace NEXTTURN {
         EVENTS::Event_Twiddle();
         lostship::Lose_Out_Of_Range_Ships();
         COLCALC::Compute_Blockades();
-        SETTLER::Move_Settlers();
+        SETTLER::Move_Settlers(*world);
         COLCALC::All_Colony_Calculations();
         SHIPMOVE::Allocate_New_Ship_Slots();
         OFFICER::Check_For_Officer_Level();
@@ -118,7 +118,7 @@ namespace NEXTTURN {
 
         MSG_::Add_Ongoing_Event_Msgs();
         // Queue routine transit updates last so other reports get space first.
-        SETTLER::Add_Enroute_Msgs();
+        SETTLER::Add_Enroute_Msgs(*world);
 
         if (capture::Check_Release_Version() == 0) {
             OFFICER::Assert_Marooned_Leaders();

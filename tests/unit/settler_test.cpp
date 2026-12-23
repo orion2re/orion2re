@@ -9,7 +9,6 @@
 #include "game/legacy_ids.h"
 
 namespace TEST_SETTLER {
-    extern std::vector<std::pair<int16_t, s_MSG>> messages;
     void Reset_();
     void Set_Pop_Limit_(int32_t race_idx, int16_t pop_limit);
 }
@@ -37,6 +36,8 @@ DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, des
     Prepare_Interstar_Move_();
     auto& world = game::current_state;
     world.player_count = 2;
+    world.message_capacity[0] = world.message_capacity[1] = 8;
+    world.first_message[1] = 8;
     Add_Inbound_Settler_(&world.players[0], 0, 0, 1);
     Add_Inbound_Settler_(&world.players[0], 0, 1, 2);
     Add_Inbound_Settler_(&world.players[0], 0, 0, 3);
@@ -45,25 +46,85 @@ DOCTEST_TEST_CASE("enroute messages group only remaining settlers by player, des
     Add_Inbound_Settler_(&world.players[1], 1, 0, 2);
 
     SETTLER::Move_Settlers();
-    SETTLER::Add_Enroute_Msgs();
+    SETTLER::Add_Enroute_Msgs(world);
 
-    const auto& messages = TEST_SETTLER::messages;
-    DOCTEST_REQUIRE(messages.size() == 5);
-    DOCTEST_CHECK(messages[0].second.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED);
-    DOCTEST_CHECK(messages[0].second.u.colony.c.settlers.settlers == 1);
-    const int16_t expected_players[] = {0, 0, 0, 1};
+    DOCTEST_REQUIRE(int(world.message_count[0]) == 4);
+    DOCTEST_REQUIRE(int(world.message_count[1]) == 1);
+    const auto arrived = world.messages[0].View();
+    DOCTEST_REQUIRE(arrived.msg_type == MSG_TYPE_COLONY);
+    DOCTEST_REQUIRE(arrived.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED);
+    DOCTEST_CHECK(int(arrived.u.colony.c.settlers.settlers) == 1);
+    const int16_t indices[] = {1, 2, 3, 8};
     const int16_t expected_planets[] = {0, 0, 1, 0};
     const uint8_t expected_etas[] = {1, 2, 1, 1};
     const uint16_t expected_counts[] = {2, 1, 1, 1};
     for (int i = 0; i < 4; ++i) {
-        const auto& [player_idx, msg] = messages[i + 1];
-        DOCTEST_CHECK(player_idx == expected_players[i]);
+        const auto msg = world.messages[indices[i]].View();
         DOCTEST_REQUIRE(msg.msg_type == MSG_TYPE_COLONY);
         DOCTEST_REQUIRE(msg.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
         DOCTEST_CHECK(msg.u.colony.planet_id.get() == game::id_planet{static_cast<uint32_t>(expected_planets[i])});
         DOCTEST_CHECK((msg.u.colony.c.settlers_enroute.count == expected_counts[i]));
         DOCTEST_CHECK(msg.u.colony.c.settlers_enroute.eta == expected_etas[i]);
     }
+}
+
+DOCTEST_TEST_CASE("settler turn processing keeps freight, arrivals, and notices in the supplied world") {
+    TEST_SETTLER::Reset_();
+    Prepare_Interstar_Move_();
+    auto& live = game::current_state;
+    const auto destination = game::id_planet{0};
+    const auto colony_id = game::id_colony{0};
+    auto& planet = live.planets.at(destination);
+    planet.colony_id = colony_id;
+    planet.max_population = 2; // The live colony has no room, despite the matching key.
+    auto& player = live.players[0];
+    Add_Inbound_Settler_(&player, 0, 0, 1);
+    Add_Inbound_Settler_(&player, 0, 0, 2);
+    player.settlers[1].source_colony = game::id_colony{1};
+    live.first_message[0] = 2;
+    live.message_capacity[0] = 4;
+    auto open = std::make_unique<game::s_game_state>(live);
+    auto blocked = std::make_unique<game::s_game_state>(live);
+    open->planets.at(destination).max_population = 5;
+    blocked->planets.at(destination).max_population = 5;
+    blocked->stars.at(planet.star_id).blockaded.set_slot(0);
+    blocked->first_message[0] = 10;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
+
+    const auto advance = [&](game::s_game_state& state, bool blockaded, size_t first) {
+        SETTLER::Move_Settlers(state);
+        const auto& freight = state.players[0];
+        DOCTEST_REQUIRE(freight.settlers_freighted == 1);
+        DOCTEST_CHECK(int(freight.settlers[0].eta) == 1);
+        DOCTEST_CHECK(freight.settlers[0].source_colony == game::NO_COLONY);
+        DOCTEST_CHECK(int(state.colonies.at(colony_id).n_pops) == (blockaded ? 2 : 3));
+        DOCTEST_REQUIRE(int(state.message_count[0]) == 1);
+        const auto arrival = state.messages[first].View();
+        DOCTEST_REQUIRE(arrival.msg_type == MSG_TYPE_COLONY);
+        DOCTEST_REQUIRE(arrival.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED);
+        DOCTEST_CHECK(arrival.u.colony.planet_id.get() == destination);
+        DOCTEST_CHECK(int(arrival.u.colony.c.settlers.settlers) == 1);
+        DOCTEST_CHECK(int(arrival.u.colony.c.settlers.over_limit) == 0);
+        DOCTEST_CHECK(bool(arrival.u.colony.c.settlers.blockaded) == blockaded);
+
+        SETTLER::Add_Enroute_Msgs(state);
+        DOCTEST_REQUIRE(int(state.message_count[0]) == 2);
+        const auto enroute = state.messages[first + 1].View();
+        DOCTEST_REQUIRE(enroute.msg_type == MSG_TYPE_COLONY);
+        DOCTEST_REQUIRE(enroute.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
+        DOCTEST_CHECK(enroute.u.colony.planet_id.get() == destination);
+        DOCTEST_CHECK(int(enroute.u.colony.c.settlers_enroute.count) == 1);
+        DOCTEST_CHECK(int(enroute.u.colony.c.settlers_enroute.eta) == 1);
+    };
+
+    advance(*open, false, 2);
+    DOCTEST_CHECK(*blocked == *blocked_before);
+    DOCTEST_CHECK(live == *live_before);
+    const auto open_after = std::make_unique<game::s_game_state>(*open);
+    advance(*blocked, true, 10);
+    DOCTEST_CHECK(*open == *open_after);
+    DOCTEST_CHECK(live == *live_before);
 }
 
 static void Prepare_Interstar_Move_() {

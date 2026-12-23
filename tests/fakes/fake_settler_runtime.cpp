@@ -10,8 +10,6 @@ static test_stars::Slots<2> stars;
 static int16_t pop_limits[10];
 
 namespace TEST_SETTLER {
-    std::vector<std::pair<int16_t, s_MSG>> messages;
-
     void Reset_() {
         colonies.Reset();
         test_planets::Reset(2);
@@ -23,7 +21,11 @@ namespace TEST_SETTLER {
         game::current_state.player_count = 1;
         test_stars::Resize(2);
         test_planets::Resize_Dense(2);
-        messages.clear();
+        auto& state = game::current_state;
+        std::ranges::fill(state.messages, s_message{});
+        std::ranges::fill(state.first_message, 0);
+        std::ranges::fill(state.message_count, 0);
+        std::ranges::fill(state.message_capacity, 0);
     }
 
     void Set_Pop_Limit_(int32_t race_idx, int16_t pop_limit) {
@@ -32,7 +34,11 @@ namespace TEST_SETTLER {
 }
 
 namespace COLCALC {
-    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony* colony, int16_t race) {
+    short Colony_Race_Pop_Limit(const game::s_game_state& state, const s_colony* colony, int16_t race) {
+        const auto planet = state.planets.find(colony->planet_id);
+        if (planet != state.planets.end() && planet->second.max_population != 0) {
+            return planet->second.max_population;
+        }
         return Colony_Race_Pop_Limit(colony, race);
     }
     int16_t __cdecl Colony_Race_Pop_Limit(const s_colony*, int16_t race_idx) {
@@ -58,11 +64,5 @@ namespace EVENTS {
 namespace GEO {
     int32_t __cdecl Parsecs_Between_Points(int16_t, int16_t, int16_t, int16_t) {
         return 0;
-    }
-}
-
-namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG msg, game::id_player player) {
-        TEST_SETTLER::messages.emplace_back(legacy_world::Encode_Player_Slot(player), msg);
     }
 }

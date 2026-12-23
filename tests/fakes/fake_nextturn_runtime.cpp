@@ -246,8 +246,8 @@ namespace lostship {
 }
 
 namespace SETTLER {
-    void __cdecl Move_Settlers() {}
-    void Add_Enroute_Msgs() {}
+    void Move_Settlers(game::s_game_state&) {}
+    void Add_Enroute_Msgs(game::s_game_state&) {}
 }
 
 namespace OFFICER {

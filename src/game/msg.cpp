@@ -100,26 +100,7 @@ namespace MSG_ {
     }
 
     void __cdecl Add_Msg(s_MSG msg, game::id_player recipient) {
-        const auto plr_idx = recipient.id;
-        if (plr_idx >= MAX_PLAYERS) {
-            return;
-        }
-
-        const int16_t first_msg = current_state.first_message[plr_idx];
-        if (first_msg < 0 || first_msg >= MAX_MESSAGES) {
-            return;
-        }
-
-        int16_t capacity = current_state.message_capacity[plr_idx];
-        const int16_t remaining_capacity = MAX_MESSAGES - first_msg;
-        if (capacity > remaining_capacity) {
-            capacity = remaining_capacity;
-        }
-        if (capacity <= 0) {
-            return;
-        }
-
-        MSG_QUEUE::Add(&current_state.messages[first_msg], capacity, &current_state.message_count[plr_idx], s_message(msg));
+        MSG_QUEUE::Add(current_state, recipient, msg);
     }
 
     int16_t __cdecl First_Msg_For_Player(game::id_player player) {
