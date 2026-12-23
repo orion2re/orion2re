@@ -95,7 +95,7 @@ class PdfValidationTests(unittest.TestCase):
         self.path = Path(self.temporary.name) / "documentation.pdf"
         self.writer = PdfWriter()
         self.writer.add_blank_page(width=595, height=842)
-        self.writer.add_outline_item("Documentation", 0)
+        self.writer.add_outline_item(title="Documentation", page_number=0)
 
     def test_valid_pdf(self):
         self.writer.write(self.path)
@@ -108,8 +108,9 @@ class PdfValidationTests(unittest.TestCase):
             pdf.validate_pdf(self.path)
 
     def test_javascript_is_rejected(self):
-        with self.assertWarns(DeprecationWarning):
-            self.writer.add_js("app.alert('unexpected')")
+        from pypdf.actions import JavaScript
+
+        self.writer.add_open_action(JavaScript("app.alert('unexpected')"))
         self.writer.write(self.path)
         with self.assertRaisesRegex(ValueError, "JavaScript"):
             pdf.validate_pdf(self.path)
