@@ -95,6 +95,44 @@ namespace {
 } // namespace
 
 DOCTEST_TEST_SUITE("user paths") {
+#if defined(_WIN32)
+    DOCTEST_TEST_CASE("physical path normalization preserves UNC and extended prefixes") {
+        char path[256];
+        DOCTEST_REQUIRE(Cleanup_Path("//server/share/saves", path, sizeof(path), true));
+        DOCTEST_CHECK(std::string(path) == "\\\\server\\share\\saves\\");
+        DOCTEST_REQUIRE(Cleanup_Path("\\\\?\\C:\\Games\\data", path, sizeof(path), false));
+        DOCTEST_CHECK(std::string(path) == "\\\\?\\C:\\Games\\data");
+    }
+#endif
+#if !defined(_WIN32)
+    DOCTEST_TEST_CASE("compact routing never opens a save alias for writing") {
+        s_user_environment environment;
+        environment.Write_File("install/asset.dat", "original");
+        fs::create_directories(environment.root / "user/saves");
+        fs::create_symlink(environment.root / "install/asset.dat", environment.root / "user/saves/SAVE1.GAM");
+        fs::create_hard_link(environment.root / "install/asset.dat", environment.root / "user/saves/SAVE2.GAM");
+        user_paths::Init_Compact(environment.Path("user"), environment.Path("install"), false);
+        DOCTEST_CHECK(fopen_case("SAVE1.GAM", "wb") == nullptr);
+        DOCTEST_CHECK(fopen_case("SAVE2.GAM", "wb") == nullptr);
+        std::ifstream file(environment.root / "install/asset.dat");
+        std::string contents;
+        file >> contents;
+        DOCTEST_CHECK(contents == "original");
+    }
+#endif
+    DOCTEST_TEST_CASE("compact layout separates saves from config and portable resources") {
+        s_user_environment environment;
+        const auto root = environment.Path("compact");
+        user_paths::Init_Compact(root, environment.Path("install"), false);
+        DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/saves/SAVE1.GAM");
+        DOCTEST_CHECK(Redirect_("ORION2RE.SET", true) == root + "/ORION2RE.SET");
+        DOCTEST_CHECK(Redirect_("TEMP.TMP", true) == root + "/cache/TEMP.TMP");
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/backups/");
+        user_paths::Init_Compact(root, environment.Path("install"), true);
+        DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/");
+    }
+
     DOCTEST_TEST_CASE("session directory isolates user files with or without XDG initialization") {
         s_user_environment environment;
         environment.Write_File("install/ORIONCD.INI", ".");
@@ -131,7 +169,7 @@ DOCTEST_TEST_SUITE("user paths") {
         s_user_environment environment;
         DOCTEST_CHECK_FALSE(user_paths::Init((environment.Path("install") + "/").c_str(), false));
         DOCTEST_CHECK_FALSE(user_paths::Is_Enabled());
-        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == "data/saves/");
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == "saves/");
         DOCTEST_CHECK(Redirect_("SAVE1.GAM", true).empty());
 
         Unset_Variable_("ORION2RE_XDG");

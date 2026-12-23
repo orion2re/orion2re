@@ -142,12 +142,48 @@ namespace test_vfs_detail {
 } // namespace test_vfs_detail
 
 DOCTEST_TEST_SUITE("vfs cpp") {
+    DOCTEST_TEST_CASE("direct roots isolate resources assets and writable configuration") {
+        test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
+        test_dir.Write_Zip_File("resources/base.zip", {{"base.dat", "distributed"}});
+        test_dir.Write_File("resources/orion2re.cfg", "editable distributed config");
+        test_dir.Write_File("original/orion2re.cfg", "must not load original config");
+        test_dir.Write_File("original/unwanted.cfg", "must not load");
+        test_dir.Write_File("original/DIPLOMAT.LBX", "original asset");
+        test_dir.Write_File("user/orion2re.cfg", "user config");
+        test_dir.Write_Zip_File("user/data/base.zip", {{"base.dat", "must not replace"}});
+        test_dir.Write_File("resources/mods/sample/data/priority.dat", "shipped");
+        test_dir.Write_File("user/mods/sample/data/priority.dat", "personal");
+        test_dir.Write_File("resources/mods/other/data/other.dat", "shipped other");
+        const auto resources = (test_dir.root_path() / "resources").string();
+        const auto game = (test_dir.root_path() / "original").string();
+        const auto user = (test_dir.root_path() / "user").string();
+        DOCTEST_CHECK(vfs::Check_Resources(resources.c_str()));
+        test_dir.Write_File("broken/base.zip", "broken archive");
+        DOCTEST_CHECK_FALSE(vfs::Check_Resources((test_dir.root_path() / "broken").string().c_str()));
+        DOCTEST_REQUIRE(vfs::Init_Directories(resources.c_str(), game.c_str(), user.c_str()));
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "editable distributed config");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("base.dat") == "distributed");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("diplomat.lbx") == "original asset");
+        DOCTEST_CHECK_FALSE(vfs::File_Exists("unwanted.cfg"));
+        auto* transaction = vfs::Begin_Mount_Transaction();
+        std::string diagnostic;
+        DOCTEST_REQUIRE(vfs::Stage_Package_Mount(transaction, "sample", &diagnostic));
+        DOCTEST_REQUIRE(vfs::Stage_Package_Mount(transaction, "other", &diagnostic));
+        DOCTEST_REQUIRE(vfs::Commit_Mount_Transaction(transaction));
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("priority.dat") == "personal");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("other.dat") == "shipped other");
+        test_dir.Write_File("resources/orion2re.cfg", "updated distributed config");
+        DOCTEST_REQUIRE(vfs::Init_Directories(resources.c_str(), game.c_str(), user.c_str()));
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "updated distributed config");
+    }
+
     DOCTEST_TEST_CASE("user configuration wins without overriding non-config or private package assets") {
         test_vfs_detail::Scoped_Vfs_Test_Directory test_dir;
         test_dir.Write_File("install/data/orion2re.cfg", "installed");
         test_dir.Write_File("install/data/shared.cfg", "installed include");
         test_dir.Write_File("install/data/theme.dat", "installed theme");
         test_dir.Write_File("config/orion2re.cfg", "user");
+        test_dir.Write_File("config/shared.cfg", "user include");
         test_dir.Write_File("config/theme.dat", "not a config");
         test_dir.Write_File("config/mods/sample/private.cfg", "not a package");
         const std::string base = (test_dir.root_path() / "install").string();
@@ -155,13 +191,13 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "installed");
         DOCTEST_REQUIRE(vfs::Set_User_Config_Path(config.c_str()) == 1);
-        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "user");
-        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("shared.cfg") == "installed include");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "installed");
+        DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("shared.cfg") == "user include");
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("theme.dat") == "installed theme");
         DOCTEST_CHECK(vfs::File_Exists("mods/sample/private.cfg") == 0);
         DOCTEST_CHECK(vfs::File_Exists("orion2re.cfg") == 1);
         char resolved[1024] = {};
-        DOCTEST_REQUIRE(vfs::Resolve_Read_Path_No_Zip("orion2re.cfg", resolved, sizeof(resolved)) == 1);
+        DOCTEST_REQUIRE(vfs::Resolve_Read_Path_No_Zip("shared.cfg", resolved, sizeof(resolved)) == 1);
         DOCTEST_CHECK(std::string(resolved).find(config) == 0);
         DOCTEST_REQUIRE(vfs::Init(base.c_str()) == 1);
         DOCTEST_CHECK(test_vfs_detail::Read_Vfs_File_("orion2re.cfg") == "installed");
@@ -752,7 +788,7 @@ DOCTEST_TEST_SUITE("vfs cpp") {
         }
         DOCTEST_SUBCASE("shared data") {
             test_dir.Write_File("data/TEST.LBX/000", "payload");
-            expected_source = "'data/' under '" + (test_dir.root_path() / "").make_preferred().string() + "'";
+            expected_source = "resource folder '" + (test_dir.root_path() / "data" / "").make_preferred().string() + "'";
         }
         DOCTEST_SUBCASE("base game folder") {
             test_dir.Write_File("TEST.LBX/000", "payload");

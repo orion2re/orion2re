@@ -9,6 +9,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 
@@ -59,6 +60,10 @@ class PackagingTests(unittest.TestCase):
         self.config = self.build / "data/orion2re.cfg"
         self.config.write_bytes(b"untouched build configuration")
         (self.build / "data/extra.dat").write_bytes(b"additional runtime asset")
+        # Synthetic Mach-O headers are not signable executables.
+        signature_check = mock.patch.object(packaging, "verify_bundle_signature")
+        signature_check.start()
+        self.addCleanup(signature_check.stop)
 
     def package(self, platform="win32", version=None):
         return packaging.package(platform, self.build, self.output, self.mods,
@@ -79,8 +84,8 @@ class PackagingTests(unittest.TestCase):
                     self.assertEqual({name.split("/")[0] for name in result.namelist()},
                                      {"orion2re.exe", "data"})
                     self.assertEqual(result.read("orion2re.exe"), synthetic_executable(platform))
-                    self.assertEqual(result.read("data/extra.dat"), b"additional runtime asset")
-                    self.assertNotIn("data/orion2re.cfg", result.namelist())
+                    self.assertNotIn("data/extra.dat", result.namelist())
+                    self.assertNotIn(packaging.CONFIG_PATH, result.namelist())
                 self.assertEqual(self.config.read_bytes(), b"untouched build configuration")
 
     def test_missing_runtime_assets(self):
@@ -92,6 +97,28 @@ class PackagingTests(unittest.TestCase):
                 self.package()
             path.write_bytes(runtime_zip())
         self.assertFalse(list(self.output.glob("*.zip")))
+
+    def test_stale_mods_and_old_writable_files_are_not_distributed(self):
+        self.windows_exe()
+        (self.build / "data/mods/obsolete.zip").write_bytes(runtime_zip())
+        (self.build / "data/user.cfg").write_text("personal settings")
+        (self.build / "data/saves").mkdir()
+        (self.build / "data/saves/backup.zip").write_bytes(runtime_zip())
+        with zipfile.ZipFile(self.package()) as archive:
+            self.assertNotIn("data/mods/obsolete.zip", archive.namelist())
+            self.assertNotIn("data/user.cfg", archive.namelist())
+            self.assertFalse(any(name.startswith("data/saves/") for name in archive.namelist()))
+
+    def test_verifier_rejects_unlisted_files(self):
+        self.windows_exe()
+        archive = self.package()
+        original = archive.read_bytes()
+        for name in ("data/user.cfg", "data/paths.json", "data/saves/backup.zip", "data/mods/obsolete.zip"):
+            archive.write_bytes(original)
+            with zipfile.ZipFile(archive, "a") as result:
+                result.writestr(name, b"unlisted file")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Unexpected distribution entry"):
+                packaging.verify_archive(archive, "win32", self.mods)
 
     def test_versioned_release_packages(self):
         for platform in packaging.FILENAMES:
@@ -197,11 +224,11 @@ class PackagingTests(unittest.TestCase):
             self.package()
         self.assertEqual(archive.read_bytes(), before)
 
-    def test_loose_installation_data_is_rejected(self):
+    def test_loose_installation_data_is_excluded(self):
         self.windows_exe()
         (self.build / "data/ORIGINAL.LBX").write_bytes(b"not for distribution")
-        with self.assertRaises(ValueError):
-            self.package()
+        with zipfile.ZipFile(self.package()) as archive:
+            self.assertNotIn("data/ORIGINAL.LBX", archive.namelist())
 
     @unittest.skipIf(sys.platform == "win32", "Creating symlinks requires Unix")
     def test_dangling_output_symlink_is_not_followed(self):
@@ -238,8 +265,8 @@ class PackagingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     packaging.check_architecture(synthetic_executable(wrong), platform)
 
-    def mac_archive(self, link_target=packaging.LINK_TARGET, mode=0o755,
-                    link_mode=stat.S_IFLNK | 0o755, include_icon=True,
+    def mac_archive(self, link_target=None, mode=0o755,
+                    link_mode=stat.S_IFREG | 0o755, include_icon=True,
                     icon_name="orion2re.icns", icon_data=b"icns\x00\x00\x00\x08"):
         archive = self.root / packaging.archive_filename("osx-arm64")
         with zipfile.ZipFile(archive, "w") as result:
@@ -247,10 +274,10 @@ class PackagingTests(unittest.TestCase):
             info.create_system = 3
             info.external_attr = (stat.S_IFREG | mode) << 16
             result.writestr(info, synthetic_executable("osx-arm64"))
-            link = zipfile.ZipInfo(packaging.APP_LINK)
+            link = zipfile.ZipInfo(packaging.APP_EXECUTABLE)
             link.create_system = 3
             link.external_attr = link_mode << 16
-            result.writestr(link, link_target)
+            result.writestr(link, synthetic_executable("osx-arm64") if link_target is None else link_target)
             result.writestr(f"{packaging.APP}/Contents/Info.plist",
                             plistlib.dumps({"CFBundleExecutable": "orion2re",
                                             "CFBundleIconFile": icon_name}))
@@ -258,13 +285,14 @@ class PackagingTests(unittest.TestCase):
                 result.writestr(f"{packaging.APP}/Contents/Resources/orion2re.icns", icon_data)
             for name in ("base.zip", "mods/one.zip", "mods/two.zip"):
                 result.write(self.build / "data" / name, f"data/{name}")
+                result.write(self.build / "data" / name, f"{packaging.APP}/Contents/Resources/data/{name}")
         return archive
 
     @unittest.skipIf(sys.platform == "win32", "Symlink extraction requires Unix")
-    def test_mac_archive_symlink_permissions_and_layout(self):
+    def test_mac_archive_real_executable_permissions_and_layout(self):
         packaging.verify_archive(self.mac_archive(), "osx-arm64", self.mods)
         for kwargs in ({"mode": 0o644}, {"link_target": "../../../../outside"},
-                       {"link_mode": stat.S_IFREG | 0o755}):
+                       {"link_mode": stat.S_IFLNK | 0o755}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
 
@@ -274,31 +302,48 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "app icon"):
                 packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
 
+    @unittest.skipIf(sys.platform == "win32", "Executable modes require Unix")
+    def test_mac_bundle_signature_bytes_can_differ_from_standalone_binary(self):
+        archive = self.mac_archive(link_target=synthetic_executable("osx-arm64") + b"bundle-signature-fixture")
+        packaging.verify_archive(archive, "osx-arm64", self.mods)
+
     @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
     def test_native_ditto_packaging(self):
         exe = self.build / "orion2re"
         exe.write_bytes(synthetic_executable("osx-arm64"))
         exe.chmod(0o755)
-        link = self.build / packaging.APP_LINK
+        link = self.build / packaging.APP_EXECUTABLE
         link.parent.mkdir(parents=True)
-        link.symlink_to(packaging.LINK_TARGET)
+        link.write_bytes(exe.read_bytes())
+        link.chmod(0o755)
         (link.parent.parent / "Info.plist").write_bytes(
             plistlib.dumps({"CFBundleExecutable": "orion2re", "CFBundleIconFile": "orion2re.icns"}))
         resources = link.parent.parent / "Resources"
         resources.mkdir()
         icon = b"icns\x00\x00\x00\x08"
         (resources / "orion2re.icns").write_bytes(icon)
+        real_run = packaging.subprocess.run
+
+        def run(command, **kwargs):
+            # The fixture is only a Mach-O header, not signable executable code.
+            if command[0] == "codesign":
+                return None
+            return real_run(command, **kwargs)
+
         for version in (None, "main", "v2.0.0"):
             with self.subTest(version=version):
-                archive = self.package("osx-arm64", version=version)
+                with mock.patch.object(packaging.subprocess, "run", side_effect=run):
+                    archive = self.package("osx-arm64", version=version)
                 packaging.verify_archive(archive, "osx-arm64", self.mods, version=version)
                 with zipfile.ZipFile(archive) as result:
                     self.assertEqual(result.read(f"{packaging.APP}/Contents/Resources/orion2re.icns"), icon)
+                    bundled_config = f"{packaging.APP_RESOURCES}/{packaging.CONFIG_PATH}"
                     if version == "v2.0.0":
-                        self.assertEqual(result.read(packaging.CONFIG_PATH),
-                                         packaging.SOURCE_CONFIG.read_bytes())
+                        for name in (packaging.CONFIG_PATH, bundled_config):
+                            self.assertEqual(result.read(name), packaging.SOURCE_CONFIG.read_bytes())
                     else:
                         self.assertNotIn(packaging.CONFIG_PATH, result.namelist())
+                        self.assertNotIn(bundled_config, result.namelist())
                 archive.unlink()
 
 

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Package game builds, including canonical configuration only for releases."""
+"""Package game builds with distributed defaults separate from player files."""
 
 import argparse
 import io
-import os
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
@@ -26,8 +25,8 @@ SOURCE_MODS = Path(__file__).resolve().parents[1] / "data" / "mods"
 SOURCE_CONFIG = Path(__file__).resolve().parents[1] / "data" / "orion2re.cfg"
 CONFIG_PATH = "data/orion2re.cfg"
 APP = "Orion2 Redone.app"
-APP_LINK = f"{APP}/Contents/MacOS/orion2re"
-LINK_TARGET = "../../../orion2re"
+APP_EXECUTABLE = f"{APP}/Contents/MacOS/orion2re"
+APP_RESOURCES = f"{APP}/Contents/Resources"
 UNWANTED_SUFFIXES = {
     ".pdb", ".obj", ".o", ".log", ".tmp", ".pyc",
     ".c", ".cpp", ".h", ".hpp", ".a", ".lib",
@@ -78,7 +77,7 @@ def safe_name(name, allow_config=False):
     require(name and not path.is_absolute() and ".." not in path.parts
             and "\\" not in name and ":" not in name and "\0" not in name,
             f"Unsafe archive path: {name!r}")
-    require((allow_config and name == CONFIG_PATH)
+    require((allow_config and name in {CONFIG_PATH, f"{APP}/Contents/Resources/{CONFIG_PATH}"})
             or not any(part.lower() in {"orion2re.cfg", "._orion2re.cfg"}
                        for part in path.parts), f"Player configuration included: {name}")
     require(path.suffix.lower() not in UNWANTED_SUFFIXES,
@@ -86,7 +85,7 @@ def safe_name(name, allow_config=False):
     return path.as_posix()
 
 
-def check_zip(archive, allow_app_link=False, allow_config=False):
+def check_zip(archive, allow_config=False):
     require(archive.infolist(), "Empty ZIP archive")
     seen = set()
     for entry in archive.infolist():
@@ -95,12 +94,8 @@ def check_zip(archive, allow_app_link=False, allow_config=False):
         seen.add(name.casefold())
         mode = entry.external_attr >> 16
         kind = stat.S_IFMT(mode)
-        require(kind in (0, stat.S_IFREG, stat.S_IFDIR, stat.S_IFLNK),
+        require(kind in (0, stat.S_IFREG, stat.S_IFDIR),
                 f"Unsupported archive entry: {name}")
-        if stat.S_ISLNK(mode):
-            require(allow_app_link and name == APP_LINK
-                    and archive.read(entry) == LINK_TARGET.encode(),
-                    f"Unexpected symlink: {name}")
     require(archive.testzip() is None, "ZIP CRC validation failed")
 
 
@@ -110,12 +105,19 @@ def supported_mods(source_mods):
             if path.is_dir()}
 
 
+def resource_files(source_mods, version):
+    files = {"data/base.zip"} | supported_mods(source_mods)
+    if version not in (None, "main"):
+        files.add(CONFIG_PATH)
+    return files
+
+
 def extract_verified(archive_path, destination, platform):
     if platform == "osx-arm64" and sys.platform == "darwin":
         subprocess.run(["ditto", "-x", "-k", str(archive_path), str(destination)],
                        check=True)
         return
-    # zipfile does not restore Unix modes or symlinks. Only validated entries
+    # zipfile does not restore Unix modes. Only validated entries
     # reach this fallback, used for Windows and portable regression fixtures.
     with zipfile.ZipFile(archive_path) as archive:
         for entry in archive.infolist():
@@ -125,12 +127,9 @@ def extract_verified(archive_path, destination, platform):
                 target.mkdir(parents=True, exist_ok=True)
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if stat.S_ISLNK(mode):
-                    target.symlink_to(archive.read(entry).decode())
-                else:
-                    target.write_bytes(archive.read(entry))
-                    if mode:
-                        target.chmod(stat.S_IMODE(mode))
+                target.write_bytes(archive.read(entry))
+                if mode:
+                    target.chmod(stat.S_IMODE(mode))
 
 
 def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
@@ -138,27 +137,32 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
     require(archive_path.name == archive_filename(platform, version),
             "Unexpected output filename")
     exe = executable_name(platform)
-    release = version not in (None, "main")
+    resources = resource_files(source_mods, version)
+    release_config = CONFIG_PATH in resources
+    required = {exe} | resources
+    allowed = set(required)
+    if platform == "osx-arm64":
+        required |= {APP_EXECUTABLE, f"{APP}/Contents/Info.plist", f"{APP_RESOURCES}/orion2re.icns"}
+        required |= {f"{APP_RESOURCES}/{name}" for name in resources}
+        allowed = required | {f"{APP}/Contents/_CodeSignature/CodeResources"}
+    directories = {parent.as_posix() for name in allowed for parent in PurePosixPath(name).parents}
     with zipfile.ZipFile(archive_path) as archive:
-        check_zip(archive, allow_app_link=platform == "osx-arm64", allow_config=release)
+        check_zip(archive, allow_config=release_config)
         names = set(archive.namelist())
-        required = {exe, "data/base.zip"} | supported_mods(source_mods)
-        if release:
-            required.add(CONFIG_PATH)
-        require(required <= names, f"Missing runtime assets: {sorted(required - names)}")
-        if release:
+        if release_config and CONFIG_PATH in names:
             require(archive.read(CONFIG_PATH) == SOURCE_CONFIG.read_bytes(),
-                    "Release configuration differs from canonical source")
+                    "Distributed configuration differs from canonical source")
         for entry in archive.infolist():
             path = PurePosixPath(entry.filename)
-            allowed_roots = {exe, "data"}
-            if platform == "osx-arm64":
-                allowed_roots.update({APP, "__MACOSX"})
-            require(path.parts and path.parts[0] in allowed_roots,
+            require(path.as_posix() in (directories if entry.is_dir() else allowed),
                     f"Unexpected distribution entry: {entry.filename}")
             if not entry.is_dir() and path.suffix.lower() == ".zip":
                 with zipfile.ZipFile(io.BytesIO(archive.read(entry))) as runtime:
                     check_zip(runtime)
+        missing = required - names
+        if platform == "osx-arm64":
+            require(f"{APP_RESOURCES}/orion2re.icns" in names, "Missing app icon")
+        require(not missing, f"Missing runtime assets: {sorted(missing)}")
         check_architecture(archive.read(exe), platform)
         if staged is not None:
             for path in staged.rglob("*"):
@@ -169,10 +173,14 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
         if platform == "osx-arm64":
             require(archive.getinfo(exe).external_attr >> 16 & 0o111,
                     "macOS executable has no executable permission")
-            require(APP_LINK in names, "Missing app executable symlink")
-            require(stat.S_ISLNK(archive.getinfo(APP_LINK).external_attr >> 16)
-                    and archive.read(APP_LINK) == LINK_TARGET.encode(),
-                    "App executable must remain a relative symlink")
+            require(stat.S_ISREG(archive.getinfo(APP_EXECUTABLE).external_attr >> 16)
+                    and archive.getinfo(APP_EXECUTABLE).external_attr >> 16 & 0o111,
+                    "App executable must be a real executable copy")
+            # Signing a bundle updates its executable's Mach-O signature bytes.
+            check_architecture(archive.read(APP_EXECUTABLE), platform)
+            for name in resources:
+                require(archive.read(f"{APP}/Contents/Resources/{name}") == archive.read(name),
+                        f"Bundle resource differs: {name}")
             info = plistlib.loads(archive.read(f"{APP}/Contents/Info.plist"))
             require(info.get("CFBundleExecutable") == "orion2re", "Invalid app metadata")
             require(info.get("CFBundleIconFile") == "orion2re.icns", "Invalid app icon metadata")
@@ -183,25 +191,32 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
                     int.from_bytes(icon[4:8], "big") == len(icon), "Invalid app icon")
     with tempfile.TemporaryDirectory(prefix="orion2re-extract-") as temporary:
         destination = Path(temporary)
-        config = destination / "data" / "orion2re.cfg"
-        config.parent.mkdir()
+        config = destination / "orion2re.cfg"
         sentinel = b"player configuration\x00\xff\r\n"
         config.write_bytes(sentinel)
+        previous_config = destination / CONFIG_PATH
+        previous_config.parent.mkdir()
+        previous_config.write_bytes(sentinel)
         extract_verified(archive_path, destination, platform)
-        expected_config = SOURCE_CONFIG.read_bytes() if release else sentinel
-        require(config.read_bytes() == expected_config,
-                "Extracted configuration differs from expected configuration")
+        require(config.read_bytes() == sentinel, "Extracting resources replaced writable configuration")
+        expected_config = SOURCE_CONFIG.read_bytes() if release_config else sentinel
+        require(previous_config.read_bytes() == expected_config,
+                "Extraction did not respect the configuration upgrade policy")
         if platform == "osx-arm64":
-            link = destination / APP_LINK
-            require(link.is_symlink() and os.readlink(link) == LINK_TARGET,
-                    "Extraction did not preserve the bundle symlink")
-            require(link.resolve(strict=True) == (destination / exe).resolve(strict=True),
-                    "App symlink does not resolve to the packaged executable")
+            link = destination / APP_EXECUTABLE
+            require(link.is_file() and not link.is_symlink(), "Extraction lost the real bundle executable")
+            check_architecture(link.read_bytes(), platform)
             require((destination / exe).stat().st_mode & 0o111,
                     "Extraction lost executable permissions")
+            if sys.platform == "darwin":
+                verify_bundle_signature(destination / APP)
 
 
-def stage_distribution(platform, build_dir, stage, version=None):
+def verify_bundle_signature(app):
+    subprocess.run(["codesign", "--verify", "--strict", str(app)], check=True)
+
+
+def stage_distribution(platform, build_dir, stage, version=None, source_mods=SOURCE_MODS):
     exe = executable_name(platform)
     source_exe = build_dir / (exe if platform == "osx-arm64" else f"Release/{exe}")
     require(source_exe.is_file() and not source_exe.is_symlink(),
@@ -210,32 +225,26 @@ def stage_distribution(platform, build_dir, stage, version=None):
     data = build_dir / "data"
     require(data.is_dir() and not data.is_symlink(), f"Missing runtime data: {data}")
     (stage / "data").mkdir()
-    for source in sorted(data.rglob("*")):
-        relative = source.relative_to(data)
-        if any(part.lower() == "orion2re.cfg" for part in relative.parts):
-            continue
-        safe_name(relative.as_posix())
-        # Generated mod ZIPs contain source-owned LBX replacements; loose LBX
-        # installation data must never be copied from a game/build directory.
-        require(source.suffix.lower() != ".lbx", f"Loose installation data: {source}")
-        require(not source.is_symlink(), f"Unexpected runtime symlink: {source}")
-        destination = stage / "data" / relative
-        if source.is_dir():
-            destination.mkdir(parents=True, exist_ok=True)
-        else:
-            require(source.is_file(), f"Not a regular runtime file: {source}")
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, destination)
-    if version not in (None, "main"):
-        require(SOURCE_CONFIG.is_file() and not SOURCE_CONFIG.is_symlink(),
-                f"Missing canonical configuration: {SOURCE_CONFIG}")
-        shutil.copy2(SOURCE_CONFIG, stage / CONFIG_PATH)
+    for name in sorted(resource_files(source_mods, version)):
+        source = SOURCE_CONFIG if name == CONFIG_PATH else build_dir / name
+        require(source.is_file() and not source.is_symlink(), f"Missing or invalid runtime file: {source}")
+        if name.startswith("data/mods/"):
+            require(not source.parent.is_symlink(), f"Unexpected runtime symlink: {source.parent}")
+        destination = stage / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
     if platform == "osx-arm64":
         require(sys.platform == "darwin", "macOS packaging requires Apple's ditto")
         app = build_dir / APP
         require(app.is_dir() and not app.is_symlink(), f"Missing app bundle: {app}")
         for source in (source_exe, app):
             subprocess.run(["ditto", str(source), str(stage / source.name)], check=True)
+        bundled_data = stage / APP / "Contents/Resources/data"
+        if bundled_data.exists():
+            shutil.rmtree(bundled_data)
+        shutil.copytree(stage / "data", bundled_data)
+        subprocess.run(["codesign", "--force", "--sign", "-", str(stage / APP)], check=True)
+        verify_bundle_signature(stage / APP)
     else:
         shutil.copy2(source_exe, stage / exe)
 
@@ -250,10 +259,10 @@ def package(platform, build_dir, output_dir, source_mods=SOURCE_MODS, version=No
         temporary = Path(temporary)
         stage = temporary / "stage"
         stage.mkdir()
-        stage_distribution(platform, build_dir.resolve(), stage, version=version)
+        stage_distribution(platform, build_dir.resolve(), stage, version=version, source_mods=source_mods)
         archive_path = temporary / filename
         if platform == "osx-arm64":
-            subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc",
+            subprocess.run(["ditto", "-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--noacl",
                             str(stage), str(archive_path)], check=True)
         else:
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:

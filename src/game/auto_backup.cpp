@@ -4,6 +4,7 @@
 #include "game/save_sections.h"
 #include "game/savegame.h"
 #include "game/user_paths.h"
+#include "game/file_io.h"
 
 #include <cerrno>
 #include <filesystem>
@@ -81,7 +82,9 @@ namespace auto_backup {
 
         bool Identical_(const fs::path& path, const void* data, size_t size) {
             mz_zip_archive archive = {};
-            if (!mz_zip_reader_init_file(&archive, path.string().c_str(), 0)) return false;
+            FILE* file = file_io::Open(file_io::Text(path).c_str(), "rb");
+            if (file == nullptr) return false;
+            if (!mz_zip_reader_init_cfile(&archive, file, 0, 0)) { fclose(file); return false; }
             mz_zip_archive_file_stat entry = {};
             bool same = mz_zip_reader_get_num_files(&archive) == 1 &&
                 mz_zip_reader_file_stat(&archive, 0, &entry) &&
@@ -92,6 +95,7 @@ namespace auto_backup {
                     memcmp(bytes.data(), data, size) == 0;
             }
             mz_zip_reader_end(&archive);
+            fclose(file);
             return same;
         }
 
@@ -100,7 +104,7 @@ namespace auto_backup {
             FILE* file = nullptr;
             for (int attempt = 0; attempt < 100 && file == nullptr; ++attempt) {
                 *path = directory / (".auto-backup-" + std::to_string(SDL_GetTicksNS()) + "-" + std::to_string(++sequence) + ".tmp");
-                file = fopen(path->string().c_str(), "wbx");
+                file = file_io::Open(file_io::Text(*path).c_str(), "wbx");
                 if (file == nullptr && errno != EEXIST) break;
             }
             if (file == nullptr) {
@@ -132,11 +136,17 @@ namespace auto_backup {
         }
         char name[32];
         snprintf(name, sizeof(name), "%04u_%02u_%02u_%08x", static_cast<unsigned>(origin.date.year), static_cast<unsigned>(origin.date.month), static_cast<unsigned>(origin.date.day), seed);
-        const fs::path folder = fs::path(directory) /
+        auto backup_root = file_io::Path(directory);
+        if (backup_root.filename().empty()) backup_root = backup_root.parent_path();
+        const fs::path folder = backup_root /
             (std::string(name) + (player_names ? origin.player_names : ""));
         snprintf(name, sizeof(name), "%04u_%02u_%02u_%03d", static_cast<unsigned>(today.year), static_cast<unsigned>(today.month), static_cast<unsigned>(today.day), turn);
         const std::string stem = name;
         std::error_code io_error;
+        if (!file_io::Plain_Output(backup_root, true) || !file_io::Plain_Output(folder, true)) {
+            *error = "refusing aliased or invalid backup directory: " + file_io::Text(folder);
+            return false;
+        }
         fs::create_directories(folder, io_error);
         if (io_error) {
             *error = "unable to create backup directory: " + io_error.message();

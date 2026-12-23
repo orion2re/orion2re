@@ -171,6 +171,22 @@ orion2re_add_unit_test(test_user_paths
     LINK_SDL
 )
 
+orion2re_add_unit_test(test_application_paths
+    SOURCES tests/unit/application_paths_test.cpp
+    PRODUCTION_SOURCES
+        src/startup/application_paths.cpp
+        src/startup/game_discovery.cpp
+        src/startup/game_location.cpp
+        src/startup/game_picker.cpp
+        src/game/sha256.cpp
+        ${ORION2RE_PLATFORM_SOURCE}
+        ${ORION2RE_YYJSON_SOURCES}
+    LIBRARIES ${ORION2RE_PLATFORM_LIBRARIES}
+    LINK_SDL
+)
+target_include_directories(test_application_paths PRIVATE ${ORION2RE_YYJSON_INCLUDE_DIRS})
+set_target_properties(test_application_paths PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED YES)
+
 orion2re_add_unit_test(test_fields_helpers
     SOURCES
         tests/unit/fields_helpers_test.cpp

@@ -475,7 +475,7 @@ DOCTEST_TEST_CASE("all shipped mods load their configuration and Lua successfull
 
 DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
     s_config_test_directory files;
-    files.Write("orion2re.cfg", "");
+    files.Write("data/orion2re.cfg", "");
     files.Initialize_Vfs();
     struct s_logging_cleanup {
         bool prior = NETMOX::net_debug_enabled;
@@ -506,7 +506,7 @@ DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
         &config::saved_config_snapshot, &prepared, &diagnostic));
     const auto saved_before = prepared->bytes;
 
-    files.Write("orion2re.cfg", "interface net_debug_enabled = true;\n");
+    files.Write("data/orion2re.cfg", "interface net_debug_enabled = true;\n");
     DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
     DOCTEST_CHECK(NETMOX::net_debug_enabled);
     DOCTEST_REQUIRE(config::Get_Prepared_Active_Config_Snapshot(
@@ -516,16 +516,16 @@ DOCTEST_TEST_CASE("network debug logging is local default-off and reloadable") {
         &config::saved_config_snapshot, &prepared, &diagnostic));
     DOCTEST_CHECK(prepared->bytes == saved_before);
 
-    files.Write("orion2re.cfg", "");
+    files.Write("data/orion2re.cfg", "");
     DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
     DOCTEST_CHECK_FALSE(NETMOX::net_debug_enabled);
     DOCTEST_CHECK_FALSE(config::Get_Active_Config()->baseline.effective.state.values.Read(variable).bool_value);
 
-    files.Write("orion2re.cfg", "interface net_debug_enabled = true;\n");
+    files.Write("data/orion2re.cfg", "interface net_debug_enabled = true;\n");
     DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
     DOCTEST_CHECK(NETMOX::net_debug_enabled);
 
-    files.Write("orion2re.cfg", "interface net_debug_enabled = false;\n");
+    files.Write("data/orion2re.cfg", "interface net_debug_enabled = false;\n");
     DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
     DOCTEST_CHECK_FALSE(NETMOX::net_debug_enabled);
     DOCTEST_CHECK_FALSE(config::Get_Active_Config()->baseline.effective.state.values.Read(variable).bool_value);
@@ -1381,7 +1381,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("enable resolves nested mod aliases to a single canonical ZIP package") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable parent;\nenable improved;\nenable older_improved;\n");
+        files.Write("data/orion2re.cfg", "enable parent;\nenable improved;\nenable older_improved;\n");
         files.Write("data/mods/parent/mod.json5", Manifest_("parent"));
         files.Write("data/mods/parent/config/main.cfg",
             "enable v150i;\ninterface scroll_interval = 8;\n");
@@ -2196,7 +2196,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("overrides after enable reload and snapshots retain recorded gameplay and package order") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "enable first;\nenable second;\n"
             "colony android_morale = all_droids;\n"
             "interface scroll_interval = 75;\n");
@@ -2220,7 +2220,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(saved.values[morale].integer_value == 6);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
 
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "enable first;\nenable second;\n"
             "colony android_morale = all_droids;\ninterface scroll_interval = 80;\n");
         DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
@@ -2228,7 +2228,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(config::Get_Active_Config()->baseline.effective.state.values[morale].integer_value == 6);
 
         // Local selection and gameplay changes cannot replace recorded save/host state.
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "enable second;\nenable first;\nenable not_installed;\n"
             "colony android_morale = none;\ninterface scroll_interval = 85;\n");
         for (int attempt = 0; attempt < 2; ++attempt) {
@@ -2297,9 +2297,50 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(COMBINIT::scroll_interval == 80);
     }
 
+    DOCTEST_TEST_CASE("startup and reload apply both user configs after the distributed main config") {
+        s_config_test_directory files;
+        files.Write_Zip("data/base.zip", {{"fixture.txt", "fixture"}});
+        files.Write("orion2re.cfg", "invalid adjacent configuration;\n");
+        files.Write("personal/orion2re.cfg", "invalid writable main configuration;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 20;\n");
+        files.Write("data/user.cfg", "interface scroll_interval = 30;\n");
+        files.Write("personal/user.cfg", "interface scroll_interval = 40;\n");
+        const auto root = files.Root_Path();
+        DOCTEST_REQUIRE(vfs::Init_Directories((root / "data").string().c_str(),
+            root.string().c_str(),
+            (root / "personal").string().c_str()));
+
+        config::s_effective_config effective;
+        config::s_cfg_diagnostic diagnostic;
+        bool loaded = false;
+        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        DOCTEST_CHECK(loaded);
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 40);
+
+        // An earlier layer is parsed even when a later file sets the same field.
+        files.Write("data/user.cfg", "interface scroll_interval = 256;\n");
+        DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK(diagnostic.location.source == "data/user.cfg");
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 40);
+
+        files.Write("data/user.cfg", "interface scroll_interval = 31;\n");
+        fs::remove(root / "personal/user.cfg");
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 31);
+        fs::remove(root / "data/user.cfg");
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 20);
+
+        fs::remove(root / "data/orion2re.cfg");
+        files.Write("personal/user.cfg", "interface scroll_interval = 41;\n");
+        DOCTEST_REQUIRE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        DOCTEST_CHECK(loaded);
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 41);
+    }
+
     DOCTEST_TEST_CASE("user config changes are discovered and errors preserve active state") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 20;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 20;\n");
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
@@ -2313,7 +2354,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         files.Write("data/user.cfg",
             "interface scroll_interval = 80;\ninterface scroll_interval = 256;\n");
         DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(&diagnostic));
-        DOCTEST_CHECK(diagnostic.location.source == "user.cfg");
+        DOCTEST_CHECK(diagnostic.location.source == "data/user.cfg");
         DOCTEST_CHECK(diagnostic.location.line == 2);
         DOCTEST_CHECK(COMBINIT::scroll_interval == 75);
         DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
@@ -2378,7 +2419,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("selected startup config replaces default and remains the reload entry point") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 20;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 20;\n");
         files.Write("configs/common.cfg", "interface scroll_interval = 60;\n");
         files.Write("configs/test.cfg", "include common.cfg;\ninterface scroll_interval = 75;\n");
         files.Initialize_Vfs();
@@ -2416,7 +2457,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("invalid startup config preserves native state") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "interface scroll_interval = 80;\n"
             "interface scroll_interval = 256;\n");
         files.Initialize_Vfs();
@@ -2427,13 +2468,13 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK_FALSE(config::Load_Startup_Config(
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_CHECK_FALSE(loaded);
-        DOCTEST_CHECK(diagnostic.location.source == "orion2re.cfg");
+        DOCTEST_CHECK(diagnostic.location.source == "data/orion2re.cfg");
         DOCTEST_CHECK(diagnostic.location.line == 2);
     }
 
     DOCTEST_TEST_CASE("valid startup config commits defaults and overrides together") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 75;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 75;\n");
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
@@ -2469,7 +2510,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("active reload applies interface and build presets but not gameplay") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "interface scroll_interval = 2;\n"
             "colony build_queue 1 = prepend design1 end;\n"
             "map star_count maximum = 100;\n");
@@ -2486,7 +2527,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 100);
 
         TEST_CONFIG_REFRESH::Reset_();
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "interface scroll_interval = 3;\n"
             "colony build_queue 1 = prepend design2 end;\n"
             "map star_count maximum = 101;\n");
@@ -2520,7 +2561,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("active configuration reload dispatches Lua only for changed groups") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "interface scroll_interval = 2;\n"
             "enable reload_listener;\n");
         files.Write(fs::path("data") / "mods" / "reload_listener" /
@@ -2554,7 +2595,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         DOCTEST_REQUIRE(loaded);
 
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "interface scroll_interval = 3;\n"
             "enable reload_listener;\n");
         DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
@@ -2563,7 +2604,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             false, &diagnostic));
         DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
             false, &diagnostic, Merge_With_Inactive_Value_Change_));
-        files.Write("orion2re.cfg",
+        files.Write("data/orion2re.cfg",
             "interface scroll_interval = 4;\n"
             "enable reload_listener;\n");
         DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(
@@ -2573,7 +2614,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("local reload preserves adopted synchronized snapshot values") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 2;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 2;\n");
         files.Initialize_Vfs();
         Set_Native_Defaults_();
         config::s_effective_config effective;
@@ -2594,7 +2635,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 101);
 
         TEST_CONFIG_REFRESH::Reset_();
-        files.Write("orion2re.cfg", "interface scroll_interval = 3;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 3;\n");
         DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(true, &diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 3);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == 101);
@@ -2605,7 +2646,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("active reload merge failure preserves native and effective state") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 2;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 2;\n");
         files.Initialize_Vfs();
         Set_Native_Defaults_();
         config::s_effective_config effective;
@@ -2622,7 +2663,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             config::Acquire_String_Arena(config::CONFIG_GROUP_TECHNOLOGY);
         DOCTEST_REQUIRE(prior_arena != nullptr);
 
-        files.Write("orion2re.cfg", "interface scroll_interval = 3;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 3;\n");
         TEST_CONFIG_REFRESH::Reset_();
         DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(
             false, &diagnostic, Fail_After_Group_Merge_, Reload_All_Groups_));
@@ -2792,7 +2833,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("all active configuration mutations invalidate prepared caches") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "map star_count maximum = 100;\n");
+        files.Write("data/orion2re.cfg", "map star_count maximum = 100;\n");
         files.Initialize_Vfs();
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
@@ -2819,7 +2860,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot({}, &config::saved_config_snapshot, &original.baseline.effective.state, &diagnostic));
         Check_Active_Caches_();
 
-        files.Write("orion2re.cfg", "map star_count maximum = 103;\n");
+        files.Write("data/orion2re.cfg", "map star_count maximum = 103;\n");
         DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
         Check_Active_Caches_();
 
@@ -2861,7 +2902,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(candidate == nullptr);
         Check_Active_Caches_();
 
-        files.Write("orion2re.cfg", "map star_count huge = 72;\n");
+        files.Write("data/orion2re.cfg", "map star_count huge = 72;\n");
         DOCTEST_CHECK_FALSE(config::Reload_All_Active_Config_Groups(&diagnostic));
         DOCTEST_CHECK_FALSE(diagnostic.message.empty());
         Check_Active_Caches_();
@@ -2869,8 +2910,9 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("save restore discovers user config added with the directory time preserved") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 2;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 2;\n");
         files.Initialize_Vfs();
+        DOCTEST_REQUIRE(vfs::Set_User_Config_Path(files.Root_Path().string().c_str()));
         config::s_effective_config effective;
         config::s_cfg_diagnostic diagnostic;
         bool loaded = false;
@@ -2904,7 +2946,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Load_Startup_Config(
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
         const config::s_config_state saved = effective.state;
-        files.Write("orion2re.cfg", "map star_count huge = 72;\n");
+        files.Write("data/orion2re.cfg", "map star_count huge = 72;\n");
 
         DOCTEST_SUBCASE("saved overlay") {
             DOCTEST_REQUIRE(config::Reapply_Config_Snapshot({}, &config::saved_config_snapshot, &saved, &diagnostic));
@@ -2998,7 +3040,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("active reload rejects package topology changes without remounting") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 2;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 2;\n");
         files.Write("resource.txt", "base");
         files.Write(fs::path("data") / "mods" / "added" / "mod.json5",
             Manifest_("added"));
@@ -3014,7 +3056,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Load_Startup_Config(
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
-        files.Write("orion2re.cfg", "enable added;\n");
+        files.Write("data/orion2re.cfg", "enable added;\n");
         DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(false, &diagnostic));
         DOCTEST_CHECK(diagnostic.message ==
             "active package order changed; restart or perform a full load");
@@ -3024,7 +3066,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("snapshot reapplication replaces package layers and is repeatable") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable local;\n");
+        files.Write("data/orion2re.cfg", "enable local;\n");
         files.Write(fs::path("data") / "mods" / "local" / "mod.json5",
             Manifest_("local"));
         files.Write(fs::path("data") / "mods" / "local" / "config" / "main.cfg",
@@ -3118,7 +3160,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("snapshot errors name additional mods and why they are activated") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable parent;\n");
+        files.Write("data/orion2re.cfg", "enable parent;\n");
         std::string relationship;
         DOCTEST_SUBCASE("new required dependency") {
             relationship = "dependencies";
@@ -3172,7 +3214,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("same-package restore invalidates cached includes and manifests") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable cached;\nrace picks starting = 12;\n");
+        files.Write("data/orion2re.cfg", "enable cached;\nrace picks starting = 12;\n");
         files.Write(fs::path("data/mods/cached/mod.json5"), Manifest_("cached"));
         files.Write(fs::path("data/mods/cached/config/main.cfg"), "include local.cfg;\n");
         files.Write(fs::path("data/mods/cached/config/local.cfg"), "interface scroll_interval = 7;\n");
@@ -3202,7 +3244,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("installed mod explicitly accepts compatible serialized versions") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable local;\n");
+        files.Write("data/orion2re.cfg", "enable local;\n");
         files.Write(fs::path("data") / "mods" / "local" / "mod.json5",
             Manifest_("local"));
         files.Write(fs::path("data") / "mods" / "local" / "config" / "main.cfg",
@@ -3286,7 +3328,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("Lua save callback failure preserves the active configuration transaction") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable persistent;\n");
+        files.Write("data/orion2re.cfg", "enable persistent;\n");
         files.Write(fs::path("data") / "mods" / "persistent" / "mod.json5",
             Manifest_("persistent",
                 "  lua: { api: 1, storage_version: 1 },\n"));
@@ -3374,7 +3416,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("failed network Lua load restores candidate configuration") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable persistent;\n");
+        files.Write("data/orion2re.cfg", "enable persistent;\n");
         files.Write(fs::path("data") / "mods" / "persistent" / "mod.json5",
             Manifest_("persistent",
                 "  lua: { api: 1, storage_version: 1 },\n"));
@@ -3450,7 +3492,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("network finalization verifies current and historical save identities") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable restore_runtime;\n");
+        files.Write("data/orion2re.cfg", "enable restore_runtime;\n");
         files.Write("data/mods/restore_runtime/mod.json5", Manifest_("restore_runtime", "lua: { api: 1, storage_version: 1 },\n"));
         files.Write("data/mods/restore_runtime/config/main.cfg", "");
         bool reject = false;
@@ -3536,7 +3578,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("host reconstruction preserves authoritative local and recorded native settings") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "interface scroll_interval = 2;\nenable persistent;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 2;\nenable persistent;\n");
         files.Write("data/mods/persistent/mod.json5", Manifest_("persistent", "lua: { api: 1, storage_version: 1 },\n"));
         files.Write("data/mods/persistent/config/main.cfg", "");
         files.Write("data/mods/persistent/main.lua", "events.on('game.loaded', function() end)\n");
@@ -3548,7 +3590,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         const auto maximum = Variable_Id_("map.star_count.4");
         MAPGEN::maximum_star_count = 102;
         DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
-        files.Write("orion2re.cfg", "interface scroll_interval = 9;\nenable persistent;\n");
+        files.Write("data/orion2re.cfg", "interface scroll_interval = 9;\nenable persistent;\n");
         const auto prior = config::Get_Active_Config()->baseline.effective;
         std::string error;
         DOCTEST_REQUIRE(config::Reconstruct_Active_Lua_Runtimes(&error));
@@ -3564,7 +3606,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("gameplay host promotion reconstructs clean exact state before next turn") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable handoff_runtime;\n");
+        files.Write("data/orion2re.cfg", "enable handoff_runtime;\n");
         files.Write(fs::path("data") / "mods" / "handoff_runtime" /
                 "mod.json5",
             Manifest_("handoff_runtime",
@@ -3708,7 +3750,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
 
     DOCTEST_TEST_CASE("different mod version requires an explicit compatibility range") {
         s_config_test_directory files;
-        files.Write("orion2re.cfg", "enable strict;\n");
+        files.Write("data/orion2re.cfg", "enable strict;\n");
         files.Write(fs::path("data") / "mods" / "strict" / "mod.json5",
             Versioned_Manifest_("strict", "2.0.0"));
         files.Write(fs::path("data") / "mods" / "strict" / "config" / "main.cfg",

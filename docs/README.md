@@ -82,7 +82,9 @@ uv pip compile docs/requirements-pdf.in --constraint docs/requirements.lock \
 python3 tools/audit_documentation.py docs/requirements.lock docs/requirements-pdf.lock
 ```
 
-When updating an existing pin, update its constraint as well. Review the complete lock diff and audit before installing. The OSV check fails closed on known advisories or request failures; it does not replace provenance review or native-library scanning.
+When updating an existing pin, update its constraint as well. Review the complete lock diff and audit before installing. The OSV check fails closed on unaccepted advisories or request failures; it does not replace provenance review or native-library scanning.
+
+For the PDF build only, we accept [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) for the existing hash-pinned Pillow 13.0.0 wheels rather than switching to an unreviewed release or source build. The audit reports this exception and still rejects other advisories. Remove it when a fixed release has been reviewed and pinned.
 
 Run the focused regression tests using the PDF environment:
 

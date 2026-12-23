@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "user_paths.h"
+#include "game/file_io.h"
 
 namespace dos {
     namespace {
@@ -109,31 +110,19 @@ namespace dos {
         if (user_paths::Redirect_Legacy_Path(path, true, user_path, sizeof(user_path))) {
             path = user_path;
         }
-        remove(path);
+        file_io::Remove(path);
     }
 
     int32_t __cdecl Disk_Free(void) {
-        uint64_t available_bytes;
-        SDL_Storage* storage;
-
-        storage = SDL_OpenFileStorage(nullptr);
-        if (storage == nullptr) {
-            return 0;
+        char temp_path[DOS_MAX_PATH];
+        std::filesystem::path directory = ".";
+        if (user_paths::Redirect_Legacy_Path("TEMP.TMP", true, temp_path, sizeof(temp_path))) {
+            if (temp_path[0] == '\0') return 0;
+            directory = file_io::Path(temp_path).parent_path();
         }
-
-        if (!SDL_StorageReady(storage)) {
-            SDL_CloseStorage(storage);
-            return 0;
-        }
-
-        available_bytes = (uint64_t)SDL_GetStorageSpaceRemaining(storage);
-        SDL_CloseStorage(storage);
-
-        if (available_bytes > INT32_MAX) {
-            return INT32_MAX;
-        }
-
-        return (int32_t)available_bytes;
+        std::error_code error;
+        const auto available = std::filesystem::space(directory, error).available;
+        return error ? 0 : static_cast<int32_t>(std::min<uintmax_t>(available, INT32_MAX));
     }
 
     struct tm* __cdecl Time_Stamp(const char* pathname) {

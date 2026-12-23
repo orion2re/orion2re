@@ -11,11 +11,10 @@ struct s_vfs_file;
 struct s_vfs_mount_transaction;
 
 namespace vfs_detail {
-    constexpr size_t VFS_MAX_PATH = 1024;
-    constexpr const char* VFS_OVERRIDES_PATH = "data/overrides/";
-    constexpr const char* VFS_DATA_PATH = "data/";
-    constexpr const char* VFS_MODS_PATH = "data/mods/";
-    constexpr const char* VFS_BASE_ZIP_PATH = "data/base.zip";
+    constexpr size_t VFS_MAX_PATH = 4096;
+    constexpr const char* VFS_OVERRIDES_PATH = "overrides/";
+    constexpr const char* VFS_MODS_PATH = "mods/";
+    constexpr const char* VFS_BASE_ZIP_PATH = "base.zip";
 
     enum e_vfs_backend_kind {
         VFS_BACKEND_RAW_FILE,
@@ -83,7 +82,9 @@ namespace vfs_detail {
 
     struct s_vfs_state {
         bool initialized;
-        char base_path[VFS_MAX_PATH];
+        bool legacy_raw_base = false;
+        char resources_path[VFS_MAX_PATH];
+        char legacy_base_path[VFS_MAX_PATH];
         char fallback_path[VFS_MAX_PATH];
         char user_config_path[VFS_MAX_PATH];
         char user_mods_path[VFS_MAX_PATH];

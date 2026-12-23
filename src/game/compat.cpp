@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/file_io.h"
 
 #include "user_paths.h"
 
@@ -147,7 +148,7 @@ namespace {
 
 bool File_Exists(const char* path) {
     SDL_PathInfo path_info;
-    char user_path[1024];
+    char user_path[4096];
 
     if (path == nullptr || path[0] == '\0') {
         return false;
@@ -172,7 +173,12 @@ bool Cleanup_Path(const char* input_path, char* output_path, size_t output_path_
         if (ch == '/' || ch == '\\') {
             ch = k_native_path_separator;
             if (last_was_separator) {
+#if defined(_WIN32)
+                // UNC and extended-length paths need their two leading separators.
+                if (read_pos != 1) continue;
+#else
                 continue;
+#endif
             }
             last_was_separator = true;
         } else {
@@ -227,9 +233,9 @@ bool Cleanup_Path(const char* input_path, char* output_path, size_t output_path_
 }
 
 bool Resolve_File_Path_Case(const char* path, char* resolved_path, size_t resolved_path_size) {
-    char clean_path[512];
-    char directory_path[512];
-    char resolved_directory_path[512];
+    char clean_path[4096];
+    char directory_path[4096];
+    char resolved_directory_path[4096];
     const char* open_path;
     const char* slash;
     const char* backslash;
@@ -293,9 +299,9 @@ void Clear_Directory_Indexes() {
 }
 
 FILE* fopen_case(const char* path, const char* mode) {
-    char user_path[1024];
-    char clean_path[512];
-    char upper_path[512];
+    char user_path[4096];
+    char clean_path[4096];
+    char upper_path[4096];
     char cwd[512];
     char* cwd_alloc;
     const char* open_path;
@@ -334,17 +340,17 @@ FILE* fopen_case(const char* path, const char* mode) {
 
     if (Mode_Creates_File(mode)) {
         if (File_Exists(open_path)) {
-            return fopen(open_path, mode);
+            return file_io::Open(open_path, mode);
         }
 
         if (has_upper_path && File_Exists(upper_path)) {
-            return fopen(upper_path, mode);
+            return file_io::Open(upper_path, mode);
         }
 
-        return fopen(open_path, mode);
+        return file_io::Open(open_path, mode);
     }
 
-    FILE* file = fopen(open_path, mode);
+    FILE* file = file_io::Open(open_path, mode);
     if (file != nullptr) {
         return file;
     }
@@ -352,7 +358,7 @@ FILE* fopen_case(const char* path, const char* mode) {
     original_errno = errno;
 
     if (has_upper_path) {
-        file = fopen(upper_path, mode);
+        file = file_io::Open(upper_path, mode);
         if (file != nullptr) {
             SDL_LogInfo(
                 SDL_LOG_CATEGORY_APPLICATION,

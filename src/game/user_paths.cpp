@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "user_paths.h"
+#include "game/file_io.h"
 
 #if !defined(_WIN32)
 #include <pwd.h>
@@ -37,6 +38,8 @@ namespace user_paths {
 
         struct s_user_paths_state {
             bool enabled;
+            bool compact = false;
+            bool portable = false;
             std::string session_directory;
             std::string executable_directory;
             std::string installed_data_directory;
@@ -137,7 +140,7 @@ namespace user_paths {
         }
 
         bool Find_Existing_File_(const std::string& directory, const char* name, std::string* path) {
-            char resolved_path[1024];
+            char resolved_path[4096];
             const std::string candidate = directory + name;
             SDL_PathInfo info;
             if (!Resolve_File_Path_Case(candidate.c_str(), resolved_path, sizeof(resolved_path)) ||
@@ -217,6 +220,20 @@ namespace user_paths {
         state = {};
     }
 
+    void Init_Compact(const std::string& writable_directory, const std::string& game_directory, bool portable) {
+        Shutdown();
+        const std::string root = With_Trailing_Separator_(writable_directory);
+        state.compact = true;
+        state.portable = portable;
+        state.enabled = true;
+        state.directories[USER_DIRECTORY_CONFIG] = root;
+        state.directories[USER_DIRECTORY_DATA] = portable ? root : root + "saves/";
+        state.directories[USER_DIRECTORY_STATE] = root;
+        state.directories[USER_DIRECTORY_CACHE] = root + "cache/";
+        state.executable_directory = With_Trailing_Separator_(game_directory);
+        state.game_asset_directories.push_back(state.executable_directory);
+    }
+
     bool Is_Enabled() {
         return state.enabled;
     }
@@ -234,7 +251,8 @@ namespace user_paths {
 
     std::string Save_Backup_Directory() {
         if (!state.session_directory.empty()) return state.session_directory + "saves/";
-        return state.enabled ? state.directories[USER_DIRECTORY_DATA] + "saves/" : "data/saves/";
+        if (state.compact) return state.portable ? state.directories[USER_DIRECTORY_STATE] + "saves/" : state.directories[USER_DIRECTORY_DATA] + "backups/";
+        return state.enabled ? state.directories[USER_DIRECTORY_DATA] + "saves/" : "saves/";
     }
 
     void Set_Session_Directory(const std::string& directory) {
@@ -257,6 +275,11 @@ namespace user_paths {
         } else if (!state.enabled) {
             return false;
         } else if (file->kind == LEGACY_FILE_INSTALL) {
+            if (writing && state.compact) {
+                output_path[0] = '\0';
+                errno = EACCES;
+                return true;
+            }
             if (writing || !Find_Install_File_(path, &redirected)) {
                 return false;
             }
@@ -267,6 +290,18 @@ namespace user_paths {
                 redirected = existing;
             } else if (file->kind == LEGACY_FILE_USER_WITH_INSTALL_FALLBACK && !writing && Find_Install_File_(path, &existing)) {
                 redirected = existing;
+            }
+        }
+
+        if (writing && state.compact) {
+            const auto root = file_io::Path(state.session_directory.empty()
+                    ? state.directories[USER_DIRECTORY_CONFIG] : state.session_directory).parent_path();
+            const auto destination = file_io::Path(redirected);
+            if (!file_io::Plain_Output_Path(root, destination.lexically_relative(root), false)) {
+                output_path[0] = '\0';
+                errno = EACCES;
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Refusing aliased or invalid output: %s", redirected.c_str());
+                return true;
             }
         }
 

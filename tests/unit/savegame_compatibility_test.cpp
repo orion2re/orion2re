@@ -186,7 +186,7 @@ DOCTEST_TEST_CASE("a save loads a renamed mod and resaves with its canonical ID"
     };
     const std::string improved_manifest_fields = "lua: { api: 1, storage_version: 1 },"
         " dependencies: [{ id: 'v150', version: '1.0.0' }],";
-    write(config_scope.temp_path / "orion2re.cfg", "enable v150i;\n");
+    write(config_scope.temp_path / "user.cfg", "enable v150i;\n");
     write(mods / "v150/mod.json5", manifest("v150", "Basic"));
     write(mods / "v150/main.cfg", "");
     write(mods / "v150i/mod.json5", manifest("v150i", "Improved", improved_manifest_fields));

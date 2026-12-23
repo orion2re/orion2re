@@ -11,6 +11,10 @@ struct s_vfs_mount_transaction;
 
 namespace vfs {
     int8_t Init(const char* base_path);
+    bool Check_Resources(const char* resources_path);
+    // resources_path names data/ itself. Raw game paths cannot supply configs.
+    int8_t Init_Directories(const char* resources_path, const char* game_path,
+        const char* writable_path);
     void Shutdown();
     int8_t Set_Raw_Fallback_Path(const char* path);
     int8_t Set_User_Config_Path(const char* path);
@@ -47,6 +51,13 @@ namespace vfs {
 
     // Optional probes do not log or consume missing-file diagnostics.
     s_vfs_file* fopen(const char* path, const char* mode, e_vfs_missing_policy missing_policy = VFS_WARN_IF_MISSING);
+    enum e_config_layer {
+        CONFIG_LAYER_DATA,
+        CONFIG_LAYER_WRITABLE,
+    };
+    // Open a loose startup config from just the selected layer. Distinguish a
+    // missing optional file from one that exists but cannot be opened.
+    s_vfs_file* Open_Config_Layer(e_config_layer layer, const char* path, bool* exists);
     s_vfs_file* fopen_lbx(const char* lbx_name, int32_t entry_idx);
 
     // Start cursor at zero; close each returned file. Do not change mounts while

@@ -1,6 +1,21 @@
 #include "pch.h"
 
 #include "vfs_detail.h"
+#include "game/file_io.h"
+
+bool vfs::Check_Resources(const char* resources_path) {
+    const auto zip_path = file_io::Path(resources_path) / "base.zip";
+    const auto text = file_io::Text(zip_path);
+    if (text.size() >= vfs_detail::VFS_MAX_PATH) return false;
+    FILE* file = file_io::Open(text.c_str(), "rb");
+    if (file == nullptr) return false;
+    mz_zip_archive archive{};
+    const bool opened = mz_zip_reader_init_cfile(&archive, file, 0, 0) != 0;
+    const bool has_entries = opened && mz_zip_reader_get_num_files(&archive) != 0;
+    if (opened) mz_zip_reader_end(&archive);
+    fclose(file);
+    return has_entries;
+}
 
 namespace vfs_detail {
     s_vfs_mount_transaction* g_vfs_staged_transaction = nullptr;
@@ -212,11 +227,11 @@ namespace vfs_detail {
     bool Load_Base_Zip_() {
         char candidate_path[VFS_MAX_PATH];
         char archive_path[VFS_MAX_PATH];
-        if (!Build_Candidate_Path_(g_vfs_state.base_path, "", VFS_BASE_ZIP_PATH, candidate_path, sizeof(candidate_path))) {
+        if (!Build_Candidate_Path_(g_vfs_state.resources_path, "", VFS_BASE_ZIP_PATH, candidate_path, sizeof(candidate_path))) {
             return false;
         }
         if (!Resolve_Candidate_Path_(candidate_path, archive_path, sizeof(archive_path))) {
-            return true;
+            return g_vfs_state.legacy_raw_base;
         }
 
         g_vfs_state.zip_archives.emplace_back();
