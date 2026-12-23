@@ -712,6 +712,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
         colony production refreshes with different populations, owners, and
         buildings, including absent live colony/planet keys. Native rules tables
         remain shared; UI intermediates are unchanged.
+  - [x] Advance trade and research agreements using the supplied world's
+        players, leaders, piracy events, and RNG. Keep trade before research
+        within each player pair and recount colony populations after the pass.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

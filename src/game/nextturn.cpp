@@ -49,7 +49,7 @@ namespace NEXTTURN {
         RUSS::Mox_Update();
         maintain::Make_Scrap_Ships_Dead();
         REPORT::Initialize_Reports();
-        TRADE::Process_Trade_And_Research_Agreements();
+        TRADE::Process_Trade_And_Research_Agreements(*world);
         SHIPMOVE::Move_All_Ships_Toward_Stars();
         spy::Resolve_Spies(ai->players.data());
         {
