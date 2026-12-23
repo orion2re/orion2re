@@ -76,7 +76,7 @@ colony autobuild default = q;
 
 The default uses the same key labels as `colony build_queue`: `q` or `0` through `9`. It only preselects a preset in the colony prompt; it does not assign Autobuild to existing or new colonies. In older config files, change the old default `0` to `q` and `10` to `0`.
 
-Enable Autobuild from a colony's production controls. The in-game prompt still takes preset numbers: enter 0 for the Q preset, 10 for the `0` key preset, or 1 through 9 for the matching keys. Submit an empty value, or use the same control again, to disable it.
+Enable Autobuild from a colony's production controls. Enter `Q` (or `q`) or a single digit from `0` through `9`, then confirm. The colony and Colonies screens show the assigned key. Submit an empty value, or use the same control again, to disable Autobuild.
 
 The selected preset is applied immediately and again when the player submits each next turn, before that turn is processed. It is applied to the queue as it currently exists, not only when the queue is empty. Consequently, an autobuild preset containing `clear`, `buy`, `prepend`, or `merge` can perform that action every turn. Custom Autobuild is not applied to outposts or colonies owned by another player, and it is cleared when a colony changes owner.
 

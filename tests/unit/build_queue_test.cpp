@@ -110,13 +110,22 @@ DOCTEST_TEST_CASE("autobuild queue values encode all presets without changing le
     DOCTEST_CHECK(BUILD_QUEUE::Is_Legacy_Autobuild(BUILD_QUEUE::AUTOBUILD_LEGACY));
 }
 
-DOCTEST_TEST_CASE("autobuild queue input accepts only complete queue numbers") {
+DOCTEST_TEST_CASE("autobuild queue input and display use hotkey labels") {
+    constexpr char expected_keys[] = "Q1234567890";
+    for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
+        const char key = BUILD_QUEUE::Hotkey_For_Preset(preset);
+        const char input[] = {key, '\0'};
+        DOCTEST_CHECK(key == expected_keys[preset]);
+        DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset(input) == preset);
+    }
+    DOCTEST_CHECK(BUILD_QUEUE::Hotkey_For_Preset(-1) == '\0');
+    DOCTEST_CHECK(BUILD_QUEUE::Hotkey_For_Preset(BUILD_QUEUE::PRESET_COUNT) == '\0');
     DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("") == -1);
-    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("0") == 0);
-    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("10") == 10);
-    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("01") == 1);
-    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("11") == -2);
-    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("1x") == -2);
+    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("q") == 0);
+    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("10") == -2);
+    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("01") == -2);
+    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("q1") == -2);
+    DOCTEST_CHECK(BUILD_QUEUE::Parse_Autobuild_Preset("x") == -2);
 }
 
 DOCTEST_TEST_CASE("custom autobuild applies only when the experiment is enabled") {

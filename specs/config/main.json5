@@ -2034,7 +2034,7 @@
     build_queue_key: {
       title: "Build queue key",
       description: "Selects the build queue preset bound to Q or a digit key.",
-      remarks: "Use q for Q or enter the digit key itself, not the preset number shown in the Autobuild prompt.",
+      remarks: "Use q for Q or enter the digit key itself. The in-game Autobuild prompt uses the same labels.",
       kind: "enum", base_type: "uint8",
       values: { q: 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "0": 10 },
     },
