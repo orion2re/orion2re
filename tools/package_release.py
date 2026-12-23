@@ -15,11 +15,12 @@ import tempfile
 import zipfile
 
 
+MACOS_PLATFORM = "osx-universal2"
 FILENAMES = {
     "win32": "orion2re-win-win32.zip",
     "win64": "orion2re-win-win64.zip",
     "special-win7-win32": "orion2re-special-win7-win32.zip",
-    "osx-arm64": "orion2re-osx-arm64.zip",
+    MACOS_PLATFORM: "orion2re-osx-universal2.zip",
 }
 SOURCE_MODS = Path(__file__).resolve().parents[1] / "data" / "mods"
 SOURCE_CONFIG = Path(__file__).resolve().parents[1] / "data" / "orion2re.cfg"
@@ -39,7 +40,7 @@ def require(condition, message):
 
 
 def executable_name(platform):
-    return "orion2re" if platform == "osx-arm64" else "orion2re.exe"
+    return "orion2re" if platform == MACOS_PLATFORM else "orion2re.exe"
 
 
 def archive_filename(platform, version=None):
@@ -50,14 +51,33 @@ def archive_filename(platform, version=None):
     return f"{name[:-4]}-{version}.zip"
 
 
+def check_universal_macho(data):
+    # Apple Clang emits a big-endian fat header around little-endian Mach-O slices.
+    expected = {(0x01000007, 3), (0x0100000C, 0)}  # Generic x86_64 and arm64.
+    fat_arch = struct.Struct(">5I")
+    table_end = 8 + len(expected) * fat_arch.size
+    require(len(data) >= table_end and data[:4] == b"\xca\xfe\xba\xbe",
+            "Expected a Universal 2 Mach-O executable")
+    require(struct.unpack_from(">I", data, 4)[0] == len(expected),
+            "Expected exactly two Mach-O slices")
+    ranges = []
+    for cpu, subtype, offset, size, alignment in fat_arch.iter_unpack(data[8:table_end]):
+        require((cpu, subtype) in expected, "Expected one x86_64 and one arm64 Mach-O slice")
+        expected.remove((cpu, subtype))
+        end = offset + size
+        require(table_end <= offset and size >= 32 and end <= len(data)
+                and alignment < 32 and offset % (1 << alignment) == 0,
+                "Invalid Mach-O slice bounds or alignment")
+        require(all(end <= start or offset >= stop for start, stop in ranges),
+                "Overlapping Mach-O slices")
+        ranges.append((offset, end))
+        require(struct.unpack_from("<4I", data, offset) == (0xFEEDFACF, cpu, subtype, 2),
+                "Mach-O slice is not an executable matching its table entry")
+
+
 def check_architecture(data, platform):
-    if platform == "osx-arm64":
-        require(len(data) >= 32, "Truncated Mach-O header")
-        magic, cpu, _, filetype = struct.unpack_from("<IIII", data)
-        require(
-            (magic, cpu, filetype) == (0xFEEDFACF, 0x0100000C, 2),
-            "Expected a native ARM64 Mach-O executable",
-        )
+    if platform == MACOS_PLATFORM:
+        check_universal_macho(data)
     else:
         require(len(data) >= 64 and data[:2] == b"MZ", "Missing DOS/PE header")
         offset = struct.unpack_from("<I", data, 0x3C)[0]
@@ -113,7 +133,7 @@ def resource_files(source_mods, version):
 
 
 def extract_verified(archive_path, destination, platform):
-    if platform == "osx-arm64" and sys.platform == "darwin":
+    if platform == MACOS_PLATFORM and sys.platform == "darwin":
         subprocess.run(["ditto", "-x", "-k", str(archive_path), str(destination)],
                        check=True)
         return
@@ -141,7 +161,7 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
     release_config = CONFIG_PATH in resources
     required = {exe} | resources
     allowed = set(required)
-    if platform == "osx-arm64":
+    if platform == MACOS_PLATFORM:
         required |= {APP_EXECUTABLE, f"{APP}/Contents/Info.plist", f"{APP_RESOURCES}/orion2re.icns"}
         required |= {f"{APP_RESOURCES}/{name}" for name in resources}
         allowed = required | {f"{APP}/Contents/_CodeSignature/CodeResources"}
@@ -160,7 +180,7 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
                 with zipfile.ZipFile(io.BytesIO(archive.read(entry))) as runtime:
                     check_zip(runtime)
         missing = required - names
-        if platform == "osx-arm64":
+        if platform == MACOS_PLATFORM:
             require(f"{APP_RESOURCES}/orion2re.icns" in names, "Missing app icon")
         require(not missing, f"Missing runtime assets: {sorted(missing)}")
         check_architecture(archive.read(exe), platform)
@@ -170,7 +190,7 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
                     name = path.relative_to(staged).as_posix()
                     require(archive.read(name) == path.read_bytes(),
                             f"Staged file changed or missing: {name}")
-        if platform == "osx-arm64":
+        if platform == MACOS_PLATFORM:
             require(archive.getinfo(exe).external_attr >> 16 & 0o111,
                     "macOS executable has no executable permission")
             require(stat.S_ISREG(archive.getinfo(APP_EXECUTABLE).external_attr >> 16)
@@ -202,7 +222,7 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
         expected_config = SOURCE_CONFIG.read_bytes() if release_config else sentinel
         require(previous_config.read_bytes() == expected_config,
                 "Extraction did not respect the configuration upgrade policy")
-        if platform == "osx-arm64":
+        if platform == MACOS_PLATFORM:
             link = destination / APP_EXECUTABLE
             require(link.is_file() and not link.is_symlink(), "Extraction lost the real bundle executable")
             check_architecture(link.read_bytes(), platform)
@@ -213,12 +233,12 @@ def verify_archive(archive_path, platform, source_mods=SOURCE_MODS, staged=None,
 
 
 def verify_bundle_signature(app):
-    subprocess.run(["codesign", "--verify", "--strict", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--strict", "--all-architectures", str(app)], check=True)
 
 
 def stage_distribution(platform, build_dir, stage, version=None, source_mods=SOURCE_MODS):
     exe = executable_name(platform)
-    source_exe = build_dir / (exe if platform == "osx-arm64" else f"Release/{exe}")
+    source_exe = build_dir / (exe if platform == MACOS_PLATFORM else f"Release/{exe}")
     require(source_exe.is_file() and not source_exe.is_symlink(),
             f"Missing executable: {source_exe}")
     check_architecture(source_exe.read_bytes(), platform)
@@ -233,7 +253,7 @@ def stage_distribution(platform, build_dir, stage, version=None, source_mods=SOU
         destination = stage / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
-    if platform == "osx-arm64":
+    if platform == MACOS_PLATFORM:
         require(sys.platform == "darwin", "macOS packaging requires Apple's ditto")
         app = build_dir / APP
         require(app.is_dir() and not app.is_symlink(), f"Missing app bundle: {app}")
@@ -261,7 +281,7 @@ def package(platform, build_dir, output_dir, source_mods=SOURCE_MODS, version=No
         stage.mkdir()
         stage_distribution(platform, build_dir.resolve(), stage, version=version, source_mods=source_mods)
         archive_path = temporary / filename
-        if platform == "osx-arm64":
+        if platform == MACOS_PLATFORM:
             subprocess.run(["ditto", "-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--noacl",
                             str(stage), str(archive_path)], check=True)
         else:

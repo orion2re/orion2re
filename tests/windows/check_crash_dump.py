@@ -43,7 +43,7 @@ def main(executable):
                 raise ValueError("Explicit writable root also wrote into the installation")
             if not check_dump(dumps[0]):
                 raise ValueError("Minidump did not record the unhandled exception")
-            print(f"Validated Windows minidump: {dumps[0].relative_to(run_dir)}")
+            print(f"Validated Windows minidump: {dumps[0].relative_to(run_dir).as_posix()!a}")
 
 
 if __name__ == "__main__":

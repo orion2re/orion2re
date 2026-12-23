@@ -19,11 +19,31 @@ SPEC = importlib.util.spec_from_file_location(
 )
 packaging = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(packaging)
+MACOS_PLATFORM = "osx-universal2"
+X86_64 = (0x01000007, 3)
+ARM64 = (0x0100000C, 0)
+
+
+def macho_slice(architecture):
+    return struct.pack("<8I", 0xFEEDFACF, *architecture, 2, 0, 0, 0, 0)
+
+
+def universal_macho(*architectures, signature=b""):
+    table = bytearray(struct.pack(">2I", 0xCAFEBABE, len(architectures)))
+    offset = 8 + 20 * len(architectures)
+    payload = bytearray()
+    for index, architecture in enumerate(architectures):
+        data = macho_slice(architecture)
+        if index == len(architectures) - 1:
+            data += signature
+        table.extend(struct.pack(">5I", *architecture, offset + len(payload), len(data), 2))
+        payload.extend(data)
+    return bytes(table + payload)
 
 
 def synthetic_executable(platform):
-    if platform == "osx-arm64":
-        return struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 0, 0, 0, 0)
+    if platform == MACOS_PLATFORM:
+        return universal_macho(X86_64, ARM64)
     data = bytearray(128)
     data[:2] = b"MZ"
     struct.pack_into("<I", data, 0x3C, 64)
@@ -266,19 +286,43 @@ class PackagingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     packaging.check_architecture(synthetic_executable(wrong), platform)
 
-    def mac_archive(self, link_target=None, mode=0o755,
+    def test_universal_macho_requires_both_generic_slices(self):
+        packaging.check_architecture(universal_macho(ARM64, X86_64), MACOS_PLATFORM)
+        for architecture in (ARM64, X86_64):
+            for data in (macho_slice(architecture), universal_macho(architecture),
+                         universal_macho(architecture, architecture)):
+                with self.subTest(architecture=architecture, data=data), self.assertRaises(ValueError):
+                    packaging.check_architecture(data, MACOS_PLATFORM)
+
+    def test_universal_macho_rejects_malformed_slices(self):
+        original = synthetic_executable(MACOS_PLATFORM)
+        # Field offsets in the fat table and embedded Mach-O headers.
+        for fmt, offset, value, message in (
+            (">I", 16, 0, "bounds"),
+            (">I", 20, 64, "Overlapping"),
+            (">I", 36, len(original), "bounds"),
+            ("<I", 52, ARM64[0], "matching its table entry"),
+            ("<I", 60, 6, "not an executable"),
+        ):
+            data = bytearray(original)
+            struct.pack_into(fmt, data, offset, value)
+            with self.subTest(offset=offset), self.assertRaisesRegex(ValueError, message):
+                packaging.check_architecture(data, MACOS_PLATFORM)
+
+    def mac_archive(self, link_target=None, mode=0o755, standalone=None,
                     link_mode=stat.S_IFREG | 0o755, include_icon=True,
                     icon_name="orion2re.icns", icon_data=b"icns\x00\x00\x00\x08"):
-        archive = self.root / packaging.archive_filename("osx-arm64")
+        archive = self.root / packaging.archive_filename(MACOS_PLATFORM)
+        universal = synthetic_executable(MACOS_PLATFORM)
         with zipfile.ZipFile(archive, "w") as result:
             info = zipfile.ZipInfo("orion2re")
             info.create_system = 3
             info.external_attr = (stat.S_IFREG | mode) << 16
-            result.writestr(info, synthetic_executable("osx-arm64"))
+            result.writestr(info, universal if standalone is None else standalone)
             link = zipfile.ZipInfo(packaging.APP_EXECUTABLE)
             link.create_system = 3
             link.external_attr = link_mode << 16
-            result.writestr(link, synthetic_executable("osx-arm64") if link_target is None else link_target)
+            result.writestr(link, universal if link_target is None else link_target)
             result.writestr(f"{packaging.APP}/Contents/Info.plist",
                             plistlib.dumps({"CFBundleExecutable": "orion2re",
                                             "CFBundleIconFile": icon_name}))
@@ -291,26 +335,32 @@ class PackagingTests(unittest.TestCase):
 
     @unittest.skipIf(sys.platform == "win32", "Symlink extraction requires Unix")
     def test_mac_archive_real_executable_permissions_and_layout(self):
-        packaging.verify_archive(self.mac_archive(), "osx-arm64", self.mods)
+        packaging.verify_archive(self.mac_archive(), MACOS_PLATFORM, self.mods)
         for kwargs in ({"mode": 0o644}, {"link_target": "../../../../outside"},
                        {"link_mode": stat.S_IFLNK | 0o755}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
+                packaging.verify_archive(self.mac_archive(**kwargs), MACOS_PLATFORM, self.mods)
+
+    def test_mac_archive_requires_universal_executable_in_both_locations(self):
+        for field in ("standalone", "link_target"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "Universal 2"):
+                archive = self.mac_archive(**{field: macho_slice(ARM64)})
+                packaging.verify_archive(archive, MACOS_PLATFORM, self.mods)
 
     def test_mac_archive_requires_app_icon(self):
         for kwargs in ({"include_icon": False}, {"icon_name": "missing.icns"},
                        {"icon_data": b"not an icon"}, {"icon_data": b"icns\x00\x00\x00\xff"}):
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "app icon"):
-                packaging.verify_archive(self.mac_archive(**kwargs), "osx-arm64", self.mods)
+                packaging.verify_archive(self.mac_archive(**kwargs), MACOS_PLATFORM, self.mods)
 
     @unittest.skipIf(sys.platform == "win32", "Executable modes require Unix")
     def test_mac_bundle_signature_bytes_can_differ_from_standalone_binary(self):
-        archive = self.mac_archive(link_target=synthetic_executable("osx-arm64") + b"bundle-signature-fixture")
-        packaging.verify_archive(archive, "osx-arm64", self.mods)
+        archive = self.mac_archive(link_target=universal_macho(X86_64, ARM64, signature=b"bundle-signature-fixture"))
+        packaging.verify_archive(archive, MACOS_PLATFORM, self.mods)
 
     def native_mac_build(self):
         exe = self.build / "orion2re"
-        exe.write_bytes(synthetic_executable("osx-arm64"))
+        exe.write_bytes(synthetic_executable(MACOS_PLATFORM))
         exe.chmod(0o755)
         link = self.build / packaging.APP_EXECUTABLE
         link.parent.mkdir(parents=True)
@@ -328,13 +378,13 @@ class PackagingTests(unittest.TestCase):
         real_run = subprocess.run
 
         def run(command, **kwargs):
-            # The fixture is only a Mach-O header, not signable executable code.
+            # The fixture has only Mach-O headers, not signable executable code.
             if command[0] == "codesign":
                 return None
             return real_run(command, **kwargs)
 
         with mock.patch.object(packaging.subprocess, "run", side_effect=run):
-            return self.package("osx-arm64", version=version)
+            return self.package(MACOS_PLATFORM, version=version)
 
     @unittest.skipUnless(sys.platform == "darwin", "Native ditto requires macOS")
     def test_native_ditto_packaging(self):
@@ -342,7 +392,8 @@ class PackagingTests(unittest.TestCase):
         for version in (None, "main", "v2.0.0"):
             with self.subTest(version=version):
                 archive = self.package_native_mac(version)
-                packaging.verify_archive(archive, "osx-arm64", self.mods, version=version)
+                self.assertEqual(archive.name, f"orion2re-osx-universal2-{version or 'main'}.zip")
+                packaging.verify_archive(archive, MACOS_PLATFORM, self.mods, version=version)
                 with zipfile.ZipFile(archive) as result:
                     self.assertEqual(result.read(f"{packaging.APP}/Contents/Resources/orion2re.icns"), icon)
                     bundled_config = f"{packaging.APP_RESOURCES}/{packaging.CONFIG_PATH}"
