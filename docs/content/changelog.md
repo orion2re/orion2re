@@ -48,6 +48,7 @@ These changes apply when the named mod is enabled, not to every game profile.
 - On Windows, macOS, and Linux, you can install Redone separately from Master of Orion II. Redone looks for supported Steam, GOG, and Heroic installs at startup. If it can't find the original game, choose its folder when prompted; Redone remembers your choice after a successful launch.
 - The macOS app and separate or read-only installations now keep saves, settings, and logs in a [personal files folder](manual/overview/file-locations.md#find-your-saves-and-settings). Writable Windows and Linux installs beside the original game still use portable mode by default. If an old save doesn't appear, copy it to the new save folder; Redone doesn't move it for you.
 - Redone loads `data/orion2re.cfg`, then `data/user.cfg`, then `user.cfg` in your personal files folder (or beside the executable in portable mode), skipping files that aren't there. Move custom settings from `orion2re.cfg` to `user.cfg` so release updates don't overwrite them. Use [`-print-paths` or `/print-paths` on Windows](manual/overview/file-locations.md#advanced-options) to see which folders Redone will use.
+- The macOS download is now a Universal 2 ZIP. It runs on Intel Macs with macOS 10.15 or later and Apple Silicon Macs with macOS 11 or later.
 - The macOS app now includes its own executable and game resources, so you can move it without keeping the separate executable or `data/` folder beside it. macOS ZIPs no longer include `__MACOSX` metadata entries.
 
 ### Development and testing
