@@ -727,6 +727,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
         recipients. Keep the April Fools calendar check in the live wrapper.
   - [x] Apply NPC treaty jealousy using the supplied world's relations,
         difficulty, and RNG. Preserve eligibility, mirror updates, and draw order.
+  - [x] Run diplomacy preparation, relation growth, and finalization on the
+        supplied world. Pass turn AI assessments into growth and the viewer
+        into treaty-notice routing. Publish notices before saving prior treaties.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn
