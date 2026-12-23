@@ -18,7 +18,7 @@ To play, download a prebuilt ZIP. You do not need CMake, Ninja, or a compiler.
    Assets for the release you want. Download the game ZIP for your platform:
    `orion2re-win-win32-<tag>.zip` (Windows 32-bit),
    `orion2re-win-win64-<tag>.zip` (Windows 64-bit), or
-   `orion2re-osx-arm64-<tag>.zip` (macOS on Apple Silicon).
+   `orion2re-osx-universal2-<tag>.zip` (macOS 10.15+ on Intel or 11+ on Apple Silicon).
    The Source code (zip) and Source code (tar.gz) downloads are for building the
    game yourself, not for installing it.
 4. If you're updating, back up `data/orion2re.cfg` first. Release ZIPs include
@@ -32,7 +32,8 @@ To play, download a prebuilt ZIP. You do not need CMake, Ninja, or a compiler.
 
 On Windows, keep the supplied `data/` folder beside `orion2re.exe`. On macOS,
 the `.app` can be moved on its own. It is not notarized by Apple, so you may
-need to allow it in **System Settings → Privacy & Security**.
+need to allow it in **System Settings → Privacy & Security** (**System
+Preferences → Security & Privacy** on older macOS versions).
 
 Linux is supported, but we don't currently provide prebuilt Linux packages.
 To run the game natively on Linux, you'll need to [build it from source](#build).
@@ -126,7 +127,7 @@ sudo apt install git build-essential cmake ninja-build pkg-config python3 \
 if your distribution provides an older version, install a newer one from
 [CMake](https://cmake.org/download/).
 
-#### macOS (Apple Silicon)
+#### macOS (Intel or Apple Silicon)
 
 Install Apple's command-line tools for the Clang compiler and macOS SDK:
 
@@ -215,7 +216,8 @@ For other platforms, replace the preset in both the configure and build commands
 Use a game directory appropriate for that platform, such as
 `-DORION2RE_GAME_DIR="C:/Games/Master of Orion II"` on Windows. Launch
 `orion2re.exe` on Windows or `Orion2 Redone.app` on macOS after a release build.
-macOS debug builds use the `orion2re` executable directly.
+The macOS release preset builds both architectures in one app. macOS debug
+builds use the `orion2re` executable directly.
 
 For additional profiles, including sanitizer and router-only builds, see
 [`CMakePresets.json`](CMakePresets.json). The `linux-router` preset builds only

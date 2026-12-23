@@ -366,7 +366,7 @@
     },
     {
       "name": "osx-release",
-      "displayName": "macOS ARM64 Release",
+      "displayName": "macOS Universal 2 Release",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/out/build/${hostSystemName}/${presetName}",
       "condition": {
@@ -376,6 +376,8 @@
       },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "10.15",
         "ORION2RE_BUILD_TESTS": "OFF"
       }
     },

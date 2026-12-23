@@ -239,7 +239,7 @@ jobs:
             generator-platform: x64
             windows-arch: x64
             build-dir: build
-          - platform: osx-arm64
+          - platform: osx-universal2
             runner: macos-15
             build-dir: out/build/Darwin/osx-release
     runs-on: ${{ matrix.runner }}
@@ -298,16 +298,20 @@ jobs:
           if (($imports -join "`n") -match '\b(api-ms-win-core-synch-l1-2-0\.dll|WaitOnAddress|WakeByAddress(?:Single|All)|GetSystemTimePreciseAsFileTime)\b') {
             throw "Win7 build imports unsupported API or DLL: $($Matches[0])"
           }
-      - name: Configure and build Apple Clang ARM64
+      - name: Configure and build macOS Universal 2
         if: runner.os == 'macOS'
         env:
           CC: /usr/bin/clang
           CXX: /usr/bin/clang++
+          BUILD_DIR: ${{ matrix.build-dir }}
         run: |
           test "$(uname -m)" = arm64
           command -v ninja >/dev/null || brew install ninja
           cmake --preset osx-release
           cmake --build --preset osx-release --target orion2re-app --parallel
+          app_exe="$BUILD_DIR/Orion2 Redone.app/Contents/MacOS/orion2re"
+          test "$(vtool -arch x86_64 -show-build "$app_exe" | awk '$1 == "minos" { print $2 }')" = 10.15
+          test "$(vtool -arch arm64 -show-build "$app_exe" | awk '$1 == "minos" { print $2 }')" = 11.0
       - name: Packaging regression tests
         shell: bash
         run: python3 -m unittest discover -s tests/packaging -v
@@ -415,7 +419,7 @@ jobs:
             echo 'Expected four game ZIPs, one portal ZIP, and one PDF; refusing publication' >&2
             exit 1
           fi
-          for platform in win-win32 win-win64 special-win7-win32 osx-arm64; do
+          for platform in win-win32 win-win64 special-win7-win32 osx-universal2; do
             file="dist/orion2re-${platform}-${RELEASE_TAG}.zip"
             if [[ ! -f "$file" || ! -s "$file" || -L "$file" ]]; then
               printf 'Missing, empty, or unsafe package: %s\n' "$file" >&2
@@ -457,7 +461,7 @@ jobs:
               "orion2re-win-win32-${RELEASE_TAG}.zip" \
               "orion2re-win-win64-${RELEASE_TAG}.zip" \
               "orion2re-special-win7-win32-${RELEASE_TAG}.zip" \
-              "orion2re-osx-arm64-${RELEASE_TAG}.zip" \
+              "orion2re-osx-universal2-${RELEASE_TAG}.zip" \
               "orion2re-documentation-${RELEASE_TAG}.zip" \
               "orion2re-documentation-${RELEASE_TAG}.pdf"; do
               if [[ "$asset" == "$expected" ]]; then
@@ -475,6 +479,6 @@ jobs:
             "dist/orion2re-win-win32-${RELEASE_TAG}.zip" \
             "dist/orion2re-win-win64-${RELEASE_TAG}.zip" \
             "dist/orion2re-special-win7-win32-${RELEASE_TAG}.zip" \
-            "dist/orion2re-osx-arm64-${RELEASE_TAG}.zip" \
+            "dist/orion2re-osx-universal2-${RELEASE_TAG}.zip" \
             "dist/orion2re-documentation-${RELEASE_TAG}.zip" \
             "dist/orion2re-documentation-${RELEASE_TAG}.pdf"
