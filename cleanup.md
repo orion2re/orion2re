@@ -707,6 +707,11 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
         exceptions during callbacks or geometry refresh. Verify discarded draft
         handles expire while retained live handles remain usable after callback
         failure. The temporary live-world swap remains a detached-execution bridge.
+  - [x] Use the supplied world's leader assignments and anomaly events for
+        empire income, research, upkeep, and command points. Cover independent
+        colony production refreshes with different populations, owners, and
+        buildings, including absent live colony/planet keys. Native rules tables
+        remain shared; UI intermediates are unchanged.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

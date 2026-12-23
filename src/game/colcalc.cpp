@@ -1360,10 +1360,14 @@ namespace COLCALC {
     }
 
     uint8_t __cdecl Leader_At_Anomaly(s_leader_data* leader) {
+        return Leader_At_Anomaly(current_state, leader);
+    }
+
+    uint8_t Leader_At_Anomaly(const game::s_game_state& world, const s_leader_data* leader) {
         uint8_t result = 0;
 
         if (leader->status == 1 && leader->eta == 0 && leader->type == LEADER_TYPE_COLONY) {
-            if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, game::Leader_Assignment_Row(current_state, *leader)) != 0) {
+            if (EVENTS::Event_Check_Space_Anomaly_At_Star(world, game::Leader_Assignment_Row(world, *leader)) != 0) {
                 result = 1;
             }
         }
