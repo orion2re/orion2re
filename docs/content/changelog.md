@@ -7,6 +7,7 @@
 - Set `interface window_x` and `interface window_y` to choose where the game window opens. Leave both unset for automatic placement. Some window managers may ignore the request. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
 - The game window is resizable by default. Set `interface window_resizable = false;` to keep it at a fixed size. You can still move it.
 - When you [zoom out past the classic range](manual/user-facing-changes/galaxy-setup.md#navigating-large-maps), stars and black holes stay the same size as they were at the old zoom limit.
+- The Turn Summary now shows how many settlers are on their way to each destination and how many turns until they arrive.
 
 ### Fixes
 
@@ -14,6 +15,8 @@
 - Fixed a bug that could prevent new games from starting with bundled mirror mods, including Improved Multiplayer, when some home colony owners weren't visible to the local player. The map now updates star ownership after the mirror mod finishes setting up the galaxy.
 - Auto combat no longer hangs when the AI picks a missile that's out of range of its area weapon.
 - When you load a save with a damaged ship build queue, the warning now appears on the main game screen rather than over the closing Load Game dialog.
+- AI treaty replies no longer thank you repeatedly for a gift or bring up gifts from past conversations. This doesn't change whether the AI accepts a treaty.
+- The Turn Summary now reports scrapped colony bases even when you scrap them from the planet selection screen or another base takes the last free planet in the system. Refunds are unchanged.
 
 ### Multiplayer
 
@@ -34,12 +37,24 @@
 
 These changes apply when the named mod is enabled, not to every game profile.
 
-- **Improved:** Updated Psilon and Bulrathi AI race variants on Impossible.
+- **Improved** (also inherited by **Improved Multiplayer**):
+  - Updated Psilon and Bulrathi AI race variants on Impossible.
+  - Taking a colony by mind control now requires a battleship or larger instead of a cruiser or larger.
+  - Antaran raiders and defenders now use Hyper Drives instead of Interphased Drives on Tutor and Easy.
 - **Full Mirror, Full Mirror except home systems, and Home Systems Mirrored:** The current versions now accept saves that used older versions of these mods.
+
+### Installation and file locations
+
+- On Windows, macOS, and Linux, you can install Redone separately from Master of Orion II. Redone looks for supported Steam, GOG, and Heroic installs at startup. If it can't find the original game, choose its folder when prompted; Redone remembers your choice after a successful launch.
+- The macOS app and separate or read-only installations now keep saves, settings, and logs in a [personal files folder](manual/overview/file-locations.md#find-your-saves-and-settings). Writable Windows and Linux installs beside the original game still use portable mode by default. If an old save doesn't appear, copy it to the new save folder; Redone doesn't move it for you.
+- Redone loads `data/orion2re.cfg`, then `data/user.cfg`, then `user.cfg` in your personal files folder (or beside the executable in portable mode), skipping files that aren't there. Move custom settings from `orion2re.cfg` to `user.cfg` so release updates don't overwrite them. Use [`-print-paths` or `/print-paths` on Windows](manual/overview/file-locations.md#advanced-options) to see which folders Redone will use.
+- The macOS app now includes its own executable and game resources, so you can move it without keeping the separate executable or `data/` folder beside it. macOS ZIPs no longer include `__MACOSX` metadata entries.
 
 ### Development and testing
 
 - The new `tools/smoke_test_mods.py` test starts a seeded game with each mod, saves it, and checks that it loads after restarting the game. If a check fails, the test keeps the logs and any save files.
+- Added startup path checks to CI and regression tests for the macOS app and ZIP layout.
+- Updated the PDF documentation validator to pypdf 7.4.2 to pick up a security fix. This doesn't affect the game or the HTML manual.
 
 ## 2.0.3
 
@@ -65,7 +80,6 @@ These changes apply when the named mod is enabled, not to every game profile.
 - Decoupled tactical movement, missile launch steps, beam missile kills, gyro spins, and retreat turns from animation speed, including super-fast resolution and network combat. Cosmetic explosion and teleport effects no longer advance the gameplay random seed. These changes can alter battle outcomes, including at normal speed; existing saves remain loadable, but multiplayer peers must use the updated build.
 - Fixed a crash when firing beam weapons at the unshielded Antaran homeworld, caused by an invalid colony lookup in the shield-effect code. Corrected the same invalid lookup in its combat-map display.
 - Fixed overlapping ship explosions repeatedly triggering destruction of the same ship, which could crash tactical combat.
-- Fixed an Auto combat hang when the AI selected a missile outside its area weapon's configured firing radius.
 - Fixed colony-slot reservations after loading saves so available colony ships can colonize without waiting for another turn.
 - Fixed research help lists omitting unlocked Hyper-advanced technologies for Uncreative empires.
 - Fixed race score modifiers being lost after a government upgrade.
