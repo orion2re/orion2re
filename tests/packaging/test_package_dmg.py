@@ -49,7 +49,7 @@ class DiskImageTests(unittest.TestCase):
         return mount
 
     def test_unsafe_versions_are_rejected(self):
-        self.assertEqual(packaging.image_filename("v2.0.4"), "Orion2-Redone-v2.0.4-macos-arm64.dmg")
+        self.assertEqual(packaging.image_filename("v2.0.4"), "Orion2-Redone-v2.0.4-macos-universal2.dmg")
         for version in ("", "../main", "a..b", "a/b", "-main"):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "Unsafe"):
                 packaging.image_filename(version)
@@ -81,7 +81,7 @@ class DiskImageTests(unittest.TestCase):
     def test_native_image_is_built_and_never_replaced(self):
         self.sign_app()
         image = packaging.package(self.build, self.output, "v2.0.0")
-        self.assertEqual(image.name, "Orion2-Redone-v2.0.0-macos-arm64.dmg")
+        self.assertEqual(image.name, "Orion2-Redone-v2.0.0-macos-universal2.dmg")
         with self.assertRaisesRegex(ValueError, "Refusing to replace"):
             packaging.package(self.build, self.output, "v2.0.0")
 

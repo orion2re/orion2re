@@ -28,7 +28,7 @@ def require(condition, message):
 def image_filename(version):
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", version)
             and ".." not in version, "Unsafe release version")
-    return f"Orion2-Redone-{version}-macos-arm64.dmg"
+    return f"Orion2-Redone-{version}-macos-universal2.dmg"
 
 
 def run_hdiutil(*arguments):
