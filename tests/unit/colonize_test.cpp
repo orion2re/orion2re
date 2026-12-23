@@ -48,43 +48,49 @@ DOCTEST_TEST_CASE("AI spends a colony ship even if the legacy save omitted its r
 
 DOCTEST_TEST_CASE("scrapping a colony base refunds half its cost and posts the scrapped message") {
     TEST_COLONIZE::Reset_();
-    MOX::NUM_PLAYERS = 2;
-    MOX::colony[0].owner = 1;
-    MOX::colony[0].planet = 3;
-    MOX::colony[0].buildings[BUILDING_COLONY_BASE] = 1;
-    MOX::player[1].bc = 10;
+    auto& state = game::current_state;
+    state.player_count = 2;
+    auto& colony = test_colonies::Record(0);
+    colony.owner = game::id_player{1};
+    colony.planet_id = game::id_planet{70003};
+    colony.buildings[BUILDING_COLONY_BASE] = 1;
+    state.players[1].bc = 10;
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 200;
 
-    COLONIZE::Scrap_Colony_Base(&MOX::colony[0]);
+    COLONIZE::Scrap_Colony_Base(&colony);
 
-    DOCTEST_CHECK((MOX::colony[0].buildings[BUILDING_COLONY_BASE] == 0));
-    DOCTEST_CHECK((MOX::player[1].bc == 110));
+    DOCTEST_CHECK((colony.buildings[BUILDING_COLONY_BASE] == 0));
+    DOCTEST_CHECK((state.players[1].bc == 110));
     DOCTEST_CHECK(TEST_COLONIZE::msg_count == 1);
     DOCTEST_CHECK(TEST_COLONIZE::last_msg_player == 1);
     const s_MSG& msg = TEST_COLONIZE::last_msg;
     DOCTEST_CHECK((msg.msg_type == MSG_TYPE_COLONY));
     DOCTEST_CHECK((msg.u.colony.subtype == MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED));
-    DOCTEST_CHECK((msg.u.colony.planet_idx == 3));
+    DOCTEST_CHECK((msg.u.colony.planet_id == colony.planet_id));
     DOCTEST_CHECK((msg.u.colony.c.scrap.building_id == BUILDING_COLONY_BASE));
-    DOCTEST_CHECK((msg.u.colony.c.scrap.bc == 100));
+    DOCTEST_CHECK((msg.u.colony.c.scrap.refund_bc == 100));
 }
 
 DOCTEST_TEST_CASE("a colony base with no planet left at its star is scrapped with a message") {
     TEST_COLONIZE::Reset_();
-    MOX::NUM_SHIPS = 0;
-    MOX::star[0].planet_index[0] = 0;
-    MOX::planet[0].star_index = 0;
-    MOX::planet[0].planet_type = PLANET_TYPE_PLANET;
-    MOX::planet[0].colony_index = 0;
-    MOX::colony[0].owner = 0;
-    MOX::colony[0].planet = 0;
-    MOX::colony[0].buildings[BUILDING_COLONY_BASE] = 1;
+    auto& state = game::current_state;
+    ship_slots::Resize(state, 0);
+    auto& star = test_stars::Record(0);
+    auto& planet = test_planets::Record(0);
+    auto& colony = test_colonies::Record(0);
+    star.orbit_planet_ids[0] = planet.id;
+    planet.star_id = star.id;
+    planet.planet_type = PLANET_TYPE_PLANET;
+    planet.colony_id = colony.id;
+    colony.owner = game::id_player{0};
+    colony.planet_id = planet.id;
+    colony.buildings[BUILDING_COLONY_BASE] = 1;
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 100;
 
     COLONIZE::Find_Colonize_Players();
 
-    DOCTEST_CHECK((MOX::colony[0].buildings[BUILDING_COLONY_BASE] == 0));
-    DOCTEST_CHECK((MOX::player[0].bc == 50));
+    DOCTEST_CHECK((colony.buildings[BUILDING_COLONY_BASE] == 0));
+    DOCTEST_CHECK((state.players[0].bc == 50));
     DOCTEST_CHECK(TEST_COLONIZE::msg_count == 1);
 }
 
