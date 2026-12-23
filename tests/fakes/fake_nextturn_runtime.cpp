@@ -93,6 +93,7 @@ namespace RUSS {
 
 namespace MAINSCR {
     uint8_t in_auto_next_turn_mode;
+    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
 }
 
 namespace COLCALC {
@@ -223,10 +224,10 @@ namespace TRADE {
 }
 
 namespace SHIPMOVE {
-    void __cdecl Move_All_Ships_Toward_Stars() {}
-    void __cdecl Unmark_Just_Built_AI_Ships() {}
+    void Move_All_Ships_Toward_Stars(game::s_game_state&, bool) {}
+    void Unmark_Just_Built_AI_Ships(game::s_game_state&) {}
     void __cdecl Allocate_New_Ship_Slots() {}
-    void __cdecl Reset_Needless_Ignore_Combat_Ships_Flags() {}
+    void Reset_Needless_Ignore_Combat_Ships_Flags(game::s_game_state&) {}
 }
 
 namespace spy {

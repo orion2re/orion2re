@@ -50,7 +50,8 @@ namespace NEXTTURN {
         maintain::Make_Scrap_Ships_Dead();
         REPORT::Initialize_Reports();
         TRADE::Process_Trade_And_Research_Agreements(*world);
-        SHIPMOVE::Move_All_Ships_Toward_Stars();
+        SHIPMOVE::Move_All_Ships_Toward_Stars(*world, MOX::game_type >= 2 && MOX::game_type <= 3);
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
         spy::Resolve_Spies(ai->players.data());
         {
             orion2re::lua::game::s_authoritative_population_growth_scope
@@ -68,7 +69,7 @@ namespace NEXTTURN {
         COMBFIND::Search_For_Battles();
         aitech::Apply_Evolutionary_Upgrades(world);
         EVENTS::Determine_Event();
-        SHIPMOVE::Unmark_Just_Built_AI_Ships();
+        SHIPMOVE::Unmark_Just_Built_AI_Ships(*world);
         ERICNET::Do_All_Ships_XP_Check();
         EVENTS::Event_Twiddle();
         lostship::Lose_Out_Of_Range_Ships();
@@ -83,7 +84,7 @@ namespace NEXTTURN {
         COLONIZE::Allocate_New_Colony_Slots();
         CONTACT::Compute_Contacts(*world);
         diplomac::Determine_First_Contacts();
-        SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags();
+        SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(*world);
         diplomac::Determine_Diplomacy_Messages();
         diplomac::End_Of_Turn_Diplomacy_Adjustments(*world, MOX::local_player);
 
