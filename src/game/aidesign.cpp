@@ -160,7 +160,7 @@ namespace aidesign {
                 spec1_mods[weapon_count] = 0;
                 spec2_mods[weapon_count] = 0;
                 weapon_mods[weapon_count] = 0;
-                ai_group[weapon_count] = TECHDATA::technology_fields[TECHDATA::technology_applications[TECHDATA::weapons[i].tech_app_id].tech_field_id].ai_group;
+                ai_group[weapon_count] = TECHDATA::technology_fields[TECHDATA::technology_applications[TECHDATA::weapons[i].tech_app_id].tech_field_id].ai_tier;
                 weapon_count++;
             }
         }
@@ -838,10 +838,10 @@ namespace aidesign {
         do {
             const auto& app = TECHDATA::technology_applications[i];
 
-            if (app.ai_group == tech_type) {
+            if (app.ai_category == tech_type) {
                 if (player->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t field_id = app.tech_field_id;
-                    uint8_t field_group = TECHDATA::technology_fields[field_id].ai_group;
+                    uint8_t field_group = TECHDATA::technology_fields[field_id].ai_tier;
 
                     if (max_ai_group < field_group) {
                         max_ai_group = field_group;
@@ -1032,7 +1032,7 @@ namespace aidesign {
                 if (world->players[legacy_world::Slot(player_idx)].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     candidates[num_candidates] = i;
                     int16_t field_id = TECHDATA::technology_applications[tech_app_id].tech_field_id;
-                    scores[num_candidates] = TECHDATA::technology_fields[field_id].ai_group;
+                    scores[num_candidates] = TECHDATA::technology_fields[field_id].ai_tier;
                     num_candidates++;
                 }
             }
@@ -1161,7 +1161,7 @@ namespace aidesign {
                     weapon_indices[count] = i;
                     weapon_mods[count] = 0;
                     int16_t tech_field_id = TECHDATA::technology_applications[tech_app_id].tech_field_id;
-                    sort_keys[count] = (uint16_t)TECHDATA::technology_fields[tech_field_id].ai_group;
+                    sort_keys[count] = (uint16_t)TECHDATA::technology_fields[tech_field_id].ai_tier;
                     count++;
                 }
             }

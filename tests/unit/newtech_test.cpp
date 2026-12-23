@@ -29,10 +29,10 @@ void Prepare_Choice_(int8_t category_modifier = 1) {
     MOX::tech_categories[0][0] = category_modifier;
     MOX::tech_categories[0][1] = 1;
     TECHDATA::technology_applications[kApplication].tech_field_id = kField;
-    TECHDATA::technology_applications[kApplication].ai_group = 0;
+    TECHDATA::technology_applications[kApplication].ai_category = 0;
     TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].tech_field_id =
         kField;
-    TECHDATA::technology_fields[kField].ai_group = 1;
+    TECHDATA::technology_fields[kField].ai_tier = 1;
     TECHDATA::technology_fields[kField].cost = 100;
 
     newtech::tech_priority = newtech::s_ai_tech_priority{
@@ -79,6 +79,13 @@ DOCTEST_TEST_CASE("priority selectors apply independently and stack in runtime o
 DOCTEST_TEST_CASE("zero technology value is normalized after priority comparisons") {
     Prepare_Choice_(0);
     newtech::tech_priority = {kField, kField, kApplication, kApplication};
+    DOCTEST_CHECK(Choose_Weight_() == 15);
+}
+
+DOCTEST_TEST_CASE("out-of-table legacy AI categories have no default weight") {
+    Prepare_Choice_();
+    TECHDATA::technology_applications[kApplication].ai_category = 59;
+    DOCTEST_CHECK(newtech::Calc_Tech_Value(0, kApplication) == 0);
     DOCTEST_CHECK(Choose_Weight_() == 15);
 }
 

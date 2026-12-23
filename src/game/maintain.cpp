@@ -19,7 +19,7 @@ namespace maintain {
         }
 
         int16_t tech_app_idx = TECHDATA::buildings[building_idx].tech_app;
-        uint8_t ai_group = TECHDATA::technology_applications[tech_app_idx].ai_group;
+        uint8_t ai_group = TECHDATA::technology_applications[tech_app_idx].ai_category;
 
         if (ai_group == 3 || ai_group == 1) {
             return false;

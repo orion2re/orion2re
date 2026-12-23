@@ -233,7 +233,7 @@ DOCTEST_TEST_CASE("technology tables use stable native defaults and arena-backed
                       "Configured Tech") == 0);
     DOCTEST_CHECK(config::Is_Active_String(
         TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].name));
-    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].ai_group == 9);
+    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_ADAMANTIUM_ARMOR].ai_category == 9);
     DOCTEST_CHECK(std::strcmp(TECHDATA::armor[ARMOR_TITANIUM_ARMOR].name,
                       "Configured Armor") == 0);
     DOCTEST_CHECK(TECHDATA::armor[ARMOR_TITANIUM_ARMOR].troops_bonus == 8);
@@ -260,6 +260,42 @@ DOCTEST_TEST_CASE("technology tables use stable native defaults and arena-backed
     DOCTEST_CHECK(TECHDATA::armor[ARMOR_TITANIUM_ARMOR].troops_bonus == native_troops_bonus);
     DOCTEST_CHECK(TECHDATA::drives[DRIVE_NUCLEAR_DRIVE].warp_speed == native_warp_speed);
     config::Shutdown_Runtime();
+}
+
+DOCTEST_TEST_CASE("named AI categories and legacy numbers configure the same byte") {
+    const char* common =
+        "design tech plasma_rifle = tech_app_id: plasma_rifle tech_field_id: 59"
+        " ai_group: 59 in_strategic: true;"
+        "design tech_field nuclear_fission ai_group = 7;";
+    config::s_config_state named_state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&named_state));
+    config::s_config_state numeric_state = named_state;
+
+    config::s_cfg_diagnostic diagnostic;
+    config::s_config_write_set named;
+    config::s_config_write_set numeric;
+    DOCTEST_REQUIRE(Append_Decoded_(common, &named, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_(common, &numeric, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = research;", &named, &diagnostic));
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = 2;", &numeric, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&named, &named_state, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&numeric, &numeric_state, &diagnostic));
+    DOCTEST_CHECK(States_Equal_(named_state, numeric_state));
+    DOCTEST_REQUIRE(config::Commit_State(&named_state));
+    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_NUCLEAR_DRIVE].ai_category == 2);
+    DOCTEST_CHECK(TECHDATA::technology_applications[TECH_APP_PLASMA_RIFLE].ai_category == 59);
+    DOCTEST_CHECK(TECHDATA::technology_fields[TECH_FIELD_NUCLEAR_FISSION].ai_tier == 7);
+
+    config::s_config_write_set invalid;
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = unknown_category;", &invalid, &diagnostic));
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "design tech nuclear_drive ai_group = 256;", &invalid, &diagnostic));
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&named_state));
+    DOCTEST_REQUIRE(config::Commit_State(&named_state));
 }
 
 DOCTEST_TEST_CASE("technology field links use zero termination and valid field indexes") {

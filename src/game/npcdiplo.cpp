@@ -400,7 +400,7 @@ namespace npcdiplo {
                                             if (COLCALC::Player_May_Get_Tech_App(p2, tech_id)) {
                                                 int16_t field_id = TECHDATA::technology_applications[tech_id].tech_field_id;
                                                 uint32_t cost = TECHDATA::technology_fields[field_id].cost;
-                                                if (TECHDATA::technology_applications[tech_id].ai_group == 39) {
+                                                if (TECHDATA::technology_applications[tech_id].ai_category == 39) {
                                                     cost *= 1000;
                                                 }
                                                 if (cost > max_val_for_p2) {
@@ -415,7 +415,7 @@ namespace npcdiplo {
                                             if (COLCALC::Player_May_Get_Tech_App(p1, tech_id)) {
                                                 int16_t field_id = TECHDATA::technology_applications[tech_id].tech_field_id;
                                                 uint32_t cost = TECHDATA::technology_fields[field_id].cost;
-                                                if (TECHDATA::technology_applications[tech_id].ai_group == 39) {
+                                                if (TECHDATA::technology_applications[tech_id].ai_category == 39) {
                                                     cost *= 1000;
                                                 }
                                                 if (cost > max_val_for_p1) {

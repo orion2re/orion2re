@@ -2757,7 +2757,7 @@ namespace diplomac {
                     // If player A has learned this application
                     if (MOX::player[plr_a].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                         int16_t field_id = TECHDATA::technology_applications[i].tech_field_id;
-                        uint8_t ai_group = TECHDATA::technology_fields[field_id].ai_group;
+                        uint8_t ai_group = TECHDATA::technology_fields[field_id].ai_tier;
                         if (ai_group > max_ai_group) {
                             max_ai_group = ai_group;
                         }
@@ -2765,7 +2765,7 @@ namespace diplomac {
                 }
 
                 int16_t target_field_id = TECHDATA::technology_applications[gift_data].tech_field_id;
-                uint8_t target_ai_group = TECHDATA::technology_fields[target_field_id].ai_group;
+                uint8_t target_ai_group = TECHDATA::technology_fields[target_field_id].ai_tier;
                 gift_value = (target_ai_group * 5) / max_ai_group;
             } break;
 
@@ -2992,14 +2992,14 @@ namespace diplomac {
             for (int i = 0; i < 204; ++i) {
                 if (MOX::player[player_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_group;
+                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
                     if (target_max_ai_group < ai_group) {
                         target_max_ai_group = ai_group;
                     }
                 }
                 if (MOX::player[target_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
-                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_group;
+                    uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
                     if (player_max_ai_group < ai_group) {
                         player_max_ai_group = ai_group;
                     }
