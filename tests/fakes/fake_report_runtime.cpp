@@ -41,6 +41,8 @@ namespace TEST_REPORT {
     int16_t moved_ship, moved_destination;
     int16_t colonizable_planet_count;
     int16_t confirmation_result;
+    int16_t selected_planet;
+    int scrapped_bases;
     bool accept_officer_offer;
     s_ship_data* cleared_auto_colonization_ship;
 
@@ -101,6 +103,8 @@ namespace TEST_REPORT {
         REPORT::really_trash_colony_base_fmt = trash_colony_base_fmt;
         colonizable_planet_count = 0;
         confirmation_result = 0;
+        selected_planet = PLANET_INDEX_NONE;
+        scrapped_bases = 0;
         cleared_auto_colonization_ship = nullptr;
     }
 
@@ -191,6 +195,11 @@ namespace COLONIZE {
     int16_t Star_N_Colonizable_Planets_For_Player(s_star_data*, int16_t) {
         return TEST_REPORT::colonizable_planet_count;
     }
+
+    void Scrap_Colony_Base(s_colony* colony) {
+        colony->buildings[BUILDING_COLONY_BASE] = 0;
+        ++TEST_REPORT::scrapped_bases;
+    }
 }
 
 namespace COLONY {
@@ -215,7 +224,8 @@ namespace COLONY {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(int16_t, int16_t) {
+    void __cdecl Remove_Building(int16_t colony_idx, int16_t building_id) {
+        MOX::colony[colony_idx].buildings[building_id] = 0;
     }
 }
 
@@ -251,7 +261,7 @@ namespace MAINPUPS {
     }
 
     int16_t __cdecl New_Colony_Selection_Popup(int16_t, uint8_t) {
-        return PLANET_INDEX_NONE;
+        return TEST_REPORT::selected_planet;
     }
 
     int16_t __cdecl New_Outpost_Selection_Popup(int16_t) {

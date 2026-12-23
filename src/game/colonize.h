@@ -14,6 +14,10 @@ namespace COLONIZE {
     // Determines which player, if any, has colonization priority at each star.
     void Find_Colonize_Players();
 
+    // Removes a colony's finished colony base, refunds half its cost and tells the owner in the
+    // turn summary.
+    void Scrap_Colony_Base(s_colony* colony);
+
     // Counts planets at a star that the specified player can colonize.
     int16_t Star_N_Colonizable_Planets_For_Player(s_star_data* star, int16_t player_idx);
 

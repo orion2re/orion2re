@@ -178,22 +178,25 @@ namespace COLONIZE {
                 }
 
                 if (remove_base) {
-                    int16_t owner = colony->owner;
-                    int32_t refund32 = TECHDATA::buildings[BUILDING_COLONY_BASE].cost / 2;
-                    int16_t refund16 = (int16_t)refund32;
-                    colony->buildings[BUILDING_COLONY_BASE] = 0;
-                    MOX::player[owner].bc += refund32;
-
-                    s_MSG msg = {};
-                    msg.msg_type = MSG_TYPE_COLONY;
-                    msg.u.colony.planet_idx = colony->planet;
-                    msg.u.colony.subtype = MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED;
-                    msg.u.colony.c.scrap.building_id = BUILDING_COLONY_BASE;
-                    msg.u.colony.c.scrap.bc = refund16;
-                    MSG_::Add_Msg(msg, owner);
+                    Scrap_Colony_Base(colony);
                 }
             }
         }
+    }
+
+    void Scrap_Colony_Base(s_colony* colony) {
+        const int16_t owner = colony->owner;
+        const int32_t refund = TECHDATA::buildings[BUILDING_COLONY_BASE].cost / 2;
+        colony->buildings[BUILDING_COLONY_BASE] = 0;
+        MOX::player[owner].bc += refund;
+
+        s_MSG msg = {};
+        msg.msg_type = MSG_TYPE_COLONY;
+        msg.u.colony.planet_idx = colony->planet;
+        msg.u.colony.subtype = MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED;
+        msg.u.colony.c.scrap.building_id = BUILDING_COLONY_BASE;
+        msg.u.colony.c.scrap.bc = (int16_t)refund;
+        MSG_::Add_Msg(msg, owner);
     }
 
     static void Assign_Colony_Slots(int16_t first_slot) {
