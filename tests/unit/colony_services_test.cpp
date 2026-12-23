@@ -95,6 +95,66 @@ DOCTEST_TEST_CASE("blockades report the attacking and defending empires to diplo
     DOCTEST_CHECK((services.relations[0] == std::array<int16_t, 6>{-1, 0, 1, 7, 0, 0}));
 }
 
+DOCTEST_TEST_CASE("blockade flags use the supplied world's fleets and treaties without applying penalties") {
+    using namespace TEST_COLONY_POP_GROWTH;
+    Reset_Services_();
+    auto& live = game::current_state;
+    const auto system = game::Star_Key_At_Row(live, 0);
+    const auto guarded = game::Create_Star(live, {.has_colony = game::player_bitmap::From_Byte(3)});
+    DOCTEST_REQUIRE(guarded);
+    live.stars.at(system).has_colony = game::player_bitmap::From_Byte(2);
+    live.stars.at(system).blockaded = game::player_bitmap::From_Byte(1);
+    live.stars.at(system).blockaded_by[0].set_slot(1);
+    live.stars.at(*guarded).blockaded_by[0].set_slot(1);
+
+    auto war = std::make_unique<game::s_game_state>(live);
+    war->players[0].treaty[1] = 4;
+    war->random_seed = 17;
+    s_ship_data ship{};
+    ship.id = game::id_ship{90000};
+    ship.owner = factions::From_Player(game::id_player{0});
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.position.Set({game::e_ship_location::at_star, system});
+    ship_slots::Put(*war, 0, ship);
+    ship.id = game::id_ship{90001};
+    ship.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN);
+    ship.position.Set({game::e_ship_location::at_star, *guarded});
+    ship_slots::Put(*war, 1, ship);
+
+    auto peace = std::make_unique<game::s_game_state>(*war);
+    peace->players[0].treaty[1] = 0;
+    peace->ships.at(ship.id).status = 1; // Not in orbit.
+    peace->random_seed = 29;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    const auto peace_before = std::make_unique<game::s_game_state>(*peace);
+    auto expected_war = std::make_unique<game::s_game_state>(*war);
+    auto& expected_system = expected_war->stars.at(system);
+    expected_system.blockaded = game::player_bitmap::From_Byte(2);
+    expected_system.blockaded_by[0].reset();
+    expected_system.blockaded_by[1].set_slot(0);
+    auto& expected_guarded = expected_war->stars.at(*guarded);
+    expected_guarded.blockaded = game::player_bitmap::From_Byte(3);
+    expected_guarded.blockaded_by[0].reset();
+
+    COLCALC::Recompute_Blockade_Flags(*war);
+
+    DOCTEST_CHECK(*war == *expected_war);
+    DOCTEST_CHECK(*peace == *peace_before);
+    DOCTEST_CHECK(live == *live_before);
+
+    auto expected_peace = std::make_unique<game::s_game_state>(*peace);
+    expected_peace->stars.at(system).blockaded.reset();
+    expected_peace->stars.at(system).blockaded_by[0].reset();
+    expected_peace->stars.at(*guarded).blockaded_by[0].reset();
+
+    COLCALC::Recompute_Blockade_Flags(*peace);
+
+    DOCTEST_CHECK(*peace == *expected_peace);
+    DOCTEST_CHECK(*war == *expected_war);
+    DOCTEST_CHECK(live == *live_before);
+    DOCTEST_CHECK(services.relations.empty());
+}
+
 DOCTEST_TEST_CASE("elimination releases leaders destroys owned ships and clears foreign relations") {
     using namespace TEST_COLONY_POP_GROWTH;
     Reset_Services_();

@@ -2062,27 +2062,25 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Compute_Blockades() {
-        // Step 1: Initialize blockade statuses for all systems
-        for (auto& [star_id, star_record] : current_state.stars) {
+    void Recompute_Blockade_Flags(game::s_game_state& world) {
+        for (auto& [star_id, star_record] : world.stars) {
             star_record.blockaded.reset();
             for (auto& by : star_record.blockaded_by) by.reset();
         }
 
-        // Step 2: Calculate blockades based on ship positions
-        ship_slots::Visit_Records(current_state, [](const s_ship_data& ship) {
+        ship_slots::Visit_Records(world, [&world](const s_ship_data& ship) {
             if (ship.status != 0 || ship.d.ship_type != SHIP_TYPE_COMBAT || factions::Legacy_Code(ship.owner) < 0 ||
                 ship.position.kind != game::e_ship_location::at_star || ship.position.target != game::e_ship_target::star) return;
-            const auto entry = current_state.stars.find(ship.position.star_id);
-            if (entry == current_state.stars.end()) return;
+            const auto entry = world.stars.find(ship.position.star_id);
+            if (entry == world.stars.end()) return;
             auto& star = entry->second;
             if (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS) {
                 star.blockaded |= star.has_colony;
                 return;
             }
-            for (int p = 0; p < game::current_state.player_count; ++p) {
+            for (int p = 0; p < world.player_count; ++p) {
                 if (p != factions::Legacy_Code(ship.owner) && game::Has_Player_Colony(star, p)) {
-                    const auto treaty = game::current_state.players.at(factions::Player(ship.owner).id).treaty[p];
+                    const auto treaty = world.players.at(factions::Player(ship.owner).id).treaty[p];
                     if (treaty >= 4 && treaty <= 6) {
                         star.blockaded.set_slot(p);
                         star.blockaded_by[p].set_slot(factions::Legacy_Code(ship.owner));
@@ -2090,8 +2088,12 @@ namespace COLCALC {
                 }
             }
         });
+    }
 
-        // Step 3: Apply diplomatic penalties for ongoing blockades
+    void __cdecl Compute_Blockades() {
+        Recompute_Blockade_Flags(current_state);
+
+        // Apply diplomatic penalties for ongoing blockades in star-row order.
         for (int16_t i = 0; i < std::ssize(current_state.star_order); ++i) {
             const auto star_id = current_state.star_order[i];
             s_star_data* star = &game::current_state.stars.at(star_id);

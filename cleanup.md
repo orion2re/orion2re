@@ -718,6 +718,8 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Recompute contact and directional range from the supplied world's
         colonies. Clear disconnected agreements and recall spies in that world
         without changing first-contact dialogue or report flag behavior.
+  - [x] Recompute system blockade flags from the supplied world's fleets,
+        colonies, and treaties. Keep diplomatic penalties in the live turn pass.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn
