@@ -322,6 +322,10 @@ namespace config::tool {
             return true;
         }
 
+        bool Single_Digit_Name_(const std::string& name) {
+            return name.size() == 1 && name[0] >= '0' && name[0] <= '9';
+        }
+
         size_t Encoded_Length_(const std::string& value) {
             const std::string encoded = Encode_Game_String(value);
             if (!value.empty() && encoded.empty()) {
@@ -700,7 +704,7 @@ namespace config::tool {
             return *value != nullptr;
         }
 
-        bool Symbols_(const s_json_value* object, const std::string& path, std::vector<s_symbol>* symbols, uint64_t* known_bits, std::string* diagnostic) {
+        bool Symbols_(const s_json_value* object, const std::string& path, std::vector<s_symbol>* symbols, uint64_t* known_bits, std::string* diagnostic, bool allow_digit_names = false) {
             if (object == nullptr) {
                 return true;
             }
@@ -710,8 +714,10 @@ namespace config::tool {
             }
             for (size_t index = 0; index < object->member_names.size(); ++index) {
                 const std::string& name = object->member_names[index];
-                if (!Canonical_Name_(name)) {
-                    *diagnostic = path + "." + name + ": names must use lower_snake_case";
+                if (!Canonical_Name_(name) && !(allow_digit_names && Single_Digit_Name_(name))) {
+                    *diagnostic = path + "." + name + (allow_digit_names
+                        ? ": names must use lower_snake_case or be single digits"
+                        : ": names must use lower_snake_case");
                     return false;
                 }
                 s_symbol symbol;
@@ -894,7 +900,7 @@ namespace config::tool {
                 }
                 const char* reject_name = kind == "enum" ? "reject_unknown_numeric" : "reject_unknown_bits";
                 if (!Optional_Bool_(declaration, reject_name, false, path, &resolved->reject_unknown_numeric, diagnostic) ||
-                    !Symbols_(Member_(declaration, "values"), path + ".values", &resolved->values, nullptr, diagnostic)) {
+                    !Symbols_(Member_(declaration, "values"), path + ".values", &resolved->values, nullptr, diagnostic, kind == "enum" && !resolved->allow_numeric)) {
                     return false;
                 }
                 if (kind == "mask" &&
@@ -1522,8 +1528,7 @@ namespace config::tool {
                     for (const s_json_value& entry : index_names->values) {
                         const std::string& name = entry.string_value;
                         if (entry.kind != JSON_STRING ||
-                            (!Canonical_Name_(name) &&
-                                !(name.size() == 1 && name[0] >= '0' && name[0] <= '9')) ||
+                            (!Canonical_Name_(name) && !Single_Digit_Name_(name)) ||
                             std::find(names.begin(), names.end(), name) != names.end()) {
                             *diagnostic = schema_path +
                                 ".index_names: expected unique identifiers or single digits";

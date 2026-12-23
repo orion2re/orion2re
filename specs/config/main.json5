@@ -2031,6 +2031,13 @@
         flux_shield: 24, barrier_shield: 23,
       },
     },
+    build_queue_key: {
+      title: "Build queue key",
+      description: "Selects the build queue preset bound to Q or a digit key.",
+      remarks: "Use q for Q or enter the digit key itself, not the preset number shown in the Autobuild prompt.",
+      kind: "enum", base_type: "uint8",
+      values: { q: 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "0": 10 },
+    },
     build_queue_instruction: {
       title: "Build queue instruction",
       description: "A mode, command, product, design, or building in an automatic build list.",
@@ -3715,7 +3722,7 @@
       description: "Controls queue-driven colony autobuild behavior.",
       fields: [
         { id: "enabled", title: "Enabled", description: "Enables queue-driven colony autobuild.", type: "bool", bind: ["enabled"] },
-        { id: "default", title: "Default queue", description: "Queue number prefilled when assigning autobuild to a colony.", type: "uint8", constraints: { min: 0, max: 10 }, bind: ["default_preset"] },
+        { id: "default", title: "Default queue", description: "Key label of the queue preselected when assigning autobuild to a colony.", type: "build_queue_key", bind: ["default_preset"] },
       ],
     },
     scan_bonus: {
@@ -6275,12 +6282,12 @@
     autobuild: {
       title: "Colony autobuild",
       description: "Assigns automatic build queues to individual colonies.",
-      examples: ["colony autobuild enabled = true;", "colony autobuild default = 0;"],
+      examples: ["colony autobuild enabled = true;", "colony autobuild default = q;"],
       group: "gameplay",
       namespace: "colony",
       type: "autobuild_settings",
       bind_root: { header: "game/build_queue.h", symbol: "BUILD_QUEUE::autobuild_settings" },
-      default: { enabled: false, default: 0 },
+      default: { enabled: false, default: "q" },
     },
 
     scan_bonus: {

@@ -330,7 +330,8 @@ namespace config {
             s_typed_value* value,
             std::string* expected) {
             const s_type_descriptor* type = variable->type;
-            if (token.kind == CFG_TOKEN_IDENTIFIER) {
+            if (token.kind == CFG_TOKEN_IDENTIFIER ||
+                (token.kind == CFG_TOKEN_INTEGER && !type->allow_numeric)) {
                 const s_symbol_descriptor* symbol = Find_Symbol(
                     type->values, type->value_count, token.value);
                 if (symbol == nullptr) {

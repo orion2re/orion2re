@@ -1093,20 +1093,26 @@ DOCTEST_TEST_CASE("colony autobuild settings bind and validate queue defaults") 
     DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.enabled == 0);
     DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.default_preset == 0);
 
-    config::s_config_write_set writes;
     config::s_cfg_diagnostic diagnostic;
-    DOCTEST_REQUIRE(Append_Decoded_(
-        "colony autobuild enabled = true; colony autobuild default = 10;",
-        &writes,
-        &diagnostic));
-    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
-    DOCTEST_REQUIRE(config::Commit_State(&state));
-    DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.enabled == 1);
-    DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.default_preset == 10);
+    constexpr char keys[] = "q1234567890";
+    static_assert(sizeof(keys) - 1 == BUILD_QUEUE::PRESET_COUNT);
+    for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
+        const std::string source = std::string("colony autobuild enabled = true; colony autobuild default = ") +
+            keys[preset] + ";";
+        config::s_config_write_set writes;
+        DOCTEST_REQUIRE(Append_Decoded_(source.c_str(), &writes, &diagnostic));
+        DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+        DOCTEST_REQUIRE(config::Commit_State(&state));
+        DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.enabled == 1);
+        DOCTEST_CHECK(BUILD_QUEUE::autobuild_settings.default_preset == preset);
+    }
 
+    config::s_config_write_set writes;
+    DOCTEST_CHECK_FALSE(Append_Decoded_(
+        "colony autobuild default = 10;", &writes, &diagnostic));
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
-        "colony autobuild default = 11;", &writes, &diagnostic));
+        "colony autobuild default = 00;", &writes, &diagnostic));
     writes.writes.clear();
     DOCTEST_CHECK_FALSE(Append_Decoded_(
         "experiment autobuild enabled = true;", &writes, &diagnostic));
