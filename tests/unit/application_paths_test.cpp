@@ -109,6 +109,34 @@ TEST_CASE("co-located game selects portable and forced user mode remains compact
     CHECK(paths.writable_directory == fixture.context.user_directory);
 }
 
+TEST_CASE("a CD fallback to the same directory does not prevent portable startup") {
+    s_fixture fixture;
+    const auto& game = fixture.context.executable_directory;
+    fixture.Game(game);
+    fs::create_directory(game / "subdir");
+    std::vector<std::string> paths = {".", "./", "subdir/..", file_io::Text(game)};
+#if defined(_WIN32)
+    paths.push_back(".\\"); // Steam's Windows ORIONCD.INI.
+#else
+    const auto alias = fixture.root / "cd-alias";
+    fs::create_directory_symlink(game, alias);
+    paths.push_back(file_io::Text(alias));
+#endif
+    for (const auto& cd_path : paths) {
+        CAPTURE(cd_path);
+        fixture.Write(game / "ORIONCD.INI", cd_path + "\r\n");
+        startup::s_startup_options options;
+        startup::s_application_paths resolved;
+        std::string error;
+        const bool ok = fixture.Resolve(options, &resolved, &error);
+        INFO(error);
+        CHECK(ok);
+        CHECK(resolved.portable);
+        CHECK(resolved.writable_directory == game);
+        CHECK(resolved.legacy_cd_directory.empty());
+    }
+}
+
 TEST_CASE("explicit auto mode ignores environment overrides but honors packaging markers") {
     s_fixture fixture;
     fixture.Game(fixture.context.executable_directory);
@@ -391,4 +419,7 @@ TEST_CASE("legacy CD fallback is explicit and relative to the game directory") {
     std::string error;
     REQUIRE(fixture.Resolve(options, &paths, &error));
     CHECK(std::filesystem::equivalent(paths.legacy_cd_directory, fixture.root / "cd"));
+    options.writable_directory = file_io::Text(fixture.root / "cd/user");
+    CHECK_FALSE(fixture.Resolve(options, &paths, &error));
+    CHECK(error.find("inside the original game installation") != std::string::npos);
 }
