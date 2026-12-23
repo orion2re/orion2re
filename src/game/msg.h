@@ -12,6 +12,8 @@ namespace MSG_ {
     char* __cdecl Load_Msg_Strings(char* native_msg);
 
     void __cdecl Add_Ongoing_Event_Msgs();
+    /** Queues notices from persisted game events only, without consulting the wall clock. */
+    void Add_Ongoing_Event_Msgs(game::s_game_state& state);
 
     void __cdecl Add_Peace_Ended_Msg(game::id_player first, game::id_player second);
 

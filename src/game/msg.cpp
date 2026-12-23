@@ -510,66 +510,71 @@ namespace MSG_ {
         return;
     }
 
-    void __cdecl Add_Ongoing_Event_Msgs() {
+    void Add_Ongoing_Event_Msgs(game::s_game_state& state) {
         s_MSG msg;
+        const auto broadcast = [&state](const s_MSG& notice) {
+            for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+                MSG_QUEUE::Add(state, state.players[player_idx].id, notice);
+            }
+        };
 
-        if (EVENTS::Event_Check_Hyperspace_Flux(current_state) != 0) {
+        if (EVENTS::Event_Check_Hyperspace_Flux(state) != 0) {
             memset(&msg, 0, sizeof(msg));
             msg.msg_type = MSG_TYPE_HYPERSPACE_FLUX;
             msg.priority = 0;
 
-            for (int16_t player_idx = 0; player_idx < game::current_state.player_count; ++player_idx) {
-                Add_Msg(msg, game::current_state.players[player_idx].id);
-            }
+            broadcast(msg);
         }
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (const auto& [roster_id, roster_colony] : state.colonies) {
             const auto colony_idx = roster_id;
             const auto owner = roster_colony.owner;
             if (owner.id < MAX_PLAYERS) {
-                if (EVENTS::Event_Check_Plague(current_state, colony_idx) != 0) {
+                if (EVENTS::Event_Check_Plague(state, colony_idx) != 0) {
                     memset(&msg, 0, sizeof(msg));
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = roster_colony.planet_id;
                     msg.u.colony.subtype = MSG_COLONY_SUBTYPE_PLAGUE;
-                    Add_Msg(msg, owner);
+                    MSG_QUEUE::Add(state, owner, msg);
                 }
 
-                if (EVENTS::Event_Check_Population_Boom(current_state, colony_idx) != 0) {
+                if (EVENTS::Event_Check_Population_Boom(state, colony_idx) != 0) {
                     memset(&msg, 0, sizeof(msg));
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = roster_colony.planet_id;
                     msg.u.colony.subtype = MSG_COLONY_SUBTYPE_POPULATION_BOOM;
-                    Add_Msg(msg, owner);
+                    MSG_QUEUE::Add(state, owner, msg);
                 }
 
-                if (EVENTS::Event_Check_Comet(current_state, colony_idx) != 0) {
+                if (EVENTS::Event_Check_Comet(state, colony_idx) != 0) {
                     memset(&msg, 0, sizeof(msg));
                     msg.msg_type = MSG_TYPE_COLONY;
                     msg.u.colony.planet_id = roster_colony.planet_id;
                     msg.u.colony.subtype = MSG_COLONY_SUBTYPE_COMET;
-                    Add_Msg(msg, owner);
+                    MSG_QUEUE::Add(state, owner, msg);
                 }
             }
         }
 
-        for (int16_t star_idx = 0; star_idx < std::ssize(current_state.stars); ++star_idx) {
-            if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, star_idx) != 0) {
+        for (int16_t star_idx = 0; star_idx < std::ssize(state.stars); ++star_idx) {
+            if (EVENTS::Event_Check_Space_Anomaly_At_Star(state, star_idx) != 0) {
                 memset(&msg, 0, sizeof(msg));
                 msg.msg_type = MSG_TYPE_ANOMALY;
-                msg.u.anomaly.destination = game::Destination_At_Row(current_state, star_idx);
+                msg.u.anomaly.destination = game::Destination_At_Row(state, star_idx);
 
-                for (int16_t player_idx = 0; player_idx < game::current_state.player_count; ++player_idx) {
-                    Add_Msg(msg, game::current_state.players[player_idx].id);
-                }
+                broadcast(msg);
             }
         }
+    }
 
+    void __cdecl Add_Ongoing_Event_Msgs() {
+        Add_Ongoing_Event_Msgs(current_state);
         if (current_state.stardate == 35023) {
             time_t current_time = time(NULL);
-            tm* time_info = localtime(&current_time);
+            const tm* time_info = localtime(&current_time);
 
-            if (time_info->tm_mon == 3 /* April */ && time_info->tm_mday == 1) {
+            if (time_info && time_info->tm_mon == 3 /* April */ && time_info->tm_mday == 1) {
+                s_MSG msg{};
                 msg.msg_type = MSG_TYPE_APRIL1;
                 Add_Msg_All(msg);
             }

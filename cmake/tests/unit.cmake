@@ -1375,6 +1375,10 @@ orion2re_add_unit_test(test_msg_queue
         src/game/msg_queue.cpp
 )
 
+orion2re_add_game_test(test_event_notices
+    tests/unit/event_notices_test.cpp
+)
+
 orion2re_add_unit_test(test_savegame
     SOURCES
         tests/unit/savegame_test.cpp
