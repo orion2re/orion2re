@@ -292,6 +292,16 @@ For example, add
 Improved profile, or `enable v150i-mp;` for its multiplayer overrides.
 See [Configuration](docs/content/manual/legacy-modding/configuration.md).
 
+#### macOS disk image
+
+After building the `orion2re-app` target, make a disk image that lets players drag the
+app to Applications:
+
+```sh
+cmake --build --preset osx-release --target orion2re-app
+python3 tools/package_dmg.py out/build/Darwin/osx-release dist
+```
+
 ### 4. Run tests
 
 Tests are opt-in and are not built by the normal release and debug presets.
