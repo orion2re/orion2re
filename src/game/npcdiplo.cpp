@@ -487,18 +487,19 @@ namespace npcdiplo {
         }
     }
 
-    void __cdecl NPC_Treaty_Hatred() {
-        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
+    void NPC_Treaty_Hatred(game::s_game_state& state) {
+        const auto difficulty = state.rules.game_difficulty;
+        if (difficulty < GAME_DIFFICULTY_HARD) {
             return;
         }
 
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            s_player& p_i = game::current_state.players[i];
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            s_player& p_i = state.players[i];
 
             if (p_i.objectives == PLAYER_OBJECTIVE_HUMAN) {
                 int16_t hatred_score = 0;
 
-                for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
+                for (int16_t j = 0; j < state.player_count; ++j) {
                     if (j != i && p_i.contact[j]) {
                         if (p_i.treaty[j] == 1 /* Non-aggression treaty */) {
                             hatred_score += 100;
@@ -522,13 +523,13 @@ namespace npcdiplo {
                 }
 
                 // Reduction on Hard difficulty compared to Impossible
-                if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
+                if (difficulty == GAME_DIFFICULTY_HARD) {
                     hatred_score /= 2;
                 }
 
                 if (hatred_score > 0) {
-                    for (int16_t k = 0; k < (int16_t)game::current_state.player_count; ++k) {
-                        s_player& p_k = game::current_state.players[k];
+                    for (int16_t k = 0; k < state.player_count; ++k) {
+                        s_player& p_k = state.players[k];
 
                         // Check for contact and ensure p_k is not also looking for a diplomatic win 'd'
                         if (p_k.objectives != PLAYER_OBJECTIVE_HUMAN &&
@@ -541,7 +542,7 @@ namespace npcdiplo {
                             p_i.relations[k] -= (int8_t)(hatred_score / 100);
 
                             // Probabilistic reduction for the remainder
-                            if ((int32_t)game_random::Random(100) <= (hatred_score % 100)) {
+                            if ((int32_t)game_random::Random(state, 100) <= (hatred_score % 100)) {
                                 p_i.relations[k] -= 1;
                             }
 
