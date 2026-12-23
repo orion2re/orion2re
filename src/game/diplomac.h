@@ -32,6 +32,8 @@ namespace diplomac {
     void Init_Diplomatic_Relations();
 
     void __cdecl Change_Relations(int16_t amount, game::id_player p_a, game::id_player p_b, int16_t incident, int16_t system, int16_t value);
+    void Change_Relations(game::s_game_state& state, int16_t amount, game::id_player p_a, game::id_player p_b,
+        int16_t incident, int16_t system, int16_t value);
 
     void __cdecl Declare_War(game::id_player player_idx, game::id_player target_idx);
 

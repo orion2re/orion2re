@@ -580,7 +580,10 @@ namespace HACCESS {
     }
 
     game::id_player __cdecl Orion_Owner() {
-        const auto& state = game::current_state;
+        return Orion_Owner(game::current_state);
+    }
+
+    game::id_player Orion_Owner(const game::s_game_state& state) {
         const auto orion = std::ranges::find_if(state.stars, [](const auto& entry) {
             return entry.second.system_special == SYSTEM_SPECIAL_ORION_STAR;
         });
@@ -588,7 +591,7 @@ namespace HACCESS {
         for (const auto link : orion->second.orbit_planet_ids) {
             const auto id = link;
             if (id == game::NO_PLANET) continue;
-            const auto& planet = game::current_state.planets.at(id);
+            const auto& planet = state.planets.at(id);
             if (planet.planet_type == PLANET_TYPE_PLANET && planet.colony_id != game::NO_COLONY) {
                 return state.colonies.at(planet.colony_id).owner;
             }

@@ -266,6 +266,89 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "detached diplomacy finalization ro
     DOCTEST_CHECK(live == *live_before);
 }
 
+DOCTEST_TEST_CASE("detached Council elections use their own schedule, votes, relations, and outcome") {
+    using game::e_council_phase;
+    constexpr game::id_player a{0}, b{1}, voter{2}, eliminated{3};
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto first = std::make_unique<game::s_game_state>();
+    first->player_count = 4;
+    first->stardate = 35025;
+    first->council.next_meeting_turn = 30;
+    first->players[a.id].total_pop = 41;
+    first->players[b.id].total_pop = 40;
+    first->players[voter.id].total_pop = 35;
+    first->players[eliminated.id].total_pop = 100;
+    first->players[eliminated.id].eliminated = 1;
+    for (const auto candidate : {a, b}) {
+        first->players[candidate.id].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        first->players[candidate.id].personality = PLAYER_PERSONALITY_RUTHLESS;
+        first->players[candidate.id].contact[voter.id] = 1;
+        first->players[voter.id].contact[candidate.id] = 1;
+    }
+    first->next_star_id = 70000;
+    const auto orion = game::Create_Star(*first, {.owner = factions::From_Player(a), .system_special = SYSTEM_SPECIAL_ORION_STAR});
+    DOCTEST_REQUIRE(orion);
+    DOCTEST_REQUIRE(game::Create_Star(*first, {.owner = game::NO_OWNER}));
+    const auto planet = game::Create_Planet(*first, {.star_id = *orion, .planet_type = PLANET_TYPE_PLANET});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(*first, {.owner = a, .planet_id = *planet, .n_pops = 1});
+    DOCTEST_REQUIRE(colony);
+    first->planets.at(*planet).colony_id = *colony;
+    first->stars.at(*orion).orbit_planet_ids[0] = *planet;
+
+    auto second = std::make_unique<game::s_game_state>(*first);
+    second->random_seed = 3;
+    second->council.phase = e_council_phase::convened;
+    second->colonies.at(*colony).owner = b;
+    second->stars.at(*orion).owner = factions::From_Player(b);
+    const council::s_meeting_schedule schedule{25, 10};
+    DOCTEST_CHECK(council::Meeting_Is_Due(*first, schedule));
+    DOCTEST_CHECK_FALSE(council::Meeting_Is_Due(*second, schedule));
+    second->stardate = 35030;
+    DOCTEST_CHECK(council::Meeting_Is_Due(*second, schedule));
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+
+    first->council.phase = e_council_phase::convened;
+    const auto lead = council::Select_Nominee(*first, game::NO_PLAYER, game::NO_PLAYER);
+    const std::array nominees{lead, council::Select_Nominee(*first, lead, game::NO_PLAYER)};
+    DOCTEST_REQUIRE(nominees[0] == a);
+    DOCTEST_REQUIRE(nominees[1] == b); // Equal vote counts favor the earlier slot.
+    const auto weight = council::Get_Num_Votes(*first, voter);
+    DOCTEST_CHECK(weight == 4);
+    const int16_t eligible = weight + council::Get_Num_Votes(*first, a) + council::Get_Num_Votes(*first, b);
+    DOCTEST_CHECK(eligible == 13);
+    std::array<int16_t, 2> totals{};
+    const auto choice = council::Choose_NPC_Ballot(*first, voter, nominees);
+    DOCTEST_REQUIRE(int(choice) == 1); // Rolls 1 and 166; Orion supplies the deciding bonus.
+    council::Record_Ballot(*first, voter, choice, weight, nominees, totals);
+    DOCTEST_CHECK(first->random_seed == 3554416254u);
+    DOCTEST_CHECK(first->players[voter.id].council_voted_for == a);
+    DOCTEST_CHECK(int(first->players[a.id].relations[voter.id]) == 24);
+    DOCTEST_CHECK(int(first->players[b.id].relations[voter.id]) == -12);
+    council::Record_Ballot(*first, a, 1, council::Get_Num_Votes(*first, a), nominees, totals);
+    council::Record_Ballot(*first, b, 2, council::Get_Num_Votes(*first, b), nominees, totals);
+    DOCTEST_CHECK((totals == std::array<int16_t, 2>{9, 4}));
+    DOCTEST_REQUIRE(int(council::Resolve_Ballots(*first, voter, eligible, nominees, totals)) == 0);
+    DOCTEST_CHECK(first->council.phase == e_council_phase::other_nominee_won);
+    DOCTEST_CHECK(council::Accepted_Winner(*first) == game::NO_PLAYER);
+    council::Record_Accepted_Winner(*first, a);
+    DOCTEST_CHECK(council::Accepted_Winner(*first) == a);
+    DOCTEST_CHECK(*second == *second_before);
+
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+    totals = {5, 4}; // Nominees' own votes.
+    const auto second_choice = council::Choose_NPC_Ballot(*second, voter, nominees);
+    DOCTEST_REQUIRE(int(second_choice) == 2);
+    council::Record_Ballot(*second, voter, second_choice, weight, nominees, totals);
+    DOCTEST_CHECK(second->random_seed == 465823161u);
+    DOCTEST_CHECK((totals == std::array<int16_t, 2>{5, 8}));
+    DOCTEST_CHECK(int(council::Resolve_Ballots(*second, b, eligible, nominees, totals)) == -1);
+    DOCTEST_CHECK(second->council.phase == e_council_phase::convened);
+    DOCTEST_CHECK(council::Accepted_Winner(*second) == game::NO_PLAYER);
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE("Only a unique accepted council ruling yields a winner") {
     auto world = std::make_unique<game::s_game_state>();
     world->player_count = 3;

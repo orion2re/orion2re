@@ -1214,9 +1214,6 @@ namespace diplomac {
         return (int)((maint_1 * 100) / (maint_2 + 1) + 1);
     }
 
-    static void Change_Relations(game::s_game_state& state, int16_t amount,
-        game::id_player p_a_key, game::id_player p_b_key, int16_t incident, int16_t system, int16_t value);
-
     static void Reward_Check(game::s_game_state& state, game::id_player p_a_key, game::id_player p_b_key, int16_t system) {
         int p_a = legacy_world::Encode_Player_Slot(p_a_key);
         int p_b = legacy_world::Encode_Player_Slot(p_b_key);
@@ -1250,7 +1247,7 @@ namespace diplomac {
         Change_Relations(game::current_state, amount, p_a_key, p_b_key, incident, system, value);
     }
 
-    static void Change_Relations(game::s_game_state& state, int16_t amount,
+    void Change_Relations(game::s_game_state& state, int16_t amount,
         game::id_player p_a_key, game::id_player p_b_key, int16_t incident, int16_t system, int16_t value) {
         if (p_a_key == p_b_key || amount == 0 || !player_roster::Contains(state, p_a_key) ||
             !player_roster::Contains(state, p_b_key)) {
