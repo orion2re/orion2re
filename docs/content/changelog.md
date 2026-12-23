@@ -4,8 +4,8 @@
 
 ### Interface and startup
 
-- Set `interface window_x` and `interface window_y` to choose where the game window opens. Leave both unset for automatic placement. Some window managers may ignore the request. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
 - The game window is resizable by default. Set `interface window_resizable = false;` to keep it at a fixed size. You can still move it.
+- Set `interface window_x` and `interface window_y` to choose where the game window opens. Leave both unset for automatic placement. Some window managers may ignore the request. See [Windowed and Full-screen Display](manual/user-facing-changes/interface.md#windowed-and-full-screen-display).
 - When you [zoom out past the classic range](manual/user-facing-changes/galaxy-setup.md#navigating-large-maps), stars and black holes stay the same size as they were at the old zoom limit.
 - The Turn Summary now shows how many settlers are on their way to each destination and how many turns until they arrive.
 
@@ -26,7 +26,7 @@
 
 - `colony build_queue` now uses the key you press instead of a preset number. In existing config files, change the old `0` selector to `q` and the old `10` selector to `0`. Selectors `1` through `9`, in-game shortcuts, and Autobuild preset numbers are unchanged.
 - Ships without Transporters can bomb from up to three tactical squares away by default. Change that distance with `combat bomb_range normal`. Ships with Transporters still use `combat board_range transporters`.
-- Leaders normally reach level 5 through experience alone. Set `leaders progression max_level = 6;` to let them reach level 6 without Warlord. Even with Warlord, no leader can go past level 6. See [Leader experience](manual/game-mechanics/leaders.md#experience).
+- The maximum skill level that leaders in the service of non-Warlord races normally can achieve is level 5. Set `leaders progression max_level = 6;` to let them reach skill level 6 without Warlord. Even with Warlord, no leader can go past level 6. See [Leader experience](manual/game-mechanics/leaders.md#experience).
 - Set `leaders instructor_xp_ratio` to give leaders a share of their empire's best eligible Instructor bonus as extra XP each turn. This is off by default and does not change XP from combat or ship-crew training.
 - Lua scripts can now read more about [players, colonies, ships, ship designs, and leaders](authoring-mods/events-and-api.md#game-collections-and-objects), including spy counts, settlers in transit, and where ships are headed.
 - Lua mods can set a star's `size` and `picture` during galaxy generation and `new_game.postprocess`. The game saves `picture` but doesn't use it on the galaxy map yet. Use `spectral_class` for star color instead of the old `color` alias. See [Systems](authoring-mods/events-and-api.md#systems).
@@ -38,8 +38,8 @@
 These changes apply when the named mod is enabled, not to every game profile.
 
 - **Improved** (also inherited by **Improved Multiplayer**):
+  - Taking a colony by Mind Control now requires at least a ship of Battleship class instead of Cruiser class.
   - Updated Psilon and Bulrathi AI race variants on Impossible.
-  - Taking a colony by mind control now requires a battleship or larger instead of a cruiser or larger.
   - Antaran raiders and defenders now use Hyper Drives instead of Interphased Drives on Tutor and Easy.
 - **Full Mirror, Full Mirror except home systems, and Home Systems Mirrored:** The current versions now accept saves that used older versions of these mods.
 
