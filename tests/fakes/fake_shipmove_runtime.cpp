@@ -25,11 +25,11 @@ namespace {
     bool hyperspace_flux;
     int16_t movement_speed;
     bool navigator_pointer_supplied;
+    size_t movement_nebula_count;
 } // namespace
 
 namespace TEST_SHIPMOVE {
     int icon_refresh_count;
-    int8_t icon_refresh_ship_status;
     int16_t pooled_officer, killed_officer;
     int16_t best_warp[MAX_PLAYERS], ftl_speed[MAX_PLAYERS];
     int drive_queries, speed_queries;
@@ -61,6 +61,7 @@ namespace TEST_SHIPMOVE {
         hyperspace_flux = false;
         movement_speed = 0;
         navigator_pointer_supplied = false;
+        movement_nebula_count = 0;
         SHIPMOVE::phase_shifter_speed_multiplier = {1, 1};
         orion2re::lua::game::Reset_Ship_Generations();
 
@@ -87,6 +88,8 @@ namespace TEST_SHIPMOVE {
     bool Navigator_Pointer_Supplied_() {
         return navigator_pointer_supplied;
     }
+
+    size_t Movement_Nebula_Count_() { return movement_nebula_count; }
 } // namespace TEST_SHIPMOVE
 
 namespace game_random {
@@ -111,7 +114,11 @@ namespace EVENTS {
         return hyperspace_flux ? 1 : 0;
     }
 
-    void Event_Orion_Discovered(game::s_game_state&, game::id_player) {}
+    void Event_Orion_Discovered(game::s_game_state& state, game::id_player player) {
+        auto& event = state.events.records[EVENT_ORION_VISITED];
+        event.status = 1;
+        event.player = player;
+    }
 } // namespace EVENTS
 
 namespace REPORT {
@@ -120,7 +127,6 @@ namespace REPORT {
 namespace MAINSCR {
     void __cdecl Update_Ship_Icons_In_Between_Turns() {
         ++TEST_SHIPMOVE::icon_refresh_count;
-        TEST_SHIPMOVE::icon_refresh_ship_status = test_ships::Rows(game::current_state)[0].status;
     }
 } // namespace MAINSCR
 
@@ -163,11 +169,14 @@ namespace GEO {
         *direction = 0;
     }
 
-    std::span<const s_nebula> Session_Nebulas_For(const game::s_game_state&) { return {}; }
+    std::span<const s_nebula> Session_Nebulas_For(const game::s_game_state& state) {
+        return std::span(state.geometry.nebulas).first(state.geometry.nebula_count);
+    }
 
     void Move_Player_1_Turn_To_Star(game::owner_slot owner, int16_t source_x, int16_t source_y,
         const s_star_data& target, int16_t speed, int16_t* out_x, int16_t* out_y,
-        int8_t* navigator_flag, int8_t* direction, std::span<const s_nebula>) {
+        int8_t* navigator_flag, int8_t* direction, std::span<const s_nebula> nebulas) {
+        movement_nebula_count = nebulas.size();
         Move_Player_1_Turn_To_Star(owner, source_x, source_y, target, speed, out_x, out_y, navigator_flag, direction);
     }
 

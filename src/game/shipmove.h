@@ -28,8 +28,8 @@ namespace SHIPMOVE {
     extern s_ship_communication_range ship_communication_range;
 
     void __cdecl Allocate_New_Ship_Slots();
-    void __cdecl Move_All_Ships_Toward_Stars();
-    void __cdecl Reset_Needless_Ignore_Combat_Ships_Flags();
+    void Move_All_Ships_Toward_Stars(game::s_game_state& state, bool reset_just_visited);
+    void Reset_Needless_Ignore_Combat_Ships_Flags(game::s_game_state& state);
 
     void Update_All_Ship_Ranges(game::s_game_state& state);
 
@@ -54,7 +54,7 @@ namespace SHIPMOVE {
 
     bool __cdecl Player_Has_Ships_Pestering_Other_Player(game::id_player player, game::id_player other);
 
-    void __cdecl Unmark_Just_Built_AI_Ships();
+    void Unmark_Just_Built_AI_Ships(game::s_game_state& state);
 
     int16_t Player_N_Turns_From_Star_To_Star(const game::s_game_state& state, game::id_player player, game::id_star source, game::id_star destination);
 
@@ -66,7 +66,6 @@ namespace SHIPMOVE {
 
     bool __cdecl Ship_Is_Moving(const s_ship_data* ship);
 
-    void __cdecl Make_Ship_Arrive_At_Star(s_ship_data* ship, game::s_star_destination target);
     // Stop at the current position, without arrival/visibility/mission effects.
     bool Stop_Ship_Transit(const game::s_game_state& state, s_ship_data* ship, game::s_star_destination destination);
     void Update_Ship_ETAs(game::s_game_state& world, game::id_player player_id);
@@ -74,5 +73,5 @@ namespace SHIPMOVE {
 
     void __cdecl Do_Hyperspace_Beast(game::id_player player_idx);
 
-    void __cdecl Do_Wormhole_Event(game::id_player player_idx, s_wormhole_data* wormhole);
+    void Do_Wormhole_Event(game::s_game_state& state, game::id_player player, s_wormhole_data* wormhole);
 } // namespace SHIPMOVE

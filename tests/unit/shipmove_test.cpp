@@ -15,7 +15,6 @@
 
 namespace TEST_SHIPMOVE {
     extern int icon_refresh_count;
-    extern int8_t icon_refresh_ship_status;
     extern int16_t pooled_officer, killed_officer;
     extern int16_t best_warp[MAX_PLAYERS], ftl_speed[MAX_PLAYERS];
     extern int drive_queries, speed_queries;
@@ -26,6 +25,7 @@ namespace TEST_SHIPMOVE {
     void Set_Hyperspace_Flux_(bool active);
     int16_t Movement_Speed_();
     bool Navigator_Pointer_Supplied_();
+    size_t Movement_Nebula_Count_();
 } // namespace TEST_SHIPMOVE
 
 namespace {
@@ -305,9 +305,8 @@ DOCTEST_TEST_CASE("nonplayer allocation grows through reserved holes without reo
     DOCTEST_CHECK(ship_slots::Owner(state, 3) == game::owner_slot{MAX_PLAYERS});
 }
 
-DOCTEST_TEST_CASE("whole-turn movement refreshes icons after arrivals and clears idle missions") {
+DOCTEST_TEST_CASE("whole-turn movement updates arrivals and idle missions without refreshing icons") {
     TEST_SHIPMOVE::Reset_();
-    MOX::game_type = 2;
     ship_slots::Resize(game::current_state, 2);
     test_stars::Record(0).just_visited = game::player_bitmap::From_Byte(1);
     test_ships::Rows(game::current_state)[0].status = 1;
@@ -315,14 +314,83 @@ DOCTEST_TEST_CASE("whole-turn movement refreshes icons after arrivals and clears
     test_ships::Rows(game::current_state)[0].travelling_speed = 4;
     test_ships::Rows(game::current_state)[0].turns_left = 1;
     test_ships::Rows(game::current_state)[1].mission = 7;
-    SHIPMOVE::Move_All_Ships_Toward_Stars();
+    SHIPMOVE::Move_All_Ships_Toward_Stars(game::current_state, true);
     DOCTEST_CHECK((game::Ship_Orbit_Row(game::current_state, test_ships::Rows(game::current_state)[0].position) == 1));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].status == 0));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[1].mission == 0));
     DOCTEST_CHECK((test_stars::Record(0).just_visited.none()));
     DOCTEST_CHECK((test_stars::Record(1).just_visited == game::player_bitmap::From_Byte(1)));
-    DOCTEST_CHECK(TEST_SHIPMOVE::icon_refresh_count == 1);
-    DOCTEST_CHECK(TEST_SHIPMOVE::icon_refresh_ship_status == 0);
+    DOCTEST_CHECK(TEST_SHIPMOVE::icon_refresh_count == 0);
+}
+
+DOCTEST_TEST_CASE("strategic travel advances only the supplied fleet, geometry, and arrival state") {
+    TEST_SHIPMOVE::Reset_();
+    auto& live = game::current_state;
+    const auto key = Bind_Test_Ship(0);
+    const auto target = game::Star_Key_At_Row(live, 1);
+    auto& ship = live.ships.at(key);
+    ship.status = 2;
+    ship.position.Set({game::e_ship_location::in_wormhole, target});
+    ship.d.ship_type = SHIP_TYPE_COLONY;
+    ship.travelling_speed = 4;
+    ship.turns_left = 2;
+    ship.just_built = 1;
+    ship.mission = 7;
+    ship.special_device_damage_flags[0] = SHIPMOVE::JUMP_GATE_ROUTE_MASK;
+    ship.prior_jump_gate_destination = target;
+    ship.prior_jump_gate_stardate = live.stardate;
+    auto arriving = std::make_unique<game::s_game_state>(live);
+    auto travelling = std::make_unique<game::s_game_state>(live);
+    std::ranges::reverse(arriving->star_order);
+    arriving->star_order_sorted = false;
+    arriving->geometry.nebula_count = 1;
+    auto& orion_star = arriving->stars.at(target);
+    orion_star.system_special = SYSTEM_SPECIAL_ORION_STAR;
+    orion_star.ignore_combat_ships.set_slot(0);
+    orion_star.ignore_colony_ships.set_slot(0);
+    const auto origin = game::Star_Key_At_Row(live, 0);
+    arriving->stars.at(origin).just_visited.set_slot(0);
+    arriving->stars.at(origin).ignore_combat_ships.set_slot(0);
+    travelling->stars.at(origin).just_visited.set_slot(0);
+    travelling->stars.at(target).x = 300;
+    const auto before = std::make_unique<game::s_game_state>(*travelling);
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+
+    SHIPMOVE::Move_All_Ships_Toward_Stars(*arriving, true);
+    DOCTEST_CHECK(TEST_SHIPMOVE::Movement_Nebula_Count_() == 1);
+    SHIPMOVE::Unmark_Just_Built_AI_Ships(*arriving);
+    SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(*arriving);
+    const auto& docked = arriving->ships.at(key);
+    DOCTEST_CHECK((docked.position.Get() == game::s_ship_location{game::e_ship_location::at_star, target}));
+    DOCTEST_CHECK(int(docked.x) == 120);
+    DOCTEST_CHECK(int(docked.status) == 0);
+    DOCTEST_CHECK(int(docked.turns_left) == 1);
+    DOCTEST_CHECK(int(docked.just_built) == 0);
+    DOCTEST_CHECK(int(docked.mission) == 0);
+    DOCTEST_CHECK(docked.prior_jump_gate_destination == game::NO_STAR);
+    DOCTEST_CHECK((docked.special_device_damage_flags[0] & SHIPMOVE::JUMP_GATE_ROUTE_MASK) == 0);
+    DOCTEST_CHECK(orion_star.just_visited.test_slot(0));
+    DOCTEST_CHECK(orion_star.ignore_colony_ships.none());
+    DOCTEST_CHECK(orion_star.ignore_combat_ships.none());
+    DOCTEST_CHECK(arriving->stars.at(origin).ignore_combat_ships.none());
+    DOCTEST_CHECK(arriving->stars.at(origin).just_visited.none());
+    DOCTEST_CHECK(int(arriving->report_progress.something_interesting_happened[0]) == 1);
+    DOCTEST_CHECK(int(arriving->events.records[EVENT_ORION_VISITED].status) == 1);
+    DOCTEST_CHECK(arriving->events.records[EVENT_ORION_VISITED].player == game::id_player{0});
+    DOCTEST_CHECK(*travelling == *before);
+
+    const auto arrived = std::make_unique<game::s_game_state>(*arriving);
+    SHIPMOVE::Move_All_Ships_Toward_Stars(*travelling, false);
+    const auto& moving = travelling->ships.at(key);
+    DOCTEST_CHECK((moving.position.Get() == game::s_ship_location{game::e_ship_location::in_flight, target}));
+    DOCTEST_CHECK(int(moving.status) == 1);
+    DOCTEST_CHECK(int(moving.x) == 120);
+    DOCTEST_CHECK(int(moving.turns_left) == 1);
+    DOCTEST_CHECK(travelling->stars.at(origin).just_visited.test_slot(0));
+    DOCTEST_CHECK(travelling->stars.at(target).visited.none());
+    DOCTEST_CHECK(*arriving == *arrived);
+    DOCTEST_CHECK(live == *live_before);
+    DOCTEST_CHECK(TEST_SHIPMOVE::icon_refresh_count == 0);
 }
 
 DOCTEST_TEST_CASE("Antares portal orders survive ETA updates, arrival and live-star cleanup") {
@@ -345,7 +413,7 @@ DOCTEST_TEST_CASE("Antares portal orders survive ETA updates, arrival and live-s
     SHIPMOVE::Update_Ship_ETAs(state, game::NO_PLAYER);
     DOCTEST_CHECK((ship.turns_left == 1));
 
-    SHIPMOVE::Move_All_Ships_Toward_Stars();
+    SHIPMOVE::Move_All_Ships_Toward_Stars(state, false);
 
     DOCTEST_CHECK((game::Ship_Orbit_Row(game::current_state, ship.position) == slot));
     DOCTEST_CHECK((ship.status == 0));
@@ -353,7 +421,7 @@ DOCTEST_TEST_CASE("Antares portal orders survive ETA updates, arrival and live-s
     DOCTEST_CHECK((ship.y == 240));
     DOCTEST_CHECK_FALSE(state.stars.contains(game::id_star{static_cast<uint32_t>(slot)}));
     test_stars::Record(0).ignore_combat_ships = game::player_bitmap::From_Byte(1);
-    SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags();
+    SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(state);
     DOCTEST_CHECK(test_stars::Record(0).ignore_combat_ships.none());
     lostship::Lose_Out_Of_Range_Ships();
     DOCTEST_CHECK((ship.status == 0));
@@ -498,7 +566,7 @@ DOCTEST_TEST_CASE("combat-ignore cleanup keeps flags only while another empire i
     test_ships::Rows(game::current_state)[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 1, std::ssize(game::current_state.stars)));
     test_stars::Record(0).ignore_combat_ships = game::player_bitmap::From_Byte(1);
     test_stars::Record(1).ignore_combat_ships = game::player_bitmap::From_Byte(1);
-    SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags();
+    SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(game::current_state);
     DOCTEST_CHECK((test_stars::Record(0).ignore_combat_ships == game::player_bitmap::From_Byte(1)));
     DOCTEST_CHECK((test_stars::Record(1).ignore_combat_ships.none()));
 }
@@ -1049,6 +1117,66 @@ DOCTEST_TEST_CASE("prior jump gate destination does not grant a partial fleet or
     DOCTEST_CHECK(move_info.traveling_speed == 4);
 }
 
+DOCTEST_TEST_CASE("detached jump gate redirects use the supplied stardate") {
+    TEST_SHIPMOVE::Reset_();
+    auto& live = game::current_state;
+    test_stars::Resize(3);
+    test_stars::Record(2).x = 240;
+    const game::id_ship fleet[] = {Bind_Test_Ship(0)};
+    auto draft = std::make_unique<game::s_game_state>(live);
+    draft->stardate = live.stardate + 1;
+    auto& ship = draft->ships.at(fleet[0]);
+    ship.status = 1;
+    ship.x = 30;
+    ship.travelling_speed = 7;
+    ship.special_device_damage_flags[0] = SHIPMOVE::JUMP_GATE_ROUTE_MASK;
+    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+
+    s_ship_move_info move{};
+    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*draft, fleet, Destination(2), &move) == SHIPMOVE::e_fleet_evaluation::can_move);
+    DOCTEST_REQUIRE(SHIPMOVE::Order_Fleet_Move(*draft, fleet, Destination(2), &move));
+    DOCTEST_CHECK(ship.prior_jump_gate_stardate == draft->stardate);
+    DOCTEST_CHECK(ship.prior_jump_gate_destination == game::id_star{1});
+    DOCTEST_REQUIRE(SHIPMOVE::Evaluate_Fleet_Move(*draft, fleet, Destination(1), &move) == SHIPMOVE::e_fleet_evaluation::can_move);
+    DOCTEST_CHECK(int(move.has_jumpgate_route) == 1);
+    DOCTEST_REQUIRE(SHIPMOVE::Order_Fleet_Move(*draft, fleet, Destination(1), &move));
+    DOCTEST_CHECK(ship.prior_jump_gate_destination == game::NO_STAR);
+    DOCTEST_CHECK(live == *live_before);
+}
+
+DOCTEST_TEST_CASE("detached wormholes choose and relocate a matching fleet with their own RNG") {
+    TEST_SHIPMOVE::Reset_();
+    auto& live = game::current_state;
+    ship_slots::Resize(live, 3);
+    const auto first = Bind_Test_Ship(0);
+    const auto escort = Bind_Test_Ship(2);
+    auto draft = std::make_unique<game::s_game_state>(live);
+    draft->random_seed = 0;
+    s_ship_data ship{};
+    ship.owner = factions::From_Legacy(0);
+    ship.status = 1;
+    ship.turns_left = 2;
+    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
+    ship.id = first;
+    draft->ships.at(first) = ship;
+    ship.id = escort;
+    draft->ships.at(escort) = ship;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+
+    s_wormhole_data result{};
+    SHIPMOVE::Do_Wormhole_Event(*draft, game::id_player{0}, &result);
+    DOCTEST_CHECK(int(result.success) == 1);
+    DOCTEST_CHECK(int(result.ships_moved) == 2);
+    DOCTEST_CHECK(result.destination == Destination(1));
+    DOCTEST_CHECK(int(draft->ships.at(first).status) == 0);
+    DOCTEST_CHECK(int(draft->ships.at(escort).status) == 0);
+    DOCTEST_CHECK(draft->random_seed == 3554416254u);
+    DOCTEST_CHECK(draft->ship_slots[1] == game::NO_SHIP);
+    DOCTEST_CHECK(TEST_SHIPMOVE::icon_refresh_count == 0);
+    DOCTEST_CHECK(live == *live_before);
+}
+
 DOCTEST_TEST_CASE("unstable wormhole accepts a fleet with one turn remaining") {
     TEST_SHIPMOVE::Reset_();
     test_ships::Rows(game::current_state)[0].status = 1;
@@ -1056,7 +1184,7 @@ DOCTEST_TEST_CASE("unstable wormhole accepts a fleet with one turn remaining") {
     test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::in_flight, game::id_star{1}});
 
     s_wormhole_data result = {};
-    SHIPMOVE::Do_Wormhole_Event(game::id_player{0}, &result);
+    SHIPMOVE::Do_Wormhole_Event(game::current_state, game::id_player{0}, &result);
 
     DOCTEST_CHECK(result.success == 1);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 0);
@@ -1070,7 +1198,7 @@ DOCTEST_TEST_CASE("unstable wormhole excludes a fleet already arriving") {
     test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::in_flight, game::id_star{1}});
 
     s_wormhole_data result = {};
-    SHIPMOVE::Do_Wormhole_Event(game::id_player{0}, &result);
+    SHIPMOVE::Do_Wormhole_Event(game::current_state, game::id_player{0}, &result);
 
     DOCTEST_CHECK(result.success == 0);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 1);
@@ -1093,7 +1221,7 @@ DOCTEST_TEST_CASE("unstable wormhole can select Antares but skips stale star key
     }
 
     s_wormhole_data result{};
-    SHIPMOVE::Do_Wormhole_Event(game::id_player{0}, &result);
+    SHIPMOVE::Do_Wormhole_Event(game::current_state, game::id_player{0}, &result);
     DOCTEST_CHECK(result.success == 1);
     DOCTEST_CHECK((result.ships_moved == 1));
     DOCTEST_CHECK(result.destination.kind == game::e_star_destination::antares);
@@ -1103,12 +1231,12 @@ DOCTEST_TEST_CASE("unstable wormhole can select Antares but skips stale star key
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[2].position.Get() == missing);
 
     DOCTEST_REQUIRE(test_ships::Rows(game::current_state)[0].position.Get() == valid);
-    SHIPMOVE::Do_Wormhole_Event(game::id_player{0}, &result);
+    SHIPMOVE::Do_Wormhole_Event(game::current_state, game::id_player{0}, &result);
     DOCTEST_CHECK(result.success == 1);
     DOCTEST_CHECK(result.destination.star_id.get() == valid.star_id);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].status == 0));
 
-    SHIPMOVE::Do_Wormhole_Event(game::id_player{0}, &result);
+    SHIPMOVE::Do_Wormhole_Event(game::current_state, game::id_player{0}, &result);
     DOCTEST_CHECK(result.success == 0);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[2].status == 1));
 }

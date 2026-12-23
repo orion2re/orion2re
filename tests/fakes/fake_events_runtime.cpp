@@ -240,6 +240,7 @@ namespace farload {
 
 namespace MAINSCR {
     void Mini_Main_Screen_Text_Box(char*, char*) {}
+    void __cdecl Update_Ship_Icons_In_Between_Turns() {}
 } // namespace MAINSCR
 
 namespace HACCESS {
@@ -347,7 +348,7 @@ namespace SHIPS {
 }
 
 namespace SHIPMOVE {
-    void __cdecl Do_Wormhole_Event(game::id_player, s_wormhole_data* result) {
+    void Do_Wormhole_Event(game::s_game_state&, game::id_player, s_wormhole_data* result) {
         ++TEST_EVENTS::wormhole_calls;
         *result = {};
         result->success = TEST_EVENTS::wormhole_success;

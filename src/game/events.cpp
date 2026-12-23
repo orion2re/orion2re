@@ -1000,7 +1000,8 @@ namespace EVENTS {
             }
 
             if (event_type == EVENT_UNSTABLE_WORMHOLE) {
-                SHIPMOVE::Do_Wormhole_Event(player, &wormhole_data);
+                SHIPMOVE::Do_Wormhole_Event(state, player, &wormhole_data);
+                MAINSCR::Update_Ship_Icons_In_Between_Turns();
                 if (wormhole_data.success == 0) {
                     event_type = -1;
                 }
