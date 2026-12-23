@@ -274,7 +274,7 @@ namespace INITSHIP {
 }
 
 namespace CONTACT {
-    void __cdecl Compute_Contacts() {}
+    void Compute_Contacts(game::s_game_state&) {}
 }
 
 namespace council {

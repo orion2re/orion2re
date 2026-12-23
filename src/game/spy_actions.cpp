@@ -53,18 +53,22 @@ namespace spy {
     }
 
     void __cdecl Bring_Home_Spies_Vs(game::id_player player_key, game::id_player enemy_key) {
-        int16_t spies_at_enemy = BILL::Get_Their_Spy_Number(player_key, enemy_key);
+        Bring_Home_Spies_Vs(current_state, player_key, enemy_key);
+    }
+
+    void Bring_Home_Spies_Vs(game::s_game_state& world, game::id_player player_key, game::id_player enemy_key) {
+        int16_t spies_at_enemy = BILL::Get_Their_Spy_Number(world, player_key, enemy_key);
 
         if (spies_at_enemy != 0) {
-            int16_t spies_at_home = BILL::Get_Their_Spy_Number(player_key, player_key);
+            int16_t spies_at_home = BILL::Get_Their_Spy_Number(world, player_key, player_key);
             int32_t total_spies = (int32_t)spies_at_home + (int32_t)spies_at_enemy;
 
             if (total_spies > MAX_SPIES_PER_TARGET) {
                 total_spies = MAX_SPIES_PER_TARGET;
             }
 
-            BILL::Set_Their_Spy_Number(player_key, player_key, (uint8_t)total_spies);
-            BILL::Set_Their_Spy_Number(player_key, enemy_key, 0);
+            BILL::Set_Their_Spy_Number(world, player_key, player_key, (uint8_t)total_spies);
+            BILL::Set_Their_Spy_Number(world, player_key, enemy_key, 0);
         }
     }
 

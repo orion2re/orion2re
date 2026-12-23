@@ -95,6 +95,7 @@ namespace spy {
      * @param enemy_idx Enemy player the spies are returning from.
      */
     void __cdecl Bring_Home_Spies_Vs(game::id_player player_idx, game::id_player enemy_idx);
+    void Bring_Home_Spies_Vs(game::s_game_state& world, game::id_player player, game::id_player enemy);
 
     /* Returns the roll bonus contributed by the given number of spies.
      * @param spy_count Number of spies contributing to the bonus.
