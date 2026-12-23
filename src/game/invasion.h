@@ -53,6 +53,7 @@ namespace invasion {
 
     /// Returns the maximum infantry garrison the colony can support.
     int32_t __cdecl Colony_Infantry_Limit(s_colony* colony);
+    int32_t Colony_Infantry_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Computes player-wide ground combat modifiers for either the attacker or defender role.
     void __cdecl Compute_Player_Ground_Combat_Bonuses(game::owner_slot owner, s_invasion_player_bonuses* bonuses, int8_t is_defender);
@@ -110,12 +111,15 @@ namespace invasion {
 
     /// Returns the tank cap imposed by tank-barracks-style colony limits.
     int __cdecl Colony_Tank_Barracks_Limit(s_colony* colony);
+    int Colony_Tank_Barracks_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Returns the maximum tank garrison the colony can support.
     int32_t __cdecl Colony_Tank_Limit(s_colony* colony);
+    int32_t Colony_Tank_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Returns the infantry cap imposed by infantry-barracks-style colony limits.
     int16_t __cdecl Colony_Infantry_Barracks_Limit(s_colony* colony);
+    int16_t Colony_Infantry_Barracks_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Builds attacker and defender combat state for a colony invasion.
     void Get_Invasion_Info(game::id_player attacker, std::span<const game::id_ship> keys, game::id_colony colony_id, s_colony* colony, s_invasion_side_info* attacker_side, s_invasion_side_info* defender_side);

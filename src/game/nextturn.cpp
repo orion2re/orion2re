@@ -60,7 +60,7 @@ namespace NEXTTURN {
                     NETMOX::net.local_net_id != -1 &&
                         NETMOX::net.local_net_id ==
                             NETMOX::net.net_host_id);
-            COLCALC::All_Colony_Calculations();
+            COLCALC::Refresh_Colony_Economy(*world);
         }
         COLCALC::Apply_All_Player_Changes();
         COLCALC::Apply_All_Colony_Changes();
@@ -75,7 +75,7 @@ namespace NEXTTURN {
         lostship::Lose_Out_Of_Range_Ships();
         COLCALC::Compute_Blockades();
         SETTLER::Move_Settlers(*world);
-        COLCALC::All_Colony_Calculations();
+        COLCALC::Refresh_Colony_Economy(*world);
         SHIPMOVE::Allocate_New_Ship_Slots();
         OFFICER::Check_For_Officer_Level(*world);
         OFFICER::Decrement_Officer_ETA();

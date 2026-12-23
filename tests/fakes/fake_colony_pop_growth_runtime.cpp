@@ -330,10 +330,10 @@ namespace RUSS {
         ++TEST_COLONY_POP_GROWTH::services.screen_updates;
     }
 
-    void __cdecl Shuffle_Sint(int16_t*, int16_t) {
+    void Shuffle_Sint(game::s_game_state&, int16_t*, int16_t) {
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Int(uint32_t*, int16_t) {
+    int16_t Get_Weighted_Choice_Int(game::s_game_state&, const uint32_t*, int16_t) {
         return 1;
     }
 }

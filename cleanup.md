@@ -736,6 +736,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Train fleets and officers from the supplied world's instructors,
         academies, and owner traits. Refresh the assigned system's colony economy
         on promotion without borrowing the live world's rosters.
+  - [x] Refresh the supplied world's colony economy and advance population,
+        occupation, and garrisons with its RNG and notice queues. Keep build
+        completion and empty-colony cleanup interleaved at the live turn boundary.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

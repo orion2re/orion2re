@@ -7,6 +7,7 @@ using game::current_state;
 #include "ship_ids.h"
 
 #include "build_queue.h"
+#include "msg_queue.h"
 #include "lua/lua_game.h"
 
 namespace COLCALC {
@@ -1106,31 +1107,34 @@ namespace COLCALC {
 
     void __cdecl All_Colony_Calculations() {
         RUSS::Assert_Settings();
+        Refresh_Colony_Economy(current_state);
+    }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+    void Refresh_Colony_Economy(game::s_game_state& state) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
-                Pre_Import_Computing(roster_id, colony);
+                Pre_Import_Computing(state, roster_id, colony);
             }
         }
 
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            Pass_Out_Imports(current_state.players[i].id, game::NO_COLONY);
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            Pass_Out_Imports(state, state.players[i].id, game::NO_COLONY);
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) != -1 && colony->outpost_flag == 0) {
-                Post_Import_Computing(roster_id, colony);
+                Post_Import_Computing(state, roster_id, colony);
             }
         }
 
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            Update_Player_Stats(&game::current_state.players[i]);
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            Update_Player_Stats(state, &state.players[i]);
         }
 
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            s_player* player = &game::current_state.players[i];
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            s_player* player = &state.players[i];
             player->total_research = 0;
             for (int32_t j = 0; j < TECH_FIELD_COUNT; ++j) {
                 if (player->tech_fields[j] == 3) {
@@ -1141,16 +1145,16 @@ namespace COLCALC {
             player->total_colonies = 0;
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) >= 0 && (uint8_t)colony->n_pops > 4) {
-                game::current_state.players[colony->owner.id].total_colonies++;
+                state.players[colony->owner.id].total_colonies++;
             }
         }
 
-        ship_slots::Visit_Records(current_state, [](const s_ship_data& ship) {
+        ship_slots::Visit_Records(state, [&state](const s_ship_data& ship) {
             if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < MAX_PLAYERS && ship.status < 5 && ship.d.ship_type == SHIP_TYPE_COMBAT) {
-                game::current_state.players.at(factions::Player(ship.owner).id).total_ships += (1 << (ship.d.size & 0x1F));
+                state.players.at(factions::Player(ship.owner).id).total_ships += (1 << (ship.d.size & 0x1F));
             }
         });
     }
@@ -2221,8 +2225,8 @@ namespace COLCALC {
         Eliminate_Player(surrender_plr);
     }
 
-    void __cdecl Produce_Ground_Military(s_colony* colony) {
-        int16_t infantry_barracks_limit = invasion::Colony_Infantry_Barracks_Limit(colony);
+    static void Produce_Ground_Military(const game::s_game_state& state, s_colony* colony) {
+        int16_t infantry_barracks_limit = invasion::Colony_Infantry_Barracks_Limit(state, colony);
         if (infantry_barracks_limit > colony->military[0]) {
             if (colony->buildings[BUILDING_MARINE_BARRACKS] != 0) {
                 ++colony->infantry_roundoff;
@@ -2232,11 +2236,11 @@ namespace COLCALC {
                 }
             }
         } else if (infantry_barracks_limit < colony->military[0] &&
-            invasion::Colony_Infantry_Limit(colony) < colony->military[0]) {
+            invasion::Colony_Infantry_Limit(state, colony) < colony->military[0]) {
             --colony->military[0];
         }
 
-        int tank_barracks_limit = invasion::Colony_Tank_Barracks_Limit(colony);
+        int tank_barracks_limit = invasion::Colony_Tank_Barracks_Limit(state, colony);
         if (tank_barracks_limit > colony->military[1]) {
             if (colony->buildings[BUILDING_ARMOR_BARRACKS] != 0) {
                 ++colony->tank_roundoff;
@@ -2247,33 +2251,37 @@ namespace COLCALC {
                 }
             }
         } else if (tank_barracks_limit < colony->military[1] &&
-            invasion::Colony_Tank_Limit(colony) < colony->military[1]) {
+            invasion::Colony_Tank_Limit(state, colony) < colony->military[1]) {
             --colony->military[1];
         }
     }
 
-    static void Apply_Colony_Changes(game::id_colony colony_id, s_colony* colony) {
-        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) == 0) {
-            if (colony->occupation_policy == 4) {
-                colony->occupation_policy = 3;
-            }
-            if (colony->n_turns_existed != -1) {
-                colony->n_turns_existed++;
-            }
-            if (colony->n_pops != 0) {
-                Apply_Colony_Pop_Growth(colony_id, colony);
-                Apply_Assimilation(colony_id, colony);
-                Produce_Ground_Military(colony);
-                Apply_Production(colony_id);
-            } else {
-                Ghost_Colony_Stuff(colony_id);
-            }
-        }
+    void __cdecl Produce_Ground_Military(s_colony* colony) {
+        Produce_Ground_Military(current_state, colony);
+    }
+
+    static void Apply_Colony_Pop_Growth(game::s_game_state& state, game::id_colony colony_id, s_colony* colony);
+    static void Apply_Assimilation(game::s_game_state& state, game::id_colony colony_id, s_colony* colony);
+
+    e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id) {
+        if (EVENTS::Event_Check_Space_Anomaly(state, colony_id) != 0) return e_colony_population_step::suspended;
+        auto* colony = &state.colonies.at(colony_id);
+        if (colony->occupation_policy == 4) colony->occupation_policy = 3;
+        if (colony->n_turns_existed != -1) ++colony->n_turns_existed;
+        if (colony->n_pops == 0) return e_colony_population_step::empty_at_start;
+
+        Apply_Colony_Pop_Growth(state, colony_id, colony);
+        Apply_Assimilation(state, colony_id, colony);
+        Produce_Ground_Military(state, colony);
+        return e_colony_population_step::processed;
     }
 
     void __cdecl Apply_Colony_Pop_Growth(game::id_colony colony_id, s_colony* colony) {
+        Apply_Colony_Pop_Growth(current_state, colony_id, colony);
+    }
 
-        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) != 0) {
+    static void Apply_Colony_Pop_Growth(game::s_game_state& state, game::id_colony colony_id, s_colony* colony) {
+        if (EVENTS::Event_Check_Space_Anomaly(state, colony_id) != 0) {
             return;
         }
 
@@ -2291,7 +2299,7 @@ namespace COLCALC {
 
                 if (COLONY::Colony_Pop_Is_Annihilation_Target(colony, *pop)) {
                     ++removable_count;
-                    if (game_random::Random(removable_count) == 1) {
+                    if (game_random::Random(state, removable_count) == 1) {
                         selected_pop = pop;
                     }
                 }
@@ -2309,7 +2317,7 @@ namespace COLCALC {
                     msg.u.colony.subtype = MSG_COLONY_SUBTYPE_GENOCIDE;
                     msg.u.colony.c.assimilation.population_group = selected_pop->group;
 
-                    MSG_::Add_Msg(msg, colony->owner);
+                    MSG_QUEUE::Add(state, colony->owner, msg);
                 }
 
                 --colony->n_pops;
@@ -2322,7 +2330,7 @@ namespace COLCALC {
         }
 
         const int32_t owner_idx = static_cast<int8_t>(legacy_world::Encode_Player_Slot(colony->owner));
-        s_player* const owner_player = &game::current_state.players[owner_idx];
+        const s_player* const owner_player = &state.players[owner_idx];
         const bool preserve_last_population =
             planet_extinction == 0 || owner_player->objectives != PLAYER_OBJECTIVE_HUMAN;
         int16_t race_counts[COLONY_POP_RACE_COUNT] = {};
@@ -2343,7 +2351,7 @@ namespace COLCALC {
             int16_t best_race = -1;
             int16_t best_count = 0;
 
-            for (int16_t i = 0; i < game::current_state.player_count; ++i) {
+            for (int16_t i = 0; i < state.player_count; ++i) {
                 if (best_count < race_counts[i]) {
                     best_race = i;
                     best_count = race_counts[i];
@@ -2360,7 +2368,7 @@ namespace COLCALC {
         }
 
         for (int32_t race_idx = 0; race_idx < COLONY_POP_RACE_COUNT; ++race_idx) {
-            if (race_idx >= game::current_state.player_count && race_idx != 8 && race_idx != 9) {
+            if (race_idx >= state.player_count && race_idx != 8 && race_idx != 9) {
                 continue;
             }
 
@@ -2392,12 +2400,12 @@ namespace COLCALC {
 
                         if (POP::Is_Farmer(pop)) {
                             ++normal_count;
-                            if (game_random::Random(normal_count) == 1) {
+                            if (game_random::Random(state, normal_count) == 1) {
                                 selected_normal = pop_idx;
                             }
                         } else {
                             ++special_count;
-                            if (game_random::Random(special_count) == 1) {
+                            if (game_random::Random(state, special_count) == 1) {
                                 selected_special = pop_idx;
                             }
                         }
@@ -2442,13 +2450,13 @@ namespace COLCALC {
                     msg.u.colony.c.starvation.industry_shortfall = (int8_t)industry_shortage;
                 }
 
-                MSG_::Add_Msg(msg, colony->owner);
+                MSG_QUEUE::Add(state, colony->owner, msg);
             }
         }
 
         int16_t player_order[COLONY_POP_RACE_COUNT] = {};
 
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
             player_order[i] = i;
         }
 
@@ -2458,13 +2466,13 @@ namespace COLCALC {
             player_order[owner_idx] = original_first_player;
         }
 
-        RUSS::Shuffle_Sint(&player_order[1], static_cast<int16_t>(game::current_state.player_count - 1));
+        RUSS::Shuffle_Sint(state, &player_order[1], static_cast<int16_t>(state.player_count - 1));
 
-        if (game::current_state.player_count <= 0) {
+        if (state.player_count <= 0) {
             return;
         }
 
-        for (int16_t order_idx = 0; order_idx < game::current_state.player_count; ++order_idx) {
+        for (int16_t order_idx = 0; order_idx < state.player_count; ++order_idx) {
             const int16_t race_idx = player_order[order_idx];
 
             if (colony->pop_growth[race_idx] <= 0) {
@@ -2477,7 +2485,7 @@ namespace COLCALC {
             while (colony->pop_roundoff[race_idx] >= 1000) {
                 const uint8_t pop_count = static_cast<uint8_t>(colony->n_pops);
 
-                if (COLCALC::Colony_Race_Pop_Limit(colony, race_idx) <= static_cast<int16_t>(pop_count)) {
+                if (COLCALC::Colony_Race_Pop_Limit(state, colony, race_idx) <= static_cast<int16_t>(pop_count)) {
                     colony->pop_roundoff[race_idx] = 999;
                     break;
                 }
@@ -2497,12 +2505,12 @@ namespace COLCALC {
                     if (food_balance > 0) {
                         job_class = 0;
                     } else if (food_balance == 0) {
-                        if (game::current_state.players[race_idx].traits[TRAIT_EATS_MINERALS] == 0) {
+                        if (state.players[race_idx].traits[TRAIT_EATS_MINERALS] == 0) {
                             job_class = 0;
                         }
                     } else if (food_balance == -1) {
-                        if (game::current_state.players[race_idx].traits[TRAIT_EATS_MINERALS] == 0 &&
-                            game::current_state.players[race_idx].traits[TRAIT_CYBERNETIC] == 0) {
+                        if (state.players[race_idx].traits[TRAIT_EATS_MINERALS] == 0 &&
+                            state.players[race_idx].traits[TRAIT_CYBERNETIC] == 0) {
                             job_class = 0;
                         }
                     }
@@ -2514,7 +2522,7 @@ namespace COLCALC {
                             bool found_later_owned_colony = false;
 
                             bool later = false;
-                            for (const auto& [id, next] : game::Colonies_In_Slot_Order(current_state)) {
+                            for (const auto& [id, next] : game::Colonies_In_Slot_Order(state)) {
                                 if (id == colony_id) {
                                     later = true;
                                     continue;
@@ -2540,7 +2548,7 @@ namespace COLCALC {
                     if (industry_needed > industry_output) {
                         job_class = 1;
                     } else if (industry_needed == industry_output &&
-                        game::current_state.players[race_idx].traits[TRAIT_CYBERNETIC] != 0) {
+                        state.players[race_idx].traits[TRAIT_CYBERNETIC] != 0) {
                         const int32_t industry_balance =
                             static_cast<uint8_t>(colony->industry2_needed_for_our_empire) +
                             static_cast<uint8_t>(colony->industry2_needed_for_androids) +
@@ -2554,7 +2562,7 @@ namespace COLCALC {
                 }
 
                 if (job_class == -1 &&
-                    EVENTS::Event_Check_Colony_Researching(current_state, colony_id) != 0) {
+                    EVENTS::Event_Check_Colony_Researching(state, colony_id) != 0) {
                     job_class = 2;
                 }
 
@@ -2569,7 +2577,7 @@ namespace COLCALC {
                     job_class = 1;
                     if (job_counts[1] + job_counts[2] != 0) {
                         job_counts[0] = 0;
-                        job_class = RUSS::Get_Weighted_Choice_Int(job_counts, 3);
+                        job_class = RUSS::Get_Weighted_Choice_Int(state, job_counts, 3);
                     }
                 }
 
@@ -2591,7 +2599,11 @@ namespace COLCALC {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
-                Apply_Colony_Changes(roster_id, &colony);
+                switch (Advance_Colony_Population(current_state, roster_id)) {
+                    case e_colony_population_step::suspended: break;
+                    case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(roster_id); break;
+                    case e_colony_population_step::processed: Apply_Production(roster_id); break;
+                }
             }
         }
     }
@@ -3632,7 +3644,11 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_Assimilation(game::id_colony colony_id, s_colony* colony) {
-        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) != 0) {
+        Apply_Assimilation(current_state, colony_id, colony);
+    }
+
+    static void Apply_Assimilation(game::s_game_state& state, game::id_colony colony_id, s_colony* colony) {
+        if (EVENTS::Event_Check_Space_Anomaly(state, colony_id) != 0) {
             return;
         }
 
@@ -3646,7 +3662,7 @@ namespace COLCALC {
         uint32_t occupation_points = static_cast<uint8_t>(colony->occupation_points);
         uint32_t assimilation_gain =
             static_cast<uint8_t>(
-                COLCALC::assimilation_rate_by_government[static_cast<int8_t>(game::current_state.players[colony_owner].traits[TRAIT_CURRENT_GOVERNMENT])]);
+                COLCALC::assimilation_rate_by_government[static_cast<int8_t>(state.players[colony_owner].traits[TRAIT_CURRENT_GOVERNMENT])]);
 
         for (s_colony_pop* pop_record_ptr = colony->pop;
              pop_record_ptr < colony->pop + pop_count;
@@ -3654,7 +3670,7 @@ namespace COLCALC {
             const auto pop_owner = pop_record_ptr->original_owner;
 
             if (pop_owner.id < MAX_PLAYERS &&
-                game::current_state.players[pop_owner.id].traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_FEUDAL) {
+                state.players[pop_owner.id].traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_FEUDAL) {
                 pop_record_ptr->original_owner = colony->owner;
             }
         }
@@ -3663,9 +3679,9 @@ namespace COLCALC {
             assimilation_gain = 0x78;
         }
 
-        if (game::current_state.players[colony_owner].traits[TRAIT_CHARISMATIC] != 0) {
+        if (state.players[colony_owner].traits[TRAIT_CHARISMATIC] != 0) {
             assimilation_gain *= 2;
-        } else if (game::current_state.players[colony_owner].traits[TRAIT_REPULSIVE] != 0) {
+        } else if (state.players[colony_owner].traits[TRAIT_REPULSIVE] != 0) {
             assimilation_gain /= 2;
         }
 
@@ -3683,7 +3699,7 @@ namespace COLCALC {
                     const auto pop_record = colony->pop[pop_idx];
                     if (pop_record.conquered && POP::Group_Player(pop_record) != game::NO_PLAYER) {
                         ++candidate_count;
-                        if (game_random::Random(candidate_count) == 1) {
+                        if (game_random::Random(state, candidate_count) == 1) {
                             chosen_pop_idx = pop_idx;
                         }
                     }
@@ -3700,7 +3716,7 @@ namespace COLCALC {
                         msg.u.colony.c.assimilation.population_group =
                             colony->pop[chosen_pop_idx].group;
 
-                        MSG_::Add_Msg(msg, colony->owner);
+                        MSG_QUEUE::Add(state, colony->owner, msg);
                     }
 
                     s_colony_pop pop_record = colony->pop[chosen_pop_idx];

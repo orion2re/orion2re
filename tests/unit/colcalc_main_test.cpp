@@ -841,6 +841,107 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony production refresh keeps t
     DOCTEST_CHECK(live == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population advancement stay in the supplied world") {
+    auto first = std::make_unique<game::s_game_state>(game::current_state);
+    first->player_count = 2;
+    first->random_seed = 0;
+    first->next_star_id = 70000;
+    first->next_planet_id = 71000;
+    first->next_colony_id = 72000;
+    constexpr game::id_player owner{0}, foreign{1};
+    first->players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+    first->players[0].traits[TRAIT_WARLORD] = 1;
+    first->players[1].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DICTATORSHIP;
+    first->players[0].tech_fields[1] = 3;
+    first->first_message[0] = 8;
+    first->message_capacity[0] = 4;
+    const auto star = game::Create_Star(*first, {.has_colony = game::player_bitmap::From_Byte(1)});
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(*first, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+        .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+        .climate = PLANET_CLIMATE_TERRAN, .food_per_farmer = 4});
+    DOCTEST_REQUIRE(planet);
+    const auto key = game::Create_Colony(*first, {.owner = owner, .planet_id = *planet, .n_pops = 2});
+    DOCTEST_REQUIRE(key);
+    first->stars.at(*star).orbit_planet_ids[0] = *planet;
+    first->planets.at(*planet).colony_id = *key;
+    first->players[0].home_planet_id = *planet;
+    auto& colony = first->colonies.at(*key);
+    colony.pop[0] = {.profession = POP::PROF_SCIENTIST, .assigned = true};
+    colony.pop[1] = {.group = 1, .profession = POP::PROF_WORKER, .assigned = true,
+        .conquered = true, .original_owner = foreign};
+    colony.buildings[BUILDING_ALIEN_CONTROL_CENTER] = 1;
+    colony.buildings[BUILDING_MARINE_BARRACKS] = 1;
+    colony.buildings[BUILDING_ARMOR_BARRACKS] = 1;
+    colony.occupation_policy = 4;
+    colony.occupation_points = 120;
+    colony.n_turns_existed = 6;
+    colony.military[0] = 1;
+    colony.infantry_roundoff = colony.tank_roundoff = 4;
+
+    ship_slots::Resize(*first, 2);
+    s_ship_data ship{};
+    ship.id = game::id_ship{90000};
+    ship.owner = factions::From_Player(owner);
+    ship.officer_id = game::NO_LEADER;
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.d.size = SHIP_SIZE_MEDIUM;
+    ship_slots::Put(*first, 1, ship);
+
+    auto second = std::make_unique<game::s_game_state>(*first);
+    second->random_seed = 42;
+    second->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *star};
+    second->players[0].tech_fields[1] = 0;
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    COLCALC::Refresh_Colony_Economy(*first);
+
+    DOCTEST_CHECK(int(colony.food2_per_farmer) == 4);
+    DOCTEST_CHECK(int(first->players[0].total_pop) == 2);
+    DOCTEST_CHECK(int(first->players[0].total_research) == 1);
+    DOCTEST_CHECK(int(first->players[0].total_ships) == (1 << SHIP_SIZE_MEDIUM));
+    DOCTEST_CHECK(first->random_seed == 0u);
+
+    // Preset the forecast for one birth, forcing an unbiased worker/scientist draw.
+    std::ranges::fill(colony.pop_growth, 0);
+    colony.pop_growth[0] = 1;
+    colony.pop_roundoff[0] = 999;
+    colony.food2_per_farmer = 0;
+    colony.production[ECON_INDUSTRY] = 10;
+    colony.maintenance[ECON_INDUSTRY] = 0;
+    DOCTEST_REQUIRE(COLCALC::Advance_Colony_Population(*first, *key) == COLCALC::e_colony_population_step::processed);
+    DOCTEST_REQUIRE(int(colony.n_pops) == 3);
+    DOCTEST_CHECK(colony.pop[2].profession == POP::PROF_SCIENTIST);
+    DOCTEST_CHECK(int(colony.pop_roundoff[0]) == 0);
+    DOCTEST_CHECK_FALSE(colony.pop[1].conquered);
+    DOCTEST_CHECK(colony.pop[1].original_owner == owner);
+    DOCTEST_CHECK(int(colony.occupation_policy) == 4);
+    DOCTEST_CHECK(int(colony.occupation_points) == 0);
+    DOCTEST_CHECK(int(colony.n_turns_existed) == 7);
+    DOCTEST_CHECK(int(colony.military[0]) == 2);
+    DOCTEST_CHECK(int(colony.military[1]) == 1);
+    // Shuffle, weighted job draw, and one assimilation candidate.
+    DOCTEST_CHECK(first->random_seed == 2802067423u);
+    DOCTEST_REQUIRE(int(first->message_count[0]) == 1);
+    const auto notice = first->messages[8].View();
+    DOCTEST_CHECK(notice.msg_type == MSG_TYPE_COLONY);
+    DOCTEST_CHECK(notice.u.colony.subtype == MSG_COLONY_SUBTYPE_ASSIMILATION);
+    DOCTEST_CHECK(notice.u.colony.planet_id.get() == *planet);
+    DOCTEST_CHECK(int(notice.u.colony.c.assimilation.population_group) == 1);
+    DOCTEST_CHECK(*second == *second_before);
+
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+    COLCALC::Refresh_Colony_Economy(*second);
+    DOCTEST_CHECK(int(second->players[0].total_research) == 0);
+    const auto suspended = std::make_unique<game::s_game_state>(*second);
+    DOCTEST_CHECK(COLCALC::Advance_Colony_Population(*second, *key) == COLCALC::e_colony_population_step::suspended);
+    DOCTEST_CHECK(*second == *suspended);
+    DOCTEST_CHECK(second->random_seed == 42u);
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and colony repair use the supplied world") {
     test::s_saved_array crew_rules{MOX::crew_data};
     test::s_saved_value turn_xp{ERICNET::crew_gains_turn_xp};

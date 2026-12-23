@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <vector>
 
+namespace game { struct s_game_state; }
+
 namespace RUSS {
     /** Legacy variadic formatting entry point.
      * @param unused1 Legacy control value.
@@ -32,6 +34,7 @@ namespace RUSS {
      * @param count Number of entries in weights.
      */
     int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count);
+    int16_t Get_Weighted_Choice_Int(game::s_game_state& state, const uint32_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count);
 
     /** Returns the display name for a star index, or a fallback name when out of range.
@@ -64,6 +67,7 @@ namespace RUSS {
      * @param count Number of elements in the buffer.
      */
     void __cdecl Shuffle_Sint(int16_t* data, int16_t count);
+    void Shuffle_Sint(game::s_game_state& state, int16_t* data, int16_t count);
 
     /** Randomly shuffles an array of 32-bit integers in place.
      * @param array Buffer to shuffle.
