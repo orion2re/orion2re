@@ -41,6 +41,7 @@ namespace INITSHIP {
     void Repair_Ship_Full(s_ship_data& ship);
 
     void __cdecl Init_Ship_Designs(game::id_player player);
+    void Init_Ship_Designs(game::s_game_state& state, game::id_player player);
 
     /** Calculates combat attack and defense bonuses for a ship.
      * @param world Supplies the owner, officer, and combat mode.

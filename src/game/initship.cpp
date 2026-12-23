@@ -287,34 +287,41 @@ namespace INITSHIP {
         }
     } // namespace
 
+    static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t index, s_ship_design* design, int32_t stardate);
+
     void __cdecl Init_Ship_Designs(game::id_player player) {
-        s_player* plr = &game::current_state.players.at(player.id);
+        Init_Ship_Designs(game::current_state, player);
+    }
+
+    void Init_Ship_Designs(game::s_game_state& state, game::id_player player) {
+        s_player* plr = &state.players.at(player.id);
         int16_t design_flag = 0;
 
-        if (game::current_state.rules.starting_civilization_level !=
+        if (state.rules.starting_civilization_level !=
                 STARTING_CIVILIZATION_LEVEL_ADVANCED &&
             plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
             design_flag = 1;
         }
 
-        if (game::current_state.rules.strategic_combat_flag == 1) {
+        if (state.rules.strategic_combat_flag == 1) {
             for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
                 struct_::Clear_Structure(&plr->ship_designs[i], sizeof(plr->ship_designs[i]));
-                Auto_Strategic_Design_Ship(player, i, &plr->ship_designs[i]);
+                Auto_Strategic_Design(state, player, i, &plr->ship_designs[i], state.stardate);
             }
             return;
         }
 
-        MOX::cur_combat_x = -1000;
-        aidesign::Auto_Design_Ship(&game::current_state, game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, player, &plr->ship_designs[0], 0);
-        MOX::cur_combat_x = 0;
+        const bool live = &state == &game::current_state;
+        if (live) MOX::cur_combat_x = -1000;
+        aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, -1000, player, &plr->ship_designs[0], 0);
+        if (live) MOX::cur_combat_x = 0;
 
         for (int16_t i = 1; i < SHIP_SIZE_COUNT; ++i) {
-            aidesign::Auto_Design_Ship(&game::current_state, game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, player, &plr->ship_designs[i], i - design_flag);
+            aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[i], i - design_flag);
         }
 
         if (plr->objectives != PLAYER_OBJECTIVE_HUMAN) {
-            aidesign::Auto_Design_Ship(&game::current_state, game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, player, &plr->ship_designs[SHIP_SIZE_DOOM_STAR], HULL_DOOM_STAR);
+            aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[SHIP_SIZE_DOOM_STAR], HULL_DOOM_STAR);
 
             int16_t pic_mod_8 = (int16_t)(plr->ship_designs[SHIP_SIZE_DOOM_STAR].picture_num % 8);
             DESIGN::Get_Ship_Design_Name(
@@ -326,7 +333,6 @@ namespace INITSHIP {
         }
     }
 
-    static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t index, s_ship_design* design, int32_t stardate);
     static void Update_Queued_Equipment(game::s_game_state& state, game::id_player player);
     static void Update_Design_Equipment(game::s_game_state& state, game::id_player player);
 

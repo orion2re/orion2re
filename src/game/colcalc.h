@@ -592,6 +592,7 @@ namespace COLCALC {
     void __cdecl Advance_Player_Field(s_player* plr, int32_t field_id, bool skip_first_advance);
 
     void Ensure_Uncreative_Field_OK(s_player* player, int field_idx, const game::s_tech_grant_context& context);
+    void Ensure_Uncreative_Field_OK(game::s_game_state& state, s_player* player, int field_idx, const game::s_tech_grant_context& context);
 
     void __cdecl Do_Player_Colony_Calculations(game::id_player player_idx);
 
@@ -625,10 +626,12 @@ namespace COLCALC {
     void __cdecl Apply_All_Player_Changes();
 
     void __cdecl Check_For_Research_Breakthrough(s_player* player);
+    void Check_For_Research_Breakthrough(game::s_game_state& state, s_player* player, const game::s_tech_grant_context& context);
 
     void __cdecl Resolve_Research_Completion(s_player* player, bool keep_points, int64_t points_spent);
 
     void __cdecl Give_Player_Field(s_player* player, int field_id, char get_all_flag);
+    void Give_Player_Field(game::s_game_state& state, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context);
 
     void __cdecl Compute_Player_Total_Known_Tech_Cost(s_player* player);
 

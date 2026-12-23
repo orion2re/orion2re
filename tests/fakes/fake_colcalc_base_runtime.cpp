@@ -35,7 +35,7 @@ namespace TEST_COLCALC_BASE {
 }
 
 namespace MOX {
-
+    int16_t cur_combat_x;
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] = {};
 }
 
@@ -59,7 +59,7 @@ namespace COLCALC {
         return breakthrough_chance;
     }
 
-    void __cdecl Give_Player_Field(s_player*, int, char) {
+    void Give_Player_Field(game::s_game_state&, s_player*, int, char, const game::s_tech_grant_context&) {
         give_player_field_calls++;
     }
 
