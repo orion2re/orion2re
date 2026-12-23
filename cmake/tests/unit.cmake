@@ -787,6 +787,7 @@ orion2re_add_unit_test(test_settler
     SOURCES
         tests/unit/settler_test.cpp
     PRODUCTION_SOURCES
+        src/game/msg_queue.cpp
         src/game/settler.cpp
     FAKE_SOURCES
         tests/fakes/fake_settler_runtime.cpp
@@ -868,6 +869,7 @@ orion2re_add_unit_test(test_colony_pop_growth
         src/game/plntsum_environment.cpp
         src/game/colcalc_config.cpp
         src/game/raceopt_config.cpp
+        src/game/msg_queue.cpp
         src/game/settler.cpp
         src/game/legacy_sort.cpp
         src/game/strbuild.cpp

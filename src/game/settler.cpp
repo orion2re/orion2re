@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "legacy_ids.h"
+#include "msg_queue.h"
 
 namespace SETTLER {
     namespace {
@@ -25,13 +26,14 @@ namespace SETTLER {
         pop_counts[race_idx]++;
     }
 
-    int8_t __cdecl Add_Settler_To_Colony(const s_settler_info& settler, s_colony* colony) {
+    static int8_t Add_Settler_To_Colony(const game::s_game_state& state,
+        const s_settler_info& settler, s_colony* colony) {
         bool is_full = false;
         const int16_t race_idx = settler.race;
         auto profession = static_cast<POP::e_prof>(settler.profession);
         if (race_idx > POP::RACE_NATIVE || profession > POP::PROF_SCIENTIST) return 0;
 
-        if (!Room_For_Another(colony, race_idx, 0)) {
+        if (!Room_For_Another(state, colony, race_idx, 0)) {
             is_full = true;
         } else {
             if (profession == POP::PROF_FARMER) {
@@ -70,6 +72,10 @@ namespace SETTLER {
         }
 
         return !is_full;
+    }
+
+    int8_t __cdecl Add_Settler_To_Colony(const s_settler_info& settler, s_colony* colony) {
+        return Add_Settler_To_Colony(game::current_state, settler, colony);
     }
 
     int32_t __cdecl N_Freighters_Player_Can_Scrap(game::id_player player_key) {
@@ -145,12 +151,12 @@ namespace SETTLER {
     }
 
     void __cdecl Move_Settlers() {
-        s_player* curr_player = game::current_state.players.data();
-        if (game::current_state.players.data() + game::current_state.player_count <= curr_player) {
-            return;
-        }
+        Move_Settlers(game::current_state);
+    }
 
-        do {
+    void Move_Settlers(game::s_game_state& state) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+            auto* curr_player = &state.players[player_idx];
             int32_t settler_idx = 0;
             struct s_arrivals {
                 int8_t count = 0;
@@ -167,19 +173,19 @@ namespace SETTLER {
 
                     if (settler.eta == 0) {
                         const auto dest = settler.destination;
-                        const auto it = game::current_state.planets.find(dest);
-                        if (it != game::current_state.planets.end()) {
+                        const auto it = state.planets.find(dest);
+                        if (it != state.planets.end()) {
                             const auto& planet = it->second;
-                            const auto star = game::current_state.stars.find(planet.star_id);
-                            if (star != game::current_state.stars.end()) {
+                            const auto star = state.stars.find(planet.star_id);
+                            if (star != state.stars.end()) {
                                 auto& arrival = arrivals[dest];
                                 ++arrival.count;
                                 const bool blockaded = star->second.blockaded.test(curr_player->id);
-                                if (!blockaded && EVENTS::Event_Check_Space_Anomaly_At_Star(game::current_state, game::Star_Row(game::current_state, planet.star_id)) == 0 &&
-                                    game::current_state.colonies.contains(planet.colony_id)) {
-                                    auto& colony = game::current_state.colonies.at(planet.colony_id);
+                                if (!blockaded && EVENTS::Event_Check_Space_Anomaly_At_Star(state, game::Star_Row(state, planet.star_id)) == 0 &&
+                                    state.colonies.contains(planet.colony_id)) {
+                                    auto& colony = state.colonies.at(planet.colony_id);
                                     if (colony.outpost_flag == 0 && colony.owner == curr_player->id &&
-                                        Add_Settler_To_Colony(settler, &colony) == 0) {
+                                        Add_Settler_To_Colony(state, settler, &colony) == 0) {
                                         ++arrival.over_limit;
                                     }
                                 }
@@ -207,25 +213,22 @@ namespace SETTLER {
                 msg.u.colony.c.settlers.settlers = arrival.count;
                 msg.u.colony.c.settlers.over_limit = arrival.over_limit;
 
-                const auto star = game::current_state.planets.at(planet_id).star_id;
+                const auto star = state.planets.at(planet_id).star_id;
                 msg.u.colony.c.settlers.blockaded =
-                    game::current_state.stars.at(star).blockaded.test(curr_player->id);
+                    state.stars.at(star).blockaded.test(curr_player->id);
 
-                MSG_::Add_Msg(msg, curr_player->id);
+                MSG_QUEUE::Add(state, curr_player->id, msg);
             }
-
-            curr_player++;
-        } while (curr_player < game::current_state.players.data() + game::current_state.player_count);
+        }
     }
 
-    void Add_Enroute_Msgs() {
-        const auto& world = game::current_state;
-        for (int16_t player_idx = 0; player_idx < world.player_count; ++player_idx) {
-            const auto& player = world.players[player_idx];
+    void Add_Enroute_Msgs(game::s_game_state& state) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+            const auto& player = state.players[player_idx];
             std::map<std::pair<game::id_planet, uint8_t>, uint16_t> counts;
             for (int i = 0; i < player.settlers_freighted && i < MAX_FREIGHTED_SETTLERS; ++i) {
                 const auto& settler = player.settlers[i];
-                if (settler.eta != 0 && world.planets.contains(settler.destination)) {
+                if (settler.eta != 0 && state.planets.contains(settler.destination)) {
                     ++counts[{settler.destination, settler.eta}];
                 }
             }
@@ -237,7 +240,7 @@ namespace SETTLER {
                 msg.u.colony.planet_id = planet_id;
                 msg.u.colony.subtype = MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE;
                 msg.u.colony.c.settlers_enroute = {count, eta};
-                MSG_::Add_Msg(msg, player.id);
+                MSG_QUEUE::Add(state, player.id, msg);
             }
         }
     }
