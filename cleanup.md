@@ -723,6 +723,8 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Advance settler freight and resolve arrivals against the supplied
         world's colonies and blockades. Queue arrival and enroute notices in
         that world's allocated message slices, preserving turn notice order.
+  - [x] Queue ongoing notices from the supplied world's event records and
+        recipients. Keep the April Fools calendar check in the live wrapper.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn
