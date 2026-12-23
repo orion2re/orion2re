@@ -281,21 +281,23 @@ namespace COLCALC {
     }
 
     void __cdecl Star_Colony_Calculation(int16_t star_idx, game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        s_star_data* star = &game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx));
+        Star_Colony_Calculation(current_state, game::Star_Key_At_Row(current_state, star_idx), player_key);
+    }
 
-        for (const auto& link : star->orbit_planet_ids) {
-            const auto id = link;
+    void Star_Colony_Calculation(game::s_game_state& state, game::id_star star_id, game::id_player player) {
+        const auto& star = state.stars.at(star_id);
+        for (const auto id : star.orbit_planet_ids) {
             if (id == game::NO_PLANET) continue;
-            const auto colony_idx = current_state.planets.at(id).colony_id;
+            const auto colony_idx = state.planets.at(id).colony_id;
             if (colony_idx == game::NO_COLONY) continue;
-            auto& colony = game::current_state.colonies.at(colony_idx);
-            if (legacy_world::Encode_Player_Slot(colony.owner) == player_idx && !colony.outpost_flag) {
-                Recalculate_Colony(colony_idx, &colony);
+            auto& colony = state.colonies.at(colony_idx);
+            if (colony.owner == player && !colony.outpost_flag) {
+                Pre_Import_Computing(state, colony_idx, &colony);
+                Pass_Out_Imports(state, colony.owner, colony_idx);
             }
         }
 
-        Update_Player_Stats(&game::current_state.players[player_idx]);
+        Update_Player_Stats(state, &state.players.at(player.id));
     }
 
     void __cdecl Compute_Star_Colony_Stuff(s_star_data* star) {

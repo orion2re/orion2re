@@ -841,6 +841,125 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony production refresh keeps t
     DOCTEST_CHECK(live == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and colony repair use the supplied world") {
+    test::s_saved_array crew_rules{MOX::crew_data};
+    test::s_saved_value turn_xp{ERICNET::crew_gains_turn_xp};
+    test::s_saved_value ratio{OFFICER::instructor_xp_ratio};
+    test::s_saved_value progression{OFFICER::progression};
+    test::s_saved_value warlord_bonus{OFFICER::leader_warlord_bonus};
+    test::s_saved_value skill{MOX::skill_data[0x16]};
+    test::s_saved_value improved_skill{MOX::skill_data[0x17]};
+    MOX::crew_data[CREW_QUALITY_REGULAR].experience = 50;
+    MOX::crew_data[CREW_QUALITY_VETERAN].experience = 150;
+    MOX::crew_data[CREW_QUALITY_ELITE].experience = 500;
+    MOX::crew_data[CREW_QUALITY_ULTRA_ELITE].experience = 1000;
+    ERICNET::crew_gains_turn_xp = 1;
+    OFFICER::instructor_xp_ratio = {1, 1};
+    OFFICER::progression.experience_thresholds[0] = 60;
+    OFFICER::progression.experience_thresholds[1] = 150;
+    OFFICER::progression.experience_thresholds[2] = 300;
+    OFFICER::progression.experience_thresholds[3] = 500;
+    OFFICER::progression.experience_thresholds[4] = 1000;
+    OFFICER::progression.max_level = 5;
+    OFFICER::leader_warlord_bonus = 0;
+    MOX::skill_data[0x16].skill_mask = LEADER_COLONY_SKILL_INSTRUCTOR;
+    MOX::skill_data[0x16].strength = 40;
+    MOX::skill_data[0x16].level_up = 1;
+    MOX::skill_data[0x17].skill_mask = LEADER_COLONY_SKILL_INSTRUCTOR2;
+
+    constexpr game::id_player owner{0};
+    constexpr game::id_ship ship_key{90000};
+    auto first = std::make_unique<game::s_game_state>(game::current_state);
+    first->player_count = 2;
+    first->players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+    first->players[0].traits[TRAIT_WARLORD] = 1;
+    first->next_star_id = 70000;
+    const auto star = game::Create_Star(*first, {.has_colony = game::player_bitmap::From_Byte(1)});
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(*first, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+        .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+        .climate = PLANET_CLIMATE_TERRAN, .food_per_farmer = 4});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(*first, {.owner = owner, .planet_id = *planet, .n_pops = 1});
+    DOCTEST_REQUIRE(colony);
+    first->planets.at(*planet).colony_id = *colony;
+    auto& system = first->stars.at(*star);
+    system.orbit_planet_ids[0] = *planet;
+    system.officer_id[0] = game::id_leader{0};
+    auto& settlement = first->colonies.at(*colony);
+    settlement.buildings[BUILDING_SPACE_ACADEMY] = 1;
+    settlement.pop[0] = {.profession = POP::PROF_FARMER, .assigned = true};
+    first->players[0].home_planet_id = *planet;
+    auto& instructor = first->leaders[0];
+    instructor.id = game::id_leader{0};
+    instructor.employer = owner;
+    instructor.type = LEADER_TYPE_COLONY;
+    instructor.status = 1;
+    instructor.xp = 59;
+    instructor.special_skills = LEADER_COLONY_SKILL_INSTRUCTOR;
+    instructor.Set_Star_Location(*star);
+    auto& learner = first->leaders[1];
+    learner.id = game::id_leader{1};
+    learner.employer = owner;
+    learner.type = LEADER_TYPE_SHIP;
+    learner.status = 0;
+
+    s_ship_data ship{};
+    ship.id = ship_key;
+    ship.owner = factions::From_Player(owner);
+    ship.officer_id = game::NO_LEADER;
+    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.crew_experience = 44;
+    ship.structural_damage = 9;
+    ship.d.ship_weapon[0].count = 3;
+    ship.d.ship_weapon[0].current_count = 1;
+    ship_slots::Resize(*first, 3);
+    ship_slots::Put(*first, 2, ship);
+
+    auto second = std::make_unique<game::s_game_state>(*first);
+    second->players[0].traits[TRAIT_WARLORD] = 0;
+    second->leaders[0].eta = 1;
+    second->leaders[0].xp = 10;
+    second->colonies.at(*colony).owner = game::id_player{1};
+    second->stars.at(*star).has_colony = game::player_bitmap::From_Byte(2);
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    const auto upkeep = [](game::s_game_state& state) {
+        ERICNET::Do_All_Ships_XP_Check(state);
+        OFFICER::Check_For_Officer_Level(state);
+        INITSHIP::Repair_Ships_At_Colonies(state);
+    };
+    upkeep(*first);
+
+    const auto& trained = first->ships.at(ship_key);
+    DOCTEST_CHECK(int(trained.crew_experience) == 50); // 44 + 4 Instructor + 1 academy + 1 turn.
+    DOCTEST_CHECK(int(trained.crew_quality) == CREW_QUALITY_VETERAN); // Regular + Warlord.
+    DOCTEST_CHECK(int(instructor.xp) == 64);
+    DOCTEST_CHECK(int(learner.xp) == 5); // Instructor promotion must not change this pass's award.
+    DOCTEST_CHECK(int(instructor.display_level_popup) == 1);
+    DOCTEST_CHECK(int(settlement.food2_per_farmer) == 4);
+    DOCTEST_CHECK(int(first->players[0].total_pop) == 1);
+    DOCTEST_CHECK(int(trained.structural_damage) == 0);
+    DOCTEST_CHECK(int(trained.d.ship_weapon[0].current_count) == 3);
+    DOCTEST_CHECK(*second == *second_before);
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+
+    upkeep(*second);
+
+    const auto& untrained = second->ships.at(ship_key);
+    DOCTEST_CHECK(int(untrained.crew_experience) == 45);
+    DOCTEST_CHECK(int(untrained.crew_quality) == CREW_QUALITY_GREEN);
+    DOCTEST_CHECK(int(second->leaders[0].xp) == 11);
+    DOCTEST_CHECK(int(second->leaders[1].xp) == 1);
+    DOCTEST_CHECK(int(second->leaders[0].display_level_popup) == 0);
+    DOCTEST_CHECK(int(untrained.structural_damage) == 9);
+    DOCTEST_CHECK(int(untrained.d.ship_weapon[0].current_count) == 1);
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "negative command-point settings retain signed capacity and summary semantics") {
     const int8_t values[] = {-1, -128};
     char starting_msg[] = "starting";

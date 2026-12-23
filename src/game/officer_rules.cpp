@@ -50,7 +50,7 @@ namespace OFFICER {
         return std::min<int16_t>(level, MAX_LEADER_LEVEL - 1);
     }
 
-    static int32_t Skill_Bonus(const game::s_game_state& state, game::id_leader leader_idx, int16_t skill_idx) {
+    int32_t Officer_Skill_Bonus(const game::s_game_state& state, game::id_leader leader_idx, int16_t skill_idx) {
         if (leader_idx.id >= state.leaders.size()) return 0;
         int16_t level;
 
@@ -70,7 +70,7 @@ namespace OFFICER {
     }
 
     int32_t __cdecl Officer_Skill_Bonus(game::id_leader leader, int16_t skill_idx) {
-        return Skill_Bonus(current_state, leader, skill_idx);
+        return Officer_Skill_Bonus(current_state, leader, skill_idx);
     }
 
     int16_t __cdecl Owned_Officer_Level(game::id_leader leader) {
@@ -149,8 +149,12 @@ namespace OFFICER {
     }
 
     bool __cdecl Officer_Has_Special_Skill(game::id_player, game::id_leader leader, int16_t skill_idx) {
-        return leader.id < current_state.leaders.size() &&
-            (MOX::skill_data[skill_idx].skill_mask & current_state.leaders.at(leader.id).special_skills) != 0;
+        return Officer_Has_Special_Skill(current_state, leader, skill_idx);
+    }
+
+    bool Officer_Has_Special_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {
+        return leader.id < state.leaders.size() &&
+            (MOX::skill_data[skill_idx].skill_mask & state.leaders.at(leader.id).special_skills) != 0;
     }
 
     int16_t __cdecl Get_Research_Cost_Skill_Value(int32_t cost) {
@@ -233,11 +237,11 @@ namespace OFFICER {
             if (player_key != game::NO_PLAYER && leader.employer == player_key && (leader.status == 0 || leader.status == 1)) {
                 bool has_famous = (leader.general_skills & MOX::skill_data[10].skill_mask) != 0;
                 if (has_famous) {
-                    current_skill_bonus = (int16_t)Skill_Bonus(state, leader.id, 10 /* FAMOUS */);
+                    current_skill_bonus = (int16_t)Officer_Skill_Bonus(state, leader.id, 10 /* FAMOUS */);
                 } else {
                     bool has_super_famous = (leader.general_skills & MOX::skill_data[11].skill_mask) != 0;
                     if (has_super_famous) {
-                        current_skill_bonus = (int16_t)Skill_Bonus(state, leader.id, 11 /* SUPER_FAMOUS */);
+                        current_skill_bonus = (int16_t)Officer_Skill_Bonus(state, leader.id, 11 /* SUPER_FAMOUS */);
                     }
                 }
 

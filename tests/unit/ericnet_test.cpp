@@ -290,7 +290,7 @@ DOCTEST_TEST_CASE("crew turn updates use the best active colony instructor for e
     test::fakes::instructor_bonuses[5][0] = 99;
     state.leaders[5].status = -1;
     int16_t bonuses[MAX_PLAYERS] = {};
-    ERICNET::Best_Instructor_Bonus(bonuses);
+    ERICNET::Best_Instructor_Bonus(state, bonuses);
     DOCTEST_CHECK(bonuses[0] == 5);
     DOCTEST_CHECK(bonuses[1] == 2);
 
@@ -307,7 +307,7 @@ DOCTEST_TEST_CASE("crew turn updates use the best active colony instructor for e
     test_ships::Rows(game::current_state)[3].owner = factions::From_Legacy(MAX_PLAYERS);
     ERICNET::crew_gains_turn_xp = 1;
     MOX::crew_data[CREW_QUALITY_ELITE].experience = 1000;
-    ERICNET::Do_All_Ships_XP_Check();
+    ERICNET::Do_All_Ships_XP_Check(state);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].crew_experience == 16));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[1].crew_experience == 13));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[2].crew_experience == 10));
@@ -358,32 +358,34 @@ DOCTEST_TEST_CASE("crew XP ceiling allows extra experience without changing crew
     const uint16_t saved_xp_cap = ERICNET::crew_xp_cap;
     const uint8_t saved_turn_xp = ERICNET::crew_gains_turn_xp;
     ERICNET::crew_gains_turn_xp = 1;
-    s_ship_data& ship = MOX::ship[0];
+    s_ship_data ship{};
+    ship.owner = factions::From_Player(game::id_player{0});
+    ship.position.Set({game::e_ship_location::at_star, game::id_star{0}});
     ship.crew_experience = 498;
 
     ERICNET::crew_xp_cap = 0;
-    ERICNET::Do_XP_For_Ship(0, 5);
+    ERICNET::Do_XP_For_Ship(ship, 5);
     DOCTEST_CHECK((ship.crew_experience == 500));
     DOCTEST_CHECK(ship.crew_quality == CREW_QUALITY_ELITE);
 
     ERICNET::crew_xp_cap = 1500;
-    ERICNET::Do_XP_For_Ship(0, 600);
+    ERICNET::Do_XP_For_Ship(ship, 600);
     DOCTEST_CHECK((ship.crew_experience == 1101));
     DOCTEST_CHECK(ship.crew_quality == CREW_QUALITY_ELITE);
-    MOX::player[0].traits[TRAIT_WARLORD] = 1;
-    ERICNET::Do_XP_For_Ship(0, 600);
+    game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
+    ERICNET::Do_XP_For_Ship(ship, 600);
     DOCTEST_CHECK((ship.crew_experience == 1500));
     DOCTEST_CHECK(ship.crew_quality == CREW_QUALITY_ULTRA_ELITE);
 
     ERICNET::crew_xp_cap = UINT16_MAX;
     ship.crew_experience = UINT16_MAX;
     // An academy grant at the storage ceiling must not wrap XP to zero.
-    MOX::star[0].planet_index[0] = 0;
-    for (int i = 1; i < 5; ++i) {
-        MOX::star[0].planet_index[i] = -1;
-    }
-    MOX::colony[0].buildings[BUILDING_SPACE_ACADEMY] = 1;
-    ERICNET::Do_XP_For_Ship(0, 2);
+    std::ranges::fill(test_stars::Record(0).orbit_planet_ids, game::NO_PLANET);
+    test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{0};
+    test_planets::Record(0).colony_id = game::id_colony{0};
+    test_colonies::Record(0).owner = game::id_player{0};
+    test_colonies::Record(0).buildings[BUILDING_SPACE_ACADEMY] = 1;
+    ERICNET::Do_XP_For_Ship(ship, 2);
     DOCTEST_CHECK((ship.crew_experience == UINT16_MAX));
 
     for (int i = 0; i < CREW_QUALITY_COUNT; ++i) {

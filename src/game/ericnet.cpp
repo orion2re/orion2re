@@ -240,24 +240,24 @@ namespace ERICNET {
         return 0;
     }
 
-    void __cdecl Do_All_Ships_XP_Check() {
-        int16_t instructor_bonuses[MAX_PLAYERS];
-        memset(instructor_bonuses, 0, sizeof(instructor_bonuses));
+    static void Do_XP_For_Ship(const game::s_game_state& state, s_ship_data& ship, int16_t xp_gain);
 
-        Best_Instructor_Bonus(instructor_bonuses);
+    void Do_All_Ships_XP_Check(game::s_game_state& state) {
+        int16_t instructor_bonuses[MAX_PLAYERS] = {};
+        Best_Instructor_Bonus(state, instructor_bonuses);
 
-        for (int16_t ship_idx = 0; ship_idx < static_cast<int16_t>(game::current_state.ship_slots.size()); ++ship_idx) {
-            if (game::current_state.ship_slots[ship_idx] == ::game::NO_SHIP) continue;
-            s_ship_data& ship = ship_slots::At(game::current_state, ship_idx);
+        for (int16_t ship_idx = 0; ship_idx < static_cast<int16_t>(state.ship_slots.size()); ++ship_idx) {
+            if (state.ship_slots[ship_idx] == game::NO_SHIP) continue;
+            s_ship_data& ship = ship_slots::At(state, ship_idx);
 
             const auto owner = factions::Player(ship.owner);
             if (ship.status < 5 && owner != game::NO_PLAYER) {
-                Do_XP_For_Ship(ship, instructor_bonuses[owner.id]);
+                Do_XP_For_Ship(state, ship, instructor_bonuses[owner.id]);
             }
         }
     }
 
-    void __cdecl Calc_Ship_Level(s_ship_data& ship) {
+    static void Calc_Ship_Level(const game::s_game_state& state, s_ship_data& ship) {
         const uint16_t elite_xp = MOX::crew_data[CREW_QUALITY_ELITE].experience;
         const uint16_t stored_xp = ship.crew_experience;
         const uint16_t rank_xp = crew_xp_cap != 0 ? std::min(stored_xp, elite_xp) : stored_xp;
@@ -270,7 +270,7 @@ namespace ERICNET {
         }
 
         const auto owner = factions::Player(ship.owner);
-        if (owner != game::NO_PLAYER && game::current_state.players[owner.id].traits[TRAIT_WARLORD] != 0) {
+        if (owner != game::NO_PLAYER && state.players[owner.id].traits[TRAIT_WARLORD] != 0) {
             level++;
         }
 
@@ -281,12 +281,15 @@ namespace ERICNET {
         ship.crew_quality = (int8_t)level;
     }
 
-    static int16_t Academy_XP_At_Location(const s_ship_data* ship) {
+    void __cdecl Calc_Ship_Level(s_ship_data& ship) {
+        Calc_Ship_Level(game::current_state, ship);
+    }
+
+    static int16_t Academy_XP_At_Location(const game::s_game_state& state, const s_ship_data* ship) {
         if (ship->status != 0) {
             return 0;
         }
 
-        const auto& state = game::current_state;
         if (ship->position.kind != game::e_ship_location::at_star ||
             ship->position.target != game::e_ship_target::star) return 0;
         const auto star = state.stars.find(ship->position.star_id);
@@ -299,9 +302,9 @@ namespace ERICNET {
             if (planet == game::NO_PLANET) {
                 continue;
             }
-            const auto colony_idx = game::current_state.planets.at(planet).colony_id;
+            const auto colony_idx = state.planets.at(planet).colony_id;
             if (colony_idx != game::NO_COLONY) {
-                const auto& colony = game::current_state.colonies.at(colony_idx);
+                const auto& colony = state.colonies.at(colony_idx);
                 if (colony.owner == owner && colony.buildings[BUILDING_SPACE_ACADEMY] != 0) {
                     ++xp;
                 }
@@ -310,14 +313,22 @@ namespace ERICNET {
         return xp;
     }
 
-    void __cdecl Do_XP_For_Ship(s_ship_data& ship, int16_t xp_gain) {
+    static void Do_XP_For_Ship(const game::s_game_state& state, s_ship_data& ship, int16_t xp_gain) {
         const int32_t total_xp = ship.crew_experience +
-            Academy_XP_At_Location(&ship) + xp_gain + crew_gains_turn_xp;
+            Academy_XP_At_Location(state, &ship) + xp_gain + crew_gains_turn_xp;
         const int32_t max_xp = crew_xp_cap != 0
             ? crew_xp_cap : MOX::crew_data[CREW_QUALITY_ELITE].experience;
 
         ship.crew_experience = (uint16_t)std::clamp(total_xp, 0, max_xp);
-        Calc_Ship_Level(ship);
+        Calc_Ship_Level(state, ship);
+    }
+
+    void __cdecl Do_XP_For_Ship(s_ship_data& ship, int16_t xp_gain) {
+        Do_XP_For_Ship(game::current_state, ship, xp_gain);
+    }
+
+    void __cdecl Do_Academy_At_Location_Check(s_ship_data& ship) {
+        ship.crew_experience += Academy_XP_At_Location(game::current_state, &ship);
     }
 
     void __cdecl Add_Building(game::id_colony colony_idx, int16_t building_idx) {
@@ -519,9 +530,8 @@ namespace ERICNET {
         COLCALC::Colony_Environmental_Stuff(colony);
     }
 
-    void __cdecl Best_Instructor_Bonus(int16_t* instructor_bonus_by_player) {
+    void Best_Instructor_Bonus(const game::s_game_state& state, int16_t* instructor_bonus_by_player) {
         for (int16_t leader_index = 0; leader_index < MAX_LEADERS; ++leader_index) {
-            const auto& state = game::current_state;
             const auto& leader = state.leaders.at(leader_index);
             const int16_t player_index = (int8_t)legacy_world::Encode_Player_Slot(leader.employer);
 
@@ -532,10 +542,10 @@ namespace ERICNET {
                 (player_index < MAX_PLAYERS)) {
                 int16_t bonus = 0;
 
-                if (OFFICER::Officer_Has_Special_Skill(leader.employer, leader.id, 0x16)) {
-                    bonus = (int16_t)OFFICER::Officer_Skill_Bonus(leader.id, 0x16);
-                } else if (OFFICER::Officer_Has_Special_Skill(leader.employer, leader.id, 0x17)) {
-                    bonus = (int16_t)OFFICER::Officer_Skill_Bonus(leader.id, 0x17);
+                if (OFFICER::Officer_Has_Special_Skill(state, leader.id, 0x16)) {
+                    bonus = (int16_t)OFFICER::Officer_Skill_Bonus(state, leader.id, 0x16);
+                } else if (OFFICER::Officer_Has_Special_Skill(state, leader.id, 0x17)) {
+                    bonus = (int16_t)OFFICER::Officer_Skill_Bonus(state, leader.id, 0x17);
                 }
 
                 if (instructor_bonus_by_player[player_index] < bonus) {
