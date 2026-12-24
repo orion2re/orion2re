@@ -75,12 +75,12 @@ namespace SHIPMOVE {
                 ship->y == first->y;
         }
 
-        std::vector<s_ship_data*> Moving_Fleet(const s_ship_data* first) {
+        std::vector<s_ship_data*> Moving_Fleet(game::s_game_state& state, const s_ship_data* first) {
             if (!first || !SHIPMOVE::Ship_Is_Moving(first)) return {};
             std::vector<s_ship_data*> ships;
-            for (int row = 0; row < static_cast<int16_t>(current_state.ship_slots.size()) && ships.size() < MAX_SHIPS - 1; ++row) {
-                if (current_state.ship_slots[row] == game::NO_SHIP) continue;
-                auto* ship = &ship_slots::At(current_state, row);
+            for (int row = 0; row < static_cast<int16_t>(state.ship_slots.size()) && ships.size() < MAX_SHIPS - 1; ++row) {
+                if (state.ship_slots[row] == game::NO_SHIP) continue;
+                auto* ship = &ship_slots::At(state, row);
                 if (Ship_Is_In_Same_Moving_Fleet(first, ship)) {
                     ships.push_back(ship);
                 }
@@ -604,8 +604,8 @@ namespace SHIPMOVE {
         return Apply_Resolved_Move(state, Resolve_Fleet(state, ships), destination, result);
     }
 
-    static void Apply_Movement_Result(t_fleet ships, game::s_star_destination destination, const s_ship_move_info& result) {
-        if (result.moving) Apply_Resolved_Move(current_state, ships, destination, &result);
+    static void Apply_Movement_Result(game::s_game_state& state, t_fleet ships, game::s_star_destination destination, const s_ship_move_info& result) {
+        if (result.moving) Apply_Resolved_Move(state, ships, destination, &result);
         else for (auto* ship : ships) ship->status = 8;
     }
 
@@ -683,7 +683,7 @@ namespace SHIPMOVE {
         }
 
         Apply_Resolved_Move(current_state, target_list, destination, &target_info);
-        Apply_Movement_Result(source_list, source_destination, source_info);
+        Apply_Movement_Result(current_state, source_list, source_destination, source_info);
         *move_info = target_info;
         return true;
     }
@@ -1124,8 +1124,8 @@ namespace SHIPMOVE {
             leader->eta = 0;
         }
 
-        const auto source_list = Moving_Fleet(source);
-        auto target_list = Moving_Fleet(target);
+        const auto source_list = Moving_Fleet(current_state, source);
+        auto target_list = Moving_Fleet(current_state, target);
         s_ship_move_info source_info{};
         s_ship_move_info target_info{};
         if (!source_list.empty()) {
@@ -1151,28 +1151,32 @@ namespace SHIPMOVE {
             Confirm_Fleet_Change(target_before_confirmation ? &*target_before_confirmation : nullptr, &target_info);
     }
 
-    static void Recalculate_Fleet(t_fleet ships) {
+    static void Recalculate_Fleet(game::s_game_state& state, t_fleet ships) {
         if (ships.empty()) return;
         const auto destination = ships::Destination(Movement_Location(*ships.front()));
         s_ship_move_info result{};
-        Evaluate_Ship_Movement(current_state, ships, destination, &result, nullptr);
-        Apply_Movement_Result(ships, destination, result);
+        Evaluate_Ship_Movement(state, ships, destination, &result, nullptr);
+        Apply_Movement_Result(state, ships, destination, result);
     }
 
     void Recalculate_Moving_Fleet(const s_ship_data* ship) {
-        Recalculate_Fleet(Moving_Fleet(ship));
+        Recalculate_Fleet(current_state, Moving_Fleet(current_state, ship));
     }
 
     void __cdecl Recalculate_All_Moving_Fleets() {
+        Recalculate_All_Moving_Fleets(current_state);
+    }
+
+    void Recalculate_All_Moving_Fleets(game::s_game_state& state) {
         std::unordered_set<const s_ship_data*> processed;
         // Departures consume RNG in roster order.
-        for (int row = 0; row < static_cast<int16_t>(current_state.ship_slots.size()); ++row) {
-            if (current_state.ship_slots[row] == ::game::NO_SHIP) continue;
-            const auto* ship = &ship_slots::At(std::as_const(current_state), row);
+        for (int row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
+            if (state.ship_slots[row] == ::game::NO_SHIP) continue;
+            const auto* ship = &ship_slots::At(std::as_const(state), row);
             if (processed.contains(ship)) continue;
-            const auto fleet = Moving_Fleet(ship);
+            const auto fleet = Moving_Fleet(state, ship);
             processed.insert(fleet.begin(), fleet.end());
-            Recalculate_Fleet(fleet);
+            Recalculate_Fleet(state, fleet);
         }
     }
 

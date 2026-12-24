@@ -756,6 +756,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Resolve the strategic espionage turn in the supplied world: leader
         attempts, AI assignments, theft, sabotage, framing, and spy losses.
         Keep spy policy tables shared and the race-screen bonus lookup live.
+  - [x] Resolve bankruptcy and deferred ship retirement in the supplied world.
+        Preserve liquidation priorities, tie draws, notices, and retirement
+        timing. Keep ship-icon refresh live-only.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

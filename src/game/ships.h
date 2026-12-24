@@ -138,6 +138,7 @@ namespace SHIPS {
      * @param ship_idx Ship index to retire.
      */
     void Kill_Ship(s_ship_data& ship);
+    void Kill_Ship(game::s_game_state& state, s_ship_data& ship);
     bool Kill_Ship(game::id_ship key);
 
     /**

@@ -2020,7 +2020,7 @@ namespace COLCALC {
             s_player* plr = &game::current_state.players[i];
 
             if (plr->eliminated == 0) {
-                maintain::Player_Maintenance(plr);
+                maintain::Player_Maintenance(current_state, plr->id);
 
                 // Add surplus BC to player treasury
                 plr->bc += static_cast<int>(plr->surplus_bc);

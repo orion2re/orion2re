@@ -710,6 +710,7 @@ orion2re_add_unit_test(test_aidudes
     PRODUCTION_SOURCES
         src/game/ai_population.cpp
         src/game/fleet_maintenance.cpp
+        src/game/msg_queue.cpp
         src/game/aileader_reassignment.cpp
         src/game/aidudes_ship_upgrades.cpp
         src/game/legacy_sort.cpp

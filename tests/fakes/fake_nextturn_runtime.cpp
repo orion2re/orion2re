@@ -212,7 +212,7 @@ namespace newtech {
 }
 
 namespace maintain {
-    void __cdecl Make_Scrap_Ships_Dead() {}
+    void Make_Scrap_Ships_Dead(game::s_game_state&) {}
 }
 
 namespace REPORT {

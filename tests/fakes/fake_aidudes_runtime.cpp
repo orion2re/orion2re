@@ -226,8 +226,8 @@ namespace COLCALC {
         return 0;
     }
 
-    void __cdecl Do_Player_Colony_Post_Production(game::id_player) {
-        status_during_recalculation = test_ships::Rows(game::current_state)[0].status;
+    void Do_Player_Colony_Post_Production(game::s_game_state& state, game::id_player) {
+        status_during_recalculation = test_ships::Rows(state)[0].status;
     }
 } // namespace COLCALC
 
@@ -256,11 +256,11 @@ namespace OFFICER {
         ship->officer_id = leader_idx;
     }
 
-    void __cdecl Move_Officer_To_Pool(game::id_leader key) {
-        auto* leader = &game::current_state.leaders.at(key.id);
+    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader key) {
+        auto* leader = &state.leaders.at(key.id);
         pooled_officer = leader_slots::Encode(key);
 
-        if (auto* previous = game::Find_Leader_Ship(game::current_state, *leader); previous && previous->officer_id == key) {
+        if (auto* previous = game::Find_Leader_Ship(state, *leader); previous && previous->officer_id == key) {
             previous->officer_id = game::NO_LEADER;
         }
 

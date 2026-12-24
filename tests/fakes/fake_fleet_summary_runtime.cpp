@@ -193,7 +193,7 @@ namespace SHIPMOVE {
 }
 
 namespace maintain {
-    int16_t __cdecl Ship_Scrap_Value(s_ship_data* ship) { return ship->d.cost / 2; }
+    int16_t Ship_Scrap_Value(const game::s_game_state&, const s_ship_data& ship) { return ship.d.cost / 2; }
 }
 
 namespace SHIPS {
