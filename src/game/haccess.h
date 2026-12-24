@@ -83,6 +83,7 @@ namespace HACCESS {
     void Set_Relocation(game::s_game_state& state, game::id_star source, game::id_player player, game::id_star destination);
 
     int16_t __cdecl N_Colonies_At_Star(int16_t star_index, game::id_player owner_filter);
+    int16_t N_Colonies_At_Star(const game::s_game_state& state, game::id_star star, game::id_player owner_filter);
 
 
     char* Get_Planet_Name_No_Prime(const game::s_game_state& state, game::id_planet id);

@@ -168,8 +168,8 @@ namespace INITSHIP {
             return design.ftl_type == DRIVE_NO_DRIVE ? fallback_drive : design.ftl_type;
         }
 
-        void Load_Configured_Antaran_Design(s_ship_design* design, int16_t hull_size) {
-            int16_t difficulty = game::current_state.rules.game_difficulty;
+        void Load_Configured_Antaran_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size) {
+            int16_t difficulty = state.rules.game_difficulty;
             if (difficulty < GAME_DIFFICULTY_TUTOR ||
                 difficulty > GAME_DIFFICULTY_IMPOSSIBLE) {
                 difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -187,7 +187,7 @@ namespace INITSHIP {
                 "Harbinger",
             };
             constexpr game::owner_slot antaran{8};
-            Complete_Configured_Design(design, names[hull], antaran, 500, 1, design->ftl_type == DRIVE_NO_DRIVE ? Best_Warp_Drive(antaran) : design->ftl_type, 0);
+            Complete_Configured_Design(design, names[hull], antaran, 500, 1, design->ftl_type == DRIVE_NO_DRIVE ? Best_Warp_Drive(state, antaran) : design->ftl_type, 0);
         }
 
         int16_t Clamp_Combat_Hits(int64_t hits) {
@@ -709,27 +709,31 @@ namespace INITSHIP {
     }
 
     void __cdecl Load_Small_Antaran_Design(s_ship_design* design) {
-        Load_Configured_Antaran_Design(design, SHIP_SIZE_SMALL);
+        Load_Antaran_Ship_Design(design, SHIP_SIZE_SMALL);
     }
 
     void __cdecl Load_Medium_Antaran_Design(s_ship_design* design) {
-        Load_Configured_Antaran_Design(design, SHIP_SIZE_MEDIUM);
+        Load_Antaran_Ship_Design(design, SHIP_SIZE_MEDIUM);
     }
 
     void __cdecl Load_Large_Antaran_Design(s_ship_design* design) {
-        Load_Configured_Antaran_Design(design, SHIP_SIZE_LARGE);
+        Load_Antaran_Ship_Design(design, SHIP_SIZE_LARGE);
     }
 
     void __cdecl Load_Huge_Antaran_Design(s_ship_design* design) {
-        Load_Configured_Antaran_Design(design, SHIP_SIZE_HUGE);
+        Load_Antaran_Ship_Design(design, SHIP_SIZE_HUGE);
     }
 
     void __cdecl Load_Titan_Antaran_Design(s_ship_design* design) {
-        Load_Configured_Antaran_Design(design, SHIP_SIZE_TITAN);
+        Load_Antaran_Ship_Design(design, SHIP_SIZE_TITAN);
     }
 
     void __cdecl Load_Antaran_Ship_Design(s_ship_design* design, int16_t hull_size) {
-        Load_Configured_Antaran_Design(design, hull_size);
+        Load_Antaran_Ship_Design(game::current_state, design, hull_size);
+    }
+
+    void Load_Antaran_Ship_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size) {
+        Load_Configured_Antaran_Design(state, design, hull_size);
     }
 
     void __cdecl Load_Colony_Ship_Design(game::id_player player, s_ship_design* design) {

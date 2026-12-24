@@ -427,18 +427,22 @@ namespace HACCESS {
     }
 
     int16_t __cdecl N_Colonies_At_Star(int16_t star_index, game::id_player owner_filter) {
+        const auto& state = game::current_state;
+        return N_Colonies_At_Star(state, game::Star_Key_At_Row(state, star_index), owner_filter);
+    }
+
+    int16_t N_Colonies_At_Star(const game::s_game_state& state, game::id_star star, game::id_player owner_filter) {
         int16_t n_colonies = 0;
 
-        for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index)).orbit_planet_ids[i];
+        for (const auto planet_idx : state.stars.at(star).orbit_planet_ids) {
 
             // Check if there is a planet in this orbit
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = state.planets.at(planet_idx).colony_id;
 
                 // Check if the planet has a colony
                 if (colony_idx != game::NO_COLONY) {
-                    s_colony& colony = game::current_state.colonies.at(colony_idx);
+                    const auto& colony = state.colonies.at(colony_idx);
 
                     // Outpost flag must be 0 (full colony, not an outpost)
                     if (colony.outpost_flag == 0) {

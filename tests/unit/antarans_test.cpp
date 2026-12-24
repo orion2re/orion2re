@@ -4,6 +4,7 @@
 
 #include "doctest/doctest.h"
 #include "game/antarans.h"
+#include "../fixtures/game_state.h"
 
 namespace {
     const antarans::s_antaran_fleet_config classic_fleet_config = {
@@ -17,6 +18,7 @@ namespace {
             .roll_range = 200,
             .minimum_offensive_force_shift = 2,
             .impossible_human_weight_multiplier = 3,
+            .lucky_victim_weight_divisor = 3,
         },
         .ship_limit = {
             .offensive = {4, 4, 3, 2, 2},
@@ -37,6 +39,21 @@ namespace {
             STARTING_CIVILIZATION_LEVEL_AVERAGE;
         game::current_state.stardate = 35000;
         game::current_state.antarans = {};
+    }
+
+    game::id_ship Spawn_Raid_Ship(game::s_game_state& state, int16_t x, int16_t y, const s_ship_design& design) {
+        s_ship_data ship{};
+        ship.id = game::id_ship{state.next_ship_id++};
+        ship.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_ANTARAN);
+        ship.officer_id = game::NO_LEADER;
+        ship.position.Set(game::NO_SHIP_LOCATION);
+        ship.x = x;
+        ship.y = y;
+        ship.d = design;
+        const auto row = state.ship_slots.size();
+        ship_slots::Resize(state, row + 1);
+        ship_slots::Put(state, row, ship);
+        return ship.id;
     }
 }
 
@@ -195,4 +212,95 @@ DOCTEST_TEST_CASE("Antaran attack eligibility uses the configured offensive forc
 
     antarans::fleet_config.attack.minimum_offensive_force_shift = 1;
     DOCTEST_CHECK(antarans::Antarans_Should_Attack(fleet));
+}
+
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "Antaran raid buildup, targeting, and deployment use only the supplied campaign") {
+    test::s_saved_value saved_config{antarans::fleet_config};
+    test::s_saved_value saved_crew{antarans::offensive_crew};
+    antarans::fleet_config = classic_fleet_config;
+    antarans::fleet_config.attack.roll_range = 1;
+    antarans::offensive_crew = antarans::e_offensive_crew::elite;
+
+    constexpr game::id_player victim{1};
+    auto raid = std::make_unique<game::s_game_state>();
+    raid->stardate = 35025;
+    raid->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    raid->rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    raid->player_count = 2;
+    raid->players[0].total_pop = 10;
+    raid->players[1].total_pop = 40;
+    raid->antarans.resource_offensive = 8;
+    raid->antarans.resource_defensive = 10;
+    raid->next_star_id = 70000;
+    for (int16_t x : {150, 210, 270}) {
+        const auto star = game::Create_Star(*raid, {.x = x, .y = 30});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(*raid, {.star_id = *star});
+        DOCTEST_REQUIRE(planet);
+        const auto colony = game::Create_Colony(*raid, {.owner = victim, .planet_id = *planet,
+            .outpost_flag = static_cast<uint8_t>(x == 270)});
+        DOCTEST_REQUIRE(colony);
+        raid->planets.at(*planet).colony_id = *colony;
+        raid->stars.at(*star).orbit_planet_ids[0] = *planet;
+    }
+    std::ranges::reverse(raid->star_order);
+    raid->star_order_sorted = false;
+    const auto target = raid->star_order[1]; // First full colony in historical slot order.
+    raid->next_ship_id = 90000;
+
+    auto delayed = std::make_unique<game::s_game_state>(*raid);
+    delayed->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_PRE_WARP;
+    delayed->rules.game_difficulty = GAME_DIFFICULTY_EASY;
+    delayed->antarans = {};
+    delayed->random_seed = 42;
+    const auto delayed_before = std::make_unique<game::s_game_state>(*delayed);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    const antarans::s_raid_spawn spawn{
+        .lead = [](game::s_game_state& state, game::id_star star, const s_ship_design& design) {
+            DOCTEST_CHECK(star == game::id_star{70001});
+            return Spawn_Raid_Ship(state, 30, 30, design);
+        },
+        .escort = Spawn_Raid_Ship,
+    };
+
+    DOCTEST_SUBCASE("a ready campaign launches the ships it just built") {
+        antarans::Antaran_Invasion_Check(*raid, spawn);
+        const auto& fleet = raid->antarans;
+        DOCTEST_CHECK(fleet.resource_offensive == 0);
+        DOCTEST_CHECK(fleet.resource_defensive == 0);
+        DOCTEST_CHECK(fleet.offensive_ships[antarans::ANTARAN_SHIP_MARAUDER] == 2);
+        DOCTEST_CHECK(fleet.defensive_ships[antarans::ANTARAN_SHIP_INTRUDER] == 1);
+        DOCTEST_CHECK(fleet.offensive_deployed[antarans::ANTARAN_SHIP_MARAUDER] == 2);
+        DOCTEST_CHECK(fleet.attack_pressure == 0);
+        DOCTEST_CHECK(fleet.invasion_stardate == raid->stardate);
+        // Attack roll, victim choice, two shuffle draws, and two reservoir draws.
+        DOCTEST_CHECK(raid->random_seed == 3256818826u);
+        DOCTEST_REQUIRE(raid->ship_slots.size() == 2);
+        for (const auto key : raid->ship_slots) {
+            const auto& ship = raid->ships.at(key);
+            DOCTEST_CHECK((ship.position.Get() == game::s_ship_location{game::e_ship_location::in_flight, target}));
+            DOCTEST_CHECK(int(ship.status) == 1);
+            DOCTEST_CHECK(int(ship.d.size) == antarans::ANTARAN_SHIP_MARAUDER);
+            DOCTEST_CHECK(int(ship.crew_quality) == CREW_QUALITY_ELITE);
+            DOCTEST_CHECK(int(ship.turns_left) == 6);
+        }
+    }
+    DOCTEST_SUBCASE("a failed lead allocation does not deploy a ship or record a launch") {
+        auto blocked = spawn;
+        blocked.lead = [](game::s_game_state&, game::id_star, const s_ship_design&) { return game::NO_SHIP; };
+        antarans::Antaran_Invasion_Check(*raid, blocked);
+        DOCTEST_CHECK(raid->antarans.offensive_ships[antarans::ANTARAN_SHIP_MARAUDER] == 2);
+        DOCTEST_CHECK(raid->antarans.offensive_deployed[antarans::ANTARAN_SHIP_MARAUDER] == 0);
+        DOCTEST_CHECK(raid->antarans.attack_pressure == 0);
+        DOCTEST_CHECK(raid->antarans.invasion_stardate == 0);
+        DOCTEST_CHECK(raid->ships.empty());
+    }
+
+    const auto raid_after = std::make_unique<game::s_game_state>(*raid);
+    DOCTEST_CHECK(*delayed == *delayed_before);
+    antarans::Antaran_Invasion_Check(*delayed, spawn);
+    DOCTEST_CHECK(*delayed == *delayed_before);
+    DOCTEST_CHECK(*raid == *raid_after);
+    DOCTEST_CHECK(game::current_state == *live_before);
 }

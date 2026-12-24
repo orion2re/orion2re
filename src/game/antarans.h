@@ -1,6 +1,9 @@
 #pragma once
 
-namespace game { struct s_antaran_progression; }
+#include "object_ids.h"
+
+struct s_ship_design;
+namespace game { struct s_antaran_progression; struct s_game_state; }
 
 namespace antarans {
     enum class e_offensive_crew : uint8_t {
@@ -72,8 +75,15 @@ namespace antarans {
     extern s_antaran_fleet_config fleet_config;
     extern e_offensive_crew offensive_crew;
 
+    // Allocation and the first ship's map placement are supplied by the caller.
+    struct s_raid_spawn {
+        game::id_ship (*lead)(game::s_game_state& state, game::id_star target, const s_ship_design& design);
+        game::id_ship (*escort)(game::s_game_state& state, int16_t x, int16_t y, const s_ship_design& design);
+    };
+
     /// Processes Antaran resource growth, fleet production, and any invasion launch.
     void __cdecl Antaran_Invasion_Check();
+    void Antaran_Invasion_Check(game::s_game_state& state, const s_raid_spawn& spawn);
 
     /// Returns one deployed Antaran ship of the given size to the reserve pool.
     /// @param ship_type_idx Antaran ship size slot to restock.
@@ -123,25 +133,6 @@ namespace antarans {
     /// @param fleet Progression whose resources, ships, and limit history are updated.
     /// @param is_offensive Selects the offensive rather than defensive fleet.
     void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive);
-
-    /// Builds as many offensive ships as the current offensive resource pool allows.
-    void __cdecl Build_Antaran_Offensive_Ships();
-
-    /// Collects and lightly shuffles the stars colonized by the given player.
-    /// @param player_idx Player index to scan for colonies.
-    /// @param star_list Output buffer that receives matching star indices.
-    /// @param list_count Receives the number of entries written to star_list.
-    void __cdecl Build_List_Of_Stars_By_Player(game::id_player player, int16_t* star_list, int16_t* list_count);
-
-    /// Chooses a random colonized star to target for an Antaran attack.
-    /// @param player_idx Player index whose colonies are eligible targets.
-    int16_t __cdecl Get_Antaran_Target_Star(game::id_player player);
-
-    /// Builds as many defensive ships as the current defensive resource pool allows.
-    void __cdecl Build_Antaran_Defensive_Ships();
-
-    /// Deploys an Antaran strike fleet toward the current victim's colonies.
-    bool __cdecl Deploy_Antaran_Ships();
 
     /// Returns the total Antaran resources including ship value and stored reserves.
     int16_t Antaran_Total_Resources(const game::s_antaran_progression& fleet);
