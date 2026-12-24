@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "doctest/doctest.h"
+#include "game/aibomb.h"
 #include "game/colony.h"
 #include "game/invasion.h"
 #include "game/officer_roster.h"
@@ -28,6 +29,7 @@ namespace test_ground_commando_runtime {
     const int16_t* Officer_Ids_();
     int32_t Last_Buffer_Entry_();
     void Set_Random_Result_(uint32_t value);
+    const std::vector<uint32_t>& Random_Bounds_();
     int Random_Call_Count_();
     int Granted_Tech_Count_();
 } // namespace test_ground_commando_runtime
@@ -69,6 +71,45 @@ DOCTEST_TEST_CASE("unopposed invasion saves its seed and refreshes icons after c
     DOCTEST_CHECK((killed_ships == std::vector<int16_t>{0}));
     DOCTEST_CHECK(icon_updates == 1);
     DOCTEST_CHECK(owner_at_icon_update == 1);
+}
+
+DOCTEST_TEST_CASE("planetary invasion and its AI prediction use the same asymmetric roll caps") {
+    using namespace test_ground_commando_runtime;
+    for (bool estimate : {false, true}) {
+        Reset_();
+        Ship_(0)->owner = 1;
+        Ship_(0)->d.ship_type = SHIP_TYPE_TRANSPORT;
+        Ship_(0)->officer_index = -1;
+        Colony_()->military[0] = 1;
+        invasion::settings.roll_random_bonus = {0, 33};
+        int16_t ships[] = {0};
+
+        if (estimate) {
+            DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(1, ships, 1, Colony_()));
+        } else {
+            s_battle_results_info results = {};
+            invasion::Invade(ships, 1, 0, &results);
+            DOCTEST_CHECK((Colony_()->owner == 0));
+        }
+
+        // Four attacking marines die per battle; the estimate rejects after four losses.
+        DOCTEST_CHECK(Random_Bounds_() == std::vector<uint32_t>(estimate ? 16 : 4, 33));
+    }
+    Reset_();
+}
+
+DOCTEST_TEST_CASE("a contested rebellion keeps the classic rolls when invasion caps are zero") {
+    using namespace test_ground_commando_runtime;
+    Reset_();
+    Colony_()->n_pops = 1;
+    Colony_()->pop[0] = 1 | 0x400;
+    Colony_()->military[0] = 1;
+    invasion::settings.roll_random_bonus = {0, 0};
+
+    invasion::Check_Rebellion(Colony_());
+
+    DOCTEST_CHECK((Random_Bounds_() == std::vector<uint32_t>{1000, 1, 100, 100}));
+    Reset_();
 }
 
 DOCTEST_TEST_CASE("rebellion weights and reports preserve both participants") {
@@ -411,7 +452,7 @@ DOCTEST_TEST_CASE("undefended ground combat preserves all invading infantry") {
     invasion::Compute_Ground_Combat_Info(&attacker, &bonuses, nullptr);
     invasion::Compute_Ground_Combat_Info(&defender, &bonuses, nullptr);
     DOCTEST_REQUIRE(defender.current_troop_type_idx == UNIT_COUNT);
-    invasion::Resolve_Ground_Combat(&attacker, &defender);
+    invasion::Resolve_Ground_Combat(&attacker, &defender, invasion::settings.roll_random_bonus);
 
     DOCTEST_CHECK(attacker.current_troop_type_idx == 1);
     DOCTEST_CHECK(attacker.unit_counts[1] == 33);
@@ -433,11 +474,11 @@ DOCTEST_TEST_CASE("ground combat stops after the last defending unit is killed")
     invasion::Compute_Ground_Combat_Info(&attacker, &bonuses, nullptr);
     invasion::Compute_Ground_Combat_Info(&defender, &bonuses, nullptr);
     attacker.unit_strengths[1] = 100;
-    invasion::Resolve_Ground_Combat(&attacker, &defender);
+    invasion::Resolve_Ground_Combat(&attacker, &defender, invasion::settings.roll_random_bonus);
 
     DOCTEST_CHECK(attacker.unit_counts[1] == 33);
     DOCTEST_CHECK(defender.current_troop_type_idx == UNIT_COUNT);
-    DOCTEST_CHECK(test_ground_commando_runtime::Random_Call_Count_() == 2);
+    DOCTEST_CHECK((test_ground_commando_runtime::Random_Bounds_() == std::vector<uint32_t>{100, 100}));
     for (int16_t count : defender.unit_counts) {
         DOCTEST_CHECK(count == 0);
     }

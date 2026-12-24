@@ -3373,6 +3373,14 @@
         { id: "bonus", title: "Troop bonuses", description: "Trait, technology, and system troop modifiers.", type: "troop_bonus", bind: ["bonus"] },
       ],
     },
+    ground_combat_roll_caps: {
+      title: "Ground-combat random roll bounds",
+      description: "Independent inclusive bounds for the random bonuses added to the two combat strengths. A positive bound rolls from one through that value; zero adds no bonus and consumes no RNG draw.",
+      fields: [
+        { id: "attacker", title: "Attacker", description: "Upper bound for the attacking side's random bonus.", type: "uint8", constraints: { max: 100 }, bind: ["attacker"] },
+        { id: "defender", title: "Defender", description: "Upper bound for the defending side's random bonus.", type: "uint8", constraints: { max: 100 }, bind: ["defender"] },
+      ],
+    },
     missile_defense: {
       title: "Tactical missile defense",
       description: "Controls special-system and scanner protection against tactical missiles.",
@@ -6922,7 +6930,12 @@
     boarding: {
       title: "Tactical boarding rules",
       description: "Configures special restrictions and outcomes for tactical boarding actions.",
-      examples: ["combat boarding damper_survival_divisor = 3;"],
+      examples: [
+        "combat boarding damper_survival_divisor = 3;",
+        "combat boarding raid_roll_random_bonus attacker = 33;",
+        "combat boarding capture_roll_random_bonus defender = 33;",
+        "combat boarding raid_defender_casualty_margin = 25;",
+      ],
       group: "gameplay",
       namespace: "combat",
       type: {
@@ -6966,6 +6979,49 @@
             constraints: { max: 127 },
             default: 2,
             bind: ["raid_items_per_marine"],
+          },
+          {
+            id: "raid_roll_random_bonus",
+            title: "Raid random roll bounds",
+            description: "Configures the random bonus caps for each marine's opposed ship Raid roll, separately from Capture.",
+            type: "ground_combat_roll_caps",
+            default: { attacker: 100, defender: 100 },
+            bind: ["raid_roll_random_bonus"],
+          },
+          {
+            id: "capture_roll_random_bonus",
+            title: "Capture random roll bounds",
+            description: "Configures the random bonus caps for each opposed ship Capture round, including assault shuttles.",
+            type: "ground_combat_roll_caps",
+            default: { attacker: 100, defender: 100 },
+            bind: ["capture_roll_random_bonus"],
+          },
+          {
+            id: "raid_component_damage_margin",
+            title: "Raid component damage margin",
+            description: "The attacker's total must exceed the defender's total by strictly more than this value to damage components.",
+            type: "uint16",
+            constraints: { max: 32767 },
+            default: 20,
+            bind: ["raid_component_damage_margin"],
+          },
+          {
+            id: "raid_defender_casualty_margin",
+            title: "Raid defender casualty margin",
+            description: "The attacker's total must exceed the defender's total by strictly more than this value to kill a defending marine.",
+            type: "uint16",
+            constraints: { max: 32767 },
+            default: 50,
+            bind: ["raid_defender_casualty_margin"],
+          },
+          {
+            id: "raid_attacker_casualty_margin",
+            title: "Raid attacker casualty margin",
+            description: "The defender's total must exceed the attacker's total by strictly more than this value to kill a raiding marine.",
+            type: "uint16",
+            constraints: { max: 32767 },
+            default: 50,
+            bind: ["raid_attacker_casualty_margin"],
           },
         ],
       },
@@ -8215,19 +8271,20 @@
     },
 
     invasion: {
-      title: "Invasion technology capture chances",
-      description: "Configures technology-capture weights for buildings and population after a successful colony invasion.",
-      remarks: "At most four technologies are captured. AI weights add five per difficulty level; Average AI therefore uses the player defaults.",
+      title: "Planetary invasion rules",
+      description: "Configures combat rolls during planetary invasion and technology capture after victory.",
       examples: [
         "combat invasion technology_chance building_player = 125;",
         "combat invasion technology_chance population_ai = 55;",
+        "combat invasion roll_random_bonus attacker = 33;",
       ],
       group: "gameplay",
       namespace: "combat",
       type: {
         kind: "record",
         fields: [
-          { id: "technology_chance", title: "Technology capture chances", description: "Building and population technology-capture weights.", type: "invasion_technology_chance", bind: ["technology_chance"] },
+          { id: "technology_chance", title: "Technology capture chances", description: "Building and population technology-capture weights.", remarks: "At most four technologies are captured. AI weights add five per difficulty level; Average AI therefore uses the player defaults.", type: "invasion_technology_chance", bind: ["technology_chance"] },
+          { id: "roll_random_bonus", title: "Invasion random roll bounds", description: "Configures the random bonus caps for each planetary invasion round, including replays and AI invasion estimates. Does not apply to rebellions.", type: "ground_combat_roll_caps", bind: ["roll_random_bonus"] },
         ],
       },
       default: {
@@ -8237,6 +8294,7 @@
           population_player: 65,
           population_ai: 55,
         },
+        roll_random_bonus: { attacker: 100, defender: 100 },
       },
       bind_root: { header: "game/invasion.h", symbol: "invasion::settings" },
     },

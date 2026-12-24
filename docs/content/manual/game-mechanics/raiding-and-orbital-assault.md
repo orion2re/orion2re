@@ -4,11 +4,11 @@ Raiding lets boarding marines damage a ship or kill its defenders without immedi
 
 ## Raiding
 
-The game calculates both players' ground-combat bonuses, then rolls from 1 through 100 for each side and adds the rolls to those bonuses. Marine hit points do not enter this comparison, so Heavy-G does not improve a marine's raid roll.
+The game calculates both players' ground-combat bonuses, then adds a random roll to each side's strength. By default each side rolls from 1 through 100. Marine hit points do not enter this comparison, so Heavy-G does not improve a marine's raid roll.
 
-1. If the attack value is 20 higher than the defense value, the attacker inflicts 50 damage to up to two internal systems (weapons, special systems, shield generator, computer, drive). Unlike weapons damage, raid damage is not carried over once 2 internals are destroyed. Example: If internal-1 has 10 hp, and internal-2 has 20 hp, then both are destroyed and the remaining 20 damage points are lost.
-2. If the attack value is 50 higher than the defense value, the attacker also kills one defender.
-3. If the defense value is 50 higher, then the defender kills one attacker.
+1. If the attack value exceeds the defense value by more than 20, the attacker inflicts up to 50 damage per selection on two internal systems (weapons, special systems, shield generator, computer, drive).
+2. If the attack value exceeds the defense value by more than 50, the attacker also kills one defender, if any remain.
+3. If the defense value exceeds the attack value by more than 50, the defender kills one attacker.
 
 ![Raiding combat resolution diagram](../../assets/images/manual/image14.png)
 
@@ -16,16 +16,32 @@ This process is repeated for every attacking marine. Each successful component-d
 
 The number of defenders does not change defensive strength, component damage, or the chance that an attacker is killed. Even with no defending marines, the ship's defense bonus still opposes raids. Defender count matters only when a result would kill a defender: no defender can be lost once none remain.
 
-The damage and number of selections are configurable:
+The following settings show the classic defaults. A positive roll cap `N` adds a random bonus from `1` through `N`; setting the cap to `0` adds no bonus and skips that roll. Each outcome requires a lead strictly greater than its configured margin.
 
 ```text
+combat boarding raid_roll_random_bonus attacker = 100;
+combat boarding raid_roll_random_bonus defender = 100;
+combat boarding raid_component_damage_margin = 20;
+combat boarding raid_defender_casualty_margin = 50;
+combat boarding raid_attacker_casualty_margin = 50;
 combat boarding raid_damage_per_marine = 50;
 combat boarding raid_items_per_marine = 2;
 ```
 
+Lowering the caps does not change the margins. For example, two caps of `33` allow a lead of at most 32 points from luck alone. At equal starting strength, raids can still damage components but cannot kill marines with the default casualty margins.
+
 Each weapon has `space / 10` hit points, with a minimum of 1. An eligible special system uses `space / 10`, with a minimum of 1, and then gains 1 additional hit point, giving eligible specials a minimum of 2. Battle Pods, Extended Fuel Tanks, Heavy Armor, Quantum Detonator, and Reinforced Hull have no raid hit points and cannot be selected for raid damage. Regeneration is also outside the initialized range of raid-damage specials. Shield generators, computers, and drives use hull-specific hit-point values instead.
 
 Weapon hit points are stored as a total for the slot rather than for each weapon. From the slot's hit points and the size of one weapon, the game determines how many weapons still work. As a result, only one weapon in a slot can be partially damaged: the top weapon in the stack.
+
+## Ship capture
+
+Capture rounds use their own roll caps, including when attacking with assault shuttles. The same `0` and positive-cap rules apply. If the two totals tie, both sides take damage that round.
+
+```text
+combat boarding capture_roll_random_bonus attacker = 100;
+combat boarding capture_roll_random_bonus defender = 100;
+```
 
 ---
 

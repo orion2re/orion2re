@@ -889,6 +889,42 @@ DOCTEST_TEST_CASE("raid item counts round trip through saved and synchronized sn
     }
 }
 
+DOCTEST_TEST_CASE("opposed combat roll caps and raid margins are saved and synchronized") {
+    const struct {
+        const char* path;
+        int64_t value;
+    } overrides[] = {
+        {"combat.boarding.raid_roll_random_bonus.attacker", 33},
+        {"combat.boarding.raid_roll_random_bonus.defender", 0},
+        {"combat.boarding.capture_roll_random_bonus.attacker", 41},
+        {"combat.boarding.capture_roll_random_bonus.defender", 42},
+        {"combat.invasion.roll_random_bonus.attacker", 51},
+        {"combat.invasion.roll_random_bonus.defender", 52},
+        {"combat.boarding.raid_component_damage_margin", 12},
+        {"combat.boarding.raid_defender_casualty_margin", 31},
+        {"combat.boarding.raid_attacker_casualty_margin", 32},
+    };
+    for (const auto* descriptor : {&config::saved_config_snapshot, &config::synchronized_config_snapshot}) {
+        config::s_config_state source;
+        DOCTEST_REQUIRE(config::Initialize_Defaults(&source));
+        for (const auto& entry : overrides) {
+            const auto variable = Variable_(entry.path);
+            DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+            DOCTEST_CHECK(Snapshot_Contains_(descriptor, entry.path));
+            source.values[variable].integer_value = entry.value;
+        }
+        const auto encoded = Encode_(descriptor, &source);
+        config::s_config_state decoded;
+        DOCTEST_REQUIRE(config::Initialize_Defaults(&decoded));
+        SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+        DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, descriptor, &decoded));
+        DOCTEST_CHECK(reader.Length() == encoded.size());
+        for (const auto& entry : overrides) {
+            DOCTEST_CHECK(decoded.values[Variable_(entry.path)].integer_value == entry.value);
+        }
+    }
+}
+
 DOCTEST_TEST_CASE("ESD and Megafluxers word values are saved and synchronized") {
     const config::t_variable_id esd = Variable_("combat.esd_bonus");
     const config::t_variable_id megafluxers =

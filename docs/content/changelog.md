@@ -25,6 +25,7 @@
 
 ### Modding and configuration
 
+- Mods can tune attacker and defender random rolls independently for [ship Raid and Capture](manual/game-mechanics/raiding-and-orbital-assault.md#raiding) and [planetary invasion](manual/game-mechanics/satellites-and-ground-defenses.md#planetary-invasion-rolls). Raid damage and casualty margins are also configurable. Defaults preserve classic combat.
 - `colony build_queue`, `colony autobuild default`, and the in-game Autobuild prompt now use key labels. In existing config files, change the old `0` to `q` and the old `10` to `0`. Labels `1` through `9`, in-game shortcuts, and saved Autobuild assignments are unchanged.
 - Ships without Transporters can bomb from up to three tactical squares away by default. Change that distance with `combat bomb_range normal`. Ships with Transporters still use `combat board_range transporters`.
 - The maximum skill level that leaders in the service of non-Warlord races normally can achieve is level 5. Set `leaders progression max_level = 6;` to let them reach skill level 6 without Warlord. Even with Warlord, no leader can go past level 6. See [Leader experience](manual/game-mechanics/leaders.md#experience).

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/ground_combat_rolls.h"
+
 namespace invasion {
     extern uint8_t ground_commando_defender_x5;
     extern uint8_t ground_commando_attacker_x2;
@@ -13,6 +15,7 @@ namespace invasion {
 
     struct s_settings {
         s_technology_capture_chance technology_chance;
+        s_ground_combat_roll_caps roll_random_bonus;
     };
 
     extern s_settings settings;
@@ -95,10 +98,10 @@ namespace invasion {
     void __cdecl Get_Boarding_Info(int16_t attacker_player_id, int16_t attacker_unit_count, int16_t attacker_additional_modifier, int16_t defender_player_id, int16_t defender_unit_count, int16_t defender_additional_modifier, s_invasion_side_info* side_a, s_invasion_side_info* side_b);
 
     /// Resolves one simultaneous round of ground combat.
-    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2);
+    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps);
 
     /// Resolves ground combat until one side runs out of available troop types.
-    void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b);
+    void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps);
 
     /// Returns the tank cap imposed by tank-barracks-style colony limits.
     int __cdecl Colony_Tank_Barracks_Limit(s_colony* colony);

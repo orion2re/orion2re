@@ -15,8 +15,9 @@ namespace {
     s_animation_header animation;
     int32_t last_buffer_entry;
     uint32_t random_result;
-    int random_call_count;
+    std::vector<uint32_t> random_bounds;
     int granted_tech_count;
+    s_combfind_star_has_player star_players[MAX_PLAYERS];
 }
 
 namespace test_ground_commando_runtime {
@@ -81,8 +82,10 @@ namespace test_ground_commando_runtime {
         colony_officer = -1;
         last_buffer_entry = -1;
         random_result = 1;
-        random_call_count = 0;
+        random_bounds.clear();
         granted_tech_count = 0;
+        memset(star_players, 0, sizeof(star_players));
+        invasion::settings.roll_random_bonus = invasion::classic_ground_combat_roll_caps;
     }
 
     s_colony* Colony_(int index) {
@@ -125,14 +128,22 @@ namespace test_ground_commando_runtime {
         random_result = value;
     }
 
+    const std::vector<uint32_t>& Random_Bounds_() {
+        return random_bounds;
+    }
+
     int Random_Call_Count_() {
-        return random_call_count;
+        return (int)random_bounds.size();
     }
 
     int Granted_Tech_Count_() {
         return granted_tech_count;
     }
 } // namespace test_ground_commando_runtime
+
+namespace COMBFIND {
+    s_combfind_star_has_player* current_star_has_player = star_players;
+}
 
 namespace buffer {
     void* __cdecl Buffer_Reload(const char*, int32_t entry, void*) {
@@ -266,8 +277,8 @@ namespace game_random {
         return test_ground_commando_runtime::random_seed;
     }
 
-    uint32_t __cdecl Random(uint32_t) {
-        ++random_call_count;
+    uint32_t __cdecl Random(uint32_t bound) {
+        random_bounds.push_back(bound);
         return random_result;
     }
 } // namespace game_random

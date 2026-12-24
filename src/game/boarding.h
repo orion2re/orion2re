@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+#include "game/ground_combat_rolls.h"
+
 namespace BOARDING {
     struct s_board_range {
         uint8_t normal;
@@ -12,6 +14,11 @@ namespace BOARDING {
         uint8_t auto_close_results;
         uint8_t raid_damage_per_marine;
         uint8_t raid_items_per_marine;
+        invasion::s_ground_combat_roll_caps raid_roll_random_bonus;
+        invasion::s_ground_combat_roll_caps capture_roll_random_bonus;
+        uint16_t raid_component_damage_margin;
+        uint16_t raid_defender_casualty_margin;
+        uint16_t raid_attacker_casualty_margin;
     };
 
     enum class e_boarding_filter : uint8_t {

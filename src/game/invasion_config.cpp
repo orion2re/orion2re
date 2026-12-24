@@ -10,6 +10,7 @@ namespace invasion {
             65,
             55,
         },
+        classic_ground_combat_roll_caps,
     };
     s_troop_rules troop = {
         {10, -10, -20},

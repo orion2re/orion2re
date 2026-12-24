@@ -1016,6 +1016,7 @@ orion2re_add_unit_test(test_ground_commando
     SOURCES
         tests/unit/invasion_test.cpp
     PRODUCTION_SOURCES
+        src/game/aibomb.cpp
         src/game/colony_policy.cpp
         src/game/colony_military_display.cpp
         src/game/invasion.cpp

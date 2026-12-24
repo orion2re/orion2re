@@ -16,6 +16,10 @@ namespace {
     int16_t combat_shield_max;
     int16_t boarding_attacker_bonus;
     int16_t boarding_defender_bonus;
+    int16_t boarding_attacker_strength;
+    int16_t boarding_defender_strength;
+    invasion::s_ground_combat_roll_caps capture_roll_caps;
+    std::vector<uint32_t> random_bounds;
     uint32_t capture_random_value;
     int16_t paragraph_values[8];
     std::string last_raid_message;
@@ -100,6 +104,10 @@ namespace TEST_BOARDING {
         combat_shield_max = 0;
         boarding_attacker_bonus = 0;
         boarding_defender_bonus = 0;
+        boarding_attacker_strength = 100;
+        boarding_defender_strength = 0;
+        capture_roll_caps = {};
+        random_bounds.clear();
         capture_random_value = 0;
         memset(paragraph_values, 0, sizeof(paragraph_values));
         last_raid_message.clear();
@@ -120,6 +128,11 @@ namespace TEST_BOARDING {
         BOARDING::boarding.auto_close_results = 0;
         BOARDING::boarding.raid_damage_per_marine = 50;
         BOARDING::boarding.raid_items_per_marine = 2;
+        BOARDING::boarding.raid_roll_random_bonus = invasion::classic_ground_combat_roll_caps;
+        BOARDING::boarding.capture_roll_random_bonus = invasion::classic_ground_combat_roll_caps;
+        BOARDING::boarding.raid_component_damage_margin = 20;
+        BOARDING::boarding.raid_defender_casualty_margin = 50;
+        BOARDING::boarding.raid_attacker_casualty_margin = 50;
         CMBTFIR2::combat_bonus = {
             50, 20, 0, 10, 20, 50, 100, 0, 80, 80, 10, 30, 15,
         };
@@ -144,6 +157,19 @@ namespace TEST_BOARDING {
 
     int Raid_Selection_Count_() {
         return raid_choice_idx;
+    }
+
+    void Set_Boarding_Strengths_(int16_t attacker, int16_t defender) {
+        boarding_attacker_strength = attacker;
+        boarding_defender_strength = defender;
+    }
+
+    const std::vector<uint32_t>& Random_Bounds_() {
+        return random_bounds;
+    }
+
+    invasion::s_ground_combat_roll_caps Capture_Roll_Caps_() {
+        return capture_roll_caps;
     }
 
     void Prepare_Long_Raid_() {
@@ -355,8 +381,9 @@ namespace CMBTFIRE {
 }
 
 namespace game_random {
-    uint32_t __cdecl Random(uint32_t) {
-        return capture_random_value;
+    uint32_t __cdecl Random(uint32_t bound) {
+        random_bounds.push_back(bound);
+        return std::min(capture_random_value, bound);
     }
 
     uint32_t __cdecl Get_Random_Seed() {
@@ -378,14 +405,19 @@ namespace invasion {
         boarding_defender_bonus = defender_bonus;
         memset(side_a, 0, sizeof(*side_a));
         memset(side_b, 0, sizeof(*side_b));
-        side_a->unit_strengths[1] = 100;
+        side_a->unit_strengths[1] = boarding_attacker_strength;
+        side_b->unit_strengths[1] = boarding_defender_strength;
         side_a->combat_modifiers.difficulty_bonus = 2;
         side_b->combat_modifiers.difficulty_bonus = 2;
     }
 
     void __cdecl Ground_Combat_Round(
-        s_invasion_side_info*,
-        s_invasion_side_info*) {
+        s_invasion_side_info* attacker,
+        s_invasion_side_info* defender,
+        s_ground_combat_roll_caps roll_caps) {
+        capture_roll_caps = roll_caps;
+        attacker->round_killed_unit_type = -1;
+        defender->round_killed_unit_type = UNIT_MARINES;
     }
 }
 

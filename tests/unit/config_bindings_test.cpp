@@ -6253,6 +6253,60 @@ DOCTEST_TEST_CASE("raid item count preserves the 1.50 default and bounds") {
         &diagnostic));
 }
 
+DOCTEST_TEST_CASE("opposed combat roll caps and raid margins preserve classic defaults and bind independently") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.attacker == 100);
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.defender == 100);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.attacker == 100);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.defender == 100);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.attacker == 100);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.defender == 100);
+    DOCTEST_CHECK(BOARDING::boarding.raid_component_damage_margin == 20);
+    DOCTEST_CHECK(BOARDING::boarding.raid_defender_casualty_margin == 50);
+    DOCTEST_CHECK(BOARDING::boarding.raid_attacker_casualty_margin == 50);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "combat boarding raid_roll_random_bonus attacker = 33;"
+        "combat boarding raid_roll_random_bonus defender = 0;"
+        "combat boarding capture_roll_random_bonus attacker = 34;"
+        "combat boarding capture_roll_random_bonus defender = 35;"
+        "combat invasion roll_random_bonus attacker = 36;"
+        "combat invasion roll_random_bonus defender = 37;"
+        "combat boarding raid_component_damage_margin = 0;"
+        "combat boarding raid_defender_casualty_margin = 25;"
+        "combat boarding raid_attacker_casualty_margin = 32767;",
+        &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.attacker == 33);
+    DOCTEST_CHECK(BOARDING::boarding.raid_roll_random_bonus.defender == 0);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.attacker == 34);
+    DOCTEST_CHECK(BOARDING::boarding.capture_roll_random_bonus.defender == 35);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.attacker == 36);
+    DOCTEST_CHECK(invasion::settings.roll_random_bonus.defender == 37);
+    DOCTEST_CHECK(BOARDING::boarding.raid_component_damage_margin == 0);
+    DOCTEST_CHECK(BOARDING::boarding.raid_defender_casualty_margin == 25);
+    DOCTEST_CHECK(BOARDING::boarding.raid_attacker_casualty_margin == 32767);
+
+    for (const char* invalid : {
+             "combat boarding raid_roll_random_bonus attacker = 101;",
+             "combat boarding capture_roll_random_bonus defender = -1;",
+             "combat invasion roll_random_bonus attacker = 101;",
+             "combat boarding raid_component_damage_margin = -1;",
+             "combat boarding raid_defender_casualty_margin = 32768;",
+         }) {
+        writes.writes.clear();
+        DOCTEST_CHECK_FALSE(Append_Decoded_(invalid, &writes, &diagnostic));
+    }
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+}
+
 DOCTEST_TEST_CASE("boarding result auto-close preserves the classic default") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));

@@ -217,14 +217,15 @@ namespace CMBTFIR2 {
 
         int16_t attacker_strength = side1.unit_strengths[1];
         int16_t target_strength = side2.unit_strengths[1];
+        const auto roll_caps = BOARDING::boarding.raid_roll_random_bonus;
 
         int16_t j = 0;
         if (*raiders > 0) {
             do {
-                int16_t diff = (int16_t)(attacker_strength + (int16_t)game_random::Random(100));
-                diff -= (int16_t)(target_strength + (int16_t)game_random::Random(100));
+                int16_t diff = (int16_t)(attacker_strength + invasion::Roll_Ground_Combat_Bonus(roll_caps.attacker));
+                diff -= (int16_t)(target_strength + invasion::Roll_Ground_Combat_Bonus(roll_caps.defender));
 
-                if (diff > 20) {
+                if (diff > BOARDING::boarding.raid_component_damage_margin) {
                     int16_t hits = BOARDING::boarding.raid_items_per_marine;
                     if (hits == 0) {
                         hits = 1;
@@ -248,10 +249,10 @@ namespace CMBTFIR2 {
                     }
                 }
 
-                if (diff > 50 && marines > 0) {
+                if (diff > BOARDING::boarding.raid_defender_casualty_margin && marines > 0) {
                     marines--;
                 }
-                if (diff < -50) {
+                if (-diff > BOARDING::boarding.raid_attacker_casualty_margin) {
                     target_raiders--;
                 }
                 j++;
@@ -463,7 +464,7 @@ namespace CMBTFIR2 {
 
         if (defender_marines_start > 0) {
             while (attacker_marines > 0) {
-                invasion::Ground_Combat_Round(&side1, &side2);
+                invasion::Ground_Combat_Round(&side1, &side2, BOARDING::boarding.capture_roll_random_bonus);
                 if (side1.round_killed_unit_type > -1) {
                     attacker_marines--;
                 }
