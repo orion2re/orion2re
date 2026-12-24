@@ -29,6 +29,7 @@ namespace newtech {
      * @param player_id Player whose competition baseline is being prepared.
      */
     s_competition_scores Competition_Tech_Scores(game::id_player player_id);
+    s_competition_scores Competition_Tech_Scores(const game::s_game_state& state, game::id_player player_id);
 
     /**
      * Calculates the AI desirability score for researching a specific technology application.
@@ -37,6 +38,7 @@ namespace newtech {
      */
     int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx);
     int32_t Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores);
+    int32_t Calc_Tech_Value(const game::s_game_state& state, game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores);
 
     /**
      * Checks whether the player's required gray-box tech fields are all fully researched.

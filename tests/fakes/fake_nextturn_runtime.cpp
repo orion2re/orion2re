@@ -171,8 +171,8 @@ namespace DIP_SCRN {
 namespace diplomac {
     void Clear_Diplomacy_Messages(game::s_game_state&) {}
     void Diplomacy_Growth(game::s_game_state&, AIDATA::s_state&) {}
-    void Determine_First_Contacts() {}
-    void Determine_Diplomacy_Messages() {}
+    void Determine_First_Contacts(game::s_game_state&) {}
+    void Determine_Diplomacy_Messages(game::s_game_state&) {}
     void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state&, game::id_player) {}
 }
 

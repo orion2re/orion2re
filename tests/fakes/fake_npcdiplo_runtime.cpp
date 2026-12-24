@@ -39,6 +39,10 @@ namespace COLCALC {
         return player_may_get_tech;
     }
 
+    bool Player_May_Get_Tech_App(const s_player* player, int app, bool, bool) {
+        return Player_May_Get_Tech_App(player, app);
+    }
+
     bool __cdecl May_Surrender_Empire(game::id_player, game::id_player) {
         return true;
     }
@@ -57,7 +61,15 @@ namespace newtech {
         return scores;
     }
 
+    s_competition_scores Competition_Tech_Scores(const game::s_game_state&, game::id_player player) {
+        return Competition_Tech_Scores(player);
+    }
+
     int32_t Calc_Tech_Value(game::id_player, int16_t app, const s_competition_scores&) {
         return tech_values[app];
+    }
+
+    int32_t Calc_Tech_Value(const game::s_game_state&, game::id_player player, int16_t app, const s_competition_scores& scores) {
+        return Calc_Tech_Value(player, app, scores);
     }
 }

@@ -1408,7 +1408,7 @@ namespace COLCALC {
         return result;
     }
 
-    bool __cdecl Player_Owns_Officer(s_player* plr, s_leader_data* leader) {
+    bool __cdecl Player_Owns_Officer(const s_player* plr, const s_leader_data* leader) {
         if (plr->id != game::NO_PLAYER && plr->id == leader->employer) {
             if (leader->status == 0 || leader->status == 1) {
                 return true;
@@ -2144,21 +2144,25 @@ namespace COLCALC {
 
     /** Finds the highest diplomatic or charisma bonus provided by any owned leader. */
     int __cdecl Best_Leader_Diplomat_Bonus(game::id_player player_key) {
+        return Best_Leader_Diplomat_Bonus(current_state, player_key);
+    }
+
+    int Best_Leader_Diplomat_Bonus(const game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int max_bonus = 0;
-        s_player* plr = &game::current_state.players[player_idx];
+        const auto* plr = &state.players[player_idx];
 
         for (int i = 0; i < MAX_LEADERS; ++i) {
-            auto* leader = &current_state.leaders.at(i);
+            const auto* leader = &state.leaders.at(i);
 
             if (Player_Owns_Officer(plr, leader)) {
                 int bonus = 0;
 
                 if (leader->general_skills & LEADER_GENERAL_SKILL_DIPLOMAT2) {
-                    int16_t level = OFFICER::Owned_Officer_Level(i);
+                    int16_t level = OFFICER::Owned_Officer_Level(state, leader_slots::Decode(i));
                     bonus = (level * 3 + 3) * 5;
                 } else if (leader->general_skills & LEADER_GENERAL_SKILL_DIPLOMAT) {
-                    int16_t level = OFFICER::Owned_Officer_Level(i);
+                    int16_t level = OFFICER::Owned_Officer_Level(state, leader_slots::Decode(i));
                     bonus = (level * 5 + 5) * 2;
                 }
 
@@ -3386,31 +3390,32 @@ namespace COLCALC {
      * @param star_list Output array to store indices of eligible stars.
      * @return Number of eligible systems found.
      */
-    int16_t __cdecl Get_Possible_Surrender_Systems(game::id_player player_key, game::id_player target_player_key, int16_t* star_list) {
+    static int16_t Get_Possible_Surrender_Systems(const game::s_game_state& state, game::id_player player_key,
+        game::id_player target_player_key, int16_t* star_list) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_player_idx = legacy_world::Encode_Player_Slot(target_player_key);
         int16_t result_count = 0;
-        int16_t range = game::current_state.players[target_player_idx].ship_range;
+        int16_t range = state.players[target_player_idx].ship_range;
         int16_t colony_system_count = 0;
 
-        for (int16_t i = 0; i < std::ssize(current_state.star_order); ++i) {
-            const auto star_id = current_state.star_order[i];
-            s_star_data* star = &game::current_state.stars.at(star_id);
+        for (int16_t i = 0; i < std::ssize(state.star_order); ++i) {
+            const auto star_id = state.star_order[i];
+            const auto* star = &state.stars.at(star_id);
 
             // Check if player has any colony in this system via bitmask
             if (star->has_colony.test_slot(player_idx & 0x1f)) {
                 colony_system_count++;
 
-                        if (SHIPMOVE::Star_In_Range_Of_Player(current_state, *star, target_player_key, range)) {
+                if (SHIPMOVE::Star_In_Range_Of_Player(state, *star, target_player_key, range)) {
                     bool has_capitol = false;
 
                     // Check if any colony owned by the surrendering player is their capitol.
                     for (int p = 4; p >= 0; --p) {
                         const auto id = star->orbit_planet_ids[p];
                         if (id != game::NO_PLANET) {
-                            const auto colony_idx = current_state.planets.at(id).colony_id;
+                            const auto colony_idx = state.planets.at(id).colony_id;
                             if (colony_idx != game::NO_COLONY) {
-                                s_colony* colony = &game::current_state.colonies.at(colony_idx);
+                                const auto* colony = &state.colonies.at(colony_idx);
                                 if (legacy_world::Encode_Player_Slot(colony->owner) == (char)player_idx && colony->buildings[BUILDING_CAPITOL] != 0) {
                                     has_capitol = true;
                                     break;
@@ -3438,15 +3443,22 @@ namespace COLCALC {
         return result_count;
     }
 
-    int16_t __cdecl Get_Surrender_System(game::id_player player_key, game::id_player target_player_key, int16_t selection_mode) {
+    int16_t __cdecl Get_Possible_Surrender_Systems(game::id_player player, game::id_player target, int16_t* star_list) {
+        return Get_Possible_Surrender_Systems(current_state, player, target, star_list);
+    }
+
+    int16_t __cdecl Get_Surrender_System(game::id_player player, game::id_player target, int16_t selection_mode) {
+        return Get_Surrender_System(current_state, player, target, selection_mode);
+    }
+
+    int16_t Get_Surrender_System(game::s_game_state& state, game::id_player player_key, game::id_player target_player_key, int16_t selection_mode) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        int target_player_idx = legacy_world::Encode_Player_Slot(target_player_key);
         int16_t possible_stars[MAX_STARS];
         s_star_weight star_weights[MAX_STARS];
         int16_t result_star_idx = -1;
 
         // Populate potential stars to surrender
-        int16_t num_stars = Get_Possible_Surrender_Systems(player_key, target_player_key, possible_stars);
+        int16_t num_stars = Get_Possible_Surrender_Systems(state, player_key, target_player_key, possible_stars);
 
         if (num_stars != 0) {
             for (int i = 0; i < (int)num_stars; ++i) {
@@ -3456,11 +3468,11 @@ namespace COLCALC {
 
                 // Calculate weight based on total population of colonies owned by the player in this system
                 for (int p = 0; p < 5; ++p) {
-                    const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).orbit_planet_ids[p];
+                    const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[p];
                     if (planet_idx != game::NO_PLANET) {
-                        game::id_colony colony_idx = current_state.planets.at(planet_idx).colony_id;
-                        if (colony_idx != game::NO_COLONY && legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner) == player_idx) {
-                            star_weights[i].weight += game::current_state.colonies.at(colony_idx).n_pops;
+                        game::id_colony colony_idx = state.planets.at(planet_idx).colony_id;
+                        if (colony_idx != game::NO_COLONY && legacy_world::Encode_Player_Slot(state.colonies.at(colony_idx).owner) == player_idx) {
+                            star_weights[i].weight += state.colonies.at(colony_idx).n_pops;
                         }
                     }
                 }
@@ -3474,10 +3486,10 @@ namespace COLCALC {
 
             if (selection_mode == 0) {
                 // Pick from the "bottom" (lower weight) half
-                chosen_idx = game_random::Random(half_count) - 1;
+                chosen_idx = game_random::Random(state, half_count) - 1;
             } else {
                 // Pick from the "top" (higher weight) half
-                chosen_idx = num_stars - game_random::Random(half_count);
+                chosen_idx = num_stars - game_random::Random(state, half_count);
             }
 
             result_star_idx = star_weights[chosen_idx].star_idx;
