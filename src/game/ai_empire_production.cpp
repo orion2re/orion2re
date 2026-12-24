@@ -111,7 +111,7 @@ namespace aidudes {
         }
 
         int freighter_groups_assigned = 0;
-        auto best_planet = AIMOVE::Best_Uncolonized_Undestined_Planet(ai, world, difficulty, strategic_combat, player_id);
+        auto best_planet = AIMOVE::Best_Uncolonized_Undestined_Planet(ai, *world, difficulty, strategic_combat, player_id);
         bool is_expansionist = (p->objectives == PLAYER_OBJECTIVE_EXPANSIONIST);
 
         s_ship_design ship_design;
@@ -471,7 +471,7 @@ namespace aidudes {
                                     auto* ship = &ship_entry->second;
                                     ship->status = 6;
                                     AIBUILD::Force_Produce(world, colony_queue, i, &colony_queue_count, game::Queued_Ship_Product(key));
-                                    const auto opponents = AIBUILD::Opponents(world, difficulty);
+                                    const auto opponents = AIBUILD::Opponents(*world, difficulty);
                                     needs.combat_strength.additional_wanted -= AIBUILD::Mean_Ship_Strength(&opponents, &ai->ships[key], &player_info, ship);
                                 } else {
                                     no_range_or_speed = true;
@@ -485,7 +485,7 @@ namespace aidudes {
                                     auto* ship = &ship_entry->second;
                                     ship->status = 6;
                                     AIBUILD::Force_Produce(world, colony_queue, i, &colony_queue_count, game::Queued_Ship_Product(key));
-                                    const auto opponents = AIBUILD::Opponents(world, difficulty);
+                                    const auto opponents = AIBUILD::Opponents(*world, difficulty);
                                     needs.combat_strength.additional_wanted -= AIBUILD::Mean_Ship_Strength(&opponents, &ai->ships[key], &player_info, ship);
                                 } else {
                                     no_range_or_speed = true;

@@ -114,21 +114,20 @@ namespace AIDATA {
         return desirability;
     }
 
-    const char* Validate_Inputs(game::s_game_state* world) {
-        if (!world) return "missing game state";
-        if (world->player_count <= 0 || world->player_count > MAX_PLAYERS) return "invalid player count";
-        if (world->ship_slots.size() > MAX_SHIPS) return "invalid ship count";
-        if (world->star_order.size() > MAX_STARS) return "invalid star count";
-        if (world->colonies.size() > MAX_COLONIES) return "invalid colony count";
-        if (world->planets.size() > MAX_PLANETS) return "invalid planet count";
+    const char* Validate_Inputs(const game::s_game_state& world) {
+        if (world.player_count <= 0 || world.player_count > MAX_PLAYERS) return "invalid player count";
+        if (world.ship_slots.size() > MAX_SHIPS) return "invalid ship count";
+        if (world.star_order.size() > MAX_STARS) return "invalid star count";
+        if (world.colonies.size() > MAX_COLONIES) return "invalid colony count";
+        if (world.planets.size() > MAX_PLANETS) return "invalid planet count";
         return nullptr;
     }
 
-    bool Compute_AI_Data(s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, int32_t stardate) {
-        return Compute_AI_Data(ai, world, difficulty, strategic_combat, stardate, world ? EVENTS::Planning_Context_For(*world) : game::s_planning_context{});
+    bool Compute_AI_Data(s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate) {
+        return Compute_AI_Data(ai, world, difficulty, strategic_combat, stardate, EVENTS::Planning_Context_For(world));
     }
 
-    bool Compute_AI_Data(s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, const game::s_planning_context& planning) {
+    bool Compute_AI_Data(s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, const game::s_planning_context& planning) {
         if (Validate_Inputs(world) != nullptr) {
             Reset(ai);
             return false;
@@ -138,9 +137,9 @@ namespace AIDATA {
         Begin_Turn(ai, stardate);
         ai->planning = inputs;
 
-        for (int16_t i = 0; i < static_cast<int16_t>(world->ship_slots.size()); ++i) {
-            if (world->ship_slots[i] == ::game::NO_SHIP) continue;
-            s_ship_data& ship = ship_slots::At(*world, i);
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+            s_ship_data& ship = ship_slots::At(world, i);
             if (ship.status < 3) {
                 int owner = factions::Legacy_Code(ship.owner);
                 bool player_owned = owner >= 0 && owner < MAX_PLAYERS;
@@ -155,28 +154,28 @@ namespace AIDATA {
                     star_id = location->star_id;
                     turn_idx = (int)ship.turns_left;
                 } else if (ship.status == 2) {
-                    star_id = game::Find_Star_At_Coordinates(*world, ship.x, ship.y);
+                    star_id = game::Find_Star_At_Coordinates(world, ship.x, ship.y);
                     turn_idx = 0;
                 }
 
-                if (star_id && world->stars.contains(*star_id)) {
+                if (star_id && world.stars.contains(*star_id)) {
                     auto& star_assessment = ai->stars[*star_id];
-                    bool in_nebula = world->stars.at(*star_id).in_nebula != 0;
-                    if (player_owned && turn_idx < FORECAST_TURN_COUNT && world->players[owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                    bool in_nebula = world.stars.at(*star_id).in_nebula != 0;
+                    if (player_owned && turn_idx < FORECAST_TURN_COUNT && world.players[owner].objectives == PLAYER_OBJECTIVE_HUMAN) {
                         star_assessment.enroute_human_ships[turn_idx] = 1;
                     }
-                    for (int p = 0; p < world->player_count; ++p) {
-                        if (owner != p && world->players[p].eliminated == 0) {
+                    for (int p = 0; p < world.player_count; ++p) {
+                        if (owner != p && world.players[p].eliminated == 0) {
                             if (ship.d.ship_type == SHIP_TYPE_COMBAT) {
-                                uint16_t str = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, strategic_combat, game::Ship_Key_At_Row(*world, i), factions::From_Player(world->players[p].id));
-                                ai->ships[game::Ship_Key_At_Row(*world, i)].strengths[p] = str;
+                                uint16_t str = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(&world, strategic_combat, game::Ship_Key_At_Row(world, i), factions::From_Player(world.players[p].id));
+                                ai->ships[game::Ship_Key_At_Row(world, i)].strengths[p] = str;
                                 if (player_owned) {
                                     ai->players[owner].empire.strength_vs_player[p] += str;
                                 }
-                                ai->ships[game::Ship_Key_At_Row(*world, i)].strengths_in_nebula[p] = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(world, strategic_combat, game::Ship_Key_At_Row(*world, i), factions::From_Player(world->players[p].id));
-                                AIPOWER::Ship_Strength_Vs_Planetary_Shield(world, strategic_combat, game::Ship_Key_At_Row(*world, i), ai->ships[game::Ship_Key_At_Row(*world, i)].bomb_strengths);
+                                ai->ships[game::Ship_Key_At_Row(world, i)].strengths_in_nebula[p] = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(&world, strategic_combat, game::Ship_Key_At_Row(world, i), factions::From_Player(world.players[p].id));
+                                AIPOWER::Ship_Strength_Vs_Planetary_Shield(&world, strategic_combat, game::Ship_Key_At_Row(world, i), ai->ships[game::Ship_Key_At_Row(world, i)].bomb_strengths);
                                 if (player_owned && turn_idx < FORECAST_TURN_COUNT) {
-                                    uint16_t cur_str = in_nebula ? ai->ships[game::Ship_Key_At_Row(*world, i)].strengths_in_nebula[p] : ai->ships[game::Ship_Key_At_Row(*world, i)].strengths[p];
+                                    uint16_t cur_str = in_nebula ? ai->ships[game::Ship_Key_At_Row(world, i)].strengths_in_nebula[p] : ai->ships[game::Ship_Key_At_Row(world, i)].strengths[p];
                                     star_assessment.enroute_strengths[owner][p][turn_idx] += cur_str;
                                 }
                             }
@@ -184,7 +183,7 @@ namespace AIDATA {
                                 if (turn_idx < FORECAST_TURN_COUNT) {
                                     star_assessment.enroute_ships[owner][turn_idx] = 1;
                                 }
-                                if (world->players[owner].traits[TRAIT_STEALTHY_SHIPS] == 0 && star_assessment.enroute_nonstealthy_ships[owner] == 0) {
+                                if (world.players[owner].traits[TRAIT_STEALTHY_SHIPS] == 0 && star_assessment.enroute_nonstealthy_ships[owner] == 0) {
                                     if (!SHIPSTAK::Ship_Has_Stealth_Device(ship)) {
                                         star_assessment.enroute_nonstealthy_ships[owner] = 1;
                                     }
@@ -196,25 +195,25 @@ namespace AIDATA {
             }
         }
 
-        for (int p = 0; p < world->player_count; ++p) {
-            memset(world->players[p].total_ship_strength, 0, sizeof(world->players[p].total_ship_strength));
+        for (int p = 0; p < world.player_count; ++p) {
+            memset(world.players[p].total_ship_strength, 0, sizeof(world.players[p].total_ship_strength));
         }
 
-        for (int16_t i = 0; i < static_cast<int16_t>(world->ship_slots.size()); ++i) {
-            if (world->ship_slots[i] == ::game::NO_SHIP) continue;
-            int owner = factions::Legacy_Code(ship_slots::At(*world, i).owner);
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+            int owner = factions::Legacy_Code(ship_slots::At(world, i).owner);
             if (owner >= 0 && owner < MAX_PLAYERS) {
-                for (int p = 0; p < world->player_count; ++p) {
-                    world->players[owner].total_ship_strength[p] += ai->ships[game::Ship_Key_At_Row(*world, i)].strengths[p];
+                for (int p = 0; p < world.player_count; ++p) {
+                    world.players[owner].total_ship_strength[p] += ai->ships[game::Ship_Key_At_Row(world, i)].strengths[p];
                 }
             }
         }
 
-        for (const auto& [star_id, star] : world->stars) {
+        for (const auto& [star_id, star] : world.stars) {
             auto& star_assessment = ai->stars[star_id];
-            for (int p_o = 0; p_o < world->player_count; ++p_o) {
+            for (int p_o = 0; p_o < world.player_count; ++p_o) {
                 for (int t = 0; t < LAST_FORECAST_TURN; ++t) {
-                    for (int p_v = 0; p_v < world->player_count; ++p_v) {
+                    for (int p_v = 0; p_v < world.player_count; ++p_v) {
                         star_assessment.enroute_strengths[p_o][p_v][t + 1] += star_assessment.enroute_strengths[p_o][p_v][t];
                         if (star_assessment.enroute_ships[p_o][t]) {
                             star_assessment.enroute_ships[p_o][t + 1] = 1;
@@ -228,22 +227,22 @@ namespace AIDATA {
         }
 
         int32_t range_sq[MAX_PLAYERS], ext_range_sq[MAX_PLAYERS];
-        for (int p = 0; p < world->player_count; ++p) {
-            int32_t r = world->players[p].ship_range;
+        for (int p = 0; p < world.player_count; ++p) {
+            int32_t r = world.players[p].ship_range;
             range_sq[p] = (r * 30) * (r * 30);
             int32_t ext_r = r * 45;
             ext_range_sq[p] = ext_r * ext_r;
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony& col = roster_colony;
             if (col.planet_id != game::NO_PLANET) {
-                const auto& home = world->stars.at(world->planets.at(col.planet_id).star_id);
+                const auto& home = world.stars.at(world.planets.at(col.planet_id).star_id);
                 const auto sx = home.x;
                 const auto sy = home.y;
-                for (int16_t s = 0; s < std::ssize(world->star_order); ++s) {
-                    const auto star_id = world->star_order[s];
-                    auto& star_record = world->stars.at(star_id);
+                for (int16_t s = 0; s < std::ssize(world.star_order); ++s) {
+                    const auto star_id = world.star_order[s];
+                    auto& star_record = world.stars.at(star_id);
                     int32_t dx = sx - star_record.x;
                     int32_t dy = sy - star_record.y;
                     int32_t d2 = dx * dx + dy * dy;
@@ -260,38 +259,38 @@ namespace AIDATA {
             }
         }
 
-        for (const auto& [source_id, source] : world->stars) {
+        for (const auto& [source_id, source] : world.stars) {
             const auto& source_assessment = ai->stars[source_id];
-            for (int p = 0; p < world->player_count; ++p) {
+            for (int p = 0; p < world.player_count; ++p) {
                 if (source_assessment.in_extended_range.test_slot(p)) {
-                    for (const auto& [destination_id, destination] : world->stars) {
+                    for (const auto& [destination_id, destination] : world.stars) {
                         if (ai->stars[destination_id].in_extended_range.test_slot(p)) {
                             auto turns = AIDATA::Cache_Travel_Turns(
-                                SHIPMOVE::Player_N_Turns_From_Star_To_Star(*world, world->players[p].id,
+                                SHIPMOVE::Player_N_Turns_From_Star_To_Star(world, world.players[p].id,
                                     source_id, destination_id, inputs.nebulas));
-                            if (turns) ai->routes.direct.Store(source_id, destination_id, world->players[p].id, (uint8_t)*turns);
+                            if (turns) ai->routes.direct.Store(source_id, destination_id, world.players[p].id, (uint8_t)*turns);
                         }
                     }
                 }
             }
         }
 
-        for (int16_t i = 0; i < static_cast<int16_t>(world->ship_slots.size()); ++i) {
-            if (world->ship_slots[i] == ::game::NO_SHIP) continue;
-            s_ship_data& ship = ship_slots::At(*world, i);
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+            s_ship_data& ship = ship_slots::At(world, i);
             if (ship.status < 5 && ship.status == 1) {
                 const auto destination = ships::Location(ship.position);
-                if (!destination || !world->stars.contains(destination->star_id)) continue;
+                if (!destination || !world.stars.contains(destination->star_id)) continue;
                 const auto dest_star = destination->star_id;
                 auto turns = AIDATA::Cache_Travel_Turns(ship.turns_left);
                 if (turns) ai->routes.ship_direct.Store(ship.id, dest_star, (uint8_t)*turns);
-                if (SHIPMOVE::Can_Order_Ship(*world, ship)) {
+                if (SHIPMOVE::Can_Order_Ship(world, ship)) {
                     const auto mask = game::player_bitmap::Only(factions::Player(ship.owner));
                     const std::array<id_ship, 1> move_info{ship.id};
                     s_ship_move_info out_info;
-                    for (const auto star_id : world->star_order) {
+                    for (const auto star_id : world.star_order) {
                         if ((ai->stars[star_id].in_extended_range & mask) && star_id != dest_star) {
-                            SHIPMOVE::Evaluate_Fleet_Move(*world, move_info, {game::e_star_destination::star, star_id}, &out_info, inputs);
+                            SHIPMOVE::Evaluate_Fleet_Move(world, move_info, {game::e_star_destination::star, star_id}, &out_info, inputs);
                             auto turns = AIDATA::Cache_Travel_Turns(out_info.turns_left);
                             if (turns) ai->routes.ship_direct.Store(ship.id, star_id, (uint8_t)*turns);
                         }
@@ -300,7 +299,7 @@ namespace AIDATA {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony& col = roster_colony;
             if (legacy_world::Encode_Player_Slot(col.owner) != -1) {
                 s_colony_assessment& ai_col = ai->colonies[roster_id];
@@ -309,25 +308,25 @@ namespace AIDATA {
                         ai_col.conquered_population++;
                     }
                 }
-                ai_col.dominant_race = Colony_Dominant_Player(*world, &col);
+                ai_col.dominant_race = Colony_Dominant_Player(world, &col);
                 const auto dominant_index = ai_col.dominant_race.id;
                 if (dominant_index >= MAX_PLAYERS) continue;
-                ai_col.population_limit = (int8_t)COLCALC::Colony_Race_Pop_Limit(*world, &col, dominant_index);
-                if (world->players[dominant_index].traits[TRAIT_EATS_MINERALS] == 0 || world->players[col.owner.id].traits[TRAIT_EATS_MINERALS] == 0) {
+                ai_col.population_limit = (int8_t)COLCALC::Colony_Race_Pop_Limit(world, &col, dominant_index);
+                if (world.players[dominant_index].traits[TRAIT_EATS_MINERALS] == 0 || world.players[col.owner.id].traits[TRAIT_EATS_MINERALS] == 0) {
                     ai_col.food_buildings_relevant = true;
                 }
-                if (world->players[dominant_index].traits[TRAIT_ENVIRONMENT_IMMUNE] == 0) {
+                if (world.players[dominant_index].traits[TRAIT_ENVIRONMENT_IMMUNE] == 0) {
                     ai_col.pollution_controls_relevant = true;
                 }
             }
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony& col = roster_colony;
             if (legacy_world::Encode_Player_Slot(col.owner) != -1) {
                 int owner = legacy_world::Encode_Player_Slot(col.owner);
-                const auto star_id = world->planets.at(col.planet_id).star_id;
-                for (int p = world->player_count - 1; p >= 0; --p) {
+                const auto star_id = world.planets.at(col.planet_id).star_id;
+                for (int p = world.player_count - 1; p >= 0; --p) {
                     if (p != owner && ai->stars[star_id].enroute_ships[p][LAST_FORECAST_TURN]) {
                         ai->colonies[roster_id].other_player_arrivals = true;
                         break;
@@ -336,16 +335,16 @@ namespace AIDATA {
             }
         }
 
-        for (const auto& [star_id, star] : world->stars) {
+        for (const auto& [star_id, star] : world.stars) {
             s_star_neighborhood& ai_star = ai->stars[star_id].neighborhood;
             for (int pl_i = 0; pl_i < 5; ++pl_i) {
                 if (star.orbit_planet_ids[pl_i] != game::NO_PLANET) {
                     ai_star.planet_count++;
                 }
             }
-            for (int p = 0; p < world->player_count; ++p) {
-                if (world->players[p].objectives != PLAYER_OBJECTIVE_HUMAN && world->players[p].eliminated == 0 && (ai->stars[star_id].in_extended_range.test_slot(p))) {
-                    for (int other_p = world->player_count - 1; other_p >= 0; --other_p) {
+            for (int p = 0; p < world.player_count; ++p) {
+                if (world.players[p].objectives != PLAYER_OBJECTIVE_HUMAN && world.players[p].eliminated == 0 && (ai->stars[star_id].in_extended_range.test_slot(p))) {
+                    for (int other_p = world.player_count - 1; other_p >= 0; --other_p) {
                         if (other_p != p && ai->stars[star_id].enroute_ships[other_p][LAST_FORECAST_TURN]) {
                             ai_star.per_player[p].other_player_arrivals = true;
                             break;
@@ -355,10 +354,10 @@ namespace AIDATA {
             }
         }
 
-        Compute_Star_Player_Range_Info(ai, world);
+        Compute_Star_Player_Range_Info(ai, &world);
 
-        for (int p1 = 0; p1 < world->player_count; ++p1) {
-            for (const auto& [star_id, star_record] : world->stars) {
+        for (int p1 = 0; p1 < world.player_count; ++p1) {
+            for (const auto& [star_id, star_record] : world.stars) {
                 if (game::Has_Player_Colony(star_record, p1)) {
                     ai->players[p1].empire.colonized_star_count++;
                     if (star_record.blockaded.test_slot(p1)) {
@@ -366,16 +365,16 @@ namespace AIDATA {
                     }
                 }
             }
-            for (int p2 = 0; p2 < world->player_count; ++p2) {
+            for (int p2 = 0; p2 < world.player_count; ++p2) {
                 if (p1 == p2) continue;
-                if (world->players[p1].contact[p2]) {
+                if (world.players[p1].contact[p2]) {
                     ai->players[p1].empire.contact_count++;
                     ai->players[p1].empire.reachable_player_count++;
                     ai->players[p1].empire.reachable_players[p2] = true;
                 } else {
                     bool reachable = false;
                     const auto mask = game::player_bitmap::Only_Slot(p1) | game::player_bitmap::Only_Slot(p2);
-                    for (const auto& [star_id, star] : world->stars) {
+                    for (const auto& [star_id, star] : world.stars) {
                         if (ai->stars[star_id].neighborhood.planet_count != 0 && ((ai->stars[star_id].in_extended_range & mask) == mask)) {
                             reachable = true;
                             break;
@@ -389,57 +388,57 @@ namespace AIDATA {
             }
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony& col = roster_colony;
             if (legacy_world::Encode_Player_Slot(col.owner) != -1) {
                 ai->players.at(col.owner.id).empire.colony_count++;
-                if (world->stars.at(world->planets.at(col.planet_id).star_id).blockaded.test(col.owner)) {
+                if (world.stars.at(world.planets.at(col.planet_id).star_id).blockaded.test(col.owner)) {
                     ai->players.at(col.owner.id).empire.blockaded_colony_count++;
                 }
             }
         }
 
         int16_t max_colonies = 0;
-        for (int p = 0; p < world->player_count; ++p) {
+        for (int p = 0; p < world.player_count; ++p) {
             if (ai->players[p].empire.colony_count > max_colonies) {
                 max_colonies = ai->players[p].empire.colony_count;
             }
         }
-        for (int p = 0; p < world->player_count; ++p) {
+        for (int p = 0; p < world.player_count; ++p) {
             ai->players[p].empire.colony_deficit = max_colonies - ai->players[p].empire.colony_count;
         }
 
-        Compute_Base_Planet_Values(ai, world, difficulty);
-        Compute_Contextual_Planet_Values(ai, world);
+        Compute_Base_Planet_Values(ai, &world, difficulty);
+        Compute_Contextual_Planet_Values(ai, &world);
         ::aitech::Compute_AI_Tech_Info(ai, world, difficulty, strategic_combat);
 
-        for (int16_t i = 0; i < static_cast<int16_t>(world->ship_slots.size()); ++i) {
-            if (world->ship_slots[i] == ::game::NO_SHIP) continue;
-            s_ship_data* ship = &ship_slots::At(*world, i);
-            if (ship->d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship->owner) >= 0 && factions::Legacy_Code(ship->owner) < world->player_count && ship->status < 3 && ship->mission != 4 /* SHIP_MISSION_SCRAP */) {
-                ai->combat_ships.push_back(game::Ship_Key_At_Row(*world, i));
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+            s_ship_data* ship = &ship_slots::At(world, i);
+            if (ship->d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship->owner) >= 0 && factions::Legacy_Code(ship->owner) < world.player_count && ship->status < 3 && ship->mission != 4 /* SHIP_MISSION_SCRAP */) {
+                ai->combat_ships.push_back(game::Ship_Key_At_Row(world, i));
                 if (ship->status == 0) {
-                    int32_t d = Refit_Desirability(&world->players.at(factions::Player(ship->owner).id), &ai->players.at(factions::Player(ship->owner).id).technology, ship);
-                    ai->ships[game::Ship_Key_At_Row(*world, i)].refit_desirability = d;
+                    int32_t d = Refit_Desirability(&world.players.at(factions::Player(ship->owner).id), &ai->players.at(factions::Player(ship->owner).id).technology, ship);
+                    ai->ships[game::Ship_Key_At_Row(world, i)].refit_desirability = d;
                     if (d != 0) {
-                        ai->players.at(factions::Player(ship->owner).id).refits.push_back({game::Ship_Key_At_Row(*world, i), d});
+                        ai->players.at(factions::Player(ship->owner).id).refits.push_back({game::Ship_Key_At_Row(world, i), d});
                     }
                 }
             }
         }
 
-        for (int p = 0; p < world->player_count; ++p) {
+        for (int p = 0; p < world.player_count; ++p) {
             auto& refits = ai->players[p].refits;
             qsort(refits.data(), refits.size(), sizeof(s_refit_candidate), airefit_cmp);
         }
 
         Legacy_Sort(std::span{ai->combat_ships}, [&](id_ship lhs, id_ship rhs) {
-            return Compare_Combat_Ships(*world, lhs, rhs);
+            return Compare_Combat_Ships(world, lhs, rhs);
         });
 
         for (uint32_t i = 0; i < ai->combat_ships.size(); ++i) {
-            const auto ship_entry = world->ships.find(ai->combat_ships[i]);
-            const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(ai->combat_ships[i]);
+            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) continue;
             const auto orbit = ships::Orbit_Star(ship->position);
             const int owner = factions::Legacy_Code(ship->owner);
@@ -454,11 +453,11 @@ namespace AIDATA {
             }
         }
 
-        ai->routes.direct.Prepare_Live_Indices(std::ssize(world->stars), world->player_count);
+        ai->routes.direct.Prepare_Live_Indices(std::ssize(world.stars), world.player_count);
 
         for (const auto key : ai->combat_ships) {
-            const auto ship_entry = world->ships.find(key);
-            const auto* ship = ship_entry == world->ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(key);
+            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) continue;
             const bool stealth = struct_::Read_Bit_Field(ship->d.special_device_flags, 11);
             const auto location = ships::Location(ship->position);
@@ -474,21 +473,21 @@ namespace AIDATA {
             } else if (location->kind == e_ship_location::in_flight) {
                 initial_delay = ship->turns_left;
             } else {
-                const auto source = game::Find_Star_At_Coordinates(*world, ship->x, ship->y);
+                const auto source = game::Find_Star_At_Coordinates(world, ship->x, ship->y);
                 if (!source) continue;
                 source_star = *source;
             }
 
-            const auto source = world->stars.find(source_star);
-            if (source == world->stars.end()) continue;
+            const auto source = world.stars.find(source_star);
+            if (source == world.stars.end()) continue;
             bool in_nebula = source->second.in_nebula != 0;
 
-            for (int p = 0; p < world->player_count; ++p) {
+            for (int p = 0; p < world.player_count; ++p) {
                 if (p != owner) {
-                    for (const auto star_id : world->star_order) {
+                    for (const auto star_id : world.star_order) {
                         auto& star_assessment = ai->stars[star_id];
                         if ((star_assessment.in_extended_range.test_slot(p)) || star_id == source_star) {
-                            auto route = Player_N_Turns_From_Star_To_Star_With_Intermediate(ai, world, world->players[owner].id, source_star, star_id, stealth);
+                            auto route = Player_N_Turns_From_Star_To_Star_With_Intermediate(ai, &world, world.players[owner].id, source_star, star_id, stealth);
                             if (route) {
                                 int eta = initial_delay + route->turns;
                                 if (eta < FORECAST_TURN_COUNT) {
@@ -505,9 +504,9 @@ namespace AIDATA {
             }
         }
 
-        for (const auto& [id, body] : world->planets) {
+        for (const auto& [id, body] : world.planets) {
             if (body.colony_id != game::NO_COLONY) {
-                int owner = legacy_world::Encode_Player_Slot(world->colonies.at(body.colony_id).owner);
+                int owner = legacy_world::Encode_Player_Slot(world.colonies.at(body.colony_id).owner);
                 auto& planet = ai->planets[id];
                 planet.stage_weights[owner] = planet.base_values[owner];
             }
@@ -516,13 +515,13 @@ namespace AIDATA {
         uint8_t player_treaty_matrix[MAX_PLAYERS][MAX_PLAYERS];
         memset(player_treaty_matrix, 0, sizeof(player_treaty_matrix));
 
-        for (int i = 0; i < world->player_count; i++) {
+        for (int i = 0; i < world.player_count; i++) {
             int flag = 0;
-            for (int j = 0; j < world->player_count; j++) {
-                if (world->players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            for (int j = 0; j < world.player_count; j++) {
+                if (world.players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     player_treaty_matrix[i][j] = 1;
                 }
-                if (world->players[i].treaty[j] > 3 && world->players[i].treaty[j] < 7) {
+                if (world.players[i].treaty[j] > 3 && world.players[i].treaty[j] < 7) {
                     flag = 1;
                 }
             }
@@ -533,38 +532,38 @@ namespace AIDATA {
             player_treaty_matrix[i][i] = 0;
         }
 
-        for (const auto star_id_ : world->star_order) {
-            auto& star_record = world->stars.at(star_id_);
+        for (const auto star_id_ : world.star_order) {
+            auto& star_record = world.stars.at(star_id_);
             if (star_record.has_colony) {
                 std::array<std::optional<id_planet>, MAX_PLAYERS> best_planet_at_star{};
                 std::array<int16_t, MAX_PLAYERS> best_planet_val_at_star{};
                 for (const auto& link : star_record.orbit_planet_ids) {
                     const auto id = link;
                     if (id == game::NO_PLANET) continue;
-                    const auto& planet = world->planets.at(id);
+                    const auto& planet = world.planets.at(id);
                     if (planet.colony_id == game::NO_COLONY) continue;
-                    const auto owner = legacy_world::Encode_Player_Slot(world->colonies.at(planet.colony_id).owner);
+                    const auto owner = legacy_world::Encode_Player_Slot(world.colonies.at(planet.colony_id).owner);
                     const auto value = ai->planets[id].stage_weights[owner];
                     if (value > best_planet_val_at_star[owner]) {
                         best_planet_at_star[owner] = id;
                         best_planet_val_at_star[owner] = value;
                     }
                 }
-                for (int p_o = 0; p_o < world->player_count; ++p_o) {
+                for (int p_o = 0; p_o < world.player_count; ++p_o) {
                     if (best_planet_at_star[p_o]) {
                         int32_t threat_sum = 0;
                         int32_t value_sum = 0;
 
-                        for (int p_v = 0; p_v < world->player_count; ++p_v) {
+                        for (int p_v = 0; p_v < world.player_count; ++p_v) {
                             if (player_treaty_matrix[p_o][p_v]) {
                                 int16_t max_eta = 8;
                                 if (ai->players[p_v].empire.colonized_star_count * 5 < ai->players[p_o].empire.colonized_star_count) {
                                     max_eta = (ai->players[p_v].empire.colonized_star_count <= 1) ? 1 : 4;
                                 }
-                                for (const auto other_star_id : world->star_order) {
+                                for (const auto other_star_id : world.star_order) {
                                     int32_t str = ai->stars[other_star_id].possible_strengths[p_v][p_o][0];
                                     if (str != 0) {
-                                        auto route = Player_N_Turns_From_Star_To_Star_With_Intermediate(ai, world, world->players[p_v].id, other_star_id, star_id_, true);
+                                        auto route = Player_N_Turns_From_Star_To_Star_With_Intermediate(ai, &world, world.players[p_v].id, other_star_id, star_id_, true);
                                         if (route && route->turns < max_eta) {
                                             threat_sum += str / (route->turns + 1);
                                         }
@@ -573,9 +572,9 @@ namespace AIDATA {
                             }
                         }
 
-                        for (const auto& [id, planet] : world->planets) {
+                        for (const auto& [id, planet] : world.planets) {
                             if (id != *best_planet_at_star[p_o]) {
-                                auto route = Player_N_Turns_From_Star_To_Star_With_Intermediate(ai, world, world->players[p_o].id, star_id_, planet.star_id, false);
+                                auto route = Player_N_Turns_From_Star_To_Star_With_Intermediate(ai, &world, world.players[p_o].id, star_id_, planet.star_id, false);
                                 if (route && route->turns < 3) {
                                     value_sum += ai->planets[id].stage_weights[p_o];
                                 }
@@ -589,24 +588,24 @@ namespace AIDATA {
             }
         }
 
-        for (int p = 0; p < world->player_count; ++p) {
-            AISTAGE::Compute_Defensive_Stage_Points(ai, world, world->players[p].id);
+        for (int p = 0; p < world.player_count; ++p) {
+            AISTAGE::Compute_Defensive_Stage_Points(ai, &world, world.players[p].id);
         }
 
-        for (int p = 0; p < world->player_count; ++p) {
-            for (int16_t s = 0; s < std::ssize(world->star_order); ++s) {
-                const auto star_id = world->star_order[s];
-                auto& star_record = world->stars.at(star_id);
+        for (int p = 0; p < world.player_count; ++p) {
+            for (int16_t s = 0; s < std::ssize(world.star_order); ++s) {
+                const auto star_id = world.star_order[s];
+                auto& star_record = world.stars.at(star_id);
                 auto& order = star_record.surrender_to[p];
                 if (order.Needs_Review()) {
                     const auto target = order.Proposed_Recipient();
                     order = game::star_surrender_order::None();
-                    if (target.id < static_cast<uint32_t>(world->player_count) &&
-                        world->players[p].eliminated == 0 && world->players[target.id].eliminated == 0) {
-                        const auto player = world->players[p].id;
-                        const auto recipient = world->players[target.id].id;
-                        if (COLCALC::May_Surrender_Star(*world, star_id, player, recipient)) {
-                            COLCALC::Surrender_Star(*world, star_id, player, recipient);
+                    if (target.id < static_cast<uint32_t>(world.player_count) &&
+                        world.players[p].eliminated == 0 && world.players[target.id].eliminated == 0) {
+                        const auto player = world.players[p].id;
+                        const auto recipient = world.players[target.id].id;
+                        if (COLCALC::May_Surrender_Star(world, star_id, player, recipient)) {
+                            COLCALC::Surrender_Star(world, star_id, player, recipient);
                         }
                     }
                 }
@@ -614,7 +613,7 @@ namespace AIDATA {
         }
 
         RUSS::Assert_Settings();
-        for (auto& [star_id, star] : world->stars) {
+        for (auto& [star_id, star] : world.stars) {
             star.just_visited.reset();
         }
         return true;

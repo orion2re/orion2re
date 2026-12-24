@@ -618,9 +618,9 @@ DOCTEST_TEST_CASE("ground-tech assessment uses the supplied player's researched 
     live.players[0].tech_applications[TECH_APP_POWERED_ARMOR] = TECH_RESEARCH_STATUS_RESEARCHED;
     world->players[0].tech_applications[TECH_APP_BATTLEOIDS] = TECH_RESEARCH_STATUS_RESEARCHED;
     AIDATA::s_state ai{};
-    aitech::Compute_AI_Tech_Info(&ai, &live, GAME_DIFFICULTY_AVERAGE, 0);
+    aitech::Compute_AI_Tech_Info(&ai, live, GAME_DIFFICULTY_AVERAGE, 0);
     DOCTEST_CHECK(ai.players[0].technology.ground_tech_score == 8);
-    aitech::Compute_AI_Tech_Info(&ai, world.get(), GAME_DIFFICULTY_AVERAGE, 0);
+    aitech::Compute_AI_Tech_Info(&ai, *world, GAME_DIFFICULTY_AVERAGE, 0);
     DOCTEST_CHECK(ai.players[0].technology.ground_tech_score == 5);
     DOCTEST_CHECK(live.players[0].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED);
 }
@@ -700,7 +700,7 @@ DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied col
     const auto old_player = live.players[0];
 
     AIDATA::s_state ai{};
-    aidudes::All_Colony_AI(&ai, world.get(), GAME_DIFFICULTY_TUTOR, 0, 35000, 0);
+    aidudes::All_Colony_AI(&ai, *world, GAME_DIFFICULTY_TUTOR, 0, 35000, 0);
     const auto& work = ai.players[0].colony_work;
     DOCTEST_CHECK(work.complete);
     DOCTEST_REQUIRE(work.colonies.size() == 2);
@@ -1166,7 +1166,7 @@ DOCTEST_TEST_CASE("detached route caches and high-level planning share supplied 
     live_geometry.nebulas[0] = {300, 0, 0};
     live_geometry.nebula_count = 1;
     AIDATA::s_state ai{};
-    DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(&ai, world.get(), GAME_DIFFICULTY_TUTOR, 0, 35000));
+    DOCTEST_REQUIRE(AIDATA::Compute_AI_Data(&ai, *world, GAME_DIFFICULTY_TUTOR, 0, 35000));
     DOCTEST_CHECK(AIDATA::N_Turns_From_To(&ai.routes, *source, *target, player.id).value_or(0) == 3);
     DOCTEST_CHECK(ai.routes.ship_direct.Find(ship_key, *alternate).value_or(0) == 2);
     AIMOVE::s_ai_movement_context ctx{player.id, &player, nullptr, world.get(), 0, 0, ai.planning};
@@ -1258,7 +1258,7 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     const auto expected_cost = OFFICER::Officer_Cost(world, game::id_player{0}, world.leaders[0].id);
     DOCTEST_REQUIRE(expected_cost > 0);
     AIDATA::s_state ai{};
-    aileader::Do_AI_Leaders(&ai, &world, {GAME_DIFFICULTY_TUTOR, 0, 35000, 0, true});
+    aileader::Do_AI_Leaders(&ai, world, {GAME_DIFFICULTY_TUTOR, 0, 35000, 0, true});
     DOCTEST_CHECK(world.players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(world.players[0].officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK(world.leaders[0].employer == game::id_player{0});
@@ -1586,7 +1586,7 @@ DOCTEST_TEST_CASE("AI staging and officer assignment ignore the singleton roster
     leader.type = LEADER_TYPE_COLONY;
     leader.status = 0;
     leader.special_skills = LEADER_COLONY_SKILL_FINANCIAL_LEADER;
-    aileader::Assign_Star_Officer(&world, &ai, Player_Id(0), game::id_leader{0});
+    aileader::Assign_Star_Officer(world, &ai, Player_Id(0), game::id_leader{0});
     DOCTEST_CHECK(leader.star_location == home);
     DOCTEST_CHECK(leader.eta == 0);
     DOCTEST_CHECK(state.stars.at(home).officer_id[0] == game::id_leader{0});

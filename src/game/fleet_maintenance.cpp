@@ -102,7 +102,7 @@ namespace maintain {
                 if (cheapest_ship->officer_id != game::NO_LEADER) {
                     const auto officer = cheapest_ship->officer_id;
                     auto& world = game::current_state;
-                    aileader::Reassign_Fleet_Officer(&world, player->id, officer);
+                    aileader::Reassign_Fleet_Officer(world, player->id, officer);
 
                     if (cheapest_ship->officer_id == officer) {
                         OFFICER::Move_Officer_To_Pool(officer);

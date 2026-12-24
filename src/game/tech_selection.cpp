@@ -38,7 +38,7 @@ namespace aitech {
         return app_id;
     }
 
-    void AI_Tech_Select(game::s_game_state* world, s_player* player, const newtech::s_research_context& context) {
+    void AI_Tech_Select(game::s_game_state& world, s_player* player, const newtech::s_research_context& context) {
         if (!context.applications || !context.hypertech_thresholds) return;
         bool needs_new_tech = false;
 
@@ -52,7 +52,7 @@ namespace aitech {
         player->got_new_app = 0;
 
         if (needs_new_tech) {
-            int16_t app_id = Choose_AI_Tech_Application(*world, player, context);
+            int16_t app_id = Choose_AI_Tech_Application(world, player, context);
 
             player->current_research_application = (int8_t)app_id;
 

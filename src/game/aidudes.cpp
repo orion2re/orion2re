@@ -4,17 +4,17 @@
 
 namespace aidudes {
 
-    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, int16_t combat_x) {
-        int16_t num_players = (int16_t)world->player_count;
-        s_player* plr = world->players.data();
+    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, int16_t combat_x) {
+        int16_t num_players = (int16_t)world.player_count;
+        s_player* plr = world.players.data();
 
         for (int16_t i = 0; i < num_players; ++i, ++plr) {
             if (plr->objectives != PLAYER_OBJECTIVE_HUMAN) {
-                Colony_AI(ai, world, difficulty, strategic_combat, stardate, combat_x, world->players[i].id);
+                Colony_AI(ai, &world, difficulty, strategic_combat, stardate, combat_x, world.players[i].id);
             }
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             auto& colony = roster_colony;
             if (colony.producing[0] == COLONY_PRODUCTION_AI_TRADE_GOODS) {
                 colony.producing[0] = COLONY_PRODUCTION_TRADE_GOODS;

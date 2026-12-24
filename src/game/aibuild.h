@@ -68,7 +68,7 @@ namespace AIBUILD {
         uint8_t human_opponent_bias;
     };
 
-    s_opponent_view Opponents(game::s_game_state* world, int16_t difficulty);
+    s_opponent_view Opponents(const game::s_game_state& world, int16_t difficulty);
 
     /** Returns the refit cost for replacing one ship design with another.
      * @param owner Player paying for the refit.
@@ -89,7 +89,7 @@ namespace AIBUILD {
     void Compute_Needs(AIDATA::s_state* ai, game::s_game_state* world, game::id_player player_idx);
 
     /** Recomputes empire-wide build needs for all AI players. */
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty);
+    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty);
 
     /** Returns the highest hostile treaty state currently affecting a player.
      * @param player_idx Player index to inspect.
