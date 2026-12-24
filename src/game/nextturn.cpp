@@ -78,7 +78,7 @@ namespace NEXTTURN {
         COLCALC::Refresh_Colony_Economy(world);
         SHIPMOVE::Allocate_New_Ship_Slots();
         OFFICER::Check_For_Officer_Level(world);
-        OFFICER::Decrement_Officer_ETA();
+        OFFICER::Decrement_Officer_ETA(world);
         invasion::Check_All_Rebellions(world);
         INITSHIP::Repair_Ships_At_Colonies(world);
         COLONIZE::Allocate_New_Colony_Slots(world);
@@ -94,13 +94,13 @@ namespace NEXTTURN {
 
         uint8_t checked_players[MAX_PLAYERS] = {};
         for (int16_t checked_count = 0;
-             checked_count < game::current_state.player_count;
+             checked_count < world.player_count;
              ++checked_count) {
-            int16_t unchecked_rank = (int16_t)game_random::Random(
-                (uint32_t)(game::current_state.player_count - checked_count));
+            int16_t unchecked_rank = (int16_t)game_random::Random(world,
+                (uint32_t)(world.player_count - checked_count));
 
             for (int16_t player_idx = 0;
-                 player_idx < game::current_state.player_count;
+                 player_idx < world.player_count;
                  ++player_idx) {
                 if (checked_players[player_idx] != 0) {
                     continue;
@@ -111,7 +111,7 @@ namespace NEXTTURN {
                     continue;
                 }
 
-                OFFICER::Random_Officer_Check(game::current_state.players[player_idx].id);
+                OFFICER::Random_Officer_Check(world, world.players[player_idx].id);
                 checked_players[player_idx] = 1;
                 break;
             }
