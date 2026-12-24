@@ -54,7 +54,10 @@ namespace COMBFIND {
     void __cdecl Search_For_Battles();
 
     void __cdecl Process_Retreating_Ships();
+    void Process_Retreating_Ships(game::s_game_state& world);
 
+    bool Wandering_Monster_Retires(
+        game::s_game_state& world, int8_t monster_type, bool amoeba_toxicized_colony = false);
     bool Wandering_Monster_Retires(
         int8_t monster_type, bool amoeba_toxicized_colony = false);
 

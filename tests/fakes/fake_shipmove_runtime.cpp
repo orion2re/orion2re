@@ -4,7 +4,7 @@
 #include <memory>
 #include "game/legacy_ship_location_codec.h"
 namespace COMBFIND {
-    void __cdecl Process_Retreating_Ships() {}
+    void Process_Retreating_Ships(game::s_game_state&) {}
 }
 #include "../fixtures/star_roster.h"
 #include "../fixtures/colony_roster.h"
