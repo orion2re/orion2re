@@ -42,6 +42,7 @@ namespace KEN {
      * count: Number of valid entries in weights.
      */
     uint16_t __cdecl Get_Weighted_Choice(uint16_t* weights, int16_t count);
+    uint16_t Get_Weighted_Choice(game::s_game_state& state, uint16_t* weights, int16_t count);
 
     /* Collects derelict reward applications for the specified player.
      * player_idx: Player receiving the derelict reward.

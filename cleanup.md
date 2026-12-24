@@ -759,6 +759,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Resolve bankruptcy and deferred ship retirement in the supplied world.
         Preserve liquidation priorities, tie draws, notices, and retirement
         timing. Keep ship-icon refresh live-only.
+  - [x] Advance triggered and ongoing events in the supplied world. Keep event
+        selection and presentation separate, and supply damage application,
+        monster spawning, and warp-beast attacks at the live boundary.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn
