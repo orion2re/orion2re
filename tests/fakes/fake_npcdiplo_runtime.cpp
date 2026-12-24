@@ -43,7 +43,7 @@ namespace COLCALC {
         return Player_May_Get_Tech_App(player, app);
     }
 
-    bool __cdecl May_Surrender_Empire(game::id_player, game::id_player) {
+    bool May_Surrender_Empire(const game::s_game_state&, game::id_player, game::id_player) {
         return true;
     }
 }

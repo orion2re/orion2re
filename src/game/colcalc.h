@@ -366,6 +366,7 @@ namespace COLCALC {
     short Colony_Race_Pop_Limit(const game::s_game_state& world, const s_colony* colony, int16_t population_group);
 
     int16_t __cdecl Get_Player_Max_Population(game::id_player player_idx);
+    int16_t Get_Player_Max_Population(const game::s_game_state& state, game::id_player player);
     int __cdecl Best_Leader_Diplomat_Bonus(game::id_player player_idx);
     int Best_Leader_Diplomat_Bonus(const game::s_game_state& state, game::id_player player);
 
@@ -464,6 +465,7 @@ namespace COLCALC {
     void __cdecl Do_Surrender_Star(int16_t star_idx, game::id_player old_owner, game::id_player new_owner);
 
     bool __cdecl May_Surrender_Empire(game::id_player player_idx, game::id_player target_idx);
+    bool May_Surrender_Empire(const game::s_game_state& state, game::id_player player, game::id_player target);
 
     int32_t __cdecl Sort_star_weights(const void* a, const void* b);
 

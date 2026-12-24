@@ -36,12 +36,15 @@ namespace diplomac {
         int16_t incident, int16_t system, int16_t value);
 
     void __cdecl Declare_War(game::id_player player_idx, game::id_player target_idx);
+    void Declare_War(game::s_game_state& state, game::id_player player, game::id_player target);
 
     void __cdecl Declare_Peace(game::id_player p1, game::id_player p2);
+    void Declare_Peace(game::s_game_state& state, game::id_player p1, game::id_player p2);
 
     int __cdecl Fleet_Comparison(game::id_player player_idx, game::id_player opponent_idx);
 
     void __cdecl Break_Treaties(game::id_player initiator_idx, game::id_player target_idx);
+    void Break_Treaties(game::s_game_state& state, game::id_player initiator, game::id_player target);
 
     void __cdecl Break_Trade(game::id_player p1_idx, game::id_player p2_idx);
 
@@ -104,7 +107,7 @@ namespace diplomac {
 
     void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state& state, game::id_player viewer);
 
-    void __cdecl NPC_Sneak_Attacks();
+    void NPC_Sneak_Attacks(game::s_game_state& state);
 
     /**
      * Evaluates whether an AI player escalates toward threats, demands, or a sneak attack.
@@ -114,9 +117,9 @@ namespace diplomac {
      * @param out_message_id Receives the diplomacy message id for the chosen action.
      * @param out_unused Preserved unused output slot from the original call signature.
      */
-    int16_t __cdecl Sneak_Attack_Evaluations(game::id_player player_idx, game::id_player target_idx, int16_t* out_eval_threshold, int16_t* out_message_id, int16_t* out_unused, s_demand_draft& draft);
 
     int16_t __cdecl Get_Player_Diplomacy_Personality(game::id_player player_idx, game::id_player target_idx);
+    int16_t Get_Player_Diplomacy_Personality(const game::s_game_state& state, game::id_player player, game::id_player target);
 
     int16_t __cdecl Get_War_Count(game::id_player player_idx, game::id_player exclude_idx);
 
@@ -148,20 +151,23 @@ namespace diplomac {
     void __cdecl Set_Demands(game::id_player current_player, game::id_player target_player, const s_demand_draft& draft);
 
     void __cdecl Start_Tribute_Treaty(game::id_player player_idx, game::id_player target_idx, int16_t amount);
+    void Start_Tribute_Treaty(game::s_game_state& state, game::id_player player, game::id_player target, int16_t amount);
 
     int __cdecl Fleet_Strength_Comparison(game::id_player player_idx_1, game::id_player player_idx_2);
+    int Fleet_Strength_Comparison(const game::s_game_state& state, game::id_player player, game::id_player target);
 
     int __cdecl Tech_Strength_Comparison(game::id_player player_idx1, game::id_player player_idx2);
 
     int __cdecl Maintenance_Strength_Comparison(game::id_player player_idx_1, game::id_player player_idx_2);
 
     void __cdecl Start_Treaty(game::id_player p1, game::id_player p2, int16_t treaty_type);
+    void Start_Treaty(game::s_game_state& state, game::id_player p1, game::id_player p2, int16_t treaty_type);
 
     void __cdecl Adjust_Diplomat_Modifiers(game::id_player player_idx, game::id_player target_idx);
+    void Adjust_Diplomat_Modifiers(game::s_game_state& state, game::id_player player, game::id_player target);
 
     void __cdecl Get_Declare_War_Message(game::id_player player_a_idx, game::id_player player_b_idx, int16_t* msg_id);
 
-    void __cdecl Clear_Last_Threat_Turn(game::id_player player_idx_1, game::id_player player_idx_2);
 
     int16_t __cdecl Find_Worst_Modifier(game::id_player player_idx, game::id_player target_idx);
 

@@ -4,6 +4,7 @@
 #include "object_ids.h"
 
 namespace newtech { struct s_competition_scores; }
+namespace game { struct s_tech_grant_context; }
 
 namespace npcdiplo {
     int32_t Tech_Trade_Value(game::id_player player, game::id_player other, int16_t tech_app_idx,
@@ -52,37 +53,12 @@ namespace npcdiplo {
     void NPC_Tech_Exchange_Check(game::s_game_state& state, game::id_player player, game::id_player target);
 
     /// Runs the main NPC diplomacy turn pipeline.
-    void __cdecl NPC_Diplomacy();
-
-    /// Applies periodic relation penalties for empires that out-expand their rivals.
-    void __cdecl NPC_Diplomacy_Buildup_Penalties();
-
-    /// Updates ongoing diplomatic threat levels between empires.
-    void __cdecl NPC_Threats();
-
-    /// Runs AI-only treaty, trade, research, and tribute negotiations.
-    void __cdecl NPC_To_NPC_Treaty_Negotiations();
-
-    /// Forces a player to honor an alliance against eligible enemies.
-    /// @param player_idx Player being checked for alliance obligations.
-    /// @param ally_idx Allied player whose wars may be inherited.
-    void __cdecl Honor_Alliances(game::id_player player, game::id_player ally);
-
-    /// Breaks treaty combinations that conflict with existing inter-empire treaty states.
-    void __cdecl Eliminate_NPC_Treaty_Conflicts();
-
-    /// Placeholder hook with no current behavior.
-    void __cdecl NoOp3();
-
-    /// Evaluates and executes NPC declarations of war.
-    void __cdecl NPC_Declarations_Of_War();
-
-    /// Evaluates peace and surrender outcomes for ongoing NPC wars.
-    void __cdecl NPC_Peace_Negotiations();
+    void NPC_Diplomacy(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
 
     /// Checks whether an NPC should surrender and selects a surrender target when possible.
     /// @param player_idx Player being evaluated for surrender.
     game::id_player __cdecl NPC_Surrender_Check(game::id_player player);
+    game::id_player NPC_Surrender_Check(game::s_game_state& state, game::id_player player);
 
     /// Builds the list of acceptable technology exchange pairs for two players.
     /// @param player_a Player offering technologies.
@@ -91,9 +67,6 @@ namespace npcdiplo {
     /// @param out_tech_index Receives candidate target technology indices.
     /// @param out_human_tech_index Receives matching offered technology indices.
     void __cdecl Get_Exchange_Tech_List(game::id_player offerer, game::id_player recipient, int16_t* out_count, uint8_t* out_tech_index, uint8_t* out_human_tech_index);
-
-    /// Performs direct NPC-to-NPC technology trades.
-    void __cdecl NPC_Tech_Exchange();
 
     /// Applies treaty jealousy penalties using the supplied state's difficulty and RNG.
     void NPC_Treaty_Hatred(game::s_game_state& state);

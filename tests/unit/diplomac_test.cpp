@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include <memory>
+#include "../fixtures/game_state.h"
 #include "../fixtures/star_roster.h"
 
 #include "doctest/doctest.h"
@@ -540,6 +541,85 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "alternate diplomacy selects propos
     }
 
     diplomac::alternate_diplomacy = 0;
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC diplomacy chooses surrender or peace before exchanging technologies in the supplied world") {
+    constexpr game::id_player weakened{0}, rival{1}, partner{2};
+    test::s_saved_value surrender_delay{npcdiplo::ai_surrender_delay};
+    test::s_saved_value jump_gate{TECHDATA::technology_applications[TECH_APP_JUMP_GATE]};
+    test::s_saved_value star_gate{TECHDATA::technology_applications[TECH_APP_STAR_GATE]};
+    test::s_saved_value physics{TECHDATA::technology_fields[TECH_FIELD_PHYSICS]};
+    npcdiplo::ai_surrender_delay = 150;
+    TECHDATA::technology_applications[TECH_APP_JUMP_GATE].tech_field_id = TECH_FIELD_PHYSICS;
+    TECHDATA::technology_applications[TECH_APP_STAR_GATE].tech_field_id = TECH_FIELD_PHYSICS;
+    TECHDATA::technology_fields[TECH_FIELD_PHYSICS].cost = 100;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 3;
+    state.stardate = 35151; // Slot zero is scheduled to exchange technology.
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.random_seed = 8;
+    for (const auto player : {weakened, rival, partner}) {
+        auto& record = state.players[player.id];
+        record.personality = PLAYER_PERSONALITY_PACIFIST;
+        record.objectives = PLAYER_OBJECTIVE_EXPANSIONIST;
+        record.surrender_to = game::NO_PLAYER;
+        record.sneak_attack_planet = game::NO_PLANET;
+        record.home_planet_id = game::NO_PLANET;
+    }
+    auto& first = state.players[weakened.id];
+    auto& second = state.players[rival.id];
+    auto& third = state.players[partner.id];
+    first.total_pop = 1;
+    second.total_pop = 50;
+    third.total_pop = 100;
+    first.contact[rival.id] = second.contact[weakened.id] = 1;
+    first.contact[partner.id] = third.contact[weakened.id] = 1;
+    first.treaty[rival.id] = second.treaty[weakened.id] = 4;
+    first.relations[rival.id] = second.relations[weakened.id] = -100;
+    first.relations[partner.id] = third.relations[weakened.id] = 100;
+    first.colony_war_losses[rival.id] = 20;
+    first.time_since_last_attack[rival.id] = 80;
+    first.diplomacy_incident[rival.id] = 1;
+    first.diplomacy_severity[rival.id] = -200;
+    first.tech_applications[TECH_APP_JUMP_GATE] = TECH_RESEARCH_STATUS_RESEARCHED;
+    third.tech_applications[TECH_APP_STAR_GATE] = TECH_RESEARCH_STATUS_RESEARCHED;
+
+    auto early = std::make_unique<game::s_game_state>(state);
+    early->stardate = 35001; // Same calendar slot, but surrender is not available.
+    const auto early_before = std::make_unique<game::s_game_state>(*early);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto run = [](game::s_game_state& world) {
+        const game::s_tech_grant_context context{world.rules.game_difficulty, 0, world.stardate, 0, false};
+        npcdiplo::NPC_Diplomacy(world, context);
+    };
+
+    run(state);
+    DOCTEST_CHECK(first.threats[rival.id] == 1);
+    DOCTEST_CHECK(second.threats[weakened.id] == 1);
+    DOCTEST_CHECK(first.treaty[rival.id] == 4); // Surrender queues a transfer; it doesn't declare peace.
+    DOCTEST_CHECK(first.surrender_to == partner);
+    const auto& event = state.events.records[EVENT_EMPIRE_SURRENDERS];
+    DOCTEST_CHECK(event.status == 1);
+    DOCTEST_CHECK(event.player == weakened);
+    DOCTEST_CHECK(event.target_id == 2);
+    DOCTEST_CHECK(first.tech_applications[TECH_APP_STAR_GATE] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(third.tech_applications[TECH_APP_JUMP_GATE] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(state.random_seed == 1846584234u);
+    DOCTEST_CHECK(*early == *early_before);
+
+    run(*early);
+    DOCTEST_CHECK(early->players[weakened.id].surrender_to == game::NO_PLAYER);
+    DOCTEST_CHECK(early->players[weakened.id].treaty[rival.id] == 3);
+    DOCTEST_CHECK(early->players[rival.id].treaty[weakened.id] == 3);
+    DOCTEST_CHECK(early->players[weakened.id].threats[rival.id] == 0);
+    DOCTEST_CHECK(early->players[weakened.id].colony_war_losses[rival.id] == 0);
+    DOCTEST_CHECK(early->events.records[EVENT_EMPIRE_SURRENDERS].status == 0);
+    DOCTEST_CHECK(early->players[weakened.id].tech_applications[TECH_APP_STAR_GATE] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(early->players[partner.id].tech_applications[TECH_APP_JUMP_GATE] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(early->random_seed == 18826901u);
+    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "demand drafts remain independent until explicitly published") {

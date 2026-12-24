@@ -102,9 +102,15 @@ namespace npcdiplo {
     }
 
     game::id_player __cdecl NPC_Surrender_Check(game::id_player player) {
+        return NPC_Surrender_Check(game::current_state, player);
+    }
+
+    game::id_player NPC_Surrender_Check(game::s_game_state& state, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return game::NO_PLAYER;
         const auto player_idx = player.id;
-        s_player* plr = &game::current_state.players[player_idx];
+        const auto& players = state.players;
+        const auto count = state.player_count;
+        const auto* plr = &players[player_idx];
 
         // Already surrendered
         if (plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
@@ -112,26 +118,26 @@ namespace npcdiplo {
         }
 
         // Too early for surrender
-        if ((game::current_state.stardate - 35000) < ai_surrender_delay) {
+        if ((state.stardate - 35000) < ai_surrender_delay) {
             return game::NO_PLAYER;
         }
 
         int32_t max_pop = 1;
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (i != player_idx && !game::current_state.players[i].eliminated) {
-                if (max_pop < game::current_state.players[i].total_pop) {
-                    max_pop = game::current_state.players[i].total_pop;
+        for (int16_t i = 0; i < count; ++i) {
+            if (i != player_idx && !players[i].eliminated) {
+                if (max_pop < players[i].total_pop) {
+                    max_pop = players[i].total_pop;
                 }
             }
         }
 
         int32_t max_strength = 1;
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
+        for (int16_t i = 0; i < count; ++i) {
+            for (int16_t j = 0; j < count; ++j) {
                 if (i != player_idx && j != player_idx && i != j) {
-                    if (!game::current_state.players[i].eliminated && !game::current_state.players[j].eliminated) {
-                        if (max_strength < game::current_state.players[i].total_ship_strength[j]) {
-                            max_strength = game::current_state.players[i].total_ship_strength[j];
+                    if (!players[i].eliminated && !players[j].eliminated) {
+                        if (max_strength < players[i].total_ship_strength[j]) {
+                            max_strength = players[i].total_ship_strength[j];
                         }
                     }
                 }
@@ -140,8 +146,8 @@ namespace npcdiplo {
 
         int32_t contact_count = 0;
         int32_t total_strength_vs_npc = 0;
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (i != player_idx && plr->contact[i] == 1 && !game::current_state.players[i].eliminated) {
+        for (int16_t i = 0; i < count; ++i) {
+            if (i != player_idx && plr->contact[i] == 1 && !players[i].eliminated) {
                 contact_count++;
                 total_strength_vs_npc += plr->total_ship_strength[i];
             }
@@ -170,7 +176,7 @@ namespace npcdiplo {
         if (total_pop < 1) total_pop = 1;
 
         int16_t losses = 0;
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
+        for (int16_t i = 0; i < count; ++i) {
             if (i != player_idx) {
                 losses += plr->colony_war_losses[i];
             }
@@ -183,7 +189,7 @@ namespace npcdiplo {
             surrender_prob = loss_factor;
         }
 
-        if ((int32_t)game_random::Random(100) > surrender_prob) {
+        if ((int32_t)game_random::Random(state, 100) > surrender_prob) {
             return game::NO_PLAYER;
         }
 
@@ -191,14 +197,14 @@ namespace npcdiplo {
         int16_t best_pop = 0;
 
         // Search 1: Pick best contact (max pop) with no war.
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (plr->contact[i] == 1 && i != player_idx && !game::current_state.players[i].eliminated) {
-                if (!COLCALC::May_Surrender_Empire(player, game::current_state.players[i].id)) continue;
-                if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) continue;
+        for (int16_t i = 0; i < count; ++i) {
+            if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                if (!COLCALC::May_Surrender_Empire(state, player, players[i].id)) continue;
+                if (players[i].objectives == PLAYER_OBJECTIVE_HUMAN) continue;
                 if (plr->treaty[i] >= 4 /* NO_WAR */) continue;
-                if (best_pop <= game::current_state.players[i].total_pop) {
-                    best_target = game::current_state.players[i].id;
-                    best_pop = game::current_state.players[i].total_pop;
+                if (best_pop <= players[i].total_pop) {
+                    best_target = players[i].id;
+                    best_pop = players[i].total_pop;
                 }
             }
         }
@@ -206,44 +212,44 @@ namespace npcdiplo {
         if (best_target == game::NO_PLAYER) {
             // Search 2: Pick best contact with minimal pop.
             best_pop = 0;
-            for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-                if (plr->contact[i] == 1 && i != player_idx && !game::current_state.players[i].eliminated) {
-                    if (game::current_state.players[i].objectives != PLAYER_OBJECTIVE_HUMAN &&
-                        COLCALC::May_Surrender_Empire(player, game::current_state.players[i].id)) {
-                        if (best_pop > game::current_state.players[i].total_pop) {
-                            best_target = game::current_state.players[i].id;
-                            best_pop = game::current_state.players[i].total_pop;
+            for (int16_t i = 0; i < count; ++i) {
+                if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                    if (players[i].objectives != PLAYER_OBJECTIVE_HUMAN &&
+                        COLCALC::May_Surrender_Empire(state, player, players[i].id)) {
+                        if (best_pop > players[i].total_pop) {
+                            best_target = players[i].id;
+                            best_pop = players[i].total_pop;
                         }
                     }
                 }
             }
         }
 
-        if (best_target == game::NO_PLAYER && game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (best_target == game::NO_PLAYER && state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             // Search 3: Low difficulty fallback.
             best_pop = 0;
-            for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-                if (plr->contact[i] == 1 && i != player_idx && !game::current_state.players[i].eliminated) {
-                    if (COLCALC::May_Surrender_Empire(player, game::current_state.players[i].id) &&
+            for (int16_t i = 0; i < count; ++i) {
+                if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                    if (COLCALC::May_Surrender_Empire(state, player, players[i].id) &&
                         plr->treaty[i] < 4 /* NO_WAR */) {
-                        if (best_pop > game::current_state.players[i].total_pop) {
-                            best_target = game::current_state.players[i].id;
-                            best_pop = game::current_state.players[i].total_pop;
+                        if (best_pop > players[i].total_pop) {
+                            best_target = players[i].id;
+                            best_pop = players[i].total_pop;
                         }
                     }
                 }
             }
         }
 
-        if (best_target == game::NO_PLAYER && game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
+        if (best_target == game::NO_PLAYER && state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
             // Search 4: Final low difficulty fallback (Max Pop)
             best_pop = 0;
-            for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-                if (plr->contact[i] == 1 && i != player_idx && !game::current_state.players[i].eliminated) {
-                    if (COLCALC::May_Surrender_Empire(player, game::current_state.players[i].id)) {
-                        if (best_pop < game::current_state.players[i].total_pop) {
-                            best_target = game::current_state.players[i].id;
-                            best_pop = game::current_state.players[i].total_pop;
+            for (int16_t i = 0; i < count; ++i) {
+                if (plr->contact[i] == 1 && i != player_idx && !players[i].eliminated) {
+                    if (COLCALC::May_Surrender_Empire(state, player, players[i].id)) {
+                        if (best_pop < players[i].total_pop) {
+                            best_target = players[i].id;
+                            best_pop = players[i].total_pop;
                         }
                     }
                 }
