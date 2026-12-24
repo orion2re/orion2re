@@ -3,25 +3,30 @@
 namespace npcdiplo {
     uint16_t ai_surrender_delay = 150;
 
-    int32_t Tech_Trade_Value(
+    static int32_t Tech_Trade_Value(const game::s_game_state& state,
         game::id_player recipient,
         game::id_player other,
         int16_t tech_app_idx,
         const newtech::s_competition_scores& scores) {
-        s_player* player = &game::current_state.players.at(recipient.id);
+        const auto* player = &state.players.at(recipient.id);
         if (player->tech_applications[tech_app_idx] == TECH_RESEARCH_STATUS_RESEARCHED ||
-            !COLCALC::Player_May_Get_Tech_App(player, tech_app_idx)) {
+            !COLCALC::Player_May_Get_Tech_App(player, tech_app_idx, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
             return 0;
         }
 
-        int32_t tech_value = newtech::Calc_Tech_Value(recipient, tech_app_idx, scores);
+        int32_t tech_value = newtech::Calc_Tech_Value(state, recipient, tech_app_idx, scores);
         if (tech_value == 0 &&
             player->objectives == PLAYER_OBJECTIVE_HUMAN &&
-            game::current_state.players.at(other.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+            state.players.at(other.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             return 1;
         }
 
         return tech_value;
+    }
+
+    int32_t Tech_Trade_Value(game::id_player recipient, game::id_player other, int16_t tech_app_idx,
+        const newtech::s_competition_scores& scores) {
+        return Tech_Trade_Value(game::current_state, recipient, other, tech_app_idx, scores);
     }
 
     int __cdecl reverse_compare_tech(const void* a, const void* b) {
@@ -38,33 +43,41 @@ namespace npcdiplo {
         int16_t* tech_count,
         int16_t sort_flag,
         newtech::s_competition_scores* prepared_scores) {
+        Get_Differential_Tech_List(game::current_state, player, other, min_tech_value, max_tech_value,
+            tech_list_indices, tech_list_values, tech_count, sort_flag, prepared_scores);
+    }
+
+    void Get_Differential_Tech_List(const game::s_game_state& state, game::id_player player, game::id_player other,
+        uint32_t min_tech_value, uint32_t max_tech_value, uint8_t* tech_list_indices, int32_t* tech_list_values,
+        int16_t* tech_count, int16_t sort_flag, newtech::s_competition_scores* prepared_scores) {
         *tech_count = 0;
 
         if (player.id >= MAX_PLAYERS || other.id >= MAX_PLAYERS) return;
         const auto player_idx = player.id;
         const auto other_player_idx = other.id;
-        const auto scores = newtech::Competition_Tech_Scores(player);
+        const auto scores = newtech::Competition_Tech_Scores(state, player);
+        const auto& recipient = state.players[player_idx];
         if (prepared_scores) *prepared_scores = scores;
         s_npcdiplo_tech human_tech[TECH_APP_COUNT];
 
         for (int16_t tech_idx = 0; tech_idx < 204; ++tech_idx) {
-            if (game::current_state.players[other_player_idx].tech_applications[tech_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                uint32_t tech_value = Tech_Trade_Value(player, other, tech_idx, scores);
+            if (state.players[other_player_idx].tech_applications[tech_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                uint32_t tech_value = Tech_Trade_Value(state, player, other, tech_idx, scores);
 
-                if (tech_idx == TECH_APP_CONFEDERATION && game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_FEUDAL) {
+                if (tech_idx == TECH_APP_CONFEDERATION && recipient.traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_FEUDAL) {
                     tech_value = 0;
                 }
-                if (tech_idx == TECH_APP_IMPERIUM && game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_DICTATORSHIP) {
+                if (tech_idx == TECH_APP_IMPERIUM && recipient.traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_DICTATORSHIP) {
                     tech_value = 0;
                 }
-                if (tech_idx == TECH_APP_FEDERATION && game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_DEMOCRACY) {
+                if (tech_idx == TECH_APP_FEDERATION && recipient.traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_DEMOCRACY) {
                     tech_value = 0;
                 }
-                if (tech_idx == TECH_APP_GALACTIC_UNIFICATION && game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_UNIFICATION) {
+                if (tech_idx == TECH_APP_GALACTIC_UNIFICATION && recipient.traits[TRAIT_CURRENT_GOVERNMENT] != GOVERNMENT_UNIFICATION) {
                     tech_value = 0;
                 }
 
-                if (!COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_idx], tech_idx)) {
+                if (!COLCALC::Player_May_Get_Tech_App(&recipient, tech_idx, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
                     tech_value = 0;
                 }
 

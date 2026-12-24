@@ -64,9 +64,9 @@ namespace diplomac {
     void Clear_Diplomacy_Messages(game::s_game_state& state);
     void Diplomacy_Growth(game::s_game_state& state, AIDATA::s_state& ai);
 
-    void Determine_First_Contacts();
+    void Determine_First_Contacts(game::s_game_state& state);
 
-    void Determine_Diplomacy_Messages();
+    void Determine_Diplomacy_Messages(game::s_game_state& state);
 
     void __cdecl Limit_Treaty_Modifiers();
 

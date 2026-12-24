@@ -66,6 +66,83 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relat
     DOCTEST_CHECK(game::current_state.council.next_meeting_turn == 25);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "contact, treaty escalation and peace terms resolve in the supplied world") {
+    constexpr game::id_player human{0}, newcomer{1}, bound_ally{2}, negotiator{3};
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 4;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.next_star_id = 70000;
+    const auto contact_star = game::Create_Star(state);
+    DOCTEST_REQUIRE(contact_star);
+    std::ranges::fill(diplodef::personality_relation_modifiers, 0);
+
+    auto& viewer = state.players[human.id];
+    viewer.objectives = PLAYER_OBJECTIVE_HUMAN;
+    auto& greeting = state.players[newcomer.id];
+    auto& ally = state.players[bound_ally.id];
+    auto& envoy = state.players[negotiator.id];
+    for (const auto id : {newcomer, bound_ally, negotiator}) {
+        viewer.contact[id.id] = 1;
+        state.players[id.id].contact[human.id] = 1;
+    }
+    viewer.treaty[newcomer.id] = greeting.treaty[human.id] = 2;
+    greeting.treaty_modifier[human.id] = 180;
+    viewer.first_contact[bound_ally.id] = viewer.first_contact[negotiator.id] = 1;
+    ally.personality = PLAYER_PERSONALITY_HONORABLE;
+    viewer.treaty[bound_ally.id] = ally.treaty[human.id] = 1;
+    viewer.trade_treaty[bound_ally.id] = ally.trade_treaty[human.id] = 1;
+    viewer.research_treaty[bound_ally.id] = ally.research_treaty[human.id] = 1;
+    viewer.tribute_treaty[bound_ally.id] = 40;
+    ally.diplomacy_incident[human.id] = 10;
+    ally.diplomacy_severity[human.id] = -1000;
+    viewer.treaty[negotiator.id] = envoy.treaty[human.id] = 5;
+    envoy.time_since_last_attack[human.id] = 40;
+    envoy.trust_worthiness[human.id] = -5;
+
+    auto council_war = std::make_unique<game::s_game_state>(state);
+    council_war->council.phase = game::e_council_phase::other_nominee_won;
+    const auto council_before = std::make_unique<game::s_game_state>(*council_war);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    diplomac::Determine_First_Contacts(state);
+    DOCTEST_CHECK(viewer.first_contact[newcomer.id] == 1);
+    DOCTEST_CHECK(viewer.treaty[newcomer.id] == 0);
+    DOCTEST_CHECK(greeting.treaty[human.id] == 0);
+    DOCTEST_CHECK(greeting.diplomacy_incident[human.id] == 17);
+    DOCTEST_CHECK(greeting.diplomacy_system[human.id] == *contact_star);
+    DOCTEST_CHECK(state.random_seed == 0);
+
+    diplomac::Determine_Diplomacy_Messages(state);
+    DOCTEST_CHECK(greeting.diplomacy_message[human.id] == greeting.personality + 1);
+    DOCTEST_CHECK(int(greeting.treaty_modifier[human.id]) == 120);
+    DOCTEST_CHECK(ally.diplomacy_message[human.id] == 'B');
+    DOCTEST_CHECK(ally.dishonored_flag[human.id] == 1);
+    DOCTEST_CHECK(viewer.dishonored_flag[bound_ally.id] == 1);
+    DOCTEST_CHECK(viewer.treaty[bound_ally.id] == 5);
+    DOCTEST_CHECK(ally.treaty[human.id] == 5);
+    DOCTEST_CHECK(int(ally.relations[human.id]) == -93);
+    DOCTEST_CHECK(ally.trade_treaty[human.id] == 0);
+    DOCTEST_CHECK(ally.research_treaty[human.id] == 0);
+    DOCTEST_CHECK(int(viewer.tribute_treaty[bound_ally.id]) == 0);
+    DOCTEST_CHECK(int(envoy.trust_worthiness[human.id]) == -15);
+    DOCTEST_CHECK(envoy.diplomacy_message[human.id] == 'U');
+    DOCTEST_CHECK(envoy.time_since_last_attack[human.id] == 0);
+    DOCTEST_CHECK(int(envoy.diplomacy_proposal_tribute_bribe[human.id]) == 2);
+    DOCTEST_CHECK(int(viewer.diplomacy_proposal_tribute_bribe[negotiator.id]) == 2);
+    DOCTEST_CHECK(state.random_seed == 2951033815u); // Treaty penalties, war, then peace and tribute rolls.
+    DOCTEST_CHECK(*council_war == *council_before);
+
+    diplomac::Determine_First_Contacts(*council_war);
+    diplomac::Determine_Diplomacy_Messages(*council_war);
+    DOCTEST_CHECK(council_war->players[newcomer.id].diplomacy_message[human.id] == 0);
+    DOCTEST_CHECK(council_war->players[bound_ally.id].diplomacy_message[human.id] == '{');
+    DOCTEST_CHECK(council_war->players[bound_ally.id].trade_treaty[human.id] == 1);
+    DOCTEST_CHECK(council_war->players[negotiator.id].diplomacy_message[human.id] == 0);
+    DOCTEST_CHECK(council_war->random_seed == 12345u);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC treaty reactions use the supplied relations, difficulty, and RNG") {
     auto hard = std::make_unique<game::s_game_state>();
     hard->player_count = 5;

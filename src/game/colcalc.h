@@ -367,6 +367,7 @@ namespace COLCALC {
 
     int16_t __cdecl Get_Player_Max_Population(game::id_player player_idx);
     int __cdecl Best_Leader_Diplomat_Bonus(game::id_player player_idx);
+    int Best_Leader_Diplomat_Bonus(const game::s_game_state& state, game::id_player player);
 
     bool __cdecl Star_Has_Asteroid_Or_Gas_Giant(int16_t star_index);
 
@@ -467,6 +468,7 @@ namespace COLCALC {
     int32_t __cdecl Sort_star_weights(const void* a, const void* b);
 
     int16_t __cdecl Get_Surrender_System(game::id_player player_idx, game::id_player target_player_idx, int16_t selection_mode);
+    int16_t Get_Surrender_System(game::s_game_state& state, game::id_player player, game::id_player target, int16_t selection_mode);
 
     void __cdecl No_Op1();
 
@@ -598,7 +600,7 @@ namespace COLCALC {
 
     void __cdecl Do_Player_Colony_Post_Production(game::id_player player_idx);
 
-    bool __cdecl Player_Owns_Officer(s_player* plr, s_leader_data* leader);
+    bool __cdecl Player_Owns_Officer(const s_player* plr, const s_leader_data* leader);
 
     /**
      * Recalculates player maintenance totals, command points, and optional maintenance breakdown text.

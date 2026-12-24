@@ -31,6 +31,7 @@ namespace npcdiplo {
     /// @param player_id_1 First player in the pair.
     /// @param player_id_2 Second player in the pair.
     void __cdecl Clear_Last_Proposal_Turn(game::id_player player_id_1, game::id_player player_id_2);
+    void Clear_Last_Proposal_Turn(game::s_game_state& state, game::id_player player_id_1, game::id_player player_id_2);
 
     /// Updates the shared proposal-rejection state after a proposal is accepted or rejected.
     /// @param player_idx Player whose personality drives the adjustment.
@@ -42,11 +43,13 @@ namespace npcdiplo {
     /// @param npc_idx NPC evaluating the proposal chance.
     /// @param player_idx Other player being evaluated.
     bool __cdecl NPC_Good_Proposal_Check(game::id_player npc, game::id_player player);
+    bool NPC_Good_Proposal_Check(game::s_game_state& state, game::id_player npc, game::id_player player);
 
     /// Prepares a technology-exchange proposal when the target has suitable trade candidates.
     /// @param player_idx Proposing player.
     /// @param target_player_idx Target player for the exchange.
     void __cdecl NPC_Tech_Exchange_Check(game::id_player player, game::id_player target);
+    void NPC_Tech_Exchange_Check(game::s_game_state& state, game::id_player player, game::id_player target);
 
     /// Runs the main NPC diplomacy turn pipeline.
     void __cdecl NPC_Diplomacy();
@@ -114,6 +117,9 @@ namespace npcdiplo {
         int16_t* tech_count,
         int16_t sort_flag,
         newtech::s_competition_scores* prepared_scores = nullptr);
+    void Get_Differential_Tech_List(const game::s_game_state& state, game::id_player player, game::id_player other,
+        uint32_t min_tech_value, uint32_t max_tech_value, uint8_t* tech_list_indices, int32_t* tech_list_values,
+        int16_t* tech_count, int16_t sort_flag, newtech::s_competition_scores* prepared_scores = nullptr);
 
     /// Rewrites a diplomacy message into a rejection when proposal fatigue is too high.
     /// @param player_idx Player evaluating the proposal.

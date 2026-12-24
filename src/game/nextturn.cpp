@@ -83,9 +83,9 @@ namespace NEXTTURN {
         INITSHIP::Repair_Ships_At_Colonies(world);
         COLONIZE::Allocate_New_Colony_Slots(world);
         CONTACT::Compute_Contacts(world);
-        diplomac::Determine_First_Contacts();
+        diplomac::Determine_First_Contacts(world);
         SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(world);
-        diplomac::Determine_Diplomacy_Messages();
+        diplomac::Determine_Diplomacy_Messages(world);
         diplomac::End_Of_Turn_Diplomacy_Adjustments(world, MOX::local_player);
 
         if (MOX::game_type == 0 && RUSS::all_ai_game == 0) {
