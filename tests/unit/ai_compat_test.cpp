@@ -3,6 +3,8 @@
 #include "game/legacy_ship_location_codec.h"
 #include "../fixtures/star_roster.h"
 
+#include <ostream>
+
 #include "doctest/doctest.h"
 #include "game/legacy_ids.h"
 #include "game/ship_location_queries.h"
