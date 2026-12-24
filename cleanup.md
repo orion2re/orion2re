@@ -753,6 +753,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Advance Antaran reserves, construction, attack rolls, targeting, and
         deployment in the supplied world. Leave live placement and ship
         allocation at the campaign caller boundary.
+  - [x] Resolve the strategic espionage turn in the supplied world: leader
+        attempts, AI assignments, theft, sabotage, framing, and spy losses.
+        Keep spy policy tables shared and the race-screen bonus lookup live.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

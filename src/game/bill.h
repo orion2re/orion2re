@@ -73,8 +73,10 @@ namespace BILL {
     int8_t __cdecl Get_My_Spy_Mission(game::id_player target);
 
     int16_t __cdecl Get_Their_Spy_Mission(game::id_player player, game::id_player target);
+    int16_t Get_Their_Spy_Mission(const game::s_game_state& state, game::id_player player, game::id_player target);
 
     void __cdecl Set_Their_Spy_Mission(game::id_player player, game::id_player target, int8_t mission);
+    void Set_Their_Spy_Mission(game::s_game_state& state, game::id_player player, game::id_player target, int8_t mission);
 
     int16_t __cdecl Get_My_Agent_Number();
 

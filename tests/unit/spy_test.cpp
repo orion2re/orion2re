@@ -14,7 +14,6 @@ namespace TEST_SPY {
     int Level_Call_Count_();
     int16_t Level_Leader_(int index);
     uint8_t Assassin_Spies_();
-    int Message_Count_();
 }
 
 DOCTEST_TEST_CASE("technology spy bonuses include configured Xeno Psychology") {
@@ -79,7 +78,7 @@ DOCTEST_TEST_CASE("Assassins resolve in descending leader and RNG order") {
     const uint32_t rolls[] = {3, 1, 3};
     TEST_SPY::Set_Random_Results_(rolls, 3);
 
-    spy::Resolve_Assassins();
+    spy::Resolve_Assassins(game::current_state);
 
     DOCTEST_REQUIRE(TEST_SPY::Level_Call_Count_() == 2);
     DOCTEST_CHECK(TEST_SPY::Level_Leader_(0) == 60);
@@ -91,7 +90,7 @@ DOCTEST_TEST_CASE("Assassins resolve in descending leader and RNG order") {
     DOCTEST_CHECK(TEST_SPY::Assassin_Spies_() == 1);
 }
 
-DOCTEST_TEST_CASE("assassination consumes only the supplied world's spies and posts no live notice") {
+DOCTEST_TEST_CASE("assassination consumes spies and posts both notices only in the supplied world") {
     TEST_SPY::Reset_();
     TEST_SPY::Set_Assassin_Spies_(9);
     auto world = std::make_unique<game::s_game_state>(game::current_state);
@@ -106,7 +105,14 @@ DOCTEST_TEST_CASE("assassination consumes only the supplied world's spies and po
     spy::Leader_Assassinates(*world, key);
     DOCTEST_CHECK(world->players[1].spies[0] == ((1u << spy::SPY_COUNT_BITS) | 1));
     DOCTEST_CHECK(TEST_SPY::Assassin_Spies_() == 9);
-    DOCTEST_CHECK(TEST_SPY::Message_Count_() == 0);
+    for (int recipient : {0, 1}) {
+        DOCTEST_REQUIRE(world->message_count[recipient] == 1);
+        const auto message = world->messages[world->first_message[recipient]].View();
+        DOCTEST_CHECK(message.msg_type == MSG_TYPE_SPY_ASSASSINATION);
+        DOCTEST_CHECK(message.u.spy_assassination.attacker.get() == game::id_player{1});
+        DOCTEST_CHECK(message.u.spy_assassination.leader_owner.get() == game::id_player{0});
+        DOCTEST_CHECK(game::current_state.message_count[recipient] == 0);
+    }
     DOCTEST_CHECK(TEST_SPY::Random_Call_Count_() == 0);
     DOCTEST_CHECK(world->random_seed == 12345u);
     DOCTEST_CHECK(game::current_state.random_seed == live_seed);
@@ -184,7 +190,7 @@ DOCTEST_TEST_CASE("technology theft can frame a player with no spies") {
 
     auto blamed = game::current_state.players[attacker_idx].id;
     DOCTEST_CHECK(spy::Frame_Another(
-        game::current_state.players[attacker_idx].id, game::current_state.players[victim_idx].id, &blamed, -1));
+        game::current_state, game::current_state.players[attacker_idx].id, game::current_state.players[victim_idx].id, &blamed, -1));
     DOCTEST_CHECK(blamed == framed_player->id);
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(game::current_state.players[framed_idx].id, game::current_state.players[victim_idx].id) == 0);
 }
