@@ -34,6 +34,7 @@ namespace REPORT {
      * @param star_idx Star to inspect.
      */
     game::id_colony __cdecl Player_Colony_Base_At_Star(game::id_player player_idx, int16_t star_idx);
+    game::id_colony Player_Colony_Base_At_Star(const game::s_game_state& state, game::id_player player, game::id_star star);
     /**
      * Returns the first matching ship type at a star for the requested owner.
      * @param owner Ship owner to match.
@@ -42,6 +43,7 @@ namespace REPORT {
      * @param include_just_built Nonzero to include ships flagged as newly built.
      */
     s_ship_data* __cdecl Player_Ship_Type_At_Star(game::id_player owner, int16_t ship_type, int16_t location, int8_t include_just_built);
+    s_ship_data* Player_Ship_Type_At_Star(game::s_game_state& state, game::id_player owner, int16_t ship_type, int16_t location, int8_t include_just_built);
     /**
      * Checks whether the player has a turn-summary message worth showing.
      * @param player_idx Player whose messages are being checked.

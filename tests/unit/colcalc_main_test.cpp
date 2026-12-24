@@ -410,6 +410,106 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds in the supplied world without changing live rosters") {
+    constexpr game::id_player ai{0}, human{1};
+    constexpr game::id_ship colony_ship{90000}, outpost_ship{90001};
+    test::s_saved_value saved_first_pop{COLONIZE::first_pop_to_production};
+    COLONIZE::first_pop_to_production = 0;
+    TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 200;
+    COLCALC::minerals_per_mine[MINERAL_RESOURCE_ULTRA_POOR] = 1;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.stardate = 35100; // The reservation rotation starts with slot zero.
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90002;
+    state.players[ai.id].objectives = PLAYER_OBJECTIVE_EXPANSIONIST;
+    state.players[human.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[human.id].home_planet_id = game::NO_PLANET;
+    state.message_capacity[ai.id] = 4;
+
+    const auto settled = game::Create_Star(state, {.x = 120});
+    const auto full = game::Create_Star(state, {.x = 180});
+    const auto frontier = game::Create_Star(state, {.x = 240});
+    DOCTEST_REQUIRE(settled);
+    DOCTEST_REQUIRE(full);
+    DOCTEST_REQUIRE(frontier);
+    const auto add_planet = [&](game::id_star star, int orbit) {
+        const auto planet = game::Create_Planet(state, {.star_id = star, .planet_type = PLANET_TYPE_PLANET,
+            .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+            .climate = PLANET_CLIMATE_TERRAN, .food_per_farmer = 4, .max_population = 10});
+        DOCTEST_REQUIRE(planet);
+        state.stars.at(star).orbit_planet_ids[orbit] = *planet;
+        return *planet;
+    };
+    const auto home = add_planet(*settled, 0);
+    const auto first_site = add_planet(*settled, 1);
+    const auto second_site = add_planet(*settled, 2);
+    const auto occupied = add_planet(*full, 0);
+    const auto outpost_site = add_planet(*frontier, 0);
+    const auto add_base = [&](game::id_planet planet) {
+        const auto key = game::Create_Colony(state, {.owner = ai, .planet_id = planet, .n_pops = 1});
+        DOCTEST_REQUIRE(key);
+        state.planets.at(planet).colony_id = *key;
+        state.colonies.at(*key).buildings[BUILDING_COLONY_BASE] = 1;
+        return *key;
+    };
+    const auto used_base = add_base(home);
+    const auto redundant_base = add_base(occupied);
+    state.players[ai.id].home_planet_id = home;
+
+    ship_slots::Resize(state, 2);
+    const auto add_ship = [&](int row, game::id_ship key, game::id_player owner, game::id_star star, int8_t type) {
+        s_ship_data ship{};
+        ship.id = key;
+        ship.owner = factions::From_Player(owner);
+        ship.officer_id = game::NO_LEADER;
+        ship.position.Set({game::e_ship_location::at_star, star});
+        ship.d.ship_type = type;
+        ship_slots::Put(state, row, ship);
+    };
+    add_ship(0, colony_ship, ai, *settled, SHIP_TYPE_COLONY);
+    add_ship(1, outpost_ship, human, *frontier, SHIP_TYPE_OUTPOST);
+
+    // Same keys, but no reserved sites yet in the second world.
+    auto other = std::make_unique<game::s_game_state>(state);
+    const auto other_before = std::make_unique<game::s_game_state>(*other);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(*other, outpost_ship, *frontier, outpost_site, human, true));
+    DOCTEST_CHECK(*other == *other_before);
+
+    COLONIZE::Allocate_New_Colony_Slots(state);
+    DOCTEST_CHECK((state.colony_reservations[ai.id] == std::vector{game::id_colony{72002}, game::id_colony{72004}}));
+    DOCTEST_CHECK((state.colony_reservations[human.id] == std::vector{game::id_colony{72003}}));
+    DOCTEST_CHECK(state.colonies.at(redundant_base).buildings[BUILDING_COLONY_BASE] == 0);
+    DOCTEST_CHECK(state.players[ai.id].bc == 100);
+    DOCTEST_REQUIRE(state.message_count[ai.id] == 1);
+    const auto notice = state.messages[0].View();
+    DOCTEST_CHECK(notice.u.colony.planet_id.get() == occupied);
+    DOCTEST_CHECK(notice.u.colony.subtype == MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED);
+    DOCTEST_CHECK(notice.u.colony.c.scrap.refund_bc == 100);
+
+    COLONIZE::All_AI_Colonize(state);
+    DOCTEST_CHECK(state.planets.at(first_site).colony_id == game::id_colony{72002});
+    DOCTEST_CHECK(state.planets.at(second_site).colony_id == game::id_colony{72004});
+    DOCTEST_CHECK(state.colonies.at(used_base).buildings[BUILDING_COLONY_BASE] == 0);
+    DOCTEST_CHECK(int(state.ships.at(colony_ship).status) == 5);
+    DOCTEST_CHECK(state.colony_reservations[ai.id].empty());
+    DOCTEST_CHECK(state.planets.at(outpost_site).colony_id == game::NO_COLONY);
+    DOCTEST_REQUIRE(COLONIZE::Found_From_Ship(state, outpost_ship, *frontier, outpost_site, human, true));
+    const auto outpost = state.planets.at(outpost_site).colony_id;
+    DOCTEST_CHECK(outpost == game::id_colony{72003});
+    DOCTEST_CHECK(state.colonies.at(outpost).outpost_flag == 1);
+    DOCTEST_CHECK(state.colonies.at(outpost).owner == human);
+    DOCTEST_CHECK(int(state.ships.at(outpost_ship).status) == 5);
+    DOCTEST_CHECK(state.colony_reservations[human.id].empty());
+    DOCTEST_CHECK(*other == *other_before);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
     COLCALC::Player_Gets_Tech_App(&players[0], -1);
