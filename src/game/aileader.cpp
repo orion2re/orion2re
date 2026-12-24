@@ -2,16 +2,16 @@
 #include "legacy_ids.h"
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state* ai, game::s_game_state* world, const game::s_tech_grant_context& context) {
-        for (int16_t i = 0; i < world->player_count; ++i) {
-            s_player* player = &world->players[i];
+    void Do_AI_Leaders(AIDATA::s_state* ai, game::s_game_state& world, const game::s_tech_grant_context& context) {
+        for (int16_t i = 0; i < world.player_count; ++i) {
+            s_player* player = &world.players[i];
 
             if (player->objectives != PLAYER_OBJECTIVE_HUMAN) {
                 const auto offered_leader = player->officer_for_hire;
 
                 if (offered_leader.id < MAX_LEADERS) {
                     bool hire_criteria_met = false;
-                    auto& state = *world;
+                    auto& state = world;
                     auto* leader = &state.leaders.at(offered_leader.id);
                     uint32_t general_skills = leader->general_skills;
 
@@ -34,50 +34,50 @@ namespace aileader {
 
                     int16_t accept_offer = 0;
                     if (hire_criteria_met) {
-                        int32_t cost = OFFICER::Officer_Cost(*world, player->id, offered_leader);
+                        int32_t cost = OFFICER::Officer_Cost(world, player->id, offered_leader);
                         if (cost + 50 < player->bc) {
                             accept_offer = 1;
                             player->bc -= cost;
                         }
                     }
 
-                    OFFICER::Set_Officer_To_Player(*world, offered_leader, player->id, (uint8_t)accept_offer, context);
+                    OFFICER::Set_Officer_To_Player(world, offered_leader, player->id, (uint8_t)accept_offer, context);
                 }
 
                 player->officer_for_hire = game::NO_LEADER;
             }
         }
 
-        for (int16_t star_idx = 0; star_idx < std::ssize(world->star_order); ++star_idx) {
-            const auto star_id = world->star_order[star_idx];
-            s_star_data* star = &world->stars.at(star_id);
+        for (int16_t star_idx = 0; star_idx < std::ssize(world.star_order); ++star_idx) {
+            const auto star_id = world.star_order[star_idx];
+            s_star_data* star = &world.stars.at(star_id);
             int8_t system_special = star->system_special;
 
             if (system_special >= 80 && system_special < 90) {
                 int16_t player_idx = (int16_t)(system_special - 80);
-                if (player_idx < world->player_count && world->players[player_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
+                if (player_idx < world.player_count && world.players[player_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
                     game::id_leader joined_result;
-                    OFFICER::Marooned_Hero_At_Star_Can_Join(*world, star_id, &joined_result, world->players[player_idx].id, context);
+                    OFFICER::Marooned_Hero_At_Star_Can_Join(world, star_id, &joined_result, world.players[player_idx].id, context);
                 }
             }
         }
 
-        for (int32_t i = 0; i < world->player_count; ++i) {
-            if (world->players[i].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                Assign_Unassigned_Leaders(ai, world, world->players[i].id);
+        for (int32_t i = 0; i < world.player_count; ++i) {
+            if (world.players[i].objectives != PLAYER_OBJECTIVE_HUMAN) {
+                Assign_Unassigned_Leaders(ai, world, world.players[i].id);
             }
         }
     }
 
-    void Assign_Star_Officer(game::s_game_state* world, AIDATA::s_state* ai, game::id_player player_id, game::id_leader leader_index) {
+    void Assign_Star_Officer(game::s_game_state& world, AIDATA::s_state* ai, game::id_player player_id, game::id_leader leader_index) {
         const uint32_t player_index = legacy_world::Slot(player_id);
-        auto& state = *world;
-        if (std::ssize(world->stars) == 0) return;
-        std::vector<int32_t> star_scores(std::ssize(world->stars), 0);
+        auto& state = world;
+        if (std::ssize(world.stars) == 0) return;
+        std::vector<int32_t> star_scores(std::ssize(world.stars), 0);
 
         uint32_t skills = state.leaders.at(leader_index.id).special_skills;
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(*world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_index && colony->outpost_flag == 0) {
@@ -109,7 +109,7 @@ namespace aileader {
                     }
 
                     if ((skills & (LEADER_COLONY_SKILL_SPIRITUAL_LEADER | LEADER_COLONY_SKILL_SPIRITUAL_LEADER2)) &&
-                        (world->players[player_index].traits[TRAIT_CURRENT_GOVERNMENT] / 2 != GOVERNMENT_UNIFICATION / 2)) {
+                        (world.players[player_index].traits[TRAIT_CURRENT_GOVERNMENT] / 2 != GOVERNMENT_UNIFICATION / 2)) {
                         star_scores[star_index] += (uint8_t)colony->n_pops;
                     }
 
@@ -128,26 +128,26 @@ namespace aileader {
             }
         }
 
-        int16_t best_star_idx = std::ssize(world->stars) - 1;
-        for (int16_t i = std::ssize(world->stars) - 2; i >= 0; --i) {
+        int16_t best_star_idx = std::ssize(world.stars) - 1;
+        for (int16_t i = std::ssize(world.stars) - 2; i >= 0; --i) {
             if (star_scores[i] > star_scores[best_star_idx]) {
                 best_star_idx = i;
             }
         }
 
         if (star_scores[best_star_idx] != 0) {
-            OFFICER::Ai_Assign_Leader_To_Star(*world, player_id, leader_index, state.stars.at(game::Star_Key_At_Row(state, best_star_idx)));
+            OFFICER::Ai_Assign_Leader_To_Star(world, player_id, leader_index, state.stars.at(game::Star_Key_At_Row(state, best_star_idx)));
         }
     }
 
-    void Assign_Fleet_Officer(game::s_game_state* world, game::id_player player_id, game::id_leader leader_index) {
+    void Assign_Fleet_Officer(game::s_game_state& world, game::id_player player_id, game::id_leader leader_index) {
         const uint32_t player_index = legacy_world::Slot(player_id);
         s_ship_data* best_ship = nullptr;
-        int32_t num_ships = static_cast<int16_t>(world->ship_slots.size());
+        int32_t num_ships = static_cast<int16_t>(world.ship_slots.size());
 
         for (int16_t i = 0; i < num_ships; ++i) {
-            if (world->ship_slots[i] == game::NO_SHIP) continue;
-            s_ship_data* current_ship = &ship_slots::At(*world, i);
+            if (world.ship_slots[i] == game::NO_SHIP) continue;
+            s_ship_data* current_ship = &ship_slots::At(world, i);
 
             if (factions::Legacy_Code(current_ship->owner) == (char)player_index &&
                 current_ship->status <= 2 &&
@@ -161,17 +161,17 @@ namespace aileader {
 
         if (best_ship != nullptr) {
             OFFICER::Ai_Assign_Leader_To_Ship(
-                *world,
-                &world->players[player_index],
+                world,
+                &world.players[player_index],
                 leader_index,
                 best_ship);
         }
     }
 
 
-    void Assign_Unassigned_Leaders(AIDATA::s_state* ai, game::s_game_state* world, game::id_player player_id) {
+    void Assign_Unassigned_Leaders(AIDATA::s_state* ai, game::s_game_state& world, game::id_player player_id) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
-        auto& state = *world;
+        auto& state = world;
         for (int16_t leader_index = 0; leader_index < MAX_LEADERS; ++leader_index) {
             auto* leader = &state.leaders.at(leader_index);
 

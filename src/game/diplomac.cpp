@@ -319,7 +319,7 @@ namespace diplomac {
         }
 
         if (game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_XENOPHOBIC) {
-            if (aitech::System_Proximity_Count(&game::current_state, player_key, target_key) >= (int16_t)game_random::Random(400)) {
+            if (aitech::System_Proximity_Count(game::current_state, player_key, target_key) >= (int16_t)game_random::Random(400)) {
                 msg_id = 121 /* 0x79 */;
                 min_mod = -150;
                 score = -150;
@@ -2896,7 +2896,7 @@ namespace diplomac {
             case 6: {
                 uint32_t tech_val = competition ? newtech::Calc_Tech_Value(player_a_key, demand_value, *competition)
                                                 : newtech::Calc_Tech_Value(player_a_key, demand_value);
-                int32_t max_tech_val = aitech::Get_Max_Technology_Value(&game::current_state, player_a_key);
+                int32_t max_tech_val = aitech::Get_Max_Technology_Value(game::current_state, player_a_key);
                 modifier -= (int16_t)((tech_val * 100) / max_tech_val);
                 break;
             }
@@ -3411,16 +3411,16 @@ namespace diplomac {
     int32_t __cdecl Tech_Comparison(game::id_player player_1_key, game::id_player player_2_key) {
         int player_1 = legacy_world::Encode_Player_Slot(player_1_key);
         int player_2 = legacy_world::Encode_Player_Slot(player_2_key);
-        int16_t initial_tech = (int16_t)aitech::Get_Max_Technology_Value(&game::current_state, player_1_key);
+        int16_t initial_tech = (int16_t)aitech::Get_Max_Technology_Value(game::current_state, player_1_key);
         if (initial_tech == 0) {
             return 300;
         }
 
-        int32_t tech_2 = aitech::Get_Max_Technology_Value(&game::current_state, player_2_key);
-        int32_t tech_1 = aitech::Get_Max_Technology_Value(&game::current_state, player_1_key);
+        int32_t tech_2 = aitech::Get_Max_Technology_Value(game::current_state, player_2_key);
+        int32_t tech_1 = aitech::Get_Max_Technology_Value(game::current_state, player_1_key);
         int32_t diff = tech_2 - tech_1;
 
-        int32_t tech_1_divisor = aitech::Get_Max_Technology_Value(&game::current_state, player_1_key);
+        int32_t tech_1_divisor = aitech::Get_Max_Technology_Value(game::current_state, player_1_key);
         int32_t result = (diff * 100) / tech_1_divisor;
 
         if (result > 300) {

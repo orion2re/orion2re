@@ -153,9 +153,9 @@ namespace antarans {
 
 namespace AIDATA {
     s_state state;
-    const char* Validate_Inputs(game::s_game_state*) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
+    const char* Validate_Inputs(const game::s_game_state&) { return TEST_NEXTTURN::invalid_inputs ? "test invalid input" : nullptr; }
     void Reset(s_state* ai) { *ai = {}; }
-    bool Compute_AI_Data(s_state*, game::s_game_state*, int16_t, int16_t, int32_t) {
+    bool Compute_AI_Data(s_state*, game::s_game_state&, int16_t, int16_t, int32_t) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_data");
         return true;
     }
@@ -180,19 +180,19 @@ namespace npcdiplo {
 }
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state*, game::s_game_state*, const game::s_tech_grant_context&) {}
+    void Do_AI_Leaders(AIDATA::s_state*, game::s_game_state&, const game::s_tech_grant_context&) {}
 }
 
 namespace AIBUILD {
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state*, game::s_game_state*, int16_t) {}
+    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state*, game::s_game_state&, int16_t) {}
 }
 
 namespace aidudes {
-    void __cdecl All_Colony_AI(AIDATA::s_state*, game::s_game_state*, int16_t, int16_t, int32_t, int16_t) {}
+    void __cdecl All_Colony_AI(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t, int32_t, int16_t) {}
 }
 
 namespace AIMOVE {
-    void __cdecl Move_All_AI(AIDATA::s_state*, game::s_game_state*, int16_t, int16_t) {}
+    void __cdecl Move_All_AI(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t) {}
 }
 
 namespace COLONIZE {
@@ -201,10 +201,10 @@ namespace COLONIZE {
 }
 
 namespace aitech {
-    void All_AI_Tech_Select(AIDATA::s_state*, game::s_game_state*, const newtech::s_research_context&) {
+    void All_AI_Tech_Select(AIDATA::s_state*, game::s_game_state&, const newtech::s_research_context&) {
         TEST_NEXTTURN::ai_service_order.emplace_back("ai_tech");
     }
-    void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state*) {}
+    void __cdecl Apply_Evolutionary_Upgrades(game::s_game_state&) {}
 }
 
 namespace newtech {

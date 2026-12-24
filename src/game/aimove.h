@@ -151,7 +151,7 @@ namespace AIMOVE {
 
     std::optional<id_star> Npc_Dest(game::s_game_state* world, id_ship ship_idx, const uint8_t* star_flags);
 
-    void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat);
+    void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat);
 
     /**
      * Marks stars the AI should avoid because of temporary blockade restrictions.
@@ -175,7 +175,7 @@ namespace AIMOVE {
 
     std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player_id, id_player target_player_id);
 
-    std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
+    std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
 
     uint32_t __cdecl Ship_Rough_Strength_At_Star(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_ship ship_idx, id_star star_idx);
 

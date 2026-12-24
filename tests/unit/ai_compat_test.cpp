@@ -130,8 +130,9 @@ DOCTEST_TEST_CASE("movement presence and flee lookups do not insert zero assessm
 
 DOCTEST_TEST_CASE("strategic AI input validation rejects missing or empty game state") {
     game::s_game_state world;
-    DOCTEST_CHECK(AIDATA::Validate_Inputs(nullptr) != nullptr);
-    DOCTEST_CHECK(AIDATA::Validate_Inputs(&world) != nullptr);
+    const auto* reason = AIDATA::Validate_Inputs(world);
+    DOCTEST_REQUIRE(reason != nullptr);
+    DOCTEST_CHECK(std::string_view(reason) == "invalid player count");
 }
 
 DOCTEST_TEST_CASE("strategic AI input diagnostics identify the failing requirement") {
@@ -143,13 +144,13 @@ DOCTEST_TEST_CASE("strategic AI input diagnostics identify the failing requireme
     state.player_count = 1;
     int32_t date = 35000;
     auto& world = state;
-    DOCTEST_CHECK(AIDATA::Validate_Inputs(&world) == nullptr);
+    DOCTEST_CHECK(AIDATA::Validate_Inputs(world) == nullptr);
     test_ships::Rows(state).resize(1);
     ship_slots::Resize(state, 1);
-    DOCTEST_CHECK(AIDATA::Validate_Inputs(&world) == nullptr);
+    DOCTEST_CHECK(AIDATA::Validate_Inputs(world) == nullptr);
     ship_slots::Resize(state, MAX_SHIPS + 1);
-    DOCTEST_REQUIRE(AIDATA::Validate_Inputs(&world) != nullptr);
-    DOCTEST_CHECK(std::string(AIDATA::Validate_Inputs(&world)) == "invalid ship count");
+    DOCTEST_REQUIRE(AIDATA::Validate_Inputs(world) != nullptr);
+    DOCTEST_CHECK(std::string_view(AIDATA::Validate_Inputs(world)) == "invalid ship count");
 }
 
 DOCTEST_TEST_CASE("production queue removal keeps colony identities and queue positions distinct") {

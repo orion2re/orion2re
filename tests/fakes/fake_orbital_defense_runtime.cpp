@@ -29,7 +29,7 @@ namespace AIBUILD {
     bool __cdecl Colony_Is_Conquered(game::s_game_state*, s_colony*) {
         return false;
     }
-    s_opponent_view Opponents(game::s_game_state*, int16_t) { return {}; }
+    s_opponent_view Opponents(const game::s_game_state&, int16_t) { return {}; }
 
     int16_t __cdecl Mean_Ship_Strength(const s_opponent_view*, const AIDATA::s_ship_assessment*, const AIDATA::s_empire_assessment*, const s_ship_data*) {
         return 1;
@@ -150,7 +150,7 @@ namespace EVENTS {
 } // namespace EVENTS
 
 namespace AIMOVE {
-    std::optional<game::id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state*, game::s_game_state*, int16_t, int16_t, game::id_player) {
+    std::optional<game::id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t, game::id_player) {
         return std::nullopt;
     }
 } // namespace AIMOVE

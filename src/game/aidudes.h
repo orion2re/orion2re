@@ -133,7 +133,7 @@ namespace aidudes {
     /**
      * Runs colony AI for every active player.
      */
-    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
+    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x);
 
     /**

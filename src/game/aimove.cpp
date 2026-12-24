@@ -27,18 +27,18 @@ namespace AIMOVE {
         return p1->contextual_value - p2->contextual_value;
     }
 
-    void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat) {
-        for (int16_t i = 0; i < world->player_count; ++i) {
-            s_player& plr = world->players[i];
+    void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat) {
+        for (int16_t i = 0; i < world.player_count; ++i) {
+            s_player& plr = world.players[i];
 
             if (plr.objectives != PLAYER_OBJECTIVE_HUMAN && plr.ship_speed != 0) {
                 if (plr.traits[TRAIT_TRANS_DIMENSIONAL] != 0 || !ai->planning.hyperspace_flux) {
-                    Move_AI(ai, world, difficulty, strategic_combat, world->players[i].id);
+                    Move_AI(ai, &world, difficulty, strategic_combat, plr.id);
                 }
             }
         }
 
-        Move_NPCs(world);
+        Move_NPCs(&world);
     }
 
     void __cdecl Launch_Sneak_Attack(AIDATA::s_state* ai, s_ai_movement_context* ctx) {
@@ -168,10 +168,10 @@ namespace AIMOVE {
         return std::nullopt;
     }
 
-    std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player_id) {
+    std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         AIDATA::s_movement_workspace work;
-        s_ai_movement_context context{player_id, &world->players[player_idx], &work, world, difficulty, strategic_combat, ai->planning};
+        s_ai_movement_context context{player_id, &world.players[player_idx], &work, &world, difficulty, strategic_combat, ai->planning};
         Get_Colonizable_Planets(ai, &context, &work.colonizable);
         qsort(work.colonizable.data(), work.colonizable.size(), sizeof(AIDATA::s_colonization_candidate), Sort_colonizable);
         Delete_Already_Assigned_Planets(&context, &work.colonizable);

@@ -5,8 +5,8 @@
 
 namespace AIBUILD {
 
-    s_opponent_view Opponents(game::s_game_state* world, int16_t difficulty) {
-        return {world->players.data(), (uint32_t)world->player_count,
+    s_opponent_view Opponents(const game::s_game_state& world, int16_t difficulty) {
+        return {world.players.data(), (uint32_t)world.player_count,
             (uint8_t)rules.human_opponent_bias[difficulty]};
     }
 
@@ -127,12 +127,12 @@ namespace AIBUILD {
         return max_war_level;
     }
 
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty) {
+    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty) {
         for (auto& player : ai->players) player.build = {};
 
-        for (int16_t i = 0; i < static_cast<int16_t>(world->ship_slots.size()); ++i) {
-            if (world->ship_slots[i] == ::game::NO_SHIP) continue;
-            s_ship_data* ship = &ship_slots::At(*world, i);
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
+            const auto* ship = &ship_slots::At(world, i);
 
             if ((ship->status < 5 || ship->status == 6) && factions::Legacy_Code(ship->owner) < MAX_PLAYERS) {
                 int8_t owner = (int8_t)factions::Legacy_Code(ship->owner);
@@ -140,11 +140,11 @@ namespace AIBUILD {
 
                 if (ship->d.ship_type == SHIP_TYPE_COMBAT) {
                     const auto opponents = Opponents(world, difficulty);
-                    int32_t strength = (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Row(*world, i)], &ai->players[owner].empire, ship);
+                    int32_t strength = (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Row(world, i)], &ai->players[owner].empire, ship);
                     needs.combat_strength.total += strength;
 
                     if (ship->status != 6) {
-                        needs.combat_strength.excluding_queued_builds += (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Row(*world, i)], &ai->players[owner].empire, ship);
+                        needs.combat_strength.excluding_queued_builds += (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Row(world, i)], &ai->players[owner].empire, ship);
                     }
 
                     needs.ship_sizes.ship_counts[(int32_t)ship->d.size]++;
@@ -166,17 +166,17 @@ namespace AIBUILD {
             }
         }
 
-        if (world->player_count > 0) {
-            for (int16_t owner = 0; owner < world->player_count; ++owner) {
-                for (int16_t target = 0; target < world->player_count; ++target) {
-                    int16_t spy_count = BILL::Get_Their_Spy_Number(world->players[owner].id, world->players[target].id);
+        if (world.player_count > 0) {
+            for (int16_t owner = 0; owner < world.player_count; ++owner) {
+                for (int16_t target = 0; target < world.player_count; ++target) {
+                    int16_t spy_count = BILL::Get_Their_Spy_Number(world.players[owner].id, world.players[target].id);
                     ai->players[owner].build.spies.current += (int8_t)spy_count;
                 }
             }
         }
 
-        for (int16_t player = 0; player < world->player_count; ++player) {
-            Compute_Needs(ai, world, world->players[player].id);
+        for (int16_t player = 0; player < world.player_count; ++player) {
+            Compute_Needs(ai, &world, world.players[player].id);
         }
     }
 

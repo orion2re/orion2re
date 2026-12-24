@@ -86,7 +86,7 @@ DOCTEST_TEST_CASE("AI research selects and scores technologies in the supplied w
     context.difficulty = GAME_DIFFICULTY_TUTOR;
     context.stardate = 35000;
     context.xenons_exist = true;
-    aitech::AI_Tech_Select(world.get(), &candidate, context);
+    aitech::AI_Tech_Select(*world, &candidate, context);
     DOCTEST_CHECK(candidate.current_research_application == kApplication);
     DOCTEST_CHECK(world->random_seed == 12345u);
     DOCTEST_CHECK(game::current_state.random_seed == live_seed);

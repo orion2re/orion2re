@@ -38,7 +38,7 @@ namespace NEXTTURN {
     }
 
     void Next_Turn() {
-        if (!Validate_Turn_Inputs(&game::current_state)) return;
+        if (!Validate_Turn_Inputs(game::current_state)) return;
         if (MOX::game_type == 0 || MOX::game_type == 1) {
             Do_Autosave();
         }
