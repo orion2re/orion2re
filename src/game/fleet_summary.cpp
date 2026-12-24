@@ -267,7 +267,7 @@ namespace FLT1 {
         int32_t scrap_value = 0;
         for (const auto& entry : selection) {
             const auto ship = state.ships.find(entry.id);
-            if (ship != state.ships.end()) scrap_value += maintain::Ship_Scrap_Value(&ship->second);
+            if (ship != state.ships.end()) scrap_value += maintain::Ship_Scrap_Value(state, ship->second);
         }
         if (interactive && scrap_value > 0) {
             char message[300];

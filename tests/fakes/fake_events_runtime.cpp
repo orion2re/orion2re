@@ -327,7 +327,11 @@ namespace OFFICER {
     }
 
     void __cdecl Move_Officer_To_Pool(game::id_leader key) {
-        auto& leader = game::current_state.leaders.at(key.id);
+        Move_Officer_To_Pool(game::current_state, key);
+    }
+
+    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader key) {
+        auto& leader = state.leaders.at(key.id);
         leader.Clear_Location();
         leader.status = 0;
         leader.eta = 0;

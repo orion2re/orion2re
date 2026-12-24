@@ -5,6 +5,8 @@
 #include "../fixtures/planet_roster.h"
 #include "../fixtures/game_state.h"
 #include "game/allocate.h"
+#include "game/entity_allocation.h"
+#include "game/maintain.h"
 #include "game/vfs.h"
 
 #include <chrono>
@@ -67,6 +69,138 @@ namespace TEST_PLAYER_STATS {
 namespace TEST_GOVERNMENT_BONUS {
     void Reset_();
     void Cleanup_();
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires assets only in the supplied world") {
+    constexpr game::id_player owner{0}, rival{1};
+    constexpr game::id_leader captain{0};
+    constexpr game::id_ship scrap{90000};
+    constexpr auto lab = BUILDING_RESEARCH_LAB;
+    constexpr auto factory = BUILDING_AUTOMATED_FACTORY;
+    constexpr auto mine = BUILDING_DEEP_CORE_MINE;
+    test::s_saved_value refund_rate{maintain::ship_scrap_refund_percent};
+    maintain::ship_scrap_refund_percent = 25;
+    COLCALC::command_points.starting = 0;
+    COLCALC::ship_command_points_usage[SHIP_SIZE_SMALL] = 1;
+    TECHDATA::buildings[lab].cost = 20;
+    TECHDATA::buildings[factory].cost = 80;
+    TECHDATA::buildings[factory].maintenance = 1;
+    TECHDATA::buildings[mine].cost = 80; // Only the final, zero-upkeep pass may sell it.
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.stardate = 35100;
+    state.next_star_id = 70000;
+    state.next_planet_id = 80000;
+    state.message_capacity[owner.id] = 8;
+    auto& player = state.players[owner.id];
+    player.objectives = PLAYER_OBJECTIVE_HUMAN;
+    player.bc = -130;
+    player.do_not_research = 1;
+    BILL::Set_Their_Spy_Number(state, owner, owner, 2);
+    BILL::Set_Their_Spy_Number(state, owner, rival, 1);
+    BILL::Set_Their_Spy_Mission(state, owner, rival, 1);
+
+    std::array<game::id_colony, 2> colonies{};
+    for (size_t i = 0; i < colonies.size(); ++i) {
+        const auto star = game::Create_Star(state, {.x = static_cast<int16_t>(120 + 60 * i), .y = 30});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(state, {.star_id = *star, .max_population = 10});
+        DOCTEST_REQUIRE(planet);
+        const auto colony = game::Create_Colony(state, {.owner = owner, .planet_id = *planet});
+        DOCTEST_REQUIRE(colony);
+        colonies[i] = *colony;
+        state.planets.at(*planet).colony_id = *colony;
+        state.stars.at(*star).orbit_planet_ids[0] = *planet;
+        state.stars.at(*star).has_colony.set(owner);
+        state.colonies.at(*colony).buildings[factory] = 1;
+    }
+    auto& first = state.colonies.at(colonies[0]);
+    auto& second = state.colonies.at(colonies[1]);
+    first.buildings[lab] = 1;
+    first.buildings[mine] = 1;
+    first.producing[0] = lab;
+    player.home_planet_id = first.planet_id;
+
+    auto& leader = state.leaders.at(captain.id);
+    leader.id = captain;
+    leader.employer = owner;
+    leader.type = LEADER_TYPE_SHIP;
+    leader.status = 2;
+    s_ship_data ship{};
+    ship.id = scrap;
+    ship.owner = factions::From_Player(owner);
+    ship.d.ship_type = SHIP_TYPE_OUTPOST;
+    ship.d.size = SHIP_SIZE_SMALL;
+    ship.d.cost = 40;
+    ship.officer_id = captain;
+    // A wormhole departure is valued at its current coordinates, not its destination.
+    ship.status = 2;
+    ship.position.Set({game::e_ship_location::in_wormhole, state.star_order[1]});
+    ship.x = 120;
+    ship.y = 30;
+    game::Set_Leader_Ship(leader, ship, 0);
+    ship_slots::Resize(state, 1);
+    ship_slots::Put(state, 0, ship);
+    state.next_ship_id = scrap.id + 1;
+    state.creation_budget.enabled = true;
+
+    auto solvent = std::make_unique<game::s_game_state>(state);
+    solvent->players[owner.id].do_not_research = 0;
+    solvent->players[owner.id].bc = 200;
+    solvent->stars.at(state.star_order[0]).has_colony.reset();
+    const auto solvent_before = std::make_unique<game::s_game_state>(*solvent);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto allowance = *entity_allocation::Ship_Allowance(state.creation_budget, ship.owner);
+    DOCTEST_CHECK(maintain::Ship_Scrap_Value(state, state.ships.at(scrap)) == 10);
+    DOCTEST_CHECK(maintain::Ship_Scrap_Value(*solvent, solvent->ships.at(scrap)) == 0);
+
+    maintain::Player_Maintenance(state, owner);
+
+    DOCTEST_CHECK(first.buildings[lab] == 0);
+    DOCTEST_CHECK(first.producing[0] == COLONY_PRODUCTION_TRADE_GOODS);
+    DOCTEST_CHECK(first.buildings[factory] == 0);
+    DOCTEST_CHECK(second.buildings[factory] == 0);
+    DOCTEST_CHECK(first.buildings[mine] == 0);
+    DOCTEST_CHECK(player.bc == 10); // 10 lab + 10 ship + 40 + 40 factories + 40 mine.
+    DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, owner, owner) == 0);
+    DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, owner, rival) == 0);
+    DOCTEST_CHECK(BILL::Get_Their_Spy_Mission(state, owner, rival) == 1);
+    DOCTEST_CHECK(leader.employer == game::NO_PLAYER);
+    DOCTEST_CHECK(state.ships.at(scrap).officer_id == game::NO_LEADER);
+    DOCTEST_CHECK(int(state.ships.at(scrap).status) == 7);
+    DOCTEST_CHECK(state.random_seed == 12345u); // One draw for the two equal-worth factories.
+    DOCTEST_REQUIRE(state.message_count[owner.id] == 5);
+    const auto ship_notice = state.messages[0].View();
+    DOCTEST_CHECK(ship_notice.msg_type == MSG_TYPE_SCRAP_SHIP);
+    DOCTEST_CHECK(ship_notice.u.scrap_ship.ship_id.get() == scrap);
+    DOCTEST_CHECK(ship_notice.u.scrap_ship.destination.kind == game::e_star_destination::none);
+    DOCTEST_CHECK(ship_notice.u.scrap_ship.refund_bc == 10);
+    const auto check_building_notice = [&](size_t index, const s_colony& colony, int16_t building) {
+        const auto notice = state.messages[index].View();
+        DOCTEST_CHECK(notice.msg_type == MSG_TYPE_COLONY);
+        DOCTEST_CHECK(notice.u.colony.planet_id.get() == colony.planet_id);
+        DOCTEST_CHECK(notice.u.colony.subtype == MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED);
+        DOCTEST_CHECK(notice.u.colony.c.scrap.building_id == building);
+        DOCTEST_CHECK(notice.u.colony.c.scrap.refund_bc == 40);
+    };
+    check_building_notice(1, second, factory);
+    check_building_notice(2, first, factory);
+    DOCTEST_CHECK(state.messages[3].View().msg_type == MSG_TYPE_SCRAP_LEADER);
+    check_building_notice(4, first, mine);
+
+    DOCTEST_CHECK(*entity_allocation::Ship_Allowance(state.creation_budget, ship.owner) == allowance);
+    maintain::Make_Scrap_Ships_Dead(state);
+    DOCTEST_CHECK(int(state.ships.at(scrap).status) == 5);
+    DOCTEST_CHECK(state.ships.at(scrap).position.Get() == game::NO_SHIP_LOCATION);
+    DOCTEST_CHECK(*entity_allocation::Ship_Allowance(state.creation_budget, ship.owner) == allowance + 1);
+    DOCTEST_CHECK(state.ship_slots[0] == scrap); // The report can still resolve the retired record.
+    DOCTEST_CHECK(*solvent == *solvent_before);
+    maintain::Player_Maintenance(*solvent, owner);
+    DOCTEST_CHECK(*solvent == *solvent_before);
+    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {

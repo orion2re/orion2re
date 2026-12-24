@@ -49,6 +49,7 @@ namespace SHIPMOVE {
     bool Confirm_Officer_Change(game::id_leader leader, s_ship_data* target, int8_t target_eta);
     void Recalculate_Moving_Fleet(const s_ship_data* ship);
     void __cdecl Recalculate_All_Moving_Fleets();
+    void Recalculate_All_Moving_Fleets(game::s_game_state& state);
 
     game::id_ship Create_Nonplayer_Ship(game::owner_slot owner, const s_ship_design* design, int16_t x, int16_t y);
 

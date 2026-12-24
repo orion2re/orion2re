@@ -630,8 +630,8 @@ namespace invasion {
 }
 
 namespace maintain {
-    void __cdecl Player_Maintenance(s_player* player) {
-        TEST_COLONY_POP_GROWTH::services.maintenance.push_back((int16_t)(player - game::current_state.players.data()));
+    void Player_Maintenance(game::s_game_state&, game::id_player player) {
+        TEST_COLONY_POP_GROWTH::services.maintenance.push_back(static_cast<int16_t>(player.id));
     }
 }
 
