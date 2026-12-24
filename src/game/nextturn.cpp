@@ -68,7 +68,7 @@ namespace NEXTTURN {
         AIDATA::Complete_Turn(ai);
         COMBFIND::Search_For_Battles();
         aitech::Apply_Evolutionary_Upgrades(world);
-        EVENTS::Determine_Event();
+        EVENTS::Determine_Event(world, EVENTS::force_event_type);
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
         EVENTS::Event_Twiddle();

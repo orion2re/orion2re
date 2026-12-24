@@ -393,6 +393,10 @@ namespace KEN {
     }
 
     void __cdecl Get_Derelict_Applications(game::id_player player, uint16_t* app_array, int16_t* app_count) {
+        Get_Derelict_Applications(game::current_state, player, app_array, app_count);
+    }
+
+    void Get_Derelict_Applications(const game::s_game_state& state, game::id_player player, uint16_t* app_array, int16_t* app_count) {
         int16_t best_shield_idx = SHIELD_NO_SHIELD;
         int16_t max_weapon_idx = WEAPON_LASER_CANNON;
         int16_t min_diff = 200;
@@ -401,14 +405,14 @@ namespace KEN {
         *app_count = 0;
         if (player.id >= MAX_PLAYERS) return;
 
-        if (game::current_state.player_count > 0) {
-            for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-                int16_t shield_idx = INITSHIP::Best_Ship_Shield(factions::From_Legacy(i));
+        if (state.player_count > 0) {
+            for (int16_t i = 0; i < state.player_count; ++i) {
+                int16_t shield_idx = INITSHIP::Best_Ship_Shield(state, factions::From_Legacy(i));
                 if (best_shield_idx < shield_idx) {
                     best_shield_idx = shield_idx;
                 }
 
-                int16_t weapon_idx = INITSHIP::Best_Beam_Weapon(factions::From_Legacy(i));
+                int16_t weapon_idx = INITSHIP::Best_Beam_Weapon(state, factions::From_Legacy(i));
                 if (TECHDATA::weapons[max_weapon_idx].max_damage < TECHDATA::weapons[weapon_idx].max_damage) {
                     max_weapon_idx = weapon_idx;
                 }
@@ -427,7 +431,7 @@ namespace KEN {
                 int16_t diff = TECHDATA::weapons[i].max_damage - TECHDATA::weapons[max_weapon_idx].max_damage;
 
                 if (diff >= 0 && diff <= min_diff && diff <= 50) {
-                    if (game::current_state.players[player.id].tech_applications[TECHDATA::weapons[i].tech_app_id] != 3) {
+                    if (state.players[player.id].tech_applications[TECHDATA::weapons[i].tech_app_id] != 3) {
                         best_weapon_idx = i;
                         if (i == max_weapon_idx) {
                             min_diff = 1;
@@ -444,7 +448,7 @@ namespace KEN {
             (*app_count)++;
         }
 
-        if (game::current_state.players[player.id].tech_applications[shield_app_id] != TECH_RESEARCH_STATUS_RESEARCHED) {
+        if (state.players[player.id].tech_applications[shield_app_id] != TECH_RESEARCH_STATUS_RESEARCHED) {
             app_array[*app_count] = shield_app_id;
             (*app_count)++;
         }

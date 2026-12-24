@@ -101,6 +101,72 @@ DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve rec
     DOCTEST_CHECK(live == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplied cooldown, victim, and colony roster") {
+    constexpr game::id_player victim{2};
+    constexpr uint8_t comet = EVENT_COMET + 1;
+    test::s_saved_value saved_delay{EVENTS::all_events_delay};
+    test::s_saved_value saved_cooldown{EVENTS::between_events_delay};
+    test::s_saved_value saved_roll{EVENTS::event_roll};
+    test::s_saved_value saved_override{EVENTS::force_event_type};
+    EVENTS::all_events_delay = 0;
+    EVENTS::between_events_delay = 7;
+    EVENTS::event_roll.all_events = 1;
+    EVENTS::force_event_type = EVENT_DONATION + 1; // Not the detached caller's override.
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 3;
+    state.stardate = 35060;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.rules.random_events = 1;
+    state.events.last_event_stardate = 35000;
+    state.events.delay_count = 7;
+    state.players[0].total_pop = 5;
+    state.players[1].total_pop = 15;
+    state.players[2].total_pop = 25;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    const auto keys = Add_Colony_(state, victim);
+
+    auto cooling = std::make_unique<game::s_game_state>(state);
+    cooling->events.delay_count = 0;
+    auto sheltered = std::make_unique<game::s_game_state>(state);
+    sheltered->colonies.at(keys.colony).buildings[BUILDING_CAPITOL] = 1;
+    auto cooling_expected = std::make_unique<game::s_game_state>(*cooling);
+    cooling_expected->events.delay_count = 1;
+    cooling_expected->random_seed = 12345u;
+    const auto sheltered_before = std::make_unique<game::s_game_state>(*sheltered);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    EVENTS::Determine_Event(state, comet);
+    const auto& event = state.events.records[EVENT_COMET];
+    DOCTEST_CHECK(event.player == victim);
+    DOCTEST_CHECK(event.colony_target == keys.colony);
+    DOCTEST_CHECK(event.status == 1);
+    DOCTEST_CHECK(event.amount == 130);
+    DOCTEST_CHECK(event.max_amount == 130);
+    DOCTEST_CHECK(event.turn_count == 12);
+    DOCTEST_CHECK(state.events.last_event_stardate == 35060);
+    DOCTEST_CHECK(state.events.delay_count == 0);
+    DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_GROWN_IN_STRENGTH].player == victim);
+    DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_GROWN_IN_STRENGTH].status == 6);
+    // Due roll, candidate roll, weighted victim, colony choice, size, ETA, ranking roll.
+    DOCTEST_CHECK(state.random_seed == 1051550459u);
+    DOCTEST_CHECK(*sheltered == *sheltered_before);
+
+    EVENTS::Determine_Event(*cooling, comet);
+    DOCTEST_CHECK(*cooling == *cooling_expected); // Still consumes the due roll.
+
+    EVENTS::Determine_Event(*sheltered, comet);
+    DOCTEST_CHECK(sheltered->events.records[EVENT_COMET].status == 0);
+    DOCTEST_CHECK(sheltered->events.records[EVENT_COMET].player == game::NO_PLAYER);
+    DOCTEST_CHECK(sheltered->events.last_event_stardate == 35060);
+    DOCTEST_CHECK(sheltered->events.delay_count == 0); // Target failure follows cooldown reset.
+    DOCTEST_CHECK(sheltered->random_seed == 3596950572u);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effect timing and RNG in detached worlds") {
     constexpr game::id_player initial_victim{0}, next_victim{2};
     test::s_saved_value saved_virus{EVENTS::computer_virus};

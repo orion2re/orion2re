@@ -85,6 +85,7 @@ namespace INITSHIP {
 
     int16_t __cdecl Best_Beam_Weapon(
         game::owner_slot owner, uint16_t required_mods = 0);
+    int16_t Best_Beam_Weapon(const game::s_game_state& state, game::owner_slot owner, uint16_t required_mods = 0);
 
     int16_t __cdecl Best_Point_Defense_Weapon_By_Size(game::owner_slot owner);
     int16_t Best_Point_Defense_Weapon_By_Size(const game::s_game_state& state, game::owner_slot owner);

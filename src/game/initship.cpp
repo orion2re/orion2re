@@ -969,6 +969,10 @@ namespace INITSHIP {
 
     int16_t __cdecl Best_Beam_Weapon(
         game::owner_slot owner, uint16_t required_mods) {
+        return Best_Beam_Weapon(game::current_state, owner, required_mods);
+    }
+
+    int16_t Best_Beam_Weapon(const game::s_game_state& state, game::owner_slot owner, uint16_t required_mods) {
         const auto player_idx = owner.code;
         // Special handling for non-standard players (monsters, Antarans, etc.)
         if (player_idx < 0 || player_idx >= MAX_PLAYERS) {
@@ -994,7 +998,7 @@ namespace INITSHIP {
         }
 
         return Best_Beam_Weapon_For_Mode(
-            game::current_state.players[player_idx], required_mods, game::current_state.rules.strategic_combat_flag == 1);
+            state.players[player_idx], required_mods, state.rules.strategic_combat_flag == 1);
     }
 
     int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner) {

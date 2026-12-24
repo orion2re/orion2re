@@ -281,6 +281,11 @@ namespace COLCALC {
         return TEST_EVENTS::max_population;
     }
 
+    int16_t Planet_Max_Population_For_Player(const game::s_game_state&, const s_planet_data*, game::id_player) {
+        ++TEST_EVENTS::population_calls;
+        return TEST_EVENTS::max_population;
+    }
+
     void __cdecl Colony_Calculation(game::id_colony) {
     }
 
@@ -391,6 +396,10 @@ namespace KEN {
         apps[0] = TECH_APP_NUCLEAR_DRIVE;
         apps[1] = TECH_APP_NUCLEAR_BOMB;
         *count = 2;
+    }
+
+    void Get_Derelict_Applications(const game::s_game_state&, game::id_player player, uint16_t* apps, int16_t* count) {
+        Get_Derelict_Applications(player, apps, count);
     }
     uint16_t __cdecl Get_Weighted_Choice(uint16_t*, int16_t) {
         return 0;
