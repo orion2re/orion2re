@@ -197,8 +197,8 @@ namespace AIMOVE {
 }
 
 namespace COLONIZE {
-    void __cdecl All_AI_Colonize() {}
-    void Allocate_New_Colony_Slots() {}
+    void All_AI_Colonize(game::s_game_state&) {}
+    void Allocate_New_Colony_Slots(game::s_game_state&) {}
 }
 
 namespace aitech {

@@ -27,15 +27,19 @@ namespace REPORT {
     }
 
     game::id_colony __cdecl Player_Colony_Base_At_Star(game::id_player player_key, int16_t star_idx) {
+        const auto& state = game::current_state;
+        return Player_Colony_Base_At_Star(state, player_key, game::Star_Key_At_Row(state, star_idx));
+    }
+
+    game::id_colony Player_Colony_Base_At_Star(const game::s_game_state& state, game::id_player player_key, game::id_star star) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+        for (const auto planet_idx : state.stars.at(star).orbit_planet_ids) {
 
             if (planet_idx != game::NO_PLANET) {
-                const auto colony_id = game::current_state.planets.at(planet_idx).colony_id;
+                const auto colony_id = state.planets.at(planet_idx).colony_id;
 
                 if (colony_id != game::NO_COLONY) {
-                    const auto& colony = game::current_state.colonies.at(colony_id);
+                    const auto& colony = state.colonies.at(colony_id);
 
                     if (legacy_world::Encode_Player_Slot(colony.owner) == player_idx && colony.buildings[BUILDING_COLONY_BASE] > 0) {
                         return colony_id;
@@ -48,13 +52,17 @@ namespace REPORT {
     }
 
     s_ship_data* __cdecl Player_Ship_Type_At_Star(game::id_player owner_key, int16_t ship_type, int16_t location, int8_t include_just_built) {
+        return Player_Ship_Type_At_Star(game::current_state, owner_key, ship_type, location, include_just_built);
+    }
+
+    s_ship_data* Player_Ship_Type_At_Star(game::s_game_state& state, game::id_player owner_key, int16_t ship_type, int16_t location, int8_t include_just_built) {
         int owner = legacy_world::Encode_Player_Slot(owner_key);
-        for (int row = 0; row < static_cast<int16_t>(game::current_state.ship_slots.size()); ++row) {
-            if (game::current_state.ship_slots[row] == ::game::NO_SHIP) continue;
-            auto* ship = &ship_slots::At(game::current_state, row);
+        for (int row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
+            if (state.ship_slots[row] == ::game::NO_SHIP) continue;
+            auto* ship = &ship_slots::At(state, row);
             if ((short)(int8_t)ship->d.ship_type == ship_type &&
                 (short)factions::Legacy_Code(ship->owner) == owner &&
-                game::Ship_Orbit_Row(game::current_state, ship->position) == location &&
+                game::Ship_Orbit_Row(state, ship->position) == location &&
                 ship->status < 5) {
                 if (include_just_built != 0 || ship->just_built == 0) {
                     return ship;

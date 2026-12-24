@@ -53,10 +53,10 @@ namespace AIDATA {
 }
 
 namespace COLCALC {
-    void __cdecl Colony_Calculation(game::id_colony) {
+    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
     }
 
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data*) {
+    void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {
     }
 }
 
@@ -86,8 +86,8 @@ namespace MAINSCR {
     }
 }
 
-namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG msg, game::id_player player) {
+namespace MSG_QUEUE {
+    void Add(game::s_game_state&, game::id_player player, const s_MSG& msg) {
         TEST_COLONIZE::last_msg = msg;
         TEST_COLONIZE::last_msg_player = legacy_world::Encode_Player_Slot(player);
         ++TEST_COLONIZE::msg_count;
@@ -95,12 +95,11 @@ namespace MSG_ {
 }
 
 namespace REPORT {
-    game::id_colony __cdecl Player_Colony_Base_At_Star(game::id_player, int16_t) {
+    game::id_colony Player_Colony_Base_At_Star(const game::s_game_state&, game::id_player, game::id_star) {
         return game::NO_COLONY;
     }
 
-    s_ship_data* __cdecl Player_Ship_Type_At_Star(game::id_player player, int16_t type, int16_t star, int8_t) {
-        auto& state = game::current_state;
+    s_ship_data* Player_Ship_Type_At_Star(game::s_game_state& state, game::id_player player, int16_t type, int16_t star, int8_t) {
         for (const auto key : state.ship_slots) {
             if (key == game::NO_SHIP) continue;
             auto& ship = state.ships.at(key);
@@ -112,7 +111,7 @@ namespace REPORT {
 }
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data& ship) {
+    void Kill_Ship(game::s_game_state&, s_ship_data& ship) {
         ship.status = 5;
         ship.position.Set(game::NO_SHIP_LOCATION);
     }

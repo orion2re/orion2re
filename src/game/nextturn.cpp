@@ -44,7 +44,7 @@ namespace NEXTTURN {
         AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
         aidudes::All_Colony_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, MOX::cur_combat_x);
         AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag);
-        COLONIZE::All_AI_Colonize();
+        COLONIZE::All_AI_Colonize(world);
         aitech::All_AI_Tech_Select(ai, world, newtech::Live_Research_Context(world));
         RUSS::Mox_Update();
         maintain::Make_Scrap_Ships_Dead(world);
@@ -81,7 +81,7 @@ namespace NEXTTURN {
         OFFICER::Decrement_Officer_ETA();
         invasion::Check_All_Rebellions();
         INITSHIP::Repair_Ships_At_Colonies(world);
-        COLONIZE::Allocate_New_Colony_Slots();
+        COLONIZE::Allocate_New_Colony_Slots(world);
         CONTACT::Compute_Contacts(world);
         diplomac::Determine_First_Contacts();
         SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(world);
