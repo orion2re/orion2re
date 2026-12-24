@@ -2,18 +2,22 @@
 
 namespace COMBFIND {
     void __cdecl Reset_One_Shot_System_Special(s_star_data* star) {
+        Reset_One_Shot_System_Special(game::current_state, *star);
+    }
+
+    void Reset_One_Shot_System_Special(game::s_game_state& state, s_star_data& star) {
         // System specials with value >= 50 (ASCII '2') are treated as one-shot/temporary events.
-        if (star->system_special >= 50) {
-            if (star->system_special < 90) {
-                for (const auto& link : star->orbit_planet_ids) {
+        if (star.system_special >= 50) {
+            if (star.system_special < 90) {
+                for (const auto& link : star.orbit_planet_ids) {
                     const auto id = link;
                     if (id != game::NO_PLANET) {
-                        game::current_state.planets.at(id).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                        state.planets.at(id).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
                     }
                 }
             }
             // Clear the system special flag
-            star->system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+            star.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
         }
     }
 

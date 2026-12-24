@@ -64,42 +64,26 @@ namespace COMBFIND {
     char* really_risk_war_msg;
     char* trade_treaty_msg;
 
-    static void Run_Battle_Search() {
-        MOX2::action_func_t saved_auto_fn;
-        MOX2::Get_Auto_Function(&saved_auto_fn);
+    static void Resolve_System_Discoveries(game::s_game_state& state, s_battle_search& search,
+        const game::s_tech_grant_context& tech_grant);
 
-        if (MOX::game_type < 2) {
-            fields::Assign_Auto_Function(MAINSCR::Draw_Mini_Main_Screen, 1);
-        }
-
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
-
-        s_battle_search search;
-        const s_search_binding binding(search);
-        s_combat_selection selection;
-        const s_scoped_combat_selection selection_binding(selection);
-
-        NETMOX::Net_Debug_Log(
-            "Search_For_Battles: scratch ready player=%d stardate=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)game::current_state.stardate);
-
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+    static void Scan_System_Presence(const game::s_game_state& state, s_battle_search& search) {
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             int8_t owner = legacy_world::Encode_Player_Slot(roster_colony.owner);
             if (owner != -1) {
                 const auto planet_idx = roster_colony.planet_id;
-                int16_t star_idx = game::Star_Row(current_state, current_state.planets.at(planet_idx).star_id);
+                int16_t star_idx = game::Star_Row(state, state.planets.at(planet_idx).star_id);
                 search.stars[star_idx].players[owner].colony_count++;
             }
         }
 
         search.stars[game::ANTARES_POSITION].nonplayer |= 1;
 
-        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-            s_ship_data* ship = &ship_slots::At(game::current_state, i);
-            const int16_t loc = game::Ship_Orbit_Row(current_state, ship->position);
-            if (Is_Star_Or_Antares_Location(loc, std::ssize(current_state.stars))) {
+        for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+            if (state.ship_slots[i] == ::game::NO_SHIP) continue;
+            const auto* ship = &ship_slots::At(state, i);
+            const int16_t loc = game::Ship_Orbit_Row(state, ship->position);
+            if (Is_Star_Or_Antares_Location(loc, std::ssize(state.stars))) {
                 if (ship->status == 0) {
                     int8_t owner = factions::Legacy_Code(ship->owner);
                     if (owner < MAX_PLAYERS) {
@@ -118,8 +102,8 @@ namespace COMBFIND {
                     }
                 }
             } else if (ship->d.ship_type == SHIP_TYPE_TRANSPORT && ship->status == 1) {
-                const int16_t star_idx = game::Ship_Target_Row(current_state, ship->position);
-                if (ship->position.kind != game::e_ship_location::in_flight || !Is_Star_Or_Antares_Location(star_idx, std::ssize(current_state.stars))) continue;
+                const int16_t star_idx = game::Ship_Target_Row(state, ship->position);
+                if (ship->position.kind != game::e_ship_location::in_flight || !Is_Star_Or_Antares_Location(star_idx, std::ssize(state.stars))) continue;
                 if (ship->turns_left == 1) {
                     search.stars[star_idx].players[factions::Legacy_Code(ship->owner)].transport_count++;
                 } else {
@@ -127,17 +111,44 @@ namespace COMBFIND {
                 }
             }
         }
+    }
 
-        for (int16_t position = 0; position <= std::ssize(current_state.stars); ++position) {
-            const auto i = position == std::ssize(current_state.stars) ? game::ANTARES_POSITION : position;
+    static void Order_Battle_Stars(game::s_game_state& state, s_battle_search& search) {
+        for (int16_t position = 0; position <= std::ssize(state.stars); ++position) {
+            const auto i = position == std::ssize(state.stars) ? game::ANTARES_POSITION : position;
             if (search.pending[i].any()) {
-                if (EVENTS::Event_Check_Space_Anomaly_At_Star(current_state, i) == 0) {
+                if (EVENTS::Event_Check_Space_Anomaly_At_Star(state, i) == 0) {
                     search.battle_stars[search.count++] = i;
                 }
             }
         }
 
-        RUSS::Shuffle_Sint(search.battle_stars, search.count);
+        RUSS::Shuffle_Sint(state, search.battle_stars, search.count);
+    }
+
+    static void Run_Battle_Search() {
+        auto& world = current_state;
+        MOX2::action_func_t saved_auto_fn;
+        MOX2::Get_Auto_Function(&saved_auto_fn);
+
+        if (MOX::game_type < 2) {
+            fields::Assign_Auto_Function(MAINSCR::Draw_Mini_Main_Screen, 1);
+        }
+
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+
+        s_battle_search search;
+        const s_search_binding binding(search);
+        s_combat_selection selection;
+        const s_scoped_combat_selection selection_binding(selection);
+
+        NETMOX::Net_Debug_Log(
+            "Search_For_Battles: scratch ready player=%d stardate=%u",
+            (int)MOX::Legacy_Local_Player_Slot(),
+            (unsigned int)world.stardate);
+
+        Scan_System_Presence(world, search);
+        Order_Battle_Stars(world, search);
 
         if (MOX::game_type < 2) { /* Case 0 (Single), Case 1 (Host) */
             int8_t attack_confirmed_buf[MAX_PLAYERS][MAX_PLAYERS]{};
@@ -224,9 +235,7 @@ namespace COMBFIND {
             messed_up_fleet_palette = 0;
         }
 
-        for (const auto star_id : current_state.star_order) {
-            Do_System_Discoveries_At_Star(&game::current_state.stars.at(star_id));
-        }
+        Resolve_System_Discoveries(world, search, MOX::Tech_Grant_Context());
 
         MOX2::Put_Auto_Function(&saved_auto_fn);
         NETMOX::Net_Debug_Log(
@@ -779,8 +788,9 @@ namespace COMBFIND {
         return current_state.planets.at(planet_idx).colony_id;
     }
 
-    void __cdecl Do_System_Discoveries_At_Star(s_star_data* star) {
-        int16_t star_idx;
+    static void Do_System_Discoveries_At_Star(game::s_game_state& state, game::id_star star_id,
+        s_star_presence& presence, const game::s_tech_grant_context& tech_grant) {
+        auto* star = &state.stars.at(star_id);
         int eligible_player_count;
         uint8_t player_present[MAX_PLAYERS];
         int16_t player_idx;
@@ -789,15 +799,13 @@ namespace COMBFIND {
         int total_valid_techs;
         s_MSG msg = {};
 
-        star_idx = game::Star_Row(game::current_state, star->id);
-        Reset_One_Shot_System_Special(star);
+        Reset_One_Shot_System_Special(state, *star);
 
-        auto& presence = active_search->stars[star_idx];
         if (star->system_special != SYSTEM_SPECIAL_NO_SPECIAL && presence.nonplayer == 0) {
             eligible_player_count = 0;
             memset(player_present, 0, sizeof(player_present));
 
-            for (int i = 0; i < game::current_state.player_count; ++i) {
+            for (int i = 0; i < state.player_count; ++i) {
                 if (presence.players[i].has_player != 0) {
                     player_present[i] = 1;
                     eligible_player_count++;
@@ -805,29 +813,30 @@ namespace COMBFIND {
             }
 
             if (eligible_player_count > 0) {
-                player_idx = RUSS::Get_Weighted_Choice_Char(player_present, game::current_state.player_count);
+                player_idx = RUSS::Get_Weighted_Choice_Char(state, player_present, state.player_count);
+                auto& player = state.players[player_idx];
 
                 switch (star->system_special) {
                     case SYSTEM_SPECIAL_SPACE_DEBRIS:
-                        game::current_state.players[player_idx].bc += system_discovery_bc.space_debris;
+                        player.bc += system_discovery_bc.space_debris;
                         star->system_special = player_idx + 50;
                         break;
 
                     case SYSTEM_SPECIAL_PIRATE_CACHE:
-                        game::current_state.players[player_idx].bc += system_discovery_bc.pirate_cache;
+                        player.bc += system_discovery_bc.pirate_cache;
                         star->system_special = player_idx + 60;
                         break;
 
                     case SYSTEM_SPECIAL_SPLINTER_COLONY: {
-                        const auto id = Find_Planet_At_Star_Satisfying(current_state, *star, Planet_Has_Splinter_Colony);
+                        const auto id = Find_Planet_At_Star_Satisfying(state, *star, Planet_Has_Splinter_Colony);
                         if (id == game::NO_PLANET) break;
-                        const auto colony_id = INITGAME::Init_Colony(current_state, game::NO_COLONY, id, current_state.players[player_idx].id);
+                        const auto colony_id = INITGAME::Init_Colony(state, game::NO_COLONY, id, player.id);
                         if (colony_id == game::NO_COLONY) break;
                         star->system_special = player_idx + 70;
                         presence.players[player_idx].colony_count = 1;
-                        auto* colony = &game::current_state.colonies.at(colony_id);
+                        auto* colony = &state.colonies.at(colony_id);
 
-                        limit = COLCALC::Colony_Race_Pop_Limit(colony, player_idx);
+                        limit = COLCALC::Colony_Race_Pop_Limit(state, colony, player_idx);
                         colony->n_pops = (uint8_t)limit;
                         if (colony->n_pops > 3) {
                             colony->n_pops = 3;
@@ -842,9 +851,9 @@ namespace COMBFIND {
                             pop_val.group = static_cast<uint8_t>(colony->owner.id);
                             pop_val.original_owner = colony->owner;
 
-                            if (current_state.planets.at(id).food_per_farmer == 0 || game::current_state.players[player_idx].traits[TRAIT_EATS_MINERALS] != 0) {
-                                pop_val.profession = game_random::Random(2) == 1 ? POP::PROF_WORKER : POP::PROF_SCIENTIST;
-                            } else if (game::current_state.players[player_idx].traits[TRAIT_CYBERNETIC] == 0) {
+                            if (state.planets.at(id).food_per_farmer == 0 || player.traits[TRAIT_EATS_MINERALS] != 0) {
+                                pop_val.profession = game_random::Random(state, 2) == 1 ? POP::PROF_WORKER : POP::PROF_SCIENTIST;
+                            } else if (player.traits[TRAIT_CYBERNETIC] == 0) {
                                 pop_val.profession = POP::PROF_FARMER;
                             } else if (i == 0) {
                                 pop_val.profession = POP::PROF_WORKER;
@@ -856,8 +865,8 @@ namespace COMBFIND {
                             colony->pop[i] = pop_val;
                         }
 
-                        COLCALC::Compute_Star_Colony_Stuff(star);
-                        COLCALC::Colony_Calculation(colony_id);
+                        COLCALC::Compute_Star_Colony_Stuff(state, *star);
+                        COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                         colony->just_produced = COLONY_PRODUCTION_JUST_COLONIZED;
                         break;
                     }
@@ -874,43 +883,44 @@ namespace COMBFIND {
                             star->system_special = player_idx + 90;
                             star->artifacts_gave_app = 1;
                             const auto id = Find_Planet_At_Star_Satisfying(
-                                current_state, *star, Planet_Has_Ancient_Artifacts);
+                                state, *star, Planet_Has_Ancient_Artifacts);
 
                             if (!MAPGEN::special_generation_config.artifacts_grant_technology) {
                                 break;
                             }
 
                             msg.msg_type = MSG_TYPE_ARTIFACTS;
-                            msg.u.artifacts.destination = game::Destination_At_Row(current_state, star_idx);
+                            msg.u.artifacts.destination = game::s_star_destination{game::e_star_destination::star, star_id};
                             picked_tech_ids = msg.u.artifacts.discovered_tech_apps;
                             picked_tech_ids[0] = 0;
                             picked_tech_ids[1] = 0;
 
-                            r = game_random::Random(4);
+                            r = game_random::Random(state, 4);
                             n_techs = ((r + ((r >> 31) & 3)) >> 2) + 1;
 
                             for (int remaining = n_techs; remaining != 0; --remaining) {
                                 total_valid_techs = 0;
                                 for (int tech_id = 1; tech_id < 204; ++tech_id) {
-                                    if (Player_Tech_Field_Status_(&game::current_state.players[player_idx], TECHDATA::technology_applications[tech_id].tech_field_id) == 2 &&
-                                        COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_idx], tech_id)) {
+                                    if (Player_Tech_Field_Status_(&player, TECHDATA::technology_applications[tech_id].tech_field_id) == 2 &&
+                                        COLCALC::Player_May_Get_Tech_App(&player, tech_id, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
                                         total_valid_techs++;
-                                        if (game_random::Random(total_valid_techs) == 1) {
+                                        if (game_random::Random(state, total_valid_techs) == 1) {
                                             picked_tech_ids[remaining - 1] = (uint8_t)tech_id;
                                         }
                                     }
                                 }
                                 if (total_valid_techs != 0) {
                                     const int16_t tech_app_id = picked_tech_ids[remaining - 1];
-                                    COLCALC::Player_Gets_Tech_App(&game::current_state.players[player_idx], tech_app_id);
+                                    COLCALC::Player_Gets_Tech_App(state, &player, tech_app_id,
+                                        &state == &current_state ? MOX::Tech_Grant_Context() : tech_grant);
 
-                                    REPORT::Add_Report(current_state, Make_Report(current_state.players[player_idx].id,
+                                    REPORT::Add_Report(state, Make_Report(player.id,
                                         s_report_artifacts{id, tech_app_id}));
                                 }
                             }
 
                             if (picked_tech_ids[0] != 0) {
-                                MSG_::Add_Msg(msg, game::current_state.players[player_idx].id);
+                                MSG_QUEUE::Add(state, player.id, msg);
                             }
                         }
                         break;
@@ -920,6 +930,20 @@ namespace COMBFIND {
                 }
             }
         }
+    }
+
+    static void Resolve_System_Discoveries(game::s_game_state& state, s_battle_search& search,
+        const game::s_tech_grant_context& tech_grant) {
+        // Live combat updates this census; do not rescan after retreat processing.
+        for (size_t row = 0; row < state.star_order.size(); ++row) {
+            Do_System_Discoveries_At_Star(state, state.star_order[row], search.stars[row], tech_grant);
+        }
+    }
+
+    void Resolve_System_Discoveries(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+        s_battle_search search;
+        Scan_System_Presence(state, search);
+        Resolve_System_Discoveries(state, search, tech_grant);
     }
 
     /**

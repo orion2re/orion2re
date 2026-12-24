@@ -1312,6 +1312,124 @@ DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns a
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and artifacts in the supplied world") {
+    constexpr game::id_player explorer{0}, rival{1};
+    constexpr game::id_ship artifact_ship{90005}, blocker{90006};
+    constexpr int16_t application = TECH_APP_JUMP_GATE;
+    test::s_saved_value rewards{COMBFIND::system_discovery_bc};
+    test::s_saved_value population{COLCALC::population_capacity};
+    test::s_saved_value artifact_rule{MAPGEN::special_generation_config.artifacts_grant_technology};
+    test::s_saved_array applications{TECHDATA::technology_applications};
+    COMBFIND::system_discovery_bc = {40, 70};
+    std::ranges::fill(COLCALC::population_capacity.climate, 100);
+    COLCALC::population_capacity.size[PLANET_SIZE_MEDIUM] = 12;
+    MAPGEN::special_generation_config.artifacts_grant_technology = 1;
+    for (auto& app : TECHDATA::technology_applications) app.tech_field_id = TECH_FIELD_INVALID;
+    TECHDATA::technology_applications[application].tech_field_id = TECH_FIELD_PHYSICS;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.stardate = 35100;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90007;
+    state.players[explorer.id].home_planet_id = game::NO_PLANET;
+    state.players[rival.id].home_planet_id = game::NO_PLANET;
+    state.players[rival.id].tech_fields[TECH_FIELD_PHYSICS] = 2;
+    state.message_capacity[rival.id] = 4;
+    const auto add_system = [&](int8_t special) {
+        const auto star = game::Create_Star(state, {.system_special = special});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+            .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+            .climate = PLANET_CLIMATE_TERRAN, .planet_special = special});
+        DOCTEST_REQUIRE(planet);
+        state.stars.at(*star).orbit_planet_ids[0] = *planet;
+        return std::pair{*star, *planet};
+    };
+    const auto [debris, debris_planet] = add_system(SYSTEM_SPECIAL_SPACE_DEBRIS);
+    const auto cache = add_system(SYSTEM_SPECIAL_PIRATE_CACHE).first;
+    const auto [splinter, splinter_planet] = add_system(SYSTEM_SPECIAL_SPLINTER_COLONY);
+    const auto hero = add_system(SYSTEM_SPECIAL_MAROONED_HERO).first;
+    const auto [artifact, artifact_planet] = add_system(SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
+
+    ship_slots::Resize(state, 7);
+    const auto orbit = [&](int slot, game::id_star star, game::owner_slot owner) {
+        s_ship_data ship{};
+        ship.id = game::id_ship{90000u + static_cast<uint32_t>(slot)};
+        ship.owner = owner;
+        ship.officer_id = game::NO_LEADER;
+        ship.position.Set({game::e_ship_location::at_star, star});
+        ship_slots::Put(state, slot, ship);
+    };
+    orbit(0, debris, factions::From_Player(explorer));
+    orbit(1, debris, factions::From_Player(rival));
+    orbit(2, cache, factions::From_Player(rival));
+    orbit(3, splinter, factions::From_Player(explorer));
+    orbit(4, hero, factions::From_Player(rival));
+    orbit(5, artifact, factions::From_Player(rival));
+
+    auto blocked = std::make_unique<game::s_game_state>(state);
+    s_ship_data monster{};
+    monster.id = blocker;
+    monster.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_CRYSTAL};
+    monster.position.Set({game::e_ship_location::at_star, splinter});
+    ship_slots::Put(*blocked, 6, monster);
+    auto& transport = blocked->ships.at(artifact_ship);
+    transport.d.ship_type = SHIP_TYPE_TRANSPORT;
+    transport.status = 1;
+    transport.turns_left = 1;
+    transport.position.Set({game::e_ship_location::in_flight, artifact});
+    const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const game::s_tech_grant_context context{state.rules.game_difficulty, 0, state.stardate, 0, false};
+
+    COMBFIND::Resolve_System_Discoveries(state, context);
+    DOCTEST_CHECK(state.players[explorer.id].bc == 40);
+    DOCTEST_CHECK(state.players[rival.id].bc == 70);
+    DOCTEST_CHECK(int(state.stars.at(debris).system_special) == 50);
+    DOCTEST_CHECK(int(state.stars.at(cache).system_special) == 61);
+    DOCTEST_CHECK(int(state.stars.at(hero).system_special) == 81);
+    const game::id_colony founded{72000};
+    DOCTEST_REQUIRE(state.planets.at(splinter_planet).colony_id == founded);
+    const auto& colony = state.colonies.at(founded);
+    DOCTEST_CHECK(colony.owner == explorer);
+    DOCTEST_CHECK(int(colony.n_pops) == 3);
+    DOCTEST_CHECK(colony.pop[0].profession == POP::PROF_SCIENTIST);
+    DOCTEST_CHECK(colony.pop[1].profession == POP::PROF_WORKER);
+    DOCTEST_CHECK(colony.pop[2].profession == POP::PROF_SCIENTIST);
+    DOCTEST_CHECK(state.stars.at(splinter).has_colony.test(explorer));
+    DOCTEST_CHECK(state.stars.at(artifact).artifacts_gave_app == 1);
+    DOCTEST_CHECK(state.players[rival.id].tech_applications[application] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_REQUIRE(state.report_count == 1);
+    DOCTEST_CHECK((state.reports[0] == Make_Report(rival, s_report_artifacts{artifact_planet, application})));
+    DOCTEST_REQUIRE(state.message_count[rival.id] == 1);
+    const auto notice = state.messages[0].View();
+    DOCTEST_CHECK(notice.msg_type == MSG_TYPE_ARTIFACTS);
+    DOCTEST_CHECK(notice.u.artifacts.destination.star_id.get() == artifact);
+    DOCTEST_CHECK(notice.u.artifacts.discovered_tech_apps[0] == application);
+    DOCTEST_CHECK(state.random_seed == 551188310u);
+    DOCTEST_CHECK(*blocked == *blocked_before);
+
+    COMBFIND::Resolve_System_Discoveries(state, context);
+    DOCTEST_CHECK(state.random_seed == 551188310u);
+    DOCTEST_CHECK(state.planets.at(debris_planet).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+    DOCTEST_CHECK(state.planets.at(artifact_planet).planet_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
+    DOCTEST_CHECK(state.players[explorer.id].bc == 40);
+    DOCTEST_CHECK(state.report_count == 1);
+
+    COMBFIND::Resolve_System_Discoveries(*blocked, context);
+    DOCTEST_CHECK(blocked->planets.at(splinter_planet).colony_id == game::NO_COLONY);
+    DOCTEST_CHECK(blocked->stars.at(splinter).system_special == SYSTEM_SPECIAL_SPLINTER_COLONY);
+    DOCTEST_CHECK(blocked->stars.at(artifact).artifacts_gave_app == 0);
+    DOCTEST_CHECK(blocked->report_count == 0);
+    DOCTEST_CHECK(blocked->random_seed == 2802067423u);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE("original filename placeholder is replaced by the mod percentage research format") {
     Fixture fixture;
     auto research_table = [](char label, const std::string& format) {

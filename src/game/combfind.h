@@ -68,8 +68,10 @@ namespace COMBFIND {
     void __cdecl Pick_Star_And_Attacker(int16_t* star_idx, game::owner_slot* attacker);
 
     void __cdecl Reset_One_Shot_System_Special(s_star_data* star);
+    void Reset_One_Shot_System_Special(game::s_game_state& state, s_star_data& star);
 
-    void __cdecl Do_System_Discoveries_At_Star(s_star_data* star);
+    // Resolve discoveries from current orbital presence without running battles.
+    void Resolve_System_Discoveries(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
 
 
     void __cdecl Update_Player_Needs_To_Attack(int16_t star_idx, game::owner_slot first, game::owner_slot second);
