@@ -1658,6 +1658,91 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economy refresh and population ad
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and offers use the supplied world") {
+    constexpr game::id_player owner{0}, previous_employer{1};
+    constexpr game::id_leader incoming{0}, expiring{1};
+    test::s_saved_value progression{OFFICER::progression};
+    test::s_saved_value keep_timer{OFFICER::rejected_offer_keeps_timer};
+    OFFICER::progression.availability = {0, 200, 0};
+    OFFICER::progression.hire_chance = {50, 0, 0};
+    OFFICER::progression.max_level = 5;
+    for (size_t i = 0; i < std::size(OFFICER::progression.experience_thresholds); ++i) {
+        OFFICER::progression.experience_thresholds[i] = static_cast<uint16_t>(60 * (i + 1));
+    }
+    OFFICER::rejected_offer_keeps_timer = 0;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.stardate = 35100;
+    state.next_star_id = 70000;
+    const auto star = game::Create_Star(state, {.has_colony = game::player_bitmap::Only_Slot(0)});
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+        .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+        .climate = PLANET_CLIMATE_TERRAN, .food_per_farmer = 4});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(state, {.owner = owner, .planet_id = *planet, .n_pops = 1});
+    DOCTEST_REQUIRE(colony);
+    state.planets.at(*planet).colony_id = *colony;
+    state.stars.at(*star).orbit_planet_ids[0] = *planet;
+    state.stars.at(*star).officer_id[owner.id] = incoming;
+    auto& settlement = state.colonies.at(*colony);
+    settlement.pop[0] = {.group = 0, .profession = POP::PROF_FARMER, .assigned = true, .original_owner = owner};
+    settlement.production[ECON_BC] = -17; // Recalculated on arrival, not while traveling.
+    auto& player = state.players[owner.id];
+    player.home_planet_id = *planet;
+    player.objectives = PLAYER_OBJECTIVE_HUMAN;
+    auto& governor = state.leaders[incoming.id];
+    governor.id = incoming;
+    governor.employer = owner;
+    governor.type = LEADER_TYPE_COLONY;
+    governor.status = 1;
+    governor.eta = 1;
+    governor.general_skills = LEADER_GENERAL_SKILL_MEGAWEALTH;
+    governor.Set_Star_Location(*star);
+    auto& candidate = state.leaders[expiring.id];
+    candidate.id = expiring;
+    candidate.employer = previous_employer;
+    candidate.type = LEADER_TYPE_SHIP;
+    candidate.status = 4;
+    candidate.eta = 29;
+
+    auto early = std::make_unique<game::s_game_state>(state);
+    early->stardate = 35040;
+    early->leaders[incoming.id].eta = 2;
+    early->leaders[expiring.id].eta = 28;
+    const auto early_before = std::make_unique<game::s_game_state>(*early);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    OFFICER::Decrement_Officer_ETA(state);
+    DOCTEST_CHECK(int(governor.eta) == 0);
+    DOCTEST_CHECK(int(settlement.production[ECON_BC]) != -17);
+    DOCTEST_CHECK(player.bc_produced >= 10); // The arrived governor now contributes Megawealth.
+    DOCTEST_CHECK(candidate.employer == game::NO_PLAYER);
+    DOCTEST_CHECK(int(candidate.status) == -1);
+    DOCTEST_CHECK(int(candidate.eta) == 0);
+    DOCTEST_CHECK(int(candidate.xp) == 60);
+    DOCTEST_CHECK(state.random_seed == 0);
+
+    OFFICER::Random_Officer_Check(state, owner);
+    DOCTEST_CHECK(player.officer_for_hire == expiring);
+    DOCTEST_CHECK(candidate.employer == owner);
+    DOCTEST_CHECK(player.stardate_last_offered_hero == 35100);
+    DOCTEST_CHECK(state.random_seed == 3554416254u); // Chance roll, then slot 1 in the two-leader pool.
+    DOCTEST_CHECK(*early == *early_before);
+
+    OFFICER::Decrement_Officer_ETA(*early);
+    OFFICER::Random_Officer_Check(*early, owner);
+    DOCTEST_CHECK(int(early->leaders[incoming.id].eta) == 1);
+    DOCTEST_CHECK(int(early->leaders[expiring.id].eta) == 29);
+    DOCTEST_CHECK(early->leaders[expiring.id].employer == previous_employer);
+    DOCTEST_CHECK(int(early->colonies.at(*colony).production[ECON_BC]) == -17);
+    DOCTEST_CHECK(early->players[owner.id].officer_for_hire == game::NO_LEADER);
+    DOCTEST_CHECK(early->random_seed == 0);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and colony repair use the supplied world") {
     test::s_saved_array crew_rules{MOX::crew_data};
     test::s_saved_value turn_xp{ERICNET::crew_gains_turn_xp};

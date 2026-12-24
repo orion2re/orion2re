@@ -1655,14 +1655,18 @@ namespace OFFICER {
      * Decrements ETA for traveling officers and increments it for those in a pending/cooldown state.
      */
     void __cdecl Decrement_Officer_ETA() {
+        Decrement_Officer_ETA(current_state);
+    }
+
+    void Decrement_Officer_ETA(game::s_game_state& state) {
         for (int16_t leader_idx = 0; leader_idx < MAX_LEADERS; ++leader_idx) {
-            auto& leader = current_state.leaders.at(leader_idx);
+            auto& leader = state.leaders.at(leader_idx);
 
             if (leader.status == 4) {
                 // Officer is likely in a cooldown or "killed" state
                 leader.eta++;
                 if (leader.eta >= 30 /* 0x1e */) {
-                    Deassign_Officer(leader_idx);
+                    Deassign_Officer(state, leader_slots::Decode(leader_idx));
                 }
             } else if (leader.status == 1) {
                 // Officer is traveling or active
@@ -1670,7 +1674,8 @@ namespace OFFICER {
                     leader.eta--;
                     if (leader.eta == 0 && leader.type == LEADER_TYPE_COLONY) {
                         // Recalculate colony effects once the leader arrives
-                        COLCALC::Star_Colony_Calculation(game::Leader_Assignment_Row(current_state, leader), leader.employer);
+                        const auto row = game::Leader_Assignment_Row(state, leader);
+                        COLCALC::Star_Colony_Calculation(state, game::Star_Key_At_Row(state, row), leader.employer);
                     }
                 }
             }
@@ -2222,38 +2227,39 @@ namespace OFFICER {
         Load_Fleet_Galaxy_Stars();
     }
 
-    void __cdecl Generate_Random_Officer(game::id_player player_key) {
-        int player_index = legacy_world::Encode_Player_Slot(player_key);
-        const auto leader = Select_Leader_For_Hire(player_key);
+    static game::id_leader Select_Leader_For_Hire(game::s_game_state& state, game::id_player player);
+    static int16_t Chance_To_Hire_Hero(const game::s_game_state& state, game::id_player player);
+    static int8_t Leader_Available_For_Hire(const game::s_game_state& state, int16_t leader_idx);
 
-        game::current_state.players[player_index].officer_for_hire = leader;
+    static void Generate_Random_Officer(game::s_game_state& state, game::id_player player_key) {
+        auto& player = state.players[legacy_world::Encode_Player_Slot(player_key)];
+        const auto leader = Select_Leader_For_Hire(state, player_key);
 
-        if (game::current_state.players[player_index].officer_for_hire != game::NO_LEADER) {
+        player.officer_for_hire = leader;
+
+        if (leader != game::NO_LEADER) {
             if (rejected_offer_keeps_timer == 0 ||
-                game::current_state.players[player_index].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                game::current_state.players[player_index].stardate_last_offered_hero = static_cast<uint16_t>(current_state.stardate);
+                player.objectives != PLAYER_OBJECTIVE_HUMAN) {
+                player.stardate_last_offered_hero = static_cast<uint16_t>(state.stardate);
             }
 
-            current_state.leaders.at(leader.id).employer = player_key;
+            state.leaders.at(leader.id).employer = player_key;
         }
     }
 
+    void __cdecl Generate_Random_Officer(game::id_player player_key) {
+        Generate_Random_Officer(current_state, player_key);
+    }
+
     void __cdecl Random_Officer_Check(game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        bool should_generate = false;
-        int16_t chance = Chance_To_Hire_Hero(player_key);
+        Random_Officer_Check(current_state, player_key);
+    }
 
-        if (Player_Can_Hire_More_Officers(player_key)) {
-            if (chance > 0) {
-                // game_random::Random_(100) returns 1..100
-                if ((static_cast<int16_t>(game_random::Random(100)) - 1) < chance) {
-                    should_generate = true;
-                }
-            }
-
-            if (should_generate) {
-                Generate_Random_Officer(player_key);
-            }
+    void Random_Officer_Check(game::s_game_state& state, game::id_player player_key) {
+        const int16_t chance = Chance_To_Hire_Hero(state, player_key);
+        if (Player_Can_Hire_More_Officers(state, player_key) && chance > 0 &&
+            (static_cast<int16_t>(game_random::Random(state, 100)) - 1) < chance) {
+            Generate_Random_Officer(state, player_key);
         }
     }
 
@@ -2372,22 +2378,26 @@ namespace OFFICER {
     }
 
     game::id_leader __cdecl Select_Leader_For_Hire(game::id_player player_key) {
+        return Select_Leader_For_Hire(current_state, player_key);
+    }
+
+    static game::id_leader Select_Leader_For_Hire(game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         auto selected_leader = game::NO_LEADER;
         int16_t attempts = 0;
         bool found = false;
         const int16_t leader_type_limit = Leader_Type_Limit();
 
-        int16_t n_fleet_officers = N_Fleet_Officers_Owned_By_Player(player_key);
-        int16_t n_star_officers = N_Star_Officers_Owned_By_Player(player_key);
-        int32_t delta_stardate = antarans::Delta_Stardate();
+        int16_t n_fleet_officers = N_Fleet_Officers_Owned_By_Player(state, player_key);
+        int16_t n_star_officers = N_Star_Officers_Owned_By_Player(state, player_key);
+        int32_t delta_stardate = state.stardate - 35000;
 
         // Initial candidate pool limit calculation
-        int16_t limit = (int16_t)game::current_state.player_count +
+        int16_t limit = (int16_t)state.player_count +
             progression.availability.base_amount +
             (int16_t)(delta_stardate / progression.availability.increment_step);
 
-        s_player* player = &game::current_state.players[player_idx];
+        const auto* player = &state.players[player_idx];
 
         // Trait modifiers: Charismatic adds to the pool, Repulsive halves it.
         if (player->traits[TRAIT_CHARISMATIC] != 0) {
@@ -2402,11 +2412,11 @@ namespace OFFICER {
         }
 
         do {
-            int32_t roll = game_random::Random((int32_t)limit);
+            int32_t roll = game_random::Random(state, (int32_t)limit);
             int16_t leader_idx = (int16_t)roll - 1;
 
             bool type_match = false;
-            char leader_type = current_state.leaders.at(leader_idx).type;
+            char leader_type = state.leaders.at(leader_idx).type;
 
             // Check if leader type (Fleet=0 or Star=1) fits current player slots (max 4 of each)
             if ((leader_type == LEADER_TYPE_SHIP &&
@@ -2417,9 +2427,9 @@ namespace OFFICER {
             }
 
             if (type_match) {
-                if (Leader_Available_For_Hire(leader_idx)) {
+                if (Leader_Available_For_Hire(state, leader_idx)) {
                     found = true;
-                    selected_leader = current_state.leaders.at(leader_idx).id;
+                    selected_leader = state.leaders.at(leader_idx).id;
                 }
             }
 
@@ -2443,44 +2453,46 @@ namespace OFFICER {
     }
 
     int16_t __cdecl Chance_To_Hire_Hero(game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        int16_t n_fleet_officers = N_Fleet_Officers_Owned_By_Player(player_key);
-        int16_t n_star_officers = N_Star_Officers_Owned_By_Player(player_key);
+        return Chance_To_Hire_Hero(current_state, player_key);
+    }
 
-        if (antarans::Delta_Stardate() < progression.hire_chance.initial_delay) {
+    static int16_t Chance_To_Hire_Hero(const game::s_game_state& state, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        int16_t n_fleet_officers = N_Fleet_Officers_Owned_By_Player(state, player_key);
+        int16_t n_star_officers = N_Star_Officers_Owned_By_Player(state, player_key);
+        const int32_t delta_stardate = state.stardate - 35000;
+
+        if (delta_stardate < progression.hire_chance.initial_delay) {
             return 0;
         }
 
         int16_t chance;
-        uint16_t last_offered = game::current_state.players[player_idx].stardate_last_offered_hero;
+        const auto& player = state.players[player_idx];
+        uint16_t last_offered = player.stardate_last_offered_hero;
         if (last_offered == 0) {
-            chance = (int16_t)antarans::Delta_Stardate() + 1;
+            chance = (int16_t)delta_stardate + 1;
         } else {
-            chance = (int16_t)current_state.stardate - (int16_t)last_offered + 1;
+            chance = (int16_t)state.stardate - (int16_t)last_offered + 1;
         }
 
-        if (game::current_state.players[player_idx].traits[TRAIT_CHARISMATIC]) {
+        if (player.traits[TRAIT_CHARISMATIC]) {
             chance += progression.hire_chance.charismatic_bonus;
         }
-        if (game::current_state.players[player_idx].traits[TRAIT_REPULSIVE]) {
+        if (player.traits[TRAIT_REPULSIVE]) {
             chance -= progression.hire_chance.repulsive_penalty;
         }
 
         for (int16_t leader_idx = 0; leader_idx < MAX_LEADERS; ++leader_idx) {
-            int16_t level_plus_1;
-            const auto& leader = current_state.leaders.at(leader_idx);
-            if (leader.employer == game::NO_PLAYER) {
-                level_plus_1 = Get_Officer_Level(leader_idx) + 1;
-            } else {
-                level_plus_1 = Owned_Officer_Level(leader_idx) + 1;
-            }
+            const auto& leader = state.leaders.at(leader_idx);
 
             if (leader.employer == player_key && player_key != game::NO_PLAYER) {
                 int8_t status = leader.status;
                 if (status == 0 || status == 1) {
-                    if (Officer_Has_General_Skill(player_key, leader_idx, 10 /* Famous */)) {
+                    const auto key = leader_slots::Decode(leader_idx);
+                    const int16_t level_plus_1 = Owned_Officer_Level(state, key) + 1;
+                    if (Officer_Has_General_Skill(state, key, 10 /* Famous */)) {
                         chance += level_plus_1;
-                    } else if (Officer_Has_General_Skill(player_key, leader_idx, 11 /* Reputation */)) {
+                    } else if (Officer_Has_General_Skill(state, key, 11 /* Reputation */)) {
                         chance += (level_plus_1 * 15) / 10;
                     }
                 }
@@ -3265,7 +3277,11 @@ namespace OFFICER {
     }
 
     int8_t __cdecl Leader_Available_For_Hire(int16_t leader_idx) {
-        const auto& leader = current_state.leaders.at(leader_idx);
+        return Leader_Available_For_Hire(current_state, leader_idx);
+    }
+
+    static int8_t Leader_Available_For_Hire(const game::s_game_state& state, int16_t leader_idx) {
+        const auto& leader = state.leaders.at(leader_idx);
         if (leader.employer == game::NO_PLAYER &&
             leader_idx != 0x41 &&
             leader_idx != 0x42 &&

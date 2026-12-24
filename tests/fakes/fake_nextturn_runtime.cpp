@@ -254,13 +254,13 @@ namespace SETTLER {
 
 namespace OFFICER {
     void Check_For_Officer_Level(game::s_game_state&) {}
-    void __cdecl Decrement_Officer_ETA() {}
-    void __cdecl Random_Officer_Check(game::id_player player_key) {
+    void Decrement_Officer_ETA(game::s_game_state&) {}
+    void Random_Officer_Check(game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         TEST_NEXTTURN::officer_check_order[
             TEST_NEXTTURN::officer_check_count++] = player_idx;
 
-        if ((int32_t)game_random::Random(100) - 1 < 10) {
+        if ((int32_t)game_random::Random(state, 100) - 1 < 10) {
             TEST_NEXTTURN::officer_offer_player = player_idx;
         }
     }

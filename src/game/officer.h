@@ -108,6 +108,7 @@ namespace OFFICER {
     }
 
     bool __cdecl Officer_Has_General_Skill(game::id_player player, game::id_leader leader, int16_t skill_id);
+    bool Officer_Has_General_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_id);
     inline bool Officer_Has_General_Skill(game::id_player player, int16_t catalog_slot, int16_t skill_id) {
         return Officer_Has_General_Skill(player, leader_slots::Decode(catalog_slot), skill_id);
     }
@@ -200,7 +201,9 @@ namespace OFFICER {
     void __cdecl Check_For_Officer_Level();
     void Check_For_Officer_Level(game::s_game_state& state);
     void __cdecl Decrement_Officer_ETA();
+    void Decrement_Officer_ETA(game::s_game_state& state);
     void __cdecl Random_Officer_Check(game::id_player player_idx);
+    void Random_Officer_Check(game::s_game_state& state, game::id_player player);
     void __cdecl Generate_Random_Officer(game::id_player player_index);
     void __cdecl Assert_Marooned_Leaders();
 
@@ -282,12 +285,15 @@ namespace OFFICER {
     void __cdecl Make_Loknar_Message(char* output, uint32_t output_size, const int16_t* tech_app_ids, int16_t tech_app_count);
 
     int16_t __cdecl N_Fleet_Officers_Owned_By_Player(game::id_player player_idx);
+    int16_t N_Fleet_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player);
 
     int16_t __cdecl N_Star_Officers_Owned_By_Player(game::id_player player_idx);
+    int16_t N_Star_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player);
 
     int16_t __cdecl Chance_To_Hire_Hero(game::id_player player_idx);
 
     bool __cdecl Player_Can_Hire_More_Officers(game::id_player player_idx);
+    bool Player_Can_Hire_More_Officers(const game::s_game_state& state, game::id_player player);
 
     void __cdecl Deselect_Offpop_Icons();
     void __cdecl Move_Officer_To_Limbo(int16_t officer_idx);
