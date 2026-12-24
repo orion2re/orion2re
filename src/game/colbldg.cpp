@@ -547,9 +547,13 @@ namespace COLBLDG {
     }
 
     game::id_ship Create_Ship(game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
+        return Create_Ship(game::current_state, player, design_idx, colony_idx);
+    }
+
+    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
         if (player.id >= MAX_PLAYERS) return game::NO_SHIP;
         return Create_Ship_From_Design(
-            player, &game::current_state.players.at(player.id).ship_designs[design_idx], colony_idx);
+            state, player, &state.players.at(player.id).ship_designs[design_idx], colony_idx, state.rules.strategic_combat_flag != 0);
     }
 
     void Set_Pending_Refit_Design(game::id_ship ship, const s_ship_design* design) {

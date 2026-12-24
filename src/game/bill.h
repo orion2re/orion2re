@@ -143,6 +143,7 @@ namespace BILL {
     void __cdecl Set_Plyr_Info_Btns(int16_t btn_val);
 
     int16_t __cdecl Add_Their_Spy(game::id_player player, game::id_player target);
+    int16_t Add_Their_Spy(game::s_game_state& state, game::id_player player, game::id_player target);
 
     extern char dest_file_name[32];
     extern const char s_SR_R_x_SC_LBX[14];        // "SR_R%x_SC.LBX"

@@ -1002,22 +1002,30 @@ namespace COLONY {
         colony->just_produced = COLONY_PRODUCTION_NONE;
     }
 
-    void __cdecl Fix_Colony_Queue(game::id_colony colony_idx) {
-        Defragment_Colony_Queue(colony_idx);
-
-        while (game::current_state.colonies.at(colony_idx).producing[0] == COLONY_PRODUCTION_REPEAT) {
-            Squish_Out_Colony_Queue_Slot(colony_idx, 0);
-        }
-    }
-
-    void __cdecl Defragment_Colony_Queue(game::id_colony colony_idx) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+    static void Compact_Colony_Queue(s_colony& colony) {
         constexpr size_t queue_size = std::extent_v<decltype(s_colony::producing)>;
         size_t write = 0;
         for (size_t read = 0; read < queue_size; ++read) {
-            if (colony->producing[read] != COLONY_PRODUCTION_NONE) colony->producing[write++] = colony->producing[read];
+            if (colony.producing[read] != COLONY_PRODUCTION_NONE) colony.producing[write++] = colony.producing[read];
         }
-        while (write < queue_size) colony->producing[write++] = COLONY_PRODUCTION_NONE;
+        while (write < queue_size) colony.producing[write++] = COLONY_PRODUCTION_NONE;
+    }
+
+    void Fix_Colony_Queue(s_colony& colony) {
+        Compact_Colony_Queue(colony);
+        auto& queue = colony.producing;
+        while (queue[0] == COLONY_PRODUCTION_REPEAT) {
+            std::move(std::begin(queue) + 1, std::end(queue), std::begin(queue));
+            queue[std::size(queue) - 1] = COLONY_PRODUCTION_NONE;
+        }
+    }
+
+    void __cdecl Fix_Colony_Queue(game::id_colony colony_idx) {
+        Fix_Colony_Queue(game::current_state.colonies.at(colony_idx));
+    }
+
+    void __cdecl Defragment_Colony_Queue(game::id_colony colony_idx) {
+        Compact_Colony_Queue(game::current_state.colonies.at(colony_idx));
     }
 
     void __cdecl Cleanup_Colony_Queue(game::id_colony colony_idx) {

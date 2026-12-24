@@ -43,13 +43,14 @@ namespace COLCALC {
             ignore_mixed_race_penalty[government] != 0;
     }
 
-    static game::colony_product Prepare_Production_Item(game::id_colony colony_id, s_colony* colony) {
+    static game::colony_product Prepare_Production_Item(game::s_game_state& state, AIDATA::s_state& ai,
+        game::id_colony colony_id, s_colony* colony) {
         game::colony_product current_product = colony->producing[0];
         if (BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building) &&
             (current_product == COLONY_PRODUCTION_HOUSING ||
                 current_product == COLONY_PRODUCTION_TRADE_GOODS ||
                 current_product == COLONY_PRODUCTION_NONE)) {
-            AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &current_state, current_state.rules.game_difficulty, colony_id, colony);
+            AIBUILD::Player_Colony_Autobuild(&ai, &state, state.rules.game_difficulty, colony_id, colony);
         }
 
         colony->just_produced = COLONY_PRODUCTION_NONE;
@@ -1781,10 +1782,13 @@ namespace COLCALC {
         return (int16_t)turns;
     }
 
-    bool __cdecl Housing_Is_Useless(s_colony* colony) {
-        int16_t max_pop = Planet_Max_Population_For_Player(&current_state.planets.at(colony->planet_id), colony->owner);
+    static bool Housing_Is_Useless(const game::s_game_state& state, const s_colony& colony) {
+        const auto max_pop = Planet_Max_Population_For_Player(state, &state.planets.at(colony.planet_id), colony.owner);
+        return max_pop == (uint8_t)colony.n_pops;
+    }
 
-        return max_pop == (uint8_t)colony->n_pops;
+    bool __cdecl Housing_Is_Useless(s_colony* colony) {
+        return Housing_Is_Useless(current_state, *colony);
     }
 
     void __cdecl Colony_Calculation(game::id_colony colony_id) {
@@ -2606,7 +2610,7 @@ namespace COLCALC {
                 switch (Advance_Colony_Population(current_state, roster_id)) {
                     case e_colony_population_step::suspended: break;
                     case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(roster_id); break;
-                    case e_colony_population_step::processed: Apply_Production(roster_id); break;
+                    case e_colony_population_step::processed: Apply_Production(current_state, AIDATA::state, roster_id); break;
                 }
             }
         }
@@ -2922,18 +2926,24 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Delete_Obsolete_Artifical_Planets_Under_Construction(int16_t star_idx) {
-        if (!COLCALC::Star_Has_Asteroid_Or_Gas_Giant(star_idx)) {
+    static bool Star_Has_Asteroid_Or_Gas_Giant(const game::s_game_state& state, game::id_star star);
+
+    static void Delete_Obsolete_Artifical_Planets_Under_Construction(game::s_game_state& state, game::id_star star) {
+        if (!Star_Has_Asteroid_Or_Gas_Giant(state, star)) {
             for (int32_t planet_slot = 0; planet_slot < 5; ++planet_slot) {
-                const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).orbit_planet_ids[planet_slot];
+                const auto planet_idx = state.stars.at(star).orbit_planet_ids[planet_slot];
                 if (planet_idx != game::NO_PLANET) {
-                    const game::id_colony colony_idx = current_state.planets.at(planet_idx).colony_id;
+                    const game::id_colony colony_idx = state.planets.at(planet_idx).colony_id;
                     if (colony_idx != game::NO_COLONY) {
-                        COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_ARTIFICIAL_PLANET);
+                        COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_ARTIFICIAL_PLANET);
                     }
                 }
             }
         }
+    }
+
+    void __cdecl Delete_Obsolete_Artifical_Planets_Under_Construction(int16_t star_idx) {
+        Delete_Obsolete_Artifical_Planets_Under_Construction(current_state, game::Star_Key_At_Row(current_state, star_idx));
     }
 
     char* __cdecl Format_Quotient(int32_t numerator, int32_t denominator) {
@@ -2985,14 +2995,18 @@ namespace COLCALC {
     }
 
     bool __cdecl Star_Has_Asteroid_Or_Gas_Giant(int16_t star_index) {
+        return Star_Has_Asteroid_Or_Gas_Giant(current_state, game::Star_Key_At_Row(current_state, star_index));
+    }
+
+    static bool Star_Has_Asteroid_Or_Gas_Giant(const game::s_game_state& state, game::id_star star) {
         bool found = false;
 
         for (int i = 0; i < 5; ++i) {
-            const auto planet_index = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_index)).orbit_planet_ids[i];
+            const auto planet_index = state.stars.at(star).orbit_planet_ids[i];
 
             if (planet_index != game::NO_PLANET) {
                 // s_planet_data size is 17 (0x11). planet_type is at offset 0x4.
-                int8_t planet_type = current_state.planets.at(planet_index).planet_type;
+                int8_t planet_type = state.planets.at(planet_index).planet_type;
 
                 // Checks for specific planet types (likely 1 = Asteroids, 2 = Gas Giant)
                 if (planet_type == PLANET_TYPE_ASTEROID || planet_type == PLANET_TYPE_GAS_GIANT) {
@@ -3740,14 +3754,17 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_Production(game::id_colony colony_id) {
-        const auto it = current_state.colonies.find(colony_id);
-        if (it == current_state.colonies.end()) return;
-        const auto colony_idx = colony_id;
+        Apply_Production(current_state, AIDATA::state, colony_id);
+    }
+
+    void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id) {
+        const auto it = state.colonies.find(colony_id);
+        if (it == state.colonies.end()) return;
         auto* colony = &it->second;
         const int32_t owner_player_idx = static_cast<int32_t>(legacy_world::Encode_Player_Slot(colony->owner));
-        s_player& player = game::current_state.players[owner_player_idx];
+        s_player& player = state.players[owner_player_idx];
 
-        if (EVENTS::Event_Check_Space_Anomaly(current_state, colony_id) != 0) {
+        if (EVENTS::Event_Check_Space_Anomaly(state, colony_id) != 0) {
             return;
         }
 
@@ -3755,7 +3772,7 @@ namespace COLCALC {
             colony->producing[0] == COLONY_PRODUCTION_AI_TRADE_GOODS ||
             colony->producing[0] == COLONY_PRODUCTION_NONE) {
             // Income for this turn was calculated before legacy autobuild selects a new item.
-            Prepare_Production_Item(colony_id, colony);
+            Prepare_Production_Item(state, ai, colony_id, colony);
             return;
         }
 
@@ -3768,28 +3785,28 @@ namespace COLCALC {
         bool completed_product = false;
         for (;;) {
             bool removed_existing_pop = false;
-            const auto current_product = Prepare_Production_Item(colony_id, colony);
+            const auto current_product = Prepare_Production_Item(state, ai, colony_id, colony);
             const bool builds_ship = COLBLDG::Colony_Production_Is_Queued_Ship(current_product);
-            auto* queued_ship = builds_ship ? game::Find_Queued_Ship(game::current_state, current_product) : nullptr;
-            if (builds_ship && (!queued_ship || !game::Can_Complete_Queued_Hull(current_state, *colony, *queued_ship))) {
-                production::Cancel_Queue_Order(current_state, *colony, 0);
-                COLONY::Fix_Colony_Queue(colony_idx);
+            auto* queued_ship = builds_ship ? game::Find_Queued_Ship(state, current_product) : nullptr;
+            if (builds_ship && (!queued_ship || !game::Can_Complete_Queued_Hull(state, *colony, *queued_ship))) {
+                production::Cancel_Queue_Order(state, *colony, 0);
+                COLONY::Fix_Colony_Queue(*colony);
                 continue;
             }
 
             if (current_product == COLONY_PRODUCTION_HOUSING) {
                 if (disable_housing != 0) {
                     colony->producing[0] = COLONY_PRODUCTION_NONE;
-                    COLONY::Fix_Colony_Queue(colony_idx);
+                    COLONY::Fix_Colony_Queue(*colony);
                     continue;
                 }
-                if (!COLCALC::Housing_Is_Useless(colony)) {
+                if (!Housing_Is_Useless(state, *colony)) {
                     break;
                 }
 
                 colony->just_produced = current_product;
                 colony->producing[0] = COLONY_PRODUCTION_NONE;
-                COLONY::Fix_Colony_Queue(colony_idx);
+                COLONY::Fix_Colony_Queue(*colony);
                 break;
             }
 
@@ -3814,15 +3831,14 @@ namespace COLCALC {
             production_pool += static_cast<int32_t>(colony->bought_outright);
             colony->bought_outright = 0;
 
-            const int32_t product_cost =
-                static_cast<int32_t>(COLCALC::Colony_Producing_Product_Cost(colony));
+            const int32_t product_cost = Colony_Product_Cost(state, colony, current_product);
 
             if (production_pool >= product_cost) {
                 s_MSG build_msg{};
                 build_msg.msg_type = MSG_TYPE_COLONY;
                 build_msg.u.colony.planet_id = colony->planet_id;
                 build_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED;
-                build_msg.u.colony.c.build.completed_product = game::Production_Notice_Code(current_state, current_product);
+                build_msg.u.colony.c.build.completed_product = game::Production_Notice_Code(state, current_product);
                 if (game::Is_Keyed_Ship_Notice(build_msg.u.colony.c.build.completed_product)) {
                     build_msg.u.colony.c.build.built_ship = game::Queued_Ship_Key(current_product);
                 }
@@ -3852,11 +3868,11 @@ namespace COLCALC {
                 }
 
                 if (COLBLDG::Colony_Production_Is_Building(current_product)) {
-                    ERICNET::Add_Building(colony_idx, production::Code_Or(current_product));
+                    ERICNET::Add_Building(state, colony_id, production::Code_Or(current_product));
 
                     if (colony->producing[1] == COLONY_PRODUCTION_REPEAT) {
-                        COLCALC::Colony_Calculation(colony_idx);
-                        if (!COLCALC::Colony_Can_Build_Product(colony, current_product)) {
+                        Recalculate_Colony_And_Player(state, colony_id);
+                        if (!Colony_Can_Build_Product(state, colony, current_product)) {
                             colony->producing[0] = COLONY_PRODUCTION_NONE;
                         }
                     } else {
@@ -3864,13 +3880,11 @@ namespace COLCALC {
                     }
 
                     if (current_product == BUILDING_TERRAFORMING) {
-                        if (!COLCALC::Colony_Can_Build_Product(colony, BUILDING_TERRAFORMING)) {
-                            COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_id, BUILDING_TERRAFORMING);
+                        if (!Colony_Can_Build_Product(state, colony, BUILDING_TERRAFORMING)) {
+                            COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_id, BUILDING_TERRAFORMING);
                         }
                     } else if (current_product == BUILDING_ARTIFICIAL_PLANET) {
-                        const auto planet_idx = colony->planet_id;
-                        const int16_t star_idx = game::Star_Row(current_state, current_state.planets.at(planet_idx).star_id);
-                        COLCALC::Delete_Obsolete_Artifical_Planets_Under_Construction(star_idx);
+                        Delete_Obsolete_Artifical_Planets_Under_Construction(state, state.planets.at(colony->planet_id).star_id);
                     }
                 } else {
                     if (queued_ship) {
@@ -3878,16 +3892,16 @@ namespace COLCALC {
 
                         if (ship->status == 4) {
                             ship->status = 0;
-                            ship->d.cost = DESIGN::Cost_Of_Design(colony->owner, &ship->d);
+                            ship->d.cost = DESIGN::Calculate_Design(state, colony->owner, &ship->d, nullptr);
                             colony->producing[0] = COLONY_PRODUCTION_NONE;
                         } else if (ship->status == 6) {
                             ship->status = 0;
 
                             if (colony->producing[1] == COLONY_PRODUCTION_REPEAT) {
                                 const auto key =
-                                    COLBLDG::Create_Ship(colony->owner, 0, colony_idx);
+                                    COLBLDG::Create_Ship(state, colony->owner, 0, colony_id);
 
-                                if (const auto created_entry = current_state.ships.find(key); created_entry != current_state.ships.end()) {
+                                if (const auto created_entry = state.ships.find(key); created_entry != state.ships.end()) {
                                     auto* created = &created_entry->second;
                                     created->d = ship->d;
                                     created->status = 6;
@@ -3901,7 +3915,7 @@ namespace COLCALC {
                         }
 
                         ship->just_built = 1;
-                        auto& star = current_state.stars.at(ship->position.star_id);
+                        auto& star = state.stars.at(ship->position.star_id);
                         star.ignore_combat_ships.reset();
 
                         if (ship->d.ship_type == SHIP_TYPE_COLONY || ship->d.ship_type == SHIP_TYPE_OUTPOST) {
@@ -3915,9 +3929,9 @@ namespace COLCALC {
                                 break;
 
                             case COLONY_PRODUCTION_SPY:
-                                if (BILL::Add_Their_Spy(colony->owner, colony->owner) == 0) {
+                                if (BILL::Add_Their_Spy(state, colony->owner, colony->owner) == 0) {
                                     player.bc += product_cost / 2;
-                                    COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_id, COLONY_PRODUCTION_SPY);
+                                    COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_id, COLONY_PRODUCTION_SPY);
                                 }
                                 break;
 
@@ -3926,13 +3940,13 @@ namespace COLCALC {
                             case COLONY_PRODUCTION_FARMER: {
                                 bool can_add_pop = true;
                                 const int32_t empire_pop_limit =
-                                    static_cast<int32_t>(COLCALC::Colony_Race_Pop_Limit(colony, 8));
+                                    static_cast<int32_t>(Colony_Race_Pop_Limit(state, colony, 8));
                                 const int32_t empire_pop_count =
                                     std::count_if(colony->pop, colony->pop + colony->n_pops, POP::Is_Android);
 
                                 if (empire_pop_limit <= empire_pop_count) {
                                     can_add_pop = false;
-                                } else if (!COLCALC::Room_For_Another_Dude(colony, 8)) {
+                                } else if (!SETTLER::Room_For_Another(state, colony, 8, 0)) {
                                     s_colony_pop* type_9_pop = nullptr;
                                     s_colony_pop* flagged_pop = nullptr;
                                     s_colony_pop* foreign_pop = nullptr;
@@ -3979,7 +3993,7 @@ namespace COLCALC {
                                         pop_removed_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_ANDROID_KILLED_ORGANIC;
                                         pop_removed_msg.u.colony.c.android_killed.race_idx =
                                             static_cast<int8_t>(selected_pop->group);
-                                        MSG_::Add_Msg(pop_removed_msg, colony->owner);
+                                        MSG_QUEUE::Add(state, colony->owner, pop_removed_msg);
 
                                         const uint8_t last_pop_index =
                                             static_cast<uint8_t>(static_cast<uint8_t>(colony->n_pops) - 1);
@@ -4010,7 +4024,7 @@ namespace COLCALC {
                                     pop_failed_msg.msg_type = MSG_TYPE_COLONY;
                                     pop_failed_msg.u.colony.planet_id = colony->planet_id;
                                     pop_failed_msg.u.colony.subtype = MSG_COLONY_SUBTYPE_NO_ROOM_FOR_ANDROID;
-                                    MSG_::Add_Msg(pop_failed_msg, colony->owner);
+                                    MSG_QUEUE::Add(state, colony->owner, pop_failed_msg);
 
                                     production_pool += product_cost;
                                 }
@@ -4033,19 +4047,19 @@ namespace COLCALC {
                 }
 
                 production_pool -= product_cost;
-                COLONY::Fix_Colony_Queue(colony_idx);
+                COLONY::Fix_Colony_Queue(*colony);
 
                 if (colony->producing[0] == COLONY_PRODUCTION_NONE &&
                     BUILD_QUEUE::Is_Legacy_Autobuild(colony->auto_building)) {
-                    AIBUILD::Player_Colony_Autobuild(&AIDATA::state, &current_state, current_state.rules.game_difficulty, colony_id, colony);
+                    AIBUILD::Player_Colony_Autobuild(&ai, &state, state.rules.game_difficulty, colony_id, colony);
                     build_msg.u.colony.c.build.auto_build_wording = 1;
                 }
 
-                build_msg.u.colony.c.build.next_product = game::Production_Notice_Code(current_state, colony->producing[0]);
+                build_msg.u.colony.c.build.next_product = game::Production_Notice_Code(state, colony->producing[0]);
                 if (game::Is_Keyed_Ship_Notice(build_msg.u.colony.c.build.next_product)) {
                     build_msg.u.colony.c.build.next_ship = game::Queued_Ship_Key(colony->producing[0]);
                 }
-                MSG_::Add_Msg(build_msg, colony->owner);
+                MSG_QUEUE::Add(state, colony->owner, build_msg);
                 if (multibuild != 0) {
                     if (multibuild_nonbuilding_products_only != 0 &&
                         !Is_Multibuild_Nonbuilding_Product(current_product)) {

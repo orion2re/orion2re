@@ -22,6 +22,7 @@ namespace ERICNET {
      * @param building_idx Building identifier to add.
      */
     void __cdecl Add_Building(game::id_colony colony_idx, int16_t building_idx);
+    void Add_Building(game::s_game_state& state, game::id_colony colony_idx, int16_t building_idx);
 
     /**
      * Initializes a starting colony, optionally applying homeworld-only bonuses.

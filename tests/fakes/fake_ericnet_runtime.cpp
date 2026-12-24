@@ -187,7 +187,15 @@ namespace invasion {
         return 0;
     }
 
+    int Colony_Tank_Barracks_Limit(const game::s_game_state&, const s_colony*) {
+        return 0;
+    }
+
     int16_t __cdecl Colony_Infantry_Barracks_Limit(s_colony*) {
+        return 0;
+    }
+
+    int16_t Colony_Infantry_Barracks_Limit(const game::s_game_state&, const s_colony*) {
         return 0;
     }
 
