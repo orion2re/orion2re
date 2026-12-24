@@ -52,7 +52,7 @@ namespace NEXTTURN {
         TRADE::Process_Trade_And_Research_Agreements(*world);
         SHIPMOVE::Move_All_Ships_Toward_Stars(*world, MOX::game_type >= 2 && MOX::game_type <= 3);
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
-        spy::Resolve_Spies(ai->players.data());
+        spy::Resolve_Spies(*world, ai->players.data(), MOX::Tech_Grant_Context());
         {
             orion2re::lua::game::s_authoritative_population_growth_scope
                 population_growth_scope(

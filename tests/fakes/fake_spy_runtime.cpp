@@ -2,7 +2,6 @@
 
 namespace {
     auto& players = game::current_state.players;
-    int message_count;
     uint32_t random_results[16];
     uint32_t random_bounds[16];
     int random_result_count;
@@ -15,7 +14,10 @@ namespace TEST_SPY {
     void Reset_() {
         game::current_state = game::s_game_state{};
         game::current_state.player_count = 3;
-        message_count = 0;
+        for (int i = 0; i < 3; ++i) {
+            game::current_state.first_message[i] = i * 4;
+            game::current_state.message_capacity[i] = 4;
+        }
         memset(random_results, 0, sizeof(random_results));
         memset(random_bounds, 0, sizeof(random_bounds));
         memset(level_leaders, 0, sizeof(level_leaders));
@@ -71,7 +73,6 @@ namespace TEST_SPY {
         return players[1].spies[0];
     }
 
-    int Message_Count_() { return message_count; }
 }
 
 namespace MOX {
@@ -79,13 +80,13 @@ namespace MOX {
 }
 
 namespace COLCALC {
-    uint8_t __cdecl Leader_At_Anomaly(s_leader_data*) {
+    uint8_t Leader_At_Anomaly(const game::s_game_state&, const s_leader_data*) {
         return 0;
     }
 }
 
 namespace OFFICER {
-    int16_t __cdecl Owned_Officer_Level(game::id_leader leader) {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader leader) {
         level_leaders[level_call_count++] = leader_slots::Encode(leader);
         return 0;
     }
@@ -118,11 +119,5 @@ namespace BILL {
     void Set_Their_Spy_Number(game::s_game_state& state, game::id_player player, game::id_player enemy, int16_t count) {
         auto& entry = state.players[player.id].spies[enemy.id];
         entry = (entry & ~spy::MAX_SPIES_PER_TARGET) | (count & spy::MAX_SPIES_PER_TARGET);
-    }
-}
-
-namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG, game::id_player) {
-        ++message_count;
     }
 }

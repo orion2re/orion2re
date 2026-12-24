@@ -695,8 +695,13 @@ orion2re_add_unit_test(test_spy
     PRODUCTION_SOURCES
         src/game/spy_actions.cpp
         src/game/spy_bonus.cpp
+        src/game/msg_queue.cpp
     FAKE_SOURCES
         tests/fakes/fake_spy_runtime.cpp
+)
+
+orion2re_add_game_test(test_espionage_turn
+    tests/unit/espionage_turn_test.cpp
 )
 
 orion2re_add_unit_test(test_aidudes

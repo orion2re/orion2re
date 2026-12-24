@@ -231,7 +231,7 @@ namespace SHIPMOVE {
 }
 
 namespace spy {
-    void __cdecl Resolve_Spies(const AIDATA::s_player_assessment*) {}
+    void Resolve_Spies(game::s_game_state&, const AIDATA::s_player_assessment*, const game::s_tech_grant_context&) {}
 }
 
 namespace COMBFIND {

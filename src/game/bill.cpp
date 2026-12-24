@@ -354,8 +354,12 @@ namespace BILL {
     }
 
     void __cdecl Set_Their_Spy_Mission(game::id_player player, game::id_player target, int8_t mission) {
+        Set_Their_Spy_Mission(game::current_state, player, target, mission);
+    }
+
+    void Set_Their_Spy_Mission(game::s_game_state& state, game::id_player player, game::id_player target, int8_t mission) {
         if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return;
-        auto& entry = game::current_state.players[player.id].spies[target.id];
+        auto& entry = state.players[player.id].spies[target.id];
         entry = (entry & SPY_COUNT_MASK) | (static_cast<uint8_t>(mission) << spy::SPY_COUNT_BITS);
     }
 
@@ -364,8 +368,12 @@ namespace BILL {
     }
 
     int16_t __cdecl Get_Their_Spy_Mission(game::id_player player, game::id_player target) {
+        return Get_Their_Spy_Mission(game::current_state, player, target);
+    }
+
+    int16_t Get_Their_Spy_Mission(const game::s_game_state& state, game::id_player player, game::id_player target) {
         if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return 0;
-        return game::current_state.players[player.id].spies[target.id] >> spy::SPY_COUNT_BITS;
+        return state.players[player.id].spies[target.id] >> spy::SPY_COUNT_BITS;
     }
 
     void __cdecl _Print_1_Or_More_Lines_Centered(int16_t x, int16_t y, int16_t width, const char* text, s_animation_header* bitmap) {

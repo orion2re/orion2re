@@ -1,6 +1,7 @@
 #pragma once
 
 struct s_leader_data;
+namespace game { struct s_tech_grant_context; }
 
 namespace spy {
     // Each packed spy entry stores the count in the low bits, below the mission.
@@ -78,12 +79,14 @@ namespace spy {
      * @param attack_bonus_out Receives the computed offensive bonus.
      */
     void __cdecl Compute_Spy_Bonuses(s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
+    void Compute_Spy_Bonuses(const game::s_game_state& state, s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
 
     /* Resolves the turn's global spy phase for all active players. */
-    void __cdecl Resolve_Spies(const AIDATA::s_player_assessment* players);
+    void Resolve_Spies(game::s_game_state& state, const AIDATA::s_player_assessment* players,
+        const game::s_tech_grant_context& tech_grant);
 
     /* Resolves assassin attempts made by eligible leaders this turn. */
-    void __cdecl Resolve_Assassins();
+    void Resolve_Assassins(game::s_game_state& state);
 
     /* Resolves a completed assassination attempt against the given leader.
      * @param leader Leader targeted by the assassination event.
@@ -102,25 +105,12 @@ namespace spy {
      */
     int32_t __cdecl N_Spies_Bonus(int32_t spy_count);
 
-    /* Attempts to steal a technology application from the victim.
-     * @param attacker Player performing the theft.
-     * @param victim Player being targeted.
-     * @param frame_flag Nonzero to attempt framing another player for the theft.
-     */
-    void __cdecl Steal_App(s_player* attacker, s_player* victim, int8_t frame_flag);
-
     /* Selects another player to frame for a spy action when possible.
      * @param player_idx_a Acting player performing the spy action.
      * @param player_idx_b Victim player being targeted.
      * @param framed_player_idx Receives the selected framed player index.
      * @param tech_app_id Optional stolen tech id used to filter candidates, or -1.
      */
-    bool __cdecl Frame_Another(game::id_player actor, game::id_player victim, game::id_player* framed, int32_t tech_app_id);
-
-    /* Destroys a random victim building and reports the sabotage outcome.
-     * @param acting_player_idx Player who actually performed the sabotage.
-     * @param victim_player_idx Player whose building is destroyed.
-     * @param framed_player_idx Player blamed for the sabotage, or the acting player if no one was framed.
-     */
-    void __cdecl Destroy_Random_Building(game::id_player acting_player_idx, game::id_player victim_player_idx, game::id_player framed_player_idx);
+    bool Frame_Another(game::s_game_state& state, game::id_player actor, game::id_player victim,
+        game::id_player* framed, int32_t tech_app_id);
 } // namespace spy
