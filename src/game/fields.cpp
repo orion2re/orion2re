@@ -1054,58 +1054,16 @@ namespace fields {
                     return 0;
                 }
 
-                if (scanned_field > 0) {
-                    if (fields[scanned_field].field_type == FIELD_TYPE_CONTINUOUS_INPUT) {
-                        s_field_cont_input* cont_input = Field_Data_Continuous_Input(&fields[scanned_field]);
-                        if (input_field_active == 0) {
-                            if (active_input_field_number == scanned_field) {
-                                int16_t len = 0;
-                                if (continuous_string[0] != '\0') {
-                                    while (len < cont_input->max_length && continuous_string[len] != '\0') {
-                                        len++;
-                                    }
-                                }
-                                if (len != 0 && continuous_string[len - 1] == '_') {
-                                    len--;
-                                }
-                                continuous_string[len] = '\0';
-                                strlcpy(cont_input->buffer, continuous_string, (size_t)cont_input->max_length + 1);
-                                active_input_field_number = -1;
-                                cursor_position = 0;
-                            } else {
-                                Copy_Continuous_String();
-                                active_input_field_number = scanned_field;
-                                cursor_position = 0;
-                                cursor_on = 0;
-                            }
-                        } else {
-                            Copy_Continuous_String();
-                            input_field_active = 1;
-                            cursor_position = 0;
-                            cursor_on = 0;
-                            active_input_field_number = scanned_field;
-                        }
-                    } else if (input_field_active != 0) {
-                        int16_t len = 0;
-                        s_field_cont_input* active_cont_input = Field_Data_Continuous_Input(&fields[active_input_field_number]);
-                        if (continuous_string[0] != '\0') {
-                            while (len < active_cont_input->max_length && continuous_string[len] != '\0') {
-                                len++;
-                            }
-                        }
-                        if (len != 0 && continuous_string[len - 1] == '_') {
-                            len--;
-                        }
-                        continuous_string[len] = '\0';
-                        strlcpy(active_cont_input->buffer, continuous_string, (size_t)active_cont_input->max_length + 1);
-                        cursor_position = 0;
-                        input_field_active = 0;
-                        active_input_field_number = -1;
-                    }
-                }
-
                 if (scanned_field != 0) {
-                    if (fields[scanned_field].field_type != FIELD_TYPE_SCROLL && fields[scanned_field].field_type != FIELD_TYPE_CONTINUOUS_INPUT) {
+                    if (fields[scanned_field].field_type == FIELD_TYPE_CONTINUOUS_INPUT) {
+                        const s_field_cont_input* cont_input = Field_Data_Continuous_Input(&fields[scanned_field]);
+                        strlcpy(continuous_string, cont_input->buffer, sizeof(continuous_string));
+                        input_field_active = 1;
+                        active_input_field_first = 1;
+                        cursor_position = 0;
+                        cursor_on = 0;
+                        active_input_field_number = scanned_field;
+                    } else if (fields[scanned_field].field_type != FIELD_TYPE_SCROLL) {
                         Push_Field_Down(scanned_field, ptr_x, ptr_y);
                     }
 

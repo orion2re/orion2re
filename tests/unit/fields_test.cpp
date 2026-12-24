@@ -1238,6 +1238,37 @@ DOCTEST_TEST_CASE("interpret mouse input returns escape cancel when keyboard esc
     DOCTEST_CHECK(fields::Interpret_Mouse_Input() == -1);
 }
 
+DOCTEST_TEST_CASE("interpret mouse input enter starts and confirms editing a hovered continuous input field") {
+    for (const int32_t key_code : {0x1C0D, 0xE00D}) {
+        DOCTEST_CAPTURE(key_code);
+        Fields_Test_Reset reset;
+        s_animation_header picture{};
+        char buffer[32] = "Frigate";
+
+        const int16_t field_idx = fields::Add_Continuous_String_Input_Field(10, 20, 40, 10, buffer, 12, 0, &picture, 0, 0);
+        test::fakes::g_mouse_pointer_x = 12;
+        test::fakes::g_mouse_pointer_y = 22;
+        test::fakes::g_keyboard_status = 1;
+        test::fakes::g_read_key_value = key_code;
+
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+        DOCTEST_CHECK(fields::input_field_active == 1);
+        DOCTEST_CHECK(fields::active_input_field_number == field_idx);
+        DOCTEST_CHECK(std::strcmp(fields::continuous_string, "Frigate") == 0);
+
+        test::fakes::g_read_key_value = 's';
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == 0);
+        DOCTEST_CHECK(std::strcmp(fields::continuous_string, "Frigates") == 0);
+        DOCTEST_CHECK(std::strcmp(buffer, "Frigate") == 0);
+
+        test::fakes::g_read_key_value = key_code;
+        DOCTEST_CHECK(fields::Interpret_Mouse_Input() == field_idx);
+        DOCTEST_CHECK(std::strcmp(buffer, "Frigates") == 0);
+        DOCTEST_CHECK(fields::input_field_active == 0);
+        DOCTEST_CHECK(fields::active_input_field_number == -1);
+    }
+}
+
 DOCTEST_TEST_CASE("interpret mouse input enter confirms active continuous input field") {
     Fields_Test_Reset reset;
     s_animation_header picture{};
