@@ -444,9 +444,13 @@ namespace COLCALC {
     }
 
     bool __cdecl May_Surrender_Empire(game::id_player player_key, game::id_player target_key) {
+        return May_Surrender_Empire(current_state, player_key, target_key);
+    }
+
+    bool May_Surrender_Empire(const game::s_game_state& state, game::id_player player_key, game::id_player target_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
-        if (legacy_world::Encode_Player_Slot(game::current_state.players[player_idx].surrender_to) != (int8_t)target_idx && legacy_world::Encode_Player_Slot(game::current_state.players[target_idx].surrender_to) == -1) {
+        if (legacy_world::Encode_Player_Slot(state.players[player_idx].surrender_to) != (int8_t)target_idx && legacy_world::Encode_Player_Slot(state.players[target_idx].surrender_to) == -1) {
             return true;
         }
         return false;
@@ -2176,12 +2180,16 @@ namespace COLCALC {
     }
 
     int16_t __cdecl Get_Player_Max_Population(game::id_player player_key) {
+        return Get_Player_Max_Population(current_state, player_key);
+    }
+
+    int16_t Get_Player_Max_Population(const game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int16_t total_max_pop = 0;
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             auto* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag == 0) {
-                total_max_pop += Colony_Race_Pop_Limit(colony, player_idx);
+                total_max_pop += Colony_Race_Pop_Limit(state, colony, player_idx);
             }
         }
 

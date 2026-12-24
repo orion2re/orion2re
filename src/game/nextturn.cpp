@@ -38,7 +38,7 @@ namespace NEXTTURN {
         DIP_SCRN::Resolve_Delayed_Diplomacy_Orders();
         DIP_SCRN::Set_Opportunity_Attacks();
         diplomac::Clear_Diplomacy_Messages(world);
-        npcdiplo::NPC_Diplomacy();
+        npcdiplo::NPC_Diplomacy(world, MOX::Tech_Grant_Context());
         diplomac::Diplomacy_Growth(world, *ai);
         aileader::Do_AI_Leaders(ai, world, MOX::Tech_Grant_Context());
         AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
