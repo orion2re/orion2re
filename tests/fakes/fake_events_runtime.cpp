@@ -95,6 +95,7 @@ namespace TEST_EVENTS {
 }
 
 namespace MOX {
+    int16_t cur_combat_x = 0;
     s_animation_header* screen_seg;
     s_mouse_list mouse_list_arrow;
 
@@ -283,10 +284,19 @@ namespace COLCALC {
     void __cdecl Colony_Calculation(game::id_colony) {
     }
 
+    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
+    }
+
     void __cdecl Player_Gets_Tech_App(s_player*, int16_t) {
     }
 
+    void Player_Gets_Tech_App(game::s_game_state&, s_player*, int16_t, const game::s_tech_grant_context&) {
+    }
+
     void __cdecl Give_Player_Field(s_player*, int, char) {
+    }
+
+    void Give_Player_Field(game::s_game_state&, s_player*, int, char, const game::s_tech_grant_context&) {
     }
 
     void __cdecl Resolve_Research_Completion(s_player*, bool, int64_t) {
@@ -302,7 +312,7 @@ namespace BOMB {
     }
 
     void __cdecl Destroy_Colony(game::s_game_state& state, game::id_colony colony_id, int32_t) {
-        auto& colony = test_colonies::Record(colony_id.id);
+        auto& colony = state.colonies.at(colony_id);
         const auto id = colony.planet_id;
         if (id != game::NO_PLANET) {
             state.planets.at(id).colony_id = game::NO_COLONY;
@@ -320,10 +330,16 @@ namespace COLBLDG {
 namespace diplomac {
     void __cdecl Change_Relations(int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {
     }
+
+    void Change_Relations(game::s_game_state&, int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {
+    }
 }
 
 namespace OFFICER {
     void __cdecl Kill_Officer(game::id_leader) {
+    }
+
+    void Kill_Officer(game::s_game_state&, game::id_leader) {
     }
 
     void __cdecl Move_Officer_To_Pool(game::id_leader key) {
@@ -378,6 +394,10 @@ namespace KEN {
     }
     uint16_t __cdecl Get_Weighted_Choice(uint16_t*, int16_t) {
         return 0;
+    }
+
+    uint16_t Get_Weighted_Choice(game::s_game_state&, uint16_t* weights, int16_t count) {
+        return Get_Weighted_Choice(weights, count);
     }
 }
 

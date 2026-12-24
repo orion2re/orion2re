@@ -22,6 +22,10 @@ namespace KEN {
     }
 
     uint16_t __cdecl Get_Weighted_Choice(uint16_t* weights, int16_t count) {
+        return Get_Weighted_Choice(game::current_state, weights, count);
+    }
+
+    uint16_t Get_Weighted_Choice(game::s_game_state& state, uint16_t* weights, int16_t count) {
         uint32_t sum;
 
         while (true) {
@@ -52,7 +56,7 @@ namespace KEN {
             return 0;
         }
 
-        int32_t rem = game_random::Random(sum) - weights[0];
+        int32_t rem = game_random::Random(state, sum) - weights[0];
         uint16_t idx = 0;
 
         if (rem > 0) {

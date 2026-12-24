@@ -1,11 +1,12 @@
 #pragma once
 #include <cstdint>
 #include "planning_context.h"
-namespace game { struct s_game_state; }
+namespace game { struct s_game_state; struct s_tech_grant_context; }
 
 struct s_colors;
 struct s_mouse_list;
 struct s_animation_header;
+struct s_combat_bomb_result;
 
 namespace EVENTS {
     game::s_planning_context Planning_Context_For(const game::s_game_state& world);
@@ -91,7 +92,15 @@ namespace EVENTS {
 
     void __cdecl Determine_Event();
 
+    struct s_event_effects {
+        void (*apply_colony_damage)(game::s_game_state&, s_combat_bomb_result&);
+        void (*spawn_monster)(game::s_game_state&, int16_t type, game::id_star);
+        void (*attack_with_warp_beast)(game::s_game_state&, game::id_player);
+    };
+
     void __cdecl Event_Twiddle();
+    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+        const s_event_effects& effects);
 
     void __cdecl Update_Lucky_Players_Events();
 
@@ -140,15 +149,8 @@ namespace EVENTS {
 
     extern char event_message[300];
 
-    int16_t __cdecl Ship_Size_Points_At_Star(int16_t star_idx);
-
-    void __cdecl Allocate_Comet_Hit(game::id_colony colony_id);
-
-    void __cdecl Allocate_Earthquake_Hit(game::id_colony colony_id, int16_t* pop_killed, int16_t* buildings_destroyed_count);
-
     int16_t __cdecl Colony_Research_Points(game::id_colony colony_id);
 
-    void __cdecl Allocate_Industrial_Accident_Hit(game::id_colony colony_id);
 
     game::id_player __cdecl Get_Event_Victim(int8_t type);
 

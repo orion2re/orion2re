@@ -100,3 +100,88 @@ DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve rec
     DOCTEST_CHECK(*first == *expected_first);
     DOCTEST_CHECK(live == *live_before);
 }
+
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effect timing and RNG in detached worlds") {
+    constexpr game::id_player initial_victim{0}, next_victim{2};
+    test::s_saved_value saved_virus{EVENTS::computer_virus};
+    EVENTS::computer_virus = {1, 5};
+
+    auto first = std::make_unique<game::s_game_state>();
+    first->player_count = 3;
+    first->stardate = 35060;
+    first->next_star_id = 70000;
+    first->next_planet_id = 71000;
+    first->next_colony_id = 72000;
+    const auto keys = Add_Colony_(*first, initial_victim);
+    first->players[0].home_planet_id = keys.planet;
+    first->players[0].total_pop = 20;
+    first->players[1].total_pop = 5;
+    first->players[2].total_pop = 15;
+    first->players[0].bc = 10;
+    first->players[0].research_accumulated = 40;
+    first->planets.at(keys.planet).mineral_class = MINERAL_RESOURCE_ABUNDANT;
+
+    auto& events = first->events.records;
+    events[EVENT_COMET] = {.player = initial_victim, .status = 1, .turn_count = 1,
+        .amount = 10, .max_amount = 10, .colony_target = keys.colony};
+    events[EVENT_COMPUTER_VIRUS] = {.player = initial_victim, .status = 1};
+    events[EVENT_DONATION] = {.player = initial_victim, .status = 1, .target_id = 30};
+    events[EVENT_MINERAL_DEPOSIT] = {.status = 1, .planet_target = keys.planet};
+    events[EVENT_SPACE_EEL] = {.status = 1, .star_target = keys.star};
+    events[EVENT_WARP_BEAST] = {.player = initial_victim, .status = 2};
+
+    auto second = std::make_unique<game::s_game_state>(*first);
+    const auto pending_comet = events[EVENT_COMET];
+    second->events.records = {};
+    second->events.records[EVENT_COMET] = pending_comet;
+    second->events.records[EVENT_COMET].status = 4;
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    const EVENTS::s_event_effects effects{
+        .apply_colony_damage = [](game::s_game_state& state, s_combat_bomb_result& result) {
+            DOCTEST_CHECK(result.colony_id.get() == game::id_colony{72000});
+            DOCTEST_CHECK(result.is_planetary_hit == 1);
+            DOCTEST_CHECK(int(result.bomb_hits_remaining) == 1);
+            DOCTEST_CHECK(state.random_seed == 3554416254u); // Two impact draws precede the effect.
+            state.colonies.at(result.colony_id.get()).n_pops = 0;
+        },
+        .spawn_monster = [](game::s_game_state& state, int16_t type, game::id_star target) {
+            DOCTEST_CHECK(type == NONPLAYER_SHIP_TYPE_EEL);
+            DOCTEST_CHECK(target == game::id_star{70000});
+            DOCTEST_CHECK(state.events.records[EVENT_SPACE_EEL].status == 6);
+            state.events.records[EVENT_SPACE_EEL].target_id = 44;
+        },
+        .attack_with_warp_beast = [](game::s_game_state& state, game::id_player victim) {
+            DOCTEST_CHECK(victim == game::id_player{0});
+            DOCTEST_CHECK(state.players[victim.id].bc == 40); // The donation has already run.
+            state.players[victim.id].bc -= 7;
+        },
+    };
+    const game::s_tech_grant_context tech_grant{first->rules.game_difficulty, 0, first->stardate, 0, false};
+    EVENTS::Event_Twiddle(*first, tech_grant, effects);
+    DOCTEST_CHECK(events[EVENT_COMET].status == 6);
+    DOCTEST_CHECK(events[EVENT_COMET].turn_count == 1);
+    DOCTEST_CHECK(first->colonies.at(keys.colony).n_pops == 1);
+    DOCTEST_CHECK(first->players[0].bc == 33);
+    DOCTEST_CHECK(first->players[0].research_accumulated == 34);
+    DOCTEST_CHECK(int(first->planets.at(keys.planet).mineral_class) == MINERAL_RESOURCE_ULTRA_RICH);
+    DOCTEST_CHECK(events[EVENT_DONATION].status == 5);
+    DOCTEST_CHECK(events[EVENT_SPACE_EEL].target_id == 44);
+    DOCTEST_CHECK(events[EVENT_WARP_BEAST].player == next_victim);
+    DOCTEST_CHECK(events[EVENT_WARP_BEAST].turn_count == 1);
+    DOCTEST_CHECK(first->random_seed == 3554416254u); // Virus and victim selection.
+    DOCTEST_CHECK(*second == *second_before);
+
+    const auto first_after = std::make_unique<game::s_game_state>(*first);
+    EVENTS::Event_Twiddle(*second, tech_grant, effects);
+    DOCTEST_CHECK(second->colonies.at(keys.colony).n_pops == 0);
+    DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 5);
+    DOCTEST_CHECK(second->events.records[EVENT_COMET].turn_count == 0);
+    DOCTEST_CHECK(second->random_seed == 2802067423u); // The reminder roll still runs after impact.
+    EVENTS::Event_Twiddle(*second, tech_grant, effects);
+    DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 3);
+    DOCTEST_CHECK(second->random_seed == 2802067423u);
+    DOCTEST_CHECK(*first == *first_after);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
