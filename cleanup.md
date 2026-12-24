@@ -24,6 +24,12 @@ Keep temporary colony slots while checking equivalence: a new stable key may
 reuse a vacant slot, but turn traversal and the v8 oracle must still observe
 the original slot order.
 
+- [ ] Remove the oracle-only equivalence for in-transit ship-scrap notices once
+      positional-v8 histories are no longer needed for parity checks. Until
+      then, compare a valid packed transit location with keyed v9's missing
+      destination; keep checking docked locations and all other notice fields.
+      Retiring this rule does not change historical save imports.
+
 ## Leaders
 
 - [x] Roster migration is complete (`9497e7b`): no `MOX::leaders`, `leader_order`,
