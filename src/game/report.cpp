@@ -62,9 +62,12 @@ namespace REPORT {
     bool Is_Serious_Msg(const s_MSG& msg) {
         switch (msg.msg_type) {
             case MSG_TYPE_COLONY:
-                return msg.u.colony.subtype == MSG_COLONY_SUBTYPE_STARVATION ||
+                return msg.u.colony.subtype == MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED ||
+                    msg.u.colony.subtype == MSG_COLONY_SUBTYPE_STARVATION ||
                     msg.u.colony.subtype == MSG_COLONY_SUBTYPE_REBELLION;
             case MSG_TYPE_FINANCIAL:
+            case MSG_TYPE_SCRAP_SHIP:
+            case MSG_TYPE_SCRAP_LEADER:
             case MSG_TYPE_LOST_SHIP:
             case MSG_TYPE_LOST_COLONY:
             case MSG_TYPE_LOST_ATTACKING_SPY:
@@ -115,6 +118,7 @@ namespace REPORT {
                     switch (msg->msg_type) {
                         case MSG_TYPE_COLONY:
                             switch (msg->u.colony.subtype) {
+                                case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED:
                                 case MSG_COLONY_SUBTYPE_STARVATION:
                                 case MSG_COLONY_SUBTYPE_REBELLION:
                                     should_show = Is_Serious_Msg(*msg);
@@ -131,6 +135,8 @@ namespace REPORT {
                             break;
 
                         case MSG_TYPE_FINANCIAL:
+                        case MSG_TYPE_SCRAP_SHIP:
+                        case MSG_TYPE_SCRAP_LEADER:
                         case MSG_TYPE_LOST_SHIP:
                         case MSG_TYPE_LOST_COLONY:
                         case MSG_TYPE_LOST_ATTACKING_SPY:
