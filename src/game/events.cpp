@@ -312,8 +312,11 @@ namespace EVENTS {
     }
 
     void __cdecl Event_Race_Eliminated(game::id_player player_key) {
-        auto& event_data = game::current_state.events.records;
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        Event_Race_Eliminated(game::current_state, player_key);
+    }
+
+    void Event_Race_Eliminated(game::s_game_state& state, game::id_player player_key) {
+        auto& event_data = state.events.records;
         event_data[EVENT_EMPIRE_DESTROYED].status = 1 /* Triggered */;
         event_data[EVENT_EMPIRE_DESTROYED].player = player_key;
     }

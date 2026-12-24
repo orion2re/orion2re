@@ -157,6 +157,7 @@ namespace EVENTS {
 
     void Event_Orion_Discovered(game::s_game_state& state, game::id_player player_idx);
     void __cdecl Event_Race_Eliminated(game::id_player player_idx);
+    void Event_Race_Eliminated(game::s_game_state& state, game::id_player player);
     int16_t Event_Check_Warp_Beast(const game::s_game_state& state);
 
     void Kill_All_Events_At_Colony(game::s_game_state& state, game::id_colony colony_id);
