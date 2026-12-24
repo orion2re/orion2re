@@ -829,6 +829,7 @@ orion2re_add_unit_test(test_plntsum_filters
         tests/unit/plntsum_test.cpp
     PRODUCTION_SOURCES
         src/game/colony_lifecycle.cpp
+        src/game/msg_queue.cpp
         src/game/planet_environment.cpp
         src/game/plntsum_environment.cpp
         src/game/colcalc_config.cpp

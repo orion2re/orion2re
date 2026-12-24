@@ -2,7 +2,7 @@
 #include "bomb.h"
 #include "mox.h"
 #include "events.h"
-#include "msg.h"
+#include "msg_queue.h"
 #include "invasion.h"
 #include "colbldg.h"
 #include "colcalc.h"
@@ -51,13 +51,12 @@ namespace BOMB {
         auto& colony = it->second;
         auto& planet = state.planets.at(colony.planet_id);
         auto& star = state.stars.at(planet.star_id);
-        const bool live = &state == &game::current_state;
 
         EVENTS::Kill_All_Events_At_Colony(state, colony_id);
 
         const auto lost_leader = BOMB::Handle_Leader_At_Lost_Colony(state, colony_id);
 
-        if (live && capturing_player != -1) {
+        if (capturing_player != -1) {
             const int16_t capture_reason = (int16_t)capturing_player;
 
             s_MSG msg{};
@@ -66,7 +65,7 @@ namespace BOMB {
             msg.u.lost_colony.reason = capture_reason;
             msg.u.lost_colony.leader_idx = leader_slots::Encode(lost_leader);
             msg.u.lost_colony.colony_or_outpost = colony.outpost_flag;
-            MSG_::Add_Msg(msg, colony.owner);
+            MSG_QUEUE::Add(state, colony.owner, msg);
         }
 
         if (state.players.at(colony.owner.id).home_planet_id == colony.planet_id) {

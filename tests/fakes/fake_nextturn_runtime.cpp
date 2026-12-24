@@ -105,16 +105,16 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Apply_All_Player_Changes() {
-        s_player& player = game::current_state.players[0];
+    void Apply_All_Player_Changes(game::s_game_state& state, const game::s_tech_grant_context&) {
+        s_player& player = state.players[0];
         player.bc += player.surplus_bc;
         player.research_accumulated += player.research_produced;
     }
 
-    void __cdecl Apply_All_Colony_Changes() {
+    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state&) {
         TEST_NEXTTURN::colony_changes_saw_current_economy =
-            game::current_state.players[0].bc == 110 &&
-            game::current_state.players[0].research_accumulated == 12;
+            state.players[0].bc == 110 &&
+            state.players[0].research_accumulated == 12;
     }
 
     void Do_Surrenders(game::s_game_state&, const game::s_tech_grant_context&) {}

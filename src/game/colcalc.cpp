@@ -11,6 +11,7 @@ using game::current_state;
 #include "lua/lua_game.h"
 
 namespace COLCALC {
+    static void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id);
     static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony, game::id_player new_owner);
     static void Do_Surrender_Star(game::s_game_state& state, game::id_star star, game::id_player old_owner, game::id_player new_owner);
     static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrendering, game::id_player recipient,
@@ -2030,17 +2031,23 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_All_Player_Changes() {
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            s_player* plr = &game::current_state.players[i];
+        Apply_All_Player_Changes(current_state, MOX::Tech_Grant_Context());
+    }
+
+    void Apply_All_Player_Changes(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            s_player* plr = &state.players[i];
 
             if (plr->eliminated == 0) {
-                maintain::Player_Maintenance(current_state, plr->id);
+                maintain::Player_Maintenance(state, plr->id);
 
                 // Add surplus BC to player treasury
                 plr->bc += static_cast<int>(plr->surplus_bc);
 
-                Update_Player_Stats(plr);
-                Check_For_Research_Breakthrough(current_state, plr, MOX::Tech_Grant_Context());
+                Update_Player_Stats(state, plr);
+                // Live tactical design work may reset the combat coordinate during an earlier grant.
+                Check_For_Research_Breakthrough(state, plr,
+                    &state == &current_state ? MOX::Tech_Grant_Context() : tech_grant);
                 Compute_Player_Total_Known_Tech_Cost(plr);
 
                 // Notify if the player is running out of money
@@ -2049,12 +2056,12 @@ namespace COLCALC {
                     msg.msg_type = MSG_TYPE_FINANCIAL;
                     msg.u.financial.treasury_bc = (int16_t)plr->bc;
                     msg.u.financial.surplus_bc = plr->surplus_bc;
-                    MSG_::Add_Msg(msg, plr->id);
+                    MSG_QUEUE::Add(state, plr->id, msg);
                 }
 
                 // Flag interesting events like food or freighter shortages
                 if (plr->surplus_food < 0 || plr->surplus_freighters < 0) {
-                    game::current_state.report_progress.something_interesting_happened[i] = 1;
+                    state.report_progress.something_interesting_happened[i] = 1;
                 }
             }
         }
@@ -2612,13 +2619,17 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_All_Colony_Changes() {
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        Apply_All_Colony_Changes(current_state, AIDATA::state);
+    }
+
+    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state& ai) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
-                switch (Advance_Colony_Population(current_state, roster_id)) {
+                switch (Advance_Colony_Population(state, roster_id)) {
                     case e_colony_population_step::suspended: break;
-                    case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(roster_id); break;
-                    case e_colony_population_step::processed: Apply_Production(current_state, AIDATA::state, roster_id); break;
+                    case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(state, roster_id); break;
+                    case e_colony_population_step::processed: Apply_Production(state, ai, roster_id); break;
                 }
             }
         }
@@ -4103,15 +4114,18 @@ namespace COLCALC {
     }
 
     void __cdecl Ghost_Colony_Stuff(game::id_colony colony_id) {
-        const auto colony_idx = colony_id;
-        auto* colony = &game::current_state.colonies.at(colony_idx);
+        Ghost_Colony_Stuff(current_state, colony_id);
+    }
+
+    static void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id) {
+        const auto* colony = &state.colonies.at(colony_id);
         int32_t building_idx = 0;
         int32_t surviving_building_count = 0;
 
         for (building_idx = 0; building_idx < BUILDING_COUNT; ++building_idx) {
             if (colony->buildings[building_idx] != 0) {
-                if (game_random::Random(10) == 1) {
-                    ERICNET::Remove_Building(game::current_state, colony_id, static_cast<int16_t>(building_idx));
+                if (game_random::Random(state, 10) == 1) {
+                    ERICNET::Remove_Building(state, colony_id, static_cast<int16_t>(building_idx));
                 } else {
                     ++surviving_building_count;
                 }
@@ -4121,8 +4135,8 @@ namespace COLCALC {
         if (surviving_building_count == 0) {
             bool has_incoming_settlers = false;
 
-            for (int32_t player_idx = 0; player_idx < game::current_state.player_count; ++player_idx) {
-                s_player* player = &game::current_state.players[player_idx];
+            for (int32_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+                const auto* player = &state.players[player_idx];
 
                 if (player->settlers_freighted > 0) {
                     for (int32_t settler_idx = 0; settler_idx < player->settlers_freighted; ++settler_idx) {
@@ -4134,7 +4148,7 @@ namespace COLCALC {
             }
 
             if (zero_colony_lost || !has_incoming_settlers) {
-                BOMB::Destroy_Colony(current_state, colony_id, 3);
+                BOMB::Destroy_Colony(state, colony_id, 3);
             }
         }
     }
