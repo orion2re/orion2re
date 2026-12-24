@@ -91,6 +91,7 @@ namespace EVENTS {
     bool __cdecl Player_Has_Bad_Event(game::id_player player_idx);
 
     void __cdecl Determine_Event();
+    void Determine_Event(game::s_game_state& state, uint8_t forced_event = 0);
 
     struct s_event_effects {
         void (*apply_colony_damage)(game::s_game_state&, s_combat_bomb_result&);

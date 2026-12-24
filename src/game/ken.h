@@ -50,6 +50,7 @@ namespace KEN {
      * app_count: Output count written into app_array.
      */
     void __cdecl Get_Derelict_Applications(game::id_player player, uint16_t* app_array, int16_t* app_count);
+    void Get_Derelict_Applications(const game::s_game_state& state, game::id_player player, uint16_t* app_array, int16_t* app_count);
 
     /* Returns the picture segment for a ship by ship-table index.
      * ship_idx: Index into the global ship table.

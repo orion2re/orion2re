@@ -122,13 +122,14 @@ namespace COLCALC {
 }
 
 namespace EVENTS {
+    uint8_t force_event_type = 0;
     void __cdecl Clear_Deferred_Monster_Event_Target() { ++TEST_NEXTTURN::turn_side_effects; }
 
-    void __cdecl Determine_Event() {
-        TEST_NEXTTURN::observed_event_bc = game::current_state.players[0].bc;
-        TEST_NEXTTURN::observed_event_research = game::current_state.players[0].research_accumulated;
-        TEST_NEXTTURN::pirate_raid_was_eligible = game::current_state.players[0].bc >= 100;
-        TEST_NEXTTURN::computer_virus_was_eligible = game::current_state.players[0].research_accumulated >= 10;
+    void Determine_Event(game::s_game_state& state, uint8_t) {
+        TEST_NEXTTURN::observed_event_bc = state.players[0].bc;
+        TEST_NEXTTURN::observed_event_research = state.players[0].research_accumulated;
+        TEST_NEXTTURN::pirate_raid_was_eligible = state.players[0].bc >= 100;
+        TEST_NEXTTURN::computer_virus_was_eligible = state.players[0].research_accumulated >= 10;
     }
 
     void __cdecl Event_Twiddle() {}
