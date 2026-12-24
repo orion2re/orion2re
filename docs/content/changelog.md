@@ -13,6 +13,7 @@
 
 - Bulk ship relocation confirmations no longer reveal the names of unexplored destination systems.
 - Fixed a bug that could prevent new games from starting with bundled mirror mods, including Improved Multiplayer, when some home colony owners weren't visible to the local player. The map now updates star ownership after the mirror mod finishes setting up the galaxy.
+- Restored the starting reveal radius on newly generated mirrored maps, including VDC-GM3.
 - Auto combat no longer hangs when the AI picks a missile that's out of range of its area weapon.
 - When you load a save with a damaged ship build queue, the warning now appears on the main game screen rather than over the closing Load Game dialog.
 - AI treaty replies no longer thank you repeatedly for a gift or bring up gifts from past conversations. This doesn't change whether the AI accepts a treaty.

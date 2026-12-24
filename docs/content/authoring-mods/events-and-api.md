@@ -110,7 +110,7 @@ events.on("new_game.postprocess", function(event)
 end)
 ```
 
-This late hook runs after native transformations (including removal of marooned heroes), home-system and generated-planet callbacks, and initial area revelation. Unlike the exclusive generator service, multiple packages may register callbacks; normal package and registration ordering applies. All callbacks share one disposable galaxy candidate. The engine validates, compacts, and atomically installs it after all callbacks succeed, then recalculates colony state before the initial save. Failure discards the candidate, but does not undo RNG draws or Lua storage writes. In multiplayer only the setup host runs it; guests receive the resulting state.
+This late hook runs after native transformations (including removal of marooned heroes) and home-system and generated-planet callbacks. Unlike the exclusive generator service, multiple packages may register callbacks; normal package and registration ordering applies. All callbacks share one disposable galaxy candidate. After all callbacks succeed, the engine validates, compacts, and atomically installs it, applies `map starting_reveal_radius` to the final star positions, and recalculates colony state before the initial save. The reveal pass adds to the existing `visited` flags. Failure discards the candidate, but does not undo RNG draws or Lua storage writes. In multiplayer only the setup host runs it; guests receive the resulting state.
 
 Use this hook for legacy `newgame_postprocessor_script` behavior such as map mirroring. Both `galaxy_generator` and `new_game.postprocess` permit the topology operations below. Handles into either candidate expire when it is installed or discarded.
 
