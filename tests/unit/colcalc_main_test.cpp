@@ -300,6 +300,116 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surrender and defeat cleanup stays in the supplied world") {
+    constexpr game::id_player giver{0}, heir{1}, gift_recipient{2}, defeated{3};
+    constexpr game::id_ship inherited_ship{90000}, defeated_ship{90001};
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 4;
+    state.stardate = 35123;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    for (auto& player : state.players) player.surrender_to = game::NO_PLAYER;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90002;
+
+    const auto add_colony = [&](game::id_player owner, int16_t x, bool outpost) {
+        const auto star = game::Create_Star(state, {.x = x});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(state, {.star_id = *star});
+        DOCTEST_REQUIRE(planet);
+        const auto colony = game::Create_Colony(state, {.owner = owner, .planet_id = *planet});
+        DOCTEST_REQUIRE(colony);
+        auto& record = state.colonies.at(*colony);
+        record.outpost_flag = outpost;
+        state.planets.at(*planet).colony_id = *colony;
+        state.stars.at(*star).orbit_planet_ids[0] = *planet;
+        std::ranges::fill(state.stars.at(*star).surrender_to, game::star_surrender_order::None());
+        state.stars.at(*star).has_colony.set(owner);
+        state.stars.at(*star).visited.set(owner);
+        return std::tuple{*star, *planet, *colony};
+    };
+    const auto [capital_star, capital_planet, capital] = add_colony(giver, 120, false);
+    const auto [gift_star, gift_planet, gift] = add_colony(giver, 180, false);
+    const auto [outpost_star, outpost_planet, outpost] = add_colony(defeated, 240, true);
+    state.players[giver.id].home_planet_id = capital_planet;
+    state.players[heir.id].home_planet_id = game::NO_PLANET;
+    state.players[gift_recipient.id].home_planet_id = game::NO_PLANET;
+    state.players[defeated.id].home_planet_id = game::NO_PLANET;
+    state.players[heir.id].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_FEUDAL;
+    state.players[giver.id].tech_applications[TECH_APP_CONFEDERATION] = TECH_RESEARCH_STATUS_RESEARCHED;
+    state.players[giver.id].bc = 75;
+    state.players[giver.id].n_freighters = 3;
+    state.players[heir.id].bc = 25;
+    state.players[heir.id].n_freighters = 2;
+    state.players[giver.id].last_attacker = factions::From_Player(heir);
+    state.players[defeated.id].last_attacker = factions::From_Player(heir);
+    state.colonies.at(capital).buildings[BUILDING_CAPITOL] = 1;
+    state.colonies.at(gift).producing[0] = BUILDING_MARINE_BARRACKS;
+    state.colonies.at(gift).n_turns_existed = 16;
+    state.players[heir.id].trade_treaty[giver.id] = 1;
+    state.players[giver.id].trade_treaty[heir.id] = 1;
+    BILL::Set_Their_Spy_Number(state, giver, giver, 4);
+    BILL::Set_Their_Spy_Number(state, giver, heir, 6);
+    BILL::Set_Their_Spy_Number(state, heir, heir, 50);
+    BILL::Set_Their_Spy_Number(state, heir, giver, 5);
+    BILL::Set_Their_Spy_Mission(state, heir, giver, 1);
+
+    ship_slots::Resize(state, 2);
+    const auto add_ship = [&](int row, game::id_ship id, game::id_player owner, game::id_star star) {
+        s_ship_data ship{};
+        ship.id = id;
+        ship.owner = factions::From_Player(owner);
+        ship.officer_id = game::NO_LEADER;
+        ship.position.Set({game::e_ship_location::at_star, star});
+        ship_slots::Put(state, row, ship);
+    };
+    add_ship(0, inherited_ship, giver, capital_star);
+    add_ship(1, defeated_ship, defeated, outpost_star);
+
+    auto untouched = std::make_unique<game::s_game_state>(state);
+    const auto untouched_before = std::make_unique<game::s_game_state>(*untouched);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    COLCALC::Surrender_Star(state, gift_star, giver, gift_recipient);
+    COLCALC::Surrender_Empire(state, giver, heir);
+    const game::s_tech_grant_context tech_grant{state.rules.game_difficulty, 0, state.stardate, 0, false};
+    COLCALC::Do_Surrenders(state, tech_grant);
+
+    DOCTEST_CHECK(state.colonies.at(gift).owner == gift_recipient);
+    DOCTEST_CHECK(state.colonies.at(gift).producing[0] == COLONY_PRODUCTION_NONE);
+    DOCTEST_CHECK(int(state.colonies.at(gift).n_turns_existed) == 0);
+    DOCTEST_CHECK(state.stars.at(gift_star).surrender_to[giver.id].Is_None());
+    DOCTEST_CHECK(state.stars.at(gift_star).visited.test(gift_recipient));
+    DOCTEST_CHECK(state.colonies.at(capital).owner == heir);
+    DOCTEST_CHECK(state.colonies.at(capital).buildings[BUILDING_CAPITOL] == 0);
+    DOCTEST_CHECK(state.ships.at(inherited_ship).owner == factions::From_Player(heir));
+    DOCTEST_CHECK(state.players[heir.id].traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_CONFEDERATION);
+    DOCTEST_CHECK(state.players[heir.id].bc == 100);
+    DOCTEST_CHECK(state.players[heir.id].n_freighters == 5);
+    DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, heir, heir) == spy::MAX_SPIES_PER_TARGET);
+    DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, heir, giver) == 0);
+    DOCTEST_CHECK(BILL::Get_Their_Spy_Mission(state, heir, giver) == 1);
+    DOCTEST_CHECK(state.players[heir.id].trade_treaty[giver.id] == 0);
+    DOCTEST_CHECK(state.players[giver.id].trade_treaty[heir.id] == 0);
+    DOCTEST_CHECK(state.players[giver.id].eliminated == 1);
+    DOCTEST_CHECK(state.players[giver.id].surrender_to == game::NO_PLAYER);
+    DOCTEST_CHECK(state.players[heir.id].player_defeated[giver.id] == 35123);
+    DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_DESTROYED].status == 0);
+
+    COLCALC::Check_For_Eliminated_Players(state);
+    DOCTEST_CHECK(state.players[defeated.id].eliminated == 1);
+    DOCTEST_CHECK(state.players[defeated.id].last_attacker == game::NO_OWNER);
+    DOCTEST_CHECK(!state.colonies.contains(outpost));
+    DOCTEST_CHECK(state.planets.at(outpost_planet).colony_id == game::NO_COLONY);
+    DOCTEST_CHECK(int(state.ships.at(defeated_ship).status) == 5);
+    DOCTEST_CHECK(state.players[heir.id].player_defeated[defeated.id] == 35123);
+    DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_DESTROYED].status == 1);
+    DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_DESTROYED].player == defeated);
+    DOCTEST_CHECK(*untouched == *untouched_before);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
     COLCALC::Player_Gets_Tech_App(&players[0], -1);

@@ -117,7 +117,7 @@ namespace COLCALC {
             game::current_state.players[0].research_accumulated == 12;
     }
 
-    void __cdecl Do_Surrenders() {}
+    void Do_Surrenders(game::s_game_state&, const game::s_tech_grant_context&) {}
     void __cdecl Compute_Blockades() {}
 }
 

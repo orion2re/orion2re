@@ -64,7 +64,7 @@ namespace NEXTTURN {
         }
         COLCALC::Apply_All_Player_Changes();
         COLCALC::Apply_All_Colony_Changes();
-        COLCALC::Do_Surrenders();
+        COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
         AIDATA::Complete_Turn(ai);
         COMBFIND::Search_For_Battles();
         aitech::Apply_Evolutionary_Upgrades(world);

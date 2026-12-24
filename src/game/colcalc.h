@@ -338,6 +338,7 @@ namespace COLCALC {
     enum class e_colony_population_step { suspended, empty_at_start, processed };
     e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id);
     void __cdecl Do_Surrenders();
+    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
     void __cdecl All_Colony_Calculations();
     void Refresh_Colony_Economy(game::s_game_state& state);
     void __cdecl Apply_All_Player_Changes();
@@ -454,15 +455,9 @@ namespace COLCALC {
 
     void Surrender_Star(game::s_game_state& state, game::id_star star, game::id_player player, game::id_player recipient);
 
-    void __cdecl Do_Surrender_Colony(game::id_colony colony_id, s_colony* colony, game::id_player new_owner);
-
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
 
     void __cdecl Do_Surrender_Star(int16_t star_idx, game::id_player old_owner, game::id_player new_owner);
-
-    void __cdecl Do_Surrender_Empire(game::id_player player_idx, game::id_player target_idx);
-
-    void __cdecl Eliminate_Player(s_player* player);
 
     bool __cdecl May_Surrender_Empire(game::id_player player_idx, game::id_player target_idx);
 
@@ -624,6 +619,7 @@ namespace COLCALC {
     int16_t N_Living_Players();
 
     void __cdecl Check_For_Eliminated_Players();
+    void Check_For_Eliminated_Players(game::s_game_state& state);
 
     void __cdecl Apply_All_Player_Changes();
 

@@ -264,6 +264,10 @@ namespace EVENTS {
         TEST_COLONY_POP_GROWTH::services.eliminated.push_back(player);
     }
 
+    void Event_Race_Eliminated(game::s_game_state&, game::id_player player) {
+        Event_Race_Eliminated(player);
+    }
+
     int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state&, int16_t star) {
         TEST_COLONY_POP_GROWTH::services.anomalies.push_back(star);
         return TEST_COLONY_POP_GROWTH::services.anomaly_result;
@@ -289,16 +293,24 @@ namespace EVENTS {
 namespace OFFICER {
     int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader id) { return Owned_Officer_Level(id); }
     void __cdecl Deassign_Officer(game::id_leader leader) {
+        Deassign_Officer(game::current_state, leader);
+    }
+
+    void Deassign_Officer(game::s_game_state& state, game::id_leader leader) {
         TEST_COLONY_POP_GROWTH::services.deassigned.push_back(leader_slots::Encode(leader));
-        auto& officer = game::current_state.leaders.at(leader.id);
+        auto& officer = state.leaders.at(leader.id);
         officer.location = -1;
         officer.status = 0;
         officer.eta = 0;
     }
 
     void __cdecl Move_Officer_To_Pool(game::id_leader leader) {
+        Move_Officer_To_Pool(game::current_state, leader);
+    }
+
+    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader leader) {
         TEST_COLONY_POP_GROWTH::services.pooled.push_back(leader_slots::Encode(leader));
-        auto& officer = game::current_state.leaders.at(leader.id);
+        auto& officer = state.leaders.at(leader.id);
         officer.location = -1;
         officer.status = 0;
         officer.eta = 0;
@@ -379,6 +391,14 @@ namespace BILL {
     void __cdecl Set_Their_Spy_Number(game::id_player player, game::id_player target, int16_t count) {
         TEST_COLONY_POP_GROWTH::services.spy_writes.push_back({static_cast<int16_t>(player.id), static_cast<int16_t>(target.id), count});
         TEST_COLONY_POP_GROWTH::services.spies[player.id][target.id] = count;
+    }
+
+    int16_t Get_Their_Spy_Number(const game::s_game_state&, game::id_player player, game::id_player target) {
+        return Get_Their_Spy_Number(player, target);
+    }
+
+    void Set_Their_Spy_Number(game::s_game_state&, game::id_player player, game::id_player target, int16_t count) {
+        Set_Their_Spy_Number(player, target, count);
     }
 
     int16_t __cdecl Add_Their_Spy(game::id_player, game::id_player) {
@@ -617,11 +637,19 @@ namespace spy {
     void __cdecl Bring_Home_Spies_Vs(game::id_player player_key, game::id_player target_key) {
         TEST_COLONY_POP_GROWTH::services.spies_home.push_back({player_key, target_key});
     }
+
+    void Bring_Home_Spies_Vs(game::s_game_state&, game::id_player player, game::id_player target) {
+        Bring_Home_Spies_Vs(player, target);
+    }
 }
 
 namespace SHIPS {
     void Kill_Ship(s_ship_data& ship) {
-        TEST_COLONY_POP_GROWTH::services.killed.push_back(test_ships::Rows(game::current_state).Row_Of(ship));
+        Kill_Ship(game::current_state, ship);
+    }
+
+    void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
+        TEST_COLONY_POP_GROWTH::services.killed.push_back(test_ships::Rows(state).Row_Of(ship));
         ship.status = 5;
     }
 }
@@ -648,7 +676,11 @@ namespace diplomac {
 
 namespace invasion {
     void __cdecl Enforce_Population_Limits_At_Colony(s_colony* colony) {
-        TEST_COLONY_POP_GROWTH::services.population_limits.push_back(static_cast<int16_t>(game::current_state.planets.at(colony->planet_id).colony_id.id));
+        Enforce_Population_Limits_At_Colony(game::current_state, *colony);
+    }
+
+    void Enforce_Population_Limits_At_Colony(const game::s_game_state& state, s_colony& colony) {
+        TEST_COLONY_POP_GROWTH::services.population_limits.push_back(static_cast<int16_t>(state.planets.at(colony.planet_id).colony_id.id));
     }
 }
 

@@ -11,6 +11,12 @@ using game::current_state;
 #include "lua/lua_game.h"
 
 namespace COLCALC {
+    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony, game::id_player new_owner);
+    static void Do_Surrender_Star(game::s_game_state& state, game::id_star star, game::id_player old_owner, game::id_player new_owner);
+    static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrendering, game::id_player recipient,
+        const game::s_tech_grant_context& tech_grant);
+    static void Eliminate_Player(game::s_game_state& state, s_player* player);
+
     static uint64_t Integer_Square_Root(uint64_t value) {
         if (value <= UINT32_MAX) {
             return special::isqrt(static_cast<uint32_t>(value));
@@ -370,15 +376,19 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony) {
-        s_planet_data* planet = &current_state.planets.at(colony->planet_id);
-        s_star_data* star = &game::current_state.stars.at(planet->star_id);
+    static void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state& state, const s_colony& colony) {
+        const auto& planet = state.planets.at(colony.planet_id);
+        auto& star = state.stars.at(planet.star_id);
 
-        COLCALC::Compute_Star_Colony_Stuff(star);
+        COLCALC::Compute_Star_Colony_Stuff(state, star);
 
-        if (colony->buildings[BUILDING_WARP_INTERDICTOR] != 0) {
-            SHIPMOVE::Update_Ship_ETAs(current_state, game::NO_PLAYER);
+        if (colony.buildings[BUILDING_WARP_INTERDICTOR] != 0) {
+            SHIPMOVE::Update_Ship_ETAs(state, game::NO_PLAYER);
         }
+    }
+
+    void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony) {
+        Do_Colony_Owner_Change_Star_Colony_Stuff(current_state, *colony);
     }
 
     void Surrender_Star(game::s_game_state& state, game::id_star key, game::id_player player, game::id_player recipient) {
@@ -2051,27 +2061,23 @@ namespace COLCALC {
     }
 
     void __cdecl Do_Surrenders() {
-        if (std::ssize(current_state.stars) > 0) {
-            for (int16_t star_idx = 0; star_idx < std::ssize(current_state.star_order); ++star_idx) {
-                const auto star_id = current_state.star_order[star_idx];
-                if (game::current_state.player_count > 0) {
-                    for (int16_t player_idx = 0; player_idx < game::current_state.player_count; ++player_idx) {
-                        const auto target = current_state.stars.at(star_id).surrender_to[player_idx].Ordered_Recipient();
-                        if (target != game::NO_PLAYER) {
-                            Do_Surrender_Star(star_idx, current_state.players[player_idx].id, target);
-                        }
-                    }
+        Do_Surrenders(current_state, MOX::Tech_Grant_Context());
+    }
+
+    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+        for (const auto star : state.star_order) {
+            for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+                const auto target = state.stars.at(star).surrender_to[player_idx].Ordered_Recipient();
+                if (target != game::NO_PLAYER) {
+                    Do_Surrender_Star(state, star, state.players[player_idx].id, target);
                 }
             }
         }
 
-        if (game::current_state.player_count > 0) {
-            for (int16_t player_idx = 0; player_idx < (int16_t)game::current_state.player_count; ++player_idx) {
-                const auto& player = current_state.players[player_idx];
-                const auto target = player.surrender_to;
-                if (target != game::NO_PLAYER) {
-                    Do_Surrender_Empire(player.id, target);
-                }
+        for (int16_t player_idx = 0; player_idx < (int16_t)state.player_count; ++player_idx) {
+            const auto& player = state.players[player_idx];
+            if (const auto target = player.surrender_to; target != game::NO_PLAYER) {
+                Do_Surrender_Empire(state, player.id, target, tech_grant);
             }
         }
     }
@@ -2171,66 +2177,68 @@ namespace COLCALC {
         return total_max_pop;
     }
 
-    void __cdecl Do_Surrender_Empire(game::id_player surrender_key, game::id_player receiver_key) {
+    static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrender_key, game::id_player receiver_key,
+        const game::s_tech_grant_context& tech_grant) {
         int surrender_id = legacy_world::Encode_Player_Slot(surrender_key);
         int receiver_id = legacy_world::Encode_Player_Slot(receiver_key);
-        s_player* surrender_plr = &game::current_state.players[surrender_id];
-        s_player* receiver_plr = &game::current_state.players[receiver_id];
+        s_player* surrender_plr = &state.players[surrender_id];
+        s_player* receiver_plr = &state.players[receiver_id];
 
         const auto surrender_bit = game::player_bitmap::Only_Slot(surrender_id);
         const auto receiver_bit = game::player_bitmap::Only_Slot(receiver_id);
-        for (auto& [star_id, star_record] : current_state.stars) {
+        for (auto& [star_id, star_record] : state.stars) {
             if ((star_record.visited & surrender_bit).any()) {
                 star_record.visited |= receiver_bit;
             }
         }
 
-        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-            s_ship_data* ship = &ship_slots::At(game::current_state, i);
+        for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+            if (state.ship_slots[i] == ::game::NO_SHIP) continue;
+            s_ship_data* ship = &ship_slots::At(state, i);
             if (factions::Legacy_Code(ship->owner) == (int8_t)surrender_id) {
                 ship->owner = factions::From_Legacy((int8_t)receiver_id);
                 if (ship->officer_id != game::NO_LEADER) {
-                    OFFICER::Deassign_Officer(ship->officer_id);
+                    OFFICER::Deassign_Officer(state, ship->officer_id);
                     ship->officer_id = game::NO_LEADER;
                 }
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        if (&state == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
 
         for (int i = TECH_APP_ZORTRIUM_ARMOR; i >= 0; --i) {
             if (surrender_plr->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                if (Player_May_Get_Tech_App(receiver_plr, (int16_t)i)) {
-                    Player_Gets_Tech_App(receiver_plr, (int16_t)i);
+                if (Player_May_Get_Tech_App(receiver_plr, (int16_t)i,
+                        state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
+                    Player_Gets_Tech_App(state, receiver_plr, (int16_t)i, tech_grant);
                 }
             }
         }
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)surrender_id) {
-                Do_Surrender_Colony(roster_id, colony, receiver_key);
-                Compute_Star_Colony_Stuff(&game::current_state.stars.at(current_state.planets.at(colony->planet_id).star_id));
+                Do_Surrender_Colony(state, roster_id, *colony, receiver_key);
+                Compute_Star_Colony_Stuff(state, state.stars.at(state.planets.at(colony->planet_id).star_id));
             }
         }
 
-        int total_spies = BILL::Get_Their_Spy_Number(receiver_key, receiver_key);
-        for (int i = 0; i < game::current_state.player_count; ++i) {
-            total_spies += BILL::Get_Their_Spy_Number(surrender_key, game::current_state.players[i].id);
+        int total_spies = BILL::Get_Their_Spy_Number(state, receiver_key, receiver_key);
+        for (int i = 0; i < state.player_count; ++i) {
+            total_spies += BILL::Get_Their_Spy_Number(state, surrender_key, state.players[i].id);
         }
 
         if (total_spies > spy::MAX_SPIES_PER_TARGET) {
             total_spies = spy::MAX_SPIES_PER_TARGET;
         }
 
-        BILL::Set_Their_Spy_Number(receiver_key, receiver_key, (uint8_t)total_spies);
+        BILL::Set_Their_Spy_Number(state, receiver_key, receiver_key, (uint8_t)total_spies);
 
         receiver_plr->n_freighters += surrender_plr->n_freighters;
         receiver_plr->bc += surrender_plr->bc;
         surrender_plr->surrender_to = legacy_world::Decode_Player_Slot(-1);
 
-        Eliminate_Player(surrender_plr);
+        Eliminate_Player(state, surrender_plr);
     }
 
     static void Produce_Ground_Military(const game::s_game_state& state, s_colony* colony) {
@@ -2633,51 +2641,55 @@ namespace COLCALC {
         });
     }
 
-    void __cdecl Do_Surrender_Colony(game::id_colony colony_id, s_colony* colony, game::id_player new_owner_key) {
-        const auto old_owner = colony->owner;
+    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony, game::id_player new_owner_key) {
+        const auto old_owner = colony.owner;
 
         // Check for Capitol building and remove it upon surrender
-        if (colony->buildings[BUILDING_CAPITOL] != 0) {
-            colony->buildings[BUILDING_CAPITOL] = 0;
+        if (colony.buildings[BUILDING_CAPITOL] != 0) {
+            colony.buildings[BUILDING_CAPITOL] = 0;
         }
 
-        colony->owner = new_owner_key;
-        colony->auto_building = 0;
+        colony.owner = new_owner_key;
+        colony.auto_building = 0;
 
         // Update ownership of individual population units.
-        for (int i = 0; i < (int)(uint8_t)colony->n_pops; ++i) {
-            auto& pop = colony->pop[i];
+        for (int i = 0; i < (int)(uint8_t)colony.n_pops; ++i) {
+            auto& pop = colony.pop[i];
             if (old_owner != game::NO_PLAYER && pop.original_owner == old_owner) {
-                pop.original_owner = colony->owner;
+                pop.original_owner = colony.owner;
             }
         }
 
-        Do_Colony_Owner_Change_Star_Colony_Stuff(colony);
-        Colony_Environmental_Stuff(colony);
-        invasion::Enforce_Population_Limits_At_Colony(colony);
+        Do_Colony_Owner_Change_Star_Colony_Stuff(state, colony);
+        Colony_Environmental_Stuff(state, colony);
+        invasion::Enforce_Population_Limits_At_Colony(state, colony);
 
-        COLBLDG::Clear_Colony_Queue(game::current_state, colony_id);
-        COLCALC::Colony_Calculation(colony_id);
+        COLBLDG::Clear_Colony_Queue(state, colony_id);
+        Recalculate_Colony_And_Player(state, colony_id);
 
-        colony->n_turns_existed = 0;
+        colony.n_turns_existed = 0;
 
         // Update the 'visited' bitmask for the star system to reflect the new owner
-        game::current_state.stars.at(current_state.planets.at(colony->planet_id).star_id).visited.set(new_owner_key);
+        state.stars.at(state.planets.at(colony.planet_id).star_id).visited.set(new_owner_key);
     }
 
     void __cdecl Do_Surrender_Star(int16_t star_idx, game::id_player old_owner_key, game::id_player new_owner_key) {
+        Do_Surrender_Star(current_state, game::Star_Key_At_Row(current_state, star_idx), old_owner_key, new_owner_key);
+    }
+
+    static void Do_Surrender_Star(game::s_game_state& state, game::id_star star_key, game::id_player old_owner_key, game::id_player new_owner_key) {
         int old_owner = legacy_world::Encode_Player_Slot(old_owner_key);
         int new_owner = legacy_world::Encode_Player_Slot(new_owner_key);
-        s_star_data& star = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx));
+        auto& star = state.stars.at(star_key);
 
         for (int i = 0; i < 5; ++i) {
             const auto planet_idx = star.orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
-                game::id_colony colony_idx = current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = state.planets.at(planet_idx).colony_id;
                 if (colony_idx != game::NO_COLONY) {
-                    s_colony& colony = game::current_state.colonies.at(colony_idx);
+                    s_colony& colony = state.colonies.at(colony_idx);
                     if (legacy_world::Encode_Player_Slot(colony.owner) == (int8_t)old_owner) {
-                        COLCALC::Do_Surrender_Colony(colony_idx, &colony, new_owner_key);
+                        Do_Surrender_Colony(state, colony_idx, colony, new_owner_key);
                     }
                 }
             }
@@ -2688,12 +2700,17 @@ namespace COLCALC {
         star.has_colony.set_slot(new_owner);
         star.visited.set_slot(new_owner);
 
-        COLCALC::Compute_Star_Colony_Stuff(&star);
+        Compute_Star_Colony_Stuff(state, star);
 
         star.colonize_player = factions::From_Legacy(-1);
 
-        if (star.officer_id[old_owner] != game::NO_LEADER) {
-            OFFICER::Move_Officer_To_Pool(star.officer_id[old_owner]);
+        if (const auto officer = star.officer_id[old_owner]; officer != game::NO_LEADER) {
+            OFFICER::Move_Officer_To_Pool(state, officer);
+            // The pool helper refreshes colony totals only for the live game.
+            if (&state != &current_state && officer.id < state.leaders.size()) {
+                const auto& leader = state.leaders[officer.id];
+                if (leader.type == LEADER_TYPE_COLONY) Do_Player_Colony_Calculations(state, leader.employer);
+            }
             star.officer_id[old_owner] = game::NO_LEADER;
         }
 
@@ -2898,26 +2915,30 @@ namespace COLCALC {
     }
 
     void __cdecl Check_For_Eliminated_Players() {
+        Check_For_Eliminated_Players(current_state);
+    }
+
+    void Check_For_Eliminated_Players(game::s_game_state& state) {
         uint8_t has_colonies[MAX_PLAYERS];
         memset(has_colonies, 0, sizeof(has_colonies));
 
         // Mark players that currently own at least one colony (excluding outposts)
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
-            s_colony* colony = &roster_colony;
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
+            const auto* colony = &roster_colony;
             if ((uint8_t)legacy_world::Encode_Player_Slot(colony->owner) < MAX_PLAYERS && colony->outpost_flag == 0) {
                 has_colonies[(uint8_t)legacy_world::Encode_Player_Slot(colony->owner)] = 1;
             }
         }
 
         // Check each player to see if they should be eliminated
-        for (int i = 0; i < (int)game::current_state.player_count; ++i) {
-            s_player* player = &game::current_state.players[i];
+        for (int i = 0; i < (int)state.player_count; ++i) {
+            s_player* player = &state.players[i];
 
             if (player->eliminated == 0) {
                 // If the player has no colonies left, eliminate them from the game
                 if (has_colonies[i] == 0) {
-                    Eliminate_Player(player);
-                    EVENTS::Event_Race_Eliminated(player->id);
+                    Eliminate_Player(state, player);
+                    EVENTS::Event_Race_Eliminated(state, player->id);
                 }
 
                 // Reset the last attacker info for this turn
@@ -3018,28 +3039,28 @@ namespace COLCALC {
         return found;
     }
 
-    void __cdecl Eliminate_Player(s_player* player) {
+    static void Eliminate_Player(game::s_game_state& state, s_player* player) {
         int16_t player_idx = static_cast<int16_t>(player->id.id);
 
         player->eliminated = 1;
 
         // Destroy all outposts owned by the eliminated player
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag != 0) {
-                BOMB::Destroy_Colony(current_state, roster_id, -1);
+                BOMB::Destroy_Colony(state, roster_id, -1);
             }
         }
 
         // Release all leaders hired by the eliminated player
-        for (auto& leader : current_state.leaders) {
+        for (auto& leader : state.leaders) {
             if (player->id != game::NO_PLAYER && leader.employer == player->id) {
                 leader.status = -2 /* STATUS_RELEASED? */;
                 leader.eta = 0;
                 if (leader.type == LEADER_TYPE_SHIP) {
-                    if (auto* ship = game::Find_Leader_Ship(current_state, leader)) ship->officer_id = game::NO_LEADER;
-                } else if (const auto star = current_state.stars.find(leader.star_location);
-                    star != current_state.stars.end() && star->second.officer_id[player_idx] == leader.id) {
+                    if (auto* ship = game::Find_Leader_Ship(state, leader)) ship->officer_id = game::NO_LEADER;
+                } else if (const auto star = state.stars.find(leader.star_location);
+                    star != state.stars.end() && star->second.officer_id[player_idx] == leader.id) {
                     star->second.officer_id[player_idx] = game::NO_LEADER;
                 }
                 leader.Clear_Location();
@@ -3048,34 +3069,34 @@ namespace COLCALC {
         }
 
         // Destroy all ships owned by the eliminated player
-        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-            auto& ship = ship_slots::At(game::current_state, i);
+        for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+            if (state.ship_slots[i] == ::game::NO_SHIP) continue;
+            auto& ship = ship_slots::At(state, i);
             if (factions::Legacy_Code(ship.owner) == player_idx) {
-                SHIPS::Kill_Ship(ship);
+                SHIPS::Kill_Ship(state, ship);
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        if (&state == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
 
         // Clean up diplomatic relations and spies for/against this player
-        for (int i = 0; i < (int)game::current_state.player_count; ++i) {
-            BILL::Set_Their_Spy_Number(player->id, game::current_state.players[i].id, 0);
+        for (int i = 0; i < (int)state.player_count; ++i) {
+            BILL::Set_Their_Spy_Number(state, player->id, state.players[i].id, 0);
             if (player_idx != i) {
-                spy::Bring_Home_Spies_Vs(game::current_state.players[i].id, player->id);
+                spy::Bring_Home_Spies_Vs(state, state.players[i].id, player->id);
             }
 
             // Clear treaties from others towards the eliminated player
-            game::current_state.players[i].treaty[player_idx] = 0;
-            game::current_state.players[i].trade_treaty[player_idx] = 0;
-            game::current_state.players[i].research_treaty[player_idx] = 0;
-            game::current_state.players[i].tribute_treaty[player_idx] = 0;
+            state.players[i].treaty[player_idx] = 0;
+            state.players[i].trade_treaty[player_idx] = 0;
+            state.players[i].research_treaty[player_idx] = 0;
+            state.players[i].tribute_treaty[player_idx] = 0;
 
             // Clear treaties from the eliminated player towards others
-            game::current_state.players[player_idx].treaty[i] = 0;
-            game::current_state.players[player_idx].trade_treaty[i] = 0;
-            game::current_state.players[player_idx].research_treaty[i] = 0;
-            game::current_state.players[player_idx].tribute_treaty[i] = 0;
+            player->treaty[i] = 0;
+            player->trade_treaty[i] = 0;
+            player->research_treaty[i] = 0;
+            player->tribute_treaty[i] = 0;
         }
 
         // Reset economic/logistic stats
@@ -3084,8 +3105,8 @@ namespace COLCALC {
         player->settlers_freighted = 0;
 
         // Record the date of defeat for the attacker
-        if (auto* attacker = player_roster::Find(game::current_state, factions::Player(player->last_attacker))) {
-            attacker->player_defeated[player_idx] = static_cast<uint16_t>(game::current_state.stardate);
+        if (auto* attacker = player_roster::Find(state, factions::Player(player->last_attacker))) {
+            attacker->player_defeated[player_idx] = static_cast<uint16_t>(state.stardate);
         }
     }
 
