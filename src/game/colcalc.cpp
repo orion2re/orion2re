@@ -377,7 +377,7 @@ namespace COLCALC {
         }
     }
 
-    static void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state& state, const s_colony& colony) {
+    void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state& state, const s_colony& colony) {
         const auto& planet = state.planets.at(colony.planet_id);
         auto& star = state.stars.at(planet.star_id);
 

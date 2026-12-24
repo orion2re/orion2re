@@ -679,7 +679,7 @@ namespace invasion {
         Enforce_Population_Limits_At_Colony(game::current_state, *colony);
     }
 
-    void Enforce_Population_Limits_At_Colony(const game::s_game_state& state, s_colony& colony) {
+    void Enforce_Population_Limits_At_Colony(game::s_game_state& state, s_colony& colony) {
         TEST_COLONY_POP_GROWTH::services.population_limits.push_back(static_cast<int16_t>(state.planets.at(colony.planet_id).colony_id.id));
     }
 }

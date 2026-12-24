@@ -21,6 +21,7 @@ namespace RUSS {
      */
     int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count);
+    int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count);
 
     /** Returns a weighted random index from a 16-bit weight table, or -1 when all weights are zero.
      * @param weights Pointer to count weight values.
@@ -82,6 +83,7 @@ namespace RUSS {
      * @param num_elements Number of elements in the buffer.
      */
     void __cdecl Shuffle(void* buffer, int16_t element_size, int16_t num_elements);
+    void Shuffle(game::s_game_state& state, void* buffer, int16_t element_size, int16_t num_elements);
 
     /** Resets an allocation segment back to its first block.
      * @param segment Segment handle to reset.

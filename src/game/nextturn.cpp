@@ -79,7 +79,7 @@ namespace NEXTTURN {
         SHIPMOVE::Allocate_New_Ship_Slots();
         OFFICER::Check_For_Officer_Level(world);
         OFFICER::Decrement_Officer_ETA();
-        invasion::Check_All_Rebellions();
+        invasion::Check_All_Rebellions(world);
         INITSHIP::Repair_Ships_At_Colonies(world);
         COLONIZE::Allocate_New_Colony_Slots(world);
         CONTACT::Compute_Contacts(world);

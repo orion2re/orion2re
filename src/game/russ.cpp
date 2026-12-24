@@ -10,12 +10,7 @@ namespace RUSS {
     void __cdecl Assert_Settings() {
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count) {
-        auto choice = Choose_Weighted_Index_U8(weights, count > 0 ? (uint32_t)count : 0);
-        return choice ? (int16_t)*choice : -1;
-    }
-
-    std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count) {
+    static std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count) {
         uint32_t total_weight = 0;
         for (uint32_t i = 0; i < count; ++i) {
             total_weight += weights[i];
@@ -25,7 +20,7 @@ namespace RUSS {
             return std::nullopt;
         }
 
-        uint16_t r = (uint16_t)game_random::Random(total_weight);
+        uint16_t r = (uint16_t)game_random::Random(state, total_weight);
         uint32_t index = 0;
 
         if (weights[index] < r) {
@@ -36,6 +31,19 @@ namespace RUSS {
         }
 
         return index;
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count) {
+        return Choose_Weighted_Index_U8(game::current_state, weights, count);
+    }
+
+    int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count) {
+        auto choice = Choose_Weighted_Index_U8(state, weights, count > 0 ? (uint32_t)count : 0);
+        return choice ? (int16_t)*choice : -1;
+    }
+
+    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count) {
+        return Get_Weighted_Choice_Char(game::current_state, weights, count);
     }
 
     int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count) {
@@ -238,10 +246,14 @@ namespace RUSS {
             return;
         }
 
+        Shuffle(game::current_state, buffer, element_size, num_elements);
+    }
+
+    void Shuffle(game::s_game_state& state, void* buffer, int16_t element_size, int16_t num_elements) {
         if (num_elements > 0) {
             uint8_t swap_buffer[128];
             for (int16_t i = 0; i < num_elements; ++i) {
-                int32_t random_offset = game_random::Random((int32_t)num_elements - i);
+                int32_t random_offset = game_random::Random(state, (int32_t)num_elements - i);
                 int16_t j = i + (int16_t)random_offset - 1;
 
                 if (j != i) {

@@ -1,8 +1,16 @@
 #include "pch.h"
+#include "msg_queue.h"
 
 using game::current_state;
 
 namespace invasion {
+    static void Check_Rebellion(game::s_game_state& state, game::id_colony colony_id, s_colony* colony);
+    static void Resolve_Rebellion_Troops(game::s_game_state& state, const s_invasion_side_info& info);
+    static void Get_Rebellion_Info(const game::s_game_state& state, game::id_player rebel, int16_t marines_count,
+        game::id_colony colony_id, s_colony* colony, s_invasion_side_info* side_a, s_invasion_side_info* side_b);
+    static void Change_Pop_Ownership(game::s_game_state& state, game::id_colony colony_id, game::id_player new_owner);
+    static void Transfer_Colony_After_Ground_Combat(game::s_game_state& state, game::id_colony colony_id,
+        s_colony* colony, game::id_player new_owner);
 
     void __cdecl Compute_Player_Ground_Combat_Bonuses(game::owner_slot owner, s_invasion_player_bonuses* bonuses, int8_t is_defender) {
         Compute_Player_Ground_Combat_Bonuses(current_state, owner, bonuses, is_defender, current_state.rules.game_difficulty);
@@ -78,18 +86,22 @@ namespace invasion {
     }
 
     void __cdecl Compute_Colony_Officer_Bonus(s_colony* colony, s_invasion_player_bonuses* bonuses) {
-        const auto leader_idx = COLCALC::Colony_Officer(colony);
+        Compute_Colony_Officer_Bonus(current_state, colony, bonuses);
+    }
+
+    void Compute_Colony_Officer_Bonus(const game::s_game_state& state, const s_colony* colony, s_invasion_player_bonuses* bonuses) {
+        const auto leader_idx = COLCALC::Colony_Officer(state, colony);
 
         if (leader_idx != game::NO_LEADER) {
-            auto* leader = &current_state.leaders.at(leader_idx.id);
+            const auto* leader = &state.leaders.at(leader_idx.id);
 
             if (leader->general_skills & LEADER_GENERAL_SKILL_COMMANDO2) {
-                int16_t level = OFFICER::Owned_Officer_Level(leader_idx);
+                int16_t level = OFFICER::Owned_Officer_Level(state, leader_idx);
                 bonuses->officer_bonus = ground_commando_defender_x5
                     ? ((level + 1) * 15) / 2
                     : (level + 1) * 3;
             } else if (leader->general_skills & LEADER_GENERAL_SKILL_COMMANDO) {
-                int16_t level = OFFICER::Owned_Officer_Level(leader_idx);
+                int16_t level = OFFICER::Owned_Officer_Level(state, leader_idx);
                 bonuses->officer_bonus =
                     (level + 1) * (ground_commando_defender_x5 ? 5 : 2);
             }
@@ -208,17 +220,21 @@ namespace invasion {
     }
 
     void __cdecl Check_All_Rebellions() {
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
+        Check_All_Rebellions(current_state);
+    }
+
+    void Check_All_Rebellions(game::s_game_state& state) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
-                Check_Rebellion(roster_id, &colony);
+                Check_Rebellion(state, roster_id, &colony);
             }
         }
     }
 
-    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
-        int16_t roll1 = side1->unit_strengths[(uint8_t)side1->current_troop_type_idx] + Roll_Ground_Combat_Bonus(roll_caps.attacker);
-        int16_t roll2 = side2->unit_strengths[(uint8_t)side2->current_troop_type_idx] + Roll_Ground_Combat_Bonus(roll_caps.defender);
+    static void Ground_Combat_Round(game::s_game_state& state, s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
+        int16_t roll1 = side1->unit_strengths[(uint8_t)side1->current_troop_type_idx] + (roll_caps.attacker ? (int16_t)game_random::Random(state, roll_caps.attacker) : 0);
+        int16_t roll2 = side2->unit_strengths[(uint8_t)side2->current_troop_type_idx] + (roll_caps.defender ? (int16_t)game_random::Random(state, roll_caps.defender) : 0);
 
         side1->round_hit_unit_type = -1;
         side1->round_killed_unit_type = -1;
@@ -261,11 +277,19 @@ namespace invasion {
         }
     }
 
-    void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {
+    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
+        Ground_Combat_Round(current_state, side1, side2, roll_caps);
+    }
+
+    static void Resolve_Ground_Combat(game::s_game_state& state, s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {
         while ((uint8_t)side_a->current_troop_type_idx < 4 &&
             (uint8_t)side_b->current_troop_type_idx < 4) {
-            Ground_Combat_Round(side_a, side_b, roll_caps);
+            Ground_Combat_Round(state, side_a, side_b, roll_caps);
         }
+    }
+
+    void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {
+        Resolve_Ground_Combat(current_state, side_a, side_b, roll_caps);
     }
 
     void __cdecl Find_Troops(s_invasion_side_info* side_info) {
@@ -323,6 +347,10 @@ namespace invasion {
     }
 
     void __cdecl Check_Rebellion(game::id_colony colony_id, s_colony* colony) {
+        Check_Rebellion(current_state, colony_id, colony);
+    }
+
+    static void Check_Rebellion(game::s_game_state& state, game::id_colony colony_id, s_colony* colony) {
         if (colony->occupation_policy == 4) {
             return;
         }
@@ -335,7 +363,7 @@ namespace invasion {
                 const auto& pop = colony->pop[i];
                 if (pop.conquered) {
                     const auto player = POP::Group_Player(pop);
-                    if (player != game::NO_PLAYER && !game::current_state.players[player.id].eliminated) {
+                    if (player != game::NO_PLAYER && !state.players[player.id].eliminated) {
                         total_rebel_pop++;
                         rebel_weights[player.id]++;
                     }
@@ -347,15 +375,15 @@ namespace invasion {
             return;
         }
 
-        const int16_t rebel_slot = RUSS::Get_Weighted_Choice_Char(rebel_weights, game::current_state.player_count);
+        const int16_t rebel_slot = RUSS::Get_Weighted_Choice_Char(state, rebel_weights, state.player_count);
         if (rebel_slot < 0 || rebel_slot >= MAX_PLAYERS) return;
-        const auto rebel_player = game::current_state.players[rebel_slot].id;
+        const auto rebel_player = state.players[rebel_slot].id;
 
         int chance = total_rebel_pop * 10;
 
-        if (game::current_state.players.at(colony->owner.id).objectives == PLAYER_OBJECTIVE_HUMAN &&
-            game::current_state.players[rebel_player.id].objectives != PLAYER_OBJECTIVE_HUMAN) {
-            chance += current_state.rules.game_difficulty * 4 - 8;
+        if (state.players.at(colony->owner.id).objectives == PLAYER_OBJECTIVE_HUMAN &&
+            state.players[rebel_player.id].objectives != PLAYER_OBJECTIVE_HUMAN) {
+            chance += state.rules.game_difficulty * 4 - 8;
         }
 
         if (colony->buildings[BUILDING_ALIEN_CONTROL_CENTER] != 0) {
@@ -366,13 +394,13 @@ namespace invasion {
             chance *= 2;
         }
 
-        if ((int32_t)game_random::Random(1000) <= chance) {
-            int rebel_count = game_random::Random(total_rebel_pop);
+        if ((int32_t)game_random::Random(state, 1000) <= chance) {
+            int rebel_count = game_random::Random(state, total_rebel_pop);
             s_invasion_side_info rebel_side;
             s_invasion_side_info defender_side;
 
-            Get_Rebellion_Info(rebel_player, rebel_count, colony_id, colony, &rebel_side, &defender_side);
-            Resolve_Ground_Combat(&rebel_side, &defender_side, classic_ground_combat_roll_caps);
+            Get_Rebellion_Info(state, rebel_player, rebel_count, colony_id, colony, &rebel_side, &defender_side);
+            Resolve_Ground_Combat(state, &rebel_side, &defender_side, classic_ground_combat_roll_caps);
 
             s_MSG msg = {};
             msg.msg_type = MSG_TYPE_COLONY;
@@ -382,18 +410,23 @@ namespace invasion {
             msg.u.colony.c.rebels.rebels = (int8_t)rebel_count;
             msg.u.colony.c.rebels.lost = (int8_t)(rebel_count - rebel_side.unit_counts[3]);
 
-            MSG_::Add_Msg(msg, colony->owner);
-            MSG_::Add_Msg(msg, rebel_player);
+            MSG_QUEUE::Add(state, colony->owner, msg);
+            MSG_QUEUE::Add(state, rebel_player, msg);
 
             if (rebel_side.current_troop_type_idx < 4) {
-                Change_Colony_Ownership(colony_id, colony, factions::Player(rebel_side.faction.get()), nullptr);
-                Resolve_Rebellion_Troops(rebel_side);
+                Transfer_Colony_After_Ground_Combat(state, colony_id, colony, factions::Player(rebel_side.faction.get()));
+                Resolve_Rebellion_Troops(state, rebel_side);
                 colony->just_produced = COLONY_PRODUCTION_JUST_LIBERATED;
             }
         }
     }
 
     void __cdecl Get_Rebellion_Info(game::id_player rebel, int16_t marines_count, game::id_colony colony_id, s_colony* colony, s_invasion_side_info* side_a, s_invasion_side_info* side_b) {
+        Get_Rebellion_Info(current_state, rebel, marines_count, colony_id, colony, side_a, side_b);
+    }
+
+    static void Get_Rebellion_Info(const game::s_game_state& state, game::id_player rebel, int16_t marines_count,
+        game::id_colony colony_id, s_colony* colony, s_invasion_side_info* side_a, s_invasion_side_info* side_b) {
         memset(side_a, 0, sizeof(s_invasion_side_info));
 
         side_a->faction = factions::From_Player(rebel);
@@ -412,19 +445,23 @@ namespace invasion {
         side_b->unit_counts[1] = colony->military[0]; // Infantry
         side_b->unit_counts[2] = Colony_N_Militia(colony);
 
-        Compute_Player_Ground_Combat_Bonuses(side_a->faction.get(), &side_a->combat_modifiers, 0);
+        Compute_Player_Ground_Combat_Bonuses(state, side_a->faction.get(), &side_a->combat_modifiers, 0, state.rules.game_difficulty);
         side_a->combat_modifiers.officer_bonus = 0;
 
-        Compute_Player_Ground_Combat_Bonuses(side_b->faction.get(), &side_b->combat_modifiers, 1);
-        Compute_Colony_Officer_Bonus(colony, &side_b->combat_modifiers);
+        Compute_Player_Ground_Combat_Bonuses(state, side_b->faction.get(), &side_b->combat_modifiers, 1, state.rules.game_difficulty);
+        Compute_Colony_Officer_Bonus(state, colony, &side_b->combat_modifiers);
 
         Compute_Ground_Combat_Info(side_a, &side_a->combat_modifiers, &side_b->combat_modifiers);
         Compute_Ground_Combat_Info(side_b, &side_b->combat_modifiers, &side_a->combat_modifiers);
     }
 
     void __cdecl Resolve_Rebellion_Troops(s_invasion_side_info info) {
-        s_colony* colony = &game::current_state.colonies.at(info.colony_id.get());
-        int16_t limit = (int16_t)Colony_Infantry_Limit(colony);
+        Resolve_Rebellion_Troops(current_state, info);
+    }
+
+    static void Resolve_Rebellion_Troops(game::s_game_state& state, const s_invasion_side_info& info) {
+        s_colony* colony = &state.colonies.at(info.colony_id.get());
+        int16_t limit = (int16_t)Colony_Infantry_Limit(state, colony);
 
         if (info.unit_counts[3] < 4) {
             colony->military[0] = info.unit_counts[3];
@@ -436,7 +473,7 @@ namespace invasion {
             colony->military[0] = limit;
         }
 
-        COLCALC::Compute_Star_Colony_Stuff(&game::current_state.stars.at(current_state.planets.at(colony->planet_id).star_id));
+        COLCALC::Compute_Star_Colony_Stuff(state, state.stars.at(state.planets.at(colony->planet_id).star_id));
     }
 
     static void Resolve_Invasion_Troops(s_invasion_side_info info, std::span<const game::id_ship> keys) {
@@ -468,31 +505,32 @@ namespace invasion {
         COLCALC::Compute_Star_Colony_Stuff(&game::current_state.stars.at(current_state.planets.at(planet_idx).star_id));
     }
 
-    void __cdecl Change_Colony_Ownership(game::id_colony colony_id, s_colony* colony, game::id_player new_owner, s_battle_results_info* results) {
+    static void Transfer_Colony_After_Ground_Combat(game::s_game_state& state, game::id_colony colony_id,
+        s_colony* colony, game::id_player new_owner) {
         if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;
         const auto old_owner_idx = colony->owner.id;
         const auto new_owner_idx = new_owner.id;
         const auto colony_idx = colony_id;
 
         // Increase war losses for the old owner against the new owner
-        game::current_state.players[old_owner_idx].colony_war_losses[new_owner_idx] += 10;
+        state.players[old_owner_idx].colony_war_losses[new_owner_idx] += 10;
 
-        invasion::Change_Pop_Ownership(colony_idx, new_owner);
+        Change_Pop_Ownership(state, colony_idx, new_owner);
 
-        const int16_t captured_satellite = COMBINIT::Take_Captured_Satellite(colony_idx);
+        const int16_t captured_satellite = &state == &current_state ? COMBINIT::Take_Captured_Satellite(colony_idx) : -1;
         if (captured_satellite != -1) {
-            ERICNET::Add_Building(colony_idx, captured_satellite);
+            ERICNET::Add_Building(state, colony_idx, captured_satellite);
         }
 
         // Remove defensive/security buildings upon capture
         if (colony->buildings[BUILDING_ARMOR_BARRACKS] != 0) {
-            ERICNET::Remove_Building(game::current_state, colony_idx, BUILDING_ARMOR_BARRACKS);
+            ERICNET::Remove_Building(state, colony_idx, BUILDING_ARMOR_BARRACKS);
         }
         if (colony->buildings[BUILDING_MARINE_BARRACKS] != 0) {
-            ERICNET::Remove_Building(game::current_state, colony_idx, BUILDING_MARINE_BARRACKS);
+            ERICNET::Remove_Building(state, colony_idx, BUILDING_MARINE_BARRACKS);
         }
         if (colony->buildings[BUILDING_ALIEN_CONTROL_CENTER] != 0) {
-            ERICNET::Remove_Building(game::current_state, colony_idx, BUILDING_ALIEN_CONTROL_CENTER);
+            ERICNET::Remove_Building(state, colony_idx, BUILDING_ALIEN_CONTROL_CENTER);
         }
 
         // Reset military units and roundoff buffers
@@ -502,7 +540,14 @@ namespace invasion {
         colony->tank_roundoff = 0;
 
         // Record captured population for the new owner
-        game::current_state.players[new_owner_idx].captured_population += (uint8_t)colony->n_pops;
+        state.players[new_owner_idx].captured_population += (uint8_t)colony->n_pops;
+    }
+
+    void __cdecl Change_Colony_Ownership(game::id_colony colony_id, s_colony* colony, game::id_player new_owner, s_battle_results_info* results) {
+        if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;
+        const auto old_owner_idx = colony->owner.id;
+        const auto new_owner_idx = new_owner.id;
+        Transfer_Colony_After_Ground_Combat(current_state, colony_id, colony, new_owner);
 
         if (results != nullptr) {
             int16_t captured_techs[4] = {0};
@@ -578,26 +623,30 @@ namespace invasion {
     }
 
     void __cdecl Change_Pop_Ownership(game::id_colony colony_idx, game::id_player new_owner) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+        Change_Pop_Ownership(current_state, colony_idx, new_owner);
+    }
+
+    static void Change_Pop_Ownership(game::s_game_state& state, game::id_colony colony_idx, game::id_player new_owner) {
+        s_colony* colony = &state.colonies.at(colony_idx);
         const auto old_owner = colony->owner;
         if (new_owner.id >= MAX_PLAYERS || old_owner.id >= MAX_PLAYERS) return;
-        auto& recipient = game::current_state.players[new_owner.id];
+        auto& recipient = state.players[new_owner.id];
 
-        BOMB::Handle_Leader_At_Lost_Colony(current_state, colony_idx);
+        BOMB::Handle_Leader_At_Lost_Colony(state, colony_idx);
 
-        game::current_state.players[old_owner.id].colony_war_losses[new_owner.id] += (uint8_t)colony->n_pops;
+        state.players[old_owner.id].colony_war_losses[new_owner.id] += (uint8_t)colony->n_pops;
 
         if (colony->buildings[BUILDING_CAPITOL] != 0) {
-            ERICNET::Remove_Building(game::current_state, colony_idx, BUILDING_CAPITOL);
+            ERICNET::Remove_Building(state, colony_idx, BUILDING_CAPITOL);
         }
 
         const game::id_planet planet_id = colony->planet_id;
-        if (game::current_state.players[old_owner.id].home_planet_id == planet_id) {
-            invasion::Assign_New_Home_Planet(game::current_state, old_owner, colony_idx);
+        if (state.players[old_owner.id].home_planet_id == planet_id) {
+            invasion::Assign_New_Home_Planet(state, old_owner, colony_idx);
         }
 
         colony->owner = new_owner;
-        COLCALC::Do_Colony_Owner_Change_Star_Colony_Stuff(colony);
+        COLCALC::Do_Colony_Owner_Change_Star_Colony_Stuff(state, *colony);
 
         if (recipient.home_planet_id == game::NO_PLANET) {
             recipient.home_planet_id = planet_id;
@@ -607,11 +656,11 @@ namespace invasion {
 
         if (recipient.traits[0] / 2 == GOVERNMENT_UNIFICATION / 2) {
             if (colony->buildings[BUILDING_HOLO_SIMULATOR] != 0) {
-                ERICNET::Remove_Building(game::current_state, colony_idx, BUILDING_HOLO_SIMULATOR);
+                ERICNET::Remove_Building(state, colony_idx, BUILDING_HOLO_SIMULATOR);
                 recipient.bc += TECHDATA::buildings[BUILDING_HOLO_SIMULATOR].cost / 2;
             }
             if (colony->buildings[BUILDING_PLEASURE_DOME] != 0) {
-                ERICNET::Remove_Building(game::current_state, colony_idx, BUILDING_PLEASURE_DOME);
+                ERICNET::Remove_Building(state, colony_idx, BUILDING_PLEASURE_DOME);
                 recipient.bc += TECHDATA::buildings[BUILDING_PLEASURE_DOME].cost / 2;
             }
         }
@@ -634,9 +683,9 @@ namespace invasion {
             }
         }
 
-        COLCALC::Colony_Environmental_Stuff(colony);
-        invasion::Enforce_Population_Limits_At_Colony(colony);
-        COLBLDG::Clear_Colony_Queue(game::current_state, colony_idx, old_owner);
+        COLCALC::Colony_Environmental_Stuff(state, *colony);
+        invasion::Enforce_Population_Limits_At_Colony(state, *colony);
+        COLBLDG::Clear_Colony_Queue(state, colony_idx, old_owner);
 
         colony->production_spent = 0;
         colony->bought_outright = 0;
@@ -645,7 +694,7 @@ namespace invasion {
         colony->occupation_policy = 4;
         colony->buildings[BUILDING_COLONY_BASE] = 0;
 
-        COLCALC::Compute_Star_Colony_Stuff(&game::current_state.stars.at(current_state.planets.at(colony->planet_id).star_id));
+        COLCALC::Compute_Star_Colony_Stuff(state, state.stars.at(state.planets.at(colony->planet_id).star_id));
 
         colony->n_turns_existed = 0;
     }
@@ -654,7 +703,7 @@ namespace invasion {
         Enforce_Population_Limits_At_Colony(current_state, *colony);
     }
 
-    void Enforce_Population_Limits_At_Colony(const game::s_game_state& world, s_colony& record) {
+    void Enforce_Population_Limits_At_Colony(game::s_game_state& world, s_colony& record) {
         auto* colony = &record;
         int16_t race_pop_limit[COLONY_POP_RACE_COUNT];
         uint8_t limit_has_pops[MAX_COLONY_POPULATION];
@@ -674,7 +723,7 @@ namespace invasion {
             }
         }
 
-        RUSS::Shuffle(colony->pop, sizeof(colony->pop[0]), (int16_t)colony->n_pops);
+        RUSS::Shuffle(world, colony->pop, sizeof(colony->pop[0]), (int16_t)colony->n_pops);
 
         for (int current_limit = 1;
              current_limit < MAX_COLONY_POPULATION;

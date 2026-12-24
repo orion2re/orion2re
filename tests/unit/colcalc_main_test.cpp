@@ -613,6 +613,91 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and transfers the colony only in the supplied world") {
+    constexpr game::id_player old_owner{0}, rebel{1};
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.random_seed = 187; // One eligible faction, then a successful chance roll of 3.
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.first_message[rebel.id] = 4;
+    state.message_capacity[old_owner.id] = state.message_capacity[rebel.id] = 4;
+    state.players[old_owner.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[rebel.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[rebel.id].home_planet_id = game::NO_PLANET;
+    state.players[rebel.id].traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
+
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+        .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+        .climate = PLANET_CLIMATE_TERRAN, .max_population = 10});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(state, {.owner = old_owner, .planet_id = *planet, .n_pops = 2});
+    DOCTEST_REQUIRE(colony);
+    state.planets.at(*planet).colony_id = *colony;
+    state.stars.at(*star).orbit_planet_ids[0] = *planet;
+    state.stars.at(*star).has_colony.set(old_owner);
+    state.players[old_owner.id].home_planet_id = *planet;
+    auto& settlement = state.colonies.at(*colony);
+    settlement.pop[0] = {.group = 0, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = old_owner};
+    settlement.pop[1] = {.group = 1, .profession = POP::PROF_WORKER, .assigned = true, .conquered = true, .original_owner = rebel};
+    settlement.occupation_policy = 3;
+    settlement.military[0] = 1;
+    settlement.buildings[BUILDING_CAPITOL] = 1;
+    settlement.buildings[BUILDING_MARINE_BARRACKS] = 1;
+    std::ranges::fill(settlement.producing, COLONY_PRODUCTION_NONE);
+    settlement.producing[0] = BUILDING_RESEARCH_LAB;
+    settlement.production_spent = 10;
+
+    auto defended = std::make_unique<game::s_game_state>(state);
+    defended->players[rebel.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
+    const auto defended_before = std::make_unique<game::s_game_state>(*defended);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    invasion::Check_All_Rebellions(state);
+    DOCTEST_CHECK(settlement.owner == rebel);
+    DOCTEST_CHECK(state.stars.at(*star).has_colony.test(rebel));
+    DOCTEST_CHECK(!state.stars.at(*star).has_colony.test(old_owner));
+    DOCTEST_CHECK(settlement.just_produced == COLONY_PRODUCTION_JUST_LIBERATED);
+    DOCTEST_CHECK(settlement.military[0] == 1);
+    DOCTEST_CHECK(settlement.buildings[BUILDING_CAPITOL] == 0);
+    DOCTEST_CHECK(settlement.buildings[BUILDING_MARINE_BARRACKS] == 0);
+    DOCTEST_CHECK(settlement.producing[0] == COLONY_PRODUCTION_NONE);
+    DOCTEST_CHECK(int(settlement.production_spent) == 0);
+    DOCTEST_CHECK(state.players[old_owner.id].home_planet_id == game::NO_PLANET);
+    DOCTEST_CHECK(state.players[rebel.id].home_planet_id == *planet);
+    DOCTEST_CHECK(state.players[old_owner.id].colony_war_losses[rebel.id] == 12);
+    DOCTEST_CHECK(state.players[rebel.id].captured_population == 2);
+    // The winning world consumes two additional draws for its resident shuffle.
+    DOCTEST_CHECK(state.random_seed == 2661353378u);
+
+    const auto check_notices = [&](const game::s_game_state& result, int lost) {
+        for (const auto player : {old_owner, rebel}) {
+            DOCTEST_REQUIRE(result.message_count[player.id] == 1);
+            const auto notice = result.messages[result.first_message[player.id]].View();
+            DOCTEST_CHECK(notice.msg_type == MSG_TYPE_COLONY);
+            DOCTEST_CHECK(notice.u.colony.planet_id.get() == *planet);
+            DOCTEST_CHECK(notice.u.colony.subtype == MSG_COLONY_SUBTYPE_REBELLION);
+            DOCTEST_CHECK(notice.u.colony.c.rebels.owner_player.get() == rebel);
+            DOCTEST_CHECK(int(notice.u.colony.c.rebels.rebels) == 1);
+            DOCTEST_CHECK(int(notice.u.colony.c.rebels.lost) == lost);
+        }
+    };
+    check_notices(state, 0);
+    DOCTEST_CHECK(*defended == *defended_before);
+
+    invasion::Check_All_Rebellions(*defended);
+    check_notices(*defended, 1);
+    DOCTEST_CHECK(defended->colonies.at(*colony) == defended_before->colonies.at(*colony));
+    DOCTEST_CHECK(defended->random_seed == 746216324u);
+    DOCTEST_CHECK(settlement.owner == rebel);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
     COLCALC::Player_Gets_Tech_App(&players[0], -1);

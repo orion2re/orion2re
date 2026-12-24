@@ -74,6 +74,7 @@ namespace invasion {
 
     /// Applies the defending colony officer bonus, if present.
     void __cdecl Compute_Colony_Officer_Bonus(s_colony* colony, s_invasion_player_bonuses* bonuses);
+    void Compute_Colony_Officer_Bonus(const game::s_game_state& state, const s_colony* colony, s_invasion_player_bonuses* bonuses);
 
     /// Transfers a colony to a new owner and records battle-result side effects.
     void __cdecl Change_Colony_Ownership(game::id_colony colony_id, s_colony* colony, game::id_player new_owner, s_battle_results_info* results);
@@ -86,10 +87,11 @@ namespace invasion {
 
     /// Removes excess population entries until the colony satisfies race limits.
     void __cdecl Enforce_Population_Limits_At_Colony(s_colony* colony);
-    void Enforce_Population_Limits_At_Colony(const game::s_game_state& world, s_colony& colony);
+    void Enforce_Population_Limits_At_Colony(game::s_game_state& world, s_colony& colony);
 
     /// Runs rebellion checks across all active colonies.
     void __cdecl Check_All_Rebellions();
+    void Check_All_Rebellions(game::s_game_state& state);
 
     /// Advances the side's active troop type to the next available unit.
     void __cdecl Find_Troops(s_invasion_side_info* side_info);
