@@ -34,10 +34,13 @@ namespace lostship {
     }
 
     void __cdecl Lose_Out_Of_Range_Ships() {
-        auto& state = game::current_state;
+        Lose_Out_Of_Range_Ships(game::current_state);
+    }
+
+    void Lose_Out_Of_Range_Ships(game::s_game_state& state) {
         for (int slot = 0; slot < state.player_count; ++slot) {
             Mark_Out_Of_Range_Ships(state, game::id_player{static_cast<uint32_t>(slot)});
-            COMBFIND::Process_Retreating_Ships();
+            COMBFIND::Process_Retreating_Ships(state);
         }
     }
 }

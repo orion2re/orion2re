@@ -23,6 +23,11 @@ namespace COMBFIND {
 
     bool Wandering_Monster_Retires(
         int8_t monster_type, bool amoeba_toxicized_colony) {
+        return Wandering_Monster_Retires(game::current_state, monster_type, amoeba_toxicized_colony);
+    }
+
+    bool Wandering_Monster_Retires(
+        game::s_game_state& world, int8_t monster_type, bool amoeba_toxicized_colony) {
         if (monsters_stay) {
             return false;
         }
@@ -34,7 +39,7 @@ namespace COMBFIND {
         if (monster_type == NONPLAYER_SHIP_TYPE_CRYSTAL ||
             monster_type == NONPLAYER_SHIP_TYPE_DRAGON ||
             monster_type == NONPLAYER_SHIP_TYPE_HYDRA) {
-            return game_random::Random(monsters_stay_chance) == 1;
+            return game_random::Random(world, monsters_stay_chance) == 1;
         }
 
         return false;

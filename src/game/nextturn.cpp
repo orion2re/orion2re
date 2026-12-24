@@ -72,7 +72,7 @@ namespace NEXTTURN {
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
         EVENTS::Event_Twiddle();
-        lostship::Lose_Out_Of_Range_Ships();
+        lostship::Lose_Out_Of_Range_Ships(world);
         COLCALC::Compute_Blockades();
         SETTLER::Move_Settlers(world);
         COLCALC::Refresh_Colony_Economy(world);

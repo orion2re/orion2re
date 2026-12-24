@@ -1204,6 +1204,114 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     MOX::global_data_seg = nullptr;
 }
 
+DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns and retirement in the supplied world") {
+    constexpr game::id_player explorer{0}, stranded{1};
+    constexpr game::id_ship fleet_a{90004}, fleet_b{90000}, return_a{90002}, return_b{90003},
+        casualty{90001}, raider{90005}, monster{90006};
+    constexpr game::id_leader captain{0};
+    test::s_saved_value keep_monsters{COMBFIND::monsters_stay};
+    test::s_saved_value retirement_roll{COMBFIND::monsters_stay_chance};
+    COMBFIND::monsters_stay = 0;
+    COMBFIND::monsters_stay_chance = 1;
+
+    auto state = std::make_unique<game::s_game_state>();
+    auto& world = *state;
+    world.player_count = 2;
+    world.next_star_id = 70000;
+    world.next_planet_id = 71000;
+    world.next_colony_id = 72000;
+    world.next_ship_id = 90007;
+    world.players[explorer.id].ship_range = 4;
+    world.players[explorer.id].ship_speed = 5;
+    world.first_message[stranded.id] = 8;
+    world.message_capacity[explorer.id] = world.message_capacity[stranded.id] = 8;
+    const auto home = game::Create_Star(world, {.x = 120, .y = 80});
+    const auto origin = game::Create_Star(world, {.x = 420, .y = 80});
+    DOCTEST_REQUIRE(home);
+    DOCTEST_REQUIRE(origin);
+    const auto planet = game::Create_Planet(world, {.star_id = *home});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(world, {.owner = explorer, .planet_id = *planet, .n_pops = 1});
+    DOCTEST_REQUIRE(colony);
+    world.planets.at(*planet).colony_id = *colony;
+    world.stars.at(*home).orbit_planet_ids[0] = *planet;
+    world.stars.at(*home).has_colony.set(explorer);
+    world.stars.at(*home).has_dimensional_portal.set(explorer);
+    world.players[explorer.id].home_planet_id = *planet;
+
+    ship_slots::Resize(world, 8);
+    const auto add_ship = [&](int slot, game::id_ship key, game::owner_slot owner, bool at_antares = false) {
+        s_ship_data ship{};
+        ship.id = key;
+        ship.owner = owner;
+        ship.officer_id = game::NO_LEADER;
+        ship.d.speed = 1;
+        ship.x = 420;
+        ship.y = 80;
+        ship.mission = 4;
+        ship.position.Set(at_antares ? game::s_ship_location{game::e_ship_location::at_star, game::NO_STAR, game::e_ship_target::antares}
+                                    : game::s_ship_location{game::e_ship_location::at_star, *origin});
+        ship_slots::Put(world, slot, ship);
+    };
+    add_ship(0, fleet_a, factions::From_Player(explorer));
+    add_ship(2, fleet_b, factions::From_Player(explorer));
+    add_ship(3, return_a, factions::From_Player(explorer), true);
+    add_ship(4, return_b, factions::From_Player(explorer), true);
+    add_ship(5, casualty, factions::From_Player(stranded));
+    add_ship(6, raider, game::owner_slot{8});
+    add_ship(7, monster, game::owner_slot{NONPLAYER_SHIP_TYPE_CRYSTAL});
+    world.antarans.offensive_deployed[0] = 2;
+    world.ships.at(casualty).officer_id = captain;
+    world.leaders[captain.id] = {.type = LEADER_TYPE_SHIP, .status = 1, .employer = stranded,
+        .id = captain, .ship_location = casualty};
+
+    auto blocked = std::make_unique<game::s_game_state>(world);
+    blocked->events.records[EVENT_HYPERSPACE_FLUX].status = 2;
+    blocked->stars.at(*home).has_dimensional_portal.reset(explorer);
+    const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    lostship::Lose_Out_Of_Range_Ships(world);
+    for (const auto key : {fleet_a, fleet_b}) {
+        const auto& ship = world.ships.at(key);
+        DOCTEST_CHECK(int(ship.status) == 1);
+        DOCTEST_CHECK(int(ship.mission) == 0);
+        DOCTEST_CHECK(ship.position.kind == game::e_ship_location::in_flight);
+        DOCTEST_CHECK(ship.position.star_id == *home);
+    }
+    for (const auto key : {return_a, return_b}) {
+        const auto& ship = world.ships.at(key);
+        DOCTEST_CHECK(int(ship.status) == 0);
+        DOCTEST_CHECK(ship.position.star_id == *home);
+        DOCTEST_CHECK(int(ship.x) == 120);
+    }
+    for (const auto key : {casualty, raider, monster}) DOCTEST_CHECK(int(world.ships.at(key).status) == 5);
+    DOCTEST_CHECK(int(world.leaders[captain.id].status) == -2);
+    DOCTEST_CHECK(int(world.antarans.offensive_deployed[0]) == 1);
+    DOCTEST_CHECK(world.events.records[EVENT_SPACE_CRYSTAL].status == 4);
+    DOCTEST_CHECK(world.random_seed == 3554416254u); // Crystal retirement, then one portal draw for both ships.
+    DOCTEST_CHECK(world.message_count[explorer.id] == 0);
+    DOCTEST_REQUIRE(world.message_count[stranded.id] == 1);
+    const auto loss = world.messages[world.first_message[stranded.id]].View();
+    DOCTEST_CHECK(loss.msg_type == MSG_TYPE_FAILED_RETREAT);
+    DOCTEST_CHECK(loss.u.retreat.destination.star_id.get() == *origin);
+    DOCTEST_CHECK(int(loss.u.retreat.reason) == 2);
+    DOCTEST_CHECK(int(loss.u.retreat.leader_count) == 1);
+    DOCTEST_CHECK(*blocked == *blocked_before);
+
+    lostship::Lose_Out_Of_Range_Ships(*blocked);
+    DOCTEST_REQUIRE(blocked->message_count[explorer.id] == 2);
+    const auto flux_loss = blocked->messages[0].View();
+    const auto portal_loss = blocked->messages[1].View();
+    DOCTEST_CHECK(flux_loss.u.retreat.destination.star_id.get() == *origin);
+    DOCTEST_CHECK(int(flux_loss.u.retreat.reason) == 1);
+    DOCTEST_CHECK(int(flux_loss.u.retreat.ships_lost) == 2);
+    DOCTEST_CHECK(portal_loss.u.retreat.destination.kind == game::e_star_destination::antares);
+    DOCTEST_CHECK(int(portal_loss.u.retreat.ships_lost) == 2);
+    DOCTEST_CHECK(blocked->random_seed == 12345u);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE("original filename placeholder is replaced by the mod percentage research format") {
     Fixture fixture;
     auto research_table = [](char label, const std::string& format) {

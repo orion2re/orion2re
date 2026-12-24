@@ -244,7 +244,7 @@ namespace ERICNET {
 }
 
 namespace lostship {
-    void __cdecl Lose_Out_Of_Range_Ships() {}
+    void Lose_Out_Of_Range_Ships(game::s_game_state&) {}
 }
 
 namespace SETTLER {

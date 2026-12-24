@@ -88,6 +88,7 @@ namespace antarans {
     /// Returns one deployed Antaran ship of the given size to the reserve pool.
     /// @param ship_type_idx Antaran ship size slot to restock.
     void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx);
+    void Restock_Antaran_Ship(game::s_game_state& state, int16_t ship_type_idx);
 
     /// Removes one ship of the given size from the defensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.

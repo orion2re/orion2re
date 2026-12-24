@@ -408,7 +408,11 @@ namespace antarans {
     }
 
     void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx) {
-        auto& deployed = game::current_state.antarans.offensive_deployed;
+        Restock_Antaran_Ship(game::current_state, ship_type_idx);
+    }
+
+    void Restock_Antaran_Ship(game::s_game_state& state, int16_t ship_type_idx) {
+        auto& deployed = state.antarans.offensive_deployed;
         int32_t count = (int32_t)deployed[ship_type_idx] - 1;
 
         if (count < 1) {
