@@ -28,11 +28,11 @@ namespace antarans {
     };
 
     namespace {
-        int Difficulty_Band() {
-            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
+        int Difficulty_Band(int16_t difficulty) {
+            if (difficulty == GAME_DIFFICULTY_HARD) {
                 return ANTARAN_DIFFICULTY_HARD;
             }
-            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
+            if (difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
                 return ANTARAN_DIFFICULTY_IMPOSSIBLE;
             }
             return ANTARAN_DIFFICULTY_NORMAL;
@@ -66,9 +66,9 @@ namespace antarans {
         return game::current_state.stardate - 35000;
     }
 
-    uint16_t __cdecl Antaran_Delay() {
+    static uint16_t Antaran_Delay(const game::s_game_state& state) {
         uint8_t level = Starting_Civilization_Level_For_Classic_Rules_(
-            game::current_state.rules.starting_civilization_level);
+            state.rules.starting_civilization_level);
 
         switch (level) {
             case STARTING_CIVILIZATION_LEVEL_PRE_WARP:
@@ -81,36 +81,31 @@ namespace antarans {
         }
     }
 
+    uint16_t __cdecl Antaran_Delay() { return Antaran_Delay(game::current_state); }
+
     int16_t __cdecl Antarans_Defensive_Resource_Bonus() {
         return (int16_t)fleet_config.resource_growth
-            .defensive_multiplier[Difficulty_Band()];
+            .defensive_multiplier[Difficulty_Band(game::current_state.rules.game_difficulty)];
     }
 
     int16_t __cdecl Antarans_Offensive_Resource_Bonus() {
         return (int16_t)fleet_config.resource_growth
-            .offensive_multiplier[Difficulty_Band()];
+            .offensive_multiplier[Difficulty_Band(game::current_state.rules.game_difficulty)];
+    }
+
+    static int16_t Retirement_Turn(int16_t difficulty, const s_antaran_retirement_policy& policy, int32_t numerator) {
+        if (difficulty < GAME_DIFFICULTY_HARD) {
+            return (int16_t)policy.normal_turn_limit;
+        }
+        return (int16_t)(numerator / (int32_t)policy.divisor[Difficulty_Band(difficulty)]);
     }
 
     int16_t __cdecl No_Small_Ships_After_N_Turns() {
-        const s_antaran_retirement_policy& policy =
-            fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER];
-
-        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
-            return (int16_t)policy.normal_turn_limit;
-        }
-
-        return (int16_t)(12500 / (int32_t)policy.divisor[Difficulty_Band()]);
+        return Retirement_Turn(game::current_state.rules.game_difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER], 12500);
     }
 
     int16_t __cdecl No_Medium_Ships_After_N_Turns() {
-        const s_antaran_retirement_policy& policy =
-            fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER];
-
-        if (game::current_state.rules.game_difficulty < GAME_DIFFICULTY_HARD) {
-            return (int16_t)policy.normal_turn_limit;
-        }
-
-        return (int16_t)(20000 / (int32_t)policy.divisor[Difficulty_Band()]);
+        return Retirement_Turn(game::current_state.rules.game_difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER], 20000);
     }
 
     int16_t Next_Antaran_Ship_Size(const game::s_antaran_progression& fleet) {
@@ -146,16 +141,17 @@ namespace antarans {
         return true;
     }
 
-    void Increment_Antaran_Resource_Level(game::s_antaran_progression& fleet) {
-        int32_t delta_stardate = Delta_Stardate();
-        uint16_t antaran_delay = Antaran_Delay();
+    static void Increment_Antaran_Resource_Level(const game::s_game_state& state, game::s_antaran_progression& fleet) {
+        int32_t delta_stardate = state.stardate - 35000;
+        uint16_t antaran_delay = Antaran_Delay(state);
         int32_t diff_stardate = delta_stardate - (int32_t)antaran_delay;
         uint16_t frequency = fleet_config.resource_growth.frequency;
 
         if (diff_stardate > 0 && (diff_stardate % frequency == 0)) {
             int32_t intervals = diff_stardate / frequency;
-            int16_t defensive_bonus = Antarans_Defensive_Resource_Bonus();
-            int16_t offensive_bonus = Antarans_Offensive_Resource_Bonus();
+            const auto band = Difficulty_Band(state.rules.game_difficulty);
+            int16_t defensive_bonus = (int16_t)fleet_config.resource_growth.defensive_multiplier[band];
+            int16_t offensive_bonus = (int16_t)fleet_config.resource_growth.offensive_multiplier[band];
 
             int16_t defensive_increment =
                 (int16_t)((defensive_bonus * intervals + 99) / 100);
@@ -172,15 +168,18 @@ namespace antarans {
         }
     }
 
-    void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive) {
+    void Increment_Antaran_Resource_Level(game::s_antaran_progression& fleet) {
+        Increment_Antaran_Resource_Level(game::current_state, fleet);
+    }
+
+    static void Build_Antaran_Ships(const game::s_game_state& state, game::s_antaran_progression& fleet, bool is_offensive) {
         auto* resources = is_offensive ? &fleet.resource_offensive : &fleet.resource_defensive;
         auto& ships = is_offensive ? fleet.offensive_ships : fleet.defensive_ships;
         const auto& max_ships = is_offensive ? fleet_config.ship_limit.offensive : fleet_config.ship_limit.defensive;
-        int32_t stardate_delta = Delta_Stardate();
-        uint16_t antaran_delay = Antaran_Delay();
+        int32_t stardate_delta = state.stardate - 35000;
+        uint16_t antaran_delay = Antaran_Delay(state);
         int32_t time_ref = stardate_delta - (int32_t)antaran_delay;
-
-        bool debug_headers_printed = false;
+        const auto difficulty = state.rules.game_difficulty;
 
         while (true) {
             // Check if we can afford the smallest possible ship
@@ -190,17 +189,17 @@ namespace antarans {
 
             int32_t chosen_size = -1;
             uint16_t starting_size =
-                (game::current_state.rules.starting_civilization_level ==
+                (state.rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED);
 
             for (uint16_t size = starting_size; size < ANTARAN_SHIP_CLASS_COUNT; ++size) {
                 bool is_allowed_by_time = false;
                 if (size == SHIP_SIZE_SMALL) {
-                    if ((int32_t)No_Small_Ships_After_N_Turns() >= time_ref) {
+                    if (Retirement_Turn(difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER], 12500) >= time_ref) {
                         is_allowed_by_time = true;
                     }
                 } else if (size == SHIP_SIZE_MEDIUM) {
-                    if ((int32_t)No_Medium_Ships_After_N_Turns() >= time_ref) {
+                    if (Retirement_Turn(difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER], 20000) >= time_ref) {
                         is_allowed_by_time = true;
                     }
                 } else {
@@ -212,39 +211,6 @@ namespace antarans {
                     uint8_t limit = Effective_Ship_Limit(
                         fleet, max_ships, size, is_offensive);
                     if (cost != 0 && *resources >= (short)cost && limit > ships[size]) {
-                        if (!debug_headers_printed) {
-                            debug_headers_printed = true;
-                            const char* side = is_offensive ? "Offensive" : "Defensive";
-                            const auto date = game::current_state.stardate;
-                            snprintf(MOX::temp_string, sizeof(MOX::temp_string), "\n(%4d.%d) Building Antaran %s ships:", date / 10, date % 10, side);
-
-                            if (!is_offensive) {
-                                snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> current def ships (by size) : ");
-                                for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
-                                    char buf[20];
-                                    snprintf(buf, sizeof(buf), "%2d ", fleet.defensive_ships[i]);
-                                    strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
-                                }
-                            } else {
-                                snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> current off ships (by size) : ");
-                                for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
-                                    char buf[20];
-                                    snprintf(buf, sizeof(buf), "%2d ", fleet.offensive_ships[i]);
-                                    strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
-                                }
-                                snprintf(MOX::temp_string, sizeof(MOX::temp_string), ">> off ships deployed (by size): ");
-                                for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
-                                    char buf[20];
-                                    snprintf(buf, sizeof(buf), "%2d ", fleet.offensive_deployed[i]);
-                                    strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
-                                }
-                            }
-                        }
-
-                        snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-------- building size %d, resources = %d, n_ships[%d] = %d", (int)size, (int)*resources, (int)size, (int)ships[size]);
-
-                        snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-------- n_max_ships[%d] = %d, cost = %d", (int)size, (int)limit, (int)cost);
-
                         chosen_size = (int32_t)size;
                         break;
                     }
@@ -270,82 +236,67 @@ namespace antarans {
             uint8_t cost = Effective_Ship_Cost(fleet, chosen_size);
             *resources = (short)(*resources - cost);
 
-            snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-------- after build: resources = %3d, n_ships[%d] = %2d", (int)*resources, (int)chosen_size, (int)ships[chosen_size]);
-
             // Special Titan logic (size 4) on Hard/Impossible difficulty
             if (chosen_size == SHIP_SIZE_TITAN &&
                 fleet.offensive_titan_built == 0 &&
-                game::current_state.rules.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
+                difficulty > GAME_DIFFICULTY_AVERAGE) {
                 fleet.offensive_titan_built = 1;
             }
         }
     }
 
-    void __cdecl Build_Antaran_Defensive_Ships() {
-        strlcpy(MOX::temp_string, "defensive", sizeof(MOX::temp_string));
-
-        Build_Antaran_Ships(game::current_state.antarans, false);
+    void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive) {
+        Build_Antaran_Ships(game::current_state, fleet, is_offensive);
     }
 
-    void __cdecl Build_Antaran_Offensive_Ships() {
-        strlcpy(MOX::temp_string, "offensive", sizeof(MOX::temp_string));
-
-        Build_Antaran_Ships(game::current_state.antarans, true);
-    }
-
-    void __cdecl Build_List_Of_Stars_By_Player(game::id_player player, int16_t* star_list, int16_t* star_count) {
-        *star_count = 0;
-
-        for (int16_t star_idx = 0; star_idx < std::ssize(game::current_state.stars); ++star_idx) {
-            if (HACCESS::N_Colonies_At_Star(star_idx, player)) {
-                star_list[*star_count] = star_idx;
-                *star_count += 1;
-            }
+    static game::id_star Choose_Target_Star(game::s_game_state& state, game::id_player player) {
+        std::array<game::id_star, MAX_STARS> candidates;
+        int16_t count = 0;
+        for (const auto star : state.star_order) {
+            if (HACCESS::N_Colonies_At_Star(state, star, player)) candidates[count++] = star;
         }
 
-        int16_t shuffle_limit = *star_count / 2;
-        for (int16_t i = 0; i < shuffle_limit; ++i) {
-            int16_t idx1 = (int16_t)game_random::Random(*star_count) - 1;
-            int16_t idx2 = (int16_t)game_random::Random(*star_count) - 1;
-
-            if (idx1 != idx2) {
-                int16_t swapped_star = star_list[idx1];
-                star_list[idx1] = star_list[idx2];
-                star_list[idx2] = swapped_star;
-            }
-        }
-    }
-
-    int16_t __cdecl Get_Antaran_Target_Star(game::id_player player) {
-        int16_t star_count;
-        int16_t star_indices[MAX_STARS];
-        int16_t target_star_idx = -1;
-
-        Build_List_Of_Stars_By_Player(player, star_indices, &star_count);
-
-        if (star_count > 0) {
-            for (int16_t i = 0; i < star_count; ++i) {
-                // Reservoir sampling: pick the i-th star with 1/(i+1) probability
-                if (game_random::Random((int32_t)i + 1) == 1) {
-                    target_star_idx = star_indices[i];
-                }
-            }
+        for (int16_t i = 0; i < count / 2; ++i) {
+            const auto first = game_random::Random(state, count) - 1;
+            const auto second = game_random::Random(state, count) - 1;
+            std::swap(candidates[first], candidates[second]);
         }
 
-        return target_star_idx;
+        auto target = game::NO_STAR;
+        for (int16_t i = 0; i < count; ++i) {
+            if (game_random::Random(state, i + 1) == 1) target = candidates[i];
+        }
+        return target;
     }
+
+    static bool Antarans_Should_Attack(game::s_game_state& state, game::s_antaran_progression& fleet);
+    static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const s_raid_spawn& spawn);
 
     void __cdecl Antaran_Invasion_Check() {
-        auto& fleet = game::current_state.antarans;
-        Increment_Antaran_Resource_Level(fleet);
-        Build_Antaran_Offensive_Ships();
-        Build_Antaran_Defensive_Ships();
+        const s_raid_spawn spawn{
+            .lead = [](game::s_game_state& state, game::id_star target, const s_ship_design& design) {
+                return SHIPS::Set_Nonplayer_Ship_XY(game::Star_Row(state, target), NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1);
+            },
+            .escort = [](game::s_game_state&, int16_t x, int16_t y, const s_ship_design& design) {
+                return SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
+            },
+        };
+        Antaran_Invasion_Check(game::current_state, spawn);
+    }
 
-        if (Antarans_Should_Attack(fleet)) {
+    void Antaran_Invasion_Check(game::s_game_state& state, const s_raid_spawn& spawn) {
+        auto& fleet = state.antarans;
+        Increment_Antaran_Resource_Level(state, fleet);
+        Build_Antaran_Ships(state, fleet, true);
+        Build_Antaran_Ships(state, fleet, false);
+
+        if (Antarans_Should_Attack(state, fleet)) {
             fleet.attack_pressure = 0;
 
-            if (Deploy_Antaran_Ships()) {
-                fleet.invasion_stardate = game::current_state.stardate;
+            const auto victim = EVENTS::Get_Antaran_Victim(state);
+            const auto target = Choose_Target_Star(state, victim);
+            if (Deploy_Antaran_Ships(state, target, spawn)) {
+                fleet.invasion_stardate = state.stardate;
             }
         }
     }
@@ -370,82 +321,39 @@ namespace antarans {
         return total_force;
     }
 
-    bool __cdecl Deploy_Antaran_Ships() {
-        auto& fleet = game::current_state.antarans;
-        int16_t target_star = Get_Antaran_Target_Star(EVENTS::Get_Antaran_Victim());
-
-        snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-< ships (by size)          : ");
-        for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%2d ", (int)fleet.offensive_ships[i]);
-            strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
-        }
-
-        snprintf(MOX::temp_string, sizeof(MOX::temp_string), "-< ships deployed (by size) : ");
-        for (int i = 0; i < HULL_CLASS_COUNT; ++i) {
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%2d ", (int)fleet.offensive_deployed[i]);
-            strlcat(MOX::temp_string, buf, sizeof(MOX::temp_string));
-        }
-
-        auto ship_key = game::NO_SHIP;
-        const auto destination = game::Destination_At_Row(game::current_state, target_star);
+    static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const s_raid_spawn& spawn) {
+        auto& fleet = state.antarans;
+        const game::s_star_destination destination{game::e_star_destination::star, target};
         int16_t x = 0, y = 0;
-        int ship_count = 0;
-        bool finished = false;
+        for (int ship_count = 0; ship_count < 6; ++ship_count) {
+            const auto size_idx = Next_Antaran_Ship_Size(fleet);
+            if (size_idx < 0) break;
+            if (target == game::NO_STAR) return false;
 
-        while (!finished) {
-            int16_t size_idx = Next_Antaran_Ship_Size(fleet);
-
-            if (size_idx < 0) {
-                finished = true;
-                continue;
-            }
-
-            s_ship_design design;
-            INITSHIP::Load_Antaran_Ship_Design(&design, size_idx);
+            s_ship_design design{};
+            INITSHIP::Load_Antaran_Ship_Design(state, &design, size_idx);
+            const auto ship_key = ship_count == 0 ? spawn.lead(state, target, design) : spawn.escort(state, x, y, design);
+            const auto entry = state.ships.find(ship_key);
+            if (ship_key == game::NO_SHIP || entry == state.ships.end()) return ship_count > 0;
+            auto& ship = entry->second;
 
             if (ship_count == 0) {
-                ship_key = SHIPS::Set_Nonplayer_Ship_XY(target_star, NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1);
-                const auto ship_entry = game::current_state.ships.find(ship_key);
-                const auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-                if (!ship) {
-                    return false;
-                }
-                x = ship->x;
-                y = ship->y;
-            } else {
-                ship_key = SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
+                x = ship.x;
+                y = ship.y;
             }
 
-            if (ship_key == game::NO_SHIP) {
-                finished = true;
-            } else {
-                const game::id_ship ship_list[] = {ship_key};
-                fleet.offensive_deployed[size_idx]++;
+            const game::id_ship ship_list[] = {ship_key};
+            fleet.offensive_deployed[size_idx]++;
 
-                s_ship_move_info move_info{};
-                SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ship_list, destination, &move_info);
-
-                if (move_info.moving != 0 && SHIPMOVE::Order_Fleet_Move(game::current_state, ship_list, destination, &move_info)) {
-                    const auto ship_entry = game::current_state.ships.find(ship_key);
-                    auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-                    ship->status = 1;
-                    ship->position.Set(ships::Location_At(game::e_ship_location::in_flight,
-                        game::Destination_At_Row(game::current_state, target_star)));
-                    const CREW_QUALITY crew_quality =
-                        offensive_crew == e_offensive_crew::elite
-                        ? CREW_QUALITY_ELITE
-                        : CREW_QUALITY_VETERAN;
-                    ship->crew_quality = crew_quality;
-                    ship->crew_experience = MOX::crew_data[crew_quality].experience + 1;
-                }
+            s_ship_move_info move_info{};
+            SHIPMOVE::Evaluate_Fleet_Move(state, ship_list, destination, &move_info);
+            if (move_info.moving != 0 && SHIPMOVE::Order_Fleet_Move(state, ship_list, destination, &move_info)) {
+                ship.status = 1;
+                ship.position.Set(ships::Location_At(game::e_ship_location::in_flight, destination));
+                const auto quality = offensive_crew == e_offensive_crew::elite ? CREW_QUALITY_ELITE : CREW_QUALITY_VETERAN;
+                ship.crew_quality = quality;
+                ship.crew_experience = MOX::crew_data[quality].experience + 1;
             }
-
-            if (ship_count >= 5 || ship_key == game::NO_SHIP) {
-                finished = true;
-            }
-            ship_count++;
         }
 
         return true;
@@ -510,9 +418,7 @@ namespace antarans {
         deployed[ship_type_idx] = (int16_t)count;
     }
 
-    bool Antarans_Should_Attack(game::s_antaran_progression& fleet) {
-        (void)Delta_Stardate();
-
+    static bool Antarans_Should_Attack(game::s_game_state& state, game::s_antaran_progression& fleet) {
         bool should_attack = false;
 
         int16_t total_resources = Antaran_Total_Resources(fleet);
@@ -545,12 +451,16 @@ namespace antarans {
         // If there's built-up pressure, perform a random check to decide on the attack
         if (fleet.attack_pressure > 0) {
             int32_t random_val =
-                (int32_t)game_random::Random(fleet_config.attack.roll_range) - 1;
+                (int32_t)game_random::Random(state, fleet_config.attack.roll_range) - 1;
             if ((int32_t)fleet.attack_pressure + 1 > (int32_t)random_val) {
                 should_attack = true;
             }
         }
 
         return should_attack;
+    }
+
+    bool Antarans_Should_Attack(game::s_antaran_progression& fleet) {
+        return Antarans_Should_Attack(game::current_state, fleet);
     }
 } // namespace antarans

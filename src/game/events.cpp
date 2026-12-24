@@ -1187,6 +1187,10 @@ namespace EVENTS {
     }
 
     game::id_player __cdecl Get_Antaran_Victim() {
+        return Get_Antaran_Victim(game::current_state);
+    }
+
+    game::id_player Get_Antaran_Victim(game::s_game_state& state) {
         uint32_t weights[MAX_PLAYERS];
         int32_t candidate_weights[MAX_PLAYERS];
         game::id_player candidates[MAX_PLAYERS];
@@ -1198,16 +1202,16 @@ namespace EVENTS {
             candidates[i] = game::NO_PLAYER;
         }
 
-        if (game::current_state.player_count > 0) {
-            for (int i = 0; i < (int)game::current_state.player_count; ++i) {
-                s_player* plr = &game::current_state.players[i];
+        if (state.player_count > 0) {
+            for (int i = 0; i < (int)state.player_count; ++i) {
+                const auto* plr = &state.players[i];
 
                 if (plr->eliminated == 0) {
                     int32_t weight = plr->total_pop;
                     candidates[count] = plr->id;
 
                     if (plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
-                        switch (game::current_state.rules.game_difficulty) {
+                        switch (state.rules.game_difficulty) {
                             case GAME_DIFFICULTY_TUTOR:
                                 weight /= 10;
                                 break;
@@ -1241,7 +1245,7 @@ namespace EVENTS {
 
         if (count > 0) {
             for (int i = 0; i < count; ++i) {
-                int16_t current_pop = game::current_state.players[candidates[i].id].total_pop;
+                int16_t current_pop = state.players[candidates[i].id].total_pop;
                 if (current_pop < min_pop) {
                     min_pop = current_pop;
                     min_idx = i;
@@ -1263,7 +1267,7 @@ namespace EVENTS {
             weights[i] = (uint32_t)((int64_t)diff * diff);
         }
 
-        int16_t choice_idx = RUSS::Get_Weighted_Choice_Int(weights, count);
+        int16_t choice_idx = RUSS::Get_Weighted_Choice_Int(state, weights, count);
         if (choice_idx < 0) {
             choice_idx = 0;
         }

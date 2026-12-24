@@ -174,6 +174,11 @@ namespace timer {
 } // namespace timer
 
 namespace RUSS {
+    int16_t Get_Weighted_Choice_Int(game::s_game_state&, const uint32_t* weights, int16_t count) {
+        memcpy(last_weights, weights, (size_t)count * sizeof(weights[0]));
+        return 0;
+    }
+
     void Mox_Sync_Update() {}
     void Release_All_Blocks(void* block) {
         ++TEST_EVENTS::release_calls;

@@ -750,6 +750,9 @@ Antarans, council progression, and pending notices; turn/RNG/rules are broader.
   - [x] Evaluate Council eligibility and elections against the supplied world,
         from nomination and AI ballots through tally and acceptance. Preserve
         live screen timing and the existing rejection path.
+  - [x] Advance Antaran reserves, construction, attack rolls, targeting, and
+        deployment in the supplied world. Leave live placement and ship
+        allocation at the campaign caller boundary.
 - [ ] Preserve historical save fixtures, current save/snapshot layouts, RNG
       order, and initialization behavior. Rebuild the debug game, run affected
       tests, and replay the maintained 100-turn baseline, all five 150-turn

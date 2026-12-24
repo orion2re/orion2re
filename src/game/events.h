@@ -63,6 +63,7 @@ namespace EVENTS {
     extern s_event_duration duration;
 
     game::id_player __cdecl Get_Antaran_Victim();
+    game::id_player Get_Antaran_Victim(game::s_game_state& state);
     void Init_Events(game::s_game_state& state, uint32_t stardate);
     int32_t __cdecl Event_Get_Fleet_Strength(game::id_player player_idx);
 

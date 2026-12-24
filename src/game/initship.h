@@ -130,6 +130,7 @@ namespace INITSHIP {
      * @param hull_size Hull size selector from small through titan.
      */
     void __cdecl Load_Antaran_Ship_Design(s_ship_design* design, int16_t hull_size);
+    void Load_Antaran_Ship_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size);
 
     void __cdecl Load_Small_Antaran_Combat_Ship(int16_t ship_idx);
 
