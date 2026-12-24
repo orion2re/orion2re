@@ -349,6 +349,7 @@ namespace COLCALC {
     void __cdecl Compute_Blockades();
 
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
+    void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state& state, const s_colony& colony);
 
     void __cdecl Colony_Environmental_Stuff(s_colony* colony);
 

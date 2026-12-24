@@ -216,6 +216,10 @@ namespace COLCALC {
         return leader_slots::Decode(colony_officer);
     }
 
+    game::id_leader Colony_Officer(const game::s_game_state&, const s_colony* colony) {
+        return Colony_Officer(colony);
+    }
+
     int16_t __cdecl Colony_Race_Pop_Limit(const s_colony*, int16_t) {
         return MAX_COLONY_POPULATION;
     }
@@ -244,19 +248,23 @@ namespace COLCALC {
         ++granted_tech_count;
     }
 
-    void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony*) {
+    void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state&, const s_colony&) {
     }
 
-    void __cdecl Colony_Environmental_Stuff(s_colony*) {
+    void Colony_Environmental_Stuff(const game::s_game_state&, s_colony&) {
     }
 
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data*) {
+    void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {
+    }
+
+    void __cdecl Compute_Star_Colony_Stuff(s_star_data* star) {
+        Compute_Star_Colony_Stuff(game::current_state, *star);
     }
 }
 
 namespace RUSS {
-    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count) {
-        DOCTEST_REQUIRE(count == game::current_state.player_count);
+    int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count) {
+        DOCTEST_REQUIRE(count == state.player_count);
         DOCTEST_REQUIRE(count <= MAX_PLAYERS);
         ++test_ground_commando_runtime::rebel_choices;
         std::copy_n(weights, count, test_ground_commando_runtime::rebel_weights);
@@ -268,7 +276,7 @@ namespace RUSS {
         return -1;
     }
 
-    void __cdecl Shuffle(void*, int16_t, int16_t) {
+    void Shuffle(game::s_game_state&, void*, int16_t, int16_t) {
     }
 
     int16_t __cdecl Get_Weighted_Choice_Short(
@@ -318,6 +326,12 @@ namespace MSG_ {
     }
 }
 
+namespace MSG_QUEUE {
+    void Add(game::s_game_state&, game::id_player player, const s_MSG& message) {
+        MSG_::Add_Msg(message, player);
+    }
+}
+
 namespace COMBINIT {
     int16_t __cdecl Take_Captured_Satellite(game::id_colony) {
         return -1;
@@ -325,7 +339,7 @@ namespace COMBINIT {
 } // namespace COMBINIT
 
 namespace ERICNET {
-    void __cdecl Add_Building(game::id_colony, int16_t) {
+    void Add_Building(game::s_game_state&, game::id_colony, int16_t) {
     }
 
     void __cdecl Remove_Building(game::s_game_state&, game::id_colony id, int16_t building_idx) {

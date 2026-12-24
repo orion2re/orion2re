@@ -201,7 +201,7 @@ namespace invasion {
 
     void __cdecl Assign_New_Home_Planet(game::s_game_state&, game::id_player, game::id_colony) {}
     void __cdecl Enforce_Population_Limits_At_Colony(s_colony*) {}
-    void Enforce_Population_Limits_At_Colony(const game::s_game_state&, s_colony&) {}
+    void Enforce_Population_Limits_At_Colony(game::s_game_state&, s_colony&) {}
 }
 
 namespace SHIPMOVE {

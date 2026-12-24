@@ -268,7 +268,7 @@ namespace OFFICER {
 }
 
 namespace invasion {
-    void __cdecl Check_All_Rebellions() {}
+    void Check_All_Rebellions(game::s_game_state&) {}
 }
 
 namespace INITSHIP {
