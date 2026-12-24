@@ -48,6 +48,11 @@ DOCTEST_TEST_CASE("advanced homeworld initialization updates contacts ranges and
 DOCTEST_TEST_CASE("player turn accounting skips eliminated players and reports shortages") {
     using namespace TEST_COLONY_POP_GROWTH;
     Reset_Services_();
+    auto& state = game::current_state;
+    state.first_message[0] = 3;
+    state.first_message[1] = 8;
+    state.message_capacity[0] = state.message_capacity[1] = 4;
+    state.message_count[0] = state.message_count[1] = 0;
     game::current_state.players[0].bc = 40;
     game::current_state.players[0].surplus_bc = -5;
     game::current_state.players[0].research_produced = 3;
@@ -59,11 +64,12 @@ DOCTEST_TEST_CASE("player turn accounting skips eliminated players and reports s
     DOCTEST_CHECK((game::current_state.players[0].bc == 35));
     DOCTEST_CHECK((game::current_state.players[0].research_accumulated == 3));
     DOCTEST_CHECK((game::current_state.report_progress.something_interesting_happened[0] == 1));
-    DOCTEST_REQUIRE(services.messages.size() == 1);
-    DOCTEST_CHECK((services.message_players == std::vector<int16_t>{0}));
-    DOCTEST_CHECK((services.messages[0].msg_type == MSG_TYPE_FINANCIAL));
-    DOCTEST_CHECK((services.messages[0].u.financial.treasury_bc == 35));
-    DOCTEST_CHECK((services.messages[0].u.financial.surplus_bc == -5));
+    DOCTEST_REQUIRE(state.message_count[0] == 1);
+    DOCTEST_CHECK(state.message_count[1] == 0);
+    const auto notice = state.messages[state.first_message[0]].View();
+    DOCTEST_CHECK(notice.msg_type == MSG_TYPE_FINANCIAL);
+    DOCTEST_CHECK(int(notice.u.financial.treasury_bc) == 35);
+    DOCTEST_CHECK(int(notice.u.financial.surplus_bc) == -5);
 }
 
 DOCTEST_TEST_CASE("blockades report the attacking and defending empires to diplomacy") {

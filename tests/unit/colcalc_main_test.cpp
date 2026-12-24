@@ -510,6 +510,109 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire balances before colony decay and production") {
+    constexpr game::id_player owner{0};
+    test::s_saved_value loss_policy{COLCALC::zero_colony_lost};
+    test::s_saved_value multibuild{COLCALC::multibuild};
+    COLCALC::zero_colony_lost = 0;
+    COLCALC::multibuild = 0;
+    TECHDATA::buildings[BUILDING_RESEARCH_LAB].cost = 12;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 1;
+    state.stardate = 35100;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.message_capacity[owner.id] = 8;
+    const auto add_colony = [&](int16_t x, uint8_t population) {
+        const auto star = game::Create_Star(state, {.x = x});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(state, {.star_id = *star, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+            .climate = PLANET_CLIMATE_TERRAN, .max_population = 10});
+        DOCTEST_REQUIRE(planet);
+        const auto key = game::Create_Colony(state, {.owner = owner, .planet_id = *planet, .n_pops = population});
+        DOCTEST_REQUIRE(key);
+        state.planets.at(*planet).colony_id = *key;
+        state.stars.at(*star).orbit_planet_ids[0] = *planet;
+        state.stars.at(*star).has_colony.set(owner);
+        auto& colony = state.colonies.at(*key);
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.occupation_policy = 1;
+        return std::pair{*key, *planet};
+    };
+    const auto [rescued, rescue_planet] = add_colony(120, 0);
+    const auto [lost, lost_planet] = add_colony(180, 0);
+    const auto [productive, home] = add_colony(240, 1);
+    state.colonies.at(rescued).buildings[BUILDING_AUTOMATED_FACTORY] = 1;
+    auto& active = state.colonies.at(productive);
+    active.pop[0] = {.group = 0, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = owner};
+    active.production[ECON_INDUSTRY] = 20;
+    active.production[ECON_RESEARCH] = 7;
+    active.maintenance[ECON_BC] = 3;
+    active.maintenance[ECON_FOOD] = 1;
+    active.producing[0] = BUILDING_RESEARCH_LAB;
+    auto& player = state.players[owner.id];
+    player.objectives = PLAYER_OBJECTIVE_HUMAN;
+    player.home_planet_id = home;
+    player.bc = 30;
+    player.surplus_bc = -3;
+    player.research_accumulated = 5;
+    player.settlers_freighted = 1;
+    player.settlers[0] = {.source_colony = productive, .destination = rescue_planet, .eta = 1,
+        .profession = POP::PROF_WORKER};
+
+    auto forced_loss = std::make_unique<game::s_game_state>(state);
+    const auto forced_loss_before = std::make_unique<game::s_game_state>(*forced_loss);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto ai = std::make_unique<AIDATA::s_state>();
+    const game::s_tech_grant_context tech_grant{state.rules.game_difficulty, 0, state.stardate, 0, false};
+    COLCALC::Apply_All_Player_Changes(state, tech_grant);
+    DOCTEST_CHECK(player.bc == 27);
+    DOCTEST_CHECK(player.research_accumulated == 12);
+    DOCTEST_CHECK(state.report_progress.something_interesting_happened[owner.id] == 1);
+    DOCTEST_REQUIRE(state.message_count[owner.id] == 1);
+    const auto financial = state.messages[0].View();
+    DOCTEST_CHECK(financial.msg_type == MSG_TYPE_FINANCIAL);
+    DOCTEST_CHECK(int(financial.u.financial.treasury_bc) == 27);
+    DOCTEST_CHECK(int(financial.u.financial.surplus_bc) == -3);
+
+    COLCALC::Apply_All_Colony_Changes(state, *ai);
+    DOCTEST_REQUIRE(state.colonies.contains(rescued));
+    DOCTEST_CHECK(state.colonies.at(rescued).buildings[BUILDING_AUTOMATED_FACTORY] == 0);
+    DOCTEST_CHECK(state.colonies.at(rescued).n_pops == 0);
+    DOCTEST_CHECK(!state.colonies.contains(lost));
+    DOCTEST_CHECK(state.planets.at(lost_planet).colony_id == game::NO_COLONY);
+    DOCTEST_CHECK(active.buildings[BUILDING_RESEARCH_LAB] == 1);
+    DOCTEST_CHECK(int(active.production_spent) == 8);
+    DOCTEST_CHECK(state.random_seed == 12345u); // One decay roll for the remaining building.
+    DOCTEST_REQUIRE(state.message_count[owner.id] == 3);
+    const auto loss = state.messages[1].View();
+    DOCTEST_CHECK(loss.msg_type == MSG_TYPE_LOST_COLONY);
+    DOCTEST_CHECK(loss.u.lost_colony.planet_id.get() == lost_planet);
+    DOCTEST_CHECK(int(loss.u.lost_colony.reason) == 3);
+    const auto build = state.messages[2].View();
+    DOCTEST_CHECK(build.u.colony.planet_id.get() == home);
+    DOCTEST_CHECK(build.u.colony.subtype == MSG_COLONY_SUBTYPE_PRODUCTION_COMPLETED);
+
+    SETTLER::Move_Settlers(state);
+    DOCTEST_CHECK(state.colonies.at(rescued).n_pops == 1);
+    DOCTEST_CHECK(player.settlers_freighted == 0);
+    DOCTEST_REQUIRE(state.message_count[owner.id] == 4);
+    DOCTEST_CHECK(state.messages[3].View().u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED);
+    DOCTEST_CHECK(*forced_loss == *forced_loss_before);
+
+    COLCALC::zero_colony_lost = 1;
+    COLCALC::Apply_All_Colony_Changes(*forced_loss, *ai);
+    DOCTEST_CHECK(!forced_loss->colonies.contains(rescued));
+    DOCTEST_CHECK(forced_loss->planets.at(rescue_planet).colony_id == game::NO_COLONY);
+    DOCTEST_CHECK(forced_loss->players[owner.id].settlers_freighted == 1); // Transit still runs later.
+    DOCTEST_CHECK(forced_loss->random_seed == 12345u);
+    DOCTEST_CHECK(state.colonies.at(rescued).n_pops == 1);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
     COLCALC::Player_Gets_Tech_App(&players[0], -1);

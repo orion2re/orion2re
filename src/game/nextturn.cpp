@@ -62,8 +62,8 @@ namespace NEXTTURN {
                             NETMOX::net.net_host_id);
             COLCALC::Refresh_Colony_Economy(world);
         }
-        COLCALC::Apply_All_Player_Changes();
-        COLCALC::Apply_All_Colony_Changes();
+        COLCALC::Apply_All_Player_Changes(world, MOX::Tech_Grant_Context());
+        COLCALC::Apply_All_Colony_Changes(world, *ai);
         COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
         AIDATA::Complete_Turn(ai);
         COMBFIND::Search_For_Battles();
