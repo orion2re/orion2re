@@ -350,6 +350,10 @@ namespace ERICNET {
         test_colonies::Record(colony_idx.id).buildings[building_idx] = 1;
     }
 
+    void Add_Building(game::s_game_state& state, game::id_colony colony_idx, int16_t building_idx) {
+        state.colonies.at(colony_idx).buildings[building_idx] = 1;
+    }
+
     void __cdecl Calc_Ship_Level(s_ship_data&) {
         ++calc_ship_level_calls;
     }
@@ -380,6 +384,10 @@ namespace BILL {
     int16_t __cdecl Add_Their_Spy(game::id_player, game::id_player) {
         return add_spy_result;
     }
+
+    int16_t Add_Their_Spy(game::s_game_state&, game::id_player player, game::id_player target) {
+        return Add_Their_Spy(player, target);
+    }
 }
 
 namespace BUILD_QUEUE {
@@ -403,6 +411,10 @@ namespace COLBLDG {
         return game::NO_SHIP;
     }
 
+    game::id_ship Create_Ship(game::s_game_state&, game::id_player player, int16_t design, game::id_colony colony) {
+        return Create_Ship(player, design, colony);
+    }
+
     void __cdecl Delete_Prod_From_Colony_Queue(game::s_game_state&, game::id_colony, game::colony_product product) {
         deleted_product = production::Code_Or(product);
     }
@@ -411,6 +423,10 @@ namespace COLBLDG {
 namespace DESIGN {
     int16_t __cdecl Cost_Of_Design(game::id_player, s_ship_design*) {
         return 0;
+    }
+
+    int16_t Calculate_Design(const game::s_game_state&, game::id_player player, s_ship_design* design, uint8_t*) {
+        return Cost_Of_Design(player, design);
     }
 
     void __cdecl Cost_Reduction_For_Govt_Type(
@@ -536,7 +552,10 @@ namespace COLONY {
     }
 
     void __cdecl Fix_Colony_Queue(game::id_colony colony_idx) {
-        s_colony& colony = test_colonies::Record(colony_idx.id);
+        Fix_Colony_Queue(test_colonies::Record(colony_idx.id));
+    }
+
+    void Fix_Colony_Queue(s_colony& colony) {
         int destination = 0;
         for (int source = 0; source < 7; ++source) {
             if (colony.producing[source] != COLONY_PRODUCTION_NONE) {
@@ -545,6 +564,10 @@ namespace COLONY {
         }
         while (destination < 7) {
             colony.producing[destination++] = COLONY_PRODUCTION_NONE;
+        }
+        while (colony.producing[0] == COLONY_PRODUCTION_REPEAT) {
+            for (int i = 0; i < 6; ++i) colony.producing[i] = colony.producing[i + 1];
+            colony.producing[6] = COLONY_PRODUCTION_NONE;
         }
     }
 }

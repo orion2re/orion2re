@@ -1116,7 +1116,7 @@ namespace AIBUILD {
             weights[i] = (uint16_t)evaluated_weights[i];
         }
 
-        auto choice = RUSS::Choose_Weighted_Index_U16(weights, AUTOBUILD_CANDIDATE_COUNT);
+        auto choice = RUSS::Choose_Weighted_Index_U16(*world, weights, AUTOBUILD_CANDIDATE_COUNT);
 
         if (!choice || *choice < BUILDING_COUNT) {
             int16_t product = choice ? (int16_t)*choice : COLONY_PRODUCTION_NONE;

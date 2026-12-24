@@ -388,6 +388,7 @@ namespace COLONY {
     void __cdecl Check_Bldg_Fields(int16_t* input_field, int16_t* scan_field);
 
     void __cdecl Fix_Colony_Queue(game::id_colony colony_idx);
+    void Fix_Colony_Queue(s_colony& colony);
 
     void __cdecl Squish_Out_Colony_Queue_Slot(game::id_colony colony_idx, int16_t slot_idx);
 

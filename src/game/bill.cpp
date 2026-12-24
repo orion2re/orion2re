@@ -52,11 +52,15 @@ namespace BILL {
     }
 
     int16_t __cdecl Add_Their_Spy(game::id_player player, game::id_player target) {
+        return Add_Their_Spy(game::current_state, player, target);
+    }
+
+    int16_t Add_Their_Spy(game::s_game_state& state, game::id_player player, game::id_player target) {
         if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return 0;
-        const int16_t spy_count = Get_Their_Spy_Number(player, target) + 1;
+        const int16_t spy_count = Get_Their_Spy_Number(state, player, target) + 1;
 
         if (spy_count <= spy::MAX_SPIES_PER_TARGET) {
-            game::current_state.players[player.id].spies[target.id] = (uint8_t)spy_count;
+            state.players[player.id].spies[target.id] = (uint8_t)spy_count;
             return spy_count;
         }
 

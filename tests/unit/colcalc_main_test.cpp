@@ -203,6 +203,103 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "bankruptcy liquidates and retires
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one pool and advances keyed repeat orders only in the supplied world") {
+    constexpr game::id_player owner{0};
+    constexpr game::id_ship hull{90000}, replacement{90001};
+    test::s_saved_value multibuild{COLCALC::multibuild};
+    test::s_saved_value nonbuilding_only{COLCALC::multibuild_nonbuilding_products_only};
+    test::s_saved_value costs{COLCALC::misc_costs};
+    test::s_saved_value feudal_freighters{COLCALC::feudal_affects_freighters};
+    test::s_saved_value freighter_bonus{COLCALC::freighters_cash_bonus};
+    COLCALC::multibuild = 1;
+    COLCALC::multibuild_nonbuilding_products_only = 0;
+    COLCALC::misc_costs.freighters = 30;
+    COLCALC::feudal_affects_freighters = 0;
+    COLCALC::freighters_cash_bonus = 7;
+    TECHDATA::buildings[BUILDING_TERRAFORMING].cost = 40;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 1;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = replacement.id;
+    state.message_capacity[owner.id] = 8;
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(state, {.star_id = *star});
+    DOCTEST_REQUIRE(planet);
+    const auto key = game::Create_Colony(state, {.owner = owner, .planet_id = *planet, .n_pops = 1});
+    DOCTEST_REQUIRE(key);
+    state.planets.at(*planet).colony_id = *key;
+    state.planets.at(*planet).climate = PLANET_CLIMATE_BARREN;
+    state.stars.at(*star).orbit_planet_ids[2] = *planet;
+    state.stars.at(*star).ignore_combat_ships.set(owner);
+    state.players[owner.id].home_planet_id = *planet;
+    auto& colony = state.colonies.at(*key);
+    colony.climate = PLANET_CLIMATE_BARREN;
+    colony.producing[0] = BUILDING_TERRAFORMING;
+    colony.producing[1] = COLONY_PRODUCTION_FREIGHTERS;
+    colony.producing[2] = game::Queued_Ship_Product(hull);
+    colony.producing[3] = COLONY_PRODUCTION_REPEAT;
+    colony.production_spent = 100;
+    colony.production[ECON_INDUSTRY] = 20;
+    colony.bought_outright = 5;
+
+    s_ship_data ship{};
+    ship.id = hull;
+    ship.owner = factions::From_Player(owner);
+    ship.officer_id = game::NO_LEADER;
+    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.status = 6;
+    ship.d.ship_type = SHIP_TYPE_COLONY;
+    ship.d.cost = 50;
+    ship_slots::Resize(state, 2);
+    ship_slots::Put(state, 0, ship);
+    ship_slots::Reserve(state, 1, ship.owner);
+
+    auto paused = std::make_unique<game::s_game_state>(state);
+    paused->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *star};
+    const auto paused_before = std::make_unique<game::s_game_state>(*paused);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto ai = std::make_unique<AIDATA::s_state>();
+
+    COLCALC::Apply_Production(state, *ai, *key);
+
+    DOCTEST_CHECK(int(state.planets.at(*planet).climate) == PLANET_CLIMATE_DESERT);
+    DOCTEST_CHECK(int(state.planets.at(*planet).n_terraforms) == 1);
+    DOCTEST_CHECK(state.random_seed == 12345u);
+    DOCTEST_CHECK(state.players[owner.id].n_freighters == 5);
+    DOCTEST_CHECK(state.players[owner.id].bc == 7);
+    DOCTEST_CHECK(int(colony.production_spent) == 5);
+    DOCTEST_CHECK(int(colony.bought_outright) == 0);
+    DOCTEST_CHECK(int(state.ships.at(hull).status) == 0);
+    DOCTEST_CHECK(int(state.ships.at(hull).just_built) == 1);
+    DOCTEST_REQUIRE(state.ships.contains(replacement));
+    DOCTEST_CHECK(int(state.ships.at(replacement).status) == 6);
+    DOCTEST_CHECK(state.ships.at(replacement).d == state.ships.at(hull).d);
+    DOCTEST_CHECK(colony.producing[0] == game::Queued_Ship_Product(replacement));
+    DOCTEST_CHECK(colony.producing[1] == COLONY_PRODUCTION_REPEAT);
+    DOCTEST_CHECK(state.ship_slots[1] == replacement);
+    DOCTEST_CHECK(!state.stars.at(*star).ignore_combat_ships.test(owner));
+    DOCTEST_CHECK(state.stars.at(*star).ignore_colony_ships.test(owner));
+
+    DOCTEST_REQUIRE(state.message_count[owner.id] == 3);
+    DOCTEST_CHECK(state.messages[0].View().u.colony.c.build.completed_product == BUILDING_TERRAFORMING);
+    const auto freight_notice = state.messages[1].View();
+    DOCTEST_CHECK(freight_notice.u.colony.c.build.completed_product == COLONY_PRODUCTION_FREIGHTERS);
+    DOCTEST_CHECK(freight_notice.u.colony.c.build.next_ship.get() == hull);
+    const auto ship_notice = state.messages[2].View();
+    DOCTEST_CHECK(ship_notice.u.colony.planet_id.get() == *planet);
+    DOCTEST_CHECK(ship_notice.u.colony.c.build.built_ship.get() == hull);
+    DOCTEST_CHECK(ship_notice.u.colony.c.build.next_ship.get() == replacement);
+    DOCTEST_CHECK(*paused == *paused_before);
+    COLCALC::Apply_Production(*paused, *ai, *key);
+    DOCTEST_CHECK(*paused == *paused_before);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
     COLCALC::Player_Gets_Tech_App(&players[0], -1);

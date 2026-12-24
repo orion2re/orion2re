@@ -332,10 +332,14 @@ namespace ERICNET {
     }
 
     void __cdecl Add_Building(game::id_colony colony_idx, int16_t building_idx) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
-        s_player* player = &game::current_state.players.at(colony->owner.id);
-        s_planet_data* planet = &game::current_state.planets.at(colony->planet_id);
-        s_star_data* star = &game::current_state.stars.at(planet->star_id);
+        Add_Building(game::current_state, colony_idx, building_idx);
+    }
+
+    void Add_Building(game::s_game_state& state, game::id_colony colony_idx, int16_t building_idx) {
+        s_colony* colony = &state.colonies.at(colony_idx);
+        s_player* player = &state.players.at(colony->owner.id);
+        s_planet_data* planet = &state.planets.at(colony->planet_id);
+        s_star_data* star = &state.stars.at(planet->star_id);
 
         uint8_t add_to_list = 1;
         uint8_t recompute_star = 0;
@@ -344,7 +348,7 @@ namespace ERICNET {
             case BUILDING_ARMOR_BARRACKS:
                 colony->tank_roundoff = 0;
                 {
-                    int16_t limit = invasion::Colony_Tank_Barracks_Limit(colony);
+                    int16_t limit = invasion::Colony_Tank_Barracks_Limit(state, colony);
                     if (limit > 2) limit = 2;
                     if (colony->military[1] < limit) {
                         colony->military[1] = limit;
@@ -360,9 +364,9 @@ namespace ERICNET {
 
             case BUILDING_CAPITOL:
                 player->home_planet_id = colony->planet_id;
-                for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+                for (auto& [roster_id, roster_colony] : state.colonies) {
                     if (roster_id != colony_idx && legacy_world::Encode_Player_Slot(roster_colony.owner) == legacy_world::Encode_Player_Slot(colony->owner)) {
-                        COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, roster_id, BUILDING_CAPITOL);
+                        COLBLDG::Delete_Prod_From_Colony_Queue(state, roster_id, BUILDING_CAPITOL);
                     }
                 }
                 break;
@@ -376,12 +380,12 @@ namespace ERICNET {
                     colony->buildings[BUILDING_POLLUTION_PROCESSOR] = 0;
                     player->bc += TECHDATA::buildings[BUILDING_POLLUTION_PROCESSOR].cost;
                 }
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_POLLUTION_PROCESSOR);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_POLLUTION_PROCESSOR);
                 if (colony->buildings[BUILDING_ATMOSPHERE_RENEWER]) {
                     colony->buildings[BUILDING_ATMOSPHERE_RENEWER] = 0;
                     player->bc += TECHDATA::buildings[BUILDING_ATMOSPHERE_RENEWER].cost;
                 }
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_ATMOSPHERE_RENEWER);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_ATMOSPHERE_RENEWER);
                 break;
 
             case BUILDING_GAIA_TRANSFORMATION:
@@ -390,13 +394,13 @@ namespace ERICNET {
                     planet->food_per_farmer += (MOX::food_per_farmer_table[PLANET_CLIMATE_GAIA] - MOX::food_per_farmer_table[PLANET_CLIMATE_TERRAN]);
                 }
                 add_to_list = 0;
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_TERRAFORMING);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_TERRAFORMING);
                 break;
 
             case BUILDING_MARINE_BARRACKS:
                 colony->infantry_roundoff = 0;
                 {
-                    int16_t limit = invasion::Colony_Infantry_Barracks_Limit(colony);
+                    int16_t limit = invasion::Colony_Infantry_Barracks_Limit(state, colony);
                     if (limit > 4) limit = 4;
                     if (colony->military[0] < limit) {
                         colony->military[0] = limit;
@@ -406,11 +410,11 @@ namespace ERICNET {
 
             case BUILDING_BARRIER_SHIELD:
                 colony->buildings[BUILDING_FLUX_SHIELD] = 0;
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_FLUX_SHIELD);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_FLUX_SHIELD);
                 /* fallthrough */
             case BUILDING_FLUX_SHIELD:
                 colony->buildings[BUILDING_RADIATION_SHIELD] = 0;
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_RADIATION_SHIELD);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_RADIATION_SHIELD);
                 /* fallthrough */
             case BUILDING_RADIATION_SHIELD:
                 break;
@@ -423,11 +427,11 @@ namespace ERICNET {
 
             case BUILDING_STAR_FORTRESS:
                 colony->buildings[BUILDING_BATTLESTATION] = 0;
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_BATTLESTATION);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_BATTLESTATION);
                 /* fallthrough */
             case BUILDING_BATTLESTATION:
                 colony->buildings[BUILDING_STAR_BASE] = 0;
-                COLBLDG::Delete_Prod_From_Colony_Queue(game::current_state, colony_idx, BUILDING_STAR_BASE);
+                COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_idx, BUILDING_STAR_BASE);
                 /* fallthrough */
             case BUILDING_STAR_BASE:
                 recompute_star = 1;
@@ -440,29 +444,29 @@ namespace ERICNET {
                     case PLANET_CLIMATE_BARREN: {
                         const auto id = p_idx;
                         if (star->orbit_planet_ids[0] == id || star->orbit_planet_ids[1] == id) {
-                            game::current_state.planets.at(p_idx).climate = PLANET_CLIMATE_DESERT;
+                            planet->climate = PLANET_CLIMATE_DESERT;
                         } else if (star->orbit_planet_ids[3] == id || star->orbit_planet_ids[4] == id) {
-                            game::current_state.planets.at(p_idx).climate = PLANET_CLIMATE_TUNDRA;
+                            planet->climate = PLANET_CLIMATE_TUNDRA;
                         } else {
-                            game::current_state.planets.at(p_idx).climate = (game_random::Random(2) != 1) ? PLANET_CLIMATE_TUNDRA : PLANET_CLIMATE_DESERT;
+                            planet->climate = (game_random::Random(state, 2) != 1) ? PLANET_CLIMATE_TUNDRA : PLANET_CLIMATE_DESERT;
                         }
                         break;
                     }
                     case PLANET_CLIMATE_DESERT:
-                        game::current_state.planets.at(p_idx).climate = PLANET_CLIMATE_ARID;
+                        planet->climate = PLANET_CLIMATE_ARID;
                         break;
                     case PLANET_CLIMATE_TUNDRA:
-                        game::current_state.planets.at(p_idx).climate = PLANET_CLIMATE_SWAMP;
+                        planet->climate = PLANET_CLIMATE_SWAMP;
                         break;
                     case PLANET_CLIMATE_OCEAN:
                     case PLANET_CLIMATE_SWAMP:
                     case PLANET_CLIMATE_ARID:
-                        game::current_state.planets.at(p_idx).climate = PLANET_CLIMATE_TERRAN;
+                        planet->climate = PLANET_CLIMATE_TERRAN;
                         break;
                 }
                 add_to_list = 0;
-                game::current_state.planets.at(p_idx).food_per_farmer += (MOX::food_per_farmer_table[game::current_state.planets.at(p_idx).climate] - MOX::food_per_farmer_table[old_climate]);
-                game::current_state.planets.at(p_idx).n_terraforms += 1;
+                planet->food_per_farmer += (MOX::food_per_farmer_table[planet->climate] - MOX::food_per_farmer_table[old_climate]);
+                planet->n_terraforms += 1;
             } break;
 
             case BUILDING_ARTIFICIAL_PLANET: {
@@ -473,7 +477,7 @@ namespace ERICNET {
                 for (const auto& link : star->orbit_planet_ids) {
                     const auto id = link;
                     if (id == game::NO_PLANET) continue;
-                    auto& planet = game::current_state.planets.at(id);
+                    auto& planet = state.planets.at(id);
                     if (planet.planet_type == PLANET_TYPE_GAS_GIANT) {
                         target = &planet;
                         size = PLANET_SIZE_HUGE;
@@ -485,7 +489,7 @@ namespace ERICNET {
                     for (const auto& link : star->orbit_planet_ids) {
                         const auto id = link;
                         if (id == game::NO_PLANET) continue;
-                        auto& planet = game::current_state.planets.at(id);
+                        auto& planet = state.planets.at(id);
                         if (planet.planet_type == PLANET_TYPE_ASTEROID) {
                             target = &planet;
                             size = PLANET_SIZE_LARGE;
@@ -500,7 +504,7 @@ namespace ERICNET {
                     tp->gravity_class = PLANET_GRAVITY_NORMAL_G;
                     tp->group = PLANET_GROUP_BOMBARDED;
                     tp->climate = PLANET_CLIMATE_BARREN;
-                    tp->climate_bg_type = (int8_t)game_random::Random(3) - 1;
+                    tp->climate_bg_type = (int8_t)game_random::Random(state, 3) - 1;
                     tp->mineral_class = MINERAL_RESOURCE_ABUNDANT;
                     tp->food_per_farmer = MOX::food_per_farmer_table[PLANET_CLIMATE_BARREN];
                     tp->n_terraforms = 0;
@@ -517,9 +521,9 @@ namespace ERICNET {
         }
 
         if (recompute_star) {
-            COLCALC::Compute_Star_Colony_Stuff(star);
+            COLCALC::Compute_Star_Colony_Stuff(state, *star);
             if (building_idx == BUILDING_WARP_INTERDICTOR) {
-                SHIPMOVE::Update_Ship_ETAs(game::current_state, colony->owner);
+                SHIPMOVE::Update_Ship_ETAs(state, colony->owner);
             }
         }
 
@@ -527,7 +531,7 @@ namespace ERICNET {
             star->ignore_combat_ships.reset();
         }
 
-        COLCALC::Colony_Environmental_Stuff(colony);
+        COLCALC::Colony_Environmental_Stuff(state, *colony);
     }
 
     void Best_Instructor_Bonus(const game::s_game_state& state, int16_t* instructor_bonus_by_player) {

@@ -44,6 +44,10 @@ namespace RUSS {
     }
 
     std::optional<uint32_t> Choose_Weighted_Index_U16(const uint16_t* weights, uint32_t count) {
+        return Choose_Weighted_Index_U16(game::current_state, weights, count);
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& state, const uint16_t* weights, uint32_t count) {
         const uint8_t* bytes = (const uint8_t*)weights;
         uint32_t total_weight = 0;
 
@@ -57,7 +61,7 @@ namespace RUSS {
             return std::nullopt;
         }
 
-        uint32_t random_val = game_random::Random((int32_t)total_weight);
+        uint32_t random_val = game_random::Random(state, total_weight);
         uint32_t index = 0;
 
         if (unaligned::Load<uint16_t>(bytes + index * sizeof(uint16_t)) < random_val) {

@@ -7,6 +7,7 @@
 #include "strbuild.h"
 
 struct s_tech_app_data;
+namespace AIDATA { struct s_state; }
 
 namespace COLCALC {
     int16_t Planet_Max_Population_For_Player(const game::s_game_state& world, const s_planet_data* planet, game::id_player player);
@@ -328,6 +329,7 @@ namespace COLCALC {
     void __cdecl Produce_Ground_Military(s_colony* colony);
 
     void __cdecl Apply_Production(game::id_colony colony_id);
+    void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id);
 
     void __cdecl Ghost_Colony_Stuff(game::id_colony colony_id);
 
