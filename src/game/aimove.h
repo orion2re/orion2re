@@ -91,14 +91,14 @@ namespace AIMOVE {
     /**
      * Launches the AI's prepared sneak attack if the target is still valid.
      */
-    void __cdecl Launch_Sneak_Attack(AIDATA::s_state* ai, s_ai_movement_context* ctx);
+    void Launch_Sneak_Attack(AIDATA::s_state& ai, s_ai_movement_context& ctx);
 
     /**
      * Launches attacks of the requested mission type from all eligible staging stars.
      * @param mission_type Mission code to assign to launched fleets.
      * @param min_pop Minimum remaining population threshold used by attack scoring.
      */
-    void __cdecl Launch_Attacks(AIDATA::s_state* ai, s_ai_movement_context* ctx, int mission_type, int min_pop);
+    void Launch_Attacks(AIDATA::s_state& ai, s_ai_movement_context& ctx, int mission_type, int min_pop);
 
     /**
      * Evaluates the best attack target reachable from a staging star.
@@ -107,7 +107,7 @@ namespace AIMOVE {
      * @param mission_type Mission code to search for.
      * @param min_pop Minimum remaining population threshold used by attack scoring.
      */
-    void Find_Best_Attack_From_Star(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_star star_idx, s_attack_info* target_info, int mission_type, int min_pop);
+    void Find_Best_Attack_From_Star(AIDATA::s_state& ai, s_ai_movement_context& ctx, id_star star_idx, s_attack_info* target_info, int mission_type, int min_pop);
 
     int8_t AI_May_Attack_Player(game::s_game_state* world, id_player player_idx, id_player target_idx);
 
@@ -173,7 +173,7 @@ namespace AIMOVE {
 
     uint16_t __cdecl Ship_Min_Strength_Versus_Players_At_Star(AIDATA::s_state* ai, game::s_game_state* world, int16_t strategic_combat, id_ship ship_idx, game::owner_bitmap player_mask, id_star star_idx);
 
-    std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player_id, id_player target_player_id);
+    std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id, id_player target_player_id);
 
     std::optional<id_planet> Best_Uncolonized_Undestined_Planet(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx);
 
@@ -183,7 +183,7 @@ namespace AIMOVE {
 
     int Number_Of_Attacks_Underway(game::s_game_state* world, id_player player_idx, id_player target_idx);
 
-    std::optional<s_attack_choice> Find_Opportunity_Attack(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player_idx, id_player target_idx, int16_t threshold);
+    std::optional<s_attack_choice> Find_Opportunity_Attack(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_idx, id_player target_idx, int16_t threshold);
 
     /**
      * Queries legacy movement for a direct or intermediate route.
@@ -193,20 +193,6 @@ namespace AIMOVE {
     std::optional<AIDATA::s_route> Move_Ships_With_Possible_Intermediate(s_ai_movement_context* ctx, std::span<const id_ship> ships, id_star destination_star);
 
     int32_t Enemy_Colony_Worth_To_Player(AIDATA::s_state* ai, game::s_game_state* world, id_colony colony_idx, id_player player_idx);
-
-    /**
-     * Looks for an opportunity attack from a staging star with a minimum score threshold.
-     * @param player_id Attacking player.
-     * @param target_player_idx Defending player to evaluate.
-     * @param min_value Minimum acceptable attack value.
-     * @param star_id Source staging star.
-     */
-    std::optional<s_attack_choice> Find_Opportunity_Attack_Aux(
-        AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
-        id_player player_id,
-        id_player target_player_idx,
-        int16_t min_value,
-        id_star star_id);
 
     int __cdecl Sort_candidate_stars(void* context, const void* candidate_star_a, const void* candidate_star_b);
 } // namespace AIMOVE

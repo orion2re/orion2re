@@ -99,9 +99,6 @@ namespace DIP_SCRN {
 
     void __cdecl Get_Human_Propose_Treaty_Message(int16_t treaty_type);
 
-    void Resolve_Delayed_Diplomacy_Orders();
-
-    void __cdecl Set_Opportunity_Attacks();
 
     void Diplomacy_Screen(game::id_player player);
 

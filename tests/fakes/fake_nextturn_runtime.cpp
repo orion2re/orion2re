@@ -164,12 +164,10 @@ namespace AIDATA {
 }
 
 namespace DIP_SCRN {
-    void Resolve_Delayed_Diplomacy_Orders() {}
-    void __cdecl Set_Opportunity_Attacks() {}
 }
 
 namespace diplomac {
-    void Clear_Diplomacy_Messages(game::s_game_state&) {}
+    void Prepare_Turn_Diplomacy(game::s_game_state&, AIDATA::s_state&) {}
     void Diplomacy_Growth(game::s_game_state&, AIDATA::s_state&) {}
     void Determine_First_Contacts(game::s_game_state&) {}
     void Determine_Diplomacy_Messages(game::s_game_state&) {}

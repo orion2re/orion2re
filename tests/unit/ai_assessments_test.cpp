@@ -14,6 +14,7 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "game/fleet_movement.h"
 #include "game/dip_scrn.h"
 #include "game/ship_ids.h"
+#include "game/ship_location_queries.h"
 #include "../fixtures/game_state.h"
 #include "../fixtures/planet_roster.h"
 
@@ -77,9 +78,9 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
         AIMOVE::s_attack_info ordinary{};
         ordinary.target_player = game::id_player{1};
         ordinary.minimum_strength_ratio_percent = 150;
-        AIMOVE::Find_Best_Attack_From_Star(&ai, &ctx, *source, &ordinary, 1, 2);
-        const auto opportunity = AIMOVE::Find_Opportunity_Attack(&ai, world.get(), GAME_DIFFICULTY_AVERAGE, 0, game::id_player{0}, game::id_player{1}, 150);
-        const auto threat = AIMOVE::Player_Threatens_Player(&ai, world.get(), GAME_DIFFICULTY_AVERAGE, 0, game::id_player{0}, game::id_player{1});
+        AIMOVE::Find_Best_Attack_From_Star(ai, ctx, *source, &ordinary, 1, 2);
+        const auto opportunity = AIMOVE::Find_Opportunity_Attack(ai, *world, GAME_DIFFICULTY_AVERAGE, 0, game::id_player{0}, game::id_player{1}, 150);
+        const auto threat = AIMOVE::Player_Threatens_Player(ai, *world, GAME_DIFFICULTY_AVERAGE, 0, game::id_player{0}, game::id_player{1});
         DOCTEST_CHECK(ordinary.target_planet.has_value() == expected);
         DOCTEST_CHECK(opportunity.has_value() == expected);
         DOCTEST_CHECK(threat.has_value() == expected);
@@ -106,6 +107,117 @@ DOCTEST_TEST_CASE("opportunity and threat scoring use the same supplied events a
     compare(false);
     game::current_state.events.records[EVENT_HYPERSPACE_FLUX].status = 0;
     compare(false);
+}
+
+DOCTEST_TEST_CASE("prepared diplomacy forecasts attacks before issuing world-local fleet orders") {
+    test::s_game_state fixture;
+    constexpr game::id_player attacker{0}, defender{1}, eliminated{2};
+    constexpr game::id_ship hull{90000};
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 3;
+    state.rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90001;
+    const auto source = game::Create_Star(state);
+    const auto target = game::Create_Star(state, {.x = 120});
+    DOCTEST_REQUIRE(source);
+    DOCTEST_REQUIRE(target);
+    const auto planet = game::Create_Planet(state, {.star_id = *target});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(state, {.owner = defender, .planet_id = *planet, .n_pops = 2});
+    DOCTEST_REQUIRE(colony);
+    state.planets.at(*planet).colony_id = *colony;
+    state.stars.at(*target).orbit_planet_ids[0] = *planet;
+    state.stars.at(*target).has_colony.set(defender);
+    state.stars.at(*source).has_colony.set(attacker);
+
+    for (auto& player : state.players) {
+        std::ranges::fill(player.delayed_diplomacy_orders, -1);
+        std::ranges::fill(player.treaty_modifier, 50);
+        std::ranges::fill(player.trade_modifier, 50);
+        std::ranges::fill(player.tech_exchange_modifier, 50);
+        std::ranges::fill(player.peace_modifier, 50);
+    }
+    auto& player = state.players[attacker.id];
+    player.offensive_stagepoint = *source;
+    player.ship_range = 100;
+    player.ship_speed = 2;
+    player.contact[defender.id] = player.within_range[defender.id] = 1;
+    player.delayed_diplomacy_orders[defender.id] = 0;
+    player.delayed_diplomacy_orders[eliminated.id] = 2;
+    player.diplomacy_severity[defender.id] = 7;
+    player.opportunity_planet_id[eliminated.id] = *planet;
+    state.players[defender.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[eliminated.id].eliminated = 1;
+
+    ship_slots::Resize(state, 1);
+    s_ship_data ship{.id = hull};
+    ship.owner = factions::From_Player(attacker);
+    ship.officer_id = game::NO_LEADER;
+    ship.position.Set({game::e_ship_location::at_star, *source});
+    ship_slots::Put(state, 0, ship);
+    AIDATA::s_state assessment{};
+    assessment.initialized = true;
+    assessment.combat_ships.push_back(hull);
+    assessment.players[attacker.id].combat_ship_groups.emplace(*source, AIDATA::s_combat_ship_group{0, 1});
+    assessment.ships[hull].strengths[defender.id] = 100;
+    std::ranges::fill(assessment.ships[hull].bomb_strengths, 100);
+    assessment.stars[*target].in_range.set(attacker);
+    assessment.planets[*planet].base_values[attacker.id] = assessment.planets[*planet].base_values[defender.id] = 1000;
+
+    auto blocked = std::make_unique<game::s_game_state>(state);
+    blocked->events.records[EVENT_HYPERSPACE_FLUX].status = 2;
+    blocked->players[attacker.id].delayed_diplomacy_orders[defender.id] = 1;
+    blocked->players[attacker.id].opportunity_planet_id[defender.id] = *planet;
+    auto sneak = std::make_unique<game::s_game_state>(state);
+    const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto blocked_ai = assessment;
+    auto sneak_ai = assessment;
+
+    diplomac::Prepare_Turn_Diplomacy(state, assessment);
+    DOCTEST_CHECK(player.treaty[defender.id] == 6);
+    DOCTEST_CHECK(player.delayed_diplomacy_orders[defender.id] == -1);
+    DOCTEST_CHECK(player.delayed_diplomacy_orders[eliminated.id] == 2);
+    DOCTEST_CHECK(player.last_turn_diplomacy_severity[defender.id] == 7);
+    DOCTEST_CHECK(player.opportunity_planet_id[defender.id] == *planet);
+    DOCTEST_CHECK(int(player.opportunity_actual_attacker_ratio[defender.id]) == 900);
+    DOCTEST_CHECK(player.opportunity_planet_id[eliminated.id] == game::NO_PLANET);
+    DOCTEST_CHECK(state.ships.at(hull) == ship);
+    DOCTEST_CHECK(assessment.players[attacker.id].Find_Combat_Ships(*source) != nullptr);
+    DOCTEST_CHECK(state.random_seed == 12345u); // War declaration only.
+    DOCTEST_CHECK(*blocked == *blocked_before);
+
+    AIDATA::s_movement_workspace work;
+    AIMOVE::s_ai_movement_context context{attacker, &player, &work, &state, GAME_DIFFICULTY_HARD, 0, assessment.planning};
+    AIMOVE::Launch_Attacks(assessment, context, 6, 2);
+    const auto& launched = state.ships.at(hull);
+    DOCTEST_CHECK(ships::Destination(launched.position.Get()) == game::s_star_destination{game::e_star_destination::star, *target});
+    DOCTEST_CHECK(int(launched.status) == 2);
+    DOCTEST_CHECK(launched.position.kind == game::e_ship_location::in_wormhole);
+    DOCTEST_CHECK(int(launched.mission) == 6);
+    DOCTEST_CHECK(assessment.players[attacker.id].Find_Combat_Ships(*source) == nullptr);
+    DOCTEST_CHECK(state.random_seed == 3554416254u); // One weighted launch draw.
+
+    diplomac::Prepare_Turn_Diplomacy(*blocked, blocked_ai);
+    DOCTEST_CHECK(blocked->players[attacker.id].treaty[defender.id] == 3);
+    DOCTEST_CHECK(blocked->players[attacker.id].opportunity_planet_id[defender.id] == game::NO_PLANET);
+    DOCTEST_CHECK(blocked->ships.at(hull) == ship);
+    DOCTEST_CHECK(blocked->random_seed == 0);
+
+    auto& sneak_player = sneak->players[attacker.id];
+    sneak_player.sneak_attack_planet = *planet;
+    sneak_player.sneak_attack_player = defender;
+    sneak_ai.stars[*target].enroute_strengths[attacker.id][defender.id][1] = 100;
+    AIMOVE::s_ai_movement_context sneak_context{attacker, &sneak_player, &work, sneak.get(), GAME_DIFFICULTY_HARD, 0, sneak_ai.planning};
+    AIMOVE::Launch_Sneak_Attack(sneak_ai, sneak_context);
+    DOCTEST_CHECK(sneak_player.treaty[defender.id] == 6);
+    DOCTEST_CHECK(int(sneak->ships.at(hull).mission) == 6);
+    DOCTEST_CHECK(sneak->random_seed == 12345u);
+    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its resolved star") {

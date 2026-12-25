@@ -35,9 +35,7 @@ namespace NEXTTURN {
         AIDATA::s_state* ai = &AIDATA::state;
         RUSS::Mox_Update();
         if (!AIDATA::Compute_AI_Data(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
-        DIP_SCRN::Resolve_Delayed_Diplomacy_Orders();
-        DIP_SCRN::Set_Opportunity_Attacks();
-        diplomac::Clear_Diplomacy_Messages(world);
+        diplomac::Prepare_Turn_Diplomacy(world, *ai);
         npcdiplo::NPC_Diplomacy(world, MOX::Tech_Grant_Context());
         diplomac::Diplomacy_Growth(world, *ai);
         aileader::Do_AI_Leaders(ai, world, MOX::Tech_Grant_Context());
