@@ -24,6 +24,23 @@ namespace MAPGEN {
         bool names_ready = false;
     };
 
+    struct s_layout_parameters {
+        int16_t star_count;
+        int16_t columns;
+        int16_t rows;
+        int16_t scale;
+        int16_t star_width = 37;
+        int16_t star_height = 37;
+        int16_t name_width = 40;
+        bool allow_monster_specials = true;
+    };
+
+    // One native layout attempt using existing bounds, nebula records and prepared names.
+    // If nebulas are present their shared mask assets must already be loaded.
+    // On failure the draft may be partial; the caller can discard it or retry.
+    bool Generate_Galaxy_Layout(game::s_game_state& state, s_map_generation& generation,
+        const s_layout_parameters& parameters);
+
     // Bridge legacy live setup helpers and Lua callbacks to the new-game owner.
     class s_map_generation_scope {
         inline static s_map_generation* active = nullptr;

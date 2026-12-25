@@ -14,6 +14,7 @@ namespace GEO {
      * @param distance Maximum distance from a route segment that still counts as blocked.
      */
     void __cdecl Initialize_Black_Hole_Blocks(int16_t distance);
+    void Initialize_Black_Hole_Blocks(game::s_game_state& state, int16_t distance);
     void __cdecl Initialize_Star_In_Nebula_Info();
 
     uint8_t __cdecl Star_Is_In_Some_Nebula(int16_t star_idx);
@@ -31,6 +32,7 @@ namespace GEO {
 
     /** Returns whether all non-black-hole stars remain connected by valid travel links. */
     bool __cdecl Map_Is_Connected();
+    bool Map_Is_Connected(game::s_game_state& state);
 
     /** Returns whether a map point lies inside any nebula.
      * @param x Point x coordinate.

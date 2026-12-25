@@ -4,6 +4,8 @@
 
 namespace GEO {
     int16_t* dads;
+    static bool Join_Components(game::s_game_state& state, int16_t* parents, int16_t node1, int16_t node2, bool do_union);
+    static int16_t Collect_Black_Holes(const game::s_game_state& state, int16_t* indices);
     int16_t orbit_consts[7][2] = {
         {225, 118},
         {464, 242},
@@ -15,13 +17,16 @@ namespace GEO {
     };
 
     void __cdecl Initialize_Black_Hole_Blocks(int16_t distance) {
+        Initialize_Black_Hole_Blocks(game::current_state, distance);
+    }
+
+    void Initialize_Black_Hole_Blocks(game::s_game_state& state, int16_t distance) {
         int16_t black_hole_indices[MAX_STARS];
-        int16_t num_black_holes = Collect_Black_Holes(black_hole_indices);
+        int16_t num_black_holes = Collect_Black_Holes(state, black_hole_indices);
         const int32_t black_hole_block_count =
             static_cast<int32_t>(std::extent_v<decltype(s_star_data::black_hole_blocks)>);
 
         // Clear black_hole_blocks bitfield for all stars
-        auto& state = game::current_state;
         for (auto& [id, star] : state.stars) {
             for (int32_t k = 0; k < black_hole_block_count; ++k) {
                 star.black_hole_blocks[k] = 0;
@@ -176,23 +181,22 @@ namespace GEO {
     }
 
     bool __cdecl Map_Is_Connected() {
-        int16_t local_dads_buffer[MAX_STARS]; // Stack space allocated for union-find dads
-        GEO::dads = local_dads_buffer;
+        return Map_Is_Connected(game::current_state);
+    }
 
-        for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
-            GEO::dads[i] = -1;
-        }
-
-        for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-            const auto star_id = game::current_state.star_order[i];
-            auto& star_record = game::current_state.stars.at(star_id);
+    bool Map_Is_Connected(game::s_game_state& state) {
+        const auto count = std::ssize(state.star_order);
+        int16_t parents[MAX_STARS];
+        std::fill_n(parents, count, -1);
+        for (int16_t i = 0; i < count; ++i) {
+            const auto& star_record = state.stars.at(state.star_order[i]);
             if (star_record.spectral_class != STAR_CLASS_BLACK_HOLE) {
-                for (int16_t j = i + 1; j < std::ssize(game::current_state.stars); ++j) {
-                    if (game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, j)).spectral_class != STAR_CLASS_BLACK_HOLE) {
+                for (int16_t j = i + 1; j < count; ++j) {
+                    if (state.stars.at(state.star_order[j]).spectral_class != STAR_CLASS_BLACK_HOLE) {
                         // Check if star 'i' is blocked from star 'j' by a black hole
-                        if (!struct_::Test_Bit_Field(star_record.black_hole_blocks, j)) {
-                            if (Parsecs_Between_Stars(i, j) <= 8) {
-                                Union_Find(i, j, 1);
+                        if (!struct_::Read_Bit_Field(star_record.black_hole_blocks, j)) {
+                            if (Parsecs_Between_Stars(state, i, j) <= 8) {
+                                Join_Components(state, parents, i, j, true);
                             }
                         }
                     }
@@ -201,16 +205,14 @@ namespace GEO {
         }
 
         int32_t disconnected_components = 0;
-        for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-            const auto star_id = game::current_state.star_order[i];
-            if (game::current_state.stars.at(star_id).spectral_class != STAR_CLASS_BLACK_HOLE) {
-                if (GEO::dads[i] == -1) {
+        for (int16_t i = 0; i < count; ++i) {
+            if (state.stars.at(state.star_order[i]).spectral_class != STAR_CLASS_BLACK_HOLE) {
+                if (parents[i] == -1) {
                     disconnected_components++;
                 }
             }
         }
 
-        GEO::dads = nullptr;
         return disconnected_components == 1;
     }
 
@@ -228,12 +230,16 @@ namespace GEO {
     }
 
     int16_t __cdecl Collect_Black_Holes(int16_t* black_hole_indices) {
+        return Collect_Black_Holes(game::current_state, black_hole_indices);
+    }
+
+    static int16_t Collect_Black_Holes(const game::s_game_state& state, int16_t* black_hole_indices) {
         int16_t black_hole_count = 0;
 
-        for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-            const auto star_id = game::current_state.star_order[i];
+        for (int16_t i = 0; i < std::ssize(state.star_order); ++i) {
+            const auto star_id = state.star_order[i];
             // STAR_CLASS_BLACK_HOLE is represented by value 6
-            if (game::current_state.stars.at(star_id).spectral_class == STAR_CLASS_BLACK_HOLE) {
+            if (state.stars.at(star_id).spectral_class == STAR_CLASS_BLACK_HOLE) {
                 black_hole_indices[black_hole_count] = i;
                 black_hole_count++;
             }
@@ -608,44 +614,48 @@ namespace GEO {
     }
 
     bool __cdecl Union_Find(int16_t node1, int16_t node2, bool do_union) {
+        return Join_Components(game::current_state, dads, node1, node2, do_union);
+    }
+
+    static bool Join_Components(game::s_game_state& state, int16_t* parents, int16_t node1, int16_t node2, bool do_union) {
         int16_t root1 = node1;
-        int16_t parent1 = dads[node1];
+        int16_t parent1 = parents[node1];
         if (parent1 >= 0) {
             do {
-                root1 = dads[root1];
-            } while (dads[root1] >= 0);
+                root1 = parents[root1];
+            } while (parents[root1] >= 0);
         }
 
         int16_t root2 = node2;
-        if (dads[node2] >= 0) {
+        if (parents[node2] >= 0) {
             do {
-                root2 = dads[root2];
-            } while (dads[root2] >= 0);
+                root2 = parents[root2];
+            } while (parents[root2] >= 0);
         }
 
         if (parent1 >= 0) {
             int16_t curr1 = node1;
             do {
-                int16_t next1 = dads[curr1];
-                dads[curr1] = root1;
+                int16_t next1 = parents[curr1];
+                parents[curr1] = root1;
                 curr1 = next1;
-            } while (dads[curr1] >= 0);
+            } while (parents[curr1] >= 0);
         }
 
-        if (dads[node2] >= 0) {
+        if (parents[node2] >= 0) {
             int16_t curr2 = node2;
             do {
-                int16_t next2 = dads[curr2];
-                dads[curr2] = root2;
+                int16_t next2 = parents[curr2];
+                parents[curr2] = root2;
                 curr2 = next2;
-            } while (dads[curr2] >= 0);
+            } while (parents[curr2] >= 0);
         }
 
         if (do_union && root2 != root1) {
-            if (game_random::Random(2) == 1) {
-                dads[root1] = root2;
+            if (game_random::Random(state, 2) == 1) {
+                parents[root1] = root2;
             } else {
-                dads[root2] = root1;
+                parents[root2] = root1;
             }
         }
 
