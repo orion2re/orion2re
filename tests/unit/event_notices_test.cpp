@@ -198,6 +198,96 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated battle search preserves encounter order and the post-combat discovery census") {
+    constexpr game::id_player defender{0}, eliminated{1};
+    constexpr game::owner_slot raider{NONPLAYER_SHIP_TYPE_ANTARAN};
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 2;
+    world.stardate = 35100;
+    world.next_star_id = 70000;
+    world.next_planet_id = 71000;
+    world.next_colony_id = 72000;
+    world.message_capacity[defender.id] = 8;
+    world.players[defender.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    world.players[eliminated.id].home_planet_id = game::NO_PLANET;
+    const auto first = Add_Colony_(world, defender);
+    const auto second = Add_Colony_(world, defender);
+    const auto anomalous = Add_Colony_(world, defender);
+    world.players[defender.id].home_planet_id = first.planet;
+    world.events.records[EVENT_HYPERSPACE_FLUX].status = 2;
+    world.events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = anomalous.star};
+    test::s_saved_value rewards{COMBFIND::system_discovery_bc};
+    COMBFIND::system_discovery_bc.space_debris = 40;
+    ship_slots::Resize(world, 6);
+    for (int row = 0; row < 3; ++row) {
+        const auto star = world.star_order[row];
+        world.stars.at(star).x = 120 * row;
+        world.stars.at(star).system_special = SYSTEM_SPECIAL_SPACE_DEBRIS;
+        s_ship_data ship{.id = game::id_ship{90000u + 2u * static_cast<uint32_t>(row)}};
+        ship.owner = factions::From_Player(defender);
+        ship.officer_id = game::NO_LEADER;
+        ship.d.ship_type = SHIP_TYPE_COMBAT;
+        ship.d.size = HULL_FRIGATE;
+        ship.d.ftl_type = DRIVE_NUCLEAR_DRIVE;
+        ship.x = world.stars.at(star).x;
+        ship.position.Set({game::e_ship_location::at_star, star});
+        ship_slots::Put(world, 2 * row, ship);
+        ship.id = game::id_ship{ship.id.id + 1};
+        ship.owner = raider;
+        ship_slots::Put(world, 2 * row + 1, ship);
+    }
+    game::current_state = world;
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto live_seed = game_random::Get_Random_Seed();
+
+    bool stop = false;
+    DOCTEST_SUBCASE("schedule all eligible encounters") {}
+    DOCTEST_SUBCASE("stop after the first encounter and still finalize") {
+        stop = true;
+        ++world.stardate;
+    }
+
+    const auto ai = std::make_unique<AIDATA::s_state>();
+    const auto resolve = +[](game::s_game_state& state, const COMBFIND::s_scheduled_encounter& encounter,
+                             COMBFIND::s_star_presence& presence) {
+        const auto row = game::Destination_Row(state, encounter.destination);
+        DOCTEST_REQUIRE((row == 0 || row == 1));
+        DOCTEST_CHECK(state.random_seed == (row == 1 ? 3596950572u : 1051550459u));
+        DOCTEST_CHECK(encounter.attacker.code == NONPLAYER_SHIP_TYPE_ANTARAN);
+        DOCTEST_CHECK(encounter.defender == game::owner_slot{0});
+        DOCTEST_CHECK(state.players[0].last_attacker == encounter.attacker);
+        DOCTEST_CHECK(presence.players[0].colony_count == 1);
+        DOCTEST_CHECK(presence.players[0].has_player == 1);
+        DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == nullptr);
+        const game::id_ship fleet[]{state.ship_slots[2 * row + 1]};
+        s_battle_results results{};
+        const COMBFIND::s_colony_victory_effects effects{
+            .bombard = [](game::s_game_state&, s_combat_bomb_result&) {},
+        };
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(state, fleet, encounter.attacker,
+            encounter.colony, presence, results, {}, effects));
+        DOCTEST_CHECK(presence.nonplayer == 0);
+        // Leave the combat census intact while queuing a strategic retreat.
+        ship_slots::At(state, 2 * row).status = 9;
+        return state.stardate == 35101 ? COMBFIND::e_search_progress::stop_search : COMBFIND::e_search_progress::continue_search;
+    };
+    COMBFIND::Resolve_Automated_Battles(world, *ai, {}, resolve);
+
+    DOCTEST_CHECK(ship_slots::At(world, 0).status == (stop ? 0 : 5));
+    DOCTEST_CHECK(ship_slots::At(world, 2).status == 5);
+    DOCTEST_CHECK(ship_slots::At(world, 4).status == 0);
+    DOCTEST_CHECK(world.players[defender.id].bc == (stop ? 40 : 80));
+    DOCTEST_CHECK(world.stars.at(first.star).system_special == (stop ? SYSTEM_SPECIAL_SPACE_DEBRIS : 50));
+    DOCTEST_CHECK(world.stars.at(second.star).system_special == 50);
+    DOCTEST_CHECK(world.stars.at(anomalous.star).system_special == SYSTEM_SPECIAL_SPACE_DEBRIS);
+    DOCTEST_CHECK(world.players[defender.id].last_attacker == game::NO_OWNER);
+    DOCTEST_CHECK(world.players[eliminated.id].eliminated == 1);
+    DOCTEST_CHECK(world.random_seed == (stop ? 229283573u : 551188310u));
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves surrender, invasion and monster aftermath in the supplied world") {
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship key{90000};

@@ -66,6 +66,23 @@ namespace COMBFIND {
 
     void __cdecl Search_For_Battles();
 
+    struct s_scheduled_encounter {
+        game::s_star_destination destination;
+        game::owner_slot attacker;
+        game::owner_slot defender;
+        game::id_colony colony;
+        int8_t sneak_attack;
+    };
+
+    enum class e_search_progress { continue_search, stop_search };
+    using t_resolve_encounter = e_search_progress (*)(game::s_game_state&, const s_scheduled_encounter&, s_star_presence&);
+
+    // Detached search: human attackers are skipped. The resolver owns combat outcomes and
+    // updates the supplied census in place; it must not change star topology.
+    // Stopping ends encounter selection, but still runs retreat, discovery, and elimination.
+    void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
+        const game::s_tech_grant_context& tech_grant, t_resolve_encounter resolve);
+
     void __cdecl Process_Retreating_Ships();
     void Process_Retreating_Ships(game::s_game_state& world);
 
