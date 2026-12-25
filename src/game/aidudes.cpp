@@ -4,6 +4,12 @@
 
 namespace aidudes {
 
+    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x) {
+        const auto& rules = world.rules;
+        AIBUILD::Compute_Empire_Building_Needs(&ai, world, rules.game_difficulty);
+        All_Colony_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x);
+    }
+
     void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, int16_t combat_x) {
         int16_t num_players = (int16_t)world.player_count;
         s_player* plr = world.players.data();
@@ -251,7 +257,7 @@ namespace aidudes {
                     }
                 }
 
-                auto choice = RUSS::Choose_Weighted_Index_U8(weights, BUILDING_COUNT + 1);
+                auto choice = RUSS::Choose_Weighted_Index_U8(*world, weights, BUILDING_COUNT + 1);
                 if (!choice || *choice < BUILDING_COUNT) {
                     COLBLDG::Clear_Colony_Queue(*world, current_info->colony_id);
                     colony->producing[0] = choice ? (int16_t)*choice : COLONY_PRODUCTION_NONE;

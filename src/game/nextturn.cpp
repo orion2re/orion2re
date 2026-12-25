@@ -39,8 +39,7 @@ namespace NEXTTURN {
         npcdiplo::NPC_Diplomacy(world, MOX::Tech_Grant_Context());
         diplomac::Diplomacy_Growth(world, *ai);
         aileader::Do_AI_Leaders(ai, world, MOX::Tech_Grant_Context());
-        AIBUILD::Compute_Empire_Building_Needs(ai, world, rules.game_difficulty);
-        aidudes::All_Colony_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, MOX::cur_combat_x);
+        aidudes::Run_Colony_AI(world, *ai, MOX::cur_combat_x);
         AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag);
         COLONIZE::All_AI_Colonize(world);
         aitech::All_AI_Tech_Select(ai, world, newtech::Live_Research_Context(world));

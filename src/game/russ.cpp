@@ -10,7 +10,7 @@ namespace RUSS {
     void __cdecl Assert_Settings() {
     }
 
-    static std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count) {
+    std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count) {
         uint32_t total_weight = 0;
         for (uint32_t i = 0; i < count; ++i) {
             total_weight += weights[i];
@@ -87,7 +87,7 @@ namespace RUSS {
         return Get_Weighted_Choice_Int(game::current_state, weights, count);
     }
 
-    static std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count) {
+    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count) {
         const uint8_t* bytes = (const uint8_t*)weights;
         uint32_t total_weight = 0;
         for (uint32_t i = 0; i < count; ++i) {

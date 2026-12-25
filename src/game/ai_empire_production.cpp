@@ -341,7 +341,7 @@ namespace aidudes {
             }
 
             while (true) {
-                auto random_choice = RUSS::Choose_Weighted_Index_U32(choice_weights, AIBUILD::STRATEGIC_ALLOCATION_CANDIDATE_COUNT);
+                auto random_choice = RUSS::Choose_Weighted_Index_U32(*world, choice_weights, AIBUILD::STRATEGIC_ALLOCATION_CANDIDATE_COUNT);
 
                 if (!random_choice || *random_choice == AIBUILD::ALLOCATION_DEFER) {
                     colony_queue_count--;
@@ -455,7 +455,7 @@ namespace aidudes {
                             ship_weights[SHIP_SIZE_SMALL] = 0;
                         }
 
-                        auto ship_choice = RUSS::Choose_Weighted_Index_U16(ship_weights, HULL_CLASS_COUNT);
+                        auto ship_choice = RUSS::Choose_Weighted_Index_U16(*world, ship_weights, HULL_CLASS_COUNT);
                         if (!ship_choice) {
                             choice_weights[AIBUILD::ALLOCATION_COMBAT_SHIPS] = 0;
                             break;
