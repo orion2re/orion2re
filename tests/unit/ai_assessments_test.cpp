@@ -336,6 +336,88 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
+DOCTEST_TEST_CASE("native layout builds a connected planetary map without binding the live world") {
+    test::s_game_state fixture;
+    s_saved_table counts{MOX::class_to_num_satellites};
+    s_saved_table types{MOX::orbit_to_satellite_type};
+    test::s_saved_value black_holes{MAPGEN::special_generation_config.generate_black_holes};
+    test::s_saved_value scale{MOX::cur_map_scale};
+    for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 1);
+    for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
+    MAPGEN::special_generation_config.generate_black_holes = 0;
+    MOX::cur_map_scale = 30; // Different from the detached layout's scale.
+
+    auto draft = std::make_unique<game::s_game_state>();
+    draft->geometry.max_x = 640;
+    draft->geometry.max_y = 300;
+    draft->rules.galaxy_age = GALAXY_AGE_AVERAGE;
+    draft->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    draft->random_seed = 141;
+    auto repeat = std::make_unique<game::s_game_state>(*draft);
+    auto too_small = std::make_unique<game::s_game_state>(*draft);
+    too_small->geometry.max_x = 30;
+    MAPGEN::s_map_generation generation{};
+    for (int i = 0; i < 4; ++i) snprintf(generation.names[i].data(), generation.names[i].size(), "System %d", i);
+    generation.names_ready = true;
+    auto repeat_generation = generation;
+    const MAPGEN::s_layout_parameters parameters{.star_count = 4, .columns = 4, .rows = 1, .scale = 15,
+        .name_width = 31, .allow_monster_specials = false};
+
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    DOCTEST_CHECK_FALSE(MAPGEN::Generate_Galaxy_Layout(game::current_state, generation, parameters));
+    DOCTEST_CHECK_FALSE(MAPGEN::Generate_Galaxy_Layout(*too_small, generation, parameters));
+    DOCTEST_CHECK(too_small->random_seed == 141);
+    DOCTEST_REQUIRE(MAPGEN::Generate_Galaxy_Layout(*draft, generation, parameters));
+    DOCTEST_REQUIRE(MAPGEN::Generate_Galaxy_Layout(*repeat, repeat_generation, parameters));
+    DOCTEST_CHECK(*repeat == *draft);
+    DOCTEST_CHECK(draft->random_seed != 141);
+    DOCTEST_REQUIRE(draft->star_order.size() == 4);
+    DOCTEST_REQUIRE(draft->planets.size() == 4);
+    for (size_t row = 0; row < draft->star_order.size(); ++row) {
+        const auto& star = draft->stars.at(draft->star_order[row]);
+        DOCTEST_CHECK(std::string_view(star.name) == generation.names[row].data());
+        DOCTEST_CHECK(star.x > 0);
+        DOCTEST_CHECK(star.y > 0);
+        DOCTEST_CHECK(star.x < draft->geometry.max_x);
+        DOCTEST_CHECK(star.y < draft->geometry.max_y);
+        DOCTEST_CHECK(HAROLD::N_Planets_In_System(*draft, static_cast<int16_t>(row)) == 1);
+    }
+    const auto before_connectivity = draft->random_seed;
+    DOCTEST_CHECK(GEO::Map_Is_Connected(*draft));
+    DOCTEST_CHECK(draft->random_seed != before_connectivity);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+    DOCTEST_CHECK(MOX::cur_map_scale == 30);
+}
+
+DOCTEST_TEST_CASE("layout connectivity recomputes lane blocks and draws only for new component joins") {
+    test::s_game_state fixture;
+    auto draft = std::make_unique<game::s_game_state>();
+    draft->next_star_id = 70000;
+    const auto left = game::Create_Star(*draft, {.x = 100, .y = 100, .spectral_class = STAR_CLASS_G});
+    const auto right = game::Create_Star(*draft, {.x = 300, .y = 100, .spectral_class = STAR_CLASS_G});
+    const auto hole = game::Create_Star(*draft, {.x = 200, .y = 100, .spectral_class = STAR_CLASS_BLACK_HOLE});
+    DOCTEST_REQUIRE((left && right && hole));
+    game::current_state = *draft;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    GEO::Initialize_Black_Hole_Blocks(*draft, 45);
+    DOCTEST_CHECK(struct_::Read_Bit_Field(draft->stars.at(*left).black_hole_blocks, 1));
+    DOCTEST_CHECK(struct_::Read_Bit_Field(draft->stars.at(*right).black_hole_blocks, 0));
+    DOCTEST_CHECK_FALSE(GEO::Map_Is_Connected(*draft));
+    DOCTEST_CHECK(draft->random_seed == 0);
+
+    draft->stars.at(*hole).y = 200;
+    GEO::Initialize_Black_Hole_Blocks(*draft, 45);
+    DOCTEST_CHECK_FALSE(struct_::Read_Bit_Field(draft->stars.at(*left).black_hole_blocks, 1));
+    DOCTEST_CHECK(GEO::Map_Is_Connected(*draft));
+    DOCTEST_CHECK(draft->random_seed == 12345u);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("native homeworld generation founds separated empires and reserves food systems in its own world") {
     test::s_game_state fixture;
     test::s_saved_value orion{MAPGEN::special_generation_config.generate_orion};
