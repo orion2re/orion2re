@@ -10,6 +10,14 @@ struct s_ship_icon;
 struct s_colors;
 
 namespace SHIPS {
+    struct s_nonplayer_placement {
+        int16_t map_scale;
+        int16_t star_width;
+        int16_t star_height;
+    };
+
+    s_nonplayer_placement Live_Nonplayer_Placement();
+
     /**
      * Builds a non-player ship design and places it at or near the requested star.
      * @param type Non-player ship type id.
@@ -17,6 +25,8 @@ namespace SHIPS {
      * @param owner Owner value forwarded to the design loader.
      */
     game::id_ship Build_Nonplayer_Ship(int16_t type, int16_t system_idx, uint8_t owner);
+    game::id_ship Build_Nonplayer_Ship(game::s_game_state& state, int16_t type,
+        game::s_star_destination destination, uint8_t variant, const s_nonplayer_placement& placement);
 
     /** Rebuilds the cached ship-icon list for the current map state. */
     void __cdecl Build_Ship_Icons();
@@ -124,6 +134,8 @@ namespace SHIPS {
      * @param randomize_xy Non-zero to place the ship near the star instead of directly on it.
      */
     game::id_ship Set_Nonplayer_Ship_XY(int16_t system_idx, int16_t type, const s_ship_design* design, uint8_t randomize_xy);
+    game::id_ship Set_Nonplayer_Ship_XY(game::s_game_state& state, game::s_star_destination destination,
+        int16_t type, const s_ship_design* design, uint8_t randomize_xy, const s_nonplayer_placement& placement);
 
     /**
      * Sets a non-player ship's destination or leaves it parked at the supplied star.

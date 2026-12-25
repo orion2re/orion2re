@@ -355,13 +355,18 @@ namespace EVENTS {
     static game::id_player Get_Event_Victim(game::s_game_state& state, int8_t type);
 
     void __cdecl Event_Twiddle() {
-        const s_event_effects live{
-            .spawn_monster = [](game::s_game_state& state, int16_t type, game::id_star star) {
-                SHIPS::Build_Nonplayer_Ship(type, game::Star_Row(state, star), 1);
+        Event_Twiddle(game::current_state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    }
+
+    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+        const SHIPS::s_nonplayer_placement& placement) {
+        const s_event_effects effects{
+            .spawn_monster = [placement](game::s_game_state& world, int16_t type, game::id_star star) {
+                SHIPS::Build_Nonplayer_Ship(world, type, {game::e_star_destination::star, star}, 1, placement);
             },
-            .attack_with_warp_beast = [](game::s_game_state&, game::id_player target) { SHIPMOVE::Do_Hyperspace_Beast(target); },
+            .attack_with_warp_beast = SHIPMOVE::Do_Hyperspace_Beast,
         };
-        Event_Twiddle(game::current_state, MOX::Tech_Grant_Context(), live);
+        Event_Twiddle(state, tech_grant, effects);
     }
 
     void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,

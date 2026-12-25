@@ -52,6 +52,8 @@ namespace SHIPMOVE {
     void Recalculate_All_Moving_Fleets(game::s_game_state& state);
 
     game::id_ship Create_Nonplayer_Ship(game::owner_slot owner, const s_ship_design* design, int16_t x, int16_t y);
+    game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot owner,
+        const s_ship_design* design, int16_t x, int16_t y);
 
     bool __cdecl Player_Has_Ships_Pestering_Other_Player(game::id_player player, game::id_player other);
 
@@ -73,6 +75,7 @@ namespace SHIPMOVE {
     void Update_Ship_ETAs(game::s_game_state& world, game::id_player player_id, std::span<const s_nebula> nebulas);
 
     void __cdecl Do_Hyperspace_Beast(game::id_player player_idx);
+    void Do_Hyperspace_Beast(game::s_game_state& state, game::id_player player);
 
     void Do_Wormhole_Event(game::s_game_state& state, game::id_player player, s_wormhole_data* wormhole);
 } // namespace SHIPMOVE

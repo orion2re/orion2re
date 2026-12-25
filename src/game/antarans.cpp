@@ -273,15 +273,20 @@ namespace antarans {
     static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const s_raid_spawn& spawn);
 
     void __cdecl Antaran_Invasion_Check() {
+        Antaran_Invasion_Check(game::current_state, SHIPS::Live_Nonplayer_Placement());
+    }
+
+    void Antaran_Invasion_Check(game::s_game_state& state, const SHIPS::s_nonplayer_placement& placement) {
         const s_raid_spawn spawn{
-            .lead = [](game::s_game_state& state, game::id_star target, const s_ship_design& design) {
-                return SHIPS::Set_Nonplayer_Ship_XY(game::Star_Row(state, target), NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1);
+            .lead = [placement](game::s_game_state& world, game::id_star target, const s_ship_design& design) {
+                return SHIPS::Set_Nonplayer_Ship_XY(world, {game::e_star_destination::star, target},
+                    NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1, placement);
             },
-            .escort = [](game::s_game_state&, int16_t x, int16_t y, const s_ship_design& design) {
-                return SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
+            .escort = [](game::s_game_state& world, int16_t x, int16_t y, const s_ship_design& design) {
+                return SHIPMOVE::Create_Nonplayer_Ship(world, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
             },
         };
-        Antaran_Invasion_Check(game::current_state, spawn);
+        Antaran_Invasion_Check(state, spawn);
     }
 
     void Antaran_Invasion_Check(game::s_game_state& state, const s_raid_spawn& spawn) {

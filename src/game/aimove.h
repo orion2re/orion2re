@@ -145,11 +145,10 @@ namespace AIMOVE {
 
     void __cdecl Move_To_Unexplored_Stars(AIDATA::s_state* ai, s_ai_movement_context* ctx);
 
-    void __cdecl Move_NPCs(game::s_game_state* world);
+    void Move_NPCs(game::s_game_state& world);
 
     int __cdecl Sort_npc_dests(const void* a, const void* b);
 
-    std::optional<id_star> Npc_Dest(game::s_game_state* world, id_ship ship_idx, const uint8_t* star_flags);
 
     void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat);
 

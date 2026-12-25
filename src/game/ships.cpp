@@ -24,7 +24,20 @@ namespace SHIPS {
         }
     }
 
+    s_nonplayer_placement Live_Nonplayer_Placement() {
+        return {MOX::max_map_scale, MOX::star_width, MOX::star_height};
+    }
+
+    static int16_t Set_Nonplayer_Ship_Destination(game::s_game_state& state, game::s_star_destination target,
+        game::id_ship key, uint8_t is_moving);
+
     game::id_ship Build_Nonplayer_Ship(int16_t type, int16_t system_idx, uint8_t owner) {
+        auto& state = game::current_state;
+        return Build_Nonplayer_Ship(state, type, game::Destination_At_Row(state, system_idx), owner, Live_Nonplayer_Placement());
+    }
+
+    game::id_ship Build_Nonplayer_Ship(game::s_game_state& state, int16_t type,
+        game::s_star_destination destination, uint8_t owner, const s_nonplayer_placement& placement) {
         s_ship_design design;
 
         switch (type) {
@@ -50,10 +63,10 @@ namespace SHIPS {
                 return game::NO_SHIP;
         }
 
-        const auto key = Set_Nonplayer_Ship_XY(system_idx, type, &design, owner);
+        const auto key = Set_Nonplayer_Ship_XY(state, destination, type, &design, owner, placement);
 
         if (key != game::NO_SHIP) {
-            Set_Nonplayer_Ship_Destination(system_idx, key, owner);
+            Set_Nonplayer_Ship_Destination(state, destination, key, owner);
         }
 
         return key;
@@ -61,11 +74,16 @@ namespace SHIPS {
 
     int16_t Set_Nonplayer_Ship_Destination(int16_t star_idx, game::id_ship key, uint8_t is_moving) {
         auto& state = game::current_state;
+        return Set_Nonplayer_Ship_Destination(state, game::Destination_At_Row(state, star_idx), key, is_moving);
+    }
+
+    static int16_t Set_Nonplayer_Ship_Destination(game::s_game_state& state, game::s_star_destination target,
+        game::id_ship key, uint8_t is_moving) {
         const auto ship_entry = state.ships.find(key);
         auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
         if (!ship) return -1;
-        const auto target = game::Destination_At_Row(state, star_idx);
-        if (target.kind == game::e_star_destination::none) return -1;
+        const auto star_idx = game::Destination_Row(state, target);
+        if (star_idx < 0) return -1;
         const auto& destination = game::Destination_Record_At_Row(state, star_idx);
         const auto target_x = destination.x, target_y = destination.y;
         const auto position = ships::Location_At(
@@ -74,15 +92,15 @@ namespace SHIPS {
         if (is_moving != 0) {
             const game::id_ship ship_list[] = {key};
             s_ship_move_info move_info{};
-            SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ship_list, target, &move_info);
+            SHIPMOVE::Evaluate_Fleet_Move(state, ship_list, target, &move_info);
 
-            if (move_info.moving == 0) {
+            if (move_info.moving != 0) {
+                SHIPMOVE::Order_Fleet_Move(state, ship_list, target, &move_info);
+            } else if (&state == &game::current_state) {
                 RUSS::PFMT(0, 1, "Monster (ship id: %u) cannot move to %s (%d)!", key.id, destination.name, star_idx);
                 key::Wait_For_Key();
                 ship = [&] { const auto entry = state.ships.find(key); return entry == state.ships.end() ? nullptr : &entry->second; }();
                 if (!ship) return -1;
-            } else {
-                SHIPMOVE::Order_Fleet_Move(game::current_state, ship_list, target, &move_info);
             }
         }
         ship->status = is_moving ? 1 : 0;
@@ -91,8 +109,16 @@ namespace SHIPS {
     }
 
     game::id_ship Set_Nonplayer_Ship_XY(int16_t system_idx, int16_t type, const s_ship_design* design, uint8_t randomize_xy) {
-        const auto& state = game::current_state;
-        const auto& destination = system_idx == game::ANTARES_POSITION ? state.antares_destination : state.stars.at(game::Star_Key_At_Row(game::current_state, system_idx));
+        auto& state = game::current_state;
+        return Set_Nonplayer_Ship_XY(state, game::Destination_At_Row(state, system_idx), type, design,
+            randomize_xy, Live_Nonplayer_Placement());
+    }
+
+    game::id_ship Set_Nonplayer_Ship_XY(game::s_game_state& state, game::s_star_destination target,
+        int16_t type, const s_ship_design* design, uint8_t randomize_xy, const s_nonplayer_placement& placement) {
+        const auto row = game::Destination_Row(state, target);
+        if (row < 0 || (randomize_xy != 0 && placement.map_scale <= 0)) return game::NO_SHIP;
+        const auto& destination = game::Destination_Record_At_Row(state, row);
         int16_t final_x_upscaled;
         int16_t final_y_upscaled;
 
@@ -102,9 +128,9 @@ namespace SHIPS {
         } else {
             // Use the full-map projection, not the player's zoom: boundary
             // choices and offset rolls must advance the same gameplay RNG stream.
-            const int32_t map_scale = MOX::max_map_scale;
+            const int32_t map_scale = placement.map_scale;
             int16_t scaled_offset = (int16_t)(30 * 10 / map_scale);
-            int16_t random_iters = (int16_t)game_random::Random(5);
+            int16_t random_iters = (int16_t)game_random::Random(state, 5);
             int16_t star_x_scaled = (int16_t)((int32_t)destination.x * 10 / map_scale);
             int16_t star_y_scaled = (int16_t)((int32_t)destination.y * 10 / map_scale);
 
@@ -119,7 +145,7 @@ namespace SHIPS {
 
             if (x_less_than_max) {
                 if (x_greater_than_min) {
-                    dir_x = (game_random::Random(2) == 1) ? -1 : 1;
+                    dir_x = (game_random::Random(state, 2) == 1) ? -1 : 1;
                 } else {
                     dir_x = 1;
                 }
@@ -129,7 +155,7 @@ namespace SHIPS {
 
             if (y_less_than_max) {
                 if (y_greater_than_min) {
-                    dir_y = (game_random::Random(2) == 1) ? -1 : 1;
+                    dir_y = (game_random::Random(state, 2) == 1) ? -1 : 1;
                 } else {
                     dir_y = 1;
                 }
@@ -142,15 +168,15 @@ namespace SHIPS {
 
             if (random_iters > 0) {
                 for (int i = 0; i < random_iters; ++i) {
-                    dx += (int16_t)game_random::Random(scaled_offset) * dir_x;
-                    dy += (int16_t)game_random::Random(scaled_offset) * dir_y;
+                    dx += (int16_t)game_random::Random(state, scaled_offset) * dir_x;
+                    dy += (int16_t)game_random::Random(state, scaled_offset) * dir_y;
                 }
             }
 
             int16_t final_x_scaled = star_x_scaled + dx;
             int16_t final_y_scaled = star_y_scaled + dy;
 
-            int16_t star_width_half = (int16_t)MOX::star_width / 2;
+            int16_t star_width_half = placement.star_width / 2;
             if (final_x_scaled < star_width_half + 22) {
                 final_x_scaled = star_width_half + 22;
             } else {
@@ -160,13 +186,13 @@ namespace SHIPS {
                 }
             }
 
-            int16_t star_height_half = (int16_t)MOX::star_height / 2;
+            int16_t star_height_half = placement.star_height / 2;
             if (final_y_scaled < star_height_half + 22) {
                 final_y_scaled = star_height_half + 22;
             } else {
                 int16_t scaled_map_max_y = (int16_t)((int32_t)state.geometry.max_y * 10 / map_scale);
                 if (final_y_scaled > (scaled_map_max_y - (int16_t)MOX::star_height)) {
-                    final_y_scaled = scaled_map_max_y - (int16_t)MOX::star_height;
+                    final_y_scaled = scaled_map_max_y - placement.star_height;
                 }
             }
 
@@ -174,7 +200,7 @@ namespace SHIPS {
             final_y_upscaled = (int16_t)(final_y_scaled * map_scale / 10);
         }
 
-        return SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{type}, design, final_x_upscaled, final_y_upscaled);
+        return SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{type}, design, final_x_upscaled, final_y_upscaled);
     }
 
     void __cdecl Get_Ship_Icon_Coords(int16_t ship_icon_idx, int16_t* x, int16_t* y) {

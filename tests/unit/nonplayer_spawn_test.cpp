@@ -2,6 +2,8 @@
 #include "../fixtures/ship_rows.h"
 #include "game/ship_slots.h"
 #include "../fixtures/star_roster.h"
+#include "../fixtures/game_state.h"
+#include "game/ship_location_queries.h"
 
 #include "doctest/doctest.h"
 #include "lua/lua_game_ship_identity.h"
@@ -122,6 +124,104 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawning preserves full-ma
         DOCTEST_CHECK(result.y == test_case.expected_y);
         DOCTEST_CHECK(result.seed == test_case.expected_seed);
     }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "nonplayer event spawning, reproduction, routing and beast loss stay in the supplied world") {
+    constexpr game::id_player victim{0};
+    constexpr game::id_ship transport{90000}, parent{90001}, offspring{90002};
+    test::s_saved_value eel_design{SHIP_CONFIG::eel_templates[1]};
+    test::s_saved_value eel_name{MOX::race_names[18]};
+    test::s_saved_value npc_rules{AIMOVE::rules};
+    static char name[] = "Space Eel";
+    MOX::race_names[18] = name;
+    SHIP_CONFIG::eel_templates[1].ftl_type = DRIVE_NUCLEAR_DRIVE;
+    AIMOVE::rules.eel_spawn_frequency = 30;
+    AIMOVE::rules.max_eels = 4;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.stardate = 35123;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = parent.id;
+    state.geometry.max_x = 1518;
+    state.geometry.max_y = 1200;
+    state.message_capacity[0] = state.message_capacity[1] = 4;
+    state.first_message[1] = 4;
+    const auto origin = game::Create_Star(state, {.x = 759, .y = 600});
+    const auto target = game::Create_Star(state, {.x = 879, .y = 600});
+    DOCTEST_REQUIRE(origin);
+    DOCTEST_REQUIRE(target);
+    const auto planet = game::Create_Planet(state, {.star_id = *target});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(state, {.owner = victim, .planet_id = *planet, .n_pops = 1});
+    DOCTEST_REQUIRE(colony);
+    state.planets.at(*planet).colony_id = *colony;
+    state.stars.at(*target).orbit_planet_ids[0] = *planet;
+    state.stars.at(*target).has_colony.set(victim);
+
+    s_ship_data ship{};
+    ship.id = transport;
+    ship.owner = factions::From_Player(victim);
+    ship.officer_id = game::NO_LEADER;
+    ship.d.ship_type = SHIP_TYPE_TRANSPORT;
+    ship.position.Set({game::e_ship_location::in_flight, *target});
+    ship.status = 1;
+    ship_slots::Resize(state, 3);
+    ship_slots::Put(state, 0, ship);
+    for (int slot : {1, 2}) ship_slots::Put(state, slot, ship_slots::Vacant(game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}));
+    state.events.records[EVENT_SPACE_EEL] = {.status = 1, .star_target = *origin};
+
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto exhausted = std::make_unique<game::s_game_state>(state);
+    exhausted->spare_ship_owners.fill(game::NO_OWNER);
+    const auto exhausted_before = std::make_unique<game::s_game_state>(*exhausted);
+    const SHIPS::s_nonplayer_placement placement{30, 33, 33};
+
+    EVENTS::Event_Twiddle(state, {}, placement);
+    DOCTEST_REQUIRE(state.ship_slots[1] == parent);
+    DOCTEST_CHECK(state.next_ship_id == offspring.id);
+    const auto& spawned = state.ships.at(parent);
+    DOCTEST_CHECK(int(spawned.x) == 816);
+    DOCTEST_CHECK(int(spawned.y) == 633);
+    DOCTEST_CHECK(spawned.position.kind == game::e_ship_location::in_flight);
+    DOCTEST_CHECK(spawned.position.star_id == *origin);
+    DOCTEST_CHECK(state.random_seed == 229283573u);
+    DOCTEST_CHECK(*exhausted == *exhausted_before);
+
+    SHIPMOVE::Do_Hyperspace_Beast(state, victim);
+    DOCTEST_CHECK(int(state.ships.at(transport).status) == 8);
+    DOCTEST_CHECK(state.random_seed == 3256818826u);
+    for (int i = 0; i < 2; ++i) {
+        DOCTEST_REQUIRE(state.message_count[i] == 1);
+        const auto notice = state.messages[state.first_message[i]].View();
+        DOCTEST_CHECK(notice.msg_type == MSG_TYPE_HYPERSPACE_BEAST);
+        DOCTEST_CHECK(notice.u.hyperspace_beast.ship_id.get() == transport);
+        DOCTEST_CHECK(notice.u.hyperspace_beast.victim_is_recipient == (i == 0));
+    }
+
+    for (int turn = 0; turn < 10 && state.ships.at(parent).status != 0; ++turn) {
+        SHIPMOVE::Move_All_Ships_Toward_Stars(state, false);
+    }
+    DOCTEST_REQUIRE(state.ships.at(parent).status == 0);
+    state.ships.at(parent).d.date_of_design = 29;
+    AIMOVE::Move_NPCs(state);
+    DOCTEST_REQUIRE(state.ship_slots[2] == offspring);
+    const auto& routed = state.ships.at(offspring);
+    DOCTEST_CHECK(int(routed.d.date_of_design) == 1);
+    DOCTEST_CHECK(routed.position.star_id == *target);
+    DOCTEST_CHECK(int(routed.status) == 2);
+    DOCTEST_CHECK(state.random_seed == 3441282840u); // Destination checks for parent and offspring.
+    DOCTEST_REQUIRE(state.message_count[0] == 2);
+    DOCTEST_CHECK(state.messages[1].View().msg_type == MSG_TYPE_EEL_SPAWNED);
+
+    EVENTS::Event_Twiddle(*exhausted, {}, placement);
+    DOCTEST_CHECK(!exhausted->ships.contains(parent));
+    DOCTEST_CHECK(exhausted->next_ship_id == parent.id);
+    DOCTEST_CHECK(exhausted->random_seed == 229283573u); // Placement still rolls before reservation failure.
+    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subsequent randomness are independent of zoom") {
