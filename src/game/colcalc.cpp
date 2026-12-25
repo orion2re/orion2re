@@ -2122,25 +2122,23 @@ namespace COLCALC {
     }
 
     void __cdecl Compute_Blockades() {
-        Recompute_Blockade_Flags(current_state);
+        Compute_Blockades(current_state);
+    }
+
+    void Compute_Blockades(game::s_game_state& world) {
+        Recompute_Blockade_Flags(world);
 
         // Apply diplomatic penalties for ongoing blockades in star-row order.
-        for (int16_t i = 0; i < std::ssize(current_state.star_order); ++i) {
-            const auto star_id = current_state.star_order[i];
-            s_star_data* star = &game::current_state.stars.at(star_id);
-            if (star->blockaded.any()) {
-                for (int p_target = 0; p_target < game::current_state.player_count; ++p_target) {
-                    if (star->blockaded.test_slot(p_target)) {
-                        for (int p_attacker = 0; p_attacker < game::current_state.player_count; ++p_attacker) {
-                            // Penalty occurs if p_attacker is blockading p_target,
-                            // and p_attacker doesn't own a colony here themselves
-                            if ((star->blockaded_by[p_target].test_slot(p_attacker)) &&
-                                !(star->has_colony.test_slot(p_attacker))) {
-                                int16_t penalty = -static_cast<int16_t>(game_random::Random(5));
-                                diplomac::Change_Relations(penalty, current_state.players[p_attacker].id, current_state.players[p_target].id, 7 /* RELATION_BLOCKADE */, i, 0);
-                            }
-                        }
-                    }
+        for (int16_t i = 0; i < std::ssize(world.star_order); ++i) {
+            const auto& star = world.stars.at(world.star_order[i]);
+            if (!star.blockaded.any()) continue;
+            for (int target = 0; target < world.player_count; ++target) {
+                if (!star.blockaded.test_slot(target)) continue;
+                for (int attacker = 0; attacker < world.player_count; ++attacker) {
+                    if (!star.blockaded_by[target].test_slot(attacker) || star.has_colony.test_slot(attacker)) continue;
+                    const auto penalty = -static_cast<int16_t>(game_random::Random(world, 5));
+                    diplomac::Change_Relations(world, penalty, world.players[attacker].id, world.players[target].id,
+                        7 /* RELATION_BLOCKADE */, i, 0);
                 }
             }
         }

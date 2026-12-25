@@ -347,6 +347,7 @@ namespace COLCALC {
     /** Refreshes system blockade flags without applying diplomatic penalties. */
     void Recompute_Blockade_Flags(game::s_game_state& world);
     void __cdecl Compute_Blockades();
+    void Compute_Blockades(game::s_game_state& world);
 
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
     void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state& state, const s_colony& colony);

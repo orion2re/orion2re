@@ -2,6 +2,7 @@
 
 #include "legacy_ids.h"
 #include "ship_ids.h"
+#include "ship_slots.h"
 
 #include "lua/lua_game.h"
 
@@ -26,7 +27,7 @@ namespace NEXTTURN {
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
         }
 
-        MSG_::Allocate_Msg_Slots();
+        MSG_::Allocate_Msg_Slots(world);
 
         if (rules.xenons_exist != 0 && world.antarans.invasion_check_suppressed == 0) {
             antarans::Antaran_Invasion_Check();
@@ -45,7 +46,7 @@ namespace NEXTTURN {
         aitech::All_AI_Tech_Select(ai, world, newtech::Live_Research_Context(world));
         RUSS::Mox_Update();
         maintain::Make_Scrap_Ships_Dead(world);
-        REPORT::Initialize_Reports();
+        REPORT::Initialize_Reports(world);
         TRADE::Process_Trade_And_Research_Agreements(world);
         SHIPMOVE::Move_All_Ships_Toward_Stars(world, MOX::game_type >= 2 && MOX::game_type <= 3);
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
@@ -69,11 +70,26 @@ namespace NEXTTURN {
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
         EVENTS::Event_Twiddle();
+        Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
+
+        if (MOX::game_type == 0 && RUSS::all_ai_game == 0) {
+            council::Check_For_Council_Meeting();
+        }
+
+        Finalize_Turn(world);
+
+        if (MAINSCR::in_auto_next_turn_mode == 0) {
+            mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
+        }
+        return true;
+    }
+
+    void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type) {
         lostship::Lose_Out_Of_Range_Ships(world);
-        COLCALC::Compute_Blockades();
+        COLCALC::Compute_Blockades(world);
         SETTLER::Move_Settlers(world);
         COLCALC::Refresh_Colony_Economy(world);
-        SHIPMOVE::Allocate_New_Ship_Slots();
+        ship_slots::Allocate_Reservations(world, local_player, game_type, world.stardate);
         OFFICER::Check_For_Officer_Level(world);
         OFFICER::Decrement_Officer_ETA(world);
         invasion::Check_All_Rebellions(world);
@@ -83,12 +99,10 @@ namespace NEXTTURN {
         diplomac::Determine_First_Contacts(world);
         SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(world);
         diplomac::Determine_Diplomacy_Messages(world);
-        diplomac::End_Of_Turn_Diplomacy_Adjustments(world, MOX::local_player);
+        diplomac::End_Of_Turn_Diplomacy_Adjustments(world, local_player);
+    }
 
-        if (MOX::game_type == 0 && RUSS::all_ai_game == 0) {
-            council::Check_For_Council_Meeting();
-        }
-
+    void Finalize_Turn(game::s_game_state& world) {
         uint8_t checked_players[MAX_PLAYERS] = {};
         for (int16_t checked_count = 0;
              checked_count < world.player_count;
@@ -114,21 +128,18 @@ namespace NEXTTURN {
             }
         }
 
-        MSG_::Add_Ongoing_Event_Msgs();
+        const bool live = &world == &game::current_state;
+        if (live) MSG_::Add_Ongoing_Event_Msgs(); // Includes the local calendar notice.
+        else MSG_::Add_Ongoing_Event_Msgs(world);
         // Queue routine transit updates last so other reports get space first.
         SETTLER::Add_Enroute_Msgs(world);
 
-        if (capture::Check_Release_Version() == 0) {
+        if (live && capture::Check_Release_Version() == 0) {
             OFFICER::Assert_Marooned_Leaders();
         }
 
-        BILL::Record_History(game::current_state);
+        BILL::Record_History(world);
         ++world.stardate;
-
-        if (MAINSCR::in_auto_next_turn_mode == 0) {
-            mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        }
-        return true;
     }
 
 } // namespace NEXTTURN

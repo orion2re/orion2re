@@ -7,6 +7,7 @@ namespace TEST_NEXTTURN {
     extern bool invalid_inputs;
     extern int32_t turn_side_effects;
     extern std::vector<std::string> ai_service_order;
+    extern std::vector<std::string> bookkeeping_order;
     extern int32_t observed_event_bc;
     extern int32_t observed_event_research;
     extern bool colony_changes_saw_current_economy;
@@ -36,6 +37,17 @@ DOCTEST_TEST_CASE("turn orchestration services the application around the AI pas
     DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order ==
         std::vector<std::string>{"service", "ai_data", "ai_tech", "service"});
+}
+
+DOCTEST_TEST_CASE("turn bookkeeping preserves the Council checkpoint and report order") {
+    TEST_NEXTTURN::Reset_();
+    MOX::game_type = 0;
+    RUSS::all_ai_game = 0;
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
+    DOCTEST_CHECK(TEST_NEXTTURN::bookkeeping_order == std::vector<std::string>{
+        "messages", "reports", "events", "blockades", "settlers", "reservations", "diplomacy",
+        "council", "recruitment", "ongoing notices", "transit notices", "history"});
+    DOCTEST_CHECK(game::current_state.stardate == 35001);
 }
 
 DOCTEST_TEST_CASE("network population growth is scoped to the elected host calculation") {

@@ -463,24 +463,26 @@ namespace REPORT {
         return data;
     }
 
+    static void Reset_Report_Progress(game::s_game_state& state) {
+        state.report_progress.done_player_reports.reset();
+        state.report_progress.displayed_msgs.reset();
+        state.report_progress.displayed_gnn.reset();
+        std::ranges::fill(state.report_progress.done_colonize_check, 0);
+        state.antarans.attack_notified_mask.reset();
+    }
+
     void __cdecl Client_Initialize_Reports() {
-        done_player_reports.reset();
-        displayed_msgs.reset();
-        displayed_gnn.reset();
-
-        // Reset colonization checks for all tracked stars.
-        std::ranges::fill(game::current_state.report_progress.done_colonize_check, 0);
-
-        game::current_state.antarans.attack_notified_mask.reset();
+        Reset_Report_Progress(game::current_state);
     }
 
     void __cdecl Initialize_Reports() {
-        game::current_state.report_count = 0;
+        Initialize_Reports(game::current_state);
+    }
 
-        // Clear per-player "something interesting happened" flags.
-        std::ranges::fill(game::current_state.report_progress.something_interesting_happened, 0);
-
-        Client_Initialize_Reports();
+    void Initialize_Reports(game::s_game_state& state) {
+        state.report_count = 0;
+        std::ranges::fill(state.report_progress.something_interesting_happened, 0);
+        Reset_Report_Progress(state);
     }
 
     /**
