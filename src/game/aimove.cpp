@@ -41,46 +41,46 @@ namespace AIMOVE {
         Move_NPCs(&world);
     }
 
-    void __cdecl Launch_Sneak_Attack(AIDATA::s_state* ai, s_ai_movement_context* ctx) {
-        auto* world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
-        s_player* p_ai = ctx->player;
+    void Launch_Sneak_Attack(AIDATA::s_state& ai, s_ai_movement_context& ctx) {
+        auto& world = *ctx.world;
+        const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
+        s_player* p_ai = ctx.player;
         if (p_ai->sneak_attack_planet != game::NO_PLANET) {
-            if (AIBUILD::Player_War_Level(world, ctx->player_idx) != 0) {
+            if (AIBUILD::Player_War_Level(&world, ctx.player_idx) != 0) {
                 p_ai->sneak_attack_planet = game::NO_PLANET;
             }
         }
 
         const auto target_id = p_ai->sneak_attack_planet;
-        if (world->planets.contains(target_id)) {
-            const auto& target = world->planets.at(target_id);
+        if (world.planets.contains(target_id)) {
+            const auto& target = world.planets.at(target_id);
             game::id_colony colony_idx = target.colony_id;
             const auto star = target.star_id;
             const auto target_player = p_ai->sneak_attack_player;
             if (target_player.id >= MAX_PLAYERS) return;
 
-            if (colony_idx != game::NO_COLONY && world->colonies.at(colony_idx).owner == target_player) {
-                const auto stage_point = world->players[i_ai].offensive_stagepoint;
+            if (colony_idx != game::NO_COLONY && world.colonies.at(colony_idx).owner == target_player) {
+                const auto stage_point = world.players[i_ai].offensive_stagepoint;
 
-                if (world->stars.contains(stage_point) && ai->players[i_ai].Find_Combat_Ships(stage_point)) {
+                if (world.stars.contains(stage_point) && ai.players[i_ai].Find_Combat_Ships(stage_point)) {
                     std::vector<id_ship> ship_list;
                     s_ship_move_info move_info;
 
-                    Gather_Player_Ships_At_Star(ai, ctx, ctx->player_idx, stage_point, &ship_list);
-                    SHIPMOVE::Evaluate_Fleet_Move(*world, ship_list, {game::e_star_destination::star, star}, &move_info, ctx->planning);
+                    Gather_Player_Ships_At_Star(&ai, &ctx, ctx.player_idx, stage_point, &ship_list);
+                    SHIPMOVE::Evaluate_Fleet_Move(world, ship_list, {game::e_star_destination::star, star}, &move_info, ctx.planning);
 
                     if (move_info.moving != 0) {
                         for (id_ship id : ship_list) {
-                            if (auto* ship = [&] { const auto entry = world->ships.find(id); return entry == world->ships.end() ? nullptr : &entry->second; }()) ship->mission = 6;
+                            if (const auto entry = world.ships.find(id); entry != world.ships.end()) entry->second.mission = 6;
                         }
-                        SHIPMOVE::Order_Fleet_Move(*world, ship_list, {game::e_star_destination::star, star}, &move_info);
-                        ai->players[i_ai].combat_ship_groups.erase(stage_point);
+                        SHIPMOVE::Order_Fleet_Move(world, ship_list, {game::e_star_destination::star, star}, &move_info);
+                        ai.players[i_ai].combat_ship_groups.erase(stage_point);
                     }
                 }
             }
 
-            if (ai->stars[star].enroute_strengths[i_ai][target_player.id][1] != 0) {
-                if (i_ai < MAX_PLAYERS) diplomac::Declare_War(ctx->player_idx, target_player);
+            if (ai.stars[star].enroute_strengths[i_ai][target_player.id][1] != 0) {
+                if (i_ai < MAX_PLAYERS) diplomac::Declare_War(world, ctx.player_idx, target_player);
             }
         }
     }
@@ -110,23 +110,23 @@ namespace AIMOVE {
 
         Delete_Already_Assigned_Planets(ctx, &work.colonizable);
 
-        Launch_Sneak_Attack(ai, ctx);
+        Launch_Sneak_Attack(*ai, context);
 
-        Launch_Attacks(ai, ctx, 6, 2);
+        Launch_Attacks(*ai, context, 6, 2);
 
         Intercept_Invaders(ai, ctx);
 
-        Launch_Attacks(ai, ctx, 1, 2);
+        Launch_Attacks(*ai, context, 1, 2);
 
         Assign_New_Colony_Ship_Destinations(ai, ctx, &work.colonizable);
 
-        Launch_Attacks(ai, ctx, 2, 2);
+        Launch_Attacks(*ai, context, 2, 2);
 
-        Launch_Attacks(ai, ctx, 6, 0);
+        Launch_Attacks(*ai, context, 6, 0);
 
-        Launch_Attacks(ai, ctx, 1, 0);
+        Launch_Attacks(*ai, context, 1, 0);
 
-        Launch_Attacks(ai, ctx, 2, 0);
+        Launch_Attacks(*ai, context, 2, 0);
 
         Move_Transports(ai, ctx);
 
@@ -140,24 +140,27 @@ namespace AIMOVE {
         work.complete = true;
     }
 
-    std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player, id_player target) {
+    static std::optional<s_attack_choice> Find_Opportunity_Attack_Aux(AIDATA::s_state& ai, game::s_game_state& world,
+        int16_t difficulty, int16_t strategic_combat, id_player player, id_player target, int16_t min_value, id_star source);
+
+    std::optional<s_threat> Player_Threatens_Player(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player, id_player target) {
         const uint32_t plr1 = legacy_world::Slot(player);
         const uint32_t plr2 = legacy_world::Slot(target);
 
         // Check if player is Trans-Dimensional or if Hyperspace Flux is active
-        if (world->players[plr1].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
-            if (ai->planning.hyperspace_flux) {
+        if (world.players[plr1].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
+            if (ai.planning.hyperspace_flux) {
                 return std::nullopt;
             }
         }
 
-        if (std::ssize(world->stars) < 1) {
+        if (std::ssize(world.stars) < 1) {
             return std::nullopt;
         }
 
-        for (const auto star_id : world->star_order) {
-            uint32_t current_strength = (uint32_t)ai->players[plr1].empire.strength_vs_player[plr2];
-            uint32_t possible_strength = (uint32_t)ai->stars[star_id].possible_strengths[plr1][plr2][0];
+        for (const auto star_id : world.star_order) {
+            uint32_t current_strength = (uint32_t)ai.players[plr1].empire.strength_vs_player[plr2];
+            uint32_t possible_strength = (uint32_t)ai.stars[star_id].possible_strengths[plr1][plr2][0];
 
             // AI logic: check if existing strength ratio allows for a threat/attack opportunity
             if ((current_strength >> 2) <= (possible_strength / 10)) {
@@ -269,14 +272,12 @@ namespace AIMOVE {
         }
     }
 
-    void __cdecl Launch_Attacks(AIDATA::s_state* ai, s_ai_movement_context* ctx, int mission_type, int min_pop) {
-        auto* world = ctx->world;
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
-        if (std::ssize(world->stars) > 0) {
-            for (const auto star_id : world->star_order) {
-                if (ai->players[i_ai].Find_Combat_Ships(star_id)) {
-                    AIMOVE::Find_Best_Attack_From_Star(ai, ctx, star_id, nullptr, mission_type, min_pop);
-                }
+    void Launch_Attacks(AIDATA::s_state& ai, s_ai_movement_context& ctx, int mission_type, int min_pop) {
+        const auto& world = *ctx.world;
+        const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
+        for (const auto star_id : world.star_order) {
+            if (ai.players[i_ai].Find_Combat_Ships(star_id)) {
+                Find_Best_Attack_From_Star(ai, ctx, star_id, nullptr, mission_type, min_pop);
             }
         }
     }
@@ -488,24 +489,13 @@ namespace AIMOVE {
         return (uint32_t)((int32_t)ship->d.size + 1);
     }
 
-    std::optional<s_attack_choice> Find_Opportunity_Attack(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, id_player player_id, id_player target_id, int16_t threshold) {
-        const uint32_t player_idx = legacy_world::Slot(player_id);
-        const uint32_t target_idx = legacy_world::Slot(target_id);
-        if (ai->initialized) {
-            if (world->players[player_idx].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
-                if (ai->planning.hyperspace_flux) {
-                    return std::nullopt;
-                }
-            }
-            const auto source = world->players[player_idx].offensive_stagepoint;
-            if (!world->stars.contains(source)) return std::nullopt;
-            return Find_Opportunity_Attack_Aux(
-                ai, world, difficulty, strategic_combat, player_id,
-                target_id,
-                threshold,
-                source);
-        }
-        return std::nullopt;
+    std::optional<s_attack_choice> Find_Opportunity_Attack(AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, id_player player_id, id_player target_id, int16_t threshold) {
+        if (!ai.initialized) return std::nullopt;
+        const auto& player = world.players[player_id.id];
+        if (player.traits[TRAIT_TRANS_DIMENSIONAL] == 0 && ai.planning.hyperspace_flux) return std::nullopt;
+        const auto source = player.offensive_stagepoint;
+        if (!world.stars.contains(source)) return std::nullopt;
+        return Find_Opportunity_Attack_Aux(ai, world, difficulty, strategic_combat, player_id, target_id, threshold, source);
     }
 
 
@@ -1577,19 +1567,39 @@ namespace AIMOVE {
         }
     }
 
-    void Find_Best_Attack_From_Star(AIDATA::s_state* ai, s_ai_movement_context* ctx, id_star star_id, s_attack_info* target_info, int mission_type, int min_pop) {
-        auto* world = ctx->world;
-        const uint32_t star_idx = game::Star_Row(*world, star_id);
-        const uint32_t i_ai = legacy_world::Slot(ctx->player_idx);
+    static void Dispatch_Assault(game::s_game_state& world, AIDATA::s_state& ai,
+        const s_ai_movement_context& ctx, id_star source, std::span<const id_ship> fleet,
+        std::span<const id_colony> candidates, std::span<uint16_t> scores, std::span<const int8_t> missions,
+        uint16_t max_score) {
+        for (auto& score : scores) {
+            if (static_cast<uint32_t>(score) * 3 < static_cast<uint32_t>(max_score) * 2) score = 0;
+        }
+        const auto choice = RUSS::Choose_Weighted_Index_U16(world, scores.data(), scores.size());
+        if (!choice) return;
+
+        const auto planet = world.colonies.at(candidates[*choice]).planet_id;
+        const game::s_star_destination destination{game::e_star_destination::star, world.planets.at(planet).star_id};
+        ai.players[ctx.player_idx.id].combat_ship_groups.erase(source);
+        s_ship_move_info move_info;
+        SHIPMOVE::Evaluate_Fleet_Move(world, fleet, destination, &move_info, ctx.planning);
+        SHIPMOVE::Order_Fleet_Move(world, fleet, destination, &move_info);
+        for (auto ship = fleet.rbegin(); ship != fleet.rend(); ++ship) {
+            if (const auto entry = world.ships.find(*ship); entry != world.ships.end()) entry->second.mission = missions[*choice];
+        }
+    }
+
+    void Find_Best_Attack_From_Star(AIDATA::s_state& ai, s_ai_movement_context& ctx, id_star star_id, s_attack_info* target_info, int mission_type, int min_pop) {
+        auto& world = *ctx.world;
+        const uint32_t i_ai = legacy_world::Slot(ctx.player_idx);
         s_attack_info target_info_copy;
         s_attack_info* filtered_attack = nullptr;
         uint16_t max_score = 0;
         bool valid_target_found = false;
 
         s_ship_move_info move_info;
-        std::vector<uint8_t> visited_stars(std::ssize(world->stars), 0);
+        std::vector<uint8_t> visited_stars(std::ssize(world.stars), 0);
         std::vector<game::id_colony> candidates;
-        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(*world)) candidates.push_back(id);
+        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(world)) candidates.push_back(id);
         std::vector<int8_t> mission_array(candidates.size());
         std::vector<uint16_t> scores(candidates.size(), 0);
         std::vector<id_ship> ship_list;
@@ -1601,16 +1611,16 @@ namespace AIMOVE {
             filtered_attack = &target_info_copy;
         }
 
-        Gather_Player_Ships_At_Star(ai, ctx, ctx->player_idx, star_id, &ship_list);
+        Gather_Player_Ships_At_Star(&ai, &ctx, ctx.player_idx, star_id, &ship_list);
 
         if (!candidates.empty()) {
             for (size_t i = 0; i < candidates.size(); ++i) {
-                const auto& colony = world->colonies.at(candidates[i]);
+                const auto& colony = world.colonies.at(candidates[i]);
                 int8_t owner = legacy_world::Encode_Player_Slot(colony.owner);
 
                 if (owner != -1) {
                     if (target_info == nullptr) {
-                        if (!AI_May_Attack_Player(world, ctx->player_idx, colony.owner)) {
+                        if (!AI_May_Attack_Player(&world, ctx.player_idx, colony.owner)) {
                             continue;
                         }
                     } else {
@@ -1620,15 +1630,15 @@ namespace AIMOVE {
                     }
 
                     const auto planet_idx = colony.planet_id;
-                    const auto target_id = world->planets.at(planet_idx).star_id;
-                    const auto target_row = game::Star_Row(*world, target_id);
+                    const auto target_id = world.planets.at(planet_idx).star_id;
+                    const auto target_row = game::Star_Row(world, target_id);
 
                     if (target_row >= 0 && visited_stars[target_row] == 0) {
-                        if ((ai->stars[target_id].in_range.test_slot(i_ai)) != 0) {
-                            SHIPMOVE::Evaluate_Fleet_Move(*world, ship_list, {game::e_star_destination::star, target_id}, &move_info, ctx->planning);
+                        if ((ai.stars[target_id].in_range.test_slot(i_ai)) != 0) {
+                            SHIPMOVE::Evaluate_Fleet_Move(world, ship_list, {game::e_star_destination::star, target_id}, &move_info, ctx.planning);
 
                             if (move_info.moving != 0 && (uint8_t)move_info.turns_left < FORECAST_TURN_COUNT) {
-                                uint16_t score = Compute_Attack_Worthiness(ai, ctx, candidates[i], ship_list, (uint8_t)move_info.turns_left, &mission_array[i], &visited_stars[target_row], filtered_attack, min_pop);
+                                uint16_t score = Compute_Attack_Worthiness(&ai, &ctx, candidates[i], ship_list, (uint8_t)move_info.turns_left, &mission_array[i], &visited_stars[target_row], filtered_attack, min_pop);
                                 scores[i] = score;
 
                                 if (score != 0) {
@@ -1680,31 +1690,7 @@ namespace AIMOVE {
         }
 
         if (valid_target_found && target_info == nullptr) {
-            for (size_t i = 0; i < candidates.size(); ++i) {
-                // Drop scores below 2/3 of maximum
-                if ((uint32_t)scores[i] * 3 < (uint32_t)max_score * 2) {
-                    scores[i] = 0;
-                }
-            }
-
-            auto best_colony = RUSS::Choose_Weighted_Index_U16(scores.data(), candidates.size());
-            if (!best_colony) {
-                return;
-            }
-            const auto best_position = *best_colony;
-
-            int8_t best_mission = mission_array[best_position];
-            const auto best_planet_idx = world->colonies.at(candidates[best_position]).planet_id;
-            const auto best_star_id = world->planets.at(best_planet_idx).star_id;
-
-            ai->players[i_ai].combat_ship_groups.erase(star_id);
-
-            SHIPMOVE::Evaluate_Fleet_Move(*world, ship_list, {game::e_star_destination::star, best_star_id}, &move_info, ctx->planning);
-            SHIPMOVE::Order_Fleet_Move(*world, ship_list, {game::e_star_destination::star, best_star_id}, &move_info);
-
-            for (auto ship = ship_list.rbegin(); ship != ship_list.rend(); ++ship) {
-                if (auto* record = [&] { const auto entry = world->ships.find(*ship); return entry == world->ships.end() ? nullptr : &entry->second; }()) record->mission = best_mission;
-            }
+            Dispatch_Assault(world, ai, ctx, star_id, ship_list, candidates, scores, mission_array, max_score);
         }
     }
 
@@ -2301,23 +2287,23 @@ namespace AIMOVE {
         return false;
     }
 
-    std::optional<s_attack_choice> Find_Opportunity_Attack_Aux(
-        AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
+    static std::optional<s_attack_choice> Find_Opportunity_Attack_Aux(
+        AIDATA::s_state& ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
         id_player player,
         id_player target_player,
         int16_t min_value,
         id_star star_id) {
         const uint32_t player_id = legacy_world::Slot(player);
-        if (ai->players[player_id].Find_Combat_Ships(star_id) &&
+        if (ai.players[player_id].Find_Combat_Ships(star_id) &&
             difficulty > GAME_DIFFICULTY_EASY) {
             AIDATA::s_movement_workspace work;
-            s_ai_movement_context context{player, &world->players[player_id], &work, world, difficulty, strategic_combat, ai->planning};
+            s_ai_movement_context context{player, &world.players[player_id], &work, &world, difficulty, strategic_combat, ai.planning};
             s_attack_info attack_info{};
 
             attack_info.target_player = target_player;
             attack_info.minimum_strength_ratio_percent = min_value;
 
-            Find_Best_Attack_From_Star(ai, &context, star_id, &attack_info, 1, 2);
+            Find_Best_Attack_From_Star(ai, context, star_id, &attack_info, 1, 2);
 
             if (attack_info.target_planet) {
                 return s_attack_choice{*attack_info.target_planet, attack_info.colony_value, (int32_t)attack_info.strength_ratio_percent};

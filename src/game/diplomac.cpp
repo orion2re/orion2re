@@ -680,6 +680,49 @@ namespace diplomac {
 
     static void Modifier_Diplomacy_Adjustments(game::s_game_state& state);
 
+    static void Resolve_Delayed_Diplomacy_Orders(game::s_game_state& state) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                const auto& target = state.players[j];
+                if (i == j || player.eliminated || target.eliminated) continue;
+
+                switch (player.delayed_diplomacy_orders[j]) {
+                    case 0: Declare_War(state, player.id, target.id); break;
+                    case 1: Declare_Peace(state, player.id, target.id); break;
+                    case 2: Break_Treaties(state, player.id, target.id); break;
+                }
+                player.delayed_diplomacy_orders[j] = -1;
+            }
+        }
+    }
+
+    static void Refresh_Opportunity_Attacks(game::s_game_state& state, AIDATA::s_state& ai) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                const auto& target = state.players[j];
+                std::optional<AIMOVE::s_attack_choice> attack;
+                if (!player.eliminated && player.objectives != PLAYER_OBJECTIVE_HUMAN &&
+                    EVENTS::Event_Check_Hyperspace_Flux(state) == 0 &&
+                    i != j && !target.eliminated && target.objectives == PLAYER_OBJECTIVE_HUMAN &&
+                    player.contact[j] == 1 && player.within_range[j] == 1) {
+                    attack = AIMOVE::Find_Opportunity_Attack(ai, state, state.rules.game_difficulty,
+                        state.rules.strategic_combat_flag, player.id, target.id, 100);
+                }
+                player.opportunity_planet_id[j] = attack ? attack->planet_id : game::NO_PLANET;
+                player.opportunity_planet_value[j] = attack ? attack->colony_value : 0;
+                player.opportunity_actual_attacker_ratio[j] = attack ? attack->strength_ratio_percent : 0;
+            }
+        }
+    }
+
+    void Prepare_Turn_Diplomacy(game::s_game_state& state, AIDATA::s_state& ai) {
+        Resolve_Delayed_Diplomacy_Orders(state);
+        Refresh_Opportunity_Attacks(state, ai);
+        Clear_Diplomacy_Messages(state);
+    }
+
     void Clear_Diplomacy_Messages(game::s_game_state& state) {
         Modifier_Diplomacy_Adjustments(state);
 
@@ -2235,7 +2278,7 @@ namespace diplomac {
                 const auto& second = players[p2];
                 if (first.objectives == PLAYER_OBJECTIVE_HUMAN && second.objectives != PLAYER_OBJECTIVE_HUMAN && first.treaty[p2] != 2) {
                     const auto& rules = state.rules;
-                    auto threat = AIMOVE::Player_Threatens_Player(&ai, &state, rules.game_difficulty,
+                    auto threat = AIMOVE::Player_Threatens_Player(ai, state, rules.game_difficulty,
                         rules.strategic_combat_flag, first.id, second.id);
                     if (threat) {
                         game::id_colony col_idx = state.planets.at(threat->attack.planet_id).colony_id;

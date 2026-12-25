@@ -65,6 +65,7 @@ namespace diplomac {
     void __cdecl Start_Research_Treaty(game::id_player player_idx, game::id_player other_idx);
 
     void Clear_Diplomacy_Messages(game::s_game_state& state);
+    void Prepare_Turn_Diplomacy(game::s_game_state& state, AIDATA::s_state& ai);
     void Diplomacy_Growth(game::s_game_state& state, AIDATA::s_state& ai);
 
     void Determine_First_Contacts(game::s_game_state& state);
