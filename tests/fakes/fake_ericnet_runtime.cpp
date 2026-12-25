@@ -138,6 +138,11 @@ namespace COLBLDG {
             player, &game::current_state.players.at(player.id).ship_designs[design_idx],
             colony_idx);
     }
+
+    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony) {
+        return Create_Ship_From_Design(state, player, &state.players.at(player.id).ship_designs[design_idx], colony,
+            state.rules.strategic_combat_flag != 0);
+    }
 }
 
 namespace COLCALC {
@@ -151,6 +156,10 @@ namespace COLCALC {
 
     short __cdecl Colony_Race_Pop_Limit(const s_colony*, int16_t) {
         return 10;
+    }
+
+    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony* colony, int16_t group) {
+        return Colony_Race_Pop_Limit(colony, group);
     }
 
     void __cdecl Compute_Star_Colony_Stuff(s_star_data*) {}
@@ -179,6 +188,10 @@ namespace INITSHIP {
     void __cdecl Load_Outpost_Ship_Design(game::id_player, s_ship_design* design) {
         *design = {};
         design->ship_type = SHIP_TYPE_OUTPOST;
+    }
+
+    void Load_Outpost_Ship_Design(const game::s_game_state&, game::id_player player, s_ship_design* design) {
+        Load_Outpost_Ship_Design(player, design);
     }
 }
 

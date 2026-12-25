@@ -171,7 +171,7 @@ namespace MAPGEN {
         return Generate_Mineral_Class(current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)));
     }
 
-    static int8_t Generate_Mineral_Class(game::s_game_state& state, const s_star_data& star) {
+    int8_t Generate_Mineral_Class(game::s_game_state& state, const s_star_data& star) {
         int32_t random_roll = game_random::Random(state, 10);
         int8_t spectral_class = star.spectral_class;
 
@@ -277,6 +277,11 @@ namespace MAPGEN {
 
     void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet, bool companion_star) {
         Generate_Satellite(current_state, planet, star, food_planet, companion_star);
+    }
+
+    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food_planet) {
+        const auto* generation = &state == &current_state ? s_map_generation_scope::Get() : nullptr;
+        Generate_Satellite(state, planet, state.stars.at(star), food_planet, generation && generation->rolls.companion_star);
     }
 
     void __cdecl Set_Secondary_Planet_Data(s_planet_data& planet, int16_t star_idx) {

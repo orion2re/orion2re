@@ -12,6 +12,7 @@ namespace HAROLD {
     bool __cdecl Is_Home_Star(int16_t star_idx);
 
     uint8_t __cdecl N_Planets_In_System(int16_t star_idx);
+    uint8_t N_Planets_In_System(const game::s_game_state& state, int16_t star_idx);
 
     int16_t __cdecl N_Colony_Owners(int16_t star_idx);
 
@@ -20,6 +21,7 @@ namespace HAROLD {
     void __cdecl Set_Wormhole_Id(int16_t star_idx, uint8_t* star_bitmap);
 
     int16_t __cdecl N_Food_Planets_In_System(int16_t system_index);
+    int16_t N_Food_Planets_In_System(const game::s_game_state& state, int16_t system_index);
 
     bool __cdecl Star_Is_Orion(int16_t star_idx);
 

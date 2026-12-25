@@ -768,6 +768,10 @@ namespace INITSHIP {
     }
 
     void __cdecl Load_Outpost_Ship_Design(game::id_player player, s_ship_design* design) {
+        Load_Outpost_Ship_Design(game::current_state, player, design);
+    }
+
+    void Load_Outpost_Ship_Design(const game::s_game_state& state, game::id_player player, s_ship_design* design) {
         const auto owner = factions::From_Player(player);
         struct_::Clear_Structure(design, sizeof(*design));
 
@@ -776,13 +780,13 @@ namespace INITSHIP {
         design->size = landers_size_class;
         design->ship_type = SHIP_TYPE_OUTPOST;
         design->shield_type = SHIELD_NO_SHIELD;
-        design->ftl_type = static_cast<int8_t>(Best_Warp_Drive(owner));
+        design->ftl_type = static_cast<int8_t>(Best_Warp_Drive(state, owner));
         design->computer_type = COMPUTER_NO_COMPUTER;
 
-        design->armor_type = (int8_t)Best_Armor(owner);
+        design->armor_type = (int8_t)Best_Armor(state, owner);
 
         struct_::Set_Bit_Field(design->special_device_flags, SPECIAL_EXTENDED_FUEL_TANKS);
-        Equip_Lander_Tech(game::current_state, player, design, lander_tech.outpost_ship,
+        Equip_Lander_Tech(state, player, design, lander_tech.outpost_ship,
             lander_ship_uses_stealth.outpost_ship != 0);
 
         design->picture_num = 46 /* '.' */;
@@ -790,7 +794,7 @@ namespace INITSHIP {
         design->speed = static_cast<uint8_t>(TECHDATA::drives[design->ftl_type].warp_speed);
         design->combat_speed = static_cast<int8_t>(TECHDATA::drives[design->ftl_type].combat_speed_min[design->size]);
 
-        design->cost = static_cast<int16_t>(COLCALC::Ship_Type_Cost_For_Player(SHIP_TYPE_OUTPOST, player));
+        design->cost = static_cast<int16_t>(COLCALC::Ship_Type_Cost_For_Player(state, SHIP_TYPE_OUTPOST, player));
     }
 
     void __cdecl Load_Doom_Star_Ship_Design(
