@@ -24,6 +24,17 @@ namespace COMBFIND {
         uint8_t nonplayer = 0;
     };
 
+    struct s_colony_victory_effects {
+        void (*bombard)(game::s_game_state&, s_combat_bomb_result&) = nullptr;
+        void (*show_damage)(game::id_player, s_combat_bomb_result&) = nullptr;
+        void (*show_invasion)(game::id_player, game::id_colony, s_battle_results_info&) = nullptr;
+    };
+
+    // Resolve an already-won encounter; the caller supplies bombardment hit generation.
+    bool Resolve_Automated_Colony_Victory(game::s_game_state& world, std::span<const game::id_ship> fleet,
+        game::owner_slot attacker, game::id_colony colony, s_star_presence& presence, s_battle_results& results,
+        const game::s_tech_grant_context& tech_grant, const s_colony_victory_effects& effects);
+
     struct s_combat_selection {
         s_combfind_target target{};
         s_star_presence* current_star = nullptr;
@@ -148,11 +159,6 @@ namespace COMBFIND {
     int32_t __cdecl Do_Bombardment(game::owner_slot attacker, game::id_colony colony_idx);
 
 
-    int32_t __cdecl N_Enemy_Stars_In_Range(game::id_player player, game::id_player enemy);
-
-    int32_t __cdecl N_Enemy_Stars(game::id_player player);
-
-    bool Player_Owns_Transports(game::id_player player, int16_t star_idx);
 
     void __cdecl GNN_Reports_Combat(game::owner_slot first, game::owner_slot second);
 

@@ -33,6 +33,7 @@ namespace BOMB {
      * @return Hit strength consumed, or 0 if no damage can be applied.
      */
     int32_t __cdecl Resolve_Bomb_Hit(s_colony* colony, s_combat_bomb_result* bomb_result, int32_t available_bomb_strength);
+    int32_t Resolve_Bomb_Hit(game::s_game_state& state, s_colony* colony, s_combat_bomb_result* result, int32_t strength);
 
     /**
      * Applies one biological attack hit against a colony.
@@ -40,6 +41,7 @@ namespace BOMB {
      * @param bomb_result Accumulator for combat damage results.
      */
     void __cdecl Resolve_Biological_Hit(s_colony* colony, s_combat_bomb_result* bomb_result);
+    void Resolve_Biological_Hit(game::s_game_state& state, s_colony* colony, s_combat_bomb_result* result);
 
     /**
      * Resolves all pending bomb and bio hits stored in a combat result.

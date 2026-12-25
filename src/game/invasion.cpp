@@ -547,7 +547,7 @@ namespace invasion {
         state.players[new_owner_idx].captured_population += (uint8_t)colony->n_pops;
     }
 
-    static void Change_Colony_Ownership(game::s_game_state& state, game::id_colony colony_id,
+    void Change_Colony_Ownership(game::s_game_state& state, game::id_colony colony_id,
         s_colony* colony, game::id_player new_owner, s_battle_results_info* results,
         const game::s_tech_grant_context& tech_grant) {
         if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;

@@ -185,6 +185,10 @@ namespace MOX {
 
 namespace OFFICER {
     bool __cdecl Officer_Has_General_Skill(game::id_player, game::id_leader leader, int16_t skill_idx) {
+        return Officer_Has_General_Skill(game::current_state, leader, skill_idx);
+    }
+
+    bool Officer_Has_General_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {
         uint32_t skill_mask = 0;
         if (skill_idx == 0) {
             skill_mask = LEADER_GENERAL_SKILL_ASSASSIN;
@@ -193,7 +197,7 @@ namespace OFFICER {
         } else if (skill_idx == 49) {
             skill_mask = LEADER_GENERAL_SKILL_TELEPATH2;
         }
-        return leader.id < MAX_LEADERS && (game::current_state.leaders.at(leader.id).general_skills & skill_mask) != 0;
+        return leader.id < MAX_LEADERS && (state.leaders.at(leader.id).general_skills & skill_mask) != 0;
     }
 }
 
