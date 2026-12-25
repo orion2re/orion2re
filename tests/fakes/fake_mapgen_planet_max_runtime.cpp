@@ -467,12 +467,22 @@ namespace RUSS {
         return weighted_choices[weighted_choice_index++];
     }
 
+    int16_t Get_Weighted_Choice_Char(game::s_game_state&, const uint8_t*, int16_t count) {
+        return Get_Weighted_Choice_Char(nullptr, count);
+    }
+
     int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count) {
         if (count == SYSTEM_SPECIAL_COUNT) {
             memcpy(last_short_weights, weights, sizeof(last_short_weights));
         }
         if (weighted_choice_index >= weighted_choice_count) return -1;
         return weighted_choices[weighted_choice_index++];
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
+        const auto choice = Get_Weighted_Choice_Short(weights, static_cast<int16_t>(count));
+        if (choice < 0) return std::nullopt;
+        return static_cast<uint32_t>(choice);
     }
 }
 

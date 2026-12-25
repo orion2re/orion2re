@@ -122,12 +122,12 @@ namespace MAPGEN {
         return Generate_Orbit(current_state.stars.at(game::Star_Key_At_Slot(current_state, star_id)));
     }
 
-    int8_t Generate_Orbit(const s_star_data& star) {
+    static int8_t Generate_Orbit(game::s_game_state& state, const s_star_data& star) {
         uint8_t weights[5];
         bool available_orbit_has_weight = false;
 
         for (int i = 0; i < 5; ++i) {
-            weights[i] = satellite_orbit_weight[i][current_state.rules.galaxy_age];
+            weights[i] = satellite_orbit_weight[i][state.rules.galaxy_age];
             if (star.orbit_planet_ids[i] == game::NO_PLANET && weights[i] != 0) {
                 available_orbit_has_weight = true;
             }
@@ -136,7 +136,7 @@ namespace MAPGEN {
         if (available_orbit_has_weight) {
             int16_t choice;
             do {
-                choice = RUSS::Get_Weighted_Choice_Char(weights, 5);
+                choice = RUSS::Get_Weighted_Choice_Char(state, weights, 5);
             } while (choice >= 0 && star.orbit_planet_ids[choice] != game::NO_PLANET);
             if (choice >= 0) return (int8_t)choice;
         }
@@ -147,8 +147,12 @@ namespace MAPGEN {
         return 0;
     }
 
-    uint8_t __cdecl Generate_Size() {
-        int32_t rand_val = game_random::Random(10);
+    int8_t Generate_Orbit(const s_star_data& star) {
+        return Generate_Orbit(current_state, star);
+    }
+
+    static uint8_t Generate_Size(game::s_game_state& state) {
+        int32_t rand_val = game_random::Random(state, 10);
 
         for (int16_t i = 0; i < PLANET_SIZE_COUNT; ++i) {
             int16_t threshold = (int16_t)(int8_t)MOX::planet_size_table[i];
@@ -161,12 +165,14 @@ namespace MAPGEN {
         return 0xFF;
     }
 
+    uint8_t __cdecl Generate_Size() { return Generate_Size(current_state); }
+
     int8_t __cdecl Generate_Mineral_Class(int16_t star_idx) {
         return Generate_Mineral_Class(current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)));
     }
 
-    int8_t Generate_Mineral_Class(const s_star_data& star) {
-        int32_t random_roll = game_random::Random(10);
+    static int8_t Generate_Mineral_Class(game::s_game_state& state, const s_star_data& star) {
+        int32_t random_roll = game_random::Random(state, 10);
         int8_t spectral_class = star.spectral_class;
 
         if (spectral_class >= STAR_CLASS_B && spectral_class < STAR_CLASS_BLACK_HOLE) {
@@ -174,6 +180,10 @@ namespace MAPGEN {
         }
 
         return -1;
+    }
+
+    int8_t Generate_Mineral_Class(const s_star_data& star) {
+        return Generate_Mineral_Class(current_state, star);
     }
 
     /**
@@ -184,7 +194,7 @@ namespace MAPGEN {
      * @return The generated satellite type identifier.
      */
     template<class SpectralClass>
-    static uint8_t Generate_Satellite_Type_For(SpectralClass spectral_class, int8_t orbit, bool& companion_star) {
+    static uint8_t Generate_Satellite_Type_For(game::s_game_state& state, SpectralClass spectral_class, int8_t orbit, bool& companion_star) {
         if (orbit < 0 || orbit >= 5) return MAPGEN_SATELLITE_ASTEROID;
         if (orbit == 0) {
             bool valid_type_exists = false;
@@ -201,12 +211,12 @@ namespace MAPGEN {
 
         do {
             // Randomly roll for a satellite type based on weightings in the data table
-            roll = (int16_t)(game_random::Random(10) - 1);
+            roll = (int16_t)(game_random::Random(state, 10) - 1);
 
             satellite_type = MOX::orbit_to_satellite_type[roll][orbit];
 
             if (satellite_type == MAPGEN_SATELLITE_COMPANION_STAR) {
-                int chance = game_random::Random(100);
+                int chance = game_random::Random(state, 100);
 
                 // If the roll is specific and it's the inner-most orbit, try to spawn a binary companion
                 if (roll == 1 && chance < 11 && orbit == 0) {
@@ -232,13 +242,13 @@ namespace MAPGEN {
     }
 
     uint8_t Generate_Satellite_Type(int16_t star_idx, int8_t orbit, bool& companion_star) {
-        return Generate_Satellite_Type_For([&] {
+        return Generate_Satellite_Type_For(current_state, [&] {
             return current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)).spectral_class;
         }, orbit, companion_star);
     }
 
     uint8_t Generate_Satellite_Type(const s_star_data& star, int8_t orbit, bool& companion_star) {
-        return Generate_Satellite_Type_For([&] { return star.spectral_class; }, orbit, companion_star);
+        return Generate_Satellite_Type_For(current_state, [&] { return star.spectral_class; }, orbit, companion_star);
     }
 
     /**
@@ -250,16 +260,23 @@ namespace MAPGEN {
             food_planet, generation && generation->rolls.companion_star);
     }
 
-    void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet, bool companion_star) {
+    static int8_t Generate_Climate(game::s_game_state& state, int16_t planet_group, bool food_planet);
+
+    static void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, const s_star_data& star,
+        bool food_planet, bool companion_star) {
         planet.star_id = star.id;
-        planet.size = Generate_Size();
-        planet.mineral_class = Generate_Mineral_Class(star);
-        Get_Climate_Modifier(planet.mineral_class);
+        planet.size = Generate_Size(state);
+        planet.mineral_class = Generate_Mineral_Class(state, star);
+        if (&state == &current_state) Get_Climate_Modifier(planet.mineral_class);
         planet.gravity_class = Generate_Gravity_Class(planet);
         planet.group = (int8_t)Get_Planet_Group(planet, star, companion_star);
-        planet.climate = Generate_Climate(planet.group, food_planet);
-        planet.climate_bg_type = (int8_t)(game_random::Random(3) - 1);
+        planet.climate = Generate_Climate(state, planet.group, food_planet);
+        planet.climate_bg_type = (int8_t)(game_random::Random(state, 3) - 1);
         Set_Secondary_Planet_Data(planet, star);
+    }
+
+    void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet, bool companion_star) {
+        Generate_Satellite(current_state, planet, star, food_planet, companion_star);
     }
 
     void __cdecl Set_Secondary_Planet_Data(s_planet_data& planet, int16_t star_idx) {
@@ -335,15 +352,16 @@ namespace MAPGEN {
      * If the galaxy is young or normal, it uses one weight table; if old, another.
      * If forced to be a food planet, it ensures the chosen climate supports agriculture.
      */
-    int8_t Generate_Climate(int16_t planet_group, bool food_planet) {
+    static int8_t Generate_Climate(game::s_game_state& state, int16_t planet_group, bool food_planet) {
         uint8_t weights[PLANET_CLIMATE_COUNT];
         memset(&weights, 0, sizeof(weights));
 
         // 1. Determine weights based on planet group and galaxy age
+        const auto age = &state == &current_state ? MOX::g_galaxy_age : state.rules.galaxy_age;
         for (int i = 0; i < PLANET_CLIMATE_COUNT; ++i) {
-            if (MOX::g_galaxy_age <= GALAXY_AGE_AVERAGE) {
+            if (age <= GALAXY_AGE_AVERAGE) {
                 weights[i] = MOX::normal_gal_climate_roll_table[i][planet_group];
-            } else if (MOX::g_galaxy_age == GALAXY_AGE_OLD) {
+            } else if (age == GALAXY_AGE_OLD) {
                 weights[i] = MOX::old_gal_climate_roll_table[i][planet_group];
             }
         }
@@ -371,36 +389,48 @@ namespace MAPGEN {
         // 3. Perform weighted selection if no unique result was forced
         if (result == -1) {
             if (!food_planet) {
-                result = RUSS::Get_Weighted_Choice_Char(weights, PLANET_CLIMATE_COUNT);
+                result = RUSS::Get_Weighted_Choice_Char(state, weights, PLANET_CLIMATE_COUNT);
             } else if (match_count > 0) {
                 do {
-                    result = RUSS::Get_Weighted_Choice_Char(weights, PLANET_CLIMATE_COUNT);
+                    result = RUSS::Get_Weighted_Choice_Char(state, weights, PLANET_CLIMATE_COUNT);
                 } while (result >= 0 && MOX::food_per_farmer_table[result] == 0);
             }
         }
         return result >= 0 ? (int8_t)result : PLANET_CLIMATE_TERRAN;
     }
 
+    int8_t Generate_Climate(int16_t planet_group, bool food_planet) {
+        return Generate_Climate(current_state, planet_group, food_planet);
+    }
+
     void Enforce_Configured_Planet_Max(std::span<const int16_t> food_worlds) {
-        if (std::ssize(current_state.stars) <= ORIGINAL_MAX_STARS) {
+        Enforce_Configured_Planet_Max(current_state, food_worlds);
+    }
+
+    void Enforce_Configured_Planet_Max(game::s_game_state& state, std::span<const int16_t> food_worlds) {
+        if (std::ssize(state.stars) <= ORIGINAL_MAX_STARS) {
             if (planet_limit == 0) return;
-            Enforce_Planet_Max(planet_limit, food_worlds);
+            Enforce_Planet_Max(state, planet_limit, food_worlds);
         } else {
-            Enforce_Planet_Max(MAX_PLANETS, food_worlds);
+            Enforce_Planet_Max(state, MAX_PLANETS, food_worlds);
         }
     }
 
-    std::vector<game::id_planet> Choose_Planets_To_Prune(
+    static std::vector<game::id_planet> Choose_Planets_To_Prune(game::s_game_state& state,
         std::vector<game::id_planet> candidates, int live_count, int limit) {
         std::vector<game::id_planet> removed;
         while (limit <= live_count && !candidates.empty()) {
-            const size_t choice = game_random::Random(static_cast<uint32_t>(candidates.size())) - 1;
+            const size_t choice = game_random::Random(state, static_cast<uint32_t>(candidates.size())) - 1;
             removed.push_back(candidates[choice]);
             candidates[choice] = candidates.back();
             candidates.pop_back();
             --live_count;
         }
         return removed;
+    }
+
+    std::vector<game::id_planet> Choose_Planets_To_Prune(std::vector<game::id_planet> candidates, int live_count, int limit) {
+        return Choose_Planets_To_Prune(current_state, std::move(candidates), live_count, limit);
     }
 
     void Prune_Planet_Roster(game::s_game_state& state,
@@ -413,26 +443,31 @@ namespace MAPGEN {
                 candidates.push_back(id);
             }
         }
-        const auto removed = Choose_Planets_To_Prune(std::move(candidates), static_cast<int>(state.planets.size()), limit);
+        const auto removed = Choose_Planets_To_Prune(state, std::move(candidates), static_cast<int>(state.planets.size()), limit);
         for (const auto id : removed) game::Erase_Planet(state, id);
     }
 
     void Enforce_Planet_Max(int16_t max_planets, std::span<const int16_t> food_worlds) {
-        if (max_planets > static_cast<int>(current_state.planets.size())) return;
+        Enforce_Planet_Max(current_state, max_planets, food_worlds);
+    }
+
+    void Enforce_Planet_Max(game::s_game_state& state, int16_t max_planets, std::span<const int16_t> food_worlds) {
+        if (max_planets > static_cast<int>(state.planets.size())) return;
 
         std::array<uint8_t, MAX_STARS> protected_stars{};
         protected_stars[0] = special_generation_config.generate_orion != 0;
         for (const auto star : food_worlds) {
-            if (star >= 0 && star < std::ssize(current_state.stars)) protected_stars[star] = 1;
+            if (star >= 0 && star < std::ssize(state.stars)) protected_stars[star] = 1;
         }
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            const auto home = current_state.planets.find(game::current_state.players[i].home_planet_id);
-            if (home != current_state.planets.end() && game::Star_Row(current_state, home->second.star_id) >= 0 && game::Star_Row(current_state, home->second.star_id) < MAX_STARS) {
-                protected_stars[game::Star_Row(current_state, home->second.star_id)] = 1;
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto home = state.planets.find(state.players[i].home_planet_id);
+            if (home != state.planets.end()) {
+                const auto row = game::Star_Row(state, home->second.star_id);
+                if (row >= 0 && row < MAX_STARS) protected_stars[row] = 1;
             }
         }
 
-        if (capture::Check_Release_Version() == 0) {
+        if (&state == &current_state && capture::Check_Release_Version() == 0) {
             const int gas_giant_count = Gas_Giants();
             const int original_count = static_cast<int>(current_state.planets.size());
             RUSS::PFMT(0, 1, "Colony Planets: %d  Max: %d  Planet Count: %d  Removing %d planets",
@@ -440,17 +475,22 @@ namespace MAPGEN {
                 original_count - gas_giant_count - max_planets);
             key::Wait_For_Key();
         }
-        Prune_Planet_Roster(current_state, protected_stars, max_planets);
+        Prune_Planet_Roster(state, protected_stars, max_planets);
 
-        Clear_Planets_In_Star_Structure();
-        for (const auto& [id, planet] : current_state.planets) {
-            game::current_state.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] = id;
+        for (auto& [key, star] : state.stars) std::ranges::fill(star.orbit_planet_ids, game::NO_PLANET);
+        for (const auto& [id, planet] : state.planets) {
+            state.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] = id;
         }
     }
 
-    static void Choose_Orbit_Special(const std::array<s_planet_data*, 5>& orbits,
+    static void Choose_Orbit_Special(game::s_game_state& state, const std::array<s_planet_data*, 5>& orbits,
         s_star_data& star, int16_t* wormhole_out, int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask,
-        s_generation_rolls& rolls, uint8_t galaxy_size) {
+        s_generation_rolls& rolls, bool allow_monsters) {
+        const auto galaxy_size = state.rules.galaxy_size;
+        const auto choose = [&](const uint16_t* weights, int count) -> int16_t {
+            const auto index = RUSS::Choose_Weighted_Index_U16(state, weights, count);
+            return index ? static_cast<int16_t>(*index) : -1;
+        };
         uint16_t valid_planets[5] = {0};
         uint16_t large_planets[5] = {0};
         uint16_t habitable_planets[5] = {0};
@@ -502,13 +542,13 @@ namespace MAPGEN {
                 } else if (s == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS) { // Ancient Artifacts
                     system_weights[s] = (has_habitable) ? MOX::planet_special_weighted_chance[s] : 0;
                 } else if (s == SYSTEM_SPECIAL_SPACE_MONSTER) { // Space Monster
-                    system_weights[s] = (MOX2::user_wants_n_space_monsters) ? MOX::planet_special_weighted_chance[s] : 0;
+                    system_weights[s] = allow_monsters ? MOX::planet_special_weighted_chance[s] : 0;
                 } else {
                     system_weights[s] = MOX::planet_special_weighted_chance[s];
                 }
             }
 
-            int16_t choice = RUSS::Get_Weighted_Choice_Short(system_weights, SYSTEM_SPECIAL_COUNT);
+            int16_t choice = choose(system_weights, SYSTEM_SPECIAL_COUNT);
             *special_out = (int8_t)choice;
             bool success = false;
 
@@ -533,7 +573,7 @@ namespace MAPGEN {
 
                     case SYSTEM_SPECIAL_GOLD_DEPOSITS:
                     case SYSTEM_SPECIAL_GEM_DEPOSITS: {
-                        int16_t p_idx = RUSS::Get_Weighted_Choice_Short(valid_planets, 5);
+                        int16_t p_idx = choose(valid_planets, 5);
                         if (p_idx >= 0) {
                             if (commit_changes) {
                                 orbits[p_idx]->planet_special = (int8_t)choice;
@@ -546,7 +586,7 @@ namespace MAPGEN {
 
                     case SYSTEM_SPECIAL_NATIVES:
                     case SYSTEM_SPECIAL_SPLINTER_COLONY: {
-                        int16_t p_idx = RUSS::Get_Weighted_Choice_Short(large_planets, 5);
+                        int16_t p_idx = choose(large_planets, 5);
                         if (p_idx >= 0) {
                             if (commit_changes) {
                                 orbits[p_idx]->planet_special = (int8_t)choice;
@@ -566,7 +606,7 @@ namespace MAPGEN {
                         break;
 
                     case SYSTEM_SPECIAL_ANCIENT_ARTIFACTS: {
-                        int16_t p_idx = RUSS::Get_Weighted_Choice_Short(habitable_planets, 5);
+                        int16_t p_idx = choose(habitable_planets, 5);
                         if (p_idx >= 0) {
                             if (commit_changes) {
                                 orbits[p_idx]->planet_special = (int8_t)choice;
@@ -601,8 +641,8 @@ namespace MAPGEN {
             generation ? generation->rolls : local);
     }
 
-    void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
-        int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls) {
+    static void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
+        int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls, bool allow_monsters) {
         auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_idx));
         std::array<s_planet_data*, 5> orbits{};
         for (size_t orbit = 0; orbit < orbits.size(); ++orbit) {
@@ -610,16 +650,22 @@ namespace MAPGEN {
             const auto it = state.planets.find(id);
             if (it != state.planets.end()) orbits[orbit] = &it->second;
         }
-        Choose_Orbit_Special(orbits, star, wormhole_out, special_out, commit_changes, excluded_mask, rolls, state.rules.galaxy_size);
+        Choose_Orbit_Special(state, orbits, star, wormhole_out, special_out, commit_changes, excluded_mask, rolls, allow_monsters);
     }
 
-    void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls) {
+    void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
+        int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls) {
+        Get_A_Planet_Or_Star_Special(state, star_idx, wormhole_out, special_out, commit_changes, excluded_mask, rolls,
+            &state != &current_state || MOX2::user_wants_n_space_monsters != 0);
+    }
+
+    static void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls, bool allow_monsters) {
         int8_t special_type = SYSTEM_SPECIAL_NO_SPECIAL;
         int16_t wormhole = 0;
 
         if (game_random::Random(state, 100) > MOX::planet_special) {
             const int32_t excluded_mask = special_generation_config.generate_splinter_colonies ? 0 : 1 << SYSTEM_SPECIAL_SPLINTER_COLONY;
-            Get_A_Planet_Or_Star_Special(state, star_idx, &wormhole, &special_type, 1, excluded_mask, rolls);
+            Get_A_Planet_Or_Star_Special(state, star_idx, &wormhole, &special_type, 1, excluded_mask, rolls, allow_monsters);
         }
 
         int16_t monster_chance =
@@ -629,6 +675,10 @@ namespace MAPGEN {
             rolls.space_monsters < monster_generation_config.natural_count_cap) {
             rolls.space_monsters++;
         }
+    }
+
+    void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls) {
+        Generate_Star_Special(state, star_idx, rolls, &state != &current_state || MOX2::user_wants_n_space_monsters != 0);
     }
 
     int16_t __cdecl Gas_Giants() {
@@ -658,7 +708,11 @@ namespace MAPGEN {
     }
 
     int16_t Generate_Number_Of_Satellites(const s_star_data& star) {
-        int32_t random_val = game_random::Random(10);
+        return Generate_Number_Of_Satellites(current_state, star);
+    }
+
+    int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star) {
+        int32_t random_val = game_random::Random(state, 10);
         int16_t result = 0;
 
         if (star.spectral_class < STAR_CLASS_BLACK_HOLE) {
@@ -670,17 +724,17 @@ namespace MAPGEN {
         return result;
     }
 
-    static std::optional<s_planet_data> Generate_Planet_Record(const s_star_data& star, bool& companion_star) {
+    static std::optional<s_planet_data> Generate_Planet_Record(game::s_game_state& state, const s_star_data& star, bool& companion_star) {
         s_planet_data planet{};
-        int16_t orbit_res = Generate_Orbit(star);
+        int16_t orbit_res = Generate_Orbit(state, star);
         int8_t orbit = (int8_t)orbit_res;
-        int16_t type = Generate_Satellite_Type(star, orbit, companion_star);
+        int16_t type = Generate_Satellite_Type_For(state, [&] { return star.spectral_class; }, orbit, companion_star);
 
         if (type == MAPGEN_SATELLITE_ASTEROID || type == MAPGEN_SATELLITE_GAS_GIANT || type == MAPGEN_SATELLITE_PLANET) {
             planet.orbit = orbit;
             planet.planet_type = (int8_t)type;
 
-            Generate_Satellite(planet, star, false, companion_star);
+            Generate_Satellite(state, planet, star, false, companion_star);
             return planet;
         }
         return std::nullopt;
@@ -696,7 +750,7 @@ namespace MAPGEN {
         const auto entry = state.stars.find(star_id);
         if (entry == state.stars.end()) return;
         auto& star = entry->second;
-        if (const auto planet = Generate_Planet_Record(star, companion_star)) {
+        if (const auto planet = Generate_Planet_Record(state, star, companion_star)) {
             const auto id = game::Create_Planet(state, *planet);
             if (!id) return;
             star.orbit_planet_ids[planet->orbit] = *id;
@@ -705,6 +759,29 @@ namespace MAPGEN {
 
     void __cdecl Planet_Generation(int16_t star_idx) {
         Planet_Generation(current_state, game::Star_Key_At_Slot(current_state, star_idx));
+    }
+
+    void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
+        bool allow_monster_specials, void (*service)()) {
+        const auto key = game::Star_Key_At_Row(state, row);
+        auto& star = state.stars.at(key);
+        star.owner = game::NO_OWNER;
+        const auto size = RUSS::Get_Weighted_Choice_Char(state, star_visual_size_weight, 3);
+        star.size = static_cast<int8_t>(size >= 0 ? size : 1);
+        star.pict_type = static_cast<int8_t>(game_random::Random(state, 3) - 1);
+        std::ranges::fill(star.orbit_planet_ids, game::NO_PLANET);
+        rolls.companion_star = false;
+        if (star.spectral_class < STAR_CLASS_BLACK_HOLE) {
+            const auto count = Generate_Number_Of_Satellites(state, star);
+            for (int16_t i = 0; i < count; ++i) {
+                if (service) service();
+                Planet_Generation(state, key, rolls.companion_star);
+            }
+            if (count > 0 && row > 0 && state.stars.at(key).spectral_class != STAR_CLASS_BLACK_HOLE) {
+                Generate_Star_Special(state, row, rolls, allow_monster_specials);
+            }
+        }
+        state.stars.at(key).wormhole_star_id = game::NO_STAR;
     }
 
     int16_t __cdecl Home_Planet(game::id_planet planet_id) {

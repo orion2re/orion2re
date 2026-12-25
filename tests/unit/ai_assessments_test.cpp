@@ -259,6 +259,83 @@ DOCTEST_TEST_CASE("planet generation links only the supplied world and uses its 
     DOCTEST_CHECK(live.stars == changed_live);
 }
 
+DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age and random stream") {
+    test::s_game_state fixture;
+    s_saved_table counts{MOX::class_to_num_satellites};
+    s_saved_table types{MOX::orbit_to_satellite_type};
+    s_saved_table orbits{MAPGEN::satellite_orbit_weight};
+    s_saved_table normal{MOX::normal_gal_climate_roll_table};
+    s_saved_table old{MOX::old_gal_climate_roll_table};
+    test::s_saved_array sizes{MOX::planet_size_table};
+    test::s_saved_array specials{MOX::planet_special_weighted_chance};
+    test::s_saved_value gate{MOX::planet_special};
+    test::s_saved_value monsters{MAPGEN::monster_generation_config};
+    test::s_saved_value generation{MAPGEN::special_generation_config};
+    for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 1);
+    for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
+    for (auto& row : MAPGEN::satellite_orbit_weight) std::ranges::fill(row, 0);
+    MAPGEN::satellite_orbit_weight[1][GALAXY_AGE_YOUNG] = 1;
+    MAPGEN::satellite_orbit_weight[3][GALAXY_AGE_OLD] = 1;
+    for (auto& row : MOX::normal_gal_climate_roll_table) std::ranges::fill(row, 0);
+    for (auto& row : MOX::old_gal_climate_roll_table) std::ranges::fill(row, 0);
+    std::ranges::fill(MOX::normal_gal_climate_roll_table[PLANET_CLIMATE_TERRAN], 1);
+    std::ranges::fill(MOX::old_gal_climate_roll_table[PLANET_CLIMATE_BARREN], 1);
+    std::ranges::fill(MOX::planet_size_table, 0);
+    MOX::planet_size_table[PLANET_SIZE_MEDIUM] = 10;
+    std::ranges::fill(MOX::planet_special_weighted_chance, 0);
+    MOX::planet_special_weighted_chance[SYSTEM_SPECIAL_SPACE_DEBRIS] = 1;
+    MOX::planet_special = 0;
+    MAPGEN::monster_generation_config.natural_chance[GAME_DIFFICULTY_AVERAGE] = 0;
+    MAPGEN::special_generation_config.generate_orion = 0;
+
+    auto young = std::make_unique<game::s_game_state>();
+    young->player_count = 1;
+    young->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    young->rules.galaxy_age = GALAXY_AGE_YOUNG;
+    young->next_star_id = 70000;
+    young->next_planet_id = 71000;
+    for (int i = 0; i < 3; ++i) DOCTEST_REQUIRE(game::Create_Star(*young, {.spectral_class = STAR_CLASS_G}));
+    auto aged = std::make_unique<game::s_game_state>(*young);
+    aged->rules.galaxy_age = GALAXY_AGE_OLD;
+    const auto aged_before = std::make_unique<game::s_game_state>(*aged);
+    game::current_state = *young;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    const auto populate = [](game::s_game_state& world, int orbit, int climate) {
+        MAPGEN::s_generation_rolls rolls{};
+        for (int16_t row = 0; row < 3; ++row) {
+            MAPGEN::Populate_Planetary_System(world, row, rolls, false);
+            const auto& star = world.stars.at(world.star_order[row]);
+            const auto key = star.orbit_planet_ids[orbit];
+            DOCTEST_REQUIRE(key == game::id_planet{71000u + static_cast<unsigned>(row)});
+            DOCTEST_CHECK(world.planets.at(key).climate == climate);
+            DOCTEST_CHECK(world.planets.at(key).star_id == star.id);
+            DOCTEST_CHECK(star.system_special == (row == 0 ? SYSTEM_SPECIAL_NO_SPECIAL : SYSTEM_SPECIAL_SPACE_DEBRIS));
+        }
+        DOCTEST_CHECK(world.random_seed == 88489753u);
+    };
+    populate(*young, 1, PLANET_CLIMATE_TERRAN);
+    DOCTEST_CHECK(*aged == *aged_before);
+    populate(*aged, 3, PLANET_CLIMATE_BARREN);
+
+    young->players[0].home_planet_id = game::id_planet{71000};
+    aged->players[0].home_planet_id = game::id_planet{71002};
+    const int16_t food_worlds[]{1};
+    MAPGEN::Enforce_Planet_Max(*young, 3, food_worlds);
+    MAPGEN::Enforce_Planet_Max(*aged, 3, food_worlds);
+    DOCTEST_CHECK(young->planet_order == std::vector{game::id_planet{71000}, game::id_planet{71001}});
+    DOCTEST_CHECK(aged->planet_order == std::vector{game::id_planet{71001}, game::id_planet{71002}});
+    DOCTEST_CHECK(young->stars.at(game::id_star{70002}).orbit_planet_ids[1] == game::NO_PLANET);
+    DOCTEST_CHECK(aged->stars.at(game::id_star{70000}).orbit_planet_ids[3] == game::NO_PLANET);
+    DOCTEST_CHECK(young->next_planet_id == 71003);
+    DOCTEST_CHECK(aged->next_planet_id == 71003);
+    DOCTEST_CHECK(young->random_seed == 3430460382u);
+    DOCTEST_CHECK(aged->random_seed == young->random_seed);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes") {
     test::s_game_state fixture;
     s_saved_rng rng;
@@ -284,6 +361,7 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
         system.visited.set_slot(0);
         const s_nebula geometry[]{{static_cast<int16_t>(100 + dx), static_cast<int16_t>(200 + dy), 0}};
         game_random::Set_Random_Seed(1);
+        world->random_seed = 1;
         MAPGEN::Black_Hole_Fix(*world, 0, geometry);
         DOCTEST_CHECK(system.spectral_class < STAR_CLASS_BLACK_HOLE);
         DOCTEST_REQUIRE(world->planets.size() == 1);
@@ -293,6 +371,7 @@ DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes"
         DOCTEST_CHECK(system.visited.none());
         DOCTEST_CHECK(game::current_state.stars == live_stars);
         DOCTEST_CHECK(game::current_state.planets.empty());
+        DOCTEST_CHECK(game_random::Get_Random_Seed() == 1);
     }
     game::current_state.geometry.nebulas[0] = {100, 200, 0};
     game::current_state.geometry.nebula_count = 1;

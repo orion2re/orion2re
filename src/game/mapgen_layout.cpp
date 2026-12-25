@@ -184,7 +184,7 @@ namespace MAPGEN {
         return false;
     }
 
-    int8_t __cdecl Generate_Spectral_Class(int16_t star_type_index) {
+    static int8_t Generate_Spectral_Class(game::s_game_state& state, int16_t star_type_index) {
         uint8_t weights[STAR_CLASS_COUNT];
 
         for (int32_t i = 0; i < STAR_CLASS_COUNT; ++i) {
@@ -194,19 +194,27 @@ namespace MAPGEN {
             weights[STAR_CLASS_BLACK_HOLE] = 0;
         }
 
-        int16_t choice = RUSS::Get_Weighted_Choice_Char(weights, STAR_CLASS_COUNT);
+        int16_t choice = RUSS::Get_Weighted_Choice_Char(state, weights, STAR_CLASS_COUNT);
         return choice >= 0 ? (int8_t)choice : STAR_CLASS_M;
     }
 
-    int8_t __cdecl Generate_Non_Black_Hole_Spectral_Class(int16_t star_type_index) {
+    int8_t __cdecl Generate_Spectral_Class(int16_t star_type_index) {
+        return Generate_Spectral_Class(current_state, star_type_index);
+    }
+
+    static int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state& state, int16_t star_type_index) {
         for (int16_t attempt = 0; attempt < 200; ++attempt) {
-            int8_t spectral_class = Generate_Spectral_Class(star_type_index);
+            int8_t spectral_class = Generate_Spectral_Class(state, star_type_index);
             if (spectral_class < STAR_CLASS_BLACK_HOLE) {
                 return spectral_class;
             }
         }
 
         return STAR_CLASS_M;
+    }
+
+    int8_t __cdecl Generate_Non_Black_Hole_Spectral_Class(int16_t star_type_index) {
+        return Generate_Non_Black_Hole_Spectral_Class(current_state, star_type_index);
     }
 
     void __cdecl Set_Black_Hole_Visited_Flags() {
@@ -623,9 +631,9 @@ namespace MAPGEN {
 
                 if (in_nebula_1 || in_nebula_2 || in_nebula_3 || in_nebula_4 ||
                     in_nebula_5 || in_nebula_6 || in_nebula_7 || in_nebula_8) {
-                    star.spectral_class = Generate_Non_Black_Hole_Spectral_Class(galaxy_age);
+                    star.spectral_class = Generate_Non_Black_Hole_Spectral_Class(state, galaxy_age);
 
-                    int16_t satellite_count = Generate_Number_Of_Satellites(star);
+                    int16_t satellite_count = Generate_Number_Of_Satellites(state, star);
                     for (int16_t satellite = 0; satellite < satellite_count; ++satellite) {
                         Planet_Generation(state, star_id);
                     }
@@ -852,33 +860,8 @@ namespace MAPGEN {
                         }
                     }
 
-                    game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).owner = factions::From_Legacy(-1);
-                    int16_t r_size = RUSS::Get_Weighted_Choice_Char(
-                        star_visual_size_weight, 3);
-                    game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).size = (int8_t)(r_size >= 0 ? r_size : 1);
-
-                    game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).pict_type = (int8_t)(game_random::Random(3) - 1);
-                    for (auto& link : game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).orbit_planet_ids) link = game::NO_PLANET;
-
-                    generation.rolls.companion_star = false;
-                    int8_t n_sat = 0;
-                    if (HAROLD::Habitable_Spectral_Class(star_count)) {
-                        n_sat = (int8_t)Generate_Number_Of_Satellites(star_count);
-                        if (n_sat > 0) {
-                            int16_t planet_ctr = n_sat;
-                            do {
-                                RUSS::Mox_Update();
-                                Planet_Generation(layout_state, game::Star_Key_At_Slot(layout_state, star_count), generation.rolls.companion_star);
-                                --planet_ctr;
-                            } while (planet_ctr != 0);
-                        }
-                    }
-
-                    if (game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).spectral_class != STAR_CLASS_BLACK_HOLE && n_sat > 0 && star_count > 0) {
-                        Generate_Star_Special(layout_state, star_count, generation.rolls);
-                    }
-
-                    game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_count)).wormhole_star_id = game::NO_STAR;
+                    Populate_Planetary_System(layout_state, star_count, generation.rolls,
+                        MOX2::user_wants_n_space_monsters != 0, RUSS::Mox_Update);
                 }
 
                 bool connected = false;

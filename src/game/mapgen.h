@@ -45,6 +45,7 @@ namespace MAPGEN {
     void Set_Secondary_Planet_Data(s_planet_data& planet, const s_star_data& star);
     int16_t Get_Planet_Group(const s_planet_data& planet, const s_star_data& star, bool companion_star);
     int16_t Generate_Number_Of_Satellites(const s_star_data& star);
+    int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star);
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas);
     constexpr int32_t STAR_NAME_COUNT = 829;
     struct s_map_layout {
@@ -186,14 +187,19 @@ namespace MAPGEN {
     void Planet_Generation(game::s_game_state& state, game::id_star star, bool& companion_star);
     /** Assigns one generated special and updates the current generation's limits. */
     void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls);
+    // Populate one already laid-out, empty system. This does not assign homeworlds.
+    void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
+        bool allow_monster_specials, void (*service)() = nullptr);
     /** Re-rolls black holes that overlap nebulae into habitable stars. */
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age);
 
     /** Removes excess non-home, non-gas-giant planets until the map reaches the requested cap. */
     void Enforce_Planet_Max(int16_t max_planets, std::span<const int16_t> food_worlds);
+    void Enforce_Planet_Max(game::s_game_state& state, int16_t max_planets, std::span<const int16_t> food_worlds);
 
     /** Applies the configured classic-galaxy threshold or the extended capacity. */
     void Enforce_Configured_Planet_Max(std::span<const int16_t> food_worlds);
+    void Enforce_Configured_Planet_Max(game::s_game_state& state, std::span<const int16_t> food_worlds);
 
     void __cdecl Set_Black_Hole_Visited_Flags();
 
