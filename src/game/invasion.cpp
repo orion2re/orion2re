@@ -328,24 +328,27 @@ namespace invasion {
     }
 
     int Unload_Transports(s_colony& colony, std::span<const game::id_ship> transports) {
-        auto& state = game::current_state;
+        return Unload_Transports(current_state, colony, transports);
+    }
+
+    int Unload_Transports(game::s_game_state& state, s_colony& colony, std::span<const game::id_ship> transports) {
         const auto planet = state.planets.find(colony.planet_id);
         if (legacy_world::Encode_Player_Slot(colony.owner) < 0 || legacy_world::Encode_Player_Slot(colony.owner) >= MAX_PLAYERS || planet == state.planets.end()) return 0;
         const game::s_ship_location orbit{game::e_ship_location::at_star, planet->second.star_id};
         int count = 0;
-        const int limit = Colony_Infantry_Limit(&colony);
+        const int limit = Colony_Infantry_Limit(state, &colony);
         for (const auto key : transports) {
             if (colony.military[0] >= limit) break;
             const auto ship_entry = state.ships.find(key);
             auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
             if (!ship || factions::Legacy_Code(ship->owner) != legacy_world::Encode_Player_Slot(colony.owner) || ship->status != 0 || ship->d.ship_type != SHIP_TYPE_TRANSPORT ||
                 ship->position.Get() != orbit) continue;
-            SHIPS::Kill_Ship(*ship);
+            SHIPS::Kill_Ship(state, *ship);
             colony.military[0] += 4;
             ++count;
         }
 
-        COLCALC::Update_Player_Stats(&game::current_state.players.at(colony.owner.id));
+        COLCALC::Update_Player_Stats(state, &state.players.at(colony.owner.id));
 
         return count;
     }

@@ -1,6 +1,10 @@
 #pragma once
 #include <cstdint>
 #include "ship_ids.h"
+#include "combfind.h"
+
+namespace SHIPS { struct s_nonplayer_placement; }
+namespace newtech { struct s_research_context; }
 
 namespace NEXTTURN {
     bool Validate_Turn_Inputs(const game::s_game_state& world);
@@ -11,6 +15,20 @@ namespace NEXTTURN {
 
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
     bool Next_Turn_Calc();
+
+    struct s_detached_turn_context {
+        const SHIPS::s_nonplayer_placement& placement;
+        const newtech::s_research_context& research;
+        COMBFIND::t_resolve_encounter resolve_encounter;
+        game::id_player viewer = game::NO_PLAYER;
+        uint8_t forced_event = 0;
+        int16_t combat_x = 0;
+        void (*council_checkpoint)(game::s_game_state&) = nullptr;
+    };
+
+    // Runs the native single-player turn without binding the live session or Lua.
+    // Human-initiated encounters are skipped. Combat outcomes come from the caller.
+    bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context);
 
     // Reconcile the world after events, before the live Council checkpoint.
     void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type);

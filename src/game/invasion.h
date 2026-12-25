@@ -52,6 +52,7 @@ namespace invasion {
 
     /// Unloads transport ships into a colony until its infantry cap is reached.
     int Unload_Transports(s_colony& colony, std::span<const game::id_ship> transports);
+    int Unload_Transports(game::s_game_state& state, s_colony& colony, std::span<const game::id_ship> transports);
 
     /// Returns the maximum infantry garrison the colony can support.
     int32_t __cdecl Colony_Infantry_Limit(s_colony* colony);
