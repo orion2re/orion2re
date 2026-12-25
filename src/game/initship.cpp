@@ -1001,7 +1001,7 @@ namespace INITSHIP {
             state.players[player_idx], required_mods, state.rules.strategic_combat_flag == 1);
     }
 
-    static int16_t Best_Missile_Weapon(const game::s_game_state& state, game::owner_slot owner) {
+    int16_t Best_Missile_Weapon(const game::s_game_state& state, game::owner_slot owner) {
         const auto player_idx = owner.code;
         if (player_idx >= 0 && player_idx < MAX_PLAYERS) {
             return Best_Missile_Weapon_For_Mode(
@@ -1168,13 +1168,17 @@ namespace INITSHIP {
     }
 
     int16_t __cdecl Best_Strat_Special_Weapon(game::owner_slot owner, int16_t size) {
+        return Best_Strat_Special_Weapon(game::current_state, owner, size);
+    }
+
+    int16_t Best_Strat_Special_Weapon(const game::s_game_state& state, game::owner_slot owner, int16_t size) {
         const auto player_idx = owner.code;
         switch (player_idx) {
             case 8: return 37;
             case 10: return 45;
             case 13: return 44;
             default:
-                return player_idx >= 0 && player_idx < MAX_PLAYERS ? Best_Strat_Special_Weapon(game::current_state.players[player_idx], size) : 0;
+                return player_idx >= 0 && player_idx < MAX_PLAYERS ? Best_Strat_Special_Weapon(state.players[player_idx], size) : 0;
         }
     }
 

@@ -4,22 +4,25 @@
 #include "lua/lua_game.h"
 
 namespace COMBAT {
-    int16_t __cdecl QGet_Target(int16_t ship_idx) {
-        int8_t player = factions::Legacy_Code(MOX::qcombat_data[ship_idx].player);
+    static void Apply_Damage_To_Qship(s_qship& ship, int16_t damage);
+
+    static int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx) {
+        const auto* ships = battle.qcombat_data;
+        int8_t player = factions::Legacy_Code(ships[ship_idx].player);
         int16_t target_count = 0;
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+        for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
             // Target must belong to another player and be active
-            if (factions::Legacy_Code(MOX::qcombat_data[i].player) != player && MOX::qcombat_data[i].status == 0 /* Active */) {
+            if (factions::Legacy_Code(ships[i].player) != player && ships[i].status == 0 /* Active */) {
                 target_count++;
             }
         }
 
         if (target_count != 0) {
             // Preserve target order and one RNG draw without a fixed-size target buffer.
-            int random_val = game_random::Random(target_count);
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                if (factions::Legacy_Code(MOX::qcombat_data[i].player) != player && MOX::qcombat_data[i].status == 0) {
+            int random_val = game_random::Random(world, target_count);
+            for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
+                if (factions::Legacy_Code(ships[i].player) != player && ships[i].status == 0) {
                     if (--random_val == 0) {
                         return i;
                     }
@@ -29,13 +32,17 @@ namespace COMBAT {
 
         // If no ship targets were found, check if we can target the fixed defense (index 0)
         // Only the attacker can target the colony/starbase.
-        if (MOX::attacking_faction.code == player && MOX::cmbt_colony_id != game::NO_COLONY) {
-            if (MOX::qcombat_data[0].status == 0 /* Active */) {
+        if (battle.attacking_faction.code == player && battle.cmbt_colony_id != game::NO_COLONY) {
+            if (ships[0].status == 0 /* Active */) {
                 return 0;
             }
         }
 
         return -1;
+    }
+
+    int16_t __cdecl QGet_Target(int16_t ship_idx) {
+        return QGet_Target(game::current_state, game::current_combat, ship_idx);
     }
 
     void __cdecl Stellar_Converter_Attack(int16_t target_idx) {
@@ -73,7 +80,11 @@ namespace COMBAT {
     }
 
     void __cdecl Beam_Attack(int16_t attacker_idx, int16_t target_idx) {
-        s_qship* qships = MOX::qcombat_data;
+        Beam_Attack(game::current_state, game::current_combat, attacker_idx, target_idx);
+    }
+
+    void Beam_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+        s_qship* qships = battle.qcombat_data;
         int16_t beam_weapon_id = qships[attacker_idx].beam_weapon_id;
         int16_t beam_weapon_count = TECHDATA::hull_data[qships[attacker_idx].size].strat_beam;
 
@@ -95,28 +106,27 @@ namespace COMBAT {
             }
 
             for (int i = 0; i < (int)beam_weapon_count; ++i) {
-                int roll = game_random::Random(100);
+                int roll = game_random::Random(world, 100);
 
                 // If miss_threshold <= roll, the attack hits
                 if (miss_threshold <= (int16_t)roll) {
-                    int damage_roll = game_random::Random((max_damage - min_damage) + 1);
+                    int damage_roll = game_random::Random(world, (max_damage - min_damage) + 1);
                     int final_damage = min_damage + damage_roll - 1;
 
-                    orion2re::lua::game::s_combat_beam_damage_context context;
-                    context.attacker = qships[attacker_idx].player;
-                    context.target = qships[target_idx].player;
-                    context.weapon_id = beam_weapon_id;
-                    context.beam_ordinal = static_cast<std::uint16_t>(i + 1);
-                    context.beam_count =
-                        static_cast<std::uint16_t>(beam_weapon_count);
-                    final_damage =
-                        orion2re::lua::game::Modify_Combat_Beam_Damage(
-                            &context, final_damage);
+                    if (&world == &game::current_state) {
+                        orion2re::lua::game::s_combat_beam_damage_context context;
+                        context.attacker = qships[attacker_idx].player;
+                        context.target = qships[target_idx].player;
+                        context.weapon_id = beam_weapon_id;
+                        context.beam_ordinal = static_cast<std::uint16_t>(i + 1);
+                        context.beam_count = static_cast<std::uint16_t>(beam_weapon_count);
+                        final_damage = orion2re::lua::game::Modify_Combat_Beam_Damage(&context, final_damage);
+                    }
 
-                    COMBAT::Apply_Damage_To_Qship(target_idx, (int16_t)final_damage);
+                    Apply_Damage_To_Qship(qships[target_idx], (int16_t)final_damage);
 
                     if (qships[target_idx].status == 1 /* STATUS_DESTROYED */) {
-                        target_idx = COMBAT::QGet_Target(attacker_idx);
+                        target_idx = QGet_Target(world, battle, attacker_idx);
                     }
                 }
 
@@ -128,8 +138,12 @@ namespace COMBAT {
     }
 
     void __cdecl Missile_Attack(int16_t attacker_idx, int16_t target_idx) {
-        s_qship* attacker = &MOX::qcombat_data[attacker_idx];
-        int16_t defense_bonus = MOX::qcombat_data[target_idx].missile_defense_bonus;
+        Missile_Attack(game::current_state, game::current_combat, attacker_idx, target_idx);
+    }
+
+    void Missile_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+        s_qship* attacker = &battle.qcombat_data[attacker_idx];
+        int16_t defense_bonus = battle.qcombat_data[target_idx].missile_defense_bonus;
         int16_t missile_weapon_id = attacker->missile_weapon_id;
         int16_t missile_count = INITSHIP::Strat_Missile_Weapon_Count(attacker->size);
 
@@ -145,7 +159,7 @@ namespace COMBAT {
 
             // Apply sensor bonus to hit chance by reducing target defense
             if (attacker_player_idx < MAX_PLAYERS) {
-                s_player* player = &game::current_state.players[attacker_player_idx];
+                const auto* player = &world.players[attacker_player_idx];
                 if (player->tech_applications[TECH_APP_SENSORS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     defense_bonus -= CMBTMIS::missile_defense.sensors;
                 } else if (player->tech_applications[TECH_APP_NEUTRON_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -158,18 +172,18 @@ namespace COMBAT {
             }
 
             do {
-                int16_t roll = (int16_t)game_random::Random(100);
+                int16_t roll = (int16_t)game_random::Random(world, 100);
                 if (roll > 95) {
                     roll = 1000;
                 }
 
                 if (defense_bonus <= roll) {
-                    COMBAT::Apply_Damage_To_Qship(target_idx, weapon_damage);
-                    s_qship* target = &MOX::qcombat_data[target_idx];
+                    s_qship* target = &battle.qcombat_data[target_idx];
+                    Apply_Damage_To_Qship(*target, weapon_damage);
 
                     if (target->max_hits <= target->structural_damage) {
                         target->status = 1 /* Destroyed */;
-                        target_idx = COMBAT::QGet_Target(attacker_idx);
+                        target_idx = QGet_Target(world, battle, attacker_idx);
                     }
                 }
                 missile_count--;
@@ -207,7 +221,12 @@ namespace COMBAT {
     }
 
     void __cdecl Strat_Bomb_Attack(int16_t attacker_idx) {
-        s_qship* attacker = &MOX::qcombat_data[attacker_idx];
+        Strat_Bomb_Attack(game::current_state, game::current_combat, attacker_idx);
+    }
+
+    void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx) {
+        auto& target = battle.qcombat_data[0];
+        s_qship* attacker = &battle.qcombat_data[attacker_idx];
         int16_t weapon_id = attacker->bomb_weapon_id;
         int16_t weapon_count = TECHDATA::hull_data[attacker->size].strat_bomb;
 
@@ -218,24 +237,28 @@ namespace COMBAT {
             // The loop processes damage for each bomb weapon on the ship
             for (int16_t i = weapon_count; i > 0; --i) {
                 int range = (int)max_dmg - (int)min_dmg + 1;
-                int random_val = game_random::Random(range);
+                int random_val = game_random::Random(world, range);
 
                 // Damage calculation includes an off-by-one adjustment as per original logic
                 int applied_damage = (int)min_dmg + random_val - 1;
 
                 // Index 0 in qcombat_data is always the target of the attack
-                Apply_Damage_To_Qship(0, (int16_t)applied_damage);
+                Apply_Damage_To_Qship(target, (int16_t)applied_damage);
 
                 // If target takes structural damage exceeding its max hits, mark it destroyed
-                if (MOX::qcombat_data[0].max_hits <= MOX::qcombat_data[0].structural_damage) {
-                    MOX::qcombat_data[0].status = 1 /* Destroyed */;
+                if (target.max_hits <= target.structural_damage) {
+                    target.status = 1 /* Destroyed */;
                 }
             }
         }
     }
 
     void __cdecl Apply_Damage_To_Qship(int16_t qship_idx, int16_t damage) {
-        s_qship* ship = &MOX::qcombat_data[qship_idx];
+        Apply_Damage_To_Qship(MOX::qcombat_data[qship_idx], damage);
+    }
+
+    static void Apply_Damage_To_Qship(s_qship& target, int16_t damage) {
+        auto* ship = &target;
         int16_t applied_damage;
 
         if (ship->shield_id == 7) {

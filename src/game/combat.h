@@ -79,6 +79,7 @@ namespace COMBAT {
      * @param target_idx Target queue index.
      */
     void __cdecl Beam_Attack(int16_t ship_idx, int16_t target_idx);
+    void Beam_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker, int16_t target);
 
     /**
      * Resolve missile attacks from one strategic-combat ship against the current target.
@@ -86,6 +87,7 @@ namespace COMBAT {
      * @param target_idx Target queue index.
      */
     void __cdecl Missile_Attack(int16_t attacker_idx, int16_t target_idx);
+    void Missile_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker, int16_t target);
 
     /**
      * Resolve strategic special-weapon attacks for one ship against the current target.
@@ -99,6 +101,7 @@ namespace COMBAT {
      * @param attacker_idx Attacking queue index.
      */
     void __cdecl Strat_Bomb_Attack(int16_t attacker_idx);
+    void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker);
 
     /**
      * Convert accumulated colony damage into destroyed defenses and updated defense flags.
@@ -156,6 +159,8 @@ namespace COMBAT {
      * @param colony_id Target colony index.
      */
     int16_t Strategic_Bombardment(std::span<const game::id_ship> attackers, game::id_colony colony_id);
+    // Generate strategic hit counts using private combat scratch. Does not apply colony casualties.
+    void Strategic_Bombardment(game::s_game_state& world, s_combat_bomb_result& result);
 
     /**
      * Run tactical bombardment and write the resulting bombardment state.

@@ -93,11 +93,13 @@ namespace INITSHIP {
     int16_t __cdecl Point_Defense_Damage_Per_Space(int16_t weapon_idx, game::id_player player);
 
     int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner);
+    int16_t Best_Missile_Weapon(const game::s_game_state& state, game::owner_slot owner);
 
     int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot owner);
     int16_t Best_Missile_Weapon_NT(const game::s_game_state& state, game::owner_slot owner);
 
     int16_t __cdecl Best_Strat_Special_Weapon(game::owner_slot owner, int16_t size);
+    int16_t Best_Strat_Special_Weapon(const game::s_game_state& state, game::owner_slot owner, int16_t size);
 
     int16_t __cdecl Get_FTL_Speed(game::owner_slot owner, int16_t ftl_type);
     int16_t Get_FTL_Speed(const game::s_game_state& state, game::owner_slot owner, int16_t ftl_type);
