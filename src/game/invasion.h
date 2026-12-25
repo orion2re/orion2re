@@ -4,6 +4,8 @@
 #include <span>
 #include "object_ids.h"
 
+namespace game { struct s_tech_grant_context; }
+
 namespace invasion {
     extern uint8_t ground_commando_defender_x5;
     extern uint8_t ground_commando_attacker_x2;
@@ -67,7 +69,7 @@ namespace invasion {
     void __cdecl Get_Rebellion_Info(game::id_player rebel, int16_t marines_count, game::id_colony colony_id, s_colony* colony, s_invasion_side_info* side_a, s_invasion_side_info* side_b);
 
     /// Returns the number of militia units a colony can field from its population.
-    int __cdecl Colony_N_Militia(s_colony* colony);
+    int __cdecl Colony_N_Militia(const s_colony* colony);
 
     /// Applies the best eligible officer bonus from the attacking ships.
     void Compute_Attacker_Officer_Bonus(std::span<const game::id_ship> keys, s_invasion_player_bonuses* bonuses);
@@ -110,6 +112,7 @@ namespace invasion {
 
     /// Resolves ground combat until one side runs out of available troop types.
     void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps);
+    void Resolve_Ground_Combat(game::s_game_state& state, s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps);
 
     /// Returns the tank cap imposed by tank-barracks-style colony limits.
     int __cdecl Colony_Tank_Barracks_Limit(s_colony* colony);
@@ -124,10 +127,14 @@ namespace invasion {
     int16_t Colony_Infantry_Barracks_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Builds attacker and defender combat state for a colony invasion.
-    void Get_Invasion_Info(game::id_player attacker, std::span<const game::id_ship> keys, game::id_colony colony_id, s_colony* colony, s_invasion_side_info* attacker_side, s_invasion_side_info* defender_side);
+    void Get_Invasion_Info(const game::s_game_state& state, game::id_player attacker,
+        std::span<const game::id_ship> keys, game::id_colony colony_id,
+        s_invasion_side_info* attacker_side, s_invasion_side_info* defender_side);
 
     /// Resolves a full colony invasion and applies the result.
     bool Invade(game::id_player attacker, std::span<const game::id_ship> keys, game::id_colony colony_idx, s_battle_results_info* results);
+    bool Invade(game::s_game_state& state, game::id_player attacker, std::span<const game::id_ship> keys,
+        game::id_colony colony_id, s_battle_results_info& results, const game::s_tech_grant_context& tech_grant);
 
     /// Builds ground combat state for an existing colony garrison.
     void __cdecl Compute_Colony_Ground_Combat_Info(game::id_colony colony_id, s_colony* colony, s_invasion_side_info* side_info, bool include_rebels);

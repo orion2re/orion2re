@@ -112,8 +112,8 @@ namespace invasion {
         }
     }
 
-    void Compute_Attacker_Officer_Bonus(std::span<const game::id_ship> keys, s_invasion_player_bonuses* bonuses) {
-        auto& world = current_state;
+    static void Compute_Attacker_Officer_Bonus(const game::s_game_state& world,
+        std::span<const game::id_ship> keys, s_invasion_player_bonuses* bonuses) {
         for (size_t i = keys.size(); i > 0; --i) {
             const auto ship_entry = world.ships.find(keys[i - 1]);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
@@ -123,10 +123,10 @@ namespace invasion {
             const auto& leader = world.leaders.at(officer_idx.id);
             int16_t bonus = 0;
             if ((leader.general_skills & LEADER_GENERAL_SKILL_COMMANDO2) != 0) {
-                const auto level = OFFICER::Owned_Officer_Level(officer_idx);
+                const auto level = OFFICER::Owned_Officer_Level(world, officer_idx);
                 bonus = ground_commando_attacker_x2 ? (level + 1) * 3 : (level * 15 + 16) / 2;
             } else if ((leader.general_skills & LEADER_GENERAL_SKILL_COMMANDO) != 0) {
-                const auto level = OFFICER::Owned_Officer_Level(officer_idx);
+                const auto level = OFFICER::Owned_Officer_Level(world, officer_idx);
                 bonus = (level + 1) * (ground_commando_attacker_x2 ? 2 : 5);
             }
             if (bonuses->officer_bonus < bonus) {
@@ -134,6 +134,10 @@ namespace invasion {
                 bonuses->officer_id = officer_idx;
             }
         }
+    }
+
+    void Compute_Attacker_Officer_Bonus(std::span<const game::id_ship> keys, s_invasion_player_bonuses* bonuses) {
+        Compute_Attacker_Officer_Bonus(current_state, keys, bonuses);
     }
 
     void __cdecl Compute_Ground_Combat_Info(s_invasion_side_info* side, s_invasion_player_bonuses* own_mods, s_invasion_player_bonuses* opponent_mods) {
@@ -281,7 +285,7 @@ namespace invasion {
         Ground_Combat_Round(current_state, side1, side2, roll_caps);
     }
 
-    static void Resolve_Ground_Combat(game::s_game_state& state, s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {
+    void Resolve_Ground_Combat(game::s_game_state& state, s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {
         while ((uint8_t)side_a->current_troop_type_idx < 4 &&
             (uint8_t)side_b->current_troop_type_idx < 4) {
             Ground_Combat_Round(state, side_a, side_b, roll_caps);
@@ -476,19 +480,19 @@ namespace invasion {
         COLCALC::Compute_Star_Colony_Stuff(state, state.stars.at(state.planets.at(colony->planet_id).star_id));
     }
 
-    static void Resolve_Invasion_Troops(s_invasion_side_info info, std::span<const game::id_ship> keys) {
-        s_colony* colony = &game::current_state.colonies.at(info.colony_id.get());
-        int16_t limit = (int16_t)Colony_Infantry_Limit(colony);
+    static void Resolve_Invasion_Troops(game::s_game_state& world, const s_invasion_side_info& info,
+        std::span<const game::id_ship> keys) {
+        auto* colony = &world.colonies.at(info.colony_id.get());
+        int16_t limit = (int16_t)Colony_Infantry_Limit(world, colony);
 
         colony->military[0] = 1;
         int16_t remaining_infantry = info.unit_counts[1] - 1;
 
-        auto& world = current_state;
         for (const auto key : keys) {
             const auto ship_entry = world.ships.find(key);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship && ship->status == 0 && factions::Legacy_Code(ship->owner) == info.faction.get().code && ship->d.ship_type == SHIP_TYPE_TRANSPORT) {
-                if (remaining_infantry < 4) SHIPS::Kill_Ship(*ship);
+                if (remaining_infantry < 4) SHIPS::Kill_Ship(world, *ship);
                 else remaining_infantry -= 4;
             }
         }
@@ -502,7 +506,7 @@ namespace invasion {
 
         const auto planet_idx = colony->planet_id;
 
-        COLCALC::Compute_Star_Colony_Stuff(&game::current_state.stars.at(current_state.planets.at(planet_idx).star_id));
+        COLCALC::Compute_Star_Colony_Stuff(world, world.stars.at(world.planets.at(planet_idx).star_id));
     }
 
     static void Transfer_Colony_After_Ground_Combat(game::s_game_state& state, game::id_colony colony_id,
@@ -543,34 +547,46 @@ namespace invasion {
         state.players[new_owner_idx].captured_population += (uint8_t)colony->n_pops;
     }
 
-    void __cdecl Change_Colony_Ownership(game::id_colony colony_id, s_colony* colony, game::id_player new_owner, s_battle_results_info* results) {
+    static void Change_Colony_Ownership(game::s_game_state& state, game::id_colony colony_id,
+        s_colony* colony, game::id_player new_owner, s_battle_results_info* results,
+        const game::s_tech_grant_context& tech_grant) {
         if (new_owner.id >= MAX_PLAYERS || colony->owner.id >= MAX_PLAYERS) return;
         const auto old_owner_idx = colony->owner.id;
         const auto new_owner_idx = new_owner.id;
-        Transfer_Colony_After_Ground_Combat(current_state, colony_id, colony, new_owner);
+        Transfer_Colony_After_Ground_Combat(state, colony_id, colony, new_owner);
 
         if (results != nullptr) {
+            auto& recipient = state.players[new_owner_idx];
+            const auto& previous = state.players[old_owner_idx];
+            const auto may_get = [&](int app) {
+                return COLCALC::Player_May_Get_Tech_App(&recipient, app,
+                    state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0);
+            };
+            const auto grant = [&](int16_t app) {
+                COLCALC::Player_Gets_Tech_App(state, &recipient, app,
+                    &state == &current_state ? MOX::Tech_Grant_Context() : tech_grant);
+            };
             int16_t captured_techs[4] = {0};
             uint16_t weights[TECH_APP_COUNT];
             int32_t captured_count = 0;
             int32_t building_chance;
 
-            if (game::current_state.players[new_owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
+            if (recipient.objectives == PLAYER_OBJECTIVE_HUMAN) {
                 building_chance = settings.technology_chance.building_player;
             } else {
-                building_chance = current_state.rules.game_difficulty * 5 +
+                building_chance = state.rules.game_difficulty * 5 +
                     settings.technology_chance.building_ai;
             }
 
             for (int32_t i = 0; i < BUILDING_COUNT; ++i) {
                 if (colony->buildings[i] != 0) {
                     int16_t tech_app = TECHDATA::buildings[i].tech_app;
-                    if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[new_owner_idx], tech_app)) {
-                        if ((int32_t)game_random::Random(1000) <=
+                    if (may_get(tech_app)) {
+                        if ((int32_t)game_random::Random(state, 1000) <=
                             (building_chance / (captured_count + 1))) {
                             captured_techs[captured_count] = tech_app;
                             captured_count++;
-                            COLCALC::Player_Gets_Tech_App(&game::current_state.players[new_owner_idx], tech_app);
+                            grant(tech_app);
 
                             if (captured_count >= 4) {
                                 break;
@@ -582,17 +598,17 @@ namespace invasion {
 
             if (captured_count < 4) {
                 int32_t population_chance;
-                if (game::current_state.players[new_owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                if (recipient.objectives == PLAYER_OBJECTIVE_HUMAN) {
                     population_chance = settings.technology_chance.population_player;
                 } else {
-                    population_chance = current_state.rules.game_difficulty * 5 +
+                    population_chance = state.rules.game_difficulty * 5 +
                         settings.technology_chance.population_ai;
                 }
 
                 memset(weights, 0, sizeof(weights));
                 for (int32_t i = 0; i < 204; ++i) {
-                    if (game::current_state.players[old_owner_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                        if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[new_owner_idx], i)) {
+                    if (previous.tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                        if (may_get(i)) {
                             weights[i] = 1;
                         }
                     }
@@ -600,16 +616,17 @@ namespace invasion {
 
                 int32_t n_tries = (uint8_t)colony->n_pops;
                 while (n_tries > 0 && captured_count < 4) {
-                    if ((int32_t)game_random::Random(1000) <=
+                    if ((int32_t)game_random::Random(state, 1000) <=
                         (population_chance / (captured_count + 1))) {
-                        int16_t tech_id = RUSS::Get_Weighted_Choice_Short(weights, 204);
-                        if (tech_id == -1) {
+                        const auto tech = RUSS::Choose_Weighted_Index_U16(state, weights, 204);
+                        if (!tech) {
                             n_tries = 0; // No more techs to capture
                         } else {
+                            const auto tech_id = static_cast<int16_t>(*tech);
                             weights[tech_id] = 0;
                             captured_techs[captured_count] = tech_id;
                             captured_count++;
-                            COLCALC::Player_Gets_Tech_App(&game::current_state.players[new_owner_idx], tech_id);
+                            grant(tech_id);
                         }
                     }
                     n_tries--;
@@ -620,6 +637,10 @@ namespace invasion {
             results->captured_tech_id = (int16_t)captured_count;
             results->captured_tech_planet_id = colony->planet_id;
         }
+    }
+
+    void __cdecl Change_Colony_Ownership(game::id_colony colony_id, s_colony* colony, game::id_player new_owner, s_battle_results_info* results) {
+        Change_Colony_Ownership(current_state, colony_id, colony, new_owner, results, MOX::Tech_Grant_Context());
     }
 
     void __cdecl Change_Pop_Ownership(game::id_colony colony_idx, game::id_player new_owner) {
@@ -793,7 +814,10 @@ namespace invasion {
         }
     }
 
-    void Get_Invasion_Info(game::id_player attacker, std::span<const game::id_ship> keys, game::id_colony colony_id, s_colony* colony, s_invasion_side_info* attacker_side, s_invasion_side_info* defender_side) {
+    void Get_Invasion_Info(const game::s_game_state& world, game::id_player attacker,
+        std::span<const game::id_ship> keys, game::id_colony colony_id,
+        s_invasion_side_info* attacker_side, s_invasion_side_info* defender_side) {
+        const auto* colony = &world.colonies.at(colony_id);
         memset(attacker_side, 0, sizeof(s_invasion_side_info));
 
         const auto attacking_owner = factions::From_Player(attacker);
@@ -801,7 +825,6 @@ namespace invasion {
         attacker_side->opponent = factions::From_Player(colony->owner);
         attacker_side->colony_id = colony_id;
         std::vector<game::id_ship> active;
-        auto& world = current_state;
         for (const auto key : keys) {
             const auto ship_entry = world.ships.find(key);
             const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
@@ -822,54 +845,58 @@ namespace invasion {
         defender_side->unit_counts[1] = colony->military[0];
         defender_side->unit_counts[2] = (int16_t)Colony_N_Militia(colony);
 
-        Compute_Player_Ground_Combat_Bonuses(attacking_owner, &attacker_side->combat_modifiers, 0);
-        Compute_Attacker_Officer_Bonus(active, &attacker_side->combat_modifiers);
+        Compute_Player_Ground_Combat_Bonuses(world, attacking_owner, &attacker_side->combat_modifiers, 0, world.rules.game_difficulty);
+        Compute_Attacker_Officer_Bonus(world, active, &attacker_side->combat_modifiers);
 
-        Compute_Player_Ground_Combat_Bonuses(defender_side->faction.get(), &defender_side->combat_modifiers, 1);
-        Compute_Colony_Officer_Bonus(colony, &defender_side->combat_modifiers);
+        Compute_Player_Ground_Combat_Bonuses(world, defender_side->faction.get(), &defender_side->combat_modifiers, 1, world.rules.game_difficulty);
+        Compute_Colony_Officer_Bonus(world, colony, &defender_side->combat_modifiers);
 
         Compute_Ground_Combat_Info(attacker_side, &attacker_side->combat_modifiers, &defender_side->combat_modifiers);
         Compute_Ground_Combat_Info(defender_side, &defender_side->combat_modifiers, &attacker_side->combat_modifiers);
     }
 
     bool Invade(game::id_player attacker, std::span<const game::id_ship> keys, game::id_colony colony_id, s_battle_results_info* battle_results) {
+        return Invade(current_state, attacker, keys, colony_id, *battle_results, MOX::Tech_Grant_Context());
+    }
+
+    bool Invade(game::s_game_state& world, game::id_player attacker, std::span<const game::id_ship> keys,
+        game::id_colony colony_id, s_battle_results_info& results, const game::s_tech_grant_context& tech_grant) {
         if (attacker.id >= MAX_PLAYERS) return false;
         s_invasion_side_info local_attacker;
         s_invasion_side_info local_defender;
 
-        const auto entry = current_state.colonies.find(colony_id);
-        if (entry == current_state.colonies.end()) return false;
+        const auto entry = world.colonies.find(colony_id);
+        if (entry == world.colonies.end()) return false;
         auto* colony = &entry->second;
 
-        const auto id = colony_id;
-        invasion::Get_Invasion_Info(attacker, keys, id, colony, &local_attacker, &local_defender);
+        Get_Invasion_Info(world, attacker, keys, colony_id, &local_attacker, &local_defender);
         if (local_attacker.unit_counts[1] == 0) return false;
 
-        battle_results->attacker_invasion = local_attacker;
-        battle_results->defender_invasion = local_defender;
+        results.attacker_invasion = local_attacker;
+        results.defender_invasion = local_defender;
 
-        uint32_t random_seed = game_random::Get_Random_Seed();
-        battle_results->captured_tech_id = 0;
-        battle_results->ground_defense_strength = (int32_t)random_seed;
+        const bool live = &world == &current_state;
+        const auto random_seed = live ? game_random::Get_Random_Seed() : world.random_seed;
+        results.captured_tech_id = 0;
+        results.ground_defense_strength = (int32_t)random_seed;
 
-        invasion::Resolve_Ground_Combat(&local_attacker, &local_defender, settings.roll_random_bonus);
+        Resolve_Ground_Combat(world, &local_attacker, &local_defender, settings.roll_random_bonus);
 
         if ((uint8_t)local_attacker.current_troop_type_idx < 4) {
-            invasion::Change_Colony_Ownership(id, colony, attacker, battle_results);
-            Resolve_Invasion_Troops(local_attacker, keys);
+            Change_Colony_Ownership(world, colony_id, colony, attacker, &results, tech_grant);
+            Resolve_Invasion_Troops(world, local_attacker, keys);
         } else {
             colony->military[1] = local_defender.unit_counts[0];
             colony->military[0] = local_defender.unit_counts[1];
 
-            auto& world = current_state;
             for (const auto key : keys) {
                 const auto ship_entry = world.ships.find(key);
                 auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-                if (ship && ship->status == 0 && ship->owner == factions::From_Player(attacker) && ship->d.ship_type == SHIP_TYPE_TRANSPORT) SHIPS::Kill_Ship(*ship);
+                if (ship && ship->status == 0 && ship->owner == factions::From_Player(attacker) && ship->d.ship_type == SHIP_TYPE_TRANSPORT) SHIPS::Kill_Ship(world, *ship);
             }
         }
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        if (live) MAINSCR::Update_Ship_Icons_In_Between_Turns();
         return true;
     }
 

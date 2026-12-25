@@ -2108,7 +2108,7 @@ namespace COMBFIND {
                     int32_t bombardment_res = Do_Bombardment(attacking_owner, colony_idx);
                     bool has_stellar = has_stellar_converter(attackers);
 
-                    invasion::Get_Invasion_Info(attacker, attackers, colony_id, colony, &results->info.attacker_invasion, &results->info.defender_invasion);
+                    invasion::Get_Invasion_Info(current_state, attacker, attackers, colony_id, &results->info.attacker_invasion, &results->info.defender_invasion);
                     int seed = game_random::Get_Random_Seed();
                     int16_t selection = MAINPUPS::Colony_Selection_Popup(&results->info.attacker_invasion, &results->info.defender_invasion, seed, colony_idx, bombardment_res, has_stellar);
 
@@ -2146,7 +2146,7 @@ namespace COMBFIND {
                                 results->bomb.colony_id = colony_id;
                                 COMBAT::Bombardment(&results->bomb);
 
-                                invasion::Get_Invasion_Info(attacker, attackers, colony_id, colony, &results->info.attacker_invasion, &results->info.defender_invasion);
+                                invasion::Get_Invasion_Info(current_state, attacker, attackers, colony_id, &results->info.attacker_invasion, &results->info.defender_invasion);
                                 selection = MAINPUPS::Colony_Bombing_Popup(&results->bomb, &results->info.attacker_invasion, &results->info.defender_invasion, bomb_seed, colony_idx, bombardment_res, has_stellar);
                                 NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, results->bomb.population_killed);
 
@@ -2268,7 +2268,7 @@ namespace COMBFIND {
                             bool success = false;
                             bool done = false;
                             do {
-                                if (aibomb::AI_Invasion_Will_Succeed(attacker, attackers, colony_id, colony)) {
+                                if (aibomb::AI_Invasion_Will_Succeed(current_state, attacker, attackers, colony_id, presence.players[attacker_id].transport_count)) {
                                     success = true;
                                 } else {
                                     if (colony->n_pops == 1 && POP::Group_Player(colony->pop[0]) == attacker &&
@@ -2292,7 +2292,7 @@ namespace COMBFIND {
                                 bool success = false;
                                 bool done = false;
                                 do {
-                                    if (aibomb::AI_Invasion_Will_Succeed(attacker, attackers, colony_id, colony)) {
+                                    if (aibomb::AI_Invasion_Will_Succeed(current_state, attacker, attackers, colony_id, presence.players[attacker_id].transport_count)) {
                                         success = true;
                                     } else {
                                         if (colony->n_pops == 1) {

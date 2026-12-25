@@ -2,17 +2,17 @@
 
 namespace aibomb {
 
-    bool AI_Invasion_Will_Succeed(game::id_player attacker, std::span<const game::id_ship> ship_list, game::id_colony colony_id, s_colony* colony) {
+    bool AI_Invasion_Will_Succeed(game::s_game_state& state, game::id_player attacker,
+        std::span<const game::id_ship> ship_list, game::id_colony colony_id, int16_t incoming_transports) {
         if (attacker.id >= MAX_PLAYERS) return false;
         s_invasion_side_info invader;
         s_invasion_side_info defender;
 
-        invasion::Get_Invasion_Info(attacker, ship_list, colony_id, colony, &invader, &defender);
+        invasion::Get_Invasion_Info(state, attacker, ship_list, colony_id, &invader, &defender);
 
-        const auto transport_count = COMBFIND::s_scoped_combat_selection::Get()->current_star->players[attacker.id].transport_count;
-        if (transport_count > 0) {
+        if (incoming_transports > 0) {
             invader.current_troop_type_idx = UNIT_MARINES;
-            invader.unit_counts[UNIT_MARINES] += transport_count * 4 - 2;
+            invader.unit_counts[UNIT_MARINES] += incoming_transports * 4 - 2;
         }
 
         if (invader.unit_counts[UNIT_MARINES] > 0) {
@@ -29,7 +29,7 @@ namespace aibomb {
 
                 remaining_tries--;
 
-                invasion::Resolve_Ground_Combat(&invader, &defender, invasion::settings.roll_random_bonus);
+                invasion::Resolve_Ground_Combat(state, &invader, &defender, invasion::settings.roll_random_bonus);
 
                 if ((uint8_t)invader.current_troop_type_idx < UNIT_COUNT) {
                     invader_wins++;

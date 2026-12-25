@@ -698,6 +698,115 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "rebellion resolves combat and tra
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and resolves transport losses and capture in the supplied world") {
+    constexpr game::id_player attacker{0}, defender{1};
+    constexpr game::id_ship lead{90000}, landing{90001};
+    constexpr int16_t lab_tech = TECH_APP_JUMP_GATE, resident_tech = TECH_APP_STAR_GATE;
+    test::s_saved_value capture{invasion::settings};
+    test::s_saved_value capacity{COLCALC::population_capacity};
+    test::s_saved_array applications{TECHDATA::technology_applications};
+    invasion::settings.technology_chance.building_player = 1000;
+    invasion::settings.technology_chance.population_player = 2000;
+    COLCALC::population_capacity.size[PLANET_SIZE_MEDIUM] = 12;
+    std::ranges::fill(COLCALC::population_capacity.climate, 100);
+    TECHDATA::buildings[BUILDING_RESEARCH_LAB].tech_app = lab_tech;
+    TECHDATA::technology_applications[lab_tech].tech_field_id = TECH_FIELD_PHYSICS;
+    TECHDATA::technology_applications[resident_tech].tech_field_id = TECH_FIELD_PHYSICS;
+
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.stardate = 35100;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90002;
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+        .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G, .climate = PLANET_CLIMATE_TERRAN});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(state, {.owner = defender, .planet_id = *planet, .n_pops = 2});
+    DOCTEST_REQUIRE(colony);
+    state.planets.at(*planet).colony_id = *colony;
+    state.stars.at(*star).orbit_planet_ids[0] = *planet;
+    state.stars.at(*star).has_colony.set(defender);
+    state.players[attacker.id].home_planet_id = game::NO_PLANET;
+    state.players[defender.id].home_planet_id = *planet;
+    state.players[attacker.id].objectives = state.players[defender.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[attacker.id].traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
+    state.players[defender.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
+    state.players[defender.id].tech_applications[resident_tech] = TECH_RESEARCH_STATUS_RESEARCHED;
+
+    auto& target = state.colonies.at(*colony);
+    std::ranges::fill(target.producing, COLONY_PRODUCTION_NONE);
+    target.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    target.production_spent = 10;
+    target.buildings[BUILDING_RESEARCH_LAB] = 1;
+    target.buildings[BUILDING_MARINE_BARRACKS] = 1;
+    target.military[0] = 1;
+    const s_colony_pop resident{.group = 1, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = defender};
+    target.pop[0] = target.pop[1] = resident;
+
+    ship_slots::Resize(state, 2);
+    const game::id_ship fleet[]{lead, landing};
+    for (size_t slot = 0; slot < std::size(fleet); ++slot) {
+        s_ship_data ship{};
+        ship.id = fleet[slot];
+        ship.owner = factions::From_Player(attacker);
+        ship.officer_id = game::NO_LEADER;
+        ship.d.ship_type = SHIP_TYPE_TRANSPORT;
+        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship_slots::Put(state, slot, ship);
+    }
+    auto forecast = std::make_unique<game::s_game_state>(state);
+    auto repelled = std::make_unique<game::s_game_state>(state);
+    repelled->players[attacker.id].traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
+    repelled->players[defender.id].traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
+    const auto repelled_before = std::make_unique<game::s_game_state>(*repelled);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const game::s_tech_grant_context context{state.rules.game_difficulty, 0, state.stardate, 0, false};
+
+    DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(*forecast, attacker, {}, *colony, 0));
+    DOCTEST_CHECK(forecast->random_seed == 0);
+    DOCTEST_CHECK(aibomb::AI_Invasion_Will_Succeed(*forecast, attacker, {}, *colony, 1));
+    DOCTEST_CHECK(forecast->random_seed == 639546082u); // Seven wins, two rolls each.
+    forecast->random_seed = 0;
+    DOCTEST_CHECK(*forecast == state);
+
+    s_battle_results_info victory{};
+    DOCTEST_REQUIRE(invasion::Invade(state, attacker, fleet, *colony, victory, context));
+    DOCTEST_CHECK(int(victory.attacker_invasion.unit_counts[UNIT_MARINES]) == 8);
+    DOCTEST_CHECK(int(victory.ground_defense_strength) == 0);
+    DOCTEST_CHECK(target.owner == attacker);
+    DOCTEST_CHECK(target.pop[0].conquered);
+    DOCTEST_CHECK(target.buildings[BUILDING_MARINE_BARRACKS] == 0);
+    DOCTEST_CHECK(target.producing[0] == COLONY_PRODUCTION_NONE);
+    DOCTEST_CHECK(int(target.military[0]) == 4);
+    DOCTEST_CHECK(state.ships.at(lead).status == 0);
+    DOCTEST_CHECK(state.ships.at(landing).status == 5);
+    DOCTEST_CHECK(state.players[defender.id].home_planet_id == game::NO_PLANET);
+    DOCTEST_CHECK(state.players[attacker.id].home_planet_id == *planet);
+    DOCTEST_CHECK(state.players[defender.id].colony_war_losses[attacker.id] == 12);
+    DOCTEST_REQUIRE(int(victory.captured_tech_id) == 2);
+    DOCTEST_CHECK(int(victory.captured_techs_data[0]) == lab_tech);
+    DOCTEST_CHECK(int(victory.captured_techs_data[1]) == resident_tech);
+    DOCTEST_CHECK(state.players[attacker.id].tech_applications[lab_tech] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(state.players[attacker.id].tech_applications[resident_tech] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(state.random_seed == 3441282840u);
+    DOCTEST_CHECK(*repelled == *repelled_before);
+
+    s_battle_results_info defeat{};
+    DOCTEST_REQUIRE(invasion::Invade(*repelled, attacker, fleet, *colony, defeat, context));
+    DOCTEST_CHECK(repelled->colonies.at(*colony) == repelled_before->colonies.at(*colony));
+    DOCTEST_CHECK(repelled->ships.at(lead).status == 5);
+    DOCTEST_CHECK(repelled->ships.at(landing).status == 5);
+    DOCTEST_CHECK(int(defeat.captured_tech_id) == 0);
+    DOCTEST_CHECK(repelled->random_seed == 1695770928u);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unchanged for invalid identifiers") {
     const s_player before = players[0];
     COLCALC::Player_Gets_Tech_App(&players[0], -1);
