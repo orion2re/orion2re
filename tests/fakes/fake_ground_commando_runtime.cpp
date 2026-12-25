@@ -203,9 +203,9 @@ namespace aitech {
 }
 
 namespace COLCALC {
-    void __cdecl Update_Player_Stats(s_player* player) {
+    void Update_Player_Stats(game::s_game_state& state, s_player* player) {
         ++test_ground_commando_runtime::stats_updates;
-        test_ground_commando_runtime::stats_player = (int16_t)(player - game::current_state.players.data());
+        test_ground_commando_runtime::stats_player = (int16_t)(player - state.players.data());
     }
 
     s_population_capacity population_capacity = {

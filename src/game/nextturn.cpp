@@ -8,21 +8,28 @@
 
 namespace NEXTTURN {
 
-    bool Validate_Turn_Inputs(const game::s_game_state& world) {
+    static bool Validate_Turn_Inputs(const game::s_game_state& world, AIDATA::s_state& ai) {
         if (const char* reason = AIDATA::Validate_Inputs(world)) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot calculate next turn: %s", reason);
-            AIDATA::Reset(&AIDATA::state);
+            AIDATA::Reset(&ai);
             return false;
         }
         return true;
     }
 
 
-    bool Next_Turn_Calc() {
-        auto& world = game::current_state;
+    bool Validate_Turn_Inputs(const game::s_game_state& world) {
+        return Validate_Turn_Inputs(world, AIDATA::state);
+    }
+
+    static bool Run_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context* detached) {
         const auto& rules = world.rules;
-        if (!Validate_Turn_Inputs(world)) return false;
-        if (MOX::game_type >= 0 && MOX::game_type <= 1) {
+        if (!Validate_Turn_Inputs(world, ai)) return false;
+        const auto tech_grant = [&]() -> game::s_tech_grant_context {
+            if (!detached) return MOX::Tech_Grant_Context();
+            return {rules.game_difficulty, rules.strategic_combat_flag, world.stardate, detached->combat_x, rules.xenons_exist != 0};
+        };
+        if (!detached && MOX::game_type >= 0 && MOX::game_type <= 1) {
             EVENTS::Clear_Deferred_Monster_Event_Target();
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
         }
@@ -30,28 +37,39 @@ namespace NEXTTURN {
         MSG_::Allocate_Msg_Slots(world);
 
         if (rules.xenons_exist != 0 && world.antarans.invasion_check_suppressed == 0) {
-            antarans::Antaran_Invasion_Check();
+            if (detached) antarans::Antaran_Invasion_Check(world, detached->placement);
+            else antarans::Antaran_Invasion_Check();
         }
 
-        AIDATA::s_state* ai = &AIDATA::state;
-        RUSS::Mox_Update();
-        if (!AIDATA::Compute_AI_Data(ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
-        diplomac::Prepare_Turn_Diplomacy(world, *ai);
-        npcdiplo::NPC_Diplomacy(world, MOX::Tech_Grant_Context());
-        diplomac::Diplomacy_Growth(world, *ai);
-        aileader::Do_AI_Leaders(ai, world, MOX::Tech_Grant_Context());
-        aidudes::Run_Colony_AI(world, *ai, MOX::cur_combat_x);
-        AIMOVE::Move_All_AI(ai, world, rules.game_difficulty, rules.strategic_combat_flag);
+        if (!detached) RUSS::Mox_Update();
+        if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
+        diplomac::Prepare_Turn_Diplomacy(world, ai);
+        npcdiplo::NPC_Diplomacy(world, tech_grant());
+        diplomac::Diplomacy_Growth(world, ai);
+        aileader::Do_AI_Leaders(&ai, world, tech_grant());
+        aidudes::Run_Colony_AI(world, ai, detached ? detached->combat_x : MOX::cur_combat_x);
+        AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag);
         COLONIZE::All_AI_Colonize(world);
-        aitech::All_AI_Tech_Select(ai, world, newtech::Live_Research_Context(world));
-        RUSS::Mox_Update();
+        if (detached) {
+            auto research = detached->research;
+            research.difficulty = rules.game_difficulty;
+            research.strategic_combat = rules.strategic_combat_flag != 0;
+            research.stardate = world.stardate;
+            research.xenons_exist = rules.xenons_exist != 0;
+            aitech::All_AI_Tech_Select(&ai, world, research);
+        } else {
+            aitech::All_AI_Tech_Select(&ai, world, newtech::Live_Research_Context(world));
+            RUSS::Mox_Update();
+        }
         maintain::Make_Scrap_Ships_Dead(world);
         REPORT::Initialize_Reports(world);
         TRADE::Process_Trade_And_Research_Agreements(world);
-        SHIPMOVE::Move_All_Ships_Toward_Stars(world, MOX::game_type >= 2 && MOX::game_type <= 3);
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
-        spy::Resolve_Spies(world, ai->players.data(), MOX::Tech_Grant_Context());
-        {
+        SHIPMOVE::Move_All_Ships_Toward_Stars(world, !detached && MOX::game_type >= 2 && MOX::game_type <= 3);
+        if (!detached) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        spy::Resolve_Spies(world, ai.players.data(), tech_grant());
+        if (detached) {
+            COLCALC::Refresh_Colony_Economy(world);
+        } else {
             orion2re::lua::game::s_authoritative_population_growth_scope
                 population_growth_scope(
                     MOX::game_type != 2 && MOX::game_type != 3 ||
@@ -60,28 +78,41 @@ namespace NEXTTURN {
                             NETMOX::net.net_host_id);
             COLCALC::Refresh_Colony_Economy(world);
         }
-        COLCALC::Apply_All_Player_Changes(world, MOX::Tech_Grant_Context());
-        COLCALC::Apply_All_Colony_Changes(world, *ai);
-        COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
-        AIDATA::Complete_Turn(ai);
-        COMBFIND::Search_For_Battles();
+        COLCALC::Apply_All_Player_Changes(world, tech_grant());
+        COLCALC::Apply_All_Colony_Changes(world, ai);
+        COLCALC::Do_Surrenders(world, tech_grant());
+        AIDATA::Complete_Turn(&ai);
+        if (detached) COMBFIND::Resolve_Automated_Battles(world, ai, tech_grant(), detached->resolve_encounter);
+        else COMBFIND::Search_For_Battles();
         aitech::Apply_Evolutionary_Upgrades(world);
-        EVENTS::Determine_Event(world, EVENTS::force_event_type);
+        EVENTS::Determine_Event(world, detached ? detached->forced_event : EVENTS::force_event_type);
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
-        EVENTS::Event_Twiddle();
-        Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
-
-        if (MOX::game_type == 0 && RUSS::all_ai_game == 0) {
-            council::Check_For_Council_Meeting();
+        if (detached) {
+            EVENTS::Event_Twiddle(world, tech_grant(), detached->placement);
+            Reconcile_After_Events(world, detached->viewer, 0);
+            if (detached->council_checkpoint) detached->council_checkpoint(world);
+        } else {
+            EVENTS::Event_Twiddle();
+            Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
+            if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting();
         }
 
         Finalize_Turn(world);
 
-        if (MAINSCR::in_auto_next_turn_mode == 0) {
+        if (!detached && MAINSCR::in_auto_next_turn_mode == 0) {
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         }
         return true;
+    }
+
+    bool Next_Turn_Calc() {
+        return Run_Turn(game::current_state, AIDATA::state, nullptr);
+    }
+
+    bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context) {
+        if (&world == &game::current_state || &ai == &AIDATA::state || !context.resolve_encounter) return false;
+        return Run_Turn(world, ai, &context);
     }
 
     void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type) {

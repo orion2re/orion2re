@@ -923,7 +923,7 @@ namespace AIMOVE {
                                                 if (legacy_world::Encode_Player_Slot(colony->owner) == ai_idx && colony->outpost_flag == 0) {
                                                     if (ai->colonies[colony_idx].other_player_arrivals ||
                                                         colony->military[0] < ai->colonies[colony_idx].conquered_population * 2) {
-                                                        if (world == &game::current_state && invasion::Unload_Transports(*colony, transport) == 1) {
+                                                        if (invasion::Unload_Transports(*world, *colony, transport) == 1) {
                                                             break;
                                                         }
                                                     }

@@ -198,6 +198,101 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounters, events and history without changing the live campaign") {
+    constexpr game::id_player human{0}, npc{1};
+    constexpr game::id_ship guardian{90000};
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 2;
+    world.stardate = 35000;
+    world.rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+    world.next_star_id = 70000;
+    world.next_planet_id = 71000;
+    world.next_colony_id = 72000;
+    world.next_ship_id = 90001;
+    const auto home = Add_Colony_(world, human);
+    const auto remote = Add_Colony_(world, npc);
+    world.stars.at(remote.star).x = 1200;
+    for (const auto keys : {home, remote}) {
+        auto& colony = world.colonies.at(keys.colony);
+        auto& player = world.players[colony.owner.id];
+        player.home_planet_id = keys.planet;
+        player.surrender_to = game::NO_PLAYER;
+        player.objectives = colony.owner == human ? PLAYER_OBJECTIVE_HUMAN : PLAYER_OBJECTIVE_INDUSTRIALIST;
+        player.do_not_research = 1;
+        player.ship_range = 5;
+        player.ship_speed = 2;
+        std::ranges::fill(player.delayed_diplomacy_orders, -1);
+        std::ranges::fill(world.stars.at(keys.star).surrender_to, game::star_surrender_order::None());
+        auto& planet = world.planets.at(keys.planet);
+        planet.gravity_class = PLANET_GRAVITY_NORMAL_G;
+        planet.climate = PLANET_CLIMATE_TERRAN;
+        planet.size = PLANET_SIZE_MEDIUM;
+        planet.food_per_farmer = 8;
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
+        colony.pop[0] = {.group = static_cast<uint8_t>(colony.owner.id), .profession = POP::PROF_FARMER,
+            .assigned = true, .original_owner = colony.owner};
+        colony.buildings[BUILDING_CAPITOL] = 1;
+    }
+    world.events.records[EVENT_DONATION] = {.player = human, .status = 1, .target_id = 30};
+    s_ship_data ship{.id = guardian};
+    ship.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN};
+    ship.officer_id = game::NO_LEADER;
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
+    ship.position.Set({game::e_ship_location::at_star, home.star});
+    ship_slots::Resize(world, 1);
+    ship_slots::Put(world, 0, ship);
+
+    test::s_saved_value delay{OFFICER::progression.hire_chance.initial_delay};
+    OFFICER::progression.hire_chance.initial_delay = 100;
+    const auto placement = SHIPS::s_nonplayer_placement{30, 33, 33};
+    const auto research = newtech::Live_Research_Context(world);
+    const NEXTTURN::s_detached_turn_context context{
+        .placement = placement, .research = research,
+        .resolve_encounter = [](game::s_game_state& state, const COMBFIND::s_scheduled_encounter& encounter,
+                                COMBFIND::s_star_presence& presence) {
+            DOCTEST_CHECK(encounter.attacker.code == NONPLAYER_SHIP_TYPE_GUARDIAN);
+            DOCTEST_CHECK(encounter.defender == game::owner_slot{0});
+            DOCTEST_CHECK(state.events.records[EVENT_DONATION].status == 1);
+            SHIPS::Kill_Ship(state, state.ships.at(game::id_ship{90000}));
+            presence.nonplayer = 0;
+            return COMBFIND::e_search_progress::continue_search;
+        },
+        .viewer = human,
+        .council_checkpoint = [](game::s_game_state& state) {
+            DOCTEST_CHECK(state.events.records[EVENT_DONATION].status == 5);
+            DOCTEST_CHECK(state.stardate == 35000);
+            DOCTEST_CHECK(state.history_metadata.next_sample == 0);
+        },
+    };
+
+    auto second = std::make_unique<game::s_game_state>(world);
+    second->events.records[EVENT_DONATION].target_id = 60;
+    game::current_state = world;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    const auto ai = std::make_unique<AIDATA::s_state>();
+    const auto other_ai = std::make_unique<AIDATA::s_state>();
+
+    DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(world, *ai, context));
+    DOCTEST_CHECK(*second == *second_before);
+    DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*second, *other_ai, context));
+    DOCTEST_CHECK(world.stardate == 35001);
+    DOCTEST_CHECK(second->stardate == world.stardate);
+    DOCTEST_CHECK(world.history_metadata.next_sample == 1);
+    DOCTEST_CHECK(world.players[human.id].population_history[0] >= 1);
+    DOCTEST_CHECK(world.players[human.id].bc + 30 == second->players[human.id].bc);
+    DOCTEST_CHECK(world.ships.at(guardian).status == 5);
+    DOCTEST_CHECK(second->ships.at(guardian).status == 5);
+    DOCTEST_CHECK(world.random_seed != 0);
+    DOCTEST_CHECK(world.random_seed == second->random_seed);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated battle search preserves encounter order and the post-combat discovery census") {
     constexpr game::id_player defender{0}, eliminated{1};
     constexpr game::owner_slot raider{NONPLAYER_SHIP_TYPE_ANTARAN};

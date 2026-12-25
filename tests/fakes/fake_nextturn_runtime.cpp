@@ -135,6 +135,7 @@ namespace EVENTS {
     }
 
     void __cdecl Event_Twiddle() { TEST_NEXTTURN::bookkeeping_order.emplace_back("events"); }
+    void Event_Twiddle(game::s_game_state&, const game::s_tech_grant_context&, const SHIPS::s_nonplayer_placement&) {}
 }
 
 namespace fields {
@@ -156,6 +157,7 @@ namespace MSG_ {
 
 namespace antarans {
     void __cdecl Antaran_Invasion_Check() {}
+    void Antaran_Invasion_Check(game::s_game_state&, const SHIPS::s_nonplayer_placement&) {}
 }
 
 namespace AIDATA {
@@ -247,6 +249,7 @@ namespace spy {
 
 namespace COMBFIND {
     void __cdecl Search_For_Battles() {}
+    void Resolve_Automated_Battles(game::s_game_state&, AIDATA::s_state&, const game::s_tech_grant_context&, t_resolve_encounter) {}
 }
 
 namespace ERICNET {
