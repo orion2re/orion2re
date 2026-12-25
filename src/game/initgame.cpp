@@ -215,23 +215,8 @@ namespace INITGAME {
             exitm::Exit_With_Message("done");
         }
 
-        RUSS::Mox_Update();
-        HOMEGEN::Make_System_Monsters(food_worlds, generation->rolls.space_monsters);
-        RUSS::Mox_Update();
-        Make_System_Monsters_Into_Ships();
-        RUSS::Mox_Update();
-        MAPGEN::Generate_Wormhole_Links(generation->rolls.wormholes);
-        RUSS::Mox_Update();
-
-        if (rules.starting_civilization_level ==
-            STARTING_CIVILIZATION_LEVEL_ADVANCED) {
-            OFFICER::Allocate_Adv_Civ_Game_Officers();
-            RUSS::Mox_Update();
-        }
-
-        MAPGEN::Assign_Marooned_Heroes();
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        Seed_Galaxy_Encounters(game::current_state, food_worlds, generation->rolls,
+            MOX2::user_wants_n_space_monsters, MOX::cur_map_scale, SHIPS::Live_Nonplayer_Placement());
 
         std::string galaxy_diagnostic;
         if (!MAPGEN::Apply_Lua_Galaxy_Generator(&galaxy_diagnostic)) {
@@ -393,43 +378,69 @@ namespace INITGAME {
         }
     }
 
-    void __cdecl Make_System_Monsters_Into_Ships() {
-        int16_t total_stars = std::ssize(game::current_state.stars);
+    static void Make_System_Monsters_Into_Ships(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,
+        bool allow_monsters, const SHIPS::s_nonplayer_placement& placement) {
+        const auto spawn = [&](int16_t type, game::id_star id) {
+            if (state.ship_slots.size() < MAX_SHIPS) {
+                ship_slots::Reserve(state, state.ship_slots.size(), game::owner_slot{MAX_PLAYERS});
+            }
+            SHIPS::Build_Nonplayer_Ship(state, type, game::Destination_At_Row(state, game::Star_Row(state, id)), 0, placement);
+        };
         // Process standard Space Monsters
-        for (const auto id : game::current_state.star_order) {
-            auto* star_ptr = &game::current_state.stars.at(id);
-            if (star_ptr->system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
-                int32_t ship_type = game_random::Random(5) + 9;
-                int16_t star_idx = game::Star_Row(game::current_state, star_ptr->id);
-                const auto planet_id = HOMEGEN::Random_Planet(game::current_state, id);
-
-                // Initialize monster ship owner to Neutral/Orion
-                if (static_cast<int16_t>(game::current_state.ship_slots.size()) < MAX_SHIPS) {
-                    ship_slots::Reserve(game::current_state, static_cast<int16_t>(game::current_state.ship_slots.size()), game::owner_slot{MAX_PLAYERS});
-                }
-                SHIPS::Build_Nonplayer_Ship(ship_type, star_idx, 0);
+        for (const auto id : state.star_order) {
+            auto& star = state.stars.at(id);
+            if (star.system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
+                const auto type = static_cast<int16_t>(game_random::Random(state, 5) + 9);
+                const auto planet = HOMEGEN::Random_Planet(state, id);
+                if (planet != game::NO_PLANET) spawn(type, id);
 
                 // Restore previous special status from backup field and clear backup
-                star_ptr->system_special = star_ptr->twinkling1;
-                star_ptr->twinkling1 = 0;
+                star.system_special = star.twinkling1;
+                star.twinkling1 = 0;
 
-                HOMEGEN::Upgrade_Planet_Guarded_By_Monster(&game::current_state.planets.at(planet_id), (int16_t)ship_type);
-            }
-        }
-
-        // Process Orion Star Guardian (Limit to one)
-        bool orion_spawned = false;
-        for (int16_t i = 0; i < total_stars; ++i) {
-            if (orion_spawned) break;
-
-            if (game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, i)).system_special == SYSTEM_SPECIAL_ORION_STAR) {
-                orion_spawned = true;
-                if (static_cast<int16_t>(game::current_state.ship_slots.size()) < MAX_SHIPS) {
-                    ship_slots::Reserve(game::current_state, static_cast<int16_t>(game::current_state.ship_slots.size()), game::owner_slot{MAX_PLAYERS});
+                if (planet != game::NO_PLANET) {
+                    HOMEGEN::Upgrade_Planet_Guarded_By_Monster(state, state.planets.at(planet), type, rolls, allow_monsters);
                 }
-                SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_GUARDIAN, i, 0);
             }
         }
+
+        for (const auto id : state.star_order) {
+            if (state.stars.at(id).system_special == SYSTEM_SPECIAL_ORION_STAR) {
+                spawn(NONPLAYER_SHIP_TYPE_GUARDIAN, id);
+                break;
+            }
+        }
+    }
+
+    void __cdecl Make_System_Monsters_Into_Ships() {
+        auto* generation = MAPGEN::s_map_generation_scope::Get();
+        MAPGEN::s_generation_rolls local;
+        Make_System_Monsters_Into_Ships(game::current_state, generation ? generation->rolls : local,
+            MOX2::user_wants_n_space_monsters != 0, SHIPS::Live_Nonplayer_Placement());
+    }
+
+    void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+        MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
+        const SHIPS::s_nonplayer_placement& placement) {
+        const bool live = &state == &game::current_state;
+        const auto service = [&] { if (live) RUSS::Mox_Update(); };
+        service();
+        const auto requested = HOMEGEN::Make_System_Monsters(state, food_worlds, rolls.space_monsters,
+            live ? MOX2::user_wants_n_space_monsters : requested_monsters, live ? MOX::cur_map_scale : map_scale);
+        if (live) MOX2::user_wants_n_space_monsters = requested;
+        service();
+        Make_System_Monsters_Into_Ships(state, rolls, (live ? MOX2::user_wants_n_space_monsters : requested) != 0,
+            live ? SHIPS::Live_Nonplayer_Placement() : placement);
+        service();
+        MAPGEN::Generate_Wormhole_Links(state, rolls.wormholes);
+        service();
+        if (state.rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
+            OFFICER::Allocate_Adv_Civ_Game_Officers(state);
+            service();
+        }
+        MAPGEN::Assign_Marooned_Heroes(state);
+        service();
+        service();
     }
 
 } // namespace INITGAME

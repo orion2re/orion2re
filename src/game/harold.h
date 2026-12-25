@@ -2,6 +2,7 @@
 
 namespace HAROLD {
     uint32_t __cdecl Is_Colony_Star(int16_t star_idx);
+    uint32_t Is_Colony_Star(const game::s_game_state& state, int16_t star_idx);
 
     int16_t __cdecl Get_Scaled_Value(int16_t value);
 
@@ -17,8 +18,10 @@ namespace HAROLD {
     int16_t __cdecl N_Colony_Owners(int16_t star_idx);
 
     uint8_t __cdecl N_Satellites(int16_t star_index);
+    uint8_t N_Satellites(const game::s_game_state& state, int16_t star_index);
 
     void __cdecl Set_Wormhole_Id(int16_t star_idx, uint8_t* star_bitmap);
+    void Set_Wormhole_Id(game::s_game_state& state, int16_t star_idx, const uint8_t* star_bitmap);
 
     int16_t __cdecl N_Food_Planets_In_System(int16_t system_index);
     int16_t N_Food_Planets_In_System(const game::s_game_state& state, int16_t system_index);
@@ -164,6 +167,7 @@ namespace HAROLD {
     void __cdecl Colony_Owners(int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact);
 
     game::id_player __cdecl Home_Player_At_Star(int16_t star_idx);
+    game::id_player Home_Player_At_Star(const game::s_game_state& state, int16_t star_idx);
 
 
     extern const char s_after_home_world_gen[];

@@ -3,6 +3,7 @@
 #include <span>
 
 struct s_planet_data;
+namespace MAPGEN { struct s_generation_rolls; }
 
 namespace HOMEGEN {
 #pragma pack(push, 1)
@@ -52,6 +53,8 @@ namespace HOMEGEN {
 
     /** Places space monsters on eligible systems. */
     void Make_System_Monsters(std::span<const int16_t> food_worlds, uint8_t space_monsters);
+    uint8_t Make_System_Monsters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+        uint8_t natural_count, uint8_t requested_count, int16_t map_scale);
 
     /** Assigns race-specific names to home stars. */
     void __cdecl Assign_Home_Star_Names();
@@ -105,13 +108,17 @@ namespace HOMEGEN {
     void Enforce_3_Planet_Minimum(game::s_game_state& state, int16_t star_idx);
 
     /** Chooses a random existing planet in the system. */
-    game::id_planet Random_Planet(const game::s_game_state& state, game::id_star star_id);
+    game::id_planet Random_Planet(game::s_game_state& state, game::id_star star_id);
 
     /** Assigns a compatible special to a monster-guarded star system. */
     void __cdecl Set_Special_For_Star_Guarded_By_Monster(s_star_data* star, int16_t monster_type);
+    void Set_Special_For_Star_Guarded_By_Monster(game::s_game_state& state, s_star_data& star,
+        int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters);
 
     /** Upgrades a monster-guarded planet and refreshes its parent star special. */
     void __cdecl Upgrade_Planet_Guarded_By_Monster(s_planet_data* planet, int16_t monster_type);
+    void Upgrade_Planet_Guarded_By_Monster(game::s_game_state& state, s_planet_data& planet,
+        int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters);
 
     /** Returns whether the supplied star currently has a real planet. */
     bool __cdecl Star_Has_Planet(int16_t star_index);

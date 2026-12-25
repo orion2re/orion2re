@@ -1,4 +1,8 @@
 #pragma once
+#include <span>
+
+namespace MAPGEN { struct s_generation_rolls; }
+namespace SHIPS { struct s_nonplayer_placement; }
 
 namespace INITGAME {
     struct s_start {
@@ -41,6 +45,11 @@ namespace INITGAME {
 
     /** Converts generated system-monster markers into ship instances on the map. */
     void __cdecl Make_System_Monsters_Into_Ships();
+
+    // Seed encounters and leaders after native home/start placement, before Lua galaxy publication.
+    void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+        MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
+        const SHIPS::s_nonplayer_placement& placement);
 
     /**
      * Initializes a colony record and links it to the given planet and owner.

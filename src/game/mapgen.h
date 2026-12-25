@@ -225,8 +225,10 @@ namespace MAPGEN {
     void __cdecl Set_Black_Hole_Visited_Flags();
 
     void Generate_Wormhole_Links(uint8_t wormholes);
+    void Generate_Wormhole_Links(game::s_game_state& state, uint8_t wormholes);
 
     void __cdecl Assign_Marooned_Heroes();
+    void Assign_Marooned_Heroes(game::s_game_state& state);
 
     /** Applies configured transformations that require a completed new-game galaxy. */
     bool __cdecl Finalize_Configured_New_Game(bool* succeeded = nullptr);
@@ -254,6 +256,8 @@ namespace MAPGEN {
         int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask);
     void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
         int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls);
+    void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
+        int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls, bool allow_monsters);
 
     /** Loads animation frames for each generated nebula type. */
     void __cdecl Load_Nebula_Pictures();

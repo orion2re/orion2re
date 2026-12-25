@@ -234,54 +234,62 @@ namespace MAPGEN {
     }
 
     void Generate_Wormhole_Links(uint8_t wormholes) {
+        Generate_Wormhole_Links(current_state, wormholes);
+    }
+
+    void Generate_Wormhole_Links(game::s_game_state& state, uint8_t wormholes) {
         if (!special_generation_config.generate_wormholes) return;
+        const auto star_count = std::ssize(state.star_order);
+        if (star_count < 2) return;
 
         uint8_t star_used[MAX_STARS];
         memset(star_used, 0, sizeof(star_used));
 
-        if (game::current_state.player_count > 0) {
-            for (int i = 0; i < game::current_state.player_count; ++i) {
-                const auto home_planet_id = game::current_state.players[i].home_planet_id;
-                int16_t star_index = game::Star_Row(current_state, current_state.planets.at(home_planet_id).star_id);
-                star_used[star_index] = 1;
-            }
+        for (int i = 0; i < state.player_count; ++i) {
+            const auto home = state.planets.find(state.players[i].home_planet_id);
+            if (home == state.planets.end()) continue;
+            const auto row = game::Star_Row(state, home->second.star_id);
+            if (row >= 0) star_used[row] = 1;
         }
 
         if (wormholes != 0) {
             for (int16_t wormhole_idx = 0; wormhole_idx < (int16_t)wormholes; ++wormhole_idx) {
                 int16_t found_star_idx = -1;
                 for (int attempt = 0; attempt <= 200; ++attempt) {
-                    int16_t star_idx = game_random::Random(std::ssize(current_state.stars) - 1);
+                    int16_t star_idx = game_random::Random(state, star_count - 1);
+                    const auto& star = state.stars.at(state.star_order[star_idx]);
                     if (star_idx != 0 &&
                         star_used[star_idx] == 0 &&
-                        game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).system_special == SYSTEM_SPECIAL_NO_SPECIAL &&
-                        !HAROLD::Empty_System(star_idx) &&
-                        game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).spectral_class != STAR_CLASS_BLACK_HOLE &&
-                        game::Star_Row(game::current_state, game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).wormhole_star_id) == -1) {
+                        star.system_special == SYSTEM_SPECIAL_NO_SPECIAL && HAROLD::N_Satellites(state, star_idx) != 0 &&
+                        star.spectral_class != STAR_CLASS_BLACK_HOLE && game::Star_Row(state, star.wormhole_star_id) == -1) {
                         found_star_idx = star_idx;
                         break;
                     }
                 }
 
                 if (found_star_idx != -1) {
-                    HAROLD::Set_Wormhole_Id(found_star_idx, star_used);
+                    HAROLD::Set_Wormhole_Id(state, found_star_idx, star_used);
                 }
             }
         }
     }
 
     void __cdecl Assign_Marooned_Heroes() {
-        for (const auto star_id : current_state.star_order) {
-            auto& star_record = current_state.stars.at(star_id);
+        Assign_Marooned_Heroes(current_state);
+    }
+
+    void Assign_Marooned_Heroes(game::s_game_state& state) {
+        for (const auto star_id : state.star_order) {
+            auto& star_record = state.stars.at(star_id);
             if (star_record.system_special == SYSTEM_SPECIAL_MAROONED_HERO) {
                 int16_t attempts = 0;
                 bool stop_searching = false;
                 int16_t selected_hero_idx = -1;
 
                 do {
-                    int16_t hero_candidate = (int16_t)game_random::Random(38) - 1;
+                    int16_t hero_candidate = (int16_t)game_random::Random(state, 38) - 1;
 
-                    if (hero_candidate == 0x41 || current_state.leaders.at(hero_candidate).status != -1) {
+                    if (hero_candidate == 0x41 || state.leaders.at(hero_candidate).status != -1) {
                         attempts++;
                     } else {
                         selected_hero_idx = hero_candidate;
@@ -296,7 +304,7 @@ namespace MAPGEN {
                 if (selected_hero_idx == -1) {
                     star_record.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
                 } else {
-                    auto& leader = current_state.leaders.at(selected_hero_idx);
+                    auto& leader = state.leaders.at(selected_hero_idx);
                     leader.status = 5;
                     leader.Set_Star_Location(star_id);
                 }
