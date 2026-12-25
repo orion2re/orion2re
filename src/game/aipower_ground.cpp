@@ -41,14 +41,15 @@ namespace AIPOWER {
             return 90 /* 0x5a */;
         }
 
-        int16_t weapon_idx = INITSHIP::Best_Missile_Weapon_NT(factions::From_Legacy(legacy_player));
+        const auto owner = factions::From_Player(player_id);
+        int16_t weapon_idx = INITSHIP::Best_Missile_Weapon_NT(*world, owner);
 
         // weapon_idx is used here to get space cost
-        int32_t weapon_space = DESIGN::Weapon_Space(factions::From_Legacy(legacy_player), weapon_idx, 1, WEAPON_FIRING_ARC_360, COMBINIT::missile_base_ammo_basis, 0);
+        int32_t weapon_space = DESIGN::Weapon_Space(*world, owner, weapon_idx, 1, WEAPON_FIRING_ARC_360, COMBINIT::missile_base_ammo_basis, 0);
 
         int16_t capacity = (int16_t)(COMBINIT::ground_defense.missile_base_space / weapon_space);
 
-        int16_t shield_val = AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, factions::From_Player(target_id));
+        int16_t shield_val = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(target_id));
 
         // Calculate base damage per weapon mount minus shield reduction
         int32_t net_damage = (int32_t)TECHDATA::weapons[weapon_idx].max_damage - (int32_t)shield_val;
@@ -111,13 +112,13 @@ namespace AIPOWER {
             return 120 /* 0x78 */;
         }
 
-        int16_t weapon_idx = INITSHIP::Best_Beam_Weapon(
-            factions::From_Legacy(player_idx), WEAPON_MOD_FLAG_HEAVY_MOUNT);
-        int32_t space = DESIGN::Weapon_Space(factions::From_Legacy(legacy_player), weapon_idx, 1, WEAPON_FIRING_ARC_360, 1, 2);
+        const auto owner = factions::From_Player(player_id);
+        int16_t weapon_idx = INITSHIP::Best_Beam_Weapon(*world, owner, WEAPON_MOD_FLAG_HEAVY_MOUNT);
+        int32_t space = DESIGN::Weapon_Space(*world, owner, weapon_idx, 1, WEAPON_FIRING_ARC_360, 1, 2);
 
         int16_t weapon_count = (int16_t)(COMBINIT::ground_defense.battery_hv_space / space);
 
-        int16_t shield_value = AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, factions::From_Player(target_id));
+        int16_t shield_value = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(target_id));
 
         int32_t max_damage = TECHDATA::weapons[weapon_idx].max_damage;
         int32_t base_damage = ((max_damage * 3) / 2) - shield_value;
@@ -143,10 +144,11 @@ namespace AIPOWER {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return 0;
-        int16_t pd_weapon_idx = INITSHIP::Best_Point_Defense_Weapon(factions::From_Legacy(legacy_player));
-        int16_t bomb_weapon_idx = INITSHIP::Best_Bomb_Weapon(factions::From_Legacy(legacy_player));
+        const auto owner = factions::From_Player(player_id);
+        int16_t pd_weapon_idx = INITSHIP::Best_Point_Defense_Weapon(*world, owner);
+        int16_t bomb_weapon_idx = INITSHIP::Best_Bomb_Weapon(*world, world->rules.strategic_combat_flag, owner);
         int16_t bomber_count = 0;
-        int16_t shield_value = Get_Best_Ship_Shield_Value(TECHDATA::shields, factions::From_Player(target_player_id));
+        int16_t shield_value = Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(target_player_id));
         int16_t heavy_fighter_count = 0;
 
         if (strategic_combat == 1) {

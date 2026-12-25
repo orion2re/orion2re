@@ -66,6 +66,9 @@ namespace COMBFIND {
 
     static void Resolve_System_Discoveries(game::s_game_state& state, s_battle_search& search,
         const game::s_tech_grant_context& tech_grant);
+    static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        game::s_star_destination destination, game::owner_slot attacker,
+        const s_battle_search& search, const s_combfind_target& candidates);
 
     static void Scan_System_Presence(const game::s_game_state& state, s_battle_search& search) {
         for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
@@ -164,28 +167,22 @@ namespace COMBFIND {
                     game::id_colony colony_idx = game::NO_COLONY;
                     int8_t unk_flag = 0;
 
-                    if (attacker_idx < MAX_PLAYERS) {
-                        if (game::current_state.players[attacker_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
+                    if (attacker_idx < MAX_PLAYERS && world.players[attacker_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
+                        auto& location = game::Destination_Record_At_Row(world, star_idx);
+                        if (!location.ignore_combat_ships.test_slot(attacker_idx & 0x1F)) {
                             auto defender = game::NO_OWNER;
-                            Get_AI_Target(game::Destination_At_Row(current_state, star_idx), current_state.players[attacker_idx].id, &defender, &colony_idx, &unk_flag);
+                            Get_Local_Human_Target(game::Destination_At_Row(world, star_idx), world.players[attacker_idx].id, &defender, &colony_idx);
                             defender_idx = defender.code;
-                        } else {
-                            auto& location = game::Destination_Record_At_Row(current_state, star_idx);
-                            if ((location.ignore_combat_ships.test_slot(attacker_idx & 0x1F)) == 0) {
-                                auto defender = game::NO_OWNER;
-                                Get_Local_Human_Target(game::Destination_At_Row(current_state, star_idx), current_state.players[attacker_idx].id, &defender, &colony_idx);
-                                defender_idx = defender.code;
-                                if (colony_idx == game::NO_COLONY) {
-                                    if (defender_idx == -1) {
-                                        location.ignore_combat_ships.set_slot(attacker_idx & 0x1F);
-                                    }
-                                }
+                            if (colony_idx == game::NO_COLONY && defender_idx == -1) {
+                                location.ignore_combat_ships.set_slot(attacker_idx & 0x1F);
                             }
                         }
                     } else {
-                        auto target_owner = game::NO_OWNER;
-                        Get_NPC_Target(game::Destination_At_Row(current_state, star_idx), attacker, &target_owner, &colony_idx);
-                        defender_idx = target_owner.code;
+                        const auto target = Choose_Automated_Target(world, AIDATA::state,
+                            game::Destination_At_Row(world, star_idx), attacker, search, selection.target);
+                        defender_idx = target.defender.code;
+                        colony_idx = target.colony;
+                        unk_flag = target.sneak_attack;
                     }
 
                     int16_t final_defender_idx = defender_idx;
@@ -625,19 +622,20 @@ namespace COMBFIND {
  * @param star_idx Star containing potential combat targets.
  * @param player_idx Attacker whose legal targets are being collected.
  */
-    void __cdecl Collect_Targets_For_Combat(int16_t star_idx, game::owner_slot attacker) {
-        auto& target = Selection().target;
-        auto& presence = active_search->stars[star_idx];
+    static int8_t Player_May_Attack_Player(game::s_game_state& world, game::owner_slot attacking_owner, game::id_player target);
+
+    static void Collect_Targets_For_Combat(game::s_game_state& world, int16_t star_idx, game::owner_slot attacker,
+        const s_star_presence& presence, s_combfind_target& target) {
         const auto player_idx = attacker.code;
         target.num_colony_targets = 0;
 
-        if (star_idx < std::ssize(current_state.stars)) {
+        if (star_idx < std::ssize(world.stars)) {
             for (int i = 0; i < 5; ++i) {
-                const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).orbit_planet_ids[i];
+                const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
                 if (planet_idx != game::NO_PLANET) {
-                    game::id_colony colony_idx = current_state.planets.at(planet_idx).colony_id;
+                    game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
                     if (colony_idx != game::NO_COLONY) {
-                        if (Player_May_Attack_Player(attacker, current_state.colonies.at(colony_idx).owner)) {
+                        if (Player_May_Attack_Player(world, attacker, world.colonies.at(colony_idx).owner)) {
                             target.colony_targets[target.num_colony_targets] = colony_idx;
                             target.num_colony_targets++;
                         }
@@ -647,12 +645,12 @@ namespace COMBFIND {
         }
 
         target.num_player_targets = 0;
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
+        for (int16_t i = 0; i < world.player_count; ++i) {
             if (player_idx != i) {
-                auto* status = &presence.players[i];
+                const auto* status = &presence.players[i];
                 if (status->has_player && status->colony_count == 0) {
-                    if (Player_May_Attack_Player(attacker, current_state.players[i].id)) {
-                        target.faction_targets[target.num_player_targets] = factions::From_Player(current_state.players.at(i).id);
+                    if (Player_May_Attack_Player(world, attacker, world.players[i].id)) {
+                        target.faction_targets[target.num_player_targets] = factions::From_Player(world.players.at(i).id);
                         target.num_player_targets++;
                     }
                 }
@@ -675,7 +673,12 @@ namespace COMBFIND {
 
     game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
         std::span<const game::owner_bitmap, MAX_STARS + 1> pending) {
-        const auto star_idx = game::Destination_Row(current_state, destination);
+        return Pick_Attacker_At_Star(current_state, destination, pending);
+    }
+
+    game::owner_slot Pick_Attacker_At_Star(game::s_game_state& world, game::s_star_destination destination,
+        std::span<const game::owner_bitmap, MAX_STARS + 1> pending) {
+        const auto star_idx = game::Destination_Row(world, destination);
         if (star_idx < 0) return game::NO_OWNER;
         const auto needs_attack = pending[star_idx];
         auto attacker = game::NO_OWNER;
@@ -691,7 +694,7 @@ namespace COMBFIND {
                 if (needs_attack.test(i)) {
                     count++;
                     // Reservoir sampling for equal probability distribution
-                    if (game_random::Random(count) == 1) {
+                    if (game_random::Random(world, count) == 1) {
                         attacker = game::owner_slot{i};
                     }
                 }
@@ -699,11 +702,11 @@ namespace COMBFIND {
             return attacker;
         } else {
             // Check for players (bits 0-7)
-            for (int32_t i = 0; i < (int32_t)game::current_state.player_count; ++i) {
+            for (int32_t i = 0; i < (int32_t)world.player_count; ++i) {
                 if (needs_attack.test(i)) {
                     count++;
-                    if (game_random::Random(count) == 1) {
-                        attacker = factions::From_Player(current_state.players[i].id);
+                    if (game_random::Random(world, count) == 1) {
+                        attacker = factions::From_Player(world.players[i].id);
                     }
                 }
             }
@@ -713,7 +716,7 @@ namespace COMBFIND {
 
     void __cdecl Pick_Star_And_Attacker(int16_t* star_idx_ptr, game::owner_slot* attacker) {
         auto& search = *active_search;
-        const auto& target = Selection().target;
+        auto& target = Selection().target;
         int16_t star_list_idx = search.count - 1;
         *star_idx_ptr = -1;
         *attacker = game::NO_OWNER;
@@ -731,7 +734,7 @@ namespace COMBFIND {
                 *star_idx_ptr = -1;
             } else {
                 do {
-                    *attacker = Pick_Attacker_At_Star(game::Destination_At_Row(current_state, *star_idx_ptr), search.pending);
+                    *attacker = Pick_Attacker_At_Star(current_state, game::Destination_At_Row(current_state, *star_idx_ptr), search.pending);
 
                     if (*attacker == game::NO_OWNER) {
                         // No valid attacker found at this star, remove the star from the list by swapping with last
@@ -744,7 +747,7 @@ namespace COMBFIND {
                         // Mark this player as processed for this star in the current pick
                         search.pending[*star_idx_ptr].reset(attacker->code);
 
-                        COMBFIND::Collect_Targets_For_Combat(*star_idx_ptr, *attacker);
+                        Collect_Targets_For_Combat(current_state, *star_idx_ptr, *attacker, search.stars[*star_idx_ptr], target);
 
                         // If no valid targets (player or colony) were found, try to find another attacker at the same star
                         if (target.num_player_targets == 0 && target.num_colony_targets == 0) {
@@ -1023,37 +1026,34 @@ namespace COMBFIND {
         }
     }
 
-    /**
- * Selects the best AI combat target available at a star.
- *
- * @param destination System containing the pending combat.
- * @param player_idx AI attacker.
- * @param target_player Receives the chosen ship-only defender, or -1.
- * @param target_colony Receives the chosen colony target, or -1.
- * @param is_sneak_attack Receives nonzero when the selected attack is a sneak attack.
- */
-    void Get_AI_Target(game::s_star_destination destination, game::id_player attacker, game::owner_slot* target_owner, game::id_colony* target_colony, int8_t* is_sneak_attack) {
+    static void Get_Ship_Strength_Info(game::s_game_state& world, const s_battle_search& search,
+        uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, game::id_player player);
+    static void Get_Best_Colony_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        const s_star_presence& presence, const s_combfind_target& target,
+        const uint32_t* enemy_fleet_space_str_arr, const uint32_t* our_space_str_arr, const uint32_t* our_ground_str_arr,
+        game::id_player player, uint32_t* best_score, game::id_colony* best_colony_idx, game::id_player preferred_owner);
+
+    static s_automated_target Get_AI_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        game::s_star_destination destination, game::id_player attacker, const s_battle_search& search,
+        const s_combfind_target& target) {
         const auto player_idx = attacker.id;
-        *is_sneak_attack = 0;
-        *target_owner = game::NO_OWNER;
-        *target_colony = game::NO_COLONY;
+        s_automated_target result;
 
         if (destination.kind == game::e_star_destination::antares) {
-            *target_owner = game::owner_slot{8};
-            return;
+            return {.defender = game::owner_slot{8}};
         }
-        const auto star_idx = game::Destination_Row(current_state, destination);
-        if (star_idx < 0) return;
+        const auto star_idx = game::Destination_Row(world, destination);
+        if (star_idx < 0) return result;
 
-        const auto& target = Selection().target;
         if (target.num_colony_targets > 0 || target.num_player_targets > 0) {
-            s_player* player = &game::current_state.players[player_idx];
+            auto* player = &world.players[player_idx];
+            const auto& star = world.stars.at(destination.star_id.get());
             auto sneak_attack_target = game::NO_PLAYER;
 
             const auto attack_planet = player->sneak_attack_planet;
-            if (attack_planet != game::NO_PLANET && star_idx >= 0 && star_idx < std::ssize(current_state.stars)) {
+            if (attack_planet != game::NO_PLANET && star_idx < std::ssize(world.stars)) {
                 for (int orbit = 0; orbit < 5; ++orbit) {
-                    if (game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).orbit_planet_ids[orbit] != attack_planet) continue;
+                    if (star.orbit_planet_ids[orbit] != attack_planet) continue;
                     sneak_attack_target = player->sneak_attack_player;
                     player->sneak_attack_planet = game::NO_PLANET;
                     player->sneak_attack_player = game::NO_PLAYER;
@@ -1066,12 +1066,13 @@ namespace COMBFIND {
             uint32_t our_strength[15];
             uint32_t enemy_strength[15];
 
-            COMBFIND::Get_Ship_Strength_Info(enemy_strength, our_strength, bonus_info, star_idx, attacker);
+            Get_Ship_Strength_Info(world, search, enemy_strength, our_strength, bonus_info, star_idx, attacker);
 
             uint32_t best_colony_score = 0;
             game::id_colony best_colony_idx = game::NO_COLONY;
 
-            COMBFIND::Get_Best_Colony_Target(enemy_strength, our_strength, bonus_info, star_idx, attacker, &best_colony_score, &best_colony_idx, sneak_attack_target);
+            Get_Best_Colony_Target(world, ai, search.stars[star_idx], target, enemy_strength, our_strength,
+                bonus_info, attacker, &best_colony_score, &best_colony_idx, sneak_attack_target);
 
             uint32_t best_player_score = 0;
             auto best_owner = game::NO_OWNER;
@@ -1090,12 +1091,11 @@ namespace COMBFIND {
                         if (enemy_str < our_str) {
                             is_valid = true;
                         } else {
-                            s_star_data* star = &game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx));
                             uint8_t player_bit = (uint8_t)player_idx;
                             uint8_t enemy_bit = (uint8_t)enemy_idx;
                             // Check if player has a colony here and if it is currently blockaded by the enemy
-                            if ((star->has_colony.test_slot(player_bit & 0x1F)) &&
-                                (star->blockaded_by[player_bit].test_slot(enemy_bit & 0x1F))) {
+                            if (star.has_colony.test_slot(player_bit & 0x1F) &&
+                                star.blockaded_by[player_bit].test_slot(enemy_bit & 0x1F)) {
                                 is_valid = true;
                             } else if (is_sneak_target) {
                                 is_valid = true;
@@ -1107,7 +1107,7 @@ namespace COMBFIND {
                                         break;
                                     case PLAYER_PERSONALITY_AGGRESSIVE:
                                     case PLAYER_PERSONALITY_ERRATIC:
-                                        is_valid = (game_random::Random(2) - 1) != 0;
+                                        is_valid = (game_random::Random(world, 2) - 1) != 0;
                                         break;
                                 }
                             }
@@ -1139,17 +1139,18 @@ namespace COMBFIND {
             }
 
             if (best_colony_score < best_player_score) {
-                *target_owner = best_owner;
+                result.defender = best_owner;
                 if (sneak_attack_target != game::NO_PLAYER && best_owner == factions::From_Player(sneak_attack_target)) {
-                    *is_sneak_attack = 1;
+                    result.sneak_attack = 1;
                 }
             } else if (best_colony_score != 0) {
-                *target_colony = best_colony_idx;
-                if (sneak_attack_target != game::NO_PLAYER && current_state.colonies.at(best_colony_idx).owner == sneak_attack_target) {
-                    *is_sneak_attack = 1;
+                result.colony = best_colony_idx;
+                if (sneak_attack_target != game::NO_PLAYER && world.colonies.at(best_colony_idx).owner == sneak_attack_target) {
+                    result.sneak_attack = 1;
                 }
             }
         }
+        return result;
     }
 
     void __cdecl Update_Player_Needs_To_Attack(int16_t star_idx, game::owner_slot first, game::owner_slot second) {
@@ -1165,35 +1166,23 @@ namespace COMBFIND {
         }
     }
 
-    /**
- * Chooses a non-player combat target at a star.
- *
- * @param star_idx Star containing the pending combat.
- * @param attacker_idx Non-player attacker identifier.
- * @param target_player_idx_out Receives the chosen ship-only defender, or -1.
- * @param target_colony_idx_out Receives the chosen colony target, or -1.
- */
-    void Get_NPC_Target(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot* target_owner, game::id_colony* target_colony_idx_out) {
+    static s_automated_target Get_NPC_Target(game::s_game_state& world, game::s_star_destination destination,
+        game::owner_slot attacker, const s_combfind_target& target) {
         int lucky_count;
         int non_lucky_count;
         game::id_colony lucky_target;
         game::id_colony non_lucky_target;
         int i;
 
-        *target_colony_idx_out = game::NO_COLONY;
-        *target_owner = game::NO_OWNER;
-
         if (attacker == game::owner_slot{13}) {
-            return;
+            return {};
         }
 
         if (destination.kind == game::e_star_destination::antares) {
-            *target_owner = game::owner_slot{8};
-            return;
+            return {.defender = game::owner_slot{8}};
         }
-        if (!current_state.stars.contains(destination.star_id.get())) return;
+        if (!world.stars.contains(destination.star_id.get())) return {};
 
-        const auto& target = Selection().target;
         if (target.num_colony_targets > 0) {
             lucky_count = 0;
             non_lucky_count = 0;
@@ -1202,27 +1191,22 @@ namespace COMBFIND {
 
             for (i = 0; i < (int)target.num_colony_targets; ++i) {
                 game::id_colony colony_idx = target.colony_targets[i].get();
-                const auto owner = current_state.colonies.at(colony_idx).owner;
+                const auto owner = world.colonies.at(colony_idx).owner;
 
-                if (current_state.players.at(owner.id).traits[TRAIT_LUCKY] != 0) {
+                if (world.players.at(owner.id).traits[TRAIT_LUCKY] != 0) {
                     lucky_count++;
-                    if (game_random::Random(lucky_count) == 1) {
+                    if (game_random::Random(world, lucky_count) == 1) {
                         lucky_target = colony_idx;
                     }
                 } else {
                     non_lucky_count++;
-                    if (game_random::Random(non_lucky_count) == 1) {
+                    if (game_random::Random(world, non_lucky_count) == 1) {
                         non_lucky_target = colony_idx;
                     }
                 }
             }
 
-            if (non_lucky_target != game::NO_COLONY) {
-                *target_colony_idx_out = non_lucky_target;
-            } else {
-                *target_colony_idx_out = lucky_target;
-            }
-            return;
+            return {.colony = non_lucky_target != game::NO_COLONY ? non_lucky_target : lucky_target};
         }
 
         if (target.num_player_targets > 0) {
@@ -1236,21 +1220,48 @@ namespace COMBFIND {
                 const auto player = factions::Player(faction);
 
                 // If player is valid index and not lucky, prioritize them
-                if (player != game::NO_PLAYER && current_state.players.at(player.id).traits[TRAIT_LUCKY] == 0) {
+                if (player != game::NO_PLAYER && world.players.at(player.id).traits[TRAIT_LUCKY] == 0) {
                     non_lucky_count++;
-                    if (game_random::Random(non_lucky_count) == 1) {
+                    if (game_random::Random(world, non_lucky_count) == 1) {
                         non_lucky_player = faction;
                     }
                 } else {
                     lucky_count++;
-                    if (game_random::Random(lucky_count) == 1) {
+                    if (game_random::Random(world, lucky_count) == 1) {
                         lucky_player = faction;
                     }
                 }
             }
 
-            *target_owner = non_lucky_player != game::NO_OWNER ? non_lucky_player : lucky_player;
+            return {.defender = non_lucky_player != game::NO_OWNER ? non_lucky_player : lucky_player};
         }
+        return {};
+    }
+
+    static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        game::s_star_destination destination, game::owner_slot attacker,
+        const s_battle_search& search, const s_combfind_target& candidates) {
+        const auto player = factions::Player(attacker);
+        if (player != game::NO_PLAYER) return Get_AI_Target(world, ai, destination, player, search, candidates);
+        return Get_NPC_Target(world, destination, attacker, candidates);
+    }
+
+    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        game::s_star_destination destination, game::owner_slot attacker) {
+        const auto row = game::Destination_Row(world, destination);
+        if (row < 0 || attacker.code < 0 || attacker.code >= 15) return {};
+        const auto player = factions::Player(attacker);
+        if (player != game::NO_PLAYER && (player.id >= world.player_count ||
+                world.players[player.id].objectives == PLAYER_OBJECTIVE_HUMAN)) return {};
+
+        s_battle_search search;
+        Scan_System_Presence(world, search);
+        if (!search.pending[row].test(attacker.code) || EVENTS::Event_Check_Space_Anomaly_At_Star(world, row) != 0) return {};
+        search.pending[row].reset(attacker.code);
+        s_combfind_target candidates{};
+        Collect_Targets_For_Combat(world, row, attacker, search.stars[row], candidates);
+        if (candidates.num_colony_targets == 0 && candidates.num_player_targets == 0) return {};
+        return Choose_Automated_Target(world, ai, destination, attacker, search, candidates);
     }
 
     /**
@@ -1366,7 +1377,7 @@ namespace COMBFIND {
         if (auto* selection = s_scoped_combat_selection::Get()) selection->target = *src;
     }
 
-    int8_t __cdecl Player_May_Attack_Player(game::owner_slot attacking_owner, game::id_player target) {
+    static int8_t Player_May_Attack_Player(game::s_game_state& world, game::owner_slot attacking_owner, game::id_player target) {
         const auto attacker_idx = attacking_owner.code;
         const auto target_idx = target.id;
         if (attacker_idx < 0 || target_idx >= MAX_PLAYERS || attacking_owner == factions::From_Player(target)) {
@@ -1378,7 +1389,7 @@ namespace COMBFIND {
             return 1;
         }
 
-        s_player* attacker = &game::current_state.players[attacker_idx];
+        const auto* attacker = &world.players[attacker_idx];
 
         // 0x64 ('d') represents human player
         if (attacker->objectives == PLAYER_OBJECTIVE_HUMAN) {
@@ -1405,7 +1416,7 @@ namespace COMBFIND {
 
             // Personality 3 is likely erratic or opportunistic, having a small chance to attack
             if (attacker->personality == PLAYER_PERSONALITY_ERRATIC) {
-                if (game_random::Random(10) == 1) {
+                if (game_random::Random(world, 10) == 1) {
                     return 1;
                 }
             }
@@ -1869,8 +1880,8 @@ namespace COMBFIND {
         return 0;
     }
 
-    void __cdecl Get_Ship_Strength_Info(uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, game::id_player player) {
-        const auto& search = *active_search;
+    static void Get_Ship_Strength_Info(game::s_game_state& world, const s_battle_search& search,
+        uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, game::id_player player) {
         const auto& presence = search.stars[star_idx];
         const auto player_owner = factions::From_Player(player);
         uint32_t ship_size_sum = 0;
@@ -1879,20 +1890,20 @@ namespace COMBFIND {
         memset(player_strength, 0, 15 * sizeof(uint32_t));
         memset(shield_strength, 0, 4 * sizeof(uint32_t));
 
-        for (const auto key : game::Ships_In_Battle_Orbit(current_state, star_idx, game::Received_Combat_Order(current_state, star_idx))) {
-            const auto ship_entry = std::as_const(current_state).ships.find(key);
-            const auto* ship = ship_entry == std::as_const(current_state).ships.end() ? nullptr : &ship_entry->second;
+        for (const auto key : game::Ships_In_Battle_Orbit(world, star_idx, game::Received_Combat_Order(world, star_idx))) {
+            const auto ship_entry = std::as_const(world).ships.find(key);
+            const auto* ship = ship_entry == std::as_const(world).ships.end() ? nullptr : &ship_entry->second;
             if (ship && ship->status == 0) {
                 int16_t owner = factions::Legacy_Code(ship->owner);
 
                 if (ship->owner == player_owner) {
                     ship_size_sum += 1U << (ship->d.size & 0x1F);
 
-                    for (int16_t p = 0; p < game::current_state.player_count; ++p) {
-                        if (player != current_state.players[p].id) {
+                    for (int16_t p = 0; p < world.player_count; ++p) {
+                        if (player != world.players[p].id) {
                             if (presence.players[p].has_player != 0 ||
                                 presence.players[p].colony_count != 0) {
-                                player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, factions::From_Player(current_state.players[p].id));
+                                player_strength[p] += AIPOWER::Ship_Strength_Vs_Ships(&world, world.rules.strategic_combat_flag, key, factions::From_Player(world.players[p].id));
                             }
                         }
                     }
@@ -1900,18 +1911,18 @@ namespace COMBFIND {
                     for (int16_t np = MAX_PLAYERS; np < 15; ++np) {
                         if (((presence.nonplayer >> (np - MAX_PLAYERS)) & 1) != 0 &&
                             !search.pending[star_idx].test(np)) {
-                            player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, factions::From_Legacy(np));
+                            player_strength[np] += AIPOWER::Ship_Strength_Vs_Ships(&world, world.rules.strategic_combat_flag, key, factions::From_Legacy(np));
                         }
                     }
 
                     uint16_t shield[4];
-                    AIPOWER::Ship_Strength_Vs_Planetary_Shield(&current_state, current_state.rules.strategic_combat_flag, key, shield);
+                    AIPOWER::Ship_Strength_Vs_Planetary_Shield(&world, world.rules.strategic_combat_flag, key, shield);
 
                     for (int j = 0; j < 4; ++j) {
                         shield_strength[j] += shield[j];
                     }
                 } else if (owner >= 0 && owner < 15) {
-                    enemy_strength[owner] += AIPOWER::Ship_Strength_Vs_Ships(&current_state, current_state.rules.strategic_combat_flag, key, player_owner);
+                    enemy_strength[owner] += AIPOWER::Ship_Strength_Vs_Ships(&world, world.rules.strategic_combat_flag, key, player_owner);
                 }
             }
         }
@@ -1928,17 +1939,15 @@ namespace COMBFIND {
         }
     }
 
-    void __cdecl Get_Best_Colony_Target(
-        uint32_t* enemy_fleet_space_str_arr,
-        uint32_t* our_space_str_arr,
-        uint32_t* our_ground_str_arr,
-        int16_t star_idx,
+    static void Get_Best_Colony_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        const s_star_presence& presence, const s_combfind_target& target,
+        const uint32_t* enemy_fleet_space_str_arr,
+        const uint32_t* our_space_str_arr,
+        const uint32_t* our_ground_str_arr,
         game::id_player player,
         uint32_t* best_score,
         game::id_colony* best_colony_idx,
         game::id_player preferred_owner) {
-        const auto& presence = active_search->stars[star_idx];
-        const auto& target = Selection().target;
         *best_score = 0;
         *best_colony_idx = game::NO_COLONY;
 
@@ -1949,7 +1958,7 @@ namespace COMBFIND {
         if (target.num_colony_targets > 0) {
             for (int16_t i = 0; i < target.num_colony_targets; ++i) {
                 game::id_colony colony_idx = target.colony_targets[i].get();
-                s_colony* colony = &game::current_state.colonies.at(colony_idx);
+                auto* colony = &world.colonies.at(colony_idx);
 
                 int16_t shield_val = COLCALC::Colony_Planetary_Shield(colony);
                 const auto owner = colony->owner.id;
@@ -1957,14 +1966,14 @@ namespace COMBFIND {
                 uint32_t our_space_str = our_space_str_arr[owner];
                 uint32_t our_ground_str = our_ground_str_arr[shield_val];
 
-                uint32_t enemy_space_str_vs = AIPOWER::Colony_Space_Strength_Vs_Player(&current_state, current_state.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
+                uint32_t enemy_space_str_vs = AIPOWER::Colony_Space_Strength_Vs_Player(&world, world.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
                 uint32_t enemy_space_str = enemy_fleet_space_str_arr[owner] + enemy_space_str_vs;
 
-                uint32_t enemy_ground_str_vs = AIPOWER::Colony_Ground_Strength_Vs_Player(&current_state, current_state.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
+                uint32_t enemy_ground_str_vs = AIPOWER::Colony_Ground_Strength_Vs_Player(&world, world.rules.strategic_combat_flag, colony_idx, player) & 0xFFFF;
                 uint32_t enemy_ground_str = enemy_ground_str_vs;
 
                 bool player_is_omni = false;
-                if (game::current_state.players[player_idx].traits[TRAIT_TELEPATHIC] != 0 && game::current_state.players[owner].traits[TRAIT_TELEPATHIC] == 0) {
+                if (world.players[player_idx].traits[TRAIT_TELEPATHIC] != 0 && world.players[owner].traits[TRAIT_TELEPATHIC] == 0) {
                     player_is_omni = true;
                 }
 
@@ -1983,7 +1992,7 @@ namespace COMBFIND {
                             if (colony->n_pops != 1 ||
                                 POP::Group_Player(colony->pop[0]) != player ||
                                 presence.players[player_idx].ship_sizes[SHIP_TYPE_TRANSPORT] != 0 ||
-                                game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_RUTHLESS) {
+                                world.players[player_idx].personality == PLAYER_PERSONALITY_RUTHLESS) {
                                 is_valid = true;
                             }
                         }
@@ -1991,7 +2000,7 @@ namespace COMBFIND {
                 }
 
                 if (is_valid) {
-                    uint32_t worth = (uint32_t)AIMOVE::Enemy_Colony_Worth_To_Player(&AIDATA::state, &current_state, colony_idx, player);
+                    uint32_t worth = (uint32_t)AIMOVE::Enemy_Colony_Worth_To_Player(&ai, &world, colony_idx, player);
 
                     if (enemy_space_str * 3 < our_space_str) {
                         our_space_str = 3;
@@ -2682,11 +2691,11 @@ namespace COMBFIND {
         if (attacker_id < MAX_PLAYERS && game::current_state.players[attacker_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
             target_sync_owner_id = -1;
         } else {
-            if (attacker_id < MAX_PLAYERS) {
-                Get_AI_Target(game::Destination_At_Row(current_state, star_id), current_state.players[attacker_id].id, &target_defender, &target_colony_idx, &is_sneak_attack);
-            } else {
-                Get_NPC_Target(game::Destination_At_Row(current_state, star_id), attacker, &target_defender, &target_colony_idx);
-            }
+            const auto choice = Choose_Automated_Target(current_state, AIDATA::state,
+                game::Destination_At_Row(current_state, star_id), attacker, *active_search, target);
+            target_defender = choice.defender;
+            target_colony_idx = choice.colony;
+            is_sneak_attack = choice.sneak_attack;
             if (target_colony_idx != game::NO_COLONY) {
                 target_sync_owner_id = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(target_colony_idx).owner);
                 game::current_state.players.at(target_sync_owner_id).last_attacker = game::owner_slot{attacker_id};

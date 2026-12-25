@@ -462,16 +462,32 @@ namespace INITSHIP {
         return best_bomb_weapon;
     }
 
+    int16_t Best_Bomb_Weapon(game::s_game_state&, int16_t, game::owner_slot owner) {
+        return Best_Bomb_Weapon(owner);
+    }
+
     int16_t __cdecl Best_Beam_Weapon(game::owner_slot, uint16_t) {
         return WEAPON_LASER_CANNON;
+    }
+
+    int16_t Best_Beam_Weapon(const game::s_game_state&, game::owner_slot owner, uint16_t mods) {
+        return Best_Beam_Weapon(owner, mods);
     }
 
     int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot) {
         return WEAPON_NUCLEAR_MISSILE;
     }
 
+    int16_t Best_Missile_Weapon_NT(const game::s_game_state&, game::owner_slot owner) {
+        return Best_Missile_Weapon_NT(owner);
+    }
+
     int16_t Best_Point_Defense_Weapon(game::owner_slot) {
         return best_point_defense_weapon;
+    }
+
+    int16_t Best_Point_Defense_Weapon(const game::s_game_state&, game::owner_slot owner) {
+        return Best_Point_Defense_Weapon(owner);
     }
 
     int16_t Best_Ship_Shield(const game::s_game_state&, game::owner_slot) {
@@ -484,6 +500,11 @@ namespace INITSHIP {
 } // namespace INITSHIP
 
 namespace DESIGN {
+    int32_t Weapon_Space(const game::s_game_state&, game::owner_slot owner, int16_t weapon,
+        int16_t quantity, int16_t arc, int16_t ammo, int16_t specials) {
+        return Weapon_Space(owner, weapon, quantity, arc, ammo, specials);
+    }
+
     int32_t __cdecl Weapon_Space(
         game::owner_slot, int16_t, int16_t quantity, int16_t, int16_t, int16_t) {
         return quantity;
