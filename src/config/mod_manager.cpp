@@ -561,6 +561,27 @@ namespace config {
             return true;
         }
 
+        bool Check_Recorded_Package_Version(const s_mod_manifest& installed,
+            const std::string& id, const std::string& version,
+            std::string* diagnostic) {
+            s_semantic_version recorded;
+            if (!Parse_Semantic_Version(version, &recorded)) {
+                *diagnostic = "The recorded version '" + version +
+                    "' for mod '" + id + "' is not a valid mod version.";
+                return false;
+            }
+            if (Semantic_Versions_Equal(installed.version_text, version) ||
+                (!installed.compatible_versions.empty() &&
+                    Semantic_Version_Matches(recorded, installed.compatible_versions))) {
+                return true;
+            }
+            *diagnostic = "Mod '" + installed.id +
+                "' is incompatible with the recorded version.\nRecorded version: " + version +
+                ".\nInstalled version: " + installed.version_text +
+                ".\nThe installed version does not declare compatibility with the recorded version.";
+            return false;
+        }
+
         bool Resolve_Enabled_Packages(const s_cfg_document& base_document,
             const std::vector<s_mod_requirement>* required_packages,
             s_package_resolver* resolver) {
@@ -633,24 +654,9 @@ namespace config {
                         return false;
                     }
                     if (required.version.empty()) continue;
-                    s_semantic_version required_version;
-                    if (!Parse_Semantic_Version(required.version, &required_version)) {
+                    if (!Check_Recorded_Package_Version(installed, required.id,
+                            required.version, &resolver->diagnostic->message)) {
                         resolver->diagnostic->location.source = "configuration snapshot";
-                        resolver->diagnostic->message = "The recorded version '" + required.version +
-                            "' for mod '" + required.id + "' is not a valid mod version.";
-                        return false;
-                    }
-                    if (!Semantic_Versions_Equal(
-                            installed.version_text, required.version) &&
-                        (installed.compatible_versions.empty() ||
-                            !Semantic_Version_Matches(
-                                required_version, installed.compatible_versions))) {
-                        resolver->diagnostic->location.source =
-                            "mods/" + installed.id + "/mod.json5";
-                        resolver->diagnostic->message = "Mod '" + installed.id +
-                            "' is incompatible with the recorded version.\nRecorded version: " + required.version +
-                            ".\nInstalled version: " + installed.version_text +
-                            ".\nThe installed version does not declare compatibility with the recorded version.";
                         return false;
                     }
                 }
@@ -1052,6 +1058,19 @@ namespace config {
             prior_state->values.size() != variable_count ||
             !State_Tracks_Non_Default_Values(prior_state)) {
             return false;
+        }
+        // The network offer resolves the host's current mod versions, not the
+        // versions in the saved payload that arrives after admission.
+        for (const auto& saved : snapshot->registry.packages_high_to_low_priority) {
+            const auto installed = std::find_if(transaction->loaded_mods.begin(),
+                transaction->loaded_mods.end(), [&](const s_loaded_mod& mod) {
+                    return mod.manifest.id == saved.id;
+                });
+            if (installed != transaction->loaded_mods.end() &&
+                !Check_Recorded_Package_Version(installed->manifest, saved.id,
+                    saved.version, diagnostic)) {
+                return false;
+            }
         }
         // The loader owns the authoritative state, including recorded native
         // writes. Retain a sparse copy across candidate callbacks and rollback.

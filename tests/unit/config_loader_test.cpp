@@ -3326,6 +3326,78 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 0);
     }
 
+    DOCTEST_TEST_CASE("mirror_exhw saves load after the move to new-game postprocessing") {
+        using namespace orion2re::lua;
+        s_config_test_directory files;
+        const fs::path mod = "data/mods/mirror_exhw";
+        files.Write("data/orion2re.cfg", "enable mirror_exhw;\n");
+        files.Copy_Tree(fs::path(LUA_SOURCE_PACKAGE_DIR) / "mirror_exhw", mod);
+        files.Write(mod / "mod.json5", Versioned_Manifest_("mirror_exhw", "26.10", {},
+            "  lua: { api: 1, storage_version: 1 },\n"));
+        files.Write(mod / "main.lua",
+            "services.register('galaxy_generator', 1, function()\n"
+            "    error('the galaxy generator must not run during load')\n"
+            "end)\n");
+        files.Initialize_Vfs();
+        config::s_effective_config effective;
+        config::s_cfg_diagnostic diagnostic;
+        bool loaded = false;
+        DOCTEST_REQUIRE(config::Load_Startup_Config(
+            "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
+        const auto saved_config = config::Get_Active_Config()->baseline.effective.state;
+        const auto saved_mods = config::Get_Active_Config()->required_mods;
+        s_lua_save_snapshot saved;
+        std::string error;
+        DOCTEST_REQUIRE(Capture_Lua_Save_Snapshot(&saved, &error));
+        DOCTEST_REQUIRE(saved.registry.runtime_packages.size() == 1);
+        const auto& old_services = saved.registry.runtime_packages[0].services;
+        DOCTEST_REQUIRE(old_services.size() == 1);
+        DOCTEST_CHECK(old_services[0].name == "galaxy_generator");
+
+        files.Copy_Tree(fs::path(LUA_SOURCE_PACKAGE_DIR) / "mirror_exhw", mod);
+        DOCTEST_REQUIRE_MESSAGE(config::Reapply_Config_Snapshot(saved_mods,
+            &config::saved_config_snapshot, &saved_config, &diagnostic, &saved,
+            &Queue_Lua_Network_Load_State), diagnostic.message);
+
+        const auto& current_mods = config::Get_Active_Config()->required_mods;
+        DOCTEST_REQUIRE(current_mods ==
+            std::vector<config::s_mod_requirement>{{"mirror_exhw", "26.11"}});
+        const auto& runtimes = Get_Active_Registry()->runtime_packages;
+        DOCTEST_REQUIRE(runtimes.size() == 1);
+        DOCTEST_CHECK(runtimes[0].services.empty());
+        DOCTEST_CHECK(std::any_of(runtimes[0].callbacks.begin(), runtimes[0].callbacks.end(),
+            [](const auto& callback) { return callback.extension_name == "new_game.postprocess"; }));
+
+        config::s_prepared_config_snapshot network;
+        DOCTEST_REQUIRE(config::Prepare_Config_Snapshot(&config::synchronized_config_snapshot,
+            &config::Get_Active_Config()->baseline.effective.state, &current_mods, &network));
+        std::vector<uint8_t> payload(Lua_Save_Snapshot_Size(&saved));
+        uint32_t payload_size = 0;
+        uint32_t flags = 0;
+        DOCTEST_REQUIRE(Capture_Lua_Network_Payload(payload.data(),
+            static_cast<uint32_t>(payload.size()), &payload_size, &flags, &error));
+        DOCTEST_CHECK(flags != 0);
+        config::s_network_config_candidate* candidate = nullptr;
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+            static_cast<uint32_t>(network.bytes.size()), &candidate, &diagnostic));
+        DOCTEST_CHECK_MESSAGE(config::Finalize_Network_Config_Snapshot(
+            &candidate, payload.data(), payload_size, &error), error);
+        config::Discard_Network_Config_Snapshot(&candidate);
+
+        // The host's current offer is valid, but 26.12 is not covered by <26.11.
+        saved.registry.packages_high_to_low_priority[0].version = "26.12";
+        saved.registry.runtime_packages[0].package_version = "26.12";
+        SERIAL::Writer_ writer(payload.data(), static_cast<uint32_t>(payload.size()),
+            "test Lua overflow");
+        Write_Lua_Save_Snapshot(&writer, &saved);
+        DOCTEST_REQUIRE(config::Stage_Network_Config_Snapshot(network.bytes.data(),
+            static_cast<uint32_t>(network.bytes.size()), &candidate, &diagnostic));
+        DOCTEST_CHECK_FALSE(config::Finalize_Network_Config_Snapshot(
+            &candidate, payload.data(), writer.Length(), &error));
+        DOCTEST_CHECK(error.find("does not declare compatibility") != std::string::npos);
+        config::Discard_Network_Config_Snapshot(&candidate);
+    }
+
     DOCTEST_TEST_CASE("Lua save callback failure preserves the active configuration transaction") {
         s_config_test_directory files;
         files.Write("data/orion2re.cfg", "enable persistent;\n");
