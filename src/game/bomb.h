@@ -3,6 +3,12 @@
 namespace BOMB {
     extern bool capitol_can_be_bombed;
 
+    enum class e_planetary_impact { comet, earthquake, industrial_accident };
+
+    // Damage only; callers retain their existing colony-removal and reporting policy.
+    s_combat_bomb_result Apply_Planetary_Impact(game::s_game_state& state, game::id_colony colony,
+        e_planetary_impact impact);
+
     /**
      * Handles any officer tied to a colony that is being removed.
      * @param state State containing the colony's planet and assigned leader.
@@ -40,4 +46,5 @@ namespace BOMB {
      * @param bomb_result Combat result that tracks remaining hits and inflicted damage.
      */
     void __cdecl Apply_Bomb_Hits(s_combat_bomb_result* bomb_result);
+    void Apply_Bomb_Hits(game::s_game_state& state, s_combat_bomb_result& result);
 } // namespace BOMB

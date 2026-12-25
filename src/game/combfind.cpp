@@ -2314,7 +2314,7 @@ namespace COMBFIND {
                                 terminal_destroyed = 1;
                                 BOMB::Destroy_Colony(current_state, colony_id, 2);
                             } else {
-                                BOMB::Apply_Bomb_Hits(&results->bomb);
+                                BOMB::Apply_Bomb_Hits(current_state, results->bomb);
                             }
                         }
 
@@ -2378,7 +2378,7 @@ namespace COMBFIND {
             }
 
             COMBAT::Bombardment(&results->bomb);
-            BOMB::Apply_Bomb_Hits(&results->bomb);
+            BOMB::Apply_Bomb_Hits(current_state, results->bomb);
 
             const bool amoeba_attacked_colony =
                 attacker_id == NONPLAYER_SHIP_TYPE_AMOEBA;

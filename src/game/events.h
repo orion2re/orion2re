@@ -94,7 +94,6 @@ namespace EVENTS {
     void Determine_Event(game::s_game_state& state, uint8_t forced_event = 0);
 
     struct s_event_effects {
-        void (*apply_colony_damage)(game::s_game_state&, s_combat_bomb_result&);
         void (*spawn_monster)(game::s_game_state&, int16_t type, game::id_star);
         void (*attack_with_warp_beast)(game::s_game_state&, game::id_player);
     };

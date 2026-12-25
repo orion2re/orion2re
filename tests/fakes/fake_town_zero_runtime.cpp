@@ -20,9 +20,8 @@ namespace MOX {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state&, game::id_colony id, int16_t building_idx) {
-        const auto colony_idx = static_cast<int16_t>(id.id);
-        test_colonies::Record(colony_idx).buildings[building_idx] = 0;
+    void __cdecl Remove_Building(game::s_game_state& state, game::id_colony id, int16_t building_idx) {
+        state.colonies.at(id).buildings[building_idx] = 0;
     }
 }
 
