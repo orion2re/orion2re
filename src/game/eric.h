@@ -144,6 +144,7 @@ namespace ERIC {
 
     /* Returns whether the player can mind-control the target colony. */
     int8_t __cdecl Player_Can_Mind_Control_Colony(game::id_player player_idx, game::id_colony colony_idx);
+    int8_t Player_Can_Mind_Control_Colony(const game::s_game_state& state, game::id_player player, game::id_colony colony);
 
     /* Returns whether the player can mind-control the colony, showing help text on failure. */
     int8_t __cdecl Player_Can_Mind_Control_Colony_With_Help(game::id_player player_idx, game::id_colony colony_idx);

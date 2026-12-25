@@ -80,6 +80,8 @@ namespace invasion {
 
     /// Transfers a colony to a new owner and records battle-result side effects.
     void __cdecl Change_Colony_Ownership(game::id_colony colony_id, s_colony* colony, game::id_player new_owner, s_battle_results_info* results);
+    void Change_Colony_Ownership(game::s_game_state& state, game::id_colony colony_id, s_colony* colony,
+        game::id_player new_owner, s_battle_results_info* results, const game::s_tech_grant_context& tech_grant);
 
     /// Updates colony population ownership flags after a capture.
     void __cdecl Change_Pop_Ownership(game::id_colony colony_idx, game::id_player new_owner);

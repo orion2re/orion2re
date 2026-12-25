@@ -198,6 +198,109 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves surrender, invasion and monster aftermath in the supplied world") {
+    constexpr game::id_player attacker{0}, defender{1};
+    constexpr game::id_ship key{90000};
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 2;
+    world.rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    world.stardate = 35000;
+    world.next_star_id = 70000;
+    world.next_planet_id = 71000;
+    world.next_colony_id = 72000;
+    const auto source = Add_Colony_(world, attacker);
+    const auto target = Add_Colony_(world, defender);
+    const auto capital = Add_Colony_(world, defender);
+    world.stars.at(target.star).x = 90;
+    world.stars.at(capital.star).x = 180;
+    for (auto& [id, star] : world.stars) std::ranges::fill(star.surrender_to, game::star_surrender_order::None());
+    world.players[attacker.id].home_planet_id = source.planet;
+    world.players[defender.id].home_planet_id = capital.planet;
+    auto& player = world.players[attacker.id];
+    auto& victim = world.players[defender.id];
+    player.ship_range = 20;
+    player.treaty[defender.id] = victim.treaty[attacker.id] = 6;
+    player.contact[defender.id] = victim.contact[attacker.id] = 1;
+    player.objectives = victim.objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
+    auto& colony = world.colonies.at(target.colony);
+    auto& planet = world.planets.at(target.planet);
+    planet.gravity_class = PLANET_GRAVITY_NORMAL_G;
+    planet.climate = PLANET_CLIMATE_TERRAN;
+    planet.size = PLANET_SIZE_MEDIUM;
+    planet.food_per_farmer = 8;
+    colony.n_pops = 2;
+    colony.pop[0] = colony.pop[1] = {.group = 1, .profession = POP::PROF_FARMER, .assigned = true, .original_owner = defender};
+    std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+    s_ship_data ship{.id = key};
+    ship.owner = factions::From_Player(attacker);
+    ship.d.ship_type = SHIP_TYPE_TRANSPORT;
+    ship.officer_id = game::NO_LEADER;
+    ship.position.Set({game::e_ship_location::at_star, target.star});
+    ship_slots::Resize(world, 1);
+    ship_slots::Put(world, 0, ship);
+    const game::id_ship fleet[]{key};
+    COMBFIND::s_star_presence presence{};
+    presence.players[defender.id].colony_count = 1;
+    s_battle_results results{};
+    const game::s_tech_grant_context tech_grant{};
+    game::current_state = world;
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    DOCTEST_SUBCASE("an eligible defender offers the system without using the hits or transports") {
+        const COMBFIND::s_colony_victory_effects effects{
+            .bombard = [](game::s_game_state&, s_combat_bomb_result& bomb) { bomb.bomb_hits_remaining = 4; },
+        };
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, ship.owner, target.colony,
+            presence, results, tech_grant, effects));
+        DOCTEST_CHECK(world.stars.at(target.star).surrender_to[defender.id].Proposed_Recipient() == attacker);
+        DOCTEST_CHECK(colony.owner == defender);
+        DOCTEST_CHECK(colony.n_pops == 2);
+        DOCTEST_CHECK(world.ships.at(key).status == 0);
+        DOCTEST_CHECK(presence.players[defender.id].colony_count == 1);
+        DOCTEST_CHECK(world.random_seed == 0);
+    }
+
+    DOCTEST_SUBCASE("a biological hit precedes a transport invasion when surrender is unavailable") {
+        victim.objectives = PLAYER_OBJECTIVE_HUMAN;
+        victim.traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
+        player.traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
+        test::s_saved_value capacity{COLCALC::population_capacity};
+        COLCALC::population_capacity.size[PLANET_SIZE_MEDIUM] = 12;
+        std::ranges::fill(COLCALC::population_capacity.climate, 100);
+        const COMBFIND::s_colony_victory_effects effects{
+            .bombard = [](game::s_game_state&, s_combat_bomb_result& bomb) { bomb.bio_hits_remaining = 1; },
+        };
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, ship.owner, target.colony,
+            presence, results, tech_grant, effects));
+        DOCTEST_CHECK(results.bomb.bio_pop_killed == 1);
+        DOCTEST_CHECK(colony.owner == attacker);
+        DOCTEST_CHECK(colony.n_pops == 1);
+        DOCTEST_CHECK(victim.colony_war_losses[attacker.id] == 12);
+        DOCTEST_CHECK(world.ships.at(key).status == 5);
+        DOCTEST_CHECK(presence.players[attacker.id].colony_count == 1);
+        DOCTEST_CHECK(presence.players[defender.id].colony_count == 0);
+    }
+
+    DOCTEST_SUBCASE("amoeba bombardment retires the monster and leaves the planet toxic") {
+        test::s_saved_value stay{COMBFIND::monsters_stay};
+        COMBFIND::monsters_stay = false;
+        world.ships.at(key).owner = game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA};
+        world.events.records[EVENT_SPACE_AMOEBA].status = 2;
+        const COMBFIND::s_colony_victory_effects effects{
+            .bombard = [](game::s_game_state&, s_combat_bomb_result& bomb) { DOCTEST_CHECK(int(bomb.bomb_hits_remaining) == 20); },
+        };
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, world.ships.at(key).owner,
+            target.colony, presence, results, tech_grant, effects));
+        DOCTEST_CHECK(results.bomb.colony_wiped_out == 1);
+        DOCTEST_CHECK(!world.colonies.contains(target.colony));
+        DOCTEST_CHECK(planet.climate == PLANET_CLIMATE_TOXIC);
+        DOCTEST_CHECK(planet.food_per_farmer == 0);
+        DOCTEST_CHECK(world.ships.at(key).status == 5);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplied cooldown, victim, and colony roster") {
     constexpr game::id_player victim{2};
     constexpr uint8_t comet = EVENT_COMET + 1;

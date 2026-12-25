@@ -313,31 +313,35 @@ namespace ERIC {
         Do_Cinematic_Popup_Cleanup();
     }
 
-    int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(game::id_player player_key, int16_t minimum_size, int16_t star_idx) {
+    static int8_t Player_Has_Ship_Size_Or_Larger_At_Star(const game::s_game_state& state, game::id_player player_key,
+        int16_t minimum_size, int16_t star_idx) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        const auto& state = game::current_state;
         return game::Any_Ship(state, [&](const s_ship_data& ship) {
             return ship.status == 0 && factions::Legacy_Code(ship.owner) == player_idx && ship.d.size >= minimum_size &&
                 game::Ship_Orbit_Row(state, ship.position, -1) == star_idx;
         });
     }
 
+    int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(game::id_player player, int16_t minimum_size, int16_t star_idx) {
+        return Player_Has_Ship_Size_Or_Larger_At_Star(game::current_state, player, minimum_size, star_idx);
+    }
+
+    static int8_t Player_Has_Leader_With_General_Skill_At_Star(const game::s_game_state& state,
+        game::id_player player, int16_t skill, int16_t star_idx);
+
     int8_t __cdecl Player_Can_Mind_Control_Colony(game::id_player player_key, game::id_colony colony_idx) {
+        return Player_Can_Mind_Control_Colony(game::current_state, player_key, colony_idx);
+    }
+
+    int8_t Player_Can_Mind_Control_Colony(const game::s_game_state& state, game::id_player player_key, game::id_colony colony_idx) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        if (game::current_state.players[player_idx].traits[TRAIT_TELEPATHIC] != 0) {
-            const auto& colony = game::current_state.colonies.at(colony_idx);
-            const auto star = game::Star_Row(game::current_state, game::current_state.planets.at(colony.planet_id).star_id);
-            if (Player_Has_Ship_Size_Or_Larger_At_Star(player_key, mind_control_ship_class, star)) {
-                if (!Player_Has_Leader_With_General_Skill_At_Star(colony.owner, 48, star)) {
-                    if (!Player_Has_Leader_With_General_Skill_At_Star(colony.owner, 49, star)) {
-                        if (game::current_state.players[game::current_state.colonies.at(colony_idx).owner.id].traits[TRAIT_TELEPATHIC] == 0) {
-                            return 1;
-                        }
-                    }
-                }
-            }
-        }
-        return 0;
+        if (state.players[player_idx].traits[TRAIT_TELEPATHIC] == 0) return 0;
+        const auto& colony = state.colonies.at(colony_idx);
+        const auto star = game::Star_Row(state, state.planets.at(colony.planet_id).star_id);
+        return Player_Has_Ship_Size_Or_Larger_At_Star(state, player_key, mind_control_ship_class, star) &&
+            !Player_Has_Leader_With_General_Skill_At_Star(state, colony.owner, 48, star) &&
+            !Player_Has_Leader_With_General_Skill_At_Star(state, colony.owner, 49, star) &&
+            state.players[colony.owner.id].traits[TRAIT_TELEPATHIC] == 0;
     }
 
     int8_t __cdecl Player_Can_Mind_Control_Colony_With_Help(game::id_player player_key, game::id_colony colony_idx) {
@@ -460,15 +464,18 @@ namespace ERIC {
     }
 
     int8_t __cdecl Player_Has_Leader_With_General_Skill_At_Star(game::id_player player_key, int16_t skill_idx, int16_t star_idx) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        return Player_Has_Leader_With_General_Skill_At_Star(game::current_state, player_key, skill_idx, star_idx);
+    }
+
+    static int8_t Player_Has_Leader_With_General_Skill_At_Star(const game::s_game_state& state,
+        game::id_player player_key, int16_t skill_idx, int16_t star_idx) {
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            const auto& state = game::current_state;
             const auto& leader = state.leaders.at(i);
             if (leader.employer == player_key && player_key != game::NO_PLAYER && leader.status == 1 && leader.eta == 0) {
                 const auto* ship = leader.type == LEADER_TYPE_SHIP ? game::Find_Leader_Ship(state, leader) : nullptr;
                 if ((ship && game::Ship_Orbit_Row(state, ship->position, -1) == star_idx) ||
                     (leader.type == LEADER_TYPE_COLONY && game::Leader_Assignment_Row(state, leader) == star_idx)) {
-                if (OFFICER::Officer_Has_General_Skill(player_key, leader.id, skill_idx)) {
+                    if (OFFICER::Officer_Has_General_Skill(state, leader.id, skill_idx)) {
                         return 1;
                     }
                 }

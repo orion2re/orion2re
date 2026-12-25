@@ -10,7 +10,7 @@
 
 namespace BOMB {
 
-    static int32_t Resolve_Bomb_Hit(game::s_game_state& state, s_colony* colony,
+    int32_t Resolve_Bomb_Hit(game::s_game_state& state, s_colony* colony,
         s_combat_bomb_result* bomb_result, int32_t available_bomb_strength) {
         int32_t target_building_count = 0;
         int8_t target_building_indices[BUILDING_COUNT];
@@ -145,7 +145,7 @@ namespace BOMB {
         return Resolve_Bomb_Hit(game::current_state, colony, result, strength);
     }
 
-    static void Resolve_Biological_Hit(game::s_game_state& state, s_colony* colony, s_combat_bomb_result* bomb_result) {
+    void Resolve_Biological_Hit(game::s_game_state& state, s_colony* colony, s_combat_bomb_result* bomb_result) {
         int32_t target_pop_idx = -1;
         int32_t non_android_count = 0;
 
