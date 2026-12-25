@@ -70,29 +70,35 @@ namespace ERICNET {
     };
 
     void __cdecl Init_Homeworld_Colony2(game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld) {
+        Init_Homeworld_Colony2(game::current_state, planet_id, player_key, is_homeworld);
+    }
+
+    void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld) {
+        const bool live = &state == &game::current_state;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         const uint8_t civilization_level = Starting_Civilization_Level_For_Classic_Rules_(
-            game::current_state.rules.starting_civilization_level);
-        const auto colony_id = INITGAME::Init_Colony(game::current_state, game::NO_COLONY, planet_id, player_key);
+            state.rules.starting_civilization_level);
+        const auto colony_id = INITGAME::Init_Colony(state, game::NO_COLONY, planet_id, player_key);
         if (colony_id == game::NO_COLONY) return;
         const auto colony_idx = colony_id;
-        auto& colony = game::current_state.colonies.at(colony_id);
+        auto& colony = state.colonies.at(colony_id);
+        const auto& player = state.players[player_idx];
 
-        if (COLONY::debug_flag) {
-            RUSS::PFMT(0, 0, "INITING HOMEWORLD ph:%u pl:%d num:%d", planet_id.id, (int)player_idx, (int)game::current_state.colonies.size());
+        if (live && COLONY::debug_flag) {
+            RUSS::PFMT(0, 0, "INITING HOMEWORLD ph:%u pl:%d num:%d", planet_id.id, (int)player_idx, (int)state.colonies.size());
             key::Wait_For_Key();
         }
 
-        COLONY::Set_Colony_Globals(colony_idx);
+        if (live) COLONY::Set_Colony_Globals(colony_idx);
 
-        game::current_state.stars.at(game::current_state.planets.at(planet_id).star_id).visited.set_slot(player_idx);
+        state.stars.at(state.planets.at(planet_id).star_id).visited.set_slot(player_idx);
 
-        colony.climate = game::current_state.planets.at(planet_id).climate;
+        colony.climate = state.planets.at(planet_id).climate;
 
-        int16_t population_limit = COLCALC::Colony_Race_Pop_Limit(&colony, player_idx);
+        int16_t population_limit = COLCALC::Colony_Race_Pop_Limit(state, &colony, player_idx);
 
         if (civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
-            int32_t growth_mod = game::current_state.players[player_idx].traits[TRAIT_POP_GROWTH_BONUS];
+            int32_t growth_mod = player.traits[TRAIT_POP_GROWTH_BONUS];
             colony.n_pops = (int8_t)(((growth_mod + 300) * (int32_t)population_limit * 6) / 3000);
 
             if (population_limit < 9) {
@@ -110,8 +116,7 @@ namespace ERICNET {
             colony.n_pops = INITGAME::start.population;
         }
 
-        const bool needs_no_farmers = game::current_state.planets.at(planet_id).food_per_farmer == 0 ||
-            game::current_state.players[player_idx].traits[TRAIT_EATS_MINERALS] != 0;
+        const bool needs_no_farmers = state.planets.at(planet_id).food_per_farmer == 0 || player.traits[TRAIT_EATS_MINERALS] != 0;
         constexpr POP::e_prof jobs[]{POP::PROF_FARMER, POP::PROF_WORKER, POP::PROF_SCIENTIST};
         for (int i = 0; i < colony.n_pops; ++i) {
             colony.pop[i] = {
@@ -124,8 +129,8 @@ namespace ERICNET {
 
         memset(colony.buildings, 0, sizeof(colony.buildings));
 
-        if (game::current_state.players[colony.owner.id].traits[TRAIT_CURRENT_GOVERNMENT] < GOVERNMENT_UNIFICATION && is_homeworld != 0) {
-            Add_Building(colony_idx, BUILDING_CAPITOL);
+        if (player.traits[TRAIT_CURRENT_GOVERNMENT] < GOVERNMENT_UNIFICATION && is_homeworld != 0) {
+            Add_Building(state, colony_idx, BUILDING_CAPITOL);
         }
 
         int16_t added_buildings_count = 0;
@@ -142,13 +147,13 @@ namespace ERICNET {
                 break;
             }
 
-            if (COLCALC::Colony_Can_Build_Product(&colony, building_id)) {
+            if (COLCALC::Colony_Can_Build_Product(state, &colony, building_id)) {
                 bool can_add = true;
                 switch (building_id) {
                     case BUILDING_ATMOSPHERE_RENEWER:
                     case BUILDING_CORE_WASTE_DUMP:
                     case BUILDING_POLLUTION_PROCESSOR:
-                        can_add = (game::current_state.players[player_idx].traits[TRAIT_ENVIRONMENT_IMMUNE] == 0);
+                        can_add = (player.traits[TRAIT_ENVIRONMENT_IMMUNE] == 0);
                         break;
                     case BUILDING_CLONING_CENTER:
                     case BUILDING_GRAVITY_GENERATOR:
@@ -156,12 +161,12 @@ namespace ERICNET {
                         break;
                     case BUILDING_HOLO_SIMULATOR:
                     case BUILDING_PLEASURE_DOME:
-                        can_add = (game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] / 2 != GOVERNMENT_UNIFICATION / 2);
+                        can_add = (player.traits[TRAIT_CURRENT_GOVERNMENT] / 2 != GOVERNMENT_UNIFICATION / 2);
                         break;
                     case BUILDING_HYDROPONIC_FARM:
                     case BUILDING_SOIL_ENRICHMENT:
                     case BUILDING_SUBTERRANEAN_FARMS:
-                        can_add = (game::current_state.players[player_idx].traits[TRAIT_EATS_MINERALS] == 0);
+                        can_add = (player.traits[TRAIT_EATS_MINERALS] == 0);
                         break;
                     default:
                         can_add = true;
@@ -169,7 +174,7 @@ namespace ERICNET {
                 }
 
                 if (can_add) {
-                    Add_Building(colony_idx, building_id);
+                    Add_Building(state, colony_idx, building_id);
                     added_buildings_count++;
                 }
             }
@@ -178,36 +183,32 @@ namespace ERICNET {
         if (civilization_level == STARTING_CIVILIZATION_LEVEL_AVERAGE &&
             is_homeworld != 0 && starting_ships != 0) {
             // Only sequential game setup may override the next slot's reservation.
-            if (game::current_state.ship_slots.size() < MAX_SHIPS) {
-                ship_slots::Reserve(game::current_state, game::current_state.ship_slots.size(), factions::From_Player(player_key));
-            }
-            COLBLDG::Create_Ship(player_key, 0, colony_idx);
-
-            if (game::current_state.ship_slots.size() < MAX_SHIPS) {
-                ship_slots::Reserve(game::current_state, game::current_state.ship_slots.size(), factions::From_Player(player_key));
-            }
-            COLBLDG::Create_Ship(player_key, 0, colony_idx);
+            const auto reserve = [&] {
+                if (state.ship_slots.size() < MAX_SHIPS) {
+                    ship_slots::Reserve(state, state.ship_slots.size(), factions::From_Player(player_key));
+                }
+            };
+            reserve();
+            COLBLDG::Create_Ship(state, player_key, 0, colony_idx);
+            reserve();
+            COLBLDG::Create_Ship(state, player_key, 0, colony_idx);
 
             if (starting_outpost_ship != 0) {
                 s_ship_design outpost_ship_design = {};
-                INITSHIP::Load_Outpost_Ship_Design(player_key, &outpost_ship_design);
-                if (game::current_state.ship_slots.size() < MAX_SHIPS) {
-                    ship_slots::Reserve(game::current_state, game::current_state.ship_slots.size(), factions::From_Player(player_key));
-                }
-                COLBLDG::Create_Ship_From_Design(player_key, &outpost_ship_design, colony_idx);
+                INITSHIP::Load_Outpost_Ship_Design(state, player_key, &outpost_ship_design);
+                reserve();
+                COLBLDG::Create_Ship_From_Design(state, player_key, &outpost_ship_design, colony_idx, state.rules.strategic_combat_flag != 0);
             }
 
             s_ship_design colony_ship_design = {};
-            INITSHIP::Load_Colony_Ship_Design(player_key, &colony_ship_design);
-            if (game::current_state.ship_slots.size() < MAX_SHIPS) {
-                ship_slots::Reserve(game::current_state, game::current_state.ship_slots.size(), factions::From_Player(player_key));
-            }
-            COLBLDG::Create_Ship_From_Design(player_key, &colony_ship_design, colony_idx);
+            INITSHIP::Load_Colony_Ship_Design(state, player_key, &colony_ship_design);
+            reserve();
+            COLBLDG::Create_Ship_From_Design(state, player_key, &colony_ship_design, colony_idx, state.rules.strategic_combat_flag != 0);
         }
 
-        colony.food2_per_farmer = game::current_state.planets.at(colony.planet_id).food_per_farmer;
-        colony.max_farms = game::current_state.planets.at(colony.planet_id).max_farms;
-        colony.climate = game::current_state.planets.at(colony.planet_id).climate;
+        colony.food2_per_farmer = state.planets.at(colony.planet_id).food_per_farmer;
+        colony.max_farms = state.planets.at(colony.planet_id).max_farms;
+        colony.climate = state.planets.at(colony.planet_id).climate;
         colony.military[0] = INITGAME::start.marines; // Ground Defense Units
 
         colony.production[0] = 0;

@@ -336,6 +336,99 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
+DOCTEST_TEST_CASE("native homeworld generation founds separated empires and reserves food systems in its own world") {
+    test::s_game_state fixture;
+    test::s_saved_value orion{MAPGEN::special_generation_config.generate_orion};
+    test::s_saved_value minimum{MAPGEN::home_system_config.minimum_planets};
+    test::s_saved_value fleet{ERICNET::starting_ships};
+    test::s_saved_value outposts{ERICNET::starting_outpost_ship};
+    MAPGEN::special_generation_config.generate_orion = 1;
+    MAPGEN::home_system_config.minimum_planets = 3;
+    ERICNET::starting_ships = ERICNET::starting_outpost_ship = 1;
+
+    auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 2;
+    world->stardate = 35000;
+    world->rules.galaxy_size = GALAXY_SIZE_SMALL;
+    world->rules.galaxy_age = GALAXY_AGE_AVERAGE;
+    world->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
+    world->geometry.max_x = 1200;
+    world->geometry.max_y = 200;
+    world->next_star_id = 70000;
+    world->next_planet_id = 71000;
+    world->next_colony_id = 72000;
+    world->next_ship_id = 90000;
+    world->players[0].traits[TRAIT_AQUATIC] = 1;
+    world->players[0].traits[TRAIT_LARGE_HOME_WORLD] = 1;
+    world->players[1].traits[TRAIT_LOW_G_WORLD] = 1;
+    world->players[1].traits[TRAIT_ANCIENT_HOME_WORLD] = 1;
+    for (int i = 0; i < 2; ++i) {
+        auto& player = world->players[i];
+        player.home_planet_id = game::NO_PLANET;
+        player.ship_designs[0].ship_type = SHIP_TYPE_COMBAT;
+        player.ship_designs[0].size = HULL_FRIGATE;
+    }
+    for (const int16_t x : {0, 240, 360, 1000, 1120}) {
+        const auto star = game::Create_Star(*world, {.x = x, .spectral_class = STAR_CLASS_G});
+        DOCTEST_REQUIRE(star);
+        if (x == 0) continue; // The reserved Orion system is prepared after food worlds.
+        for (int8_t orbit = 1; orbit <= 2; ++orbit) {
+            const auto planet = game::Create_Planet(*world, {.star_id = *star, .orbit = orbit,
+                .planet_type = PLANET_TYPE_PLANET, .size = PLANET_SIZE_MEDIUM,
+                .gravity_class = PLANET_GRAVITY_NORMAL_G,
+                .climate = static_cast<int8_t>(orbit == 1 ? PLANET_CLIMATE_TERRAN : PLANET_CLIMATE_OCEAN),
+                .food_per_farmer = 4});
+            DOCTEST_REQUIRE(planet);
+            world->stars.at(*star).orbit_planet_ids[orbit] = *planet;
+        }
+    }
+
+    auto repeated = std::make_unique<game::s_game_state>(*world);
+    auto crowded = std::make_unique<game::s_game_state>(*world);
+    for (auto& [id, star] : crowded->stars) star.x = 0;
+    game::current_state = *world;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    std::array<int16_t, MAX_PLAYERS> food{}, repeated_food{};
+    DOCTEST_CHECK(HOMEGEN::Generate_Home_Worlds(*crowded, 30, food) == 0);
+    DOCTEST_CHECK(crowded->colonies.empty());
+    DOCTEST_CHECK(crowded->ships.empty());
+    DOCTEST_CHECK(crowded->random_seed == 0);
+    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*world, 30, food) == 1);
+    DOCTEST_REQUIRE(HOMEGEN::Generate_Home_Worlds(*repeated, 30, repeated_food) == 1);
+    DOCTEST_CHECK(food == repeated_food);
+    DOCTEST_CHECK(*world == *repeated);
+    DOCTEST_REQUIRE(world->colonies.size() == 2);
+    DOCTEST_REQUIRE(world->ships.size() == 8);
+
+    const auto& first = world->planets.at(world->players[0].home_planet_id);
+    const auto& second = world->planets.at(world->players[1].home_planet_id);
+    DOCTEST_CHECK(first.climate == PLANET_CLIMATE_OCEAN);
+    DOCTEST_CHECK(first.size == PLANET_SIZE_LARGE);
+    DOCTEST_CHECK(second.climate == PLANET_CLIMATE_TERRAN);
+    DOCTEST_CHECK(second.gravity_class == PLANET_GRAVITY_LOW_G);
+    DOCTEST_CHECK(second.planet_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
+    DOCTEST_CHECK(world->colonies.at(first.colony_id).owner == game::id_player{0});
+    DOCTEST_CHECK(world->colonies.at(second.colony_id).owner == game::id_player{1});
+    const auto first_row = game::Star_Row(*world, first.star_id);
+    const auto second_row = game::Star_Row(*world, second.star_id);
+    DOCTEST_CHECK(GEO::Parsecs_Between_Stars(*world, first_row, second_row) > 20);
+    for (int i = 0; i < 2; ++i) {
+        DOCTEST_REQUIRE(food[i] > 0);
+        DOCTEST_CHECK(HAROLD::N_Food_Planets_In_System(*world, food[i]) > 0);
+        DOCTEST_CHECK(GEO::Parsecs_Between_Stars(*world, i == 0 ? first_row : second_row, food[i]) <= 6);
+    }
+    const auto& orion_star = world->stars.at(game::id_star{70000});
+    DOCTEST_CHECK(orion_star.system_special == SYSTEM_SPECIAL_ORION_STAR);
+    DOCTEST_CHECK(std::ranges::any_of(orion_star.orbit_planet_ids, [&](game::id_planet planet) {
+        const auto it = world->planets.find(planet);
+        return it != world->planets.end() && it->second.climate == PLANET_CLIMATE_GAIA && it->second.star_id == orion_star.id;
+    }));
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("black hole repair uses the supplied roster and nebula probes") {
     test::s_game_state fixture;
     s_saved_rng rng;

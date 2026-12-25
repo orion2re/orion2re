@@ -28,13 +28,17 @@ namespace HAROLD {
     }
 
     uint8_t __cdecl N_Planets_In_System(int16_t star_idx) {
+        return N_Planets_In_System(game::current_state, star_idx);
+    }
+
+    uint8_t N_Planets_In_System(const game::s_game_state& state, int16_t star_idx) {
         uint8_t count = 0;
 
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                if (game::current_state.planets.at(planet_idx).planet_type == PLANET_TYPE_PLANET) {
+                if (state.planets.at(planet_idx).planet_type == PLANET_TYPE_PLANET) {
                     count++;
                 }
             }
@@ -290,6 +294,10 @@ namespace HAROLD {
     }
 
     int16_t __cdecl N_Food_Planets_In_System(int16_t system_index) {
+        return N_Food_Planets_In_System(game::current_state, system_index);
+    }
+
+    int16_t N_Food_Planets_In_System(const game::s_game_state& state, int16_t system_index) {
         int16_t food_planet_count = 0;
 
         if (system_index < 0) {
@@ -297,11 +305,11 @@ namespace HAROLD {
         }
 
         for (int16_t i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, system_index)).orbit_planet_ids[i];
+            const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, system_index)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET &&
-                game::current_state.planets.at(planet_idx).planet_type == PLANET_TYPE_PLANET &&
-                game::current_state.planets.at(planet_idx).food_per_farmer > 0) {
+                state.planets.at(planet_idx).planet_type == PLANET_TYPE_PLANET &&
+                state.planets.at(planet_idx).food_per_farmer > 0) {
                 food_planet_count++;
             }
         }

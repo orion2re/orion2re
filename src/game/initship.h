@@ -165,6 +165,7 @@ namespace INITSHIP {
     void Load_Colony_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design);
 
     void __cdecl Load_Outpost_Ship_Design(game::id_player player, s_ship_design* design);
+    void Load_Outpost_Ship_Design(const game::s_game_state& state, game::id_player player, s_ship_design* design);
 
     void __cdecl Load_Doom_Star_Ship_Design(
         game::id_player player, s_ship_design* design, bool strategic_combat);

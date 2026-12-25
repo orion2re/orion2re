@@ -102,6 +102,10 @@ namespace GEO {
     int32_t __cdecl Parsecs_Between_Stars(int16_t, int16_t) {
         return movement_count == 0 ? 5 : 4;
     }
+
+    int32_t Parsecs_Between_Stars(const game::s_game_state&, int16_t first, int16_t second) {
+        return Parsecs_Between_Stars(first, second);
+    }
 }
 
 namespace HAROLD {
@@ -118,6 +122,10 @@ namespace HAROLD {
             }
         }
         return count;
+    }
+
+    uint8_t N_Planets_In_System(const game::s_game_state&, int16_t row) {
+        return N_Planets_In_System(row);
     }
 }
 
@@ -165,6 +173,20 @@ namespace MAPGEN {
     void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool) {
         planet.star_id = game::id_star{static_cast<uint32_t>(star_idx)};
         satellite_generation_count++;
+    }
+
+    int8_t Generate_Spectral_Class(game::s_game_state&, int16_t age) { return Generate_Spectral_Class(age); }
+    int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state&, int16_t age) {
+        return Generate_Non_Black_Hole_Spectral_Class(age);
+    }
+    int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star) {
+        return Generate_Number_Of_Satellites(game::Star_Row(state, star.id));
+    }
+    void Planet_Generation(game::s_game_state& state, game::id_star star) {
+        Planet_Generation(game::Star_Row(state, star));
+    }
+    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food) {
+        Generate_Satellite(planet, game::Star_Row(state, star), food);
     }
 
     void __cdecl Get_A_Planet_Or_Star_Special(int16_t, int16_t*, int8_t* special_out,

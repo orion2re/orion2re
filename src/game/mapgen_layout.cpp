@@ -184,7 +184,7 @@ namespace MAPGEN {
         return false;
     }
 
-    static int8_t Generate_Spectral_Class(game::s_game_state& state, int16_t star_type_index) {
+    int8_t Generate_Spectral_Class(game::s_game_state& state, int16_t star_type_index) {
         uint8_t weights[STAR_CLASS_COUNT];
 
         for (int32_t i = 0; i < STAR_CLASS_COUNT; ++i) {
@@ -202,7 +202,7 @@ namespace MAPGEN {
         return Generate_Spectral_Class(current_state, star_type_index);
     }
 
-    static int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state& state, int16_t star_type_index) {
+    int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state& state, int16_t star_type_index) {
         for (int16_t attempt = 0; attempt < 200; ++attempt) {
             int8_t spectral_class = Generate_Spectral_Class(state, star_type_index);
             if (spectral_class < STAR_CLASS_BLACK_HOLE) {

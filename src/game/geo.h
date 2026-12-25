@@ -19,6 +19,7 @@ namespace GEO {
     uint8_t __cdecl Star_Is_In_Some_Nebula(int16_t star_idx);
 
     int32_t __cdecl Parsecs_Between_Stars(int16_t star_idx1, int16_t star_idx2);
+    int32_t Parsecs_Between_Stars(const game::s_game_state& state, int16_t first, int16_t second);
     int32_t __cdecl Parsecs_Between_Points(int16_t x1, int16_t y1, int16_t x2, int16_t y2);
 
     bool Black_Hole_Blocks_Points(const game::s_game_state& state, int32_t x1, int32_t y1, int32_t x2, int32_t y2);

@@ -70,8 +70,12 @@ namespace GEO {
      * Calculates the distance in parsecs between two stars in the galaxy map.
      */
     int32_t __cdecl Parsecs_Between_Stars(int16_t star_idx_1, int16_t star_idx_2) {
-        const auto& first = game::Destination_Record_At_Row(game::current_state, star_idx_1);
-        const auto& second = game::Destination_Record_At_Row(game::current_state, star_idx_2);
+        return Parsecs_Between_Stars(game::current_state, star_idx_1, star_idx_2);
+    }
+
+    int32_t Parsecs_Between_Stars(const game::s_game_state& state, int16_t star_idx_1, int16_t star_idx_2) {
+        const auto& first = game::Destination_Record_At_Row(state, star_idx_1);
+        const auto& second = game::Destination_Record_At_Row(state, star_idx_2);
         return GEO::Parsecs_Between_Points(first.x, first.y, second.x, second.y);
     }
 

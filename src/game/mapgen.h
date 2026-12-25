@@ -40,6 +40,7 @@ namespace MAPGEN {
     uint8_t Generate_Max_Farms(const s_planet_data& planet, const s_star_data& star);
     int8_t Generate_Orbit(const s_star_data& star);
     int8_t Generate_Mineral_Class(const s_star_data& star);
+    int8_t Generate_Mineral_Class(game::s_game_state& state, const s_star_data& star);
     uint8_t Generate_Satellite_Type(const s_star_data& star, int8_t orbit, bool& companion_star);
     void Generate_Satellite(s_planet_data& planet, const s_star_data& star, bool food_planet, bool companion_star);
     void Set_Secondary_Planet_Data(s_planet_data& planet, const s_star_data& star);
@@ -135,14 +136,17 @@ namespace MAPGEN {
     int16_t __cdecl Home_Planet(game::id_planet planet_id);
 
     int8_t __cdecl Generate_Spectral_Class(int16_t star_type_index);
+    int8_t Generate_Spectral_Class(game::s_game_state& state, int16_t galaxy_age);
     /** Generates an age-weighted spectral class that is not a black hole. */
     int8_t __cdecl Generate_Non_Black_Hole_Spectral_Class(int16_t star_type_index);
+    int8_t Generate_Non_Black_Hole_Spectral_Class(game::s_game_state& state, int16_t galaxy_age);
     uint8_t __cdecl Generate_Food_Per_Farmer(const s_planet_data& planet, int16_t star_index);
     uint8_t Generate_Food_Per_Farmer(const s_planet_data& planet, const s_star_data& star);
     uint8_t __cdecl Generate_Max_Farms(const s_planet_data& planet, int16_t star_idx);
     int8_t __cdecl Generate_Orbit(int16_t star_id);
     uint8_t Generate_Satellite_Type(int16_t star_idx, int8_t orbit, bool& companion_star);
     void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool food_planet = false);
+    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food_planet = false);
     uint8_t __cdecl Generate_Size();
 
     int8_t __cdecl Generate_Mineral_Class(int16_t star_index);
