@@ -79,9 +79,10 @@ namespace COMBFIND {
 
     // Detached search: human attackers are skipped. The resolver owns combat outcomes and
     // updates the supplied census in place; it must not change star topology.
-    // Stopping ends encounter selection, but still runs retreat, discovery, and elimination.
+    // A null resolver uses native auto-resolve in strategic mode. Stopping ends
+    // encounter selection, but still runs retreat, discovery, and elimination.
     void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
-        const game::s_tech_grant_context& tech_grant, t_resolve_encounter resolve);
+        const game::s_tech_grant_context& tech_grant, t_resolve_encounter resolve = nullptr);
 
     void __cdecl Process_Retreating_Ships();
     void Process_Retreating_Ships(game::s_game_state& world);

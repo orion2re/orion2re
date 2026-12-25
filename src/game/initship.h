@@ -159,6 +159,7 @@ namespace INITSHIP {
     void __cdecl Load_Hydra_Ship_Design(s_ship_design* design, uint8_t is_monster);
 
     void __cdecl Load_Loknar_Ship_Design(s_ship_design* design);
+    void Load_Loknar_Ship_Design(const game::s_game_state& state, s_ship_design* design);
 
     void __cdecl Load_Colony_Ship_Design(game::id_player player, s_ship_design* design);
     void Load_Colony_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design);

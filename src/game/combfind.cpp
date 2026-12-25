@@ -72,6 +72,8 @@ namespace COMBFIND {
     static bool Pick_Encounter(game::s_game_state& world, s_battle_search& search, s_combfind_target& candidates,
         int16_t& row, game::owner_slot& attacker, void (*service)() = nullptr, bool (*busy)(int16_t) = nullptr);
     static void Update_Pending_Attackers(s_battle_search& search, int16_t row, game::owner_slot first, game::owner_slot second);
+    static e_search_progress Resolve_Strategic_Encounter(game::s_game_state& world, const s_scheduled_encounter& encounter,
+        s_star_presence& presence, const game::s_tech_grant_context& tech_grant);
 
     static void Scan_System_Presence(const game::s_game_state& state, s_battle_search& search) {
         for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
@@ -145,7 +147,7 @@ namespace COMBFIND {
 
     void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
         const game::s_tech_grant_context& tech_grant, t_resolve_encounter resolve) {
-        if (&world == &current_state || !resolve) return;
+        if (&world == &current_state || (!resolve && world.rules.strategic_combat_flag != 1)) return;
 
         s_battle_search search;
         Scan_System_Presence(world, search);
@@ -164,7 +166,10 @@ namespace COMBFIND {
             if (player != game::NO_PLAYER && defender != game::NO_PLAYER) {
                 world.players[player.id].time_since_last_attack[defender.id] = 0;
             }
-            if (resolve(world, encounter, search.stars[row]) == e_search_progress::stop_search) break;
+            auto& presence = search.stars[row];
+            const auto progress = resolve ? resolve(world, encounter, presence)
+                : Resolve_Strategic_Encounter(world, encounter, presence, tech_grant);
+            if (progress == e_search_progress::stop_search) break;
             Update_Pending_Attackers(search, row, attacker, encounter.defender);
         }
 
@@ -824,12 +829,16 @@ namespace COMBFIND {
  * @param planet_idx Planet index in the global planet array.
  * @return Colony index for that planet, or -1.
  */
-    game::id_colony __cdecl Target_Planet_To_Colony(game::id_planet planet_idx) {
+    static game::id_colony Target_Planet_To_Colony(const game::s_game_state& world, game::id_planet planet_idx) {
         if (planet_idx == game::NO_PLANET) {
             return game::NO_COLONY;
         }
 
-        return current_state.planets.at(planet_idx).colony_id;
+        return world.planets.at(planet_idx).colony_id;
+    }
+
+    game::id_colony __cdecl Target_Planet_To_Colony(game::id_planet planet_idx) {
+        return Target_Planet_To_Colony(current_state, planet_idx);
     }
 
     static void Do_System_Discoveries_At_Star(game::s_game_state& state, game::id_star star_id,
@@ -1513,8 +1522,109 @@ namespace COMBFIND {
 
     static int16_t Russ_Combat(game::owner_slot attacker, game::owner_slot defender, game::s_combat_fleets& fleets,
         game::s_star_destination destination, game::id_colony colony_idx, int8_t is_sneak_attack, s_battle_results* results);
-    static void Kill_Noncombat_Ships(std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player);
+    static void Kill_Noncombat_Ships(game::s_game_state& world, s_star_presence& presence,
+        std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player);
+    static void Determine_Retreat_Ships(game::s_game_state& world, s_star_presence& presence,
+        int16_t star_idx, game::id_player player, game::id_colony colony);
+    static void Reset_Combat_Presence(s_combfind_star_has_player& presence);
     static void Do_Attacker_Beat_Colony_Stuff(std::span<const game::id_ship> keys, game::owner_slot attacker, game::id_colony colony_id, s_battle_results* results);
+
+    static game::s_combat_fleets Encounter_Fleets(const game::s_game_state& world, int row,
+        game::owner_slot attacker, game::owner_slot defender) {
+        return game::Select_Combat_Fleets(world, row, attacker, defender, game::Received_Combat_Order(world, row));
+    }
+
+    static bool Can_Fight(const game::s_combat_fleets& fleets, int row, game::id_colony colony) {
+        return !fleets.attacker.empty() && (!fleets.defender.empty() || colony != game::NO_COLONY || row == game::ANTARES_POSITION);
+    }
+
+    static void Mark_Encounter_Reports(game::s_game_state& world, game::owner_slot attacker, game::owner_slot defender) {
+        for (const auto owner : {attacker, defender}) {
+            if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
+                world.report_progress.something_interesting_happened[player.id] = 1;
+            }
+        }
+    }
+
+    static e_search_progress Settle_Encounter(game::s_game_state& world, int16_t row, s_star_presence& presence,
+        game::owner_slot attacker, game::owner_slot defender, game::id_colony colony,
+        const game::s_combat_fleets& before, s_battle_results& results, const game::s_tech_grant_context& tech_grant) {
+        const bool live = &world == &current_state;
+        const auto attacking_player = factions::Player(attacker);
+        const auto defending_player = factions::Player(defender);
+        const auto combat_result = results.player_info.combat_result;
+        const auto clear_nonplayer = [&](game::owner_slot owner) {
+            presence.nonplayer &= ~(1 << (owner.code - MAX_PLAYERS));
+        };
+        const auto clear_combat_presence = [&](game::owner_slot owner) {
+            if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
+                Reset_Combat_Presence(presence.players[player.id]);
+            } else {
+                clear_nonplayer(owner);
+            }
+        };
+        const auto award_orion = [&](game::id_player winner) {
+            if (winner == game::NO_PLAYER) return;
+            auto& player = world.players[winner.id];
+            player.captured_orion = 1;
+            OFFICER::Give_Player_Loknar_Special(world, winner, row, results.info.orion_techs, &results.info.rescued_hero_id,
+                live ? MOX::Tech_Grant_Context() : tech_grant);
+            if (live && player.objectives == PLAYER_OBJECTIVE_HUMAN &&
+                (MOX::game_type == 0 || MOX::game_type == 1 || world.rules.strategic_combat_flag == 0)) {
+                ERIC::Play_Take_Orion_Flic();
+                OFFICER::Rescued_Loknar_Popup(results.info.orion_techs, results.info.rescued_hero_id);
+            }
+        };
+
+        if (combat_result >= 0) {
+            if (defending_player == game::NO_PLAYER) {
+                clear_nonplayer(defender);
+            } else if (presence.players[defending_player.id].ship_sizes[SHIP_TYPE_COMBAT] == 0 && colony == game::NO_COLONY) {
+                Kill_Noncombat_Ships(world, presence, before.defender, row, defending_player);
+            } else {
+                Determine_Retreat_Ships(world, presence, row, defending_player, colony);
+            }
+        }
+
+        if (combat_result <= 0) {
+            if (attacking_player == game::NO_PLAYER) clear_nonplayer(attacker);
+            else Determine_Retreat_Ships(world, presence, row, attacking_player, game::NO_COLONY);
+            if (attacker.code == NONPLAYER_SHIP_TYPE_GUARDIAN) award_orion(defending_player);
+            if (combat_result < 0 && Encounter_Fleets(world, row, attacker, defender).defender.empty()) clear_combat_presence(defender);
+        } else {
+            if (defender.code == NONPLAYER_SHIP_TYPE_GUARDIAN) award_orion(attacking_player);
+            if (row == game::ANTARES_POSITION && attacking_player != game::NO_PLAYER) {
+                world.players[attacking_player.id].captured_antares = 1;
+                return e_search_progress::stop_search;
+            }
+            auto survivors = Encounter_Fleets(world, row, attacker, defender);
+            if (survivors.attacker.empty()) clear_combat_presence(attacker);
+            if (colony != game::NO_COLONY && world.colonies.at(colony).owner != game::NO_PLAYER) {
+                if (live) {
+                    Do_Attacker_Beat_Colony_Stuff(survivors.attacker, attacker, colony, &results);
+                } else {
+                    const s_colony_victory_effects effects{.bombard = COMBAT::Strategic_Bombardment};
+                    Resolve_Automated_Colony_Victory(world, survivors.attacker, attacker, colony, presence, results, tech_grant, effects);
+                }
+            }
+        }
+        return e_search_progress::continue_search;
+    }
+
+    static e_search_progress Resolve_Strategic_Encounter(game::s_game_state& world, const s_scheduled_encounter& encounter,
+        s_star_presence& presence, const game::s_tech_grant_context& tech_grant) {
+        const int row = game::Destination_Row(world, encounter.destination);
+        const auto planet = encounter.colony == game::NO_COLONY ? game::NO_PLANET : world.colonies.at(encounter.colony).planet_id;
+        const auto fleets = Encounter_Fleets(world, row, encounter.attacker, encounter.defender);
+        s_battle_results results{};
+        if (Can_Fight(fleets, row, encounter.colony)) {
+            Mark_Encounter_Reports(world, encounter.attacker, encounter.defender);
+            const auto outcome = COMBAT::Strategic_Combat(world, fleets.attacker, fleets.defender, encounter.destination, encounter.colony);
+            results.player_info.combat_result = (outcome > 0) - (outcome < 0);
+        }
+        return Settle_Encounter(world, row, presence, encounter.attacker, encounter.defender,
+            Target_Planet_To_Colony(world, planet), fleets, results, tech_grant);
+    }
 
     int16_t __cdecl Do_1_Combat(game::s_star_destination destination, game::owner_slot attacking_owner, game::owner_slot defending_owner, game::id_planet planet_idx, s_battle_results* result, int8_t is_sneak_attack) {
         // The battle scratch tables and tactical setup still use destination slots.
@@ -1571,11 +1681,8 @@ namespace COMBFIND {
             }
         }
 
-        const auto gather_fleets = [&] {
-            return game::Select_Combat_Fleets(current_state, star_idx, attacking_owner, defending_owner,
-                game::Received_Combat_Order(current_state, star_idx));
-        };
-        auto fleets = gather_fleets();
+        auto& world = current_state;
+        auto fleets = Encounter_Fleets(world, star_idx, attacking_owner, defending_owner);
 
         short combat_status = Russ_Combat(attacking_owner, defending_owner, fleets, destination, colony_idx, is_sneak_attack, result);
         result->player_info.combat_result = (int8_t)combat_status;
@@ -1590,74 +1697,9 @@ namespace COMBFIND {
             }
         }
 
-        if (result->player_info.combat_result >= 0) {
-            if (const auto player = factions::Player(defending_owner); player != game::NO_PLAYER) {
-                if (selection.current_star->players[plr1_idx].ship_sizes[SHIP_TYPE_COMBAT] == 0 && colony_idx == game::NO_COLONY) {
-                    Kill_Noncombat_Ships(fleets.defender, star_idx, player);
-                } else {
-                    Determine_Retreat_Ships(star_idx, player, colony_idx);
-                }
-            } else {
-                selection.current_star->nonplayer &= ~(1 << (plr1_idx - MAX_PLAYERS));
-            }
-        }
-
-        if (result->player_info.combat_result <= 0) {
-            if (const auto player = factions::Player(attacking_owner); player != game::NO_PLAYER) {
-                Determine_Retreat_Ships(star_idx, player, game::NO_COLONY);
-            } else {
-                selection.current_star->nonplayer &= ~(1 << (plr2_idx - MAX_PLAYERS));
-            }
-
-            if (plr2_idx == 9) { // Guardian defeated
-                game::current_state.players[plr1_idx].captured_orion = 1;
-                OFFICER::Give_Player_Loknar_Special(factions::Player(defending_owner), star_idx, result->info.orion_techs, &result->info.rescued_hero_id);
-                if (game::current_state.players[plr1_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (MOX::game_type == 0 || MOX::game_type == 1 || current_state.rules.strategic_combat_flag == 0) {
-                        ERIC::Play_Take_Orion_Flic();
-                        OFFICER::Rescued_Loknar_Popup(result->info.orion_techs, result->info.rescued_hero_id);
-                    }
-                }
-            }
-
-            if (result->player_info.combat_result < 0) {
-                fleets = gather_fleets();
-                if (fleets.defender.empty()) {
-                    if (plr1_idx < MAX_PLAYERS) {
-                        Reset_Combat_Ships_At_Current_Star_Has_Player(factions::Player(defending_owner));
-                    } else {
-                        selection.current_star->nonplayer &= ~(1 << (plr1_idx - MAX_PLAYERS));
-                    }
-                }
-            }
-        } else {
-            if (plr1_idx == 9) { // Guardian defeated by attacker
-                game::current_state.players[plr2_idx].captured_orion = 1;
-                OFFICER::Give_Player_Loknar_Special(factions::Player(attacking_owner), star_idx, result->info.orion_techs, &result->info.rescued_hero_id);
-                if (game::current_state.players[plr2_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    if (MOX::game_type == 0 || MOX::game_type == 1 || current_state.rules.strategic_combat_flag == 0) {
-                        ERIC::Play_Take_Orion_Flic();
-                        OFFICER::Rescued_Loknar_Popup(result->info.orion_techs, result->info.rescued_hero_id);
-                    }
-                }
-            }
-
-            if (star_idx == game::ANTARES_POSITION) { // Antares victory
-                game::current_state.players[plr2_idx].captured_antares = 1;
-                for (auto& waiting : active_search->pending) waiting.reset();
-            } else {
-                fleets = gather_fleets();
-                if (fleets.attacker.empty()) {
-                    if (plr2_idx < MAX_PLAYERS) {
-                        Reset_Combat_Ships_At_Current_Star_Has_Player(factions::Player(attacking_owner));
-                    } else {
-                        selection.current_star->nonplayer &= ~(1 << (plr2_idx - MAX_PLAYERS));
-                    }
-                }
-                if (colony_idx != game::NO_COLONY && legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_idx).owner) != -1) {
-                    Do_Attacker_Beat_Colony_Stuff(fleets.attacker, attacking_owner, colony_idx, result);
-                }
-            }
+        if (Settle_Encounter(world, star_idx, *selection.current_star, attacking_owner, defending_owner,
+                colony_idx, fleets, *result, MOX::Tech_Grant_Context()) == e_search_progress::stop_search) {
+            for (auto& waiting : active_search->pending) waiting.reset();
         }
 
         const int16_t combat_result = (int16_t)result->player_info.combat_result;
@@ -1699,17 +1741,11 @@ namespace COMBFIND {
         }
 
         // Early return if no actual combat possible and not at special star location
-        if (fleets.attacker.empty() ||
-            (fleets.defender.empty() && colony_idx == game::NO_COLONY && star_idx != game::ANTARES_POSITION)) {
+        if (!Can_Fight(fleets, star_idx, colony_idx)) {
             return 0;
         }
 
-        if (attacker_idx < MAX_PLAYERS) {
-            game::current_state.report_progress.something_interesting_happened[attacker_idx] = 1;
-        }
-        if (defender_idx < MAX_PLAYERS) {
-            game::current_state.report_progress.something_interesting_happened[defender_idx] = 1;
-        }
+        Mark_Encounter_Reports(current_state, attacking_owner, defending_owner);
 
         // Display attacker alerts in single player mode
         if (not_multiplayer && plr2_is_human) {
@@ -1733,7 +1769,7 @@ namespace COMBFIND {
             if (slot < 0) return false;
             fleets.attacker = game::Active_Combat_Keys(world, fleets.attacker, slot, attacking_owner);
             fleets.defender = game::Active_Combat_Keys(world, fleets.defender, slot, defending_owner);
-            return !fleets.attacker.empty() && (!fleets.defender.empty() || colony_idx != game::NO_COLONY || slot == game::ANTARES_POSITION) &&
+            return Can_Fight(fleets, slot, colony_idx) &&
                 (colony_idx == game::NO_COLONY || current_state.colonies.contains(colony_idx));
         };
         const auto run_tactical = [&](int16_t retreat_flag) -> int16_t {
@@ -1803,35 +1839,41 @@ namespace COMBFIND {
         return (combat_result_code > 0);
     }
 
-    static void Kill_Noncombat_Ships(std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player) {
+    static void Kill_Noncombat_Ships(game::s_game_state& world, s_star_presence& presence,
+        std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player) {
         if (keys.empty()) return;
         const auto owner_idx = player.id;
         const auto owner = factions::From_Player(player);
 
-        if (game::current_state.players[owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
+        const bool live = &world == &current_state;
+        if (live && world.players[owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
             MOX::game_type >= 0 && MOX::game_type <= 1) {
             GENDRAW::Message_Box(noncombat_ships_destroyed_msg);
         }
 
-        auto& world = current_state;
         for (const auto key : keys) {
             const auto ship_entry = world.ships.find(key);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship && ship->owner == owner && ship->status == 0 &&
-                game::Ship_Orbit_Row(current_state, ship->position) == star_idx) SHIPS::Kill_Ship(*ship);
+                game::Ship_Orbit_Row(world, ship->position) == star_idx) SHIPS::Kill_Ship(world, *ship);
         }
 
-        Selection().current_star->players[owner_idx].has_player = 0;
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        presence.players[owner_idx].has_player = 0;
+        if (live) MAINSCR::Update_Ship_Icons_In_Between_Turns();
     }
 
     void __cdecl Determine_Retreat_Ships(int16_t star_idx, game::id_player player, game::id_colony colony_idx) {
-        auto& presence = Selection().current_star->players;
+        Determine_Retreat_Ships(current_state, *Selection().current_star, star_idx, player, colony_idx);
+    }
+
+    static void Determine_Retreat_Ships(game::s_game_state& world, s_star_presence& star,
+        int16_t star_idx, game::id_player player, game::id_colony colony_idx) {
+        auto& presence = star.players;
         if (player.id >= MAX_PLAYERS) return;
         const auto p_idx = player.id;
         const auto owner = factions::From_Player(player);
         bool should_retreat_or_die = false;
-        const auto ships = game::Ships_In_Battle_Orbit(current_state, star_idx, game::Received_Combat_Order(current_state, star_idx));
+        const auto ships = game::Ships_In_Battle_Orbit(world, star_idx, game::Received_Combat_Order(world, star_idx));
 
         if (colony_idx != game::NO_COLONY || presence[p_idx].colony_count == 0) {
             if (presence[p_idx].colony_count < 2) {
@@ -1841,8 +1883,8 @@ namespace COMBFIND {
 
         if (should_retreat_or_die) {
             bool destroy_ships_in_flux = false;
-            if (game::current_state.players[p_idx].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
-                if (EVENTS::Event_Check_Hyperspace_Flux(current_state) != 0) {
+            if (world.players[p_idx].traits[TRAIT_TRANS_DIMENSIONAL] == 0) {
+                if (EVENTS::Event_Check_Hyperspace_Flux(world) != 0) {
                     destroy_ships_in_flux = true;
                 }
             }
@@ -1850,17 +1892,17 @@ namespace COMBFIND {
             if (destroy_ships_in_flux) {
                 // Under Hyperspace Flux, non-trans-dimensional player fleets at this star are destroyed instead of retreating.
                 for (const auto key : ships) {
-                    const auto ship_entry = current_state.ships.find(key);
-                    auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
+                    const auto ship_entry = world.ships.find(key);
+                    auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
                     if (ship && ship->owner == owner && ship->status == 0) {
                         if (ship->officer_id != game::NO_LEADER) {
-                            if (current_state.leaders.at(ship->officer_id.id).eta <= 0) {
-                                OFFICER::Kill_Officer(ship->officer_id);
+                            if (world.leaders.at(ship->officer_id.id).eta <= 0) {
+                                OFFICER::Kill_Officer(world, ship->officer_id);
                             } else {
-                                OFFICER::Move_Officer_To_Pool(ship->officer_id);
+                                OFFICER::Move_Officer_To_Pool(world, ship->officer_id);
                             }
                         }
-                        SHIPS::Kill_Ship(*ship);
+                        SHIPS::Kill_Ship(world, *ship);
                     }
                 }
                 presence[p_idx].has_player = 0;
@@ -1868,14 +1910,14 @@ namespace COMBFIND {
             } else {
                 // Otherwise the fleet enters retreat status.
                 for (const auto key : ships) {
-                    const auto ship_entry = current_state.ships.find(key);
-                    auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
+                    const auto ship_entry = world.ships.find(key);
+                    auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
                     if (ship && ship->owner == owner && ship->status == 0) {
                         ship->status = 9; // Status 9: retreating/travelling
                     }
                 }
                 presence[p_idx].has_player = 0;
-                MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                if (&world == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
                 return;
             }
         }
@@ -1883,8 +1925,8 @@ namespace COMBFIND {
         // Default case: verify if any active ships remain at the star
         bool ships_remaining = false;
         for (const auto key : ships) {
-            const auto ship_entry = current_state.ships.find(key);
-            const auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(key);
+            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship && ship->owner == owner && ship->status == 0) {
                 ships_remaining = true;
                 break;
@@ -1898,8 +1940,10 @@ namespace COMBFIND {
 
     void __cdecl Reset_Combat_Ships_At_Current_Star_Has_Player(game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
-        const auto player_idx = player.id;
-        auto& presence = Selection().current_star->players[player_idx];
+        Reset_Combat_Presence(Selection().current_star->players[player.id]);
+    }
+
+    static void Reset_Combat_Presence(s_combfind_star_has_player& presence) {
         presence.ship_sizes[SHIP_TYPE_COMBAT] = 0;
         presence.has_player = 0;
 
