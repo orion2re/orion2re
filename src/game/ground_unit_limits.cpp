@@ -20,7 +20,7 @@ namespace invasion {
         return limit;
     }
 
-    int __cdecl Colony_N_Militia(s_colony* colony) {
+    int __cdecl Colony_N_Militia(const s_colony* colony) {
         int count = 0;
         uint8_t n_pops = (uint8_t)colony->n_pops;
 

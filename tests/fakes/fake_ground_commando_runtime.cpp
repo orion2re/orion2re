@@ -165,6 +165,7 @@ namespace buffer {
 namespace MOX {
 
     void* global_cache_seg;
+    int16_t cur_combat_x;
 
     s_settings settings = {};
     int16_t n_fltscrn_officers = 0;
@@ -243,9 +244,17 @@ namespace COLCALC {
             TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
+    bool Player_May_Get_Tech_App(const s_player* player, int tech_app, bool, bool) {
+        return Player_May_Get_Tech_App(player, tech_app);
+    }
+
     void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app) {
         player->tech_applications[tech_app] = TECH_RESEARCH_STATUS_RESEARCHED;
         ++granted_tech_count;
+    }
+
+    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app, const game::s_tech_grant_context&) {
+        Player_Gets_Tech_App(player, tech_app);
     }
 
     void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state&, const s_colony&) {
@@ -279,14 +288,13 @@ namespace RUSS {
     void Shuffle(game::s_game_state&, void*, int16_t, int16_t) {
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Short(
-        const uint16_t* weights, int16_t count) {
-        for (int16_t index = 0; index < count; ++index) {
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
+        for (uint32_t index = 0; index < count; ++index) {
             if (weights[index] != 0) {
                 return index;
             }
         }
-        return -1;
+        return std::nullopt;
     }
 } // namespace RUSS
 
@@ -304,7 +312,11 @@ namespace game_random {
 
 namespace SHIPS {
     void Kill_Ship(s_ship_data& ship) {
-        const auto ship_idx = test_ships::Rows(game::current_state).Row_Of(ship);
+        Kill_Ship(game::current_state, ship);
+    }
+
+    void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
+        const auto ship_idx = test_ships::Rows(state).Row_Of(ship);
         DOCTEST_REQUIRE(ship_idx >= 0);
         DOCTEST_REQUIRE(ship_idx < 2);
         test_ground_commando_runtime::killed_ships.push_back(ship_idx);
