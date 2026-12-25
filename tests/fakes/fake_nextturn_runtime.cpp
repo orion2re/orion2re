@@ -18,6 +18,7 @@ namespace TEST_NEXTTURN {
     bool invalid_inputs;
     int32_t turn_side_effects;
     std::vector<std::string> ai_service_order;
+    std::vector<std::string> bookkeeping_order;
     int32_t observed_event_bc;
     int32_t observed_event_research;
     bool colony_changes_saw_current_economy;
@@ -32,6 +33,7 @@ namespace TEST_NEXTTURN {
         invalid_inputs = false;
         turn_side_effects = 0;
         ai_service_order.clear();
+        bookkeeping_order.clear();
         players = ::player_roster::Make_Roster();
         MOX::settings = {};
         game::current_state.antarans = {};
@@ -118,7 +120,7 @@ namespace COLCALC {
     }
 
     void Do_Surrenders(game::s_game_state&, const game::s_tech_grant_context&) {}
-    void __cdecl Compute_Blockades() {}
+    void Compute_Blockades(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("blockades"); }
 }
 
 namespace EVENTS {
@@ -132,7 +134,7 @@ namespace EVENTS {
         TEST_NEXTTURN::computer_virus_was_eligible = state.players[0].research_accumulated >= 10;
     }
 
-    void __cdecl Event_Twiddle() {}
+    void __cdecl Event_Twiddle() { TEST_NEXTTURN::bookkeeping_order.emplace_back("events"); }
 }
 
 namespace fields {
@@ -144,8 +146,12 @@ namespace SCORE {
 }
 
 namespace MSG_ {
-    void __cdecl Allocate_Msg_Slots() { ++TEST_NEXTTURN::turn_side_effects; }
-    void __cdecl Add_Ongoing_Event_Msgs() {}
+    void Allocate_Msg_Slots(game::s_game_state&) {
+        ++TEST_NEXTTURN::turn_side_effects;
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("messages");
+    }
+    void __cdecl Add_Ongoing_Event_Msgs() { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
+    void Add_Ongoing_Event_Msgs(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("ongoing notices"); }
 }
 
 namespace antarans {
@@ -171,7 +177,9 @@ namespace diplomac {
     void Diplomacy_Growth(game::s_game_state&, AIDATA::s_state&) {}
     void Determine_First_Contacts(game::s_game_state&) {}
     void Determine_Diplomacy_Messages(game::s_game_state&) {}
-    void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state&, game::id_player) {}
+    void End_Of_Turn_Diplomacy_Adjustments(game::s_game_state&, game::id_player) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("diplomacy");
+    }
 }
 
 namespace npcdiplo {
@@ -214,7 +222,7 @@ namespace maintain {
 }
 
 namespace REPORT {
-    void __cdecl Initialize_Reports() {}
+    void Initialize_Reports(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("reports"); }
 }
 
 namespace TRADE {
@@ -224,8 +232,13 @@ namespace TRADE {
 namespace SHIPMOVE {
     void Move_All_Ships_Toward_Stars(game::s_game_state&, bool) {}
     void Unmark_Just_Built_AI_Ships(game::s_game_state&) {}
-    void __cdecl Allocate_New_Ship_Slots() {}
     void Reset_Needless_Ignore_Combat_Ships_Flags(game::s_game_state&) {}
+}
+
+namespace ship_slots {
+    void Allocate_Reservations(game::s_game_state&, game::id_player, int, uint32_t, size_t) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("reservations");
+    }
 }
 
 namespace spy {
@@ -245,14 +258,15 @@ namespace lostship {
 }
 
 namespace SETTLER {
-    void Move_Settlers(game::s_game_state&) {}
-    void Add_Enroute_Msgs(game::s_game_state&) {}
+    void Move_Settlers(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("settlers"); }
+    void Add_Enroute_Msgs(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("transit notices"); }
 }
 
 namespace OFFICER {
     void Check_For_Officer_Level(game::s_game_state&) {}
     void Decrement_Officer_ETA(game::s_game_state&) {}
     void Random_Officer_Check(game::s_game_state& state, game::id_player player_key) {
+        TEST_NEXTTURN::bookkeeping_order.emplace_back("recruitment");
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         TEST_NEXTTURN::officer_check_order[
             TEST_NEXTTURN::officer_check_count++] = player_idx;
@@ -277,7 +291,7 @@ namespace CONTACT {
 }
 
 namespace council {
-    void Check_For_Council_Meeting() {}
+    void Check_For_Council_Meeting() { TEST_NEXTTURN::bookkeeping_order.emplace_back("council"); }
 }
 
 namespace capture {
@@ -287,7 +301,7 @@ namespace capture {
 }
 
 namespace BILL {
-    void Record_History(game::s_game_state&) {}
+    void Record_History(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("history"); }
 }
 
 namespace mouse {

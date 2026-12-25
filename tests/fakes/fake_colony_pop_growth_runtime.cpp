@@ -667,7 +667,7 @@ namespace CONTACT {
 }
 
 namespace diplomac {
-    void __cdecl Change_Relations(int16_t amount, game::id_player player_key, game::id_player target_key, int16_t reason, int16_t star, int16_t extra) {
+    void Change_Relations(game::s_game_state&, int16_t amount, game::id_player player_key, game::id_player target_key, int16_t reason, int16_t star, int16_t extra) {
         int player = legacy_world::Encode_Player_Slot(player_key);
         int target = legacy_world::Encode_Player_Slot(target_key);
         TEST_COLONY_POP_GROWTH::services.relations.push_back({amount, static_cast<int16_t>(player), static_cast<int16_t>(target), reason, star, extra});

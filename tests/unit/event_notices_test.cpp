@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "../fixtures/game_state.h"
+#include "game/ship_slots.h"
 
 #include "doctest/doctest.h"
 
@@ -99,6 +100,102 @@ DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve rec
     DOCTEST_CHECK(*second == *expected_second);
     DOCTEST_CHECK(*first == *expected_first);
     DOCTEST_CHECK(live == *live_before);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles blockades and finalizes the supplied world's records") {
+    constexpr game::id_player defender{0}, attacker{1};
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& state = *draft;
+    state.player_count = 2;
+    state.stardate = 35000;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    const auto target = Add_Colony_(state, defender);
+    const auto base = Add_Colony_(state, attacker);
+    state.stars.at(base.star).x = 90;
+    for (const auto keys : {target, base}) {
+        auto& colony = state.colonies.at(keys.colony);
+        state.players[colony.owner.id].home_planet_id = keys.planet;
+        state.players[colony.owner.id].ship_range = 20;
+        state.players[colony.owner.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+        auto& planet = state.planets.at(keys.planet);
+        planet.gravity_class = PLANET_GRAVITY_NORMAL_G;
+        planet.food_per_farmer = 8;
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.pop[0] = {.group = static_cast<uint8_t>(colony.owner.id), .profession = POP::PROF_FARMER,
+            .assigned = true, .original_owner = colony.owner};
+    }
+    auto& player = state.players[defender.id];
+    player.treaty[attacker.id] = state.players[attacker.id].treaty[defender.id] = 6;
+    player.n_freighters = 5;
+    player.settlers_freighted = 2;
+    player.settlers[0] = {.source_colony = target.colony, .destination = target.planet,
+        .race = defender.id, .eta = 1, .profession = POP::PROF_FARMER};
+    player.settlers[1] = player.settlers[0];
+    player.settlers[1].eta = 3;
+    state.events.records[EVENT_HYPERSPACE_FLUX].status = 2;
+
+    s_ship_data ship{.id = game::id_ship{90000}};
+    ship.owner = factions::From_Player(attacker);
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.d.size = HULL_FRIGATE;
+    ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
+    ship.officer_id = game::NO_LEADER;
+    ship.position.Set({game::e_ship_location::at_star, target.star});
+    ship_slots::Resize(state, 1);
+    ship_slots::Put(state, 0, ship);
+    state.report_count = 1;
+    state.report_progress.done_colonize_check[0] = 1;
+    state.report_progress.something_interesting_happened[0] = 1;
+    state.report_progress.displayed_gnn.set(defender);
+    state.antarans.attack_notified_mask.set(attacker);
+    state.message_count[0] = state.message_capacity[0] = 1;
+    state.message_count[2] = state.message_capacity[2] = 1;
+    state.history_metadata.next_sample = 7;
+    test::s_saved_value delay{OFFICER::progression.hire_chance.initial_delay};
+    OFFICER::progression.hire_chance.initial_delay = 100;
+
+    game::current_state = state;
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto live_seed = game_random::Get_Random_Seed();
+    MSG_::Allocate_Msg_Slots(state);
+    REPORT::Initialize_Reports(state);
+    DOCTEST_CHECK(state.message_count[0] == 0);
+    DOCTEST_CHECK(state.message_capacity[2] == 0);
+    DOCTEST_CHECK(state.message_capacity[0] + state.message_capacity[1] == MAX_MESSAGES);
+    DOCTEST_CHECK(state.first_message[1] == state.message_capacity[0]);
+    DOCTEST_CHECK(state.report_count == 0);
+    DOCTEST_CHECK(state.report_progress.done_colonize_check[0] == 0);
+    DOCTEST_CHECK(state.report_progress.something_interesting_happened[0] == 0);
+    DOCTEST_CHECK(state.report_progress.displayed_gnn.none());
+    DOCTEST_CHECK(state.antarans.attack_notified_mask.none());
+
+    NEXTTURN::Reconcile_After_Events(state, defender, 0);
+    DOCTEST_CHECK(state.stardate == 35000);
+    DOCTEST_CHECK(state.stars.at(target.star).blockaded.test(defender));
+    DOCTEST_CHECK(state.colonies.at(target.colony).n_pops == 1);
+    DOCTEST_CHECK(player.settlers_freighted == 1);
+    DOCTEST_REQUIRE(state.message_count[0] >= 1);
+    const auto arrival = state.messages[0].View();
+    DOCTEST_REQUIRE(arrival.msg_type == MSG_TYPE_COLONY);
+    DOCTEST_CHECK(arrival.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ARRIVED);
+    DOCTEST_CHECK(arrival.u.colony.c.settlers.blockaded != 0);
+    DOCTEST_CHECK(ship_slots::Owner(state, 1) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+    DOCTEST_CHECK(state.random_seed == 12345u);
+
+    NEXTTURN::Finalize_Turn(state);
+    DOCTEST_CHECK(state.random_seed == 2802067423u); // Two player selection draws, no hire rolls.
+    DOCTEST_CHECK(state.stardate == 35001);
+    DOCTEST_CHECK(state.history_metadata.next_sample == 8);
+    DOCTEST_CHECK(player.population_history[7] == 2); // One resident and one in transit.
+    DOCTEST_REQUIRE(state.message_count[0] >= 3);
+    DOCTEST_CHECK(state.messages[state.message_count[0] - 2].View().msg_type == MSG_TYPE_HYPERSPACE_FLUX);
+    const auto transit = state.messages[state.message_count[0] - 1].View();
+    DOCTEST_REQUIRE(transit.msg_type == MSG_TYPE_COLONY);
+    DOCTEST_CHECK(transit.u.colony.subtype == MSG_COLONY_SUBTYPE_SETTLERS_ENROUTE);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplied cooldown, victim, and colony roster") {

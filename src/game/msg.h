@@ -3,6 +3,7 @@
 namespace MSG_ {
 
     void __cdecl Allocate_Msg_Slots();
+    void Allocate_Msg_Slots(game::s_game_state& state);
     int16_t __cdecl N_Msgs_For_Player(game::id_player player);
 
     void __cdecl Add_Msg(s_MSG msg, game::id_player recipient);

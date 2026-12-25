@@ -109,34 +109,37 @@ namespace MSG_ {
 
     /** Calculates and allocates message pool slices for all active players. */
     void __cdecl Allocate_Msg_Slots() {
+        Allocate_Msg_Slots(current_state);
+    }
+
+    void Allocate_Msg_Slots(game::s_game_state& state) {
         int active_players = 0;
 
         // First pass: Count active players
-        for (int i = 0; i < (int)game::current_state.player_count; ++i) {
-            // s_player structure size is 0xea9 (3753 bytes)
-            if (game::current_state.players[i].eliminated == 0) {
+        for (int i = 0; i < state.player_count; ++i) {
+            if (state.players[i].eliminated == 0) {
                 active_players++;
             }
         }
 
         // Reset message tracking arrays for all potential players
         for (int i = 0; i < MAX_PLAYERS; ++i) {
-            current_state.first_message[i] = 0;
-            current_state.message_count[i] = 0;
-            current_state.message_capacity[i] = 0;
+            state.first_message[i] = 0;
+            state.message_count[i] = 0;
+            state.message_capacity[i] = 0;
         }
 
         // Second pass: Distribute message slots among active players
-        if (game::current_state.player_count > 0 && active_players > 0) {
+        if (active_players > 0) {
             int cumulative_pool = 0;
-            for (int i = 0; i < (int)game::current_state.player_count; ++i) {
-                if (game::current_state.players[i].eliminated == 0) {
+            for (int i = 0; i < state.player_count; ++i) {
+                if (state.players[i].eliminated == 0) {
                     uint8_t start_slot = (uint8_t)(cumulative_pool / active_players);
                     cumulative_pool += MAX_MESSAGES;
                     uint8_t end_slot = (uint8_t)(cumulative_pool / active_players);
 
-                    current_state.first_message[i] = start_slot;
-                    current_state.message_capacity[i] = end_slot - start_slot;
+                    state.first_message[i] = start_slot;
+                    state.message_capacity[i] = end_slot - start_slot;
                 }
             }
         }
