@@ -7,15 +7,15 @@ using game::current_state;
 #include "lua/lua_game.h"
 
 namespace {
-    void Apply_Strategic_Crew_Bonuses() {
+    void Apply_Strategic_Crew_Bonuses(const game::s_game_state& world, game::s_combat_context& battle) {
         if (COMBAT::strategic_xp_bonus == 0) {
             return;
         }
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            s_qship* combat_ship = &MOX::qcombat_data[i];
-            const auto ship_entry = game::current_state.ships.find(combat_ship->ship_id);
-            const auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
+        for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
+            s_qship* combat_ship = &battle.qcombat_data[i];
+            const auto ship_entry = world.ships.find(combat_ship->ship_id);
+            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) {
                 continue;
             }
@@ -45,82 +45,92 @@ namespace COMBAT {
     const char s_Guardian_00557e48[12] = "Guardian";
     const char s_Antaran_00557e54[8] = "Antaran";
 
-    int16_t Strategic_Combat(std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships,
-        game::s_star_destination destination, game::id_colony colony_idx, char* summary, int32_t summary_size, char* details, int32_t details_size) {
-        const auto star_idx = game::Destination_Row(current_state, destination);
-        if (star_idx < 0) return 0;
+    struct s_strategic_matchup {
+        int row;
+        game::owner_slot attacker;
+        game::owner_slot defender;
+    };
+
+    static std::optional<s_strategic_matchup> Strategic_Matchup(const game::s_game_state& world,
+        std::span<const game::id_ship> attackers, std::span<const game::id_ship> defenders,
+        game::s_star_destination destination, game::id_colony colony) {
+        const auto row = game::Destination_Row(world, destination);
+        if (row < 0 || attackers.empty()) return std::nullopt;
+        const auto attacker = world.ships.find(attackers.front());
+        const auto defender = defenders.empty() ? world.ships.end() : world.ships.find(defenders.front());
+        if (attacker == world.ships.end() || (colony != game::NO_COLONY && !world.colonies.contains(colony))) return std::nullopt;
         const bool antares = destination.kind == game::e_star_destination::antares;
-        const auto* attacker = plr1_ships.empty() ? nullptr : [&] { const auto entry = game::current_state.ships.find(plr1_ships.front()); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }();
-        const auto* defender = plr2_ships.empty() ? nullptr : [&] { const auto entry = game::current_state.ships.find(plr2_ships.front()); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }();
-        if (!attacker || (!defender && colony_idx == game::NO_COLONY && !antares)) return 0;
-        MOX2::action_func_t auto_fn;
-        int16_t leader_combat_bonuses[20];
+        if (!antares && defender == world.ships.end() && colony == game::NO_COLONY) return std::nullopt;
+        const auto defender_owner = antares ? game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN} :
+            defender != world.ships.end() ? defender->second.owner : factions::From_Player(world.colonies.at(colony).owner);
+        return s_strategic_matchup{row, attacker->second.owner, defender_owner};
+    }
 
-        for (int i = 0; i < 20; i++) {
-            leader_combat_bonuses[i] = 0;
-        }
+    struct s_strategic_report {
+        char* summary;
+        int32_t summary_size;
+        char* details;
+        int32_t details_size;
+    };
 
-        MOX2::Get_Auto_Function(&auto_fn);
-        fields::Assign_Auto_Function(MAINSCR::Draw_Mini_Main_Screen, 1);
+    struct s_captain_bonuses {
+        int16_t helmsman = 0;
+        int16_t ordnance = 0;
+        int16_t engineer = 0;
+        int16_t weaponry = 0;
+    };
 
-        MOX::cmbt_colony_id = colony_idx;
-        MOX::combat_turn = 0;
-        MOX::qcombat_data = static_cast<s_qship*>(allocate::Allocate_First_Block_Aligned(MOX::screen_seg, kQCombatDataSize, alignof(s_qship)));
-        struct_::Clear_Structure(MOX::qcombat_data, kQCombatDataSize);
+    static s_captain_bonuses Strategic_Captain_Bonuses(const game::s_game_state& world, std::span<const game::id_ship> keys);
+    static void Qload_Ships(game::s_game_state& world, game::s_combat_context& battle,
+        std::span<const game::id_ship> keys, int16_t defense, int16_t damage, int16_t ocv);
+    static void QLoad_Antaran_Defense_Fleet(game::s_game_state& world, game::s_combat_context& battle);
+    static void Resolve_Strat_Colony_Damage(game::s_game_state& world, game::s_combat_context& battle);
 
-        MOX::attacking_faction = attacker->owner;
+    static int16_t Run_Strategic_Combat(game::s_game_state& world, game::s_combat_context& battle,
+        std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships,
+        game::s_star_destination destination, game::id_colony colony_idx, const s_strategic_matchup& matchup,
+        const s_strategic_report* report) {
+        const auto star_idx = matchup.row;
+        const bool antares = destination.kind == game::e_star_destination::antares;
+        const bool live = &world == &current_state && &battle == &game::current_combat;
+        auto* const queue = battle.qcombat_data;
+        battle.cmbt_colony_id = colony_idx;
+        battle.combat_turn = 0;
+        battle.attacking_faction = matchup.attacker;
+        battle.defending_faction = matchup.defender;
+        int16_t engineer[20]{};
 
-        if (antares) {
-            MOX::defending_faction = factions::From_Legacy(8);
-        } else {
-            if (!defender) {
-                MOX::defending_faction = factions::From_Player(game::current_state.colonies.at(MOX::cmbt_colony_id).owner);
-            } else {
-                MOX::defending_faction = defender->owner;
-            }
-        }
-
-        if (MOX::attacking_faction.code == 9 && MOX::defending_faction.code >= MAX_PLAYERS) {
-            MOX::attacking_faction = factions::From_Legacy(9);
+        if (battle.attacking_faction.code == 9 && battle.defending_faction.code >= MAX_PLAYERS) {
             for (const auto key : plr2_ships) {
-                if (auto* ship = [&] { const auto entry = game::current_state.ships.find(key); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }()) SHIPS::Kill_Ship(*ship);
+                if (const auto entry = world.ships.find(key); entry != world.ships.end()) SHIPS::Kill_Ship(world, entry->second);
             }
-            MOX2::Put_Auto_Function(&auto_fn);
             return 1;
         }
 
-        if (MOX::defending_faction.code == 9 && MOX::attacking_faction.code >= MAX_PLAYERS) {
+        if (battle.defending_faction.code == 9 && battle.attacking_faction.code >= MAX_PLAYERS) {
             for (const auto key : plr1_ships) {
-                if (auto* ship = [&] { const auto entry = game::current_state.ships.find(key); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }()) SHIPS::Kill_Ship(*ship);
+                if (const auto entry = world.ships.find(key); entry != world.ships.end()) SHIPS::Kill_Ship(world, entry->second);
             }
-            MOX2::Put_Auto_Function(&auto_fn);
             return -1;
         }
 
-        MOX::colony_defense_flags = 0;
-        MOX::combat_total_ship_count = 1;
-
-        int16_t bonus1 = 0;
-        int16_t bonus2 = 0;
-        int16_t bonus3 = 0;
-        int16_t bonus4 = 0;
-
-        Get_Leader_Combat_Bonuses(plr1_ships, &bonus1, &bonus2, &leader_combat_bonuses[MOX::attacking_faction.code], &bonus3, &bonus4);
-        Qload_Ships(plr1_ships, bonus1, bonus2, bonus3, bonus4);
-
-        const int16_t attacker_ship_count = MOX::combat_total_ship_count - 1;
-        MOX::combat_attacker_count = attacker_ship_count;
+        battle.colony_defense_flags = 0;
+        battle.combat_total_ship_count = 1;
+        const auto attack_bonus = Strategic_Captain_Bonuses(world, plr1_ships);
+        engineer[battle.attacking_faction.code] = attack_bonus.engineer;
+        Qload_Ships(world, battle, plr1_ships, attack_bonus.helmsman, attack_bonus.ordnance, attack_bonus.weaponry);
+        const int16_t attacker_ship_count = battle.combat_total_ship_count - 1;
+        battle.combat_attacker_count = attacker_ship_count;
 
         int16_t result = 0;
         int16_t colony_defense_flags = 0;
-        int16_t survived_officers_count = 0;
         int16_t size_sum = 0;
-        game::id_leader survived_officer_ids[8] = {};
+        std::vector<game::id_leader> survived_officer_ids;
         bool skip_combat = false;
 
-        if (MOX::defending_faction.code < MAX_PLAYERS && !antares) {
-            if (HAROLD::Player_Has_Artemis_Net(&current_state.players[MOX::defending_faction.code], &current_state.stars.at(destination.star_id.get()))) {
-                if (CMBTFIR2::Apply_Combat_Artemis_Net(1)) {
+        if (battle.defending_faction.code < MAX_PLAYERS && !antares) {
+            if (HAROLD::Player_Has_Artemis_Net(&world.players[battle.defending_faction.code], &world.stars.at(destination.star_id.get()))) {
+                if (live ? CMBTFIR2::Apply_Combat_Artemis_Net(1) : CMBTFIR2::Apply_Strategic_Artemis_Net(world, battle)) {
                     result = -1;
                     skip_combat = true;
                 }
@@ -129,179 +139,179 @@ namespace COMBAT {
 
         if (!skip_combat) {
             if (game::ANTARES_POSITION == star_idx) {
-                QLoad_Antaran_Defense_Fleet();
+                QLoad_Antaran_Defense_Fleet(world, battle);
             } else {
-                bonus1 = 0;
-                bonus2 = 0;
-                bonus3 = 0;
-                bonus4 = 0;
-                Get_Leader_Combat_Bonuses(plr2_ships, &bonus1, &bonus2, &leader_combat_bonuses[MOX::defending_faction.code], &bonus3, &bonus4);
-                Qload_Ships(plr2_ships, bonus1, bonus2, bonus3, bonus4);
+                const auto defense_bonus = Strategic_Captain_Bonuses(world, plr2_ships);
+                engineer[battle.defending_faction.code] = defense_bonus.engineer;
+                Qload_Ships(world, battle, plr2_ships, defense_bonus.helmsman, defense_bonus.ordnance, defense_bonus.weaponry);
             }
 
-            Apply_Strategic_Crew_Bonuses();
+            Apply_Strategic_Crew_Bonuses(world, battle);
 
-            MOX::combat_defender_count = MOX::combat_total_ship_count - attacker_ship_count;
-            if (MOX::colony_defense_flags == 0) {
-                MOX::combat_defender_count--;
+            battle.combat_defender_count = battle.combat_total_ship_count - attacker_ship_count;
+            if (battle.colony_defense_flags == 0) {
+                battle.combat_defender_count--;
             }
 
-            colony_defense_flags = MOX::colony_defense_flags;
+            colony_defense_flags = battle.colony_defense_flags;
 
-            while (MOX::combat_attacker_count > 0 && MOX::combat_defender_count > 0) {
-                if (MOX::combat_turn >= 50) {
+            while (battle.combat_attacker_count > 0 && battle.combat_defender_count > 0) {
+                if (battle.combat_turn >= 50) {
                     break;
                 }
 
-                MOX::combat_turn++;
+                battle.combat_turn++;
 
-                for (int i = 0; i < MOX::combat_total_ship_count; i++) {
-                    if (MOX::qcombat_data[i].status == 2) {
+                for (int i = 0; i < battle.combat_total_ship_count; i++) {
+                    if (queue[i].status == 2) {
                         continue;
                     }
 
-                    int16_t target = QGet_Target(i);
+                    int16_t target = QGet_Target(world, battle, i);
                     if (target != -1) {
-                        if (i == 0 && (MOX::colony_defense_flags & 4)) {
-                            int16_t sc_target = QGet_Target_SC(i);
-                            Stellar_Converter_Attack(sc_target);
-                            target = QGet_Target(0);
+                        if (i == 0 && (battle.colony_defense_flags & 4)) {
+                            int16_t sc_target = QGet_Target_SC(battle, i);
+                            if (sc_target != -1) Stellar_Converter_Attack(battle, sc_target);
+                            target = QGet_Target(world, battle, 0);
                         }
 
                         if (target != -1) {
-                            if (MOX::combat_turn < 4 || MOX::qcombat_data[i].size > 5 || i == 0) {
-                                if (factions::Legacy_Code(MOX::qcombat_data[i].player) == 8) {
-                                    Beam_Attack(i, target);
+                            if (battle.combat_turn < 4 || queue[i].size > 5 || i == 0) {
+                                if (factions::Legacy_Code(queue[i].player) == 8) {
+                                    Beam_Attack(world, battle, i, target);
                                 } else {
-                                    Missile_Attack(i, target);
+                                    Missile_Attack(world, battle, i, target);
                                 }
                             }
 
-                            if (MOX::combat_turn > 2 || i == 0) {
-                                Strat_Special_Attack(i, target);
+                            if (battle.combat_turn > 2 || i == 0) {
+                                Strat_Special_Attack(world, battle, i, target);
                             }
 
-                            if (MOX::combat_turn > 2 || i == 0) {
-                                Beam_Attack(i, target);
+                            if (battle.combat_turn > 2 || i == 0) {
+                                Beam_Attack(world, battle, i, target);
                             }
                         }
                     }
 
-                    if (MOX::combat_turn > 3) {
-                        if (factions::Legacy_Code(MOX::qcombat_data[i].player) == MOX::attacking_faction.code && MOX::qcombat_data[0].status == 0 && MOX::cmbt_colony_id != game::NO_COLONY) {
-                            Strat_Bomb_Attack(i);
+                    if (battle.combat_turn > 3) {
+                        if (queue[i].player == battle.attacking_faction && queue[0].status == 0 && colony_idx != game::NO_COLONY) {
+                            Strat_Bomb_Attack(world, battle, i);
                         }
                     }
                 }
 
-                Resolve_Strat_Colony_Damage();
+                Resolve_Strat_Colony_Damage(world, battle);
 
-                for (int i = 0; i < MOX::combat_total_ship_count; i++) {
-                    if (MOX::qcombat_data[i].status == 1) {
-                        MOX::qcombat_data[i].status = 2;
-                        if (factions::Legacy_Code(MOX::qcombat_data[i].player) == MOX::attacking_faction.code) {
-                            MOX::combat_attacker_count--;
+                for (int i = 0; i < battle.combat_total_ship_count; i++) {
+                    if (queue[i].status == 1) {
+                        queue[i].status = 2;
+                        if (queue[i].player == battle.attacking_faction) {
+                            battle.combat_attacker_count--;
                         } else {
-                            MOX::combat_defender_count--;
+                            battle.combat_defender_count--;
                         }
                     }
                 }
             }
 
-            if (MOX::combat_turn < 50) {
-                result = MOX::combat_attacker_count - MOX::combat_defender_count;
+            if (battle.combat_turn < 50) {
+                result = battle.combat_attacker_count - battle.combat_defender_count;
             } else {
-                result = (MOX::combat_defender_count <= 0) ? 0 : -1;
+                result = (battle.combat_defender_count <= 0) ? 0 : -1;
             }
         }
 
-        for (int i = 0; i < MOX::combat_total_ship_count; i++) {
-            if (MOX::qcombat_data[i].status != 0 && MOX::qcombat_data[i].size > 4 && star_idx != game::ANTARES_POSITION) {
+        for (int i = 0; i < battle.combat_total_ship_count; i++) {
+            auto& unit = queue[i];
+            if (unit.status != 0 && unit.size > 4 && !antares) {
                 int16_t building_id = 0;
-                if (MOX::qcombat_data[i].size == HULL_STAR_BASE) {
+                if (unit.size == HULL_STAR_BASE) {
                     building_id = BUILDING_STAR_BASE;
-                } else if (MOX::qcombat_data[i].size == HULL_BATTLESTATION) {
+                } else if (unit.size == HULL_BATTLESTATION) {
                     building_id = BUILDING_BATTLESTATION;
-                } else if (MOX::qcombat_data[i].size == HULL_STAR_FORTRESS) {
+                } else if (unit.size == HULL_STAR_FORTRESS) {
                     building_id = BUILDING_STAR_FORTRESS;
                 }
 
                 if (building_id != 0) {
-                    ERICNET::Remove_Building(game::current_state, MOX::cmbt_colony_id, building_id);
+                    ERICNET::Remove_Building(world, colony_idx, building_id);
                 }
             }
 
-            const auto ship_entry = game::current_state.ships.find(MOX::qcombat_data[i].ship_id);
-            auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
+            const auto ship_entry = world.ships.find(unit.ship_id);
+            auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (ship) {
-                uint8_t player = (uint8_t)factions::Legacy_Code(MOX::qcombat_data[i].player);
-                if (leader_combat_bonuses[player] <= 0 &&
-                    (player >= MAX_PLAYERS || (game::current_state.players[player].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] != TECH_RESEARCH_STATUS_RESEARCHED && game::current_state.players[player].traits[TRAIT_CYBERNETIC] == 0))) {
-                    if (game::current_state.rules.strategic_combat_flag == 1) {
-                        ship->structural_damage = MOX::qcombat_data[i].structural_damage;
+                uint8_t player = (uint8_t)factions::Legacy_Code(unit.player);
+                if (engineer[player] <= 0 &&
+                    (player >= MAX_PLAYERS || (world.players[player].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] != TECH_RESEARCH_STATUS_RESEARCHED && world.players[player].traits[TRAIT_CYBERNETIC] == 0))) {
+                    if (world.rules.strategic_combat_flag == 1) {
+                        ship->structural_damage = unit.structural_damage;
                     } else {
-                        int32_t struct_dmg = MOX::qcombat_data[i].structural_damage;
-                        int32_t max_hits = MOX::qcombat_data[i].max_hits;
+                        int32_t struct_dmg = unit.structural_damage;
+                        int32_t max_hits = unit.max_hits;
                         int32_t percentage = (struct_dmg * 100) / max_hits;
-                        int32_t structure = INITSHIP::Get_Ship_Structure(*ship, game::current_state.rules.strategic_combat_flag != 0);
+                        int32_t structure = INITSHIP::Get_Ship_Structure(*ship, world.rules.strategic_combat_flag != 0);
                         ship->structural_damage = (structure * percentage) / 100;
                     }
                 } else {
-                    MOX::qcombat_data[i].structural_damage = 0;
+                    unit.structural_damage = 0;
                     ship->structural_damage = 0;
                 }
             }
 
-            if (MOX::qcombat_data[i].status != 0 && ship) {
-                if (MOX::attacking_faction.code != factions::Legacy_Code(MOX::qcombat_data[i].player)) {
-                    size_sum += MOX::qcombat_data[i].size + 1;
+            if (unit.status != 0 && ship) {
+                if (battle.attacking_faction != unit.player) {
+                    size_sum += unit.size + 1;
                 }
 
-                const auto officer_idx = MOX::qcombat_data[i].officer_id;
+                const auto officer_idx = unit.officer_id;
                 if (officer_idx != game::NO_LEADER) {
-                    if (current_state.leaders.at(officer_idx.id).eta <= 0) {
-                        if (game::current_state.players[MOX::qcombat_data[i].player.code].tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                            survived_officer_ids[survived_officers_count] = officer_idx;
-                            survived_officers_count++;
+                    if (world.leaders.at(officer_idx.id).eta <= 0) {
+                        if (world.players[unit.player.code].tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                            survived_officer_ids.push_back(officer_idx);
                         } else {
-                            OFFICER::Kill_Officer(officer_idx);
+                            OFFICER::Kill_Officer(world, officer_idx);
                         }
                     } else {
-                        OFFICER::Move_Officer_To_Pool(officer_idx);
+                        OFFICER::Move_Officer_To_Pool(world, officer_idx);
                         ship->officer_id = game::NO_LEADER;
                     }
                 }
             }
         }
 
-        const auto attacking_player = factions::Player(MOX::attacking_faction);
-        const auto defending_player = factions::Player(MOX::defending_faction);
+        const auto attacking_player = factions::Player(battle.attacking_faction);
+        const auto defending_player = factions::Player(battle.defending_faction);
         if (attacking_player != game::NO_PLAYER && defending_player != game::NO_PLAYER) {
-            if (MOX::cmbt_colony_id != game::NO_COLONY) {
-                NETMOX::Russ_Change_Relations(-10000, attacking_player, defending_player, 10, star_idx, 1);
+            const auto relations = [&](int16_t amount, int16_t reason, int16_t value) {
+                if (live) NETMOX::Russ_Change_Relations(amount, attacking_player, defending_player, reason, star_idx, value);
+                else diplomac::Change_Relations(world, amount, attacking_player, defending_player, reason, star_idx, value);
+            };
+            if (colony_idx != game::NO_COLONY) {
+                relations(-10000, 10, 1);
             }
-            NETMOX::Russ_Change_Relations(size_sum * -15, attacking_player, defending_player, 11, star_idx, 0);
+            relations(size_sum * -15, 11, 0);
         }
 
-        if (survived_officers_count > 0) {
-            for (int16_t j = 0; j < survived_officers_count; j++) {
+        if (!survived_officer_ids.empty()) {
+            for (const auto officer_idx : survived_officer_ids) {
                 bool found = false;
                 bool move_to_pool = false;
-                const auto officer_idx = survived_officer_ids[j];
-                auto& leader = current_state.leaders.at(officer_idx.id);
+                auto& leader = world.leaders.at(officer_idx.id);
                 int16_t player_idx = legacy_world::Encode_Player_Slot(leader.employer);
 
-                for (int16_t i = 1; i < MOX::combat_total_ship_count; i++) {
-                    const auto key = MOX::qcombat_data[i].ship_id;
-                    const auto ship_entry = game::current_state.ships.find(key);
-                    auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-                    if (MOX::qcombat_data[i].status == 0 && ship) {
-                        if ((uint8_t)factions::Legacy_Code(MOX::qcombat_data[i].player) == player_idx) {
-                            if (MOX::qcombat_data[i].officer_id == game::NO_LEADER) {
+                for (int16_t i = 1; i < battle.combat_total_ship_count; i++) {
+                    auto& unit = queue[i];
+                    const auto ship_entry = world.ships.find(unit.ship_id);
+                    auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
+                    if (unit.status == 0 && ship) {
+                        if ((uint8_t)factions::Legacy_Code(unit.player) == player_idx) {
+                            if (unit.officer_id == game::NO_LEADER) {
                                 found = true;
                                 ship->officer_id = officer_idx;
-                                MOX::qcombat_data[i].officer_id = officer_idx;
-                                if (auto* original = game::Find_Leader_Ship(current_state, leader)) original->officer_id = game::NO_LEADER;
+                                unit.officer_id = officer_idx;
+                                if (auto* original = game::Find_Leader_Ship(world, leader)) original->officer_id = game::NO_LEADER;
                                 game::Set_Leader_Ship(leader, *ship, -1);
                                 break;
                             }
@@ -312,104 +322,121 @@ namespace COMBAT {
 
                 if (!found) {
                     if (move_to_pool) {
-                        OFFICER::Move_Officer_To_Pool(officer_idx);
+                        OFFICER::Move_Officer_To_Pool(world, officer_idx);
                     } else {
-                        OFFICER::Kill_Officer(officer_idx);
+                        OFFICER::Kill_Officer(world, officer_idx);
                     }
                 }
             }
         }
 
-        for (int i = 0; i < MOX::combat_total_ship_count; i++) {
-            if (star_idx == game::ANTARES_POSITION && factions::Legacy_Code(MOX::qcombat_data[i].player) == 8 && MOX::qcombat_data[i].status != 0 && MOX::qcombat_data[i].size <= 5) {
-                antarans::Kill_Antaran_Defensive_Ship(MOX::qcombat_data[i].size);
+        for (int i = 0; i < battle.combat_total_ship_count; i++) {
+            const auto& unit = queue[i];
+            if (antares && unit.player.code == 8 && unit.status != 0 && unit.size <= 5) {
+                antarans::Kill_Antaran_Defensive_Ship(world, unit.size);
             } else {
-                const auto ship_entry = game::current_state.ships.find(MOX::qcombat_data[i].ship_id);
-                auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-                if (MOX::qcombat_data[i].status != 0 && ship) {
-                    if (factions::Legacy_Code(MOX::qcombat_data[i].player) == 8) {
-                        antarans::Kill_Antaran_Offensive_Ship(MOX::qcombat_data[i].size);
+                const auto ship_entry = world.ships.find(unit.ship_id);
+                auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
+                if (unit.status != 0 && ship) {
+                    if (unit.player.code == 8) {
+                        antarans::Kill_Antaran_Offensive_Ship(world, unit.size);
                     }
                     if (ship->officer_id != game::NO_LEADER) {
-                        OFFICER::Move_Officer_To_Pool(ship->officer_id);
+                        OFFICER::Move_Officer_To_Pool(world, ship->officer_id);
                     }
-                    SHIPS::Kill_Ship(*ship);
+                    SHIPS::Kill_Ship(world, *ship);
                 }
             }
         }
 
-        if (result >= 1 && MOX::attacking_faction.code < MAX_PLAYERS && MOX::defending_faction.code >= 10) {
-            const auto* ship = plr2_ships.empty() ? nullptr : [&] { const auto entry = game::current_state.ships.find(plr2_ships.front()); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }();
-            if (ship && ship->d.ftl_type > 0) {
-                NETMOX::Russ_Event_Monster_Update(MOX::defending_faction, game::NO_PLANET, MOX::attacking_faction);
+        const auto retire_monster = [&](std::span<const game::id_ship> fleet, game::owner_slot monster, game::owner_slot victor) {
+            if (fleet.empty()) return false;
+            const auto ship = world.ships.find(fleet.front());
+            if (ship == world.ships.end() || ship->second.d.ftl_type <= 0) return false;
+            if (live) NETMOX::Russ_Event_Monster_Update(monster, game::NO_PLANET, victor);
+            else EVENTS::Event_Monster_Update(world, monster, game::NO_PLANET, victor);
+            return true;
+        };
+        if (result >= 1 && battle.attacking_faction.code < MAX_PLAYERS && battle.defending_faction.code >= 10) {
+            if (retire_monster(plr2_ships, battle.defending_faction, battle.attacking_faction)) {
                 result = 1;
             }
         }
 
-        if (result <= -1 && MOX::defending_faction.code < MAX_PLAYERS && MOX::attacking_faction.code >= 10) {
-            const auto ship_entry = game::current_state.ships.find(plr1_ships.front());
-            const auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && ship->d.ftl_type > 0) {
-                NETMOX::Russ_Event_Monster_Update(MOX::attacking_faction, game::NO_PLANET, MOX::defending_faction);
+        if (result <= -1 && battle.defending_faction.code < MAX_PLAYERS && battle.attacking_faction.code >= 10) {
+            if (retire_monster(plr1_ships, battle.attacking_faction, battle.defending_faction)) {
                 result = -1;
             }
         }
 
-        Build_End_Of_Combat_Message(summary, summary_size, details, details_size, star_idx, colony_defense_flags, result);
+        if (report) Build_End_Of_Combat_Message(report->summary, report->summary_size, report->details,
+            report->details_size, star_idx, colony_defense_flags, result);
 
-        if (MOX::cmbt_colony_id != game::NO_COLONY) {
-            if (game::current_state.colonies.at(MOX::cmbt_colony_id).n_pops == 0) {
+        if (colony_idx != game::NO_COLONY) {
+            const auto& colony = world.colonies.at(colony_idx);
+            if (colony.n_pops == 0) {
                 int16_t has_buildings = 0;
                 for (int i = 0; i < BUILDING_COUNT; i++) {
-                    has_buildings += game::current_state.colonies.at(MOX::cmbt_colony_id).buildings[i];
+                    has_buildings += colony.buildings[i];
                 }
 
                 if (has_buildings == 0) {
-                    BOMB::Destroy_Colony(game::current_state, MOX::cmbt_colony_id, 1);
+                    BOMB::Destroy_Colony(world, colony_idx, 1);
                 }
             }
         }
 
+        return result;
+    }
+
+    int16_t Strategic_Combat(std::span<const game::id_ship> attackers, std::span<const game::id_ship> defenders,
+        game::s_star_destination destination, game::id_colony colony, char* summary, int32_t summary_size, char* details, int32_t details_size) {
+        auto& world = current_state;
+        auto& battle = game::current_combat;
+        const auto matchup = Strategic_Matchup(world, attackers, defenders, destination, colony);
+        if (!matchup) return 0;
+        MOX2::action_func_t auto_fn;
+        MOX2::Get_Auto_Function(&auto_fn);
+        fields::Assign_Auto_Function(MAINSCR::Draw_Mini_Main_Screen, 1);
+        battle.qcombat_data = static_cast<s_qship*>(allocate::Allocate_First_Block_Aligned(MOX::screen_seg, kQCombatDataSize, alignof(s_qship)));
+        struct_::Clear_Structure(battle.qcombat_data, kQCombatDataSize);
+        const s_strategic_report report{summary, summary_size, details, details_size};
+        const auto result = Run_Strategic_Combat(world, battle, attackers, defenders, destination, colony, *matchup, &report);
         MOX2::Put_Auto_Function(&auto_fn);
         return result;
     }
 
-    void Get_Leader_Combat_Bonuses(std::span<const game::id_ship> keys, int16_t* helmsman_max, int16_t* ordnance_max, int16_t* engineer_max, int16_t* weaponry_max, int16_t* lore_max) {
-        for (const auto key : keys) {
-            const auto ship_entry = game::current_state.ships.find(key);
-            const auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-            if (!ship) continue;
-            const auto officer_idx = game::Arrived_Captain(current_state, *ship);
-
-            if (officer_idx != game::NO_LEADER) {
-                int16_t bonus;
-
-                bonus = CMBTFIR2::Helmsman_Bonus(officer_idx);
-                if (*helmsman_max < bonus) {
-                    *helmsman_max = bonus;
-                }
-
-                bonus = CMBTFIR2::Leader_Ordnance_Bonus(officer_idx);
-                if (*ordnance_max < bonus) {
-                    *ordnance_max = bonus;
-                }
-
-                bonus = CMBTFIR2::Engineer_Bonus(officer_idx);
-                if (*engineer_max < bonus) {
-                    *engineer_max = bonus;
-                }
-
-                bonus = CMBTFIR2::Weaponry_Bonus(officer_idx);
-                if (*weaponry_max < bonus) {
-                    *weaponry_max = bonus;
-                }
-
-                bonus = CMBTFIR2::Galactic_Lore_Bonus(officer_idx);
-                if (*lore_max < bonus) {
-                    *lore_max = bonus;
-                }
+    int16_t Strategic_Combat(game::s_game_state& world, std::span<const game::id_ship> attackers,
+        std::span<const game::id_ship> defenders, game::s_star_destination destination, game::id_colony colony) {
+        const auto matchup = Strategic_Matchup(world, attackers, defenders, destination, colony);
+        if (!matchup || matchup->attacker.code < 0 || matchup->attacker.code >= 15 ||
+            matchup->defender.code < 0 || matchup->defender.code >= 15) return 0;
+        size_t capacity = attackers.size() + defenders.size() + 2; // Planet and optional satellite.
+        if (destination.kind == game::e_star_destination::antares) {
+            for (int size = 0; size < 5; ++size) {
+                capacity += std::max<int>(world.antarans.defensive_ships[size], size == 4 ? 1 : 0);
             }
         }
+        if (capacity > INT16_MAX) return 0;
+        std::vector<s_qship> queue(capacity);
+        auto battle = std::make_unique<game::s_combat_context>();
+        battle->qcombat_data = queue.data();
+        return Run_Strategic_Combat(world, *battle, attackers, defenders, destination, colony, *matchup, nullptr);
+    }
+
+    static s_captain_bonuses Strategic_Captain_Bonuses(const game::s_game_state& world, std::span<const game::id_ship> keys) {
+        s_captain_bonuses bonuses;
+        for (const auto key : keys) {
+            const auto ship = world.ships.find(key);
+            if (ship == world.ships.end()) continue;
+            const auto captain = game::Arrived_Captain(world, ship->second);
+            if (captain == game::NO_LEADER) continue;
+            bonuses.helmsman = std::max(bonuses.helmsman, CMBTFIR2::Helmsman_Bonus(world, captain));
+            bonuses.ordnance = std::max(bonuses.ordnance, CMBTFIR2::Leader_Ordnance_Bonus(world, captain));
+            bonuses.engineer = std::max(bonuses.engineer, CMBTFIR2::Engineer_Bonus(world, captain));
+            bonuses.weaponry = std::max(bonuses.weaponry, CMBTFIR2::Weaponry_Bonus(world, captain));
+        }
+        return bonuses;
     }
 
     static int16_t Get_Colony_Hits(const s_colony& colony);
@@ -655,7 +682,7 @@ namespace COMBAT {
         Qload_Ships(current_state, game::current_combat, keys, beam_defense_bonus, damage_bonus, base_ocv_bonus);
     }
 
-    void __cdecl QLoad_Combat_Antaran_Ship(int16_t q_idx, int16_t size_idx) {
+    static void QLoad_Combat_Antaran_Ship(game::s_game_state& world, s_qship& ship, int16_t size_idx) {
         int16_t missile_id;
         int16_t beam_id;
         int16_t bomb_id;
@@ -665,19 +692,18 @@ namespace COMBAT {
         int16_t absorption_percent;
         int16_t special_weapon_id;
 
-        missile_id = INITSHIP::Best_Missile_Weapon(game::owner_slot{8});
-        beam_id = INITSHIP::Best_Beam_Weapon(game::owner_slot{8});
-        bomb_id = INITSHIP::Best_Bomb_Weapon(game::owner_slot{8});
-        shield_id = INITSHIP::Best_Ship_Shield(factions::From_Legacy(8));
-        ocv = AIPOWER::Base_Generic_Ocv(&game::current_state, game::NO_PLAYER);
-        armor_idx = INITSHIP::Best_Armor(factions::From_Legacy(8));
+        constexpr game::owner_slot antaran{NONPLAYER_SHIP_TYPE_ANTARAN};
+        missile_id = INITSHIP::Best_Missile_Weapon(world, antaran);
+        beam_id = INITSHIP::Best_Beam_Weapon(world, antaran);
+        bomb_id = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, antaran);
+        shield_id = INITSHIP::Best_Ship_Shield(world, antaran);
+        ocv = AIPOWER::Base_Generic_Ocv(&world, game::NO_PLAYER);
+        armor_idx = INITSHIP::Best_Armor(world, antaran);
 
         // Explicit lookup based on struct layout and assembly
         absorption_percent = TECHDATA::armor[armor_idx].ships_bonus;
 
-        special_weapon_id = INITSHIP::Best_Strat_Special_Weapon(game::owner_slot{8}, size_idx);
-
-        s_qship& ship = MOX::qcombat_data[q_idx];
+        special_weapon_id = INITSHIP::Best_Strat_Special_Weapon(world, antaran, size_idx);
 
         ship.player = factions::From_Legacy(8);
         ship.ship_id = game::NO_SHIP;
@@ -705,8 +731,8 @@ namespace COMBAT {
         ship.structural_damage = 0;
     }
 
-    void __cdecl QLoad_Antaran_Defense_Fleet() {
-        auto& defensive_ships = current_state.antarans.defensive_ships;
+    static void QLoad_Antaran_Defense_Fleet(game::s_game_state& world, game::s_combat_context& battle) {
+        auto& defensive_ships = world.antarans.defensive_ships;
         if (defensive_ships[4] < 1) {
             defensive_ships[4] = 1;
         }
@@ -715,81 +741,58 @@ namespace COMBAT {
             int16_t count = defensive_ships[ship_type];
             if (count > 0) {
                 for (int16_t i = 0; i < count; ++i) {
-                    QLoad_Combat_Antaran_Ship(MOX::combat_total_ship_count, ship_type);
-                    MOX::combat_total_ship_count++;
-                    MOX::combat_defender_count++;
+                    QLoad_Combat_Antaran_Ship(world, battle.qcombat_data[battle.combat_total_ship_count], ship_type);
+                    battle.combat_total_ship_count++;
+                    battle.combat_defender_count++;
                 }
             }
         }
 
-        s_qship* qship = &MOX::qcombat_data[MOX::combat_total_ship_count];
+        s_qship* qship = &battle.qcombat_data[battle.combat_total_ship_count];
 
         qship->player = factions::From_Legacy(8);
         qship->ship_id = game::NO_SHIP;
         qship->size = HULL_STAR_FORTRESS;
         qship->status = 0;
         qship->field3_0x4 = -1;
-        qship->missile_weapon_id = INITSHIP::Best_Missile_Weapon(game::owner_slot{8});
-        qship->beam_weapon_id = INITSHIP::Best_Beam_Weapon(game::owner_slot{8});
+        qship->missile_weapon_id = INITSHIP::Best_Missile_Weapon(world, game::owner_slot{8});
+        qship->beam_weapon_id = INITSHIP::Best_Beam_Weapon(world, game::owner_slot{8});
         qship->bomb_weapon_id = 0;
         qship->special_weapon_id = 0;
         qship->shield_id = 7;
         qship->max_hits = (int16_t)(((int32_t)TECHDATA::hull_data[HULL_STAR_FORTRESS].strat_hits * 1000) / 100);
         qship->missile_defense_bonus = 0;
         qship->beam_defense_bonus = TECHDATA::hull_data[HULL_STAR_FORTRESS].strat_def_bonus + 45 /* 0x2d */;
-        qship->base_ocv = AIPOWER::Base_Generic_Ocv(&game::current_state, game::NO_PLAYER) + 45 /* 0x2d */;
+        qship->base_ocv = AIPOWER::Base_Generic_Ocv(&world, game::NO_PLAYER) + 45 /* 0x2d */;
         qship->missile_damage_modifier = 0;
         qship->beam_damage_modifier = 105 /* 0x69 */;
         qship->structural_damage = 0;
 
-        MOX::combat_total_ship_count++;
-        MOX::combat_defender_count++;
+        battle.combat_total_ship_count++;
+        battle.combat_defender_count++;
     }
 
     void __cdecl Message_Box_Titled(char* summary, char* details) {
         TEXTBOX::Do_Text_Box(summary, details, 0);
     }
 
-    void __cdecl Resolve_Strat_Colony_Damage() {
-        if ((uint8_t)MOX::qcombat_data->status <= 1) {
-            if ((MOX::qcombat_data->structural_damage / 40 > 0) && (MOX::cmbt_colony_id != game::NO_COLONY)) {
-                // Check and destroy Missile Base
-                if ((MOX::qcombat_data->structural_damage / 40 > 0) && (MOX::colony_defense_flags & 0x4)) {
-                    MOX::colony_defense_flags ^= 0x4;
-                    ERICNET::Remove_Building(game::current_state, MOX::cmbt_colony_id, BUILDING_STELLAR_CONVERTER);
-                    MOX::qcombat_data->structural_damage -= 40;
-                }
-
-                // Check and destroy Star Base
-                if ((MOX::qcombat_data->structural_damage / 40 > 0) && (MOX::colony_defense_flags & 0x1)) {
-                    MOX::colony_defense_flags ^= 0x1;
-                    ERICNET::Remove_Building(game::current_state, MOX::cmbt_colony_id, BUILDING_MISSILE_BASE);
-                    MOX::qcombat_data->structural_damage -= 40;
-                }
-
-                // Check and destroy Battle Station
-                if ((MOX::qcombat_data->structural_damage / 40 > 0) && (MOX::colony_defense_flags & 0x2)) {
-                    MOX::colony_defense_flags ^= 0x2;
-                    ERICNET::Remove_Building(game::current_state, MOX::cmbt_colony_id, BUILDING_GROUND_BATTERIES);
-                    MOX::qcombat_data->missile_defense_bonus -= 10;
-                    MOX::qcombat_data->structural_damage -= 40;
-                }
-
-                // Check and destroy Star Fortress
-                if ((MOX::qcombat_data->structural_damage / 40 > 0) && (MOX::colony_defense_flags & 0x8)) {
-                    MOX::colony_defense_flags ^= 0x8;
-                    ERICNET::Remove_Building(game::current_state, MOX::cmbt_colony_id, BUILDING_FIGHTER_GARRISON);
-                    MOX::qcombat_data->structural_damage -= 40;
-                }
-
-                // Any remaining strategic damage less than 40 is kept
-                MOX::qcombat_data->structural_damage %= 40;
-
-                // If all defenses are gone, mark the strategic combat entity as destroyed
-                if ((MOX::colony_defense_flags == 0) && (MOX::qcombat_data->status == 0)) {
-                    MOX::qcombat_data->status = 1;
-                }
-            }
+    static void Resolve_Strat_Colony_Damage(game::s_game_state& world, game::s_combat_context& battle) {
+        auto& planet = battle.qcombat_data[0];
+        if (static_cast<uint8_t>(planet.status) > 1 || planet.structural_damage < 40 || battle.cmbt_colony_id == game::NO_COLONY) return;
+        const auto remove = [&](uint8_t flag, int16_t building) {
+            if (planet.structural_damage < 40 || (battle.colony_defense_flags & flag) == 0) return;
+            battle.colony_defense_flags ^= flag;
+            ERICNET::Remove_Building(world, battle.cmbt_colony_id, building);
+            if (building == BUILDING_GROUND_BATTERIES) planet.missile_defense_bonus -= 10;
+            planet.structural_damage -= 40;
+        };
+        remove(0x4, BUILDING_STELLAR_CONVERTER);
+        remove(0x1, BUILDING_MISSILE_BASE);
+        remove(0x2, BUILDING_GROUND_BATTERIES);
+        remove(0x8, BUILDING_FIGHTER_GARRISON);
+        planet.structural_damage %= 40;
+        if (battle.colony_defense_flags == 0 && planet.status == 0) {
+            planet.status = 1;
         }
     }
 

@@ -383,6 +383,73 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated battle search preserves
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic fleet combat settles losses and Artemis interception in the supplied world") {
+    constexpr game::id_player attacker{0}, defender{1};
+    constexpr game::id_ship attack_ship{90000}, defend_ship{90001};
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 2;
+    world.rules.strategic_combat_flag = 1;
+    world.next_star_id = 70000;
+    const auto star = game::Create_Star(world);
+    DOCTEST_REQUIRE(star);
+    const game::s_star_destination destination{game::e_star_destination::star, *star};
+    auto& frigate = TECHDATA::hull_data[HULL_FRIGATE];
+    auto& destroyer = TECHDATA::hull_data[HULL_DESTROYER];
+    auto& missile = TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE];
+    auto& armor = TECHDATA::armor[ARMOR_TITANIUM_ARMOR];
+    auto& shield = TECHDATA::shields[SHIELD_NO_SHIELD];
+    test::s_saved_value save_frigate{frigate}, save_destroyer{destroyer};
+    test::s_saved_value save_missile{missile};
+    test::s_saved_value save_armor{armor};
+    test::s_saved_value save_shield{shield};
+    test::s_saved_value save_net{CMBTFIR2::artemis_system_net};
+    frigate.strat_hits = destroyer.strat_hits = 40;
+    frigate.strat_missile = 1;
+    destroyer.strat_missile = 0;
+    frigate.strat_beam = destroyer.strat_beam = 0;
+    missile.strat_max_damage = 80;
+    armor.ships_bonus = shield.shield_class = 0;
+    CMBTFIR2::artemis_system_net.trigger_chance[HULL_FRIGATE] = 100;
+
+    ship_slots::Resize(world, 2);
+    s_ship_data ship{.id = attack_ship};
+    ship.owner = factions::From_Player(attacker);
+    ship.officer_id = game::NO_LEADER;
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.d.size = HULL_FRIGATE;
+    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship_slots::Put(world, 0, ship);
+    ship.id = defend_ship;
+    ship.owner = factions::From_Player(defender);
+    ship.d.size = HULL_DESTROYER;
+    ship_slots::Put(world, 1, ship);
+    auto intercepted = std::make_unique<game::s_game_state>(world);
+    intercepted->stars.at(*star).has_artemis_net.set(defender);
+    const auto before_intercept = std::make_unique<game::s_game_state>(*intercepted);
+    game::current_state = world;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto live_queue = MOX::qcombat_data;
+    const auto live_count = MOX::combat_total_ship_count;
+    const game::id_ship attackers[]{attack_ship}, defenders[]{defend_ship};
+
+    DOCTEST_CHECK(COMBAT::Strategic_Combat(world, attackers, defenders, destination, game::NO_COLONY) == 1);
+    DOCTEST_CHECK(world.ships.at(attack_ship).status == 0);
+    DOCTEST_CHECK(world.ships.at(defend_ship).status == 5);
+    DOCTEST_CHECK(world.random_seed == 2802067423u); // Target, missile roll, return target.
+    DOCTEST_CHECK(*intercepted == *before_intercept);
+
+    DOCTEST_CHECK(COMBAT::Strategic_Combat(*intercepted, attackers, defenders, destination, game::NO_COLONY) == -1);
+    DOCTEST_CHECK(intercepted->ships.at(attack_ship).status == 5);
+    DOCTEST_CHECK(intercepted->ships.at(defend_ship) == ship); // Defender never loaded.
+    DOCTEST_CHECK(intercepted->random_seed == 3554416254u); // Artemis trigger and damage.
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+    DOCTEST_CHECK(MOX::qcombat_data == live_queue);
+    DOCTEST_CHECK(MOX::combat_total_ship_count == live_count);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic bombardment loads each world's fleet and generates hits without applying casualties") {
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship bomber{90000}, in_transit{90001};

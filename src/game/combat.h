@@ -16,17 +16,9 @@ namespace COMBAT {
      * @param details Output details text buffer.
      */
     int16_t Strategic_Combat(std::span<const game::id_ship> plr1_ships, std::span<const game::id_ship> plr2_ships, game::s_star_destination destination, game::id_colony colony_idx, char* summary, int32_t summary_size, char* details, int32_t details_size);
-
-    /**
-     * Scan the supplied ships and record the highest available officer combat bonuses.
-     * @param keys Ship keys to inspect.
-     * @param helmsman_max Output maximum helmsman bonus.
-     * @param ordnance_max Output maximum ordnance bonus.
-     * @param engineer_max Output maximum engineer bonus.
-     * @param weaponry_max Output maximum weaponry bonus.
-     * @param lore_max Output maximum lore bonus.
-     */
-    void Get_Leader_Combat_Bonuses(std::span<const game::id_ship> keys, int16_t* helmsman_max, int16_t* ordnance_max, int16_t* engineer_max, int16_t* weaponry_max, int16_t* lore_max);
+    // Resolve and settle a strategic fleet battle without binding the live combat queue.
+    int16_t Strategic_Combat(game::s_game_state& world, std::span<const game::id_ship> attackers,
+        std::span<const game::id_ship> defenders, game::s_star_destination destination, game::id_colony colony);
 
     /**
      * Append eligible ships for one side to the strategic combat queue and initialize their combat fields.
@@ -44,34 +36,25 @@ namespace COMBAT {
     int16_t __cdecl Get_Colony_Hits();
 
     /**
-     * Append the Antaran defensive fleet entries to the strategic combat queue.
-     */
-    void __cdecl QLoad_Antaran_Defense_Fleet();
-
-    /**
-     * Initialize one Antaran strategic-combat entry at the requested queue slot.
-     * @param q_idx Queue index to populate.
-     * @param size_idx Antaran hull size index.
-     */
-    void __cdecl QLoad_Combat_Antaran_Ship(int16_t q_idx, int16_t size_idx);
-
-    /**
      * Return a random active hostile target, falling back to colony defense slot 0 when applicable.
      * @param ship_idx Attacking queue index.
      */
     int16_t __cdecl QGet_Target(int16_t ship_idx);
+    int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx);
 
     /**
      * Return the active hostile ship with the most remaining hits for stellar-converter targeting.
      * @param attacker_idx Attacking queue index.
      */
     int16_t __cdecl QGet_Target_SC(int16_t attacker_idx);
+    int16_t QGet_Target_SC(const game::s_combat_context& battle, int16_t attacker_idx);
 
     /**
      * Apply the stellar converter's repeated fixed damage to the selected target.
      * @param target_idx Target queue index.
      */
     void __cdecl Stellar_Converter_Attack(int16_t target_idx);
+    void Stellar_Converter_Attack(game::s_combat_context& battle, int16_t target_idx);
 
     /**
      * Resolve beam attacks from one strategic-combat ship against the current target.
@@ -95,6 +78,7 @@ namespace COMBAT {
      * @param target_idx Target queue index.
      */
     void __cdecl Strat_Special_Attack(int16_t attacker_idx, int16_t target_idx);
+    void Strat_Special_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx);
 
     /**
      * Apply one ship's bombing attack to colony defense slot 0.
@@ -102,11 +86,6 @@ namespace COMBAT {
      */
     void __cdecl Strat_Bomb_Attack(int16_t attacker_idx);
     void Strat_Bomb_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker);
-
-    /**
-     * Convert accumulated colony damage into destroyed defenses and updated defense flags.
-     */
-    void __cdecl Resolve_Strat_Colony_Damage();
 
     /**
      * Build the result header and per-side loss summary for the completed combat.
@@ -131,6 +110,7 @@ namespace COMBAT {
      * @param damage Incoming raw damage amount.
      */
     void __cdecl Apply_Damage_To_Qship(int16_t qship_idx, int16_t damage);
+    void Apply_Damage_To_Qship(s_qship& target, int16_t damage);
 
     /**
      * Return whether a building index is one of the strategic-defense satellite or base structures.

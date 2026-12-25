@@ -51,30 +51,42 @@ namespace CMBTFIR2 {
     };
 
     int16_t __cdecl Helmsman_Bonus(game::id_leader leader_idx) {
-        const auto skills = current_state.leaders.at(leader_idx.id).special_skills;
+        return Helmsman_Bonus(current_state, leader_idx);
+    }
+
+    int16_t Helmsman_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
+        const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if (!(skills & (LEADER_SHIP_SKILL_HELMSMAN | LEADER_SHIP_SKILL_HELMSMAN2))) return 0;
         return Officer_Ship_Combat_Bonus(skills, LEADER_SHIP_SKILL_HELMSMAN, LEADER_SHIP_SKILL_HELMSMAN2,
-            OFFICER::Owned_Officer_Level(leader_idx));
+            OFFICER::Owned_Officer_Level(world, leader_idx));
     }
 
     int16_t __cdecl Weaponry_Bonus(game::id_leader leader_idx) {
-        const auto skills = current_state.leaders.at(leader_idx.id).special_skills;
+        return Weaponry_Bonus(current_state, leader_idx);
+    }
+
+    int16_t Weaponry_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
+        const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if (!(skills & (LEADER_SHIP_SKILL_WEAPONRY | LEADER_SHIP_SKILL_WEAPONRY2))) return 0;
         return Officer_Ship_Combat_Bonus(skills, LEADER_SHIP_SKILL_WEAPONRY, LEADER_SHIP_SKILL_WEAPONRY2,
-            OFFICER::Owned_Officer_Level(leader_idx));
+            OFFICER::Owned_Officer_Level(world, leader_idx));
     }
 
     int16_t __cdecl Engineer_Bonus(game::id_leader leader_idx) {
+        return Engineer_Bonus(current_state, leader_idx);
+    }
+
+    int16_t Engineer_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         int16_t bonus = 0;
 
-        const auto skills = current_state.leaders.at(leader_idx.id).special_skills;
+        const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if ((skills & LEADER_SHIP_SKILL_ENGINEER) != 0) {
-            bonus = OFFICER::Owned_Officer_Level(leader_idx);
+            bonus = OFFICER::Owned_Officer_Level(world, leader_idx);
             return bonus * 2 + 2;
         }
 
         if ((skills & LEADER_SHIP_SKILL_ENGINEER2) != 0) {
-            bonus = OFFICER::Owned_Officer_Level(leader_idx);
+            bonus = OFFICER::Owned_Officer_Level(world, leader_idx);
             bonus = (bonus + 1) * 3;
         }
 
@@ -403,13 +415,17 @@ namespace CMBTFIR2 {
     }
 
     int16_t Leader_Ordnance_Bonus(game::id_leader leader_idx) {
+        return Leader_Ordnance_Bonus(current_state, leader_idx);
+    }
+
+    int16_t Leader_Ordnance_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         int16_t bonus = 0;
 
-        const auto skills = current_state.leaders.at(leader_idx.id).special_skills;
+        const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if ((skills & LEADER_SHIP_SKILL_ORDNANCE) != 0) {
-            bonus = (OFFICER::Owned_Officer_Level(leader_idx) + 1) * 5;
+            bonus = (OFFICER::Owned_Officer_Level(world, leader_idx) + 1) * 5;
         } else if ((skills & LEADER_SHIP_SKILL_ORDNANCE2) != 0) {
-            int16_t level = OFFICER::Owned_Officer_Level(leader_idx);
+            int16_t level = OFFICER::Owned_Officer_Level(world, leader_idx);
             bonus = (int16_t)(((level * 3 + 3) * 5) / 2);
         }
 
