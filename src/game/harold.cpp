@@ -12,13 +12,17 @@ namespace HAROLD {
     const char s_in_next_turn[] = "in next-turn";
 
     uint32_t __cdecl Is_Colony_Star(int16_t star_idx) {
+        return Is_Colony_Star(game::current_state, star_idx);
+    }
+
+    uint32_t Is_Colony_Star(const game::s_game_state& state, int16_t star_idx) {
         uint32_t has_colony = 0;
 
         for (int i = 0; i < 5; ++i) {
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                if (game::current_state.planets.at(planet_idx).colony_id != game::NO_COLONY) {
+                if (state.planets.at(planet_idx).colony_id != game::NO_COLONY) {
                     has_colony = 1;
                 }
             }
@@ -171,10 +175,14 @@ namespace HAROLD {
     }
 
     uint8_t __cdecl N_Satellites(int16_t star_index) {
+        return N_Satellites(game::current_state, star_index);
+    }
+
+    uint8_t N_Satellites(const game::s_game_state& state, int16_t star_index) {
         uint8_t count = 0;
 
         for (int i = 0; i < 5; ++i) {
-            if (game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index)).orbit_planet_ids[i] != game::NO_PLANET) {
+            if (state.stars.at(game::Star_Key_At_Row(state, star_index)).orbit_planet_ids[i] != game::NO_PLANET) {
                 count++;
             }
         }
@@ -211,6 +219,10 @@ namespace HAROLD {
     }
 
     void __cdecl Set_Wormhole_Id(int16_t star_idx, uint8_t* star_bitmap) {
+        Set_Wormhole_Id(game::current_state, star_idx, star_bitmap);
+    }
+
+    void Set_Wormhole_Id(game::s_game_state& state, int16_t star_idx, const uint8_t* star_bitmap) {
         int16_t candidates[20];
         for (int i = 0; i < 20; ++i) {
             candidates[i] = -1;
@@ -219,18 +231,17 @@ namespace HAROLD {
         int16_t count = 0;
         bool buffer_full = false;
 
-        for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-            const auto star_id = game::current_state.star_order[i];
-            auto& star_record = game::current_state.stars.at(star_id);
+        for (int16_t i = 0; i < std::ssize(state.star_order); ++i) {
+            const auto& star_record = state.stars.at(state.star_order[i]);
             if (buffer_full) break;
 
-            uint32_t distance = (uint32_t)GEO::Parsecs_Between_Stars(star_idx, i);
+            uint32_t distance = (uint32_t)GEO::Parsecs_Between_Stars(state, star_idx, i);
 
             if (distance > (uint32_t)Galaxy_Size_For_Classic_Rules_(
-                               game::current_state.rules.galaxy_size) +
+                               state.rules.galaxy_size) +
                         3 &&
                 star_bitmap[i] == 0 &&
-                game::Star_Row(game::current_state, star_record.wormhole_star_id) == -1 &&
+                game::Star_Row(state, star_record.wormhole_star_id) == -1 &&
                 star_record.spectral_class != STAR_CLASS_BLACK_HOLE &&
                 star_record.system_special == SYSTEM_SPECIAL_NO_SPECIAL &&
                 i != star_idx) {
@@ -245,7 +256,7 @@ namespace HAROLD {
             int16_t invalidated_count = 0;
             for (int i = 0; i < count; ++i) {
                 int16_t star_id = candidates[i];
-                if (game::Star_Row(game::current_state, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_id)).wormhole_star_id) > 0 || N_Satellites(star_id) == 0) {
+                if (game::Star_Row(state, state.stars.at(state.star_order[star_id]).wormhole_star_id) > 0 || N_Satellites(state, star_id) == 0) {
                     candidates[i] = -1;
                     invalidated_count++;
                 }
@@ -254,8 +265,8 @@ namespace HAROLD {
             if (invalidated_count < count) {
                 int32_t iters = ((int32_t)count * 5) / 3;
                 for (int32_t i = 0; i < iters; ++i) {
-                    int16_t idx1 = (int16_t)game_random::Random(count);
-                    int16_t idx2 = (int16_t)game_random::Random(count);
+                    int16_t idx1 = (int16_t)game_random::Random(state, count);
+                    int16_t idx2 = (int16_t)game_random::Random(state, count);
                     if (idx1 != idx2 && candidates[idx1] != -1 && candidates[idx2] != -1) {
                         int16_t swapped_candidate = candidates[idx1];
                         candidates[idx1] = candidates[idx2];
@@ -267,7 +278,7 @@ namespace HAROLD {
                 int16_t pick_counter = 1;
                 for (int i = 0; i < count; ++i) {
                     if (candidates[i] != -1) {
-                        if (game_random::Random(pick_counter) == 1) {
+                        if (game_random::Random(state, pick_counter) == 1) {
                             wormhole_exit_id = candidates[i];
                             pick_counter++;
                         }
@@ -275,14 +286,15 @@ namespace HAROLD {
                 }
 
                 if (wormhole_exit_id != -1) {
-                    game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, wormhole_exit_id)).wormhole_star_id = game::Star_Key_At_Row(game::current_state, star_idx);
-                    game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).wormhole_star_id = game::Star_Key_At_Row(game::current_state, wormhole_exit_id);
+                    const auto source = state.star_order[star_idx], exit = state.star_order[wormhole_exit_id];
+                    state.stars.at(exit).wormhole_star_id = source;
+                    state.stars.at(source).wormhole_star_id = exit;
                     return;
                 }
             }
         }
 
-        game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).wormhole_star_id = game::NO_STAR;
+        state.stars.at(state.star_order[star_idx]).wormhole_star_id = game::NO_STAR;
     }
 
     bool __cdecl Empty_System(int16_t star_idx) {
@@ -438,6 +450,10 @@ namespace HAROLD {
      * Finds the player whose home planet is in the specified star system.
      */
     game::id_player __cdecl Home_Player_At_Star(int16_t star_idx) {
+        return Home_Player_At_Star(game::current_state, star_idx);
+    }
+
+    game::id_player Home_Player_At_Star(const game::s_game_state& state, int16_t star_idx) {
         auto found = game::NO_PLAYER;
 
         for (int planet_slot = 0; planet_slot < 5; ++planet_slot) {
@@ -446,11 +462,11 @@ namespace HAROLD {
                 break;
             }
 
-            const auto planet_id = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[planet_slot];
+            const auto planet_id = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[planet_slot];
             if (planet_id != game::NO_PLANET) {
-                for (int16_t p = 0; p < (int16_t)game::current_state.player_count; ++p) {
-                    if (game::current_state.players[p].home_planet_id == planet_id) {
-                        found = game::current_state.players[p].id;
+                for (int16_t p = 0; p < state.player_count; ++p) {
+                    if (state.players[p].home_planet_id == planet_id) {
+                        found = state.players[p].id;
                     }
                 }
             }

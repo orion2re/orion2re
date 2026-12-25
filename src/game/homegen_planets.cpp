@@ -253,11 +253,21 @@ namespace HOMEGEN {
     }
 
     void __cdecl Set_Special_For_Star_Guarded_By_Monster(s_star_data* star, int16_t monster_type) {
-        char race_name[200];
-        int16_t star_idx = game::Star_Row(game::current_state, star->id);
+        auto* generation = MAPGEN::s_map_generation_scope::Get();
+        MAPGEN::s_generation_rolls local;
+        Set_Special_For_Star_Guarded_By_Monster(game::current_state, *star, monster_type,
+            generation ? generation->rolls : local, MOX2::user_wants_n_space_monsters != 0);
+    }
+
+    void Set_Special_For_Star_Guarded_By_Monster(game::s_game_state& state, s_star_data& star,
+        int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters) {
+        const auto star_idx = game::Star_Row(state, star.id);
         int16_t need_new_special = 0;
 
-        HACCESS::Race_Name(factions::From_Legacy(monster_type), race_name, sizeof(race_name));
+        if (&state == &game::current_state) {
+            char race_name[200];
+            HACCESS::Race_Name(factions::From_Legacy(monster_type), race_name, sizeof(race_name));
+        }
 
         int32_t monster_mask = 2;
         if (monster_type == 12) {
@@ -267,20 +277,20 @@ namespace HOMEGEN {
         }
 
         bool has_planet_special = false;
-        for (const auto& link : star->orbit_planet_ids) {
+        for (const auto& link : star.orbit_planet_ids) {
             const auto id = link;
-            if (id != game::NO_PLANET && game::current_state.planets.at(id).planet_special > SYSTEM_SPECIAL_NO_SPECIAL) {
+            if (id != game::NO_PLANET && state.planets.at(id).planet_special > SYSTEM_SPECIAL_NO_SPECIAL) {
                 has_planet_special = true;
                 break;
             }
         }
 
         if (has_planet_special) {
-            if ((monster_mask >> ((uint8_t)star->system_special & 0x1F)) & 1) {
-                for (const auto& link : star->orbit_planet_ids) {
+            if ((monster_mask >> ((uint8_t)star.system_special & 0x1F)) & 1) {
+                for (const auto& link : star.orbit_planet_ids) {
                     const auto id = link;
                     if (id != game::NO_PLANET) {
-                        game::current_state.planets.at(id).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                        state.planets.at(id).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
                     }
                 }
                 need_new_special = 1;
@@ -291,7 +301,7 @@ namespace HOMEGEN {
 
         if (need_new_special) {
             MAPGEN::Get_A_Planet_Or_Star_Special(
-                star_idx, &need_new_special, &star->system_special, 1, monster_mask);
+                state, star_idx, &need_new_special, &star.system_special, 1, monster_mask, rolls, allow_monsters);
         }
     }
 

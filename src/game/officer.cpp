@@ -205,6 +205,10 @@ namespace OFFICER {
     }
 
     void __cdecl Allocate_Adv_Civ_Game_Officers() {
+        Allocate_Adv_Civ_Game_Officers(current_state);
+    }
+
+    void Allocate_Adv_Civ_Game_Officers(game::s_game_state& state) {
         int16_t leader_indices[MAX_LEADERS];
         uint8_t is_leader_assigned[MAX_LEADERS];
 
@@ -218,8 +222,8 @@ namespace OFFICER {
         }
 
         for (int i = 0; i < 10; ++i) {
-            int16_t idx1 = (int16_t)game_random::Random(10) - 1;
-            int16_t idx2 = (int16_t)game_random::Random(10) - 1;
+            int16_t idx1 = (int16_t)game_random::Random(state, 10) - 1;
+            int16_t idx2 = (int16_t)game_random::Random(state, 10) - 1;
             if (idx1 != idx2) {
                 int16_t swapped_leader_idx = leader_indices[idx1];
                 leader_indices[idx1] = leader_indices[idx2];
@@ -228,13 +232,13 @@ namespace OFFICER {
         }
 
         int16_t repulsive_pool_idx = 0;
-        for (int16_t player_idx = 0; player_idx < (int16_t)game::current_state.player_count; ++player_idx) {
-            if (game::current_state.players[player_idx].traits[TRAIT_REPULSIVE] != 0) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+            if (state.players[player_idx].traits[TRAIT_REPULSIVE] != 0) {
                 int16_t leader_idx = leader_indices[repulsive_pool_idx++];
                 if (leader_idx >= 0) {
-                    auto& leader = current_state.leaders.at(leader_idx);
+                    auto& leader = state.leaders.at(leader_idx);
                     leader.status = 4;
-                    leader.employer = game::current_state.players[player_idx].id;
+                    leader.employer = state.players[player_idx].id;
                     is_leader_assigned[leader_idx] = 1;
                 }
             }
@@ -246,8 +250,8 @@ namespace OFFICER {
         }
 
         for (int i = 0; i < 25; ++i) {
-            int16_t idx1 = (int16_t)game_random::Random(25) - 1;
-            int16_t idx2 = (int16_t)game_random::Random(25) - 1;
+            int16_t idx1 = (int16_t)game_random::Random(state, 25) - 1;
+            int16_t idx2 = (int16_t)game_random::Random(state, 25) - 1;
             if (idx1 != idx2) {
                 int16_t swapped_leader_idx = leader_indices[idx1];
                 leader_indices[idx1] = leader_indices[idx2];
@@ -255,8 +259,8 @@ namespace OFFICER {
             }
         }
 
-        for (int16_t player_idx = 0; player_idx < (int16_t)game::current_state.player_count; ++player_idx) {
-            if (game::current_state.players[player_idx].traits[TRAIT_REPULSIVE] == 0) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+            if (state.players[player_idx].traits[TRAIT_REPULSIVE] == 0) {
                 for (int count = 0; count < 2; ++count) {
                     int16_t pool_idx = 0;
                     int16_t leader_idx;
@@ -267,9 +271,9 @@ namespace OFFICER {
                     }
 
                     if (leader_idx >= 0) {
-                        auto& leader = current_state.leaders.at(leader_idx);
+                        auto& leader = state.leaders.at(leader_idx);
                         leader.status = 4;
-                        leader.employer = game::current_state.players[player_idx].id;
+                        leader.employer = state.players[player_idx].id;
                         is_leader_assigned[leader_idx] = 1;
                     }
                 }

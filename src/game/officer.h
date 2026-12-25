@@ -137,6 +137,7 @@ namespace OFFICER {
     inline void Move_Officer_To_Pool(int16_t catalog_slot) { Move_Officer_To_Pool(leader_slots::Decode(catalog_slot)); }
 
     void __cdecl Allocate_Adv_Civ_Game_Officers();
+    void Allocate_Adv_Civ_Game_Officers(game::s_game_state& state);
 
     bool __cdecl One_Leader_With_Galactic_Lore(game::id_player player_idx);
 

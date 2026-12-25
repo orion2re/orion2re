@@ -374,65 +374,39 @@ namespace HOMEGEN {
      * @brief Generates space monsters at eligible star systems based on user preferences and map scale.
      */
     void Make_System_Monsters(std::span<const int16_t> food_worlds, uint8_t space_monsters) {
-        int16_t scaled_x = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_x);
-        int16_t scaled_y = HAROLD::Get_Scaled_Value(game::current_state.geometry.max_y);
+        MOX2::user_wants_n_space_monsters = Make_System_Monsters(game::current_state, food_worlds,
+            space_monsters, MOX2::user_wants_n_space_monsters, MOX::cur_map_scale);
+    }
+
+    uint8_t Make_System_Monsters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+        uint8_t space_monsters, uint8_t requested_count, int16_t map_scale) {
+        const int16_t scaled_x = state.geometry.max_x * 10 / map_scale;
+        const int16_t scaled_y = state.geometry.max_y * 10 / map_scale;
         uint32_t dist_limit_sq = (uint32_t)(scaled_x * scaled_x + scaled_y * scaled_y);
 
-        if (MOX2::user_wants_n_space_monsters == 255) {
+        const auto eligible = [&](int16_t row) {
+            const auto& star = state.stars.at(state.star_order[row]);
+            return strncmp(star.name, s_Orion, 6) != 0 && HAROLD::Home_Player_At_Star(state, row) == game::NO_PLAYER &&
+                !HAROLD::Is_Colony_Star(state, row) && !Is_Added_Food_World(food_worlds, row) &&
+                HAROLD::N_Satellites(state, row) != 0 && star.spectral_class != STAR_CLASS_BLACK_HOLE;
+        };
+        if (requested_count == 255) {
             if (space_monsters > MAPGEN::monster_generation_config.natural_count_cap) {
                 space_monsters = MAPGEN::monster_generation_config.natural_count_cap;
             }
         } else {
-            int invalid_stars_count = 0;
-            for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-                const auto star_id = game::current_state.star_order[i];
-                // Determine stars that are ineligible for monsters
-                if (HAROLD::Star_Is_Orion(i) ||
-                    HAROLD::Is_Home_Star(i) ||
-                    HAROLD::Is_Colony_Star(i) ||
-                    Is_Added_Food_World(food_worlds, i) ||
-                    HAROLD::Empty_System(i) ||
-                    game::current_state.stars.at(star_id).spectral_class == STAR_CLASS_BLACK_HOLE) {
-                    invalid_stars_count++;
-                }
-            }
-
-            int valid_stars_count = std::ssize(game::current_state.stars) - invalid_stars_count;
-            int desired_monsters = (int)MOX2::user_wants_n_space_monsters;
-
-            if (desired_monsters > valid_stars_count) {
-                desired_monsters = valid_stars_count;
-            }
-
-            space_monsters = (uint8_t)desired_monsters;
-            MOX2::user_wants_n_space_monsters = space_monsters;
+            int eligible_count = 0;
+            for (int16_t i = 0; i < std::ssize(state.star_order); ++i) eligible_count += eligible(i);
+            space_monsters = requested_count = std::min<int>(requested_count, eligible_count);
             // Disable distance constraints for custom monster counts
             dist_limit_sq = 0;
         }
 
-        if (space_monsters == 0) {
-            return;
-        }
+        if (space_monsters == 0) return requested_count;
 
-        uint16_t weights[MAX_STARS];
-        uint8_t flags[MAX_STARS];
+        uint16_t weights[MAX_STARS]{};
         int16_t placed_monster_stars[MAX_STARS];
-
-        memset(weights, 0, sizeof(weights));
-        memset(flags, 0, sizeof(flags));
-        memset(placed_monster_stars, 0xFF, sizeof(placed_monster_stars));
-
-        for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-            const auto star_id = game::current_state.star_order[i];
-            if (!HAROLD::Star_Is_Orion(i) &&
-                !Is_Added_Food_World(food_worlds, i) &&
-                !HAROLD::Is_Home_Star(i) &&
-                !HAROLD::Is_Colony_Star(i) &&
-                !HAROLD::Empty_System(i) &&
-                game::current_state.stars.at(star_id).spectral_class != STAR_CLASS_BLACK_HOLE) {
-                weights[i] = 1;
-            }
-        }
+        for (int16_t i = 0; i < std::ssize(state.star_order); ++i) weights[i] = eligible(i);
 
         for (int m = 0; m < (int)space_monsters; ++m) {
             int divisor = (m * 2 > 1) ? (m * 2) : 1;
@@ -443,11 +417,13 @@ namespace HOMEGEN {
             bool success = false;
 
             do {
-                int16_t star_idx = RUSS::Get_Weighted_Choice_Short(weights, std::ssize(game::current_state.stars));
+                const auto choice = RUSS::Choose_Weighted_Index_U16(state, weights, state.star_order.size());
+                if (!choice) return requested_count;
+                const int16_t star_idx = static_cast<int16_t>(*choice);
                 bool dist_ok = true;
 
                 for (int j = 0; j < m; ++j) {
-                    if (Dist_Between_Stars(star_idx, placed_monster_stars[j]) < current_min_dist) {
+                    if (Dist_Between_Stars(state, star_idx, placed_monster_stars[j]) < current_min_dist) {
                         dist_ok = false;
                         break;
                     }
@@ -465,21 +441,21 @@ namespace HOMEGEN {
             } while (!success);
 
             if (selected_star == -1) {
-                return;
+                return requested_count;
             }
 
-            s_star_data& star = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, selected_star));
+            auto& star = state.stars.at(state.star_order[selected_star]);
             // Store original system special for later use
             star.twinkling1 = star.system_special;
             star.system_special = SYSTEM_SPECIAL_SPACE_MONSTER;
 
-            flags[selected_star] = 1;
             weights[selected_star] = 0;
             placed_monster_stars[m] = selected_star;
         }
+        return requested_count;
     }
 
-    game::id_planet Random_Planet(const game::s_game_state& state, game::id_star star_id) {
+    game::id_planet Random_Planet(game::s_game_state& state, game::id_star star_id) {
         uint16_t weights[5] = {0, 0, 0, 0, 0};
         const auto& star = state.stars.at(star_id);
 
@@ -493,11 +469,24 @@ namespace HOMEGEN {
             }
         }
 
-        uint16_t choice_idx = RUSS::Get_Weighted_Choice_Short(weights, 5);
-        return star.orbit_planet_ids[choice_idx];
+        const auto choice = RUSS::Choose_Weighted_Index_U16(state, weights, 5);
+        return choice ? star.orbit_planet_ids[*choice] : game::NO_PLANET;
     }
 
     void __cdecl Upgrade_Planet_Guarded_By_Monster(s_planet_data* planet, int16_t monster_type) {
+        auto* generation = MAPGEN::s_map_generation_scope::Get();
+        MAPGEN::s_generation_rolls local;
+        Upgrade_Planet_Guarded_By_Monster(game::current_state, *planet, monster_type,
+            generation ? generation->rolls : local, MOX2::user_wants_n_space_monsters != 0);
+    }
+
+    void Upgrade_Planet_Guarded_By_Monster(game::s_game_state& state, s_planet_data& target,
+        int16_t monster_type, MAPGEN::s_generation_rolls& rolls, bool allow_monsters) {
+        auto* planet = &target;
+        const auto choose = [&](const uint16_t* weights, uint32_t count) -> int16_t {
+            const auto choice = RUSS::Choose_Weighted_Index_U16(state, weights, count);
+            return choice ? static_cast<int16_t>(*choice) : -1;
+        };
         bool should_upgrade_climate = true;
         uint16_t size_weights[PLANET_SIZE_COUNT] = {0};
         uint16_t mineral_weights[MINERAL_RESOURCE_COUNT] = {0};
@@ -551,28 +540,26 @@ namespace HOMEGEN {
 
         planet->planet_type = PLANET_TYPE_PLANET;
 
-        int16_t new_size = RUSS::Get_Weighted_Choice_Short(size_weights, PLANET_SIZE_COUNT);
+        int16_t new_size = choose(size_weights, PLANET_SIZE_COUNT);
         if ((int16_t)planet->size < new_size) {
             planet->size = (int8_t)new_size;
         }
 
-        int16_t new_minerals = RUSS::Get_Weighted_Choice_Short(mineral_weights, MINERAL_RESOURCE_COUNT);
+        int16_t new_minerals = choose(mineral_weights, MINERAL_RESOURCE_COUNT);
         if ((int16_t)planet->mineral_class < new_minerals) {
             planet->mineral_class = (int8_t)new_minerals;
         }
 
         if (should_upgrade_climate) {
-            int16_t new_climate = RUSS::Get_Weighted_Choice_Short(climate_weights, PLANET_CLIMATE_COUNT);
+            int16_t new_climate = choose(climate_weights, PLANET_CLIMATE_COUNT);
             if ((int16_t)planet->climate < new_climate) {
                 planet->climate = (int8_t)new_climate;
             }
         }
 
-        int16_t star_idx = game::Star_Row(game::current_state, planet->star_id);
-        MAPGEN::Set_Secondary_Planet_Data(*planet, star_idx);
-
-        s_star_data* star = &game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx));
-        Set_Special_For_Star_Guarded_By_Monster(star, monster_type);
+        auto& star = state.stars.at(planet->star_id);
+        MAPGEN::Set_Secondary_Planet_Data(*planet, star);
+        Set_Special_For_Star_Guarded_By_Monster(state, star, monster_type, rolls, allow_monsters);
     }
 
     static void Remove_Specials(game::s_game_state& state, s_star_data& star);

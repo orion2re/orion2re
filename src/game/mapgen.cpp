@@ -646,7 +646,7 @@ namespace MAPGEN {
             generation ? generation->rolls : local);
     }
 
-    static void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
+    void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
         int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask, s_generation_rolls& rolls, bool allow_monsters) {
         auto& star = state.stars.at(game::Star_Key_At_Slot(state, star_idx));
         std::array<s_planet_data*, 5> orbits{};

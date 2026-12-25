@@ -194,7 +194,14 @@ namespace MAPGEN {
         special_generation_count++;
         *special_out = SYSTEM_SPECIAL_NO_SPECIAL;
     }
+
+    void Get_A_Planet_Or_Star_Special(game::s_game_state&, int16_t row, int16_t* wormhole,
+        int8_t* special, uint8_t commit, int32_t excluded, s_generation_rolls&, bool) {
+        Get_A_Planet_Or_Star_Special(row, wormhole, special, commit, excluded);
+    }
 }
+
+namespace MOX2 { uint8_t user_wants_n_space_monsters; }
 
 namespace game_random {
     uint32_t __cdecl Random(uint32_t limit) {

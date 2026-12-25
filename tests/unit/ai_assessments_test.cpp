@@ -607,6 +607,90 @@ DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft rost
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
 }
 
+DOCTEST_TEST_CASE("native galaxy finishing seeds guards, paired wormholes and distinct officers in the supplied draft") {
+    test::s_game_state fixture;
+    test::s_saved_array names{MOX::race_names};
+    for (int i = 14; i < 20; ++i) MOX::race_names[i] = const_cast<char*>("Monster");
+    test::s_saved_value wormholes{MAPGEN::special_generation_config.generate_wormholes};
+    test::s_saved_value preference{MOX2::user_wants_n_space_monsters};
+    MAPGEN::special_generation_config.generate_wormholes = 1;
+    MOX2::user_wants_n_space_monsters = 0;
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& state = *draft;
+    state.player_count = 2;
+    state.rules.galaxy_size = GALAXY_SIZE_SMALL;
+    state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    state.rules.strategic_combat_flag = 1;
+    state.geometry.max_x = 1500;
+    state.geometry.max_y = 600;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_ship_id = 90000;
+    state.random_seed = 1;
+    state.players[0].traits[TRAIT_REPULSIVE] = 1;
+    for (auto& leader : state.leaders) leader.status = -1;
+
+    for (int16_t row = 0; row < 8; ++row) {
+        const auto star = game::Create_Star(state, {.x = static_cast<int16_t>(row * 180), .y = 100,
+            .spectral_class = STAR_CLASS_G});
+        DOCTEST_REQUIRE(star);
+        const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+            .size = PLANET_SIZE_TINY, .mineral_class = MINERAL_RESOURCE_POOR});
+        DOCTEST_REQUIRE(planet);
+        state.stars.at(*star).orbit_planet_ids[0] = *planet;
+        if (row == 1 || row == 2) state.players[row - 1].home_planet_id = *planet;
+    }
+    auto& orion = state.stars.at(state.star_order[0]);
+    strlcpy(orion.name, "Orion", sizeof(orion.name));
+    orion.system_special = SYSTEM_SPECIAL_ORION_STAR;
+    auto& guarded = state.stars.at(state.star_order[3]);
+    guarded.system_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
+    state.planets.at(guarded.orbit_planet_ids[0]).planet_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
+    state.stars.at(state.star_order[6]).system_special = SYSTEM_SPECIAL_MAROONED_HERO;
+    state.stars.at(state.star_order[7]).spectral_class = STAR_CLASS_BLACK_HOLE;
+
+    const int16_t protected_food_rows[]{4, 5, 6};
+    MAPGEN::s_generation_rolls rolls{.wormholes = 1};
+    auto twin_rolls = rolls;
+    auto twin = std::make_unique<game::s_game_state>(state);
+    game::current_state = state;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    const SHIPS::s_nonplayer_placement placement{30, 37, 37};
+    INITGAME::Seed_Galaxy_Encounters(state, protected_food_rows, rolls, 3, 30, placement);
+    INITGAME::Seed_Galaxy_Encounters(*twin, protected_food_rows, twin_rolls, 3, 30, placement);
+    DOCTEST_CHECK(state == *twin);
+    DOCTEST_REQUIRE(state.ship_slots.size() == 2);
+    DOCTEST_CHECK(state.ships.at(state.ship_slots[0]).position.star_id == guarded.id);
+    const auto& guardian = state.ships.at(state.ship_slots[1]);
+    DOCTEST_CHECK(guardian.position.star_id == orion.id);
+    DOCTEST_CHECK(factions::Legacy_Code(guardian.owner) == NONPLAYER_SHIP_TYPE_GUARDIAN);
+    DOCTEST_CHECK(guarded.system_special == SYSTEM_SPECIAL_GEM_DEPOSITS);
+    DOCTEST_CHECK(guarded.twinkling1 == 0);
+    DOCTEST_CHECK(state.planets.at(guarded.orbit_planet_ids[0]).mineral_class >= MINERAL_RESOURCE_RICH);
+    DOCTEST_CHECK(state.stars.at(state.star_order[4]).wormhole_star_id == state.star_order[5]);
+    DOCTEST_CHECK(state.stars.at(state.star_order[5]).wormhole_star_id == state.star_order[4]);
+    for (const int row : {0, 1, 2, 3, 6, 7}) {
+        DOCTEST_CHECK(state.stars.at(state.star_order[row]).wormhole_star_id == game::NO_STAR);
+    }
+    int employed[MAX_PLAYERS]{};
+    int marooned = 0;
+    for (const auto& leader : state.leaders) {
+        if (leader.status == 4) ++employed[leader.employer.id];
+        if (leader.status == 5) {
+            ++marooned;
+            DOCTEST_CHECK(leader.star_location == state.star_order[6]);
+        }
+    }
+    DOCTEST_CHECK(employed[0] == 1);
+    DOCTEST_CHECK(employed[1] == 2);
+    DOCTEST_CHECK(marooned == 1);
+    DOCTEST_CHECK(state.random_seed != 1);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(MOX2::user_wants_n_space_monsters == 0);
+}
+
 DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across modal changes") {
     test::s_game_state fixture;
     auto& world = game::current_state;
