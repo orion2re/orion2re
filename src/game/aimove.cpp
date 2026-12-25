@@ -38,7 +38,7 @@ namespace AIMOVE {
             }
         }
 
-        Move_NPCs(&world);
+        Move_NPCs(world);
     }
 
     void Launch_Sneak_Attack(AIDATA::s_state& ai, s_ai_movement_context& ctx) {

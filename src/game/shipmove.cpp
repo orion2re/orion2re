@@ -2,6 +2,7 @@
 #include "player_roster.h"
 #include "ship_slots.h"
 #include "fleet_movement.h"
+#include "msg_queue.h"
 #include "ship_ids.h"
 
 #include <unordered_set>
@@ -443,11 +444,17 @@ namespace SHIPMOVE {
      * @param y Initial y-coordinate.
      */
     game::id_ship Create_Nonplayer_Ship(game::owner_slot owner, const s_ship_design* design, int16_t x, int16_t y) {
-        const auto i = ship_slots::First_Available_Reservation(current_state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+        return Create_Nonplayer_Ship(current_state, owner, design, x, y);
+    }
+
+    game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot owner,
+        const s_ship_design* design, int16_t x, int16_t y) {
+        const auto i = ship_slots::First_Available_Reservation(state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
         if (i < 0) return game::NO_SHIP;
-        const auto id = ship_slots::Allocate_Key(current_state,
-            MOX::game_type == 2 || MOX::game_type == 3 ? std::optional{MOX::local_player} : std::nullopt);
-        if (id == game::NO_SHIP || !orion2re::lua::game::Advance_Ship_Generation(i)) {
+        const bool live = &state == &current_state;
+        const auto id = ship_slots::Allocate_Key(state,
+            live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
+        if (id == game::NO_SHIP || (live && !orion2re::lua::game::Advance_Ship_Generation(i))) {
             return game::NO_SHIP;
         }
 
@@ -456,14 +463,19 @@ namespace SHIPMOVE {
         if (design) ship.d = *design;
         ship.owner = owner;
         ship.d.previous_owner = owner;
-        ship.position.Set(ships::Location_At(game::e_ship_location::at_star,
-            game::Destination_At_Row(current_state, HAROLD::XY_To_Star_Id(x, y))));
+        game::s_star_destination destination;
+        if (const auto star = game::Find_Star_At_Coordinates(state, x, y)) {
+            destination = {game::e_star_destination::star, *star};
+        } else if (state.antares_destination.x == x && state.antares_destination.y == y) {
+            destination = {game::e_star_destination::antares, game::NO_STAR};
+        }
+        ship.position.Set(ships::Location_At(game::e_ship_location::at_star, destination));
         ship.x = x;
         ship.y = y;
         ship.officer_id = game::NO_LEADER;
-        ship.d.date_of_design = static_cast<uint16_t>(current_state.stardate);
-        ship_slots::Grow(current_state, i + 1);
-        ship_slots::Put(current_state, i, ship);
+        ship.d.date_of_design = static_cast<uint16_t>(state.stardate);
+        ship_slots::Grow(state, i + 1);
+        ship_slots::Put(state, i, ship);
         return id;
     }
 
@@ -1335,6 +1347,10 @@ namespace SHIPMOVE {
      * @param player_idx Owning player to search, or -1 for no eligible ship.
      */
     void __cdecl Do_Hyperspace_Beast(game::id_player player_key) {
+        Do_Hyperspace_Beast(current_state, player_key);
+    }
+
+    void Do_Hyperspace_Beast(game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         s_MSG msg;
         msg.msg_type = MSG_TYPE_HYPERSPACE_BEAST;
@@ -1344,12 +1360,12 @@ namespace SHIPMOVE {
 
         if (player_idx != -1) {
             int32_t candidate_count = 0;
-            for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-                if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-                s_ship_data* ship = &ship_slots::At(game::current_state, i);
+            for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+                if (state.ship_slots[i] == ::game::NO_SHIP) continue;
+                s_ship_data* ship = &ship_slots::At(state, i);
                 if (factions::Legacy_Code(ship->owner) == player_idx && ship->status == 1) {
                     candidate_count++;
-                    if (game_random::Random(candidate_count) == 1) {
+                    if (game_random::Random(state, candidate_count) == 1) {
                         selected_ship = ship;
                         ship_index = i;
                     }
@@ -1367,20 +1383,20 @@ namespace SHIPMOVE {
             msg.u.hyperspace_beast.destination = ships::Destination(selected_ship->position);
 
             if (officer != game::NO_LEADER) {
-                OFFICER::Move_Officer_To_Pool(officer);
+                OFFICER::Move_Officer_To_Pool(state, officer);
 
-                auto* leader = &current_state.leaders.at(officer.id);
+                auto* leader = &state.leaders.at(officer.id);
                 if (leader->eta > 0) {
                     msg.u.hyperspace_beast.leader_status = 1;
                 } else {
-                    if (game::current_state.players.at(factions::Player(selected_ship->owner).id).tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                    if (state.players.at(factions::Player(selected_ship->owner).id).tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                         s_ship_data* replacement_ship = nullptr;
                         int16_t replacement_row = -1;
                         bool found_similar = false;
 
-                        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-                            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
-                            s_ship_data* ship = &ship_slots::At(game::current_state, i);
+                        for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
+                            if (state.ship_slots[i] == ::game::NO_SHIP) continue;
+                            s_ship_data* ship = &ship_slots::At(state, i);
                             if (factions::Legacy_Code(ship->owner) == player_idx &&
                                 ship->status == selected_ship->status &&
                                 ship->x == selected_ship->x &&
@@ -1418,18 +1434,18 @@ namespace SHIPMOVE {
                     }
 
                     if (msg.u.hyperspace_beast.leader_status == 0) {
-                        OFFICER::Kill_Officer(officer);
+                        OFFICER::Kill_Officer(state, officer);
                     }
                 }
             }
 
-            MAINSCR::Update_Ship_Icons_In_Between_Turns();
+            if (&state == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
             selected_ship->status = 8;
         }
 
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
             msg.u.hyperspace_beast.victim_is_recipient = (player_idx == i) ? 1 : 0;
-            MSG_::Add_Msg(msg, game::current_state.players[i].id);
+            MSG_QUEUE::Add(state, state.players[i].id, msg);
         }
     }
 

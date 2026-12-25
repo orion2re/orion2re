@@ -108,9 +108,8 @@ namespace SHIPMOVE {
         return true;
     }
 
-    game::id_ship Create_Nonplayer_Ship(game::owner_slot, const s_ship_design*, int16_t, int16_t) {
+    game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot, const s_ship_design*, int16_t, int16_t) {
         spawn_count++;
-        auto& state = game::current_state;
         const game::id_ship key{state.next_ship_id++};
         ship_slots::Resize(state, std::max<int16_t>(static_cast<int16_t>(state.ship_slots.size()), 2));
         test_ships::Rows(state).Set_Key_At_Row(1, key);
@@ -120,13 +119,13 @@ namespace SHIPMOVE {
 
 }
 
-namespace MSG_ {
-    void __cdecl Add_Msg_All(s_MSG) {
+namespace MSG_QUEUE {
+    void Add(game::s_game_state&, game::id_player, const s_MSG&) {
     }
 }
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data&) {
+    void Kill_Ship(game::s_game_state&, s_ship_data&) {
     }
 }
 

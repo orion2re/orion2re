@@ -205,15 +205,15 @@ namespace COMBFIND {
 } // namespace COMBFIND
 
 namespace OFFICER {
-    void __cdecl Move_Officer_To_Pool(game::id_leader officer) {
+    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader officer) {
         TEST_SHIPMOVE::pooled_officer = leader_slots::Encode(officer);
-        auto& leader = game::current_state.leaders.at(officer.id);
+        auto& leader = state.leaders.at(officer.id);
         leader.status = 4;
         leader.eta = 0;
     }
-    void __cdecl Kill_Officer(game::id_leader officer) {
+    void Kill_Officer(game::s_game_state& state, game::id_leader officer) {
         TEST_SHIPMOVE::killed_officer = leader_slots::Encode(officer);
-        auto& leader = game::current_state.leaders.at(officer.id);
+        auto& leader = state.leaders.at(officer.id);
         leader.employer = game::NO_PLAYER;
         leader.status = -1;
     }
@@ -252,8 +252,8 @@ namespace INITSHIP {
     }
 }
 
-namespace MSG_ {
-    void __cdecl Add_Msg(s_MSG message, game::id_player player) {
+namespace MSG_QUEUE {
+    void Add(game::s_game_state&, game::id_player player, const s_MSG& message) {
         TEST_SHIPMOVE::messages.push_back(message);
         TEST_SHIPMOVE::message_players.push_back(legacy_world::Encode_Player_Slot(player));
     }

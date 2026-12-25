@@ -375,7 +375,10 @@ namespace exitm {
 }
 
 namespace SHIPS {
-    game::id_ship Build_Nonplayer_Ship(int16_t, int16_t, uint8_t) {
+    s_nonplayer_placement Live_Nonplayer_Placement() { return {30, 33, 33}; }
+
+    game::id_ship Build_Nonplayer_Ship(game::s_game_state&, int16_t, game::s_star_destination, uint8_t,
+        const s_nonplayer_placement&) {
         return game::NO_SHIP;
     }
 }
@@ -389,7 +392,7 @@ namespace SHIPMOVE {
         result->destination = game::Destination_At_Row(game::current_state,
             TEST_EVENTS::wormhole_to_antares ? game::ANTARES_POSITION : 3);
     }
-    void __cdecl Do_Hyperspace_Beast(game::id_player) {
+    void Do_Hyperspace_Beast(game::s_game_state&, game::id_player) {
     }
 }
 
