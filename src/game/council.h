@@ -5,6 +5,7 @@
 struct s_colors;
 struct s_animation_header;
 struct s_mouse_list;
+namespace game { struct s_tech_grant_context; }
 
 namespace council {
     struct s_meeting_schedule {
@@ -13,6 +14,17 @@ namespace council {
     };
 
     extern s_meeting_schedule meeting_schedule;
+
+    struct s_meeting_policy {
+        s_meeting_schedule schedule;
+        // Ballot codes: 0 abstains, 1 and 2 select the respective nominee.
+        int8_t (*ballot)(const game::s_game_state&, game::id_player, std::span<const game::id_player, 2>) = nullptr;
+        bool (*accept_ruling)(const game::s_game_state&, game::id_player local, game::id_player winner) = nullptr;
+    };
+
+    // Run a due meeting without screens; both decision callbacks must be supplied.
+    bool Run_Meeting(game::s_game_state& state, game::id_player local, const s_meeting_policy& policy,
+        const game::s_tech_grant_context& tech_grant);
 
     bool Meeting_Is_Due(const game::s_game_state& state, const s_meeting_schedule& schedule);
     int16_t Get_Num_Votes(const game::s_game_state& state, game::id_player player);

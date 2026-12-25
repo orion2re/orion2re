@@ -198,6 +198,95 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "turn bookkeeping reconciles block
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "Council acceptance and rejection settle a due meeting in the supplied world") {
+    constexpr game::id_player local{0}, opposition{1}, member{2};
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 3;
+    world.stardate = 35024;
+    world.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    world.next_star_id = 70000;
+    world.next_planet_id = 71000;
+    world.next_colony_id = 72000;
+    const int16_t populations[]{100, 40, 20};
+    for (const auto id : {local, opposition, member}) {
+        const auto keys = Add_Colony_(world, id);
+        auto& player = world.players[id.id];
+        player.home_planet_id = keys.planet;
+        player.total_pop = populations[id.id];
+        player.surrender_to = game::NO_PLAYER;
+        player.council_voted_for = game::NO_PLAYER;
+        player.objectives = id == local ? PLAYER_OBJECTIVE_HUMAN : PLAYER_OBJECTIVE_INDUSTRIALIST;
+        auto& star = world.stars.at(keys.star);
+        star.owner = factions::From_Player(id);
+        std::ranges::fill(star.surrender_to, game::star_surrender_order::None());
+        auto& colony = world.colonies.at(keys.colony);
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.buildings[BUILDING_CAPITOL] = 1;
+        colony.pop[0] = {.group = static_cast<uint8_t>(id.id), .profession = POP::PROF_FARMER,
+            .assigned = true, .original_owner = id};
+        world.planets.at(keys.planet).gravity_class = PLANET_GRAVITY_NORMAL_G;
+    }
+    world.players[member.id].treaty[local.id] = 2; // Guaranteed to vote for the local nominee.
+    world.players[member.id].treaty[opposition.id] = 6;
+    world.players[local.id].treaty[opposition.id] = world.players[opposition.id].treaty[local.id] = 2;
+    world.players[local.id].trade_treaty[opposition.id] = world.players[opposition.id].trade_treaty[local.id] = 1;
+    world.players[local.id].research_treaty[opposition.id] = world.players[opposition.id].research_treaty[local.id] = 1;
+    world.players[opposition.id].tribute_treaty[local.id] = 5;
+    const auto member_colony = world.planets.at(world.players[member.id].home_planet_id).colony_id;
+    const council::s_meeting_policy accept{
+        .schedule = {25, 10},
+        .ballot = [](const game::s_game_state& state, game::id_player voter, std::span<const game::id_player, 2> nominees) -> int8_t {
+            DOCTEST_CHECK(voter == game::id_player{0});
+            DOCTEST_CHECK(nominees[0] == game::id_player{0});
+            DOCTEST_CHECK(nominees[1] == game::id_player{1});
+            DOCTEST_CHECK(state.players[2].council_voted_for == voter); // NPCs vote first.
+            return 1;
+        },
+        .accept_ruling = [](const game::s_game_state&, game::id_player voter, game::id_player winner) {
+            DOCTEST_CHECK(winner == voter);
+            return true;
+        },
+    };
+    auto reject = accept;
+    reject.accept_ruling = [](const game::s_game_state&, game::id_player voter, game::id_player winner) {
+        DOCTEST_CHECK(winner == voter);
+        return false;
+    };
+    const auto early = std::make_unique<game::s_game_state>(world);
+    DOCTEST_CHECK_FALSE(council::Run_Meeting(world, local, accept, {}));
+    DOCTEST_CHECK(world == *early);
+
+    world.stardate = 35025;
+    auto rejected = std::make_unique<game::s_game_state>(world);
+    game::current_state = world;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    DOCTEST_REQUIRE(council::Run_Meeting(world, local, accept, {}));
+    DOCTEST_CHECK(world.council.phase == game::e_council_phase::local_nominee_won);
+    DOCTEST_CHECK(world.players[local.id].won_council_vote == 1);
+    DOCTEST_CHECK(world.players[local.id].trade_treaty[opposition.id] == 1);
+    DOCTEST_CHECK(world.colonies.at(member_colony).owner == member);
+    DOCTEST_CHECK(world.council.next_meeting_turn == 35);
+    DOCTEST_CHECK(world.random_seed == 3554416254u); // Two candidate checks for the non-nominee.
+    DOCTEST_CHECK_FALSE(council::Run_Meeting(world, local, accept, {}));
+    DOCTEST_CHECK(world.random_seed == 3554416254u);
+
+    DOCTEST_REQUIRE(council::Run_Meeting(*rejected, local, reject, {}));
+    DOCTEST_CHECK(rejected->council.phase == game::e_council_phase::local_nominee_won);
+    DOCTEST_CHECK(rejected->players[local.id].won_council_vote == 0);
+    DOCTEST_CHECK(rejected->players[member.id].eliminated == 1);
+    DOCTEST_CHECK(rejected->colonies.at(member_colony).owner == opposition);
+    DOCTEST_CHECK(rejected->players[local.id].treaty[opposition.id] == 5);
+    DOCTEST_CHECK(rejected->players[local.id].trade_treaty[opposition.id] == 0);
+    DOCTEST_CHECK(rejected->players[local.id].research_treaty[opposition.id] == 0);
+    DOCTEST_CHECK(rejected->players[opposition.id].tribute_treaty[local.id] == 0);
+    DOCTEST_CHECK(rejected->council.next_meeting_turn == 35);
+    DOCTEST_CHECK(rejected->report_progress.something_interesting_happened[local.id] == 1);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounters, events and history without changing the live campaign") {
     constexpr game::id_player human{0}, npc{1};
     constexpr game::id_ship guardian{90000};

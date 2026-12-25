@@ -365,49 +365,60 @@ namespace council {
         }
     }
 
-    void __cdecl Council_Votes() {
-        if (council_total_members != 0) {
-            for (int i = 0; i < (int)council_total_members; ++i) {
-                const auto member_id = council_members[i];
-
-                if (member_id == MOX::local_player) {
-                    continue;
-                }
-
-                const auto nominee0 = council_nominee_[0];
-                const auto nominee1 = council_nominee_[1];
-
-                if (member_id == nominee0 || member_id == nominee1) {
-                    continue;
-                }
-
-                const auto vote_choice = Choose_NPC_Ballot(game::current_state, member_id, council_nominee_);
-
-                council_vote_cast = council_member_votes[i];
-                council_voter = member_id;
-                Council_Vote_Result(vote_choice, member_id);
+    static uint8_t Collect_Members(const game::s_game_state& state, std::span<const game::id_player, 2> nominees,
+        std::span<game::id_player, MAX_PLAYERS> members) {
+        uint8_t count = 0;
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& candidate = state.players[i];
+            if (!candidate.eliminated && candidate.id != nominees[0] && candidate.id != nominees[1]) {
+                members[count++] = candidate.id;
             }
         }
+        return count;
+    }
 
-        /* Process automatic votes for nominees if they are not the player. */
-        if (council_nominee_[0] != MOX::local_player) {
-            int16_t votes = council_nominee_votes[0];
-            int16_t vote_choice = (votes >= 1) ? 1 : 0;
-
-            council_vote_cast = votes;
-            council_voter = council_nominee_[0];
-            Council_Vote_Result((int8_t)vote_choice, council_nominee_[0]);
+    static int16_t Weigh_Slate(const game::s_game_state& state, std::span<const game::id_player, 2> nominees,
+        std::span<game::id_player> members, std::span<int16_t> weights, std::span<int16_t, 2> nominee_weights) {
+        int16_t total = 0;
+        for (size_t i = 0; i < members.size(); ++i) {
+            weights[i] = Get_Num_Votes(state, members[i]);
+            total += weights[i];
+            // Stable descending order: ties keep their original roster order.
+            for (size_t j = i; j > 0 && weights[j - 1] < weights[j]; --j) {
+                std::swap(weights[j - 1], weights[j]);
+                std::swap(members[j - 1], members[j]);
+            }
         }
-
-        if (council_nominee_[1] != MOX::local_player) {
-            int16_t votes = council_nominee_votes[1];
-            int16_t vote_choice = (votes >= 1) ? 2 : 0;
-
-            council_vote_cast = votes;
-            council_voter = council_nominee_[1];
-            Council_Vote_Result((int8_t)vote_choice, council_nominee_[1]);
+        for (size_t i = 0; i < nominees.size(); ++i) {
+            nominee_weights[i] = Get_Num_Votes(state, nominees[i]);
+            total += nominee_weights[i];
         }
+        return total;
+    }
 
+    template<class Emit>
+    static void Cast_Automatic_Ballots(game::s_game_state& state, game::id_player local,
+        std::span<const game::id_player, 2> nominees, std::span<const game::id_player> members,
+        std::span<const int16_t> weights, std::span<const int16_t, 2> nominee_weights, Emit emit) {
+        for (size_t i = 0; i < members.size(); ++i) {
+            const auto voter = members[i];
+            if (voter != local && voter != nominees[0] && voter != nominees[1]) {
+                emit(voter, Choose_NPC_Ballot(state, voter, nominees), weights[i]);
+            }
+        }
+        for (int8_t i = 0; i < 2; ++i) {
+            if (nominees[i] != local) emit(nominees[i], nominee_weights[i] >= 1 ? i + 1 : 0, nominee_weights[i]);
+        }
+    }
+
+    void __cdecl Council_Votes() {
+        Cast_Automatic_Ballots(game::current_state, MOX::local_player, council_nominee_,
+            {council_members, council_total_members}, {council_member_votes, council_total_members}, council_nominee_votes,
+            [](game::id_player voter, int8_t choice, int16_t weight) {
+                council_vote_cast = weight;
+                council_voter = voter;
+                Council_Vote_Result(choice, voter);
+            });
         Council_Player_Vote();
     }
 
@@ -429,38 +440,11 @@ namespace council {
         council_nominee_[0] = Select_Nominee(state, game::NO_PLAYER, council_nominee_[0]);
         council_nominee_[1] = Select_Nominee(state, council_nominee_[0], council_nominee_[1]);
 
-        council_total_members = 0;
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            const auto& candidate = game::current_state.players.at(i);
-            if (candidate.eliminated == 0 && candidate.id != council_nominee_[0] && candidate.id != council_nominee_[1]) {
-                council_members[council_total_members] = candidate.id;
-                council_total_members++;
-            }
-        }
+        council_total_members = Collect_Members(state, council_nominee_, council_members);
 
         RUSS::Mox_Update();
-        council_total_votes = 0;
-        for (int16_t i = 0; i < (int16_t)council_total_members; ++i) {
-            const auto cur_votes = Get_Num_Votes(state, council_members[i]);
-            council_member_votes[i] = cur_votes;
-            council_total_votes += cur_votes;
-        }
-
-        for (int i = 0; i < 2; ++i) {
-            council_nominee_votes[i] = Get_Num_Votes(state, council_nominee_[i]);
-            council_total_votes += council_nominee_votes[i];
-        }
-
-        if (council_total_members != 0) {
-            for (int16_t i = 0; i < (int16_t)council_total_members; ++i) {
-                for (int16_t j = 0; j < (int16_t)council_total_members - 1; ++j) {
-                    if (council_member_votes[j] < council_member_votes[j + 1]) {
-                        strings::Swap_Short(&council_member_votes[j], &council_member_votes[j + 1]);
-                        std::swap(council_members[j], council_members[j + 1]);
-                    }
-                }
-            }
-        }
+        council_total_votes = Weigh_Slate(state, council_nominee_, {council_members, council_total_members},
+            {council_member_votes, council_total_members}, council_nominee_votes);
 
         for (int16_t i = 0; i < (int16_t)council_total_members; ++i) {
             uint8_t race = game::current_state.players.at(council_members[i].id).race;
@@ -577,6 +561,66 @@ namespace council {
         state.players.at(winner.id).won_council_vote = 1;
     }
 
+    static game::id_player Rejection_Leader(game::id_player local, std::span<const game::id_player, 2> nominees, int winner) {
+        // If the local nominee rejects their own win, the other nominee leads the opposition.
+        return nominees[winner] == local ? nominees[1 - winner] : nominees[winner];
+    }
+
+    static void Settle_Rejected_Ruling(game::s_game_state& state, game::id_player local, game::id_player opposition,
+        const game::s_tech_grant_context& tech_grant) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& member = state.players[i];
+            if (!member.eliminated && member.id != local && member.id != opposition &&
+                COLCALC::May_Surrender_Empire(state, member.id, opposition)) {
+                COLCALC::Surrender_Empire(state, member.id, opposition);
+            }
+        }
+        COLCALC::Do_Surrenders(state, tech_grant);
+        diplomac::Break_Trade(state, opposition, local);
+        diplomac::Break_Research(state, opposition, local);
+        diplomac::Break_Tribute(state, opposition, local);
+        diplomac::Break_Treaties(state, opposition, local);
+        diplomac::Declare_War(state, opposition, local);
+    }
+
+    bool Run_Meeting(game::s_game_state& state, game::id_player local, const s_meeting_policy& policy,
+        const game::s_tech_grant_context& tech_grant) {
+        if (!policy.ballot || !policy.accept_ruling || state.player_count <= 0 || state.player_count > MAX_PLAYERS ||
+            local.id >= static_cast<unsigned>(state.player_count) || state.players[local.id].eliminated ||
+            !Meeting_Is_Due(state, policy.schedule)) return false;
+        const auto turn_offset = state.stardate - 35000;
+        const auto nominate = [&](game::id_player excluded) {
+            auto fallback = game::NO_PLAYER;
+            for (int16_t i = 0; i < state.player_count; ++i) {
+                if (!state.players[i].eliminated && state.players[i].id != excluded) {
+                    fallback = state.players[i].id;
+                    break;
+                }
+            }
+            return Select_Nominee(state, excluded, fallback);
+        };
+        const auto first = nominate(game::NO_PLAYER);
+        const game::id_player nominees[]{first, nominate(first)};
+        game::id_player members[MAX_PLAYERS]{};
+        int16_t weights[MAX_PLAYERS]{}, nominee_weights[2]{}, totals[2]{};
+        const auto count = Collect_Members(state, nominees, members);
+        const auto eligible_votes = Weigh_Slate(state, nominees, {members, count}, {weights, count}, nominee_weights);
+        state.council.phase = game::e_council_phase::convened;
+        Cast_Automatic_Ballots(state, local, nominees, {members, count}, {weights, count}, nominee_weights,
+            [&](game::id_player voter, int8_t choice, int16_t weight) { Record_Ballot(state, voter, choice, weight, nominees, totals); });
+        const auto weight = Get_Num_Votes(state, local);
+        const auto choice = policy.ballot(state, local, nominees);
+        Record_Ballot(state, local, choice >= 0 && choice <= 2 ? choice : 0, weight, nominees, totals);
+        const auto winner = Resolve_Ballots(state, local, eligible_votes, nominees, totals);
+        if (winner >= 0) {
+            if (policy.accept_ruling(state, local, nominees[winner])) Record_Accepted_Winner(state, nominees[winner]);
+            else Settle_Rejected_Ruling(state, local, Rejection_Leader(local, nominees, winner), tech_grant);
+        }
+        state.report_progress.something_interesting_happened[local.id] = 1;
+        state.council.next_meeting_turn = static_cast<int16_t>(turn_offset + policy.schedule.meeting_interval);
+        return true;
+    }
+
     void Council_Accept_Ruling() {
         char choice_labels[3][25];
         char prompt_text[40];
@@ -620,37 +664,13 @@ namespace council {
                 Record_Accepted_Winner(game::current_state, winner);
             } else if (selection == 1) {
                 council::council_state = 6;
-                if (phase == game::e_council_phase::local_nominee_won) {
-                    council::winning_player = council::council_nominee_[0];
-                    if (council::council_nominee_[0] == MOX::local_player) {
-                        council::winning_player = council::council_nominee_[1];
-                    }
-                } else {
-                    council::winning_player = council::council_nominee_[council::council_vote_for];
-                }
+                council::winning_player = Rejection_Leader(MOX::local_player, council_nominee_, council_vote_for);
 
                 council::Get_Council_Message();
                 council::Control_Main_Council_Screen();
                 council::Next_Council_State();
 
-                for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-                    const auto& member = game::current_state.players.at(i);
-                    if (council::winning_player != member.id && MOX::local_player != member.id) {
-                        if (member.eliminated == 0) {
-                            if (COLCALC::May_Surrender_Empire(member.id, council::winning_player)) {
-                                COLCALC::Surrender_Empire(game::current_state, member.id, council::winning_player);
-                            }
-                        }
-                    }
-                }
-
-                COLCALC::Do_Surrenders();
-
-                diplomac::Break_Trade(council::winning_player, MOX::local_player);
-                diplomac::Break_Research(council::winning_player, MOX::local_player);
-                diplomac::Break_Tribute(council::winning_player, MOX::local_player);
-                diplomac::Break_Treaties(council::winning_player, MOX::local_player);
-                diplomac::Declare_War(council::winning_player, MOX::local_player);
+                Settle_Rejected_Ruling(game::current_state, MOX::local_player, council::winning_player, MOX::Tech_Grant_Context());
             }
         }
 
