@@ -275,6 +275,8 @@ namespace OFFICER {
     void __cdecl Find_Selected_Leader(int16_t leader_idx);
 
     void Give_Player_Loknar_Special(game::id_player player_idx, int16_t combat_star, int16_t* techs, int16_t* num_techs);
+    void Give_Player_Loknar_Special(game::s_game_state& state, game::id_player player, int16_t combat_star,
+        int16_t* techs, int16_t* num_techs, const game::s_tech_grant_context& tech_grant);
 
     void __cdecl Get_Available_Antaran_Tech(game::id_player player_idx, int16_t* available_techs, int16_t* available_count);
 

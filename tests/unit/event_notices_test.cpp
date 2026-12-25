@@ -247,9 +247,20 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
 
     test::s_saved_value delay{OFFICER::progression.hire_chance.initial_delay};
     OFFICER::progression.hire_chance.initial_delay = 100;
+    auto& hull = TECHDATA::hull_data[HULL_FRIGATE];
+    test::s_saved_value saved_hull{hull};
+    bool native = false;
+    DOCTEST_SUBCASE("custom encounter policy") {}
+    DOCTEST_SUBCASE("built-in strategic encounter policy") {
+        native = true;
+        world.rules.strategic_combat_flag = 1;
+        world.ships.at(guardian).owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
+        world.antarans.offensive_deployed[HULL_FRIGATE] = 1;
+        hull.strat_missile = hull.strat_beam = hull.strat_bomb = 0;
+    }
     const auto placement = SHIPS::s_nonplayer_placement{30, 33, 33};
     const auto research = newtech::Live_Research_Context(world);
-    const NEXTTURN::s_detached_turn_context context{
+    NEXTTURN::s_detached_turn_context context{
         .placement = placement, .research = research,
         .resolve_encounter = [](game::s_game_state& state, const COMBFIND::s_scheduled_encounter& encounter,
                                 COMBFIND::s_star_presence& presence) {
@@ -267,6 +278,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
             DOCTEST_CHECK(state.history_metadata.next_sample == 0);
         },
     };
+    if (native) context.resolve_encounter = nullptr;
 
     auto second = std::make_unique<game::s_game_state>(world);
     second->events.records[EVENT_DONATION].target_id = 60;
@@ -287,6 +299,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
     DOCTEST_CHECK(world.players[human.id].bc + 30 == second->players[human.id].bc);
     DOCTEST_CHECK(world.ships.at(guardian).status == 5);
     DOCTEST_CHECK(second->ships.at(guardian).status == 5);
+    if (native) {
+        DOCTEST_CHECK(world.antarans.offensive_deployed[HULL_FRIGATE] == 0);
+        DOCTEST_CHECK(second->antarans.offensive_deployed[HULL_FRIGATE] == 0);
+        DOCTEST_CHECK(world.report_progress.something_interesting_happened[human.id] == 1);
+        DOCTEST_CHECK(world.colonies.at(home.colony).owner == human);
+    }
     DOCTEST_CHECK(world.random_seed != 0);
     DOCTEST_CHECK(world.random_seed == second->random_seed);
     DOCTEST_CHECK(game::current_state == *live_before);

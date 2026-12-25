@@ -1639,9 +1639,13 @@ namespace INITSHIP {
     }
 
     void __cdecl Load_Loknar_Ship_Design(s_ship_design* design) {
+        Load_Loknar_Ship_Design(game::current_state, design);
+    }
+
+    void Load_Loknar_Ship_Design(const game::s_game_state& state, s_ship_design* design) {
         *design = SHIP_CONFIG::avenger_template;
         constexpr game::owner_slot antaran{8};
-        Complete_Configured_Design(design, "Avenger", antaran, 500, 8, design->ftl_type == DRIVE_NO_DRIVE ? Best_Warp_Drive(antaran) : design->ftl_type, 2);
+        Complete_Configured_Design(design, "Avenger", antaran, 500, 8, design->ftl_type == DRIVE_NO_DRIVE ? Best_Warp_Drive(state, antaran) : design->ftl_type, 2);
     }
 
     void __cdecl Update_Ship_Names_To_New_Language(void) {

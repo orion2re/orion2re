@@ -3086,8 +3086,7 @@ namespace OFFICER {
         }
     }
 
-    static game::id_ship Assign_Loknar_Ship_To_Player(int16_t player_idx, int16_t combat_star) {
-        auto& state = current_state;
+    static game::id_ship Assign_Loknar_Ship_To_Player(game::s_game_state& state, game::id_player player, int16_t combat_star) {
         auto id = game::NO_SHIP;
         // Match the first Guardian in the same roster view used during combat.
         // Its record can already be retired when the reward is granted.
@@ -3111,9 +3110,11 @@ namespace OFFICER {
 
         const auto ship_idx = game::Ship_Row(state, id);
         if (ship_idx >= 0) {
+            std::optional<orion2re::lua::game::s_ship_generation_scope> generations;
+            if (&state != &current_state) generations.emplace(state.ship_generations.data());
             if (!orion2re::lua::game::Advance_Ship_Generation(ship_idx)) return game::NO_SHIP;
             s_ship_design design;
-            INITSHIP::Load_Loknar_Ship_Design(&design);
+            INITSHIP::Load_Loknar_Ship_Design(state, &design);
 
             s_ship_data new_ship;
             new_ship = {};
@@ -3121,16 +3122,15 @@ namespace OFFICER {
 
             new_ship.d = design;
 
-            new_ship.d.previous_owner = factions::From_Legacy((uint8_t)player_idx);
-            new_ship.owner = factions::From_Legacy(static_cast<char>(player_idx));
-            game::Set_Ship_Orbit_At_Row(current_state, new_ship.position, 0, game::ANTARES_POSITION);
-            const auto& first_star = current_state.stars.at(game::Star_Key_At_Row(current_state, 0));
+            new_ship.d.previous_owner = new_ship.owner = factions::From_Player(player);
+            game::Set_Ship_Orbit_At_Row(state, new_ship.position, 0, game::ANTARES_POSITION);
+            const auto& first_star = state.stars.at(game::Star_Key_At_Row(state, 0));
             new_ship.x = first_star.x;
             new_ship.y = first_star.y;
             new_ship.status = 0;
             new_ship.officer_id = game::id_leader{0x41};
 
-            ship_slots::Put(current_state, ship_idx, new_ship);
+            ship_slots::Put(state, ship_idx, new_ship);
         }
 
         return id;
@@ -3155,29 +3155,38 @@ namespace OFFICER {
         }
     }
 
+    static void Get_Random_Antaran_Tech(game::s_game_state& state, game::id_player player, int16_t count,
+        int16_t* tech_list, int16_t* num_techs, const game::s_tech_grant_context& tech_grant);
+
     void Give_Player_Loknar_Special(game::id_player player_key, int16_t combat_star, int16_t* techs, int16_t* num_techs) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        Give_Player_Loknar_Special(current_state, player_key, combat_star, techs, num_techs, MOX::Tech_Grant_Context());
+    }
+
+    void Give_Player_Loknar_Special(game::s_game_state& state, game::id_player player_key, int16_t combat_star,
+        int16_t* techs, int16_t* num_techs, const game::s_tech_grant_context& tech_grant) {
+        const bool live = &state == &current_state;
+        auto& player = state.players.at(player_key.id);
         // Battle-result outputs can point into packed storage.
         int16_t granted_techs[7];
         int16_t granted_tech_count = 0;
         int16_t loknar_techs[3];
         int16_t num_loknar_techs = 0;
         bool dont_assign = false;
-        const auto key = Assign_Loknar_Ship_To_Player(player_idx, combat_star);
-        const auto ship_entry = current_state.ships.find(key);
-        auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
+        const auto key = Assign_Loknar_Ship_To_Player(state, player_key, combat_star);
+        const auto ship_entry = state.ships.find(key);
+        auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
 
         if (!ship) {
             dont_assign = true;
         }
 
-        if (N_Fleet_Officers_Owned_By_Player(player_key) >=
+        if (N_Fleet_Officers_Owned_By_Player(state, player_key) >=
             Leader_Type_Limit()) {
             dont_assign = true;
         }
 
         if (dont_assign) {
-            auto& leader = current_state.leaders.at(0x41);
+            auto& leader = state.leaders.at(0x41);
             leader.Clear_Location();
             leader.employer = game::NO_PLAYER;
             leader.status = 6;
@@ -3186,25 +3195,25 @@ namespace OFFICER {
             }
         } else {
             if (ship) {
-                auto& leader = current_state.leaders.at(0x41);
+                auto& leader = state.leaders.at(0x41);
                 game::Set_Leader_Ship(leader, *ship, -1);
                 leader.employer = player_key;
                 leader.status = 1;
                 if (loknar_gives_no_tech == 0) {
-                    Give_Leader_Specials_To_Player_Impl(current_state,
-                        0x41, player_key, loknar_techs, &num_loknar_techs, MOX::Tech_Grant_Context());
+                    Give_Leader_Specials_To_Player_Impl(state,
+                        0x41, player_key, loknar_techs, &num_loknar_techs, live ? MOX::Tech_Grant_Context() : tech_grant);
                 }
             }
         }
 
-        if (COLCALC::Player_May_Get_Tech_App(
-                &game::current_state.players[player_idx], orion_reward_technology.application)) {
-            COLCALC::Player_Gets_Tech_App(
-                &game::current_state.players[player_idx], orion_reward_technology.application);
+        if (COLCALC::Player_May_Get_Tech_App(&player, orion_reward_technology.application,
+                state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
+            COLCALC::Player_Gets_Tech_App(state, &player, orion_reward_technology.application,
+                live ? MOX::Tech_Grant_Context() : tech_grant);
             granted_techs[granted_tech_count++] = orion_reward_technology.application;
         }
 
-        Get_Random_Antaran_Tech(player_key, 3, granted_techs, &granted_tech_count);
+        Get_Random_Antaran_Tech(state, player_key, 3, granted_techs, &granted_tech_count, tech_grant);
 
         for (int16_t i = 0; i < num_loknar_techs; ++i) {
             granted_techs[granted_tech_count++] = loknar_techs[i];
@@ -3213,7 +3222,7 @@ namespace OFFICER {
         memcpy(techs, granted_techs, granted_tech_count * sizeof(granted_techs[0]));
         unaligned::Store<int16_t>(num_techs, granted_tech_count);
 
-        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        if (live) MAINSCR::Update_Ship_Icons_In_Between_Turns();
     }
 
     void __cdecl Make_Loknar_Message(char* output, uint32_t output_size, const int16_t* tech_app_ids, int16_t tech_app_count) {
@@ -3246,24 +3255,33 @@ namespace OFFICER {
         MOX::FULL_DRAW_SCREEN_FLAG = 1;
     }
 
+    static void Get_Available_Antaran_Tech(const game::s_game_state& state, game::id_player player,
+        int16_t* available_techs, int16_t* available_count);
+
     void __cdecl Get_Random_Antaran_Tech(game::id_player player_key, int16_t count, int16_t* tech_list, int16_t* num_techs) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        Get_Random_Antaran_Tech(current_state, player_key, count, tech_list, num_techs, MOX::Tech_Grant_Context());
+    }
+
+    static void Get_Random_Antaran_Tech(game::s_game_state& state, game::id_player player_key, int16_t count,
+        int16_t* tech_list, int16_t* num_techs, const game::s_tech_grant_context& tech_grant) {
+        const bool live = &state == &current_state;
         int16_t available_techs[TECH_APP_COUNT];
         int16_t available_count = 0;
 
         memset(available_techs, -1, sizeof(available_techs));
 
-        Get_Available_Antaran_Tech(player_key, available_techs, &available_count);
+        Get_Available_Antaran_Tech(state, player_key, available_techs, &available_count);
 
         if (available_count < count) {
             count = available_count;
         }
 
         while (count != 0) {
-            int32_t rnd = (int32_t)game_random::Random((uint32_t)available_count);
+            int32_t rnd = (int32_t)game_random::Random(state, (uint32_t)available_count);
             int16_t tech_id = available_techs[rnd - 1];
 
-            COLCALC::Player_Gets_Tech_App(&game::current_state.players[player_idx], tech_id);
+            COLCALC::Player_Gets_Tech_App(state, &state.players[player_key.id], tech_id,
+                live ? MOX::Tech_Grant_Context() : tech_grant);
 
             available_count--;
             int16_t last_tech = available_techs[available_count];
@@ -3395,12 +3413,17 @@ namespace OFFICER {
     void __cdecl Get_Available_Antaran_Tech(game::id_player player_key,
         int16_t* available_techs,
         int16_t* available_count) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        Get_Available_Antaran_Tech(current_state, player_key, available_techs, available_count);
+    }
+
+    static void Get_Available_Antaran_Tech(const game::s_game_state& state, game::id_player player_key,
+        int16_t* available_techs, int16_t* available_count) {
         *available_count = 0;
 
         for (int16_t tech_idx = 0; tech_idx < TECH_APP_COUNT; ++tech_idx) {
             if (TECHDATA::technology_applications[tech_idx].tech_field_id == TECH_FIELD_XENON_TECHNOLOGY) {
-                if (COLCALC::Player_May_Get_Tech_App(&game::current_state.players[player_idx], tech_idx)) {
+                if (COLCALC::Player_May_Get_Tech_App(&state.players[player_key.id], tech_idx,
+                        state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
                     available_techs[*available_count] = tech_idx;
                     ++(*available_count);
                 }

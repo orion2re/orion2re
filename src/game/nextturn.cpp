@@ -111,7 +111,8 @@ namespace NEXTTURN {
     }
 
     bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context) {
-        if (&world == &game::current_state || &ai == &AIDATA::state || !context.resolve_encounter) return false;
+        if (&world == &game::current_state || &ai == &AIDATA::state ||
+            (!context.resolve_encounter && world.rules.strategic_combat_flag != 1)) return false;
         return Run_Turn(world, ai, &context);
     }
 
