@@ -120,7 +120,8 @@ DOCTEST_TEST_CASE("pruning a keyed roster preserves surviving IDs, order, and hi
 
     MAPGEN::Prune_Planet_Roster(state, protected_stars, 3);
 
-    DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
+    DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 0);
+    DOCTEST_CHECK(state.random_seed == 12345u);
     DOCTEST_CHECK((state.planet_order == std::vector{*first, *second}));
     DOCTEST_CHECK_FALSE(state.planets.contains(*third));
     DOCTEST_CHECK(state.planets.at(*first).star_id.id == 0);
