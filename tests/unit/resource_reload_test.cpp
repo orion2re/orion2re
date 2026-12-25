@@ -1312,6 +1312,103 @@ DOCTEST_TEST_CASE("strategic fleet recovery resolves fuel loss, portal returns a
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE("strategic targeting resolves sneak attacks and monster priorities in the supplied world") {
+    constexpr game::id_player attacker{0}, first_owner{1}, second_owner{2};
+    constexpr game::owner_slot crystal{NONPLAYER_SHIP_TYPE_CRYSTAL};
+    constexpr int hull = HULL_CRUISER;
+    test::s_saved_value hull_data{TECHDATA::hull_data[hull]};
+    test::s_saved_value laser{TECHDATA::weapons[WEAPON_LASER_CANNON]};
+    TECHDATA::hull_data[hull].structure_hp = 100;
+    TECHDATA::hull_data[hull].armor_hp = 100;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 80;
+
+    auto state = std::make_unique<game::s_game_state>();
+    auto& world = *state;
+    world.player_count = 3;
+    world.next_star_id = 70000;
+    world.next_planet_id = 71000;
+    world.next_colony_id = 72000;
+    world.next_ship_id = 90002;
+    const auto star = game::Create_Star(world);
+    DOCTEST_REQUIRE(star);
+    const game::s_star_destination destination{game::e_star_destination::star, *star};
+
+    auto ai = std::make_unique<AIDATA::s_state>();
+    const auto make_colony = [&](int orbit, game::id_player owner, int value) {
+        const auto planet = game::Create_Planet(world, {.star_id = *star});
+        DOCTEST_REQUIRE(planet);
+        const auto colony = game::Create_Colony(world, {.owner = owner, .planet_id = *planet, .n_pops = 2});
+        DOCTEST_REQUIRE(colony);
+        world.planets.at(*planet).colony_id = *colony;
+        world.stars.at(*star).orbit_planet_ids[orbit] = *planet;
+        world.stars.at(*star).has_colony.set(owner);
+        ai->planets[*planet].base_values[attacker.id] = ai->planets[*planet].base_values[owner.id] = value;
+        return std::pair{*planet, *colony};
+    };
+    const auto [first_planet, first_colony] = make_colony(0, first_owner, 100);
+    const auto second_colony = make_colony(1, second_owner, 200).second;
+    auto& player = world.players[attacker.id];
+    player.objectives = PLAYER_OBJECTIVE_EXPANSIONIST;
+    player.treaty[first_owner.id] = player.treaty[second_owner.id] = 4;
+    player.sneak_attack_planet = first_planet;
+    player.sneak_attack_player = first_owner;
+    player.war_buildup_duration = 12;
+    world.players[first_owner.id].traits[TRAIT_LUCKY] = 1;
+
+    ship_slots::Resize(world, 2);
+    s_ship_data ship{};
+    ship.id = game::id_ship{90000};
+    ship.owner = ship.d.previous_owner = factions::From_Player(attacker);
+    ship.officer_id = game::NO_LEADER;
+    ship.d.size = hull;
+    ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship.d.ship_weapon[0].type = WEAPON_LASER_CANNON;
+    ship.d.ship_weapon[0].count = ship.d.ship_weapon[0].current_count = 10;
+    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship_slots::Put(world, 0, ship);
+    s_ship_data monster{};
+    monster.id = game::id_ship{90001};
+    monster.owner = crystal;
+    monster.officer_id = game::NO_LEADER;
+    monster.position.Set({game::e_ship_location::at_star, *star});
+    ship_slots::Put(world, 1, monster);
+
+    auto allied = std::make_unique<game::s_game_state>(world);
+    allied->players[attacker.id].treaty[first_owner.id] = 2;
+    allied->players[first_owner.id].traits[TRAIT_LUCKY] = 0;
+    allied->players[second_owner.id].traits[TRAIT_LUCKY] = 1;
+    const auto before = std::make_unique<game::s_game_state>(*allied);
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+
+    const auto sneak = COMBFIND::Choose_Automated_Target(world, *ai, destination, factions::From_Player(attacker));
+    DOCTEST_CHECK(sneak.colony == first_colony);
+    DOCTEST_CHECK(sneak.defender == game::NO_OWNER);
+    DOCTEST_CHECK(int(sneak.sneak_attack) == 1);
+    DOCTEST_CHECK(player.sneak_attack_planet == game::NO_PLANET);
+    DOCTEST_CHECK(player.sneak_attack_player == game::NO_PLAYER);
+    DOCTEST_CHECK(player.war_buildup_duration == 0);
+    DOCTEST_CHECK(*allied == *before);
+    const auto normal = COMBFIND::Choose_Automated_Target(*allied, *ai, destination, factions::From_Player(attacker));
+    DOCTEST_CHECK(normal.colony == second_colony);
+    DOCTEST_CHECK(int(normal.sneak_attack) == 0);
+    DOCTEST_CHECK(allied->random_seed == 0);
+
+    game::owner_bitmap pending[MAX_STARS + 1]{};
+    pending[0].set(attacker.id);
+    pending[0].set(crystal.code);
+    DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star(world, destination, pending) == crystal);
+    DOCTEST_CHECK(world.random_seed == 12345u);
+    DOCTEST_CHECK(COMBFIND::Choose_Automated_Target(world, *ai, destination, crystal).colony == second_colony);
+    DOCTEST_CHECK(COMBFIND::Choose_Automated_Target(*allied, *ai, destination, crystal).colony == first_colony);
+    DOCTEST_CHECK(world.random_seed == 2802067423u);
+    DOCTEST_CHECK(allied->random_seed == 3554416254u);
+    DOCTEST_CHECK(world.colonies.at(first_colony).owner == first_owner);
+    DOCTEST_CHECK(world.ships.at(ship.id).status == 0);
+    DOCTEST_CHECK(game::current_state == *live);
+}
+
 DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and artifacts in the supplied world") {
     constexpr game::id_player explorer{0}, rival{1};
     constexpr game::id_ship artifact_ship{90005}, blocker{90006};

@@ -1001,11 +1001,11 @@ namespace INITSHIP {
             state.players[player_idx], required_mods, state.rules.strategic_combat_flag == 1);
     }
 
-    int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner) {
+    static int16_t Best_Missile_Weapon(const game::s_game_state& state, game::owner_slot owner) {
         const auto player_idx = owner.code;
         if (player_idx >= 0 && player_idx < MAX_PLAYERS) {
             return Best_Missile_Weapon_For_Mode(
-                game::current_state.players[player_idx], game::current_state.rules.strategic_combat_flag == 1);
+                state.players[player_idx], state.rules.strategic_combat_flag == 1);
         }
 
         // Special handling for predefined entities or specific player indices >= 8
@@ -1027,6 +1027,10 @@ namespace INITSHIP {
             default:
                 return 14; /* 0x0E */
         }
+    }
+
+    int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner) {
+        return Best_Missile_Weapon(game::current_state, owner);
     }
 
     int16_t __cdecl Best_Point_Defense_Weapon_By_Size(game::owner_slot owner) {
@@ -1099,9 +1103,13 @@ namespace INITSHIP {
     }
 
     int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot owner) {
+        return Best_Missile_Weapon_NT(game::current_state, owner);
+    }
+
+    int16_t Best_Missile_Weapon_NT(const game::s_game_state& state, game::owner_slot owner) {
         const auto player_idx = owner.code;
         if (satellite_uses_torpedoes != 0) {
-            return Best_Missile_Weapon(owner);
+            return Best_Missile_Weapon(state, owner);
         }
 
         int16_t best_weapon_idx = 14;
@@ -1110,10 +1118,10 @@ namespace INITSHIP {
         if (player_idx >= 0 && player_idx < MAX_PLAYERS) {
             for (int i = 0; i < 40; ++i) {
                 const auto& weapon = TECHDATA::weapons[i];
-                if (game::current_state.players[player_idx].tech_applications[weapon.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED &&
+                if (state.players[player_idx].tech_applications[weapon.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED &&
                     weapon.type == WEAPON_TYPE_MISSILE) {
                     int16_t weapon_damage = Weapon_Selection_Max_Damage(
-                        weapon, game::current_state.rules.strategic_combat_flag == 1);
+                        weapon, state.rules.strategic_combat_flag == 1);
                     if (weapon_damage > max_damage) {
                         best_weapon_idx = (int16_t)i;
                         max_damage = weapon_damage;

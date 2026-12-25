@@ -95,6 +95,7 @@ namespace INITSHIP {
     int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner);
 
     int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot owner);
+    int16_t Best_Missile_Weapon_NT(const game::s_game_state& state, game::owner_slot owner);
 
     int16_t __cdecl Best_Strat_Special_Weapon(game::owner_slot owner, int16_t size);
 

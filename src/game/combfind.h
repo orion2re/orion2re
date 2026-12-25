@@ -3,6 +3,8 @@
 #include <span>
 #include <utility>
 
+namespace AIDATA { struct s_state; }
+
 namespace COMBFIND {
     struct s_system_discovery_bc {
         uint8_t space_debris;
@@ -80,28 +82,16 @@ namespace COMBFIND {
 
     int8_t __cdecl Human_Confirms_Attack(game::id_player player, game::owner_slot target);
 
-    void Get_AI_Target(game::s_star_destination destination, game::id_player player, game::owner_slot* target_owner, game::id_colony* target_colony, int8_t* is_sneak_attack);
+    struct s_automated_target {
+        game::owner_slot defender = game::NO_OWNER;
+        game::id_colony colony = game::NO_COLONY;
+        int8_t sneak_attack = 0;
+    };
 
-    void __cdecl Get_Ship_Strength_Info(uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, game::id_player player);
-
-    void __cdecl Get_Best_Colony_Target(
-        uint32_t* enemy_fleet_space_str_arr,
-        uint32_t* our_space_str_arr,
-        uint32_t* our_ground_str_arr,
-        int16_t star_idx,
-        game::id_player player,
-        uint32_t* best_score,
-        game::id_colony* best_colony_idx,
-        game::id_player preferred_owner);
-
-    /**
-     * Chooses a non-player combat target at a star.
-     * @param star_idx Star containing the pending combat.
-     * @param attacker_idx Non-player attacker identifier.
-     * @param target_player_idx_out Receives the chosen ship-only defender, or -1.
-     * @param target_colony_idx_out Receives the chosen colony target, or -1.
-     */
-    void Get_NPC_Target(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot* target_owner, game::id_colony* target_colony);
+    // Select an automated attack at one location from current orbital presence.
+    // May consume a sneak-attack order; does not start combat or prompt humans.
+    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        game::s_star_destination destination, game::owner_slot attacker);
 
     void __cdecl Do_Dragon_Bribe(game::id_player player, game::s_star_destination origin, game::s_star_destination destination);
 
@@ -148,10 +138,8 @@ namespace COMBFIND {
 
     game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
         std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
-
-    void __cdecl Collect_Targets_For_Combat(int16_t star_idx, game::owner_slot attacker);
-
-    int8_t __cdecl Player_May_Attack_Player(game::owner_slot attacker, game::id_player target);
+    game::owner_slot Pick_Attacker_At_Star(game::s_game_state& world, game::s_star_destination destination,
+        std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
 
     void __cdecl Copy_Target_Info(s_combfind_target* src);
 
