@@ -5,6 +5,7 @@
 
 namespace SHIPS { struct s_nonplayer_placement; }
 namespace newtech { struct s_research_context; }
+namespace council { struct s_meeting_policy; }
 
 namespace NEXTTURN {
     bool Validate_Turn_Inputs(const game::s_game_state& world);
@@ -24,6 +25,7 @@ namespace NEXTTURN {
         uint8_t forced_event = 0;
         int16_t combat_x = 0;
         void (*council_checkpoint)(game::s_game_state&) = nullptr;
+        const council::s_meeting_policy* council_policy = nullptr;
     };
 
     // Runs the native single-player turn without binding the live session or Lua.

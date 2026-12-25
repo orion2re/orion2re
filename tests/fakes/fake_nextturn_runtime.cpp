@@ -295,6 +295,7 @@ namespace CONTACT {
 
 namespace council {
     void Check_For_Council_Meeting() { TEST_NEXTTURN::bookkeeping_order.emplace_back("council"); }
+    bool Run_Meeting(game::s_game_state&, game::id_player, const s_meeting_policy&, const game::s_tech_grant_context&) { return false; }
 }
 
 namespace capture {

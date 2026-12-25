@@ -850,9 +850,6 @@ namespace diplomac {
         }
     }
 
-    static void Break_Trade(game::s_game_state& state, game::id_player player, game::id_player target);
-    static void Break_Research(game::s_game_state& state, game::id_player player, game::id_player target);
-    static void Break_Tribute(game::s_game_state& state, game::id_player player, game::id_player target);
     static void Limit_Treaty_Modifiers(game::s_game_state& state);
     static void Determine_Bad_Message(game::s_game_state& state, game::id_player player, game::id_player target);
     static void Determine_Good_Message(game::s_game_state& state, game::id_player player, game::id_player target);
@@ -1607,7 +1604,7 @@ namespace diplomac {
         Break_Trade(game::current_state, p1_key, p2_key);
     }
 
-    static void Break_Trade(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
+    void Break_Trade(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
         auto* plr1 = player_roster::Find(state, p1_key);
         auto* plr2 = player_roster::Find(state, p2_key);
         if (!plr1 || !plr2) return;
@@ -2452,7 +2449,7 @@ namespace diplomac {
         Break_Research(game::current_state, player1_key, player2_key);
     }
 
-    static void Break_Research(game::s_game_state& state, game::id_player player1_key, game::id_player player2_key) {
+    void Break_Research(game::s_game_state& state, game::id_player player1_key, game::id_player player2_key) {
         auto* first = player_roster::Find(state, player1_key);
         auto* second = player_roster::Find(state, player2_key);
         if (!first || !second) {
@@ -2523,7 +2520,7 @@ namespace diplomac {
         Break_Tribute(game::current_state, p1_key, p2_key);
     }
 
-    static void Break_Tribute(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
+    void Break_Tribute(game::s_game_state& state, game::id_player p1_key, game::id_player p2_key) {
         auto* p1 = player_roster::Find(state, p1_key);
         auto* p2 = player_roster::Find(state, p2_key);
         if (!p1 || !p2) return;

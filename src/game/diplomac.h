@@ -47,10 +47,13 @@ namespace diplomac {
     void Break_Treaties(game::s_game_state& state, game::id_player initiator, game::id_player target);
 
     void __cdecl Break_Trade(game::id_player p1_idx, game::id_player p2_idx);
+    void Break_Trade(game::s_game_state& state, game::id_player player, game::id_player target);
 
     void __cdecl Break_Research(game::id_player player1_idx, game::id_player player2_idx);
+    void Break_Research(game::s_game_state& state, game::id_player player, game::id_player target);
 
     void __cdecl Break_Tribute(game::id_player p1_idx, game::id_player p2_idx);
+    void Break_Tribute(game::s_game_state& state, game::id_player player, game::id_player target);
 
     void __cdecl Get_Break_Treaty_Message(game::id_player victim_idx, game::id_player actor_idx, int16_t* msg_id);
 

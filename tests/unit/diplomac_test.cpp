@@ -463,11 +463,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "diplomacy does not resolve missing
     const auto player = state.players.at(0).id;
     const auto before = state.players.at(0);
     const auto seed = game_random::Get_Random_Seed();
+    void (__cdecl* const cancellations[])(game::id_player, game::id_player) = {
+        diplomac::Break_Trade, diplomac::Break_Research, diplomac::Break_Tribute};
     for (const auto missing : {game::NO_PLAYER, game::id_player{65536}}) {
         diplomac::Change_Relations(-50, player, missing, 0, 0, 0);
         diplomac::Declare_War(missing, player);
         diplomac::Break_Treaties(player, missing);
-        for (const auto cancel : {diplomac::Break_Trade, diplomac::Break_Research, diplomac::Break_Tribute}) {
+        for (const auto cancel : cancellations) {
             cancel(player, missing);
             cancel(missing, player);
         }

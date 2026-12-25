@@ -91,6 +91,7 @@ namespace NEXTTURN {
         if (detached) {
             EVENTS::Event_Twiddle(world, tech_grant(), detached->placement);
             Reconcile_After_Events(world, detached->viewer, 0);
+            if (detached->council_policy) council::Run_Meeting(world, detached->viewer, *detached->council_policy, tech_grant());
             if (detached->council_checkpoint) detached->council_checkpoint(world);
         } else {
             EVENTS::Event_Twiddle();
