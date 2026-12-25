@@ -312,10 +312,13 @@ namespace COLCALC {
     }
 }
 
-namespace BOMB {
-    void __cdecl Apply_Bomb_Hits(s_combat_bomb_result*) {
+namespace ERICNET {
+    void __cdecl Remove_Building(game::s_game_state& state, game::id_colony colony, int16_t building) {
+        state.colonies.at(colony).buildings[building] = 0;
     }
+}
 
+namespace BOMB {
     void __cdecl Destroy_Colony(game::s_game_state& state, game::id_colony colony_id, int32_t) {
         auto& colony = state.colonies.at(colony_id);
         const auto id = colony.planet_id;

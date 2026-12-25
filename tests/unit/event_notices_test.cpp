@@ -167,6 +167,82 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplie
     DOCTEST_CHECK(game::current_state == *live_before);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaster and orbital damage in the supplied world") {
+    constexpr game::id_player owner{0}, attacker{1};
+    auto quake = std::make_unique<game::s_game_state>();
+    quake->player_count = 2;
+    quake->next_star_id = 70000;
+    quake->next_planet_id = 71000;
+    quake->next_colony_id = 72000;
+    quake->message_capacity[owner.id] = 4;
+    const auto keys = Add_Colony_(*quake, owner);
+    quake->players[owner.id].home_planet_id = keys.planet;
+    quake->players[attacker.id].home_planet_id = game::NO_PLANET;
+    auto& colony = quake->colonies.at(keys.colony);
+    std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+    colony.buildings[BUILDING_RESEARCH_LAB] = 1;
+    const s_colony_pop resident{.group = 0, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = owner};
+    const s_colony_pop android{.group = POP::RACE_ANDROID, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = owner};
+    colony.pop[0] = resident;
+    auto accident = std::make_unique<game::s_game_state>(*quake);
+    auto bombardment = std::make_unique<game::s_game_state>(*quake);
+    quake->events.records[EVENT_EARTHQUAKE] = {.player = owner, .status = 1, .colony_target = keys.colony};
+
+    auto& industrial_colony = accident->colonies.at(keys.colony);
+    industrial_colony.buildings[BUILDING_RESEARCH_LAB] = 0;
+    industrial_colony.n_pops = 5;
+    std::fill_n(industrial_colony.pop + 1, 4, android);
+    accident->events.records[EVENT_INDUSTRIAL_ACCIDENT] = {.player = owner, .status = 1, .planet_target = keys.planet};
+
+    auto& defended = bombardment->colonies.at(keys.colony);
+    defended.n_pops = 2;
+    defended.pop[1] = android;
+    defended.military[0] = 1;
+    const auto orbital_before = std::make_unique<game::s_game_state>(*bombardment);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const game::s_tech_grant_context context{};
+    const EVENTS::s_event_effects effects{}; // No monster events in these worlds.
+
+    EVENTS::Event_Twiddle(*quake, context, effects);
+    DOCTEST_CHECK(colony.buildings[BUILDING_RESEARCH_LAB] == 0);
+    DOCTEST_CHECK(colony.n_pops == 1);
+    DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].status == 5);
+    DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].amount == 0);
+    DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].max_amount == 1);
+    DOCTEST_CHECK(quake->random_seed == 2802067423u);
+
+    EVENTS::Event_Twiddle(*accident, context, effects);
+    DOCTEST_CHECK(industrial_colony.n_pops == 3);
+    for (int i = 0; i < industrial_colony.n_pops; ++i) DOCTEST_CHECK(POP::Is_Android(industrial_colony.pop[i]));
+    DOCTEST_CHECK(accident->events.records[EVENT_INDUSTRIAL_ACCIDENT].status == 5);
+    DOCTEST_CHECK(accident->random_seed == 229283573u);
+    DOCTEST_CHECK(*bombardment == *orbital_before);
+
+    s_combat_bomb_result result{};
+    result.attacker = factions::From_Player(attacker);
+    result.colony_id = keys.colony;
+    result.bio_hits_remaining = 2;
+    result.bomb_hits_remaining = 2;
+    BOMB::Apply_Bomb_Hits(*bombardment, result);
+    DOCTEST_CHECK(int(result.infantry_killed) == 1);
+    DOCTEST_CHECK(int(result.bio_pop_killed) == 1);
+    DOCTEST_CHECK(int(result.population_killed) == 2);
+    DOCTEST_CHECK(result.buildings_destroyed[BUILDING_RESEARCH_LAB] == 1);
+    DOCTEST_CHECK(int(result.total_hits_processed) == 2);
+    DOCTEST_CHECK(result.colony_wiped_out == 1);
+    DOCTEST_CHECK(int(bombardment->players[owner.id].colony_war_losses[attacker.id]) == 11);
+    DOCTEST_CHECK(bombardment->random_seed == 3256818826u);
+    DOCTEST_REQUIRE(bombardment->colonies.contains(keys.colony));
+    BOMB::Destroy_Colony(*bombardment, keys.colony, 1);
+    DOCTEST_CHECK(!bombardment->colonies.contains(keys.colony));
+    DOCTEST_CHECK(bombardment->planets.at(keys.planet).colony_id == game::NO_COLONY);
+    DOCTEST_REQUIRE(bombardment->message_count[owner.id] == 1);
+    const auto notice = bombardment->messages[0].View();
+    DOCTEST_CHECK(notice.msg_type == MSG_TYPE_LOST_COLONY);
+    DOCTEST_CHECK(notice.u.lost_colony.planet_id.get() == keys.planet);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effect timing and RNG in detached worlds") {
     constexpr game::id_player initial_victim{0}, next_victim{2};
     test::s_saved_value saved_virus{EVENTS::computer_virus};
@@ -205,13 +281,6 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     const EVENTS::s_event_effects effects{
-        .apply_colony_damage = [](game::s_game_state& state, s_combat_bomb_result& result) {
-            DOCTEST_CHECK(result.colony_id.get() == game::id_colony{72000});
-            DOCTEST_CHECK(result.is_planetary_hit == 1);
-            DOCTEST_CHECK(int(result.bomb_hits_remaining) == 1);
-            DOCTEST_CHECK(state.random_seed == 3554416254u); // Two impact draws precede the effect.
-            state.colonies.at(result.colony_id.get()).n_pops = 0;
-        },
         .spawn_monster = [](game::s_game_state& state, int16_t type, game::id_star target) {
             DOCTEST_CHECK(type == NONPLAYER_SHIP_TYPE_EEL);
             DOCTEST_CHECK(target == game::id_star{70000});

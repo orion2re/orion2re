@@ -930,6 +930,8 @@ orion2re_add_unit_test(test_events
     SOURCES
         tests/unit/events_test.cpp
     PRODUCTION_SOURCES
+        src/game/bomb.cpp
+        src/game/bomb_config.cpp
         src/game/events.cpp
         src/game/serialization.cpp
         src/game/ship_retirement.cpp

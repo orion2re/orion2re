@@ -275,42 +275,6 @@ namespace EVENTS {
         event.player = player_key;
     }
 
-    static void Allocate_Comet_Hit(game::s_game_state& state, game::id_colony colony_id, const s_event_effects& effects) {
-        s_combat_bomb_result result;
-        // Zero out the full result structure.
-        memset(&result, 0, sizeof(s_combat_bomb_result));
-
-        result.attacker = factions::From_Legacy(-1);
-        result.colony_id = colony_id;
-        result.is_planetary_hit = 1;
-
-        int16_t building_count = 0;
-        const auto* colony = &state.colonies.at(colony_id);
-
-        const int16_t building_slot_count = (int16_t)(sizeof(colony->buildings) / sizeof(colony->buildings[0]));
-        for (int16_t i = 0; i < building_slot_count; ++i) {
-            if (colony->buildings[i] != 0) {
-                building_count++;
-            }
-        }
-
-        // Potential hits based on sum of buildings and population
-        uint8_t population = (uint8_t)colony->n_pops;
-        int32_t random_val1 = game_random::Random(state, 3);
-        int32_t random_val2 = game_random::Random(state, 3);
-
-        int16_t hits = (int16_t)((random_val1 + random_val2) * (building_count + population) / 10);
-        if (hits == 0) {
-            hits = 1;
-        }
-
-        result.bomb_hits_remaining = hits;
-        result.is_bio_weapon = 0;
-        result.bio_hits_remaining = 0;
-
-        effects.apply_colony_damage(state, result);
-    }
-
     void __cdecl Event_Race_Eliminated(game::id_player player_key) {
         Event_Race_Eliminated(game::current_state, player_key);
     }
@@ -388,14 +352,10 @@ namespace EVENTS {
     }
 
     static int16_t Ship_Size_Points_At_Star(const game::s_game_state& state, game::id_star star);
-    static void Allocate_Earthquake_Hit(game::s_game_state& state, game::id_colony colony, int16_t* deaths,
-        int16_t* buildings, const s_event_effects& effects);
-    static void Allocate_Industrial_Accident_Hit(game::s_game_state& state, game::id_colony colony, const s_event_effects& effects);
     static game::id_player Get_Event_Victim(game::s_game_state& state, int8_t type);
 
     void __cdecl Event_Twiddle() {
         const s_event_effects live{
-            .apply_colony_damage = [](game::s_game_state&, s_combat_bomb_result& result) { BOMB::Apply_Bomb_Hits(&result); },
             .spawn_monster = [](game::s_game_state& state, int16_t type, game::id_star star) {
                 SHIPS::Build_Nonplayer_Ship(type, game::Star_Row(state, star), 1);
             },
@@ -468,7 +428,7 @@ namespace EVENTS {
                         } else {
                             event_data[i].turn_count--;
                             if (event_data[i].turn_count < 1) {
-                                Allocate_Comet_Hit(state, event_data[i].colony_target, effects);
+                                BOMB::Apply_Planetary_Impact(state, event_data[i].colony_target, BOMB::e_planetary_impact::comet);
                                 event_data[i].status = 5;
                             }
                         }
@@ -509,15 +469,18 @@ namespace EVENTS {
                     event_data[i].status = 5;
                     break;
 
-                case EVENT_EARTHQUAKE:
+                case EVENT_EARTHQUAKE: {
                     event_data[i].status = 5;
-                    Allocate_Earthquake_Hit(state, event_data[i].colony_target, &event_data[i].amount, &event_data[i].max_amount, effects);
+                    const auto result = BOMB::Apply_Planetary_Impact(state, event_data[i].colony_target, BOMB::e_planetary_impact::earthquake);
+                    event_data[i].amount = result.population_killed;
+                    event_data[i].max_amount = static_cast<int16_t>(std::ranges::count(result.buildings_destroyed, 1));
                     if (event_data[i].amount < 1 && event_data[i].max_amount < 1) {
                         event_data[i].status = 0;
                         event_data[i].player = legacy_world::Decode_Player_Slot(-1);
                     }
                     COLCALC::Recalculate_Colony_And_Player(state, event_data[i].colony_target);
                     break;
+                }
 
                 case EVENT_FREAK_ACCIDENT: {
                     auto* ship = Find_Event_Ship(state, event_data[i]);
@@ -551,7 +514,7 @@ namespace EVENTS {
                 case EVENT_INDUSTRIAL_ACCIDENT: {
                     const auto colony_id = state.planets.at(event_data[i].planet_target).colony_id;
                     if (colony_id != game::NO_COLONY) {
-                        Allocate_Industrial_Accident_Hit(state, colony_id, effects);
+                        BOMB::Apply_Planetary_Impact(state, colony_id, BOMB::e_planetary_impact::industrial_accident);
                         COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                     }
                     event_data[i].status = 5;
@@ -1828,51 +1791,6 @@ namespace EVENTS {
         return total_size_points;
     }
 
-    static void Allocate_Earthquake_Hit(game::s_game_state& state, game::id_colony colony_id,
-        int16_t* pop_killed, int16_t* buildings_destroyed_count, const s_event_effects& effects) {
-        s_combat_bomb_result result;
-        memset(&result, 0, sizeof(s_combat_bomb_result));
-
-        result.attacker = factions::From_Legacy(-1);
-        result.colony_id = colony_id;
-        result.is_planetary_hit = 1;
-
-        int16_t building_count = 0;
-        const auto& colony = state.colonies.at(colony_id);
-        const int16_t building_slot_count = std::size(colony.buildings);
-        for (int16_t i = 0; i < building_slot_count; ++i) {
-            if (colony.buildings[i] != 0) {
-                building_count++;
-            }
-        }
-
-        uint8_t population = colony.n_pops;
-        int16_t total_targets = building_count + population;
-
-        int32_t random1 = game_random::Random(state, 2);
-        int32_t random2 = game_random::Random(state, 3);
-        int16_t final_hits = (int16_t)(((random1 + random2) * total_targets) / 10);
-
-        if (final_hits == 0) {
-            final_hits = 1;
-        }
-
-        result.bomb_hits_remaining = final_hits;
-        result.bio_hits_remaining = 0;
-        result.is_bio_weapon = 0;
-
-        effects.apply_colony_damage(state, result);
-
-        *pop_killed = result.population_killed;
-        *buildings_destroyed_count = 0;
-
-        for (int16_t i = 0; i < building_slot_count; ++i) {
-            if (result.buildings_destroyed[i] == 1) {
-                *buildings_destroyed_count += 1;
-            }
-        }
-    }
-
     int16_t __cdecl Colony_Research_Points(game::id_colony colony_id) {
         return Colony_Research_Points(game::current_state, colony_id);
     }
@@ -2079,25 +1997,6 @@ namespace EVENTS {
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].amount = next_amount;
             }
         }
-    }
-
-    static void Allocate_Industrial_Accident_Hit(game::s_game_state& state, game::id_colony colony_id, const s_event_effects& effects) {
-        s_combat_bomb_result bomb_result;
-        memset(&bomb_result, 0, sizeof(s_combat_bomb_result));
-
-        bomb_result.attacker = factions::From_Legacy(-1);
-        bomb_result.colony_id = colony_id;
-        bomb_result.is_planetary_hit = 1;
-        bomb_result.bomb_hits_remaining = 1;
-        bomb_result.is_bio_weapon = 1;
-
-        int rand_val1 = game_random::Random(state, 3);
-        int rand_val2 = game_random::Random(state, 3);
-        int rand_sum = rand_val1 + rand_val2;
-
-        bomb_result.bio_hits_remaining = (int16_t)((rand_sum * (uint8_t)state.colonies.at(colony_id).n_pops) / 10);
-
-        effects.apply_colony_damage(state, bomb_result);
     }
 
     bool __cdecl Check_For_Event_Message() {
