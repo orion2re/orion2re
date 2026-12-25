@@ -136,6 +136,8 @@ namespace aidudes {
     void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x);
 
+    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x);
+
     /**
      * Lets the building AI finalize per-colony build choices after empire-wide decisions.
      */

@@ -21,6 +21,7 @@ namespace RUSS {
      */
     int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count);
+    std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count);
     int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count);
 
     /** Returns a weighted random index from a 16-bit weight table, or -1 when all weights are zero.
@@ -38,6 +39,7 @@ namespace RUSS {
     int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count);
     int16_t Get_Weighted_Choice_Int(game::s_game_state& state, const uint32_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count);
+    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count);
 
     /** Returns the display name for a star index, or a fallback name when out of range.
      * @param star_index Star table index to resolve.

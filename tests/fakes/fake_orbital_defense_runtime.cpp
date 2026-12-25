@@ -102,12 +102,12 @@ namespace TEST_ORBITAL_DEFENSE {
 } // namespace TEST_ORBITAL_DEFENSE
 
 namespace RUSS {
-    std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count) {
+    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state&, const uint32_t* weights, uint32_t count) {
         int16_t choice = Get_Weighted_Choice_Int(const_cast<uint32_t*>(weights), (int16_t)count);
         return choice < 0 ? std::nullopt : std::optional<uint32_t>{(uint32_t)choice};
     }
 
-    std::optional<uint32_t> Choose_Weighted_Index_U16(const uint16_t* weights, uint32_t count) {
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
         int16_t choice = Get_Weighted_Choice_Short(weights, (int16_t)count);
         return choice < 0 ? std::nullopt : std::optional<uint32_t>{(uint32_t)choice};
     }

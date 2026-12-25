@@ -183,11 +183,10 @@ namespace aileader {
 }
 
 namespace AIBUILD {
-    void __cdecl Compute_Empire_Building_Needs(AIDATA::s_state*, game::s_game_state&, int16_t) {}
 }
 
 namespace aidudes {
-    void __cdecl All_Colony_AI(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t, int32_t, int16_t) {}
+    void Run_Colony_AI(game::s_game_state&, AIDATA::s_state&, int16_t) {}
 }
 
 namespace AIMOVE {

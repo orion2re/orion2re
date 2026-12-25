@@ -567,6 +567,8 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     DOCTEST_SUBCASE("the colony key exists only in the supplied world") { live.colonies.clear(); }
     const auto live_colonies = live.colonies;
     const auto live_player = live.players[0];
+    const auto live_seed = game_random::Get_Random_Seed();
+    world->random_seed = 0;
     AIBUILD::Empire_Buy_Outright(&ai, world.get(), game::id_player{0});
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(static_cast<int>(order.bought_outright) == 50);
@@ -575,6 +577,8 @@ DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses 
     DOCTEST_CHECK(world->players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(live.players[0] == live_player);
     DOCTEST_CHECK(live.colonies == live_colonies);
+    DOCTEST_CHECK(world->random_seed == 12345u);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
 DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system queues") {
@@ -709,9 +713,10 @@ DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player
         ai.players[0].empire.colony_count = 2;
         ai.players[0].refits.push_back({key, 500});
         const auto seed = game_random::Get_Random_Seed();
-        game_random::Set_Random_Seed(1);
+        world->random_seed = 1;
         aidudes::Do_Ship_Upgrade_Cheats(&ai, &ctx);
-        game_random::Set_Random_Seed(seed);
+        DOCTEST_CHECK(world->random_seed == 2524885223u);
+        DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
         DOCTEST_CHECK(ai.players[0].refits.empty());
     }
     const auto& installed = world->ships.at(key).d;
@@ -826,6 +831,93 @@ DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied col
     DOCTEST_CHECK(live.players[0] == old_player);
 }
 
+DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the supplied empire") {
+    test::s_game_state fixture;
+    constexpr game::id_player owner{0}, rival{1};
+    constexpr game::id_ship escort{90000};
+    auto world = std::make_unique<game::s_game_state>();
+    auto& state = *world;
+    state.player_count = 2;
+    state.stardate = 35000;
+    state.rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(state, {.star_id = *star,
+        .gravity_class = PLANET_GRAVITY_NORMAL_G, .food_per_farmer = 16});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(state, {.owner = owner, .planet_id = *planet, .n_pops = 3});
+    DOCTEST_REQUIRE(colony);
+    state.planets.at(*planet).colony_id = *colony;
+    state.stars.at(*star).orbit_planet_ids[0] = *planet;
+    state.stars.at(*star).has_colony.set(owner);
+
+    auto& player = state.players[owner.id];
+    player.objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
+    player.do_not_research = 1;
+    player.bc = 1000;
+    player.home_planet_id = *planet;
+    player.traits[TRAIT_SPYING_BONUS] = 100;
+    state.players[rival.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[rival.id].home_planet_id = game::NO_PLANET;
+    BILL::Set_Their_Spy_Number(state, owner, owner, 2);
+    BILL::Set_Their_Spy_Number(state, rival, owner, 4);
+    auto& order = state.colonies.at(*colony);
+    std::ranges::fill(order.producing, COLONY_PRODUCTION_NONE);
+    order.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    order.production_spent = 50;
+    order.production[ECON_INDUSTRY] = 5;
+    for (int i = 0; i < order.n_pops; ++i) {
+        order.pop[i] = {.group = 0, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = owner};
+    }
+    test::s_saved_value saved_factory_cost{TECHDATA::buildings[BUILDING_AUTOMATED_FACTORY].cost};
+    TECHDATA::buildings[BUILDING_AUTOMATED_FACTORY].cost = 100;
+    const auto price = COLCALC::Colony_Cost_To_Buy_Producing_Product(state, &order);
+    DOCTEST_REQUIRE(price > 0);
+
+    s_ship_data ship{.id = escort};
+    ship.owner = factions::From_Player(owner);
+    ship.officer_id = game::NO_LEADER;
+    ship.position.Set({game::e_ship_location::at_star, *star});
+    ship.d.ship_type = SHIP_TYPE_COMBAT;
+    ship_slots::Resize(state, 1);
+    ship_slots::Put(state, 0, ship);
+    AIDATA::s_state ai{};
+    ai.players[owner.id].empire.contact_count = 1;
+    ai.ships[escort].strengths[rival.id] = 100;
+    ai.colonies[*colony].other_player_arrivals = 1;
+
+    auto poor = std::make_unique<game::s_game_state>(state);
+    poor->players[owner.id].bc = 0;
+    BILL::Set_Their_Spy_Number(*poor, owner, owner, spy::MAX_SPIES_PER_TARGET);
+    auto poor_ai = ai;
+    game::current_state = state;
+    BILL::Set_Their_Spy_Number(game::current_state, owner, owner, 25);
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    aidudes::Run_Colony_AI(state, ai, 0);
+    DOCTEST_CHECK(ai.players[owner.id].build.spies.current == 2);
+    DOCTEST_CHECK(ai.players[owner.id].build.spies.additional_wanted == 3);
+    DOCTEST_CHECK(ai.players[owner.id].colony_work.complete);
+    DOCTEST_CHECK(order.producing[0] == BUILDING_AUTOMATED_FACTORY);
+    DOCTEST_CHECK(order.bought_outright == 50);
+    DOCTEST_CHECK(player.bc == 1000 - price);
+    DOCTEST_CHECK(state.random_seed == 229283573u); // Three needs rolls, rush buy, freighter check.
+
+    aidudes::Run_Colony_AI(*poor, poor_ai, 0);
+    DOCTEST_CHECK(poor_ai.players[owner.id].build.spies.current == spy::MAX_SPIES_PER_TARGET);
+    DOCTEST_CHECK(poor_ai.players[owner.id].build.spies.additional_wanted == 0);
+    DOCTEST_CHECK(poor_ai.players[owner.id].colony_work.complete);
+    DOCTEST_CHECK(poor->colonies.at(*colony).bought_outright == 0);
+    DOCTEST_CHECK(poor->players[owner.id].bc == 0);
+    DOCTEST_CHECK(poor->random_seed == 2802067423u); // Two needs rolls and freighter check.
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("detached empire production recalculates the world whose order changed") {
     test::s_game_state fixture;
     auto& live = game::current_state;
@@ -906,6 +998,8 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
 
     const auto live_player = live.players[0];
     const auto live_next_id = live.next_ship_id;
+    const auto live_seed = game_random::Get_Random_Seed();
+    world->random_seed = 0;
     aidudes::Assign_Empire_Building(&ai, world.get(), 0, 1, 35000, 0, game::id_player{0});
     const auto key = game::Queued_Ship_Key(order.producing[0]);
     DOCTEST_REQUIRE(key == game::id_ship{90000});
@@ -919,6 +1013,8 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
     DOCTEST_CHECK(live.ship_generations[0] == 0);
     DOCTEST_CHECK(live.next_ship_id == live_next_id);
     DOCTEST_CHECK(live.players[0] == live_player);
+    DOCTEST_CHECK(world->random_seed == 3554416254u);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
 
 DOCTEST_TEST_CASE("blockaded colonists farm according to their own planet's food output") {

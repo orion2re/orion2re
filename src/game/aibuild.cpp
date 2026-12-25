@@ -169,7 +169,7 @@ namespace AIBUILD {
         if (world.player_count > 0) {
             for (int16_t owner = 0; owner < world.player_count; ++owner) {
                 for (int16_t target = 0; target < world.player_count; ++target) {
-                    int16_t spy_count = BILL::Get_Their_Spy_Number(world.players[owner].id, world.players[target].id);
+                    int16_t spy_count = BILL::Get_Their_Spy_Number(world, world.players[owner].id, world.players[target].id);
                     ai->players[owner].build.spies.current += (int8_t)spy_count;
                 }
             }
@@ -277,7 +277,7 @@ namespace AIBUILD {
         needs.ship_sizes.target_ship_size = highest_ship_size_idx + 1;
         if (max_strength_vs_ships < needs.combat_strength.total ||
             info.reachable_player_count == 0) {
-            int32_t rand_val = game_random::Random(2);
+            int32_t rand_val = game_random::Random(*world, 2);
             needs.ship_sizes.target_ship_size = highest_ship_size_idx + 1 + rand_val + (is_militarist ? 1 : 0) - 1;
         }
 
@@ -338,7 +338,7 @@ namespace AIBUILD {
         int32_t current_need = needs.combat_strength.additional_wanted;
         if (current_need == 0 || world->players[player_idx].command_points_used < world->players[player_idx].command_points) {
             if (info.reachable_player_count > 0) {
-                if (game_random::Random(10 - (is_militarist ? 1 : 0)) == 1) {
+                if (game_random::Random(*world, 10 - (is_militarist ? 1 : 0)) == 1) {
                     needs.combat_strength.additional_wanted += (is_militarist ? 4 : 0) + 1;
                 }
             }
@@ -370,7 +370,7 @@ namespace AIBUILD {
 
         needs.spies.additional_wanted = 0;
         if (needs.combat_strength.total > 0) {
-            const int32_t spy_limit = spy::MAX_SPIES_PER_TARGET - BILL::Get_Their_Spy_Number(player_id, player_id);
+            const int32_t spy_limit = spy::MAX_SPIES_PER_TARGET - BILL::Get_Their_Spy_Number(*world, player_id, player_id);
             if (info.contact_count > 0 && spy_limit > 0) {
                 int32_t current_spies = needs.spies.current;
                 if (current_spies < max_spies) {
@@ -378,11 +378,11 @@ namespace AIBUILD {
                 }
 
                 int32_t spy_trait = world->players[player_idx].traits[TRAIT_SPYING_BONUS];
-                if (current_spies < max_spies + 2 && (int32_t)game_random::Random(100) <= spy_trait) {
+                if (current_spies < max_spies + 2 && (int32_t)game_random::Random(*world, 100) <= spy_trait) {
                     needs.spies.additional_wanted++;
                 }
 
-                if (world->players[player_idx].objectives == PLAYER_OBJECTIVE_DIPLOMATIC && game_random::Random(2) == 1) {
+                if (world->players[player_idx].objectives == PLAYER_OBJECTIVE_DIPLOMATIC && game_random::Random(*world, 2) == 1) {
                     needs.spies.additional_wanted++;
                 }
 
@@ -391,7 +391,7 @@ namespace AIBUILD {
                     int32_t cap = info.contact_count * ((world->players[player_idx].traits[TRAIT_SPYING_BONUS] > 0 ? 1 : 0) + 1) * 2;
                     if (cap < current_spies) {
                         if (spy_need < 2) {
-                            if (world->players[player_idx].traits[TRAIT_SPYING_BONUS] < 1 && game_random::Random(4) != 1) {
+                            if (world->players[player_idx].traits[TRAIT_SPYING_BONUS] < 1 && game_random::Random(*world, 4) != 1) {
                                 needs.spies.additional_wanted = 0;
                             } else {
                                 needs.spies.additional_wanted = 1;
@@ -499,7 +499,7 @@ namespace AIBUILD {
                 }
             }
 
-            chosen_colony = RUSS::Choose_Weighted_Index_U16(weights, candidates.size());
+            chosen_colony = RUSS::Choose_Weighted_Index_U16(*world, weights, candidates.size());
             if (chosen_colony) {
                 const auto id = candidates[*chosen_colony];
                 COLCALC::Colony_Buy_Outright(*world, id);
