@@ -97,10 +97,12 @@ namespace antarans {
     /// Removes one ship of the given size from the defensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.
     void __cdecl Kill_Antaran_Defensive_Ship(int16_t ship_idx);
+    void Kill_Antaran_Defensive_Ship(game::s_game_state& state, int16_t ship_idx);
 
     /// Removes one ship of the given size from the offensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.
     void __cdecl Kill_Antaran_Offensive_Ship(int16_t ship_idx);
+    void Kill_Antaran_Offensive_Ship(game::s_game_state& state, int16_t ship_idx);
 
     /// Returns the number of stardate ticks since the Antaran timeline baseline.
     int32_t __cdecl Delta_Stardate();

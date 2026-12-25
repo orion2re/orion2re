@@ -271,6 +271,7 @@ namespace CMBTSPEC {
 
 namespace COMBAT {
     void __cdecl Apply_Damage_To_Qship(int16_t, int16_t) {}
+    void Apply_Damage_To_Qship(s_qship&, int16_t) {}
 } // namespace COMBAT
 
 namespace CMBTMOV1 {
@@ -300,6 +301,9 @@ namespace struct_ {
 } // namespace struct_
 
 namespace OFFICER {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader leader) {
+        return Owned_Officer_Level(leader);
+    }
     int16_t __cdecl Owned_Officer_Level(game::id_leader) {
         return 0;
     }

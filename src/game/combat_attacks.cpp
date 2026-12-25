@@ -4,9 +4,7 @@
 #include "lua/lua_game.h"
 
 namespace COMBAT {
-    static void Apply_Damage_To_Qship(s_qship& ship, int16_t damage);
-
-    static int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx) {
+    int16_t QGet_Target(game::s_game_state& world, const game::s_combat_context& battle, int16_t ship_idx) {
         const auto* ships = battle.qcombat_data;
         int8_t player = factions::Legacy_Code(ships[ship_idx].player);
         int16_t target_count = 0;
@@ -46,22 +44,30 @@ namespace COMBAT {
     }
 
     void __cdecl Stellar_Converter_Attack(int16_t target_idx) {
+        Stellar_Converter_Attack(game::current_combat, target_idx);
+    }
+
+    void Stellar_Converter_Attack(game::s_combat_context& battle, int16_t target_idx) {
         for (int i = 0; i < 4; ++i) {
             Apply_Damage_To_Qship(
-                target_idx,
+                battle.qcombat_data[target_idx],
                 TECHDATA::weapons[WEAPON_STELLAR_CONVERTER].strat_max_damage);
         }
     }
 
     int16_t __cdecl QGet_Target_SC(int16_t attacker_idx) {
-        int8_t attacker_player = factions::Legacy_Code(MOX::qcombat_data[attacker_idx].player);
+        return QGet_Target_SC(game::current_combat, attacker_idx);
+    }
+
+    int16_t QGet_Target_SC(const game::s_combat_context& battle, int16_t attacker_idx) {
+        int8_t attacker_player = factions::Legacy_Code(battle.qcombat_data[attacker_idx].player);
         int16_t target_idx = -1;
         int16_t max_hits_remaining = 0;
 
         // The loop starts at ship index 1, effectively ignoring index 0
-        if (MOX::combat_total_ship_count > 1) {
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                s_qship* ship = &MOX::qcombat_data[i];
+        if (battle.combat_total_ship_count > 1) {
+            for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
+                const auto* ship = &battle.qcombat_data[i];
 
                 // Target must belong to a different player and be active
                 if (factions::Legacy_Code(ship->player) != attacker_player && ship->status == 0 /* Active */) {
@@ -192,7 +198,11 @@ namespace COMBAT {
     }
 
     void __cdecl Strat_Special_Attack(int16_t attacker_idx, int16_t target_idx) {
-        s_qship* attacker = &MOX::qcombat_data[attacker_idx];
+        Strat_Special_Attack(game::current_state, game::current_combat, attacker_idx, target_idx);
+    }
+
+    void Strat_Special_Attack(game::s_game_state& world, game::s_combat_context& battle, int16_t attacker_idx, int16_t target_idx) {
+        s_qship* attacker = &battle.qcombat_data[attacker_idx];
         int16_t weapon_id = attacker->special_weapon_id;
         int16_t count = INITSHIP::Strat_Special_Weapon_Count((uint32_t)attacker->size);
 
@@ -207,12 +217,13 @@ namespace COMBAT {
                 int16_t min_dmg = TECHDATA::weapons[weapon_id].strat_min_damage;
                 int16_t max_dmg = TECHDATA::weapons[weapon_id].strat_max_damage;
 
-                int damage_roll = min_dmg + game_random::Random(max_dmg - min_dmg + 1) - 1;
+                int damage_roll = min_dmg + game_random::Random(world, max_dmg - min_dmg + 1) - 1;
 
-                COMBAT::Apply_Damage_To_Qship(target_idx, (int16_t)damage_roll);
+                auto& target = battle.qcombat_data[target_idx];
+                Apply_Damage_To_Qship(target, (int16_t)damage_roll);
 
-                if (MOX::qcombat_data[target_idx].status == 1 /* Destroyed */) {
-                    target_idx = COMBAT::QGet_Target(attacker_idx);
+                if (target.status == 1 /* Destroyed */) {
+                    target_idx = QGet_Target(world, battle, attacker_idx);
                 }
 
                 count--;
@@ -257,7 +268,7 @@ namespace COMBAT {
         Apply_Damage_To_Qship(MOX::qcombat_data[qship_idx], damage);
     }
 
-    static void Apply_Damage_To_Qship(s_qship& target, int16_t damage) {
+    void Apply_Damage_To_Qship(s_qship& target, int16_t damage) {
         auto* ship = &target;
         int16_t applied_damage;
 

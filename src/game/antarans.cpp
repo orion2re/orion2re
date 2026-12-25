@@ -378,7 +378,11 @@ namespace antarans {
     }
 
     void __cdecl Kill_Antaran_Defensive_Ship(int16_t ship_idx) {
-        auto& fleet = game::current_state.antarans;
+        Kill_Antaran_Defensive_Ship(game::current_state, ship_idx);
+    }
+
+    void Kill_Antaran_Defensive_Ship(game::s_game_state& state, int16_t ship_idx) {
+        auto& fleet = state.antarans;
         int32_t defensive_count = (int32_t)fleet.defensive_ships[ship_idx] - 1;
 
         if (defensive_count < 1) {
@@ -400,7 +404,11 @@ namespace antarans {
     }
 
     void __cdecl Kill_Antaran_Offensive_Ship(int16_t ship_idx) {
-        auto& ships = game::current_state.antarans.offensive_ships;
+        Kill_Antaran_Offensive_Ship(game::current_state, ship_idx);
+    }
+
+    void Kill_Antaran_Offensive_Ship(game::s_game_state& state, int16_t ship_idx) {
+        auto& ships = state.antarans.offensive_ships;
         int32_t count = (int32_t)ships[ship_idx] - 1;
 
         if (count < 1) {
@@ -409,7 +417,7 @@ namespace antarans {
 
         ships[ship_idx] = (int16_t)count;
 
-        Restock_Antaran_Ship(ship_idx);
+        Restock_Antaran_Ship(state, ship_idx);
     }
 
     void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx) {

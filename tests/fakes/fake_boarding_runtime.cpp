@@ -326,6 +326,9 @@ namespace MOX {
 } // namespace MOX
 
 namespace OFFICER {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader leader) {
+        return Owned_Officer_Level(leader);
+    }
     void __cdecl Kill_Officer(game::id_leader officer) {
         killed_officer = leader_slots::Encode(officer);
     }

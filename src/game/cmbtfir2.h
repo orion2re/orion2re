@@ -56,6 +56,7 @@ namespace CMBTFIR2 {
 
     /** Returns the helmsman combat bonus granted by the specified leader. */
     int16_t __cdecl Helmsman_Bonus(game::id_leader leader_idx);
+    int16_t Helmsman_Bonus(const game::s_game_state& world, game::id_leader leader);
 
     inline int16_t Officer_Ship_Combat_Bonus(uint32_t skills, uint32_t basic, uint32_t advanced, int16_t level) {
         if (skills & basic) return static_cast<int16_t>((level + 1) * 5);
@@ -65,9 +66,11 @@ namespace CMBTFIR2 {
 
     /** Returns the weaponry combat bonus granted by the specified leader. */
     int16_t __cdecl Weaponry_Bonus(game::id_leader leader_idx);
+    int16_t Weaponry_Bonus(const game::s_game_state& world, game::id_leader leader);
 
     /** Returns the engineer repair bonus granted by the specified leader. */
     int16_t __cdecl Engineer_Bonus(game::id_leader leader_idx);
+    int16_t Engineer_Bonus(const game::s_game_state& world, game::id_leader leader);
 
     /** Returns the fighter-pilot combat bonus granted by the specified leader. */
     int16_t __cdecl Fighter_Pilot_Bonus(game::id_leader leader_idx);
@@ -80,12 +83,14 @@ namespace CMBTFIR2 {
 
     /** Returns the ordnance bonus granted by the specified leader. */
     int16_t __cdecl Leader_Ordnance_Bonus(game::id_leader leader_idx);
+    int16_t Leader_Ordnance_Bonus(const game::s_game_state& world, game::id_leader leader);
 
     /** Returns the highest ordnance bonus among active ships owned by a player. */
     int16_t __cdecl Get_Fleet_Ordnance_Bonus(game::owner_slot owner);
 
     /** Applies the Artemis Net effect to eligible combat units. */
     bool __cdecl Apply_Combat_Artemis_Net(char strategic);
+    bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_combat_context& battle);
 
     /** Captures the synchronized random seed used by subsequent Artemis Net combats. */
     void __cdecl Save_Artemis_Random_Seed();
