@@ -433,25 +433,29 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Max_Defensive_Fire_Range(int16_t ship_idx) {
+        return Max_Defensive_Fire_Range(game::current_state, game::current_combat, ship_idx);
+    }
+
+    int16_t Max_Defensive_Fire_Range(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx) {
         int16_t min_range = -1;
+        const auto& ship = combat.combat_data[ship_idx];
 
         for (int i = 0; i < 8; ++i) {
-            uint16_t weapon_id = MOX::combat_data[ship_idx].weapons[i].weapon_id;
+            uint16_t weapon_id = ship.weapons[i].weapon_id;
             if ((int16_t)weapon_id > 0 &&
                 TECHDATA::weapons[(int16_t)weapon_id].type == WEAPON_TYPE_BEAM &&
-                (MOX::combat_data[ship_idx].weapons[i].specials & 6) == 0 &&
-                MOX::combat_data[ship_idx].weapons[i].shots_left > 0) {
+                (ship.weapons[i].specials & 6) == 0 &&
+                ship.weapons[i].shots_left > 0) {
                 min_range = 24;
             }
         }
 
-        if (min_range > 0 && MOX::combat_total_ship_count > 1) {
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                if (factions::Legacy_Code(MOX::combat_data[ship_idx].owner) != factions::Legacy_Code(MOX::combat_data[i].owner) &&
-                    MOX::combat_data[i].is_captured == 0 &&
-                    MOX::combat_data[i].unit_status == 0) {
-                    int16_t move_cost = CMBTMOV1::Move_Cost(i, (int16_t)MOX::combat_data[ship_idx].x, (int16_t)MOX::combat_data[ship_idx].y);
-                    int16_t current_speed = COMBAT1::Calc_Current_Speed(i);
+        if (min_range > 0 && combat.combat_total_ship_count > 1) {
+            for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
+                const auto& target = combat.combat_data[i];
+                if (target.owner != ship.owner && target.is_captured == 0 && target.unit_status == 0) {
+                    int16_t move_cost = CMBTMOV1::Move_Cost(combat, i, ship.x, ship.y);
+                    int16_t current_speed = COMBAT1::Calc_Current_Speed(world, combat, i);
                     int16_t range = 1;
                     if (move_cost - current_speed > 1) {
                         range = move_cost - current_speed;

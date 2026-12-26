@@ -223,8 +223,11 @@ namespace COMBINIT {
     }
 
     int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
+        return Has_Operational_Combat_Special(MOX::combat_data[ship_idx], special_id);
+    }
+
+    bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t special_id) {
         const uint8_t mask = (uint8_t)(1u << (special_id % 8));
-        const s_combat_data& ship = MOX::combat_data[ship_idx];
         return (ship.special_device_flags[special_id / 8] & mask) != 0 &&
             (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
     }
@@ -276,6 +279,10 @@ namespace COMBAT {
 
 namespace CMBTMOV1 {
     int16_t __cdecl Move_Cost(int16_t, int16_t, int16_t) {
+        return 6;
+    }
+
+    int16_t Move_Cost(const game::s_combat_context&, int16_t, int16_t, int16_t) {
         return 6;
     }
 

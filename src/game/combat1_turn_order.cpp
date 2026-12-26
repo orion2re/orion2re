@@ -85,9 +85,8 @@ namespace COMBAT1 {
         int16_t count = 0;
         for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
             const auto& ship = combat.combat_data[i];
-            if (ship.unit_status != 0 || ship.is_captured != 0) continue;
-            if (!initiative && (ship.owner != active_owner || ship.stasis_source_idx != COMBAT_SHIP_NONE)) continue;
-            if (time_warp_only && !COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_TIME_WARP_FACILITATOR)) continue;
+            if ((!initiative && ship.owner != active_owner) ||
+                !Combat_Ship_Participates_In_Turn_Order(ship, initiative, time_warp_only)) continue;
             combat.ship_turn_order[count++] = i;
         }
         return count;

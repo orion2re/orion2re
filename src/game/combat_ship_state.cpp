@@ -1,17 +1,16 @@
 #include "pch.h"
 
 namespace COMBAT1 {
-    static int16_t Maximum_Combat_Speed(int16_t ship_idx) {
-        s_combat_data& ship = MOX::combat_data[ship_idx];
+    static int16_t Maximum_Combat_Speed(const game::s_game_state& world, const s_combat_data& ship) {
         int16_t speed = (uint8_t)ship.combat_speed_base;
 
-        if (struct_::Test_Bit_Field(
+        if (struct_::Read_Bit_Field(
                 ship.special_device_flags, SPECIAL_AUGMENTED_ENGINES) != 0) {
             speed += DESIGN::augmented_engines_speed_bonus;
         }
 
         if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < MAX_PLAYERS &&
-            game::current_state.players.at(factions::Player(ship.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
+            world.players.at(factions::Player(ship.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
             speed += td_combat_speed_bonus;
         }
 
@@ -32,7 +31,7 @@ namespace COMBAT1 {
             ship.movement_left = Adjust_Movement_After_Speed_Change(
                 old_speed,
                 new_speed,
-                Maximum_Combat_Speed(ship_idx),
+                Maximum_Combat_Speed(game::current_state, ship),
                 ship.movement_left,
                 &game::current_combat.movement_reserve[ship_idx]);
             ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(ship_idx);
@@ -68,24 +67,17 @@ namespace COMBAT1 {
     }
 
     void __cdecl Update_Phasing_Cloak_Timers(bool time_warp_only) {
-        if (MOX::combat_total_ship_count <= 0) {
-            return;
-        }
+        Update_Phasing_Cloak_Timers(game::current_combat, time_warp_only, [](int16_t idx) {
+            CMBTSPEC::Draw_Cloak(idx, 5);
+            CMBTSPEC::Draw_Cloak(idx, 1);
+        });
+    }
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            if (Combat_Ship_Is_Functional(i) == 0) {
-                continue;
-            }
-            if (time_warp_only &&
-                COMBINIT::Does_Combat_Ship_Have_Special(
-                    i, SPECIAL_TIME_WARP_FACILITATOR) == 0) {
-                continue;
-            }
-
-            s_combat_data* ship = &MOX::combat_data[i];
-            if (ship->special_status_flag != 4 ||
-                COMBINIT::Does_Combat_Ship_Have_Special(
-                    i, SPECIAL_PHASING_CLOAK) == 0) {
+    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only, void (*draw_cloak)(int16_t)) {
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            auto* ship = &combat.combat_data[i];
+            if (!Combat_Ship_Participates_In_Pass(*ship, time_warp_only) || ship->special_status_flag != 4 ||
+                !COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_PHASING_CLOAK)) {
                 continue;
             }
 
@@ -94,21 +86,20 @@ namespace COMBAT1 {
             }
 
             if (ship->special_status_timer == 0) {
-                CMBTSPEC::Draw_Cloak(i, 5);
-                CMBTSPEC::Draw_Cloak(i, 1);
+                if (draw_cloak) draw_cloak(i);
                 ship->special_status_flag = 1;
             }
         }
     }
 
     void __cdecl Init_Ship_For_Start_Of_Turn(int16_t ship_idx) {
-        int16_t is_captured_now = CMBTFIR2::Being_Captured(ship_idx);
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+        Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, ship_idx);
+    }
 
-        ship->combat_status_flags = 0;
-        if (is_captured_now != 0) {
-            CMBTFIR2::Set_Capturing_Flag(ship_idx);
-        }
+    void Init_Ship_For_Start_Of_Turn(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx) {
+        auto* ship = &combat.combat_data[ship_idx];
+        constexpr uint8_t capturing_flag = 1 << 4;
+        ship->combat_status_flags &= capturing_flag;
         ship->field42_0x49 = 0;
 
         if (ship->is_captured == 1) {
@@ -119,20 +110,19 @@ namespace COMBAT1 {
                 ship->weapons[i].status = 0;
             }
             ship->ai_range_tactic =
-                (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(ship_idx);
+                (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(world, combat, ship_idx);
             return;
         }
 
-        int16_t stasis_count = Get_Number_Of_Ships_In_Stasis(ship_idx);
-        int16_t speed = Calc_Current_Speed(ship_idx);
+        int16_t stasis_count = Get_Number_Of_Ships_In_Stasis(combat, ship_idx);
+        int16_t speed = Calc_Current_Speed(world, combat, ship_idx);
         ship->current_speed = speed;
         ship->movement_left = speed;
-        game::current_combat.movement_reserve[ship_idx] = Maximum_Combat_Speed(ship_idx) - speed;
+        combat.movement_reserve[ship_idx] = Maximum_Combat_Speed(world, *ship) - speed;
 
         if (ship->special_status_flag < 4 &&
             ship->special_status_timer != 0 &&
-            COMBINIT::Does_Combat_Ship_Have_Special(
-                ship_idx, SPECIAL_PHASING_CLOAK) != 0) {
+            COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_PHASING_CLOAK)) {
             ship->special_status_flag = 6;
         }
         if (ship->special_status_flag == 2) {
@@ -162,13 +152,13 @@ namespace COMBAT1 {
                 slot->active = 1;
             }
 
-            if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_HYPER_X_CAPACITORS) != 0) {
+            if (COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_HYPER_X_CAPACITORS)) {
                 if (TECHDATA::weapons[slot->weapon_id].type == WEAPON_TYPE_BEAM && slot->status != 1) {
                     slot->status = 2;
                 }
             }
 
-            if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_FAST_MISSILE_RACKS) != 0) {
+            if (COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_FAST_MISSILE_RACKS)) {
                 if (TECHDATA::weapons[slot->weapon_id].type == WEAPON_TYPE_MISSILE && slot->status != 1) {
                     slot->status = 2;
                 }
@@ -183,8 +173,8 @@ namespace COMBAT1 {
 
         if (continuous_bhg != 0) {
             int16_t active_target_count = 0;
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                if (MOX::combat_data[i].black_hole_source_idx == ship_idx) {
+            for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+                if (combat.combat_data[i].black_hole_source_idx == ship_idx) {
                     active_target_count++;
                 }
             }
@@ -204,7 +194,7 @@ namespace COMBAT1 {
             }
         }
         ship->ai_range_tactic =
-            (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(ship_idx);
+            (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(world, combat, ship_idx);
     }
 
     void __cdecl Remove_Continuing_Effect_Specials(int16_t source_idx) {

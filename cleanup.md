@@ -175,11 +175,15 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           reactivation, shield recharge, and black-hole collapse scheduling
           use the supplied combat context. The live adapter still executes
           actions and presentation at the original checkpoints.
-    - [ ] Move the unit action path off the live arena: turn preparation and
-          movement/retreat, then firing, missile/fighter resolution, damage,
-          boarding, and AI decisions. Use the same rules for live and detached
-          execution and keep RNG with the supplied world. Move the remaining
-          stat refresh, repair, and special-state updates used by those paths.
+    - [x] Pass the world and arena through tactical speed, defensive range,
+          and start-of-turn preparation. Use arena data for cloak timers,
+          movement and turning costs, and pending retreat eligibility.
+    - [ ] Move actual movement and retreat actions off the live arena,
+          including rotation, defensive fire, and cleanup of continuing
+          effects. Then convert firing, missile/fighter resolution, damage,
+          boarding, and AI decisions. Share the live and detached rules and
+          keep RNG with the supplied world. Move remaining stat refresh,
+          repair, and special-state updates as their consumers are converted.
     - [ ] Compose a caller-owned deployment and interception setup, actual
           action execution, and persistent aftermath. Validate an encounter
           that exercises real actions across separate worlds and arenas down
@@ -190,6 +194,10 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       ASan/UBSan targets passed. All 1,000 pinned strategic turns matched;
       this is not end-to-end tactical parity. Receipts:
       `out/oracle-validation/tactical-round-8k8_yx_q/`.
+      Turn-preparation checkpoint: 11 focused targets and all 135 macOS
+      ASan/UBSan targets passed. All 1,000 pinned strategic turns matched;
+      the live retreat adapter still owns rotation and its combat effects.
+      Receipts: `out/oracle-validation/tactical-prepare-lcsxvwk3/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

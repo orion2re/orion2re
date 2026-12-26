@@ -105,6 +105,44 @@ DOCTEST_TEST_CASE("tactical pass eligibility and victory read the supplied arena
     DOCTEST_CHECK(COMBAT1::Evaluate_Combat_Outcome(*context, true, 50).winner == 1);
 }
 
+DOCTEST_TEST_CASE("separate tactical arenas quote moves and gate retreats independently") {
+    std::array<s_combat_data, 3> units{};
+    auto arena = std::make_unique<game::s_combat_context>();
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    units[0].unit_status = 5;
+    auto& ship = units[1];
+    auto& enemy = units[2];
+    ship.owner = game::owner_slot{0};
+    enemy.owner = game::owner_slot{1};
+    ship.stasis_source_idx = enemy.stasis_source_idx = COMBAT_SHIP_NONE;
+    ship.current_speed = 10;
+    ship.is_retreating = 1;
+
+    const auto base_cost = CMBTMOV1::Move_Cost(*arena, 1, 3, 0);
+    struct_::Set_Bit_Field(ship.special_device_flags, SPECIAL_INERTIAL_NULLIFIER);
+    DOCTEST_CHECK(CMBTMOV1::Move_Cost(*arena, 1, 3, 0) == 3);
+    struct_::Set_Bit_Field(ship.special_device_damage_flags, SPECIAL_INERTIAL_NULLIFIER);
+    DOCTEST_CHECK(CMBTMOV1::Move_Cost(*arena, 1, 3, 0) == base_cost);
+
+    const auto execute = +[](game::s_combat_context& combat, int16_t unit) {
+        combat.combat_data[unit].is_retreating = 2;
+        combat.cur_ship = unit;
+    };
+    const auto live_ship = game::current_combat.cur_ship;
+    struct_::Set_Bit_Field(enemy.special_device_flags, SPECIAL_WARP_DISSIPATOR);
+    COMBAT1::Process_Retreating_Ships(*arena, ship.owner, false, false, *execute);
+    DOCTEST_CHECK(ship.is_retreating == 0);
+    ship.is_retreating = 1;
+    enemy.stasis_source_idx = 1;
+    COMBAT1::Process_Retreating_Ships(*arena, ship.owner, false, true, *execute);
+    DOCTEST_CHECK(ship.is_retreating == 1);
+    COMBAT1::Process_Retreating_Ships(*arena, ship.owner, false, false, *execute);
+    DOCTEST_CHECK(ship.is_retreating == 2);
+    DOCTEST_CHECK(arena->cur_ship == 1);
+    DOCTEST_CHECK(game::current_combat.cur_ship == live_ship);
+}
+
 namespace {
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
     s_missile missiles[MAX_COMBAT_FLYERS];
@@ -135,7 +173,6 @@ namespace {
     bool has_energy_absorber;
     bool has_damper_field;
     bool has_hard_shields;
-    bool has_time_warp[4];
     int16_t planet_defenses;
     bool target_is_legal;
     bool weapon_in_range;
@@ -284,7 +321,6 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
         ships.assign(MAX_COMBAT_SHIPS, s_ship_data{});
         ship_slots::Resize(game::current_state, 3);
         game::current_state.next_ship_id = 91003;
-        memset(has_time_warp, 0, sizeof(has_time_warp));
         memset(MOX::ship_turn_order, -1, sizeof(MOX::ship_turn_order));
         memset(MOX::side_end_of_turn, 0, sizeof(MOX::side_end_of_turn));
 
@@ -439,7 +475,7 @@ namespace COMBINIT {
             return has_sub_space_teleporter;
         }
         if (special_idx == SPECIAL_TIME_WARP_FACILITATOR) {
-            return has_time_warp[ship_idx];
+            return Has_Operational_Combat_Special(MOX::combat_data[ship_idx], special_idx);
         }
         return 0;
     }
@@ -1250,7 +1286,9 @@ DOCTEST_TEST_CASE("turn-order stasis retention follows initiative and Time Warp 
     for (const s_case& test_case : cases) {
         MOX::combat_init = test_case.initiative;
         MOX::cur_ship = 3;
-        has_time_warp[3] = test_case.time_warp_special;
+        if (test_case.time_warp_special) {
+            struct_::Set_Bit_Field(MOX::combat_data[3].special_device_flags, SPECIAL_TIME_WARP_FACILITATOR);
+        }
         DOCTEST_CHECK(COMBAT1::Combat_Ship_Participates_In_Turn_Order(
                           3, test_case.time_warp_only) == test_case.expected);
     }

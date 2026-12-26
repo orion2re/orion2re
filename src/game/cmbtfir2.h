@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+namespace game { struct s_combat_context; struct s_game_state; }
+
 namespace CMBTFIR2 {
     struct s_combat_bonus {
         uint8_t battle_scanner_beam_offense;
@@ -127,6 +129,7 @@ namespace CMBTFIR2 {
     void __cdecl Set_Combat_Ship_Done(int16_t ship_idx);
 
     int16_t __cdecl Max_Defensive_Fire_Range(int16_t ship_idx);
+    int16_t Max_Defensive_Fire_Range(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
 
     void __cdecl Init_Internal_Space(s_combat_data* ship);
     void Init_Internal_Space(s_combat_data& unit, int16_t hull_class);

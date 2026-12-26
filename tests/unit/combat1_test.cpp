@@ -2,6 +2,7 @@
 
 #include "doctest/doctest.h"
 #include "game/combat1.h"
+#include "../fixtures/game_state.h"
 
 namespace TEST_COMBAT1 {
     void Reset_();
@@ -160,6 +161,49 @@ DOCTEST_TEST_CASE("generated Antaran ships retain tactical movement") {
 
     ship.ftl_type = DRIVE_NO_DRIVE;
     DOCTEST_CHECK(COMBAT1::Calc_Current_Speed(0) == 0);
+}
+
+DOCTEST_TEST_CASE("turn preparation uses supplied traits, stasis links and weapon counters") {
+    TEST_COMBAT1::Reset_();
+    test::s_saved_value bonus{COMBAT1::td_combat_speed_bonus};
+    test::s_saved_value torpedo_type{TECHDATA::weapons[WEAPON_PROTON_TORPEDO].type};
+    COMBAT1::td_combat_speed_bonus = 3;
+    TECHDATA::weapons[WEAPON_PROTON_TORPEDO].type = WEAPON_TYPE_TORPEDO;
+    auto world = std::make_unique<game::s_game_state>();
+    world->players[0].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
+    auto combat = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{};
+    combat->combat_data = units.data();
+    combat->combat_total_ship_count = units.size();
+    auto& ship = units[1];
+    ship.owner = game::owner_slot{0};
+    ship.ship_id = game::id_ship{90000};
+    ship.ftl_type = DRIVE_HYPER_DRIVE;
+    ship.combat_speed_base = 12;
+    ship.drive_max_hits = 10;
+    ship.drive_current_hits = 8;
+    ship.black_hole_source_idx = COMBAT_SHIP_NONE;
+    ship.stasis_source_idx = COMBAT_SHIP_NONE;
+    ship.combat_status_flags = 0xff;
+    ship.weapons[0].weapon_id = WEAPON_STASIS_FIELD;
+    ship.weapons[0].count = 2;
+    ship.weapons[1].weapon_id = WEAPON_PROTON_TORPEDO;
+    ship.weapons[1].count = 1;
+    ship.weapons[1].ammo = 2;
+    units[2].stasis_source_idx = 1;
+    const auto live_speed = MOX::combat_data[1].current_speed;
+    const auto live_reserve = game::current_combat.movement_reserve[1];
+
+    COMBAT1::Init_Ship_For_Start_Of_Turn(*world, *combat, 1);
+    DOCTEST_CHECK((ship.current_speed == 10)); // 12 * 3/5, plus the supplied trait.
+    DOCTEST_CHECK((ship.movement_left == 10));
+    DOCTEST_CHECK(combat->movement_reserve[1] == 5);
+    DOCTEST_CHECK(ship.combat_status_flags == (1 << 4));
+    DOCTEST_CHECK(ship.weapons[0].shots_left == 1);
+    DOCTEST_CHECK(ship.weapons[1].shots_left == 1);
+    DOCTEST_CHECK(ship.weapons[1].ammo == 1);
+    DOCTEST_CHECK((MOX::combat_data[1].current_speed == live_speed));
+    DOCTEST_CHECK(game::current_combat.movement_reserve[1] == live_reserve);
 }
 
 DOCTEST_TEST_CASE("stasis disables warp dissipator") {

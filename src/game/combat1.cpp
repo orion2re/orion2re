@@ -210,34 +210,13 @@ namespace COMBAT1 {
             ship_idx, time_warp_phase_active);
     }
 
-    static void Process_Retreating_Ships(int16_t active_player_id, int16_t time_warp_only) {
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            if (!Combat_Ship_Participates_In_Pass(i, time_warp_only != 0)) {
-                continue;
-            }
-
-            s_combat_data* ship = &MOX::combat_data[i];
-            if ((MOX::combat_init == 0 && factions::Legacy_Code(ship->owner) != active_player_id) ||
-                ship->is_retreating != 1) {
-                continue;
-            }
-
-            if (ship->current_speed <= 0 || Enemy_Dissipator_Exists(ship->owner) != 0) {
-                ship->is_retreating = 0;
-                continue;
-            }
-
-            if (MOX::net_flag != 0 && MOX::combat_init != 0) {
-                NETMOX::Net_Debug_Log(
-                    "Wait_Until_Net_Opponent_Finished: caller=%s:%d",
-                    __FILE__,
-                    __LINE__);
-                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
-            }
-
-            MOX::cur_ship = i;
-            Retreat_Ship(i);
+    static void Execute_Live_Retreat(game::s_combat_context& combat, int16_t ship_idx) {
+        if (MOX::net_flag != 0 && MOX::combat_init != 0) {
+            NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
+            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
         }
+        combat.cur_ship = ship_idx;
+        Retreat_Ship(ship_idx);
     }
 
     static void End_Side_Turn() {
@@ -294,7 +273,8 @@ namespace COMBAT1 {
             }
         }
 
-        Process_Retreating_Ships(active_player_id, time_warp_only);
+        Process_Retreating_Ships(game::current_combat, active_owner,
+            MOX::combat_init != 0, time_warp_only != 0, Execute_Live_Retreat);
         RUSS::Mox_Update();
 
         int16_t order_idx = Collect_Combat_Turn_Order(game::current_combat, active_owner,

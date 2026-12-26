@@ -2,6 +2,8 @@
 #include <cstdint>
 
 struct s_net_tactical_combat_message;
+struct s_combat_data;
+namespace game { struct s_combat_context; }
 
 namespace CMBTMOV1 {
     extern uint8_t round_teleporter;
@@ -39,12 +41,14 @@ namespace CMBTMOV1 {
      * @param target_y Destination grid Y coordinate.
      */
     int16_t __cdecl Move_Cost(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t Move_Cost(const game::s_combat_context& combat, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Returns the per-step turning cost for a combat ship.
      * @param ship_idx Combat ship index to inspect.
      */
     int16_t __cdecl Turn_Cost(int16_t ship_idx);
+    int16_t Turn_Cost(const s_combat_data& ship);
 
     /**
      * @brief Moves a ship toward a destination and resolves movement-side combat effects.

@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+namespace game { struct s_combat_context; struct s_game_state; }
+
 namespace COMBAT1 {
     extern int32_t end_of_turn_button;
 
@@ -108,13 +110,16 @@ namespace COMBAT1 {
     int16_t __cdecl Combat_Ship_Is_Functional(int16_t ship_idx);
 
     bool Combat_Ship_Participates_In_Pass(int16_t ship_idx, bool time_warp_only);
+    bool Combat_Ship_Participates_In_Pass(const s_combat_data& ship, bool time_warp_only);
     bool Combat_Ship_Participates_In_Current_Pass(int16_t ship_idx);
     bool Combat_Ship_Participates_In_Turn_Order(
         int16_t ship_idx, bool time_warp_only);
+    bool Combat_Ship_Participates_In_Turn_Order(const s_combat_data& ship, bool initiative, bool time_warp_only);
 
     // Resets and refreshes per-turn combat state for one ship.
     // ship_idx: combat ship index to initialize.
     void __cdecl Init_Ship_For_Start_Of_Turn(int16_t ship_idx);
+    void Init_Ship_For_Start_Of_Turn(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx);
 
     // Compares two ship indices by tactical initiative for qsort.
     // p1/p2: pointers to int16_t ship indices.
@@ -186,8 +191,15 @@ namespace COMBAT1 {
     void Update_Ordinary_Cloak(int16_t ship_idx);
     // Applies end-of-round phasing-cloak timer countdown and reversion for all combat ships.
     void __cdecl Update_Phasing_Cloak_Timers(bool time_warp_only = false);
+    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only,
+        void (*draw_cloak)(int16_t) = nullptr);
     int16_t __cdecl Check_For_Winner();
     int16_t __cdecl Calc_Current_Speed(int16_t ship_idx);
+    int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
+    int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx);
+    bool Enemy_Dissipator_Exists(const game::s_combat_context& combat, game::owner_slot owner);
+    void Process_Retreating_Ships(game::s_combat_context& combat, game::owner_slot active_owner,
+        bool initiative, bool time_warp_only, void (&retreat)(game::s_combat_context&, int16_t));
 
     bool Validate_Retreating_Ship(int16_t ship_idx);
     void __cdecl Retreat_Ship(int16_t ship_idx);
