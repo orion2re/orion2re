@@ -44,6 +44,10 @@ namespace startup {
             context->home = Known_Folder_(FOLDERID_Profile);
             const auto local = Known_Folder_(FOLDERID_LocalAppData);
             if (!local.empty()) context->user_directory = local / L"orion2re";
+            return true;
+        }
+
+        void Collect_Install_Roots_(s_platform_context* context) {
             for (HKEY hive : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
                 for (DWORD view : {DWORD(RRF_SUBKEY_WOW6432KEY), DWORD(RRF_SUBKEY_WOW6464KEY)}) {
                     const auto gog = Registry_Path_(hive, L"SOFTWARE\\GOG.com\\Games\\1207661633", L"path", view);
@@ -61,7 +65,6 @@ namespace startup {
             }
             context->game_roots.push_back({L"C:/GOG Games", "GOG"});
             if (!context->user_directory.empty()) context->game_roots.insert(context->game_roots.begin(), {context->user_directory / L"game", "user game directory"});
-            return true;
         }
 
         e_picker_result Pick_Game_(const std::string& message, fs::path* selection, std::string* error) {
@@ -107,7 +110,7 @@ namespace startup {
     } // namespace
 
     const s_platform_services* Native_Platform_Services() {
-        static const s_platform_services services = {Get_Context_, Pick_Game_, Confirm_Unrecognized_Game};
+        static const s_platform_services services = {Get_Context_, Pick_Game_, Confirm_Unrecognized_Game, Collect_Install_Roots_};
         return &services;
     }
 } // namespace startup

@@ -58,9 +58,9 @@ namespace {
             Write(directory / "BUFFER0.LBX", "pictures");
             Write(directory / "GSTAR.LBX", "stars");
         }
-        bool Resolve(const startup::s_startup_options& options, startup::s_application_paths* paths, std::string* error) {
+        bool Resolve(const startup::s_startup_options& options, startup::s_application_paths* paths, std::string* error, const startup::s_platform_services* services = nullptr) {
             bool cancelled = false;
-            return startup::Resolve_Application_Paths(&options, &context, nullptr, nullptr, paths, &cancelled, error);
+            return startup::Resolve_Application_Paths(&options, &context, nullptr, services, paths, &cancelled, error);
         }
     };
 
@@ -266,6 +266,63 @@ TEST_CASE("remembered game skips discovery and no-dialog does not create files")
     CHECK_FALSE(fs::exists(fixture.context.user_directory / "saves"));
 }
 
+TEST_CASE("platform install roots are collected only for fallback discovery") {
+    s_fixture fixture;
+    static int collection_calls = 0;
+    collection_calls = 0;
+    const startup::s_platform_services services = {nullptr, Pick_, [](const std::string&) { return true; }, [](startup::s_platform_context*) { ++collection_calls; }};
+    startup::s_startup_options options;
+    options.no_dialog = true;
+    startup::s_application_paths paths;
+    const auto original = fixture.root / "original";
+    std::string error;
+
+    SUBCASE("explicit selection") {
+        fixture.Game(original);
+        options.game_directory = file_io::Text(original);
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "command line");
+        CHECK(collection_calls == 0);
+    }
+    SUBCASE("beside executable") {
+        fixture.Game(fixture.context.executable_directory);
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "beside executable");
+        CHECK(collection_calls == 0);
+    }
+    SUBCASE("remembered location becomes unusable") {
+        const auto replacement = fixture.root / "replacement";
+        fixture.Game(original);
+        fixture.Game(original / "game");
+        fixture.Game(replacement);
+        fs::create_directories(fixture.context.user_directory);
+        REQUIRE(startup::Save_Game_Location(fixture.context.user_directory, original, &error));
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "remembered");
+        CHECK(paths.game_directory == original);
+        CHECK_FALSE(paths.remember_game);
+        CHECK(collection_calls == 0);
+
+        REQUIRE(fs::remove(original / "BUFFER0.LBX"));
+        options.no_dialog = false;
+        picker_selections = {replacement};
+        picker_calls = 0;
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(collection_calls == 1);
+        CHECK(picker_calls == 1);
+        CHECK(paths.game_source == "user selection");
+        CHECK(paths.game_directory == replacement);
+        CHECK(paths.remember_game);
+
+        REQUIRE(startup::Save_Game_Location(paths.writable_directory, paths.game_directory, &error));
+        REQUIRE(fixture.Resolve(options, &paths, &error, &services));
+        CHECK(paths.game_source == "remembered");
+        CHECK(paths.game_directory == replacement);
+        CHECK(collection_calls == 1);
+        CHECK(picker_calls == 1);
+    }
+}
+
 TEST_CASE("fingerprints hash two files as a profile and distinguish unknown from missing") {
     s_fixture fixture;
     const auto game = fixture.root / "original";
@@ -334,6 +391,11 @@ TEST_CASE("native platform context is read-only and uses an absolute executable 
     CHECK(context.executable_directory.is_absolute());
     CHECK(fs::is_directory(context.executable_directory));
     CHECK(services->pick_game != nullptr);
+#if defined(_WIN32)
+    CHECK(context.steam_roots.empty());
+    CHECK(context.game_roots.empty());
+    CHECK(services->collect_install_roots != nullptr);
+#endif
 }
 
 TEST_CASE("UTF-8 file boundary supports binary data and exclusive creation on every platform") {

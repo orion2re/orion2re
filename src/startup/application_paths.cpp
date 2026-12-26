@@ -149,10 +149,14 @@ namespace startup {
             return false;
         }
 
-        if (paths->game_directory.empty() && Load_Game_Location(paths->writable_directory, &game) &&
-            Resolve_Game_Layout(game, &game, &validation)) Set_Game_(paths, game, "remembered", validation, false);
+        if (paths->game_directory.empty() && Load_Game_Location(paths->writable_directory, &game)) {
+            validation = Validate_Game(game);
+            if (validation.usable) Set_Game_(paths, game, "remembered", validation, false);
+        }
         if (paths->game_directory.empty()) {
-            for (const auto& candidate : Discover_Games(context, Default_Game_Detectors())) {
+            auto discovery_context = *context;
+            if (services != nullptr && services->collect_install_roots != nullptr) services->collect_install_roots(&discovery_context);
+            for (const auto& candidate : Discover_Games(&discovery_context, Default_Game_Detectors())) {
                 if (candidate.validation.profile.empty()) continue;
                 Set_Game_(paths, candidate.directory, candidate.source, candidate.validation, true);
                 break;
