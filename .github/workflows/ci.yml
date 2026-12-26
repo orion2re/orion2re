@@ -327,6 +327,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The name does not start with orion2re-, so the attestation and release jobs ignore it.
+      - name: Build and verify the macOS disk image
+        if: matrix.platform == 'osx-universal2'
+        run: python3 tools/package_dmg.py '${{ matrix.build-dir }}' dist-dmg --version "$RELEASE_VERSION"
+      - name: Upload the macOS disk image
+        if: matrix.platform == 'osx-universal2'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist-dmg/*.dmg
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify Windows release symbol files
         if: runner.os == 'Windows'
         shell: pwsh
