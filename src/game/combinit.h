@@ -217,6 +217,7 @@ namespace COMBINIT {
     // Returns the maximum shield strength for a loaded combat ship.
     // ship_idx: Combat-data ship index to inspect.
     int16_t __cdecl Calc_Combat_Shield_Max(int16_t ship_idx);
+    int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t hull_class, bool in_nebula);
 
     // Returns whether an undamaged special device is present on a combat ship.
     // ship_idx: Combat-data ship index to inspect.
@@ -230,11 +231,9 @@ namespace COMBINIT {
 
     // Loads the scripted Antaran defensive fleet into combat data.
     void __cdecl Load_Antaran_Defense_Fleet();
-
-    // Loads one Antaran ship template by hull size into a combat-data slot.
-    // ship_idx: Combat-data slot to populate.
-    // ship_size: Antaran hull-size template index.
-    void __cdecl Load_Combat_Antaran_Ship(int16_t ship_idx, int16_t ship_size);
+    // Slot zero is the planet. Append reserves and the fortress after the existing ships.
+    // Insufficient storage leaves the world, records and count unchanged.
+    bool Load_Antares_Defenses(game::s_game_state& world, std::span<s_combat_data> units, int16_t& count);
 
     // Loads the Antaran star fortress combat unit.
     void __cdecl Load_Antaran_Star_Fortress();
@@ -256,6 +255,9 @@ namespace COMBINIT {
     // Loads one orbital defense platform or station into combat data.
     // station_type: Station hull/type selector.
     void __cdecl Load_Combat_Satelite(int16_t station_type);
+    // Append the colony's orbital defense if present and capacity permits.
+    bool Append_Orbital_Defense(const game::s_game_state& world, game::id_colony colony,
+        bool in_nebula, std::span<s_combat_data> units, int16_t& count);
 
     // Installs the defender's researched orbital-defense specials in priority order.
     void __cdecl Load_Combat_Satellite_Specials(

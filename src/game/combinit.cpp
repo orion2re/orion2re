@@ -141,7 +141,7 @@ namespace {
         return best_weapon_id;
     }
 
-    void Load_Ground_Mount(s_combat_data& unit, int slot, int16_t id, uint8_t count, int16_t ammo, uint16_t mods = 0) {
+    void Load_Defense_Mount(s_combat_data& unit, int slot, int16_t id, uint8_t count, int16_t ammo, uint16_t mods = 0) {
         auto& mount = unit.weapons[slot];
         mount.weapon_id = id;
         mount.count = count;
@@ -353,17 +353,21 @@ namespace COMBINIT {
         return 0;
     }
 
-    int16_t __cdecl Type_Of_Space_Station(game::id_colony colony_idx) {
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_STAR_BASE] != 0) {
+    static int16_t Type_Of_Space_Station(const s_colony& colony) {
+        if (colony.buildings[BUILDING_STAR_BASE] != 0) {
             return HULL_STAR_BASE;
         }
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_BATTLESTATION] != 0) {
+        if (colony.buildings[BUILDING_BATTLESTATION] != 0) {
             return HULL_BATTLESTATION;
         }
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_STAR_FORTRESS] != 0) {
+        if (colony.buildings[BUILDING_STAR_FORTRESS] != 0) {
             return HULL_STAR_FORTRESS;
         }
         return -1;
+    }
+
+    int16_t __cdecl Type_Of_Space_Station(game::id_colony colony_idx) {
+        return Type_Of_Space_Station(game::current_state.colonies.at(colony_idx));
     }
 
     static const s_ship_data* Find_Tactical_Combatant(const game::s_game_state& world, game::id_ship key,
@@ -1039,52 +1043,50 @@ namespace COMBINIT {
         return combat_winner;
     }
 
-    void __cdecl Load_Combat_Antaran_Ship(int16_t ship_idx, int16_t ship_size) {
-        switch (ship_size) {
-            case HULL_FRIGATE:
-                INITSHIP::Load_Small_Antaran_Combat_Ship(ship_idx);
-                break;
-            case HULL_DESTROYER:
-                INITSHIP::Load_Medium_Antaran_Combat_Ship(ship_idx);
-                break;
-            case HULL_CRUISER:
-                INITSHIP::Load_Large_Antaran_Combat_Ship(ship_idx);
-                break;
-            case HULL_BATTLESHIP:
-                INITSHIP::Load_Huge_Antaran_Combat_Ship(ship_idx);
-                break;
-            case HULL_TITAN:
-                INITSHIP::Load_Titan_Antaran_Combat_Ship(ship_idx);
-                break;
-            default:
-                break;
+    static void Build_Antaran_Star_Fortress(const game::s_game_state& world, game::owner_slot owner, s_combat_data& unit);
+    static void Build_Antaran_Planet(s_combat_data& unit);
+
+    static bool Append_Antaran_Defenders(game::s_game_state& world, game::owner_slot owner, bool in_nebula,
+        std::span<s_combat_data> units, int16_t& count) {
+        auto& reserves = world.antarans.defensive_ships;
+        const auto minimum_titans = std::max<int16_t>(1, reserves[HULL_TITAN]);
+        int available = minimum_titans;
+        for (int hull = HULL_TITAN - 1; hull >= HULL_FRIGATE; --hull) {
+            available += std::max<int16_t>(0, reserves[hull]);
         }
+        const int limit = std::clamp<int>(max_ships_per_side, 0, available);
+        const int end = count + limit + 1; // The fortress is outside the ship cap.
+        if (count < 1 || end > std::ssize(units) || end > INT16_MAX) return false;
+
+        reserves[HULL_TITAN] = minimum_titans;
+        auto remaining = limit;
+        for (int16_t hull = HULL_TITAN; hull >= HULL_FRIGATE && remaining; --hull) {
+            for (int i = 0; i < reserves[hull] && remaining; ++i, --remaining) {
+                INITSHIP::Load_Antaran_Combat_Ship(world, units[count++], hull, in_nebula);
+            }
+        }
+        Build_Antaran_Star_Fortress(world, owner, units[count++]);
+        return true;
+    }
+
+    bool Load_Antares_Defenses(game::s_game_state& world, std::span<s_combat_data> units, int16_t& count) {
+        if (!Append_Antaran_Defenders(world, factions::From_Legacy(MAX_PLAYERS), false, units, count)) return false;
+        Build_Antaran_Planet(units.front());
+        return true;
     }
 
     void __cdecl Load_Antaran_Defense_Fleet() {
-        // Ensure at least one Antaran Frigate (defensive_ships[4]) is present
-        auto& defensive_ships = game::current_state.antarans.defensive_ships;
-        if (defensive_ships[4] < 1) {
-            defensive_ships[4] = 1;
-        }
-
-        int16_t loaded_ships = 0;
-        for (int16_t ship_type_idx = 4; ship_type_idx >= 0; --ship_type_idx) {
-            for (int16_t i = 0; i < defensive_ships[ship_type_idx] &&
-                 loaded_ships < max_ships_per_side;
-                 ++i) {
-                Load_Combat_Antaran_Ship(MOX::combat_total_ship_count, ship_type_idx);
-                MOX::combat_total_ship_count++;
-                ++loaded_ships;
-            }
-        }
-
-        Load_Antaran_Star_Fortress();
+        Append_Antaran_Defenders(game::current_state, MOX::defending_faction, MOX::in_nebula_flag != 0,
+            std::span(MOX::combat_data, MAX_COMBAT_SHIPS), MOX::combat_total_ship_count);
     }
 
     void __cdecl Load_Antaran_Star_Fortress() {
-        int16_t n = MOX::combat_total_ship_count;
-        s_combat_data* ship = &MOX::combat_data[n];
+        Build_Antaran_Star_Fortress(game::current_state, MOX::defending_faction, MOX::combat_data[MOX::combat_total_ship_count]);
+        ++MOX::combat_total_ship_count;
+    }
+
+    static void Build_Antaran_Star_Fortress(const game::s_game_state& world, game::owner_slot owner, s_combat_data& unit) {
+        auto* ship = &unit;
         const SHIP_CONFIG::s_antaran_fortress& fortress =
             SHIP_CONFIG::antaran_fortress;
 
@@ -1108,8 +1110,8 @@ namespace COMBINIT {
         ship->size_class = SHIP_SIZE_TITAN +
             (satellite_size_class_plus_one != 0 ? 1 : 0);
         ship->picture_num = 5;
-        ship->owner = factions::From_Legacy((int8_t)MOX::defending_faction.code);
-        ship->previous_owner = factions::From_Legacy((uint8_t)MOX::defending_faction.code);
+        ship->owner = owner;
+        ship->previous_owner = owner;
         ship->ship_id = game::NO_SHIP;
         ship->ftl_type = DRIVE_NO_DRIVE;
         ship->shield_type = SHIELD_NO_SHIELD;
@@ -1137,7 +1139,7 @@ namespace COMBINIT {
         ship->weapons[w_idx].arc = primary0.weapon.arc;
         ship->weapons[w_idx].specials = primary0.weapon.mods;
 
-        int space0 = DESIGN::Weapon_Space(MOX::defending_faction, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary0.space_mods);
+        int space0 = DESIGN::Weapon_Space(world, owner, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary0.space_mods);
         int count0 = (fortress_weapon_space / 2) / space0;
         if (count0 > 99) {
             count0 = 99;
@@ -1154,7 +1156,7 @@ namespace COMBINIT {
         ship->weapons[w_idx].arc = primary1.weapon.arc;
         ship->weapons[w_idx].specials = primary1.weapon.mods;
 
-        int space1 = DESIGN::Weapon_Space(MOX::defending_faction, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary1.space_mods);
+        int space1 = DESIGN::Weapon_Space(world, owner, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary1.space_mods);
         int count1 = (fortress_weapon_space / 4) / space1;
         if (count1 > 198) {
             count1 = 198;
@@ -1186,7 +1188,7 @@ namespace COMBINIT {
         ship->weapons[w_idx].arc = primary2.weapon.arc;
         ship->weapons[w_idx].specials = primary2.weapon.mods;
 
-        int space2 = DESIGN::Weapon_Space(MOX::defending_faction, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary2.space_mods);
+        int space2 = DESIGN::Weapon_Space(world, owner, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary2.space_mods);
         int count2 = (fortress_weapon_space / 4) / space2;
         if (count2 > 198) {
             count2 = 198;
@@ -1218,7 +1220,7 @@ namespace COMBINIT {
         ship->weapons[w_idx].arc = primary3.weapon.arc;
         ship->weapons[w_idx].specials = primary3.weapon.mods;
 
-        int space3 = DESIGN::Weapon_Space(MOX::defending_faction, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary3.space_mods);
+        int space3 = DESIGN::Weapon_Space(world, owner, ship->weapons[w_idx].weapon_id, 1, WEAPON_FIRING_ARC_FORWARD, 0, primary3.space_mods);
         int count3 = (fortress_weapon_space / 2) / space3;
         if (count3 > 99) {
             count3 = 99;
@@ -1237,48 +1239,33 @@ namespace COMBINIT {
         ship->structure_damage = 0;
         ship->is_retreating = 0;
 
-        CMBTFIR2::Init_Internal_Space(ship);
+        CMBTFIR2::Init_Internal_Space(unit, HULL_STAR_FORTRESS);
 
         ship->shield_arc_max = 0;
         for (int i = 0; i < 4; ++i) {
             ship->shield_arc_current[i] = ship->shield_arc_max;
         }
 
-        MOX::combat_total_ship_count++;
+    }
+
+    static void Build_Antaran_Planet(s_combat_data& unit) {
+        struct_::Clear_Structure(&unit, sizeof(unit));
+        strlcpy(unit.name, "Antares", sizeof(unit.name));
+        unit.ship_id = game::NO_SHIP;
+        unit.officer_id = game::NO_LEADER;
+        unit.size_class = SHIP_SIZE_DOOM_STAR;
+        unit.owner = unit.previous_owner = factions::From_Legacy(MAX_PLAYERS);
+        unit.ftl_type = DRIVE_NO_DRIVE;
+        unit.shield_type = SHIELD_NO_SHIELD;
+        unit.computer_type = COMPUTER_MOLECULARTRONIC_COMPUTER;
+        unit.armor_type = ARMOR_XENTRONIUM_ARMOR;
+        CMBTFIR2::Init_Internal_Space(unit, HULL_DOOM_STAR);
+        unit.shield_max_hits = 0;
+        unit.shield_current_hits = 0;
     }
 
     void __cdecl Load_Antaran_Planet() {
-        struct_::Clear_Structure(MOX::combat_data, sizeof(*MOX::combat_data));
-
-        strlcpy(MOX::combat_data->name, "Antares", sizeof(MOX::combat_data->name));
-        MOX::combat_data->ship_id = game::NO_SHIP;
-        MOX::combat_data->officer_id = game::NO_LEADER;
-        MOX::combat_data->size_class = SHIP_SIZE_DOOM_STAR;
-        MOX::combat_data->unit_status = 0;
-        MOX::combat_data->owner = factions::From_Legacy(MAX_PLAYERS);
-        MOX::combat_data->previous_owner = factions::From_Legacy(MAX_PLAYERS);
-        MOX::combat_data->ftl_type = DRIVE_NO_DRIVE;
-        MOX::combat_data->is_retreating = 0;
-        MOX::combat_data->shield_type = SHIELD_NO_SHIELD;
-        MOX::combat_data->shield_arc_max = 0;
-
-        for (int i = 0; i < 4; ++i) {
-            MOX::combat_data->shield_arc_current[i] = 0;
-        }
-
-        MOX::combat_data->computer_type = COMPUTER_MOLECULARTRONIC_COMPUTER;
-        MOX::combat_data->armor_type = ARMOR_XENTRONIUM_ARMOR;
-
-        for (int i = 0; i < 5; ++i) {
-            MOX::combat_data->special_device_flags[i] = 0;
-            MOX::combat_data->special_device_damage_flags[i] = 0;
-        }
-
-        CMBTFIR2::Init_Internal_Space(MOX::combat_data);
-
-        MOX::combat_data->shield_max_hits = 0;
-        MOX::combat_data->shield_current_hits = 0;
-
+        Build_Antaran_Planet(*MOX::combat_data);
         s_animation_header* palette_anim = (s_animation_header*)buffer::Buffer_Reload("cmbtplnt.lbx", 62, MOX::global_cache_seg);
         animate::Draw_Palette(palette_anim);
         palette::Refresh_Palette();
@@ -1378,11 +1365,8 @@ namespace COMBINIT {
             MOX::combat_data->unit_status = 5;
         } else {
             COMBINIT::Load_Tactical_Colony(colony_idx, 1);
-            int16_t station_type = COMBINIT::Type_Of_Space_Station(MOX::cmbt_colony_id);
-            if (station_type != -1) {
-                COMBINIT::Load_Combat_Satelite(station_type);
-                MOX::combat_total_ship_count++;
-            }
+            Append_Orbital_Defense(game::current_state, colony_idx, MOX::in_nebula_flag != 0,
+                std::span(MOX::combat_data, MAX_COMBAT_SHIPS), MOX::combat_total_ship_count);
         }
     }
 
@@ -1453,7 +1437,7 @@ namespace COMBINIT {
             int32_t space_1 = DESIGN::Weapon_Space(world, defending_faction, weapon_id_1, 1, WEAPON_FIRING_ARC_360, 1, specials_1);
             int32_t count_1 = ground_defense.battery_hv_space / space_1;
 
-            Load_Ground_Mount(unit, 0, weapon_id_1, (uint8_t)count_1, -1, specials_1);
+            Load_Defense_Mount(unit, 0, weapon_id_1, (uint8_t)count_1, -1, specials_1);
 
             int16_t weapon_id_2 = Best_Defense_Point_Defense_Weapon(world, colony.owner);
             uint16_t specials_2 = Defense_Weapon_Mods(
@@ -1465,7 +1449,7 @@ namespace COMBINIT {
             int32_t space_2 = DESIGN::Weapon_Space(world, defending_faction, weapon_id_2, 1, WEAPON_FIRING_ARC_360, 1, specials_2);
             int32_t count_2 = ground_defense.battery_pd_space / space_2;
 
-            Load_Ground_Mount(unit, 1, weapon_id_2, (uint8_t)count_2, -1, specials_2);
+            Load_Defense_Mount(unit, 1, weapon_id_2, (uint8_t)count_2, -1, specials_2);
 
             weapon_index = 2;
         }
@@ -1484,12 +1468,12 @@ namespace COMBINIT {
             }
 
             for (int i = 0; i < ground_defense.garrison_slots; ++i) {
-                Load_Ground_Mount(unit, weapon_index++, weapon_id_fg, (uint8_t)count_fg, ground_defense.garrison_ammo);
+                Load_Defense_Mount(unit, weapon_index++, weapon_id_fg, (uint8_t)count_fg, ground_defense.garrison_ammo);
             }
         }
 
         if (colony.buildings[BUILDING_STELLAR_CONVERTER] != 0) {
-            Load_Ground_Mount(unit, weapon_index++, WEAPON_STELLAR_CONVERTER, ground_defense.stellar_amount, -1);
+            Load_Defense_Mount(unit, weapon_index++, WEAPON_STELLAR_CONVERTER, ground_defense.stellar_amount, -1);
         }
 
         if (colony.buildings[BUILDING_MISSILE_BASE] != 0) {
@@ -1515,7 +1499,7 @@ namespace COMBINIT {
             for (int i = 0; i < slots; i++) {
                 const auto ammo = TECHDATA::weapons[weapon_id_m].type == WEAPON_TYPE_MISSILE
                     ? ground_defense.missile_base_ammo : 0;
-                Load_Ground_Mount(unit, weapon_index++, weapon_id_m, (uint8_t)count_per_slot, ammo, specials_m);
+                Load_Defense_Mount(unit, weapon_index++, weapon_id_m, (uint8_t)count_per_slot, ammo, specials_m);
             }
         }
 
@@ -1608,199 +1592,62 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Load_Combat_Satelite(int16_t station_type) {
-        const auto owner = MOX::defending_faction;
+    static void Build_Orbital_Defense(const game::s_game_state& world, game::owner_slot owner,
+        int16_t station_type, bool in_nebula, s_combat_data& unit) {
         const auto defender = factions::Player(owner);
-        const auto& world = game::current_state;
         const auto& record = world.players.at(defender.id);
-        MOX::combat_data[MOX::combat_total_ship_count].computer_type = (int8_t)INITSHIP::Best_Computer(owner);
-        MOX::combat_data[MOX::combat_total_ship_count].armor_type = (int8_t)INITSHIP::Best_Armor(owner);
+        const auto& hull = TECHDATA::hull_data[station_type];
+        unit.computer_type = (int8_t)INITSHIP::Best_Computer(world, owner);
+        unit.armor_type = (int8_t)INITSHIP::Best_Armor(world, owner);
+        const auto absorption = TECHDATA::armor[unit.armor_type].ships_bonus;
+        strlcpy(unit.name, hull.name, sizeof(unit.name));
+        unit.structure_max = hull.structure_hp;
+        unit.armor_remaining = hull.armor_hp + (int16_t)((int32_t(absorption) * hull.armor_hp) / 100);
+        int32_t size = hull.size;
+        if (record.tech_applications[TECH_APP_MEGAFLUXERS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            size = DESIGN::Apply_Megafluxers_Tactical_Bonus(size);
+        }
+        const int32_t beam_space = size / 2;
+        const int32_t missile_space = size - beam_space;
+        const int offset = station_type - HULL_STAR_BASE;
+        unit.size_class = SHIP_SIZE_LARGE + offset + (satellite_size_class_plus_one != 0 ? 1 : 0);
+        unit.picture_num = 40 + offset;
+        unit.owner = unit.previous_owner = owner;
+        unit.ship_id = game::NO_SHIP;
+        unit.ftl_type = DRIVE_NO_DRIVE;
+        unit.shield_type = (int8_t)INITSHIP::Best_Ship_Shield(world, owner);
+        unit.unit_status = 0;
+        std::ranges::fill(unit.special_device_flags, 0);
+        std::ranges::fill(unit.special_device_damage_flags, 0);
+        Load_Combat_Satellite_Specials(&unit, &record);
+        unit.structure_max += (int16_t)((int32_t(unit.structure_max) * absorption) / 100);
+        if (Has_Operational_Combat_Special(unit, SPECIAL_REINFORCED_HULL)) {
+            unit.structure_max *= reinforced_hull_multiplier.regular_satellites;
+        }
+        for (auto& mount : unit.weapons) struct_::Clear_Structure(&mount, sizeof(mount));
 
-        int16_t armor_absorption = TECHDATA::armor[MOX::combat_data[MOX::combat_total_ship_count].armor_type].ships_bonus;
-        int32_t beam_space = 0;
-        int32_t missile_space = 0;
-
-        if (station_type == HULL_STAR_BASE) {
-            strlcpy(MOX::combat_data[MOX::combat_total_ship_count].name, TECHDATA::hull_data[HULL_STAR_BASE].name, sizeof(MOX::combat_data[MOX::combat_total_ship_count].name));
-            MOX::combat_data[MOX::combat_total_ship_count].structure_max = TECHDATA::hull_data[HULL_STAR_BASE].structure_hp;
-            MOX::combat_data[MOX::combat_total_ship_count].armor_remaining = TECHDATA::hull_data[HULL_STAR_BASE].armor_hp +
-                (int16_t)(((int32_t)armor_absorption * TECHDATA::hull_data[HULL_STAR_BASE].armor_hp) / 100);
-
-            int32_t size = TECHDATA::hull_data[HULL_STAR_BASE].size;
-            if (record.tech_applications[TECH_APP_MEGAFLUXERS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                size = DESIGN::Apply_Megafluxers_Tactical_Bonus(size);
+        int slot = 0;
+        const auto append_beams = [&](int16_t weapon, uint16_t required_mods, uint16_t allowed_mods,
+                                      int32_t allocated_space, int max_count) {
+            const auto mods = Defense_Weapon_Mods(world, defender, weapon, required_mods, allowed_mods);
+            const auto space = DESIGN::Weapon_Space(world, owner, weapon, 1, WEAPON_FIRING_ARC_360, 0, mods);
+            int left = std::clamp<int>(allocated_space / space, 1, max_count);
+            while (left > 0) {
+                const auto stack = std::min(left, 99);
+                Load_Defense_Mount(unit, slot++, weapon, (uint8_t)stack, -1, mods);
+                left -= stack;
             }
-            beam_space = size / 2;
-            missile_space = size - beam_space;
-            MOX::combat_data[MOX::combat_total_ship_count].size_class =
-                SHIP_SIZE_LARGE + (satellite_size_class_plus_one != 0 ? 1 : 0);
-            MOX::combat_data[MOX::combat_total_ship_count].picture_num = 40;
-        } else if (station_type == HULL_BATTLESTATION) {
-            strlcpy(MOX::combat_data[MOX::combat_total_ship_count].name, TECHDATA::hull_data[HULL_BATTLESTATION].name, sizeof(MOX::combat_data[MOX::combat_total_ship_count].name));
-            MOX::combat_data[MOX::combat_total_ship_count].structure_max = TECHDATA::hull_data[HULL_BATTLESTATION].structure_hp;
-            MOX::combat_data[MOX::combat_total_ship_count].armor_remaining = TECHDATA::hull_data[HULL_BATTLESTATION].armor_hp +
-                (int16_t)(((int32_t)armor_absorption * TECHDATA::hull_data[HULL_BATTLESTATION].armor_hp) / 100);
+        };
+        append_beams(INITSHIP::Best_Beam_Weapon(world, owner, WEAPON_MOD_FLAG_HEAVY_MOUNT),
+            WEAPON_MOD_FLAG_HEAVY_MOUNT, defenses_allowed_mods.heavy,
+            Satellite_Allocated_Space(beam_space, satellite_space_allocation.heavy), 99);
+        append_beams(INITSHIP::Best_Beam_Weapon(world, owner), 0, defenses_allowed_mods.normal,
+            Satellite_Allocated_Space(beam_space, satellite_space_allocation.normal), 198);
+        append_beams(Best_Defense_Point_Defense_Weapon(world, defender),
+            WEAPON_MOD_FLAG_POINT_DEFENSE, defenses_allowed_mods.pd,
+            Satellite_Allocated_Space(beam_space, satellite_space_allocation.pd), 198);
 
-            int32_t size = TECHDATA::hull_data[HULL_BATTLESTATION].size;
-            if (record.tech_applications[TECH_APP_MEGAFLUXERS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                size = DESIGN::Apply_Megafluxers_Tactical_Bonus(size);
-            }
-            beam_space = size / 2;
-            missile_space = size - beam_space;
-            MOX::combat_data[MOX::combat_total_ship_count].size_class =
-                SHIP_SIZE_HUGE + (satellite_size_class_plus_one != 0 ? 1 : 0);
-            MOX::combat_data[MOX::combat_total_ship_count].picture_num = 41;
-        } else if (station_type == HULL_STAR_FORTRESS) {
-            strlcpy(MOX::combat_data[MOX::combat_total_ship_count].name, TECHDATA::hull_data[HULL_STAR_FORTRESS].name, sizeof(MOX::combat_data[MOX::combat_total_ship_count].name));
-            MOX::combat_data[MOX::combat_total_ship_count].structure_max = TECHDATA::hull_data[HULL_STAR_FORTRESS].structure_hp;
-            MOX::combat_data[MOX::combat_total_ship_count].armor_remaining = TECHDATA::hull_data[HULL_STAR_FORTRESS].armor_hp +
-                (int16_t)(((int32_t)armor_absorption * TECHDATA::hull_data[HULL_STAR_FORTRESS].armor_hp) / 100);
-
-            int32_t size = TECHDATA::hull_data[HULL_STAR_FORTRESS].size;
-            if (record.tech_applications[TECH_APP_MEGAFLUXERS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                size = DESIGN::Apply_Megafluxers_Tactical_Bonus(size);
-            }
-            beam_space = size / 2;
-            missile_space = size - beam_space;
-            MOX::combat_data[MOX::combat_total_ship_count].size_class =
-                SHIP_SIZE_TITAN + (satellite_size_class_plus_one != 0 ? 1 : 0);
-            MOX::combat_data[MOX::combat_total_ship_count].picture_num = 42;
-        }
-
-        MOX::combat_data[MOX::combat_total_ship_count].owner = owner;
-        MOX::combat_data[MOX::combat_total_ship_count].previous_owner = owner;
-        MOX::combat_data[MOX::combat_total_ship_count].ship_id = game::NO_SHIP;
-        MOX::combat_data[MOX::combat_total_ship_count].ftl_type = DRIVE_NO_DRIVE;
-        MOX::combat_data[MOX::combat_total_ship_count].shield_type = (int8_t)INITSHIP::Best_Ship_Shield(owner);
-        MOX::combat_data[MOX::combat_total_ship_count].unit_status = 0;
-
-        for (int i = 0; i < 5; ++i) {
-            MOX::combat_data[MOX::combat_total_ship_count].special_device_flags[i] = 0;
-            MOX::combat_data[MOX::combat_total_ship_count].special_device_damage_flags[i] = 0;
-        }
-
-        Load_Combat_Satellite_Specials(
-            &MOX::combat_data[MOX::combat_total_ship_count],
-            &record);
-
-        MOX::combat_data[MOX::combat_total_ship_count].structure_max +=
-            (int16_t)(((int32_t)MOX::combat_data[MOX::combat_total_ship_count].structure_max * armor_absorption) / 100);
-
-        if (COMBINIT::Does_Combat_Ship_Have_Special(MOX::combat_total_ship_count, SPECIAL_REINFORCED_HULL)) {
-            MOX::combat_data[MOX::combat_total_ship_count].structure_max *=
-                reinforced_hull_multiplier.regular_satellites;
-        }
-
-        for (int i = 0; i < 8; ++i) {
-            struct_::Clear_Structure(&MOX::combat_data[MOX::combat_total_ship_count].weapons[i], sizeof(MOX::combat_data[MOX::combat_total_ship_count].weapons[i]));
-        }
-
-        int beam_idx = 0;
-        int16_t beam_id_1 = INITSHIP::Best_Beam_Weapon(
-            owner, WEAPON_MOD_FLAG_HEAVY_MOUNT);
-        uint16_t beam_mods_1 = Defense_Weapon_Mods(
-            world, defender,
-            beam_id_1,
-            WEAPON_MOD_FLAG_HEAVY_MOUNT,
-            defenses_allowed_mods.heavy);
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].weapon_id = beam_id_1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].active = 1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].ammo = -1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].specials = beam_mods_1;
-        int beam_space_1 = DESIGN::Weapon_Space(
-            owner, beam_id_1, 1, WEAPON_FIRING_ARC_360, 0, beam_mods_1);
-        int count1 = (int)(Satellite_Allocated_Space(
-                               beam_space, satellite_space_allocation.heavy) /
-            beam_space_1);
-        if (count1 < 1) count1 = 1;
-        if (count1 > 99) count1 = 99;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].count = (uint8_t)count1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].shots_left = (uint8_t)count1;
-        beam_idx++;
-
-        int16_t beam_id_2 = INITSHIP::Best_Beam_Weapon(owner);
-        uint16_t beam_mods_2 = Defense_Weapon_Mods(
-            world, defender,
-            beam_id_2,
-            0,
-            defenses_allowed_mods.normal);
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].weapon_id = beam_id_2;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].active = 1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].ammo = -1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].specials = beam_mods_2;
-        int beam_space_2 = DESIGN::Weapon_Space(
-            owner, beam_id_2, 1, WEAPON_FIRING_ARC_360, 0, beam_mods_2);
-        int count2 = (int)(Satellite_Allocated_Space(
-                               beam_space, satellite_space_allocation.normal) /
-            beam_space_2);
-        if (count2 < 1) count2 = 1;
-        if (count2 > 198) count2 = 198;
-
-        if (count2 > 99) {
-            int stacks = (count2 - 1) / 99;
-            count2 -= stacks * 99;
-            for (int i = 0; i < stacks; ++i) {
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].count = 99;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].shots_left = 99;
-                beam_idx++;
-                // Bug in original binary: potential buffer overflow into structure_max since beam_idx is not checked against 8 here
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].weapon_id = INITSHIP::Best_Beam_Weapon(owner);
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].active = 1;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].ammo = -1;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].specials = beam_mods_2;
-            }
-        }
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].count = (uint8_t)count2;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].shots_left = (uint8_t)count2;
-        beam_idx++;
-
-        int16_t pd_id = Best_Defense_Point_Defense_Weapon(world, defender);
-        uint16_t pd_mods = Defense_Weapon_Mods(
-            world, defender,
-            pd_id,
-            WEAPON_MOD_FLAG_POINT_DEFENSE,
-            defenses_allowed_mods.pd);
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].weapon_id = pd_id;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].active = 1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].ammo = -1;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].specials = pd_mods;
-        int pd_space = DESIGN::Weapon_Space(
-            owner,
-            pd_id,
-            1,
-            WEAPON_FIRING_ARC_360,
-            0,
-            pd_mods);
-        int pd_count = (int)(Satellite_Allocated_Space(
-                                 beam_space, satellite_space_allocation.pd) /
-            pd_space);
-        if (pd_count < 1) pd_count = 1;
-        if (pd_count > 198) pd_count = 198;
-
-        if (pd_count > 99) {
-            int stacks = (pd_count - 1) / 99;
-            pd_count -= stacks * 99;
-            for (int i = 0; i < stacks; ++i) {
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].count = 99;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].shots_left = 99;
-                beam_idx++;
-                // Bug in original binary: potential buffer overflow into structure_max since beam_idx is not checked against 8 here
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].weapon_id = pd_id;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].active = 1;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].ammo = -1;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-                MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].specials = pd_mods;
-            }
-        }
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].count = (uint8_t)pd_count;
-        MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].shots_left = (uint8_t)pd_count;
-        beam_idx++;
-
-        int16_t missile_id = INITSHIP::Best_Missile_Weapon_NT(owner);
+        int16_t missile_id = INITSHIP::Best_Missile_Weapon_NT(world, owner);
         uint16_t missile_specials = Defense_Weapon_Mods(
             world, defender,
             missile_id,
@@ -1810,7 +1657,7 @@ namespace COMBINIT {
             missile_specials & (uint16_t)~WEAPON_MOD_FLAG_ECCM;
 
         int missile_space_calc = DESIGN::Weapon_Space(
-            owner,
+            world, owner,
             missile_id,
             1,
             WEAPON_FIRING_ARC_360,
@@ -1842,55 +1689,44 @@ namespace COMBINIT {
                 ++slot_missile_count;
             }
 
-            s_combat_weapon_slot* missile_slot =
-                &MOX::combat_data[MOX::combat_total_ship_count]
-                     .weapons[beam_idx];
-            missile_slot->weapon_id = missile_id;
-            missile_slot->active = 1;
-            if (TECHDATA::weapons[missile_id].type == WEAPON_TYPE_MISSILE) {
-                missile_slot->ammo = 20;
-            } else {
-                missile_slot->ammo = 0;
-            }
-            missile_slot->arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-            missile_slot->specials = missile_specials;
-            missile_slot->count = (uint8_t)slot_missile_count;
-            missile_slot->shots_left = (uint8_t)slot_missile_count;
-            ++beam_idx;
+            const int ammo = TECHDATA::weapons[missile_id].type == WEAPON_TYPE_MISSILE ? 20 : 0;
+            Load_Defense_Mount(unit, slot++, missile_id, (uint8_t)slot_missile_count, ammo, missile_specials);
         }
 
-        for (int i = 0; i < 8; ++i) {
-            MOX::combat_data[MOX::combat_total_ship_count].weapon_ready_flags[i] = 1;
-        }
-
-        MOX::combat_data[MOX::combat_total_ship_count].crew_quality = CREW_QUALITY_REGULAR;
+        std::ranges::fill(unit.weapon_ready_flags, 1);
+        unit.crew_quality = CREW_QUALITY_REGULAR;
         if (satellite_warlord_bonus != 0 &&
             record.traits[TRAIT_WARLORD] != 0) {
-            ++MOX::combat_data[MOX::combat_total_ship_count].crew_quality;
+            ++unit.crew_quality;
         }
-        MOX::combat_data[MOX::combat_total_ship_count].officer_id = game::NO_LEADER;
-        MOX::combat_data[MOX::combat_total_ship_count].marine_count = (uint8_t)TECHDATA::hull_data[station_type].marines;
-        MOX::combat_data[MOX::combat_total_ship_count].current_speed = 0;
-        MOX::combat_data[MOX::combat_total_ship_count].structure_damage = 0;
-        MOX::combat_data[MOX::combat_total_ship_count].is_retreating = 0;
-
-        if (Does_Combat_Ship_Have_Special(
-                MOX::combat_total_ship_count, SPECIAL_DAMPER_FIELD) != 0) {
-            MOX::combat_data[MOX::combat_total_ship_count].shield_type =
-                SHIELD_NO_SHIELD;
+        unit.officer_id = game::NO_LEADER;
+        unit.marine_count = (uint8_t)hull.marines;
+        unit.current_speed = 0;
+        unit.structure_damage = 0;
+        unit.is_retreating = 0;
+        if (Has_Operational_Combat_Special(unit, SPECIAL_DAMPER_FIELD)) {
+            unit.shield_type = SHIELD_NO_SHIELD;
         }
+        CMBTFIR2::Init_Internal_Space(unit, station_type);
+        unit.shield_arc_max = Calc_Combat_Shield_Max(unit, station_type, in_nebula);
+        std::ranges::fill(unit.shield_arc_current, unit.shield_arc_max);
+    }
 
-        CMBTFIR2::Init_Internal_Space(&MOX::combat_data[MOX::combat_total_ship_count]);
+    void __cdecl Load_Combat_Satelite(int16_t station_type) {
+        Build_Orbital_Defense(game::current_state, MOX::defending_faction, station_type,
+            MOX::in_nebula_flag != 0, MOX::combat_data[MOX::combat_total_ship_count]);
+    }
 
-        if (MOX::combat_data[MOX::combat_total_ship_count].shield_type > 0) {
-            MOX::combat_data[MOX::combat_total_ship_count].shield_arc_max = Calc_Combat_Shield_Max(MOX::combat_total_ship_count);
-        } else {
-            MOX::combat_data[MOX::combat_total_ship_count].shield_arc_max = 0;
-        }
-
-        for (int i = 0; i < 4; ++i) {
-            MOX::combat_data[MOX::combat_total_ship_count].shield_arc_current[i] = MOX::combat_data[MOX::combat_total_ship_count].shield_arc_max;
-        }
+    bool Append_Orbital_Defense(const game::s_game_state& world, game::id_colony colony,
+        bool in_nebula, std::span<s_combat_data> units, int16_t& count) {
+        const auto entry = world.colonies.find(colony);
+        if (entry == world.colonies.end() || entry->second.owner.id >= MAX_PLAYERS ||
+            count < 1 || count == INT16_MAX || count >= std::ssize(units)) return false;
+        const auto type = Type_Of_Space_Station(entry->second);
+        if (type < 0) return false;
+        Build_Orbital_Defense(world, factions::From_Player(entry->second.owner), type, in_nebula, units[count]);
+        ++count;
+        return true;
     }
 
     void __cdecl Load_Individual_Ship_Pictures(game::owner_slot owner) {

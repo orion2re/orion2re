@@ -137,6 +137,7 @@ namespace INITSHIP {
     void Load_Antaran_Ship_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size);
 
     void __cdecl Load_Small_Antaran_Combat_Ship(int16_t ship_idx);
+    void Load_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula);
 
     void __cdecl Load_Medium_Antaran_Combat_Ship(int16_t ship_idx);
 

@@ -2121,6 +2121,86 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
+DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied world") {
+    test::s_game_state fixture;
+    test::s_saved_value cap{COMBINIT::max_ships_per_side};
+    test::s_saved_value average{SHIP_CONFIG::antaran_defensive_templates[GAME_DIFFICULTY_AVERAGE][HULL_TITAN]};
+    test::s_saved_value hard{SHIP_CONFIG::antaran_defensive_templates[GAME_DIFFICULTY_HARD][HULL_TITAN]};
+    COMBINIT::max_ships_per_side = 2;
+    const auto shield = TECHDATA::shields[SHIELD_CLASS_I_SHIELD].tech_app_id;
+    DOCTEST_REQUIRE((shield > 0 && shield < TECH_APP_COUNT));
+    average.target.ship_weapon[0].current_count = 11;
+    hard.target.ship_weapon[0].current_count = 17;
+
+    auto first = std::make_unique<game::s_game_state>();
+    first->player_count = 2;
+    first->random_seed = 141;
+    first->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    first->next_colony_id = 72000;
+    const game::id_player defender{1};
+    const auto colony = game::Create_Colony(*first, {.owner = defender});
+    DOCTEST_REQUIRE(colony);
+    auto& buildings = first->colonies.at(*colony).buildings;
+    buildings[BUILDING_STAR_BASE] = buildings[BUILDING_STAR_FORTRESS] = 1;
+    auto& tech = first->players[defender.id].tech_applications;
+    tech[TECH_APP_LASER_CANNON] = tech[TECH_APP_NUCLEAR_MISSILE] = TECH_RESEARCH_STATUS_RESEARCHED;
+    tech[shield] = TECH_RESEARCH_STATUS_RESEARCHED;
+    first->antarans.defensive_ships[HULL_CRUISER] = 1;
+    first->antarans.defensive_ships[HULL_FRIGATE] = 3;
+    auto second = std::make_unique<game::s_game_state>(*first);
+    second->rules.game_difficulty = GAME_DIFFICULTY_HARD;
+    second->colonies.at(*colony).buildings[BUILDING_STAR_BASE] = 0;
+    second->players[defender.id].tech_applications[shield] = 0;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    std::array<s_combat_data, 2> orbit{};
+    int16_t count = 1;
+    DOCTEST_CHECK_FALSE(COMBINIT::Append_Orbital_Defense(*first, *colony, false, std::span(orbit).first(1), count));
+    DOCTEST_REQUIRE(count == 1);
+    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*first, *colony, false, orbit, count));
+    DOCTEST_CHECK(count == 2);
+    DOCTEST_CHECK(orbit[1].picture_num == 40);
+    DOCTEST_CHECK(orbit[1].owner == factions::From_Player(defender));
+    DOCTEST_CHECK(orbit[1].ship_id == game::NO_SHIP);
+    DOCTEST_CHECK(orbit[1].shield_arc_max == TECHDATA::Shield_Strength(HULL_STAR_BASE, SHIELD_CLASS_I_SHIELD));
+    DOCTEST_CHECK(orbit[1].weapons[0].weapon_id == WEAPON_LASER_CANNON);
+    DOCTEST_CHECK((orbit[1].weapons[0].specials & WEAPON_MOD_FLAG_HEAVY_MOUNT) != 0);
+    count = 1;
+    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*first, *colony, true, orbit, count));
+    DOCTEST_CHECK(orbit[1].shield_arc_max == 0);
+    count = 1;
+    DOCTEST_REQUIRE(COMBINIT::Append_Orbital_Defense(*second, *colony, false, orbit, count));
+    DOCTEST_CHECK(orbit[1].picture_num == 42);
+    DOCTEST_CHECK(orbit[1].shield_type == SHIELD_NO_SHIELD);
+
+    for (auto* world : {first.get(), second.get()}) {
+        std::array<s_combat_data, 5> units{};
+        const game::id_ship attacker{90000};
+        units[1].ship_id = attacker;
+        const auto before = std::make_unique<game::s_game_state>(*world);
+        count = 2;
+        DOCTEST_CHECK_FALSE(COMBINIT::Load_Antares_Defenses(*world, std::span(units).first(4), count));
+        DOCTEST_CHECK(*world == *before);
+        DOCTEST_CHECK(count == 2);
+        DOCTEST_CHECK(units[0].name[0] == '\0');
+        DOCTEST_REQUIRE(COMBINIT::Load_Antares_Defenses(*world, units, count));
+        DOCTEST_CHECK(count == 5);
+        DOCTEST_CHECK(std::string_view(units[0].name) == "Antares");
+        DOCTEST_CHECK(units[1].ship_id == attacker);
+        DOCTEST_CHECK(units[2].size_class == SHIP_SIZE_TITAN);
+        DOCTEST_CHECK(units[2].weapons[0].count == (world == first.get() ? 11 : 17));
+        DOCTEST_CHECK(units[3].size_class == SHIP_SIZE_LARGE);
+        DOCTEST_CHECK(units[4].ftl_type == DRIVE_NO_DRIVE);
+        DOCTEST_CHECK(units[4].officer_id == game::id_leader{0x42});
+        DOCTEST_CHECK(world->antarans.defensive_ships[HULL_TITAN] == 1);
+        DOCTEST_CHECK(world->antarans.defensive_ships[HULL_FRIGATE] == 3);
+        DOCTEST_CHECK(world->random_seed == 141);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satellites in the supplied world") {
     test::s_game_state fixture;
     constexpr game::id_player attacker{0}, defender{1};

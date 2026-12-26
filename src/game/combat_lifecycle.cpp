@@ -57,7 +57,6 @@ namespace COMBINIT {
     }
 
     static void Init_Special_Devices(s_combat_data& unit);
-    static int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t hull_class, bool in_nebula);
 
     void Load_Combat_Ship(const s_ship_data& backing, game::id_ship key, int16_t combat_idx) {
         Load_Combat_Ship(current_state, backing, key, MOX::combat_data[combat_idx], MOX::in_nebula_flag != 0);
@@ -239,7 +238,7 @@ namespace COMBINIT {
         return Calc_Combat_Shield_Max(*ship, hull, MOX::in_nebula_flag != 0);
     }
 
-    static int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t hull_class, bool in_nebula) {
+    int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t hull_class, bool in_nebula) {
         int16_t max_shield = 0;
         const auto shield_type = unit.shield_type;
         if (shield_type > 0) {

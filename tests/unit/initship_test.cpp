@@ -119,6 +119,7 @@ namespace MOX {
 
     char* race_names[20] = {};
     int16_t cur_combat_x;
+    int16_t in_nebula_flag;
     s_crew_data crew_data[CREW_QUALITY_COUNT];
     s_settings settings = {};
     const char ship_type_names[SHIP_TYPE_COUNT][6][16] = {};
@@ -157,8 +158,7 @@ namespace CMBTFIR2 {
         15,
     };
 
-    void __cdecl Init_Internal_Space(s_combat_data*) {
-    }
+    void Init_Internal_Space(s_combat_data&, int16_t) {}
 
 } // namespace CMBTFIR2
 
@@ -169,8 +169,8 @@ namespace OFFICER {
 }
 
 namespace COMBINIT {
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t ship_idx) {
-        return MOX::combat_data[ship_idx].shield_type > SHIELD_NO_SHIELD ? 37 : 0;
+    int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t, bool) {
+        return unit.shield_type > SHIELD_NO_SHIELD ? 37 : 0;
     }
 } // namespace COMBINIT
 

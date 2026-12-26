@@ -200,15 +200,15 @@ namespace INITSHIP {
             return static_cast<int16_t>(hits);
         }
 
-        void Load_Configured_Antaran_Combat_Ship(int16_t combat_idx,
-            int16_t hull_size) {
-            int16_t difficulty = game::current_state.rules.game_difficulty;
+        void Build_Configured_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit,
+            int16_t hull_size, bool in_nebula) {
+            int16_t difficulty = world.rules.game_difficulty;
             if (difficulty < GAME_DIFFICULTY_TUTOR ||
                 difficulty > GAME_DIFFICULTY_IMPOSSIBLE) {
                 difficulty = GAME_DIFFICULTY_AVERAGE;
             }
 
-            s_combat_data* ship = &MOX::combat_data[combat_idx];
+            auto* ship = &unit;
             *ship = {};
 
             const s_ship_design& design =
@@ -279,13 +279,23 @@ namespace INITSHIP {
 
             ship->combat_speed_base =
                 TECHDATA::drives[ship->ftl_type].combat_speed_min[ship->size_class];
-            CMBTFIR2::Init_Internal_Space(ship);
-            ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(combat_idx);
+            CMBTFIR2::Init_Internal_Space(unit, ship->size_class);
+            ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(unit, ship->size_class, in_nebula);
             for (int i = 0; i < 4; ++i) {
                 ship->shield_arc_current[i] = ship->shield_arc_max;
             }
         }
     } // namespace
+
+    void Load_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula) {
+        if (hull_size >= HULL_FRIGATE && hull_size <= HULL_TITAN) {
+            Build_Configured_Antaran_Combat_Ship(world, unit, hull_size, in_nebula);
+        }
+    }
+
+    static void Load_Configured_Antaran_Combat_Ship(int16_t combat_idx, int16_t hull_size) {
+        Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[combat_idx], hull_size, MOX::in_nebula_flag != 0);
+    }
 
     static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t index, s_ship_design* design, int32_t stardate);
 
