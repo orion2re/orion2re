@@ -18,6 +18,15 @@ namespace SCORE {
 
     int16_t entry_to_flash;
 
+    namespace {
+        // HOF.M2 stores its 16-bit members little-endian.
+        void Convert_HOF_Byte_Order(s_hof* file_hof) {
+            file_hof->version = little_endian::Convert(file_hof->version);
+            little_endian::Convert_Array<int16_t>(file_hof->scores, std::size(file_hof->scores));
+            little_endian::Convert_Array<int16_t>(file_hof->race_ids, std::size(file_hof->race_ids));
+        }
+    } // namespace
+
     char difficulty_string[GAME_DIFFICULTY_COUNT][15];
 
     void __cdecl nullsub() {
@@ -236,7 +245,9 @@ namespace SCORE {
         }
 
         if (file) {
-            fwrite(&hof, sizeof(s_hof), 1, file);
+            s_hof file_hof = hof;
+            Convert_HOF_Byte_Order(&file_hof);
+            fwrite(&file_hof, sizeof(s_hof), 1, file);
             fclose(file);
         }
     }
@@ -257,6 +268,7 @@ namespace SCORE {
             return 0;
         }
 
+        Convert_HOF_Byte_Order(&loaded_hof);
         hof = loaded_hof;
 
         Sort_HOF_Scores(sort_buffer);
@@ -595,7 +607,9 @@ namespace SCORE {
 
         file = fopen_case("HOF.M2", "wb");
         if (file != nullptr) {
-            fwrite(&hof, sizeof(s_hof), 1, file);
+            s_hof file_hof = hof;
+            Convert_HOF_Byte_Order(&file_hof);
+            fwrite(&file_hof, sizeof(s_hof), 1, file);
             fclose(file);
         }
     }

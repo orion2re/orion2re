@@ -64,4 +64,6 @@ namespace sound {
     void __cdecl Destroy_Sound();
 
     void __cdecl Init_Sound();
+    // Converts a wave header between file (little-endian) and native byte order.
+    void Convert_Wave_Header_Byte_Order(s_sound_wav_header_disk* header);
 } // namespace sound

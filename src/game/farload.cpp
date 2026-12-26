@@ -92,6 +92,8 @@ namespace farload {
             vfs::fclose(file);
             Error_Handler(library_name, 7, entry_idx);
         }
+        total_count = little_endian::Convert(total_count);
+        element_size = little_endian::Convert(element_size);
 
         if (record_count == 0xFFFFu) {
             record_count = (uint16_t)(total_count - start_idx);
@@ -209,7 +211,7 @@ namespace farload {
 
         vfs::fclose(file);
 
-        return record_count;
+        return little_endian::Convert(record_count);
     }
 
     void* __cdecl Farload_Data_Static(const char* filename, int32_t resource_id, void* buffer, int32_t start_idx, int32_t record_count, int32_t expected_element_size) {

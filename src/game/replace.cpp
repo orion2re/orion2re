@@ -16,7 +16,7 @@ namespace replace {
 
             switch (flags) {
                 case ANIMATION_DRAW_MODE_ANIMATED_SPRITE: {
-                    int32_t current_y = *(uint16_t*)(frame_data + 2);
+                    int32_t current_y = little_endian::Load<uint16_t>(frame_data + 2);
                     int32_t word_offset = 2;
                     int32_t height = animate::animation_header->height;
 
@@ -24,8 +24,8 @@ namespace replace {
                         uint8_t* ptr = frame_data + word_offset * 2;
                         word_offset += 2;
 
-                        int16_t count = *(int16_t*)ptr;
-                        int16_t skip_count = *(int16_t*)(ptr + 2);
+                        int16_t count = little_endian::Load<int16_t>(ptr);
+                        int16_t skip_count = little_endian::Load<int16_t>(ptr + 2);
 
                         if (count == 0) {
                             current_y += skip_count;
@@ -61,8 +61,8 @@ namespace replace {
                             uint8_t* ptr = frame_data + offset;
                             offset += 8;
 
-                            int16_t chunk_header_word0 = *(int16_t*)ptr;
-                            int16_t quad_count = *(int16_t*)(ptr + 4);
+                            int16_t chunk_header_word0 = little_endian::Load<int16_t>(ptr);
+                            int16_t quad_count = little_endian::Load<int16_t>(ptr + 4);
 
                             if (chunk_header_word0 == 0 && quad_count == 0) {
                                 break;
@@ -99,13 +99,13 @@ namespace replace {
 
                 switch (current_anim->flags & ANIMATION_FLAG_DRAW_MODE_MASK) {
                     case ANIMATION_DRAW_MODE_ANIMATED_SPRITE: {
-                        int32_t y = *(uint16_t*)(frame_data + 2);
+                        int32_t y = little_endian::Load<uint16_t>(frame_data + 2);
                         int32_t data_offset_words = 2;
                         int32_t height = current_anim->height;
 
                         while (y < height) {
-                            int16_t pixel_count = *(int16_t*)(frame_data + data_offset_words * 2);
-                            int16_t skip_count = *(int16_t*)(frame_data + data_offset_words * 2 + 2);
+                            int16_t pixel_count = little_endian::Load<int16_t>(frame_data + data_offset_words * 2);
+                            int16_t skip_count = little_endian::Load<int16_t>(frame_data + data_offset_words * 2 + 2);
                             data_offset_words += 2;
 
                             if (pixel_count == 0) {
@@ -141,8 +141,8 @@ namespace replace {
                         int32_t offset = 0;
                         while (loop_count != 0) {
                             while (true) {
-                                int16_t chunk_header_word0 = *(int16_t*)(frame_data + offset);
-                                int16_t chunk_quad_count = *(int16_t*)(frame_data + offset + 4);
+                                int16_t chunk_header_word0 = little_endian::Load<int16_t>(frame_data + offset);
+                                int16_t chunk_quad_count = little_endian::Load<int16_t>(frame_data + offset + 4);
                                 offset += 8;
 
                                 if (chunk_quad_count == 0 && chunk_header_word0 == 0) {
@@ -207,17 +207,17 @@ namespace replace {
 
                 switch (animate::animation_header->flags & ANIMATION_FLAG_DRAW_MODE_MASK) {
                     case ANIMATION_DRAW_MODE_ANIMATED_SPRITE: {
-                        int32_t line_y = ((uint16_t*)frame_data)[1];
+                        int32_t line_y = little_endian::Load<uint16_t>(frame_data + 2);
                         int32_t height = animate::animation_header->height;
                         int32_t word_offset = 2;
 
                         while (line_y < height) {
-                            int16_t* run = (int16_t*)(frame_data + word_offset * 2);
+                            const uint8_t* run = frame_data + word_offset * 2;
                             word_offset += 2;
 
-                            int16_t count = run[0];
+                            int16_t count = little_endian::Load<int16_t>(run);
                             if (count == 0) {
-                                line_y += run[1];
+                                line_y += little_endian::Load<int16_t>(run + 2);
                             } else {
                                 uint8_t* data = frame_data + word_offset * 2;
                                 for (int32_t i = 0; i < count; i++) {
@@ -248,8 +248,8 @@ namespace replace {
                         int32_t offset = 0;
                         do {
                             while (true) {
-                                int16_t quad_count = *(int16_t*)(frame_data + offset + 4);
-                                int16_t chunk_header_word0 = *(int16_t*)(frame_data + offset);
+                                int16_t quad_count = little_endian::Load<int16_t>(frame_data + offset + 4);
+                                int16_t chunk_header_word0 = little_endian::Load<int16_t>(frame_data + offset);
                                 offset += 8;
 
                                 if (quad_count == 0 && chunk_header_word0 == 0) {
