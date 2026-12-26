@@ -228,10 +228,14 @@ namespace user_paths {
         state.enabled = true;
         state.directories[USER_DIRECTORY_CONFIG] = root;
         state.directories[USER_DIRECTORY_DATA] = portable ? root : root + "saves/";
-        state.directories[USER_DIRECTORY_STATE] = portable ? root + PORTABLE_STATE_DIRECTORY + "/" : root;
+        state.directories[USER_DIRECTORY_STATE] = root;
         state.directories[USER_DIRECTORY_CACHE] = root + "cache/";
         state.executable_directory = With_Trailing_Separator_(game_directory);
         state.game_asset_directories.push_back(state.executable_directory);
+    }
+
+    void Set_Portable_Output_Directory(const std::string& directory) {
+        if (state.portable) state.directories[USER_DIRECTORY_STATE] = With_Trailing_Separator_(directory);
     }
 
     bool Is_Enabled() {

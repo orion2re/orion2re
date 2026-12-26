@@ -132,8 +132,13 @@ DOCTEST_TEST_SUITE("user paths") {
         user_paths::Init_Compact(root, environment.Path("install"), true);
         DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
         DOCTEST_CHECK(Redirect_("TEMP.TMP", true) == root + "/cache/TEMP.TMP");
+        DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/saves/");
+        DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/");
+        user_paths::Set_Portable_Output_Directory(root + "/data");
         DOCTEST_CHECK(user_paths::Save_Backup_Directory() == root + "/data/saves/");
         DOCTEST_CHECK(std::string(user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)) == root + "/data/");
+        DOCTEST_CHECK(Redirect_("SAVE1.GAM", true) == root + "/SAVE1.GAM");
+        DOCTEST_CHECK(Redirect_("TEMP.TMP", true) == root + "/cache/TEMP.TMP");
     }
 
     DOCTEST_TEST_CASE("session directory isolates user files with or without XDG initialization") {

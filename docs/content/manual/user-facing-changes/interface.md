@@ -100,8 +100,9 @@ On Linux, your settings may be in your home folder instead. See
 
 #### Find your backups
 
-In portable mode, open `data/saves/` beside the Redone executable. Otherwise,
-open `saves/backups/` in your [personal files folder](../overview/file-locations.md#find-your-saves-and-settings).
+In portable mode, open `saves/` beside the Redone executable, or under your
+[configured portable output folder](../overview/file-locations.md#portable-output-folders).
+Otherwise, open `saves/backups/` in your [personal files folder](../overview/file-locations.md#find-your-saves-and-settings).
 Backups are grouped into game folders named with a date and a short game code,
 plus player names if you enabled them.
 

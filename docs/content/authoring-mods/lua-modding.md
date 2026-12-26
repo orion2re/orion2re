@@ -120,7 +120,7 @@ events.on("new_game.postprocess", function()
 end)
 ```
 
-Both write to the game log with a `lua[package_id]:` prefix. Debug builds log by default. In release builds, launch with `-log` on Linux/macOS or `/log` on Windows. Look for `logs/game.<pid>.log` in your [personal files folder](../manual/overview/file-locations.md#find-your-saves-and-settings), or `data/logs/game.<pid>.log` beside the executable in portable mode.
+Both write to the game log with a `lua[package_id]:` prefix. Debug builds log by default. In release builds, launch with `-log` on Linux/macOS or `/log` on Windows. Look for `logs/game.<pid>.log` in your [personal files folder](../manual/overview/file-locations.md#find-your-saves-and-settings) or under the [portable output folder](../manual/overview/file-locations.md#portable-output-folders).
 
 `msgbox` is for debugging, not player input. Only the machine running the callback can display it. During startup without a window, network play, or automated turn tests, it only logs. At most one nonempty dialog is requested per invocation, with a one-second cooldown after dismissal. Never depend on a dialog appearing.
 

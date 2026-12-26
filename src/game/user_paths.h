@@ -20,7 +20,6 @@ namespace user_paths {
 #endif
 
     inline constexpr const char XDG_MARKER_NAME[] = "xdg";
-    inline constexpr const char PORTABLE_STATE_DIRECTORY[] = "data";
 
     // Legacy resolver retained for existing tool/test callers; normal startup uses Init_Compact.
     // Directory arguments must end with a separator. The explicit platform flag
@@ -28,6 +27,8 @@ namespace user_paths {
     bool Init(const char* executable_directory, bool platform_uses_xdg, const char* installed_data_directory = nullptr);
     // Compact startup layout. All roots are absolute; portable retains bare save placement.
     void Init_Compact(const std::string& writable_directory, const std::string& game_directory, bool portable);
+    // Use a validated absolute path for portable backups, logs, and crash dumps.
+    void Set_Portable_Output_Directory(const std::string& directory);
     void Shutdown();
     bool Is_Enabled();
 

@@ -201,7 +201,7 @@ DOCTEST_TEST_CASE("autosave integration honors local preferences and keeps backu
     DOCTEST_CHECK_FALSE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
 }
 
-DOCTEST_TEST_CASE("portable autosave keeps the save slot beside the executable and backs up under data") {
+DOCTEST_TEST_CASE("portable autosave keeps the save slot beside the executable with either backup layout") {
     s_directory_scope scope;
     const auto root = file_io::Text(scope.root);
     user_paths::Init_Compact(root, root, true);
@@ -210,8 +210,12 @@ DOCTEST_TEST_CASE("portable autosave keeps the save slot beside the executable a
     const auto bytes = Save_();
     DOCTEST_REQUIRE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
     DOCTEST_CHECK(fs::is_regular_file("SAVE10.GAM"));
+    DOCTEST_CHECK(Files_("saves/2026_11_29_4ac7c6f8") == 1);
+    DOCTEST_CHECK_FALSE(fs::exists("data/saves"));
+    user_paths::Set_Portable_Output_Directory(file_io::Text(scope.root / "data"));
+    DOCTEST_REQUIRE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
     DOCTEST_CHECK(Files_("data/saves/2026_11_29_4ac7c6f8") == 1);
-    DOCTEST_CHECK_FALSE(fs::exists("saves"));
+    DOCTEST_CHECK_FALSE(fs::exists("data/SAVE10.GAM"));
 }
 
 #if !defined(_WIN32)

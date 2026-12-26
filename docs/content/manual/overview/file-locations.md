@@ -63,12 +63,12 @@ own `base.zip` cannot be opened, re-extract or reinstall **Redone** instead.
 Use the personal files folder shown for your platform above. In portable mode,
 use the folder beside the Redone executable instead.
 
-| What you need | Personal files folder | Portable mode |
+| What you need | Personal files folder | Portable mode (default) |
 | --- | --- | --- |
 | Saves (`SAVE1.GAM`, etc.) | `saves/` | Beside the executable |
 | In-game settings and optional config | Directly in the personal files folder | Beside the executable |
-| Optional turn backups | `saves/backups/` | `data/saves/` |
-| Logs and Windows crash reports | `logs/` and `crashes/` | `data/logs/` and `data/crashes/` |
+| Optional turn backups | `saves/backups/` | `saves/` |
+| Logs and Windows crash reports | `logs/` and `crashes/` | `logs/` and `crashes/` |
 
 If a save no longer appears after an update or a move, it may still be in the
 old folder. Close the game and **copy** it into the new save location without
@@ -91,6 +91,26 @@ Redone does not read `orion2re.cfg` from beside the executable or from your
 personal files folder. If you used such a copy before, move your custom
 settings into `user.cfg`. Nightly ZIPs still omit `orion2re.cfg`.
 
+### Portable output folders
+
+By default, portable turn backups, logs, and Windows crash reports are kept
+outside `data/` so replacing `data/` during an upgrade leaves them alone. To put
+all three folders under `data/` instead, add this line to `user.cfg` **beside the
+executable** and restart:
+
+```cfg
+interface portable_output_subdir = "data";
+```
+
+Use `""` for the default or another relative folder path with forward slashes.
+Only the explicit `"data"` option can put these folders inside the installed resources.
+This does not change regular save slots or cache, and has no effect in
+personal-folder mode. Changing it does not move existing files. If you have
+backups in `data/saves/`, copy them to `saves/` without overwriting newer backups
+before replacing `data/`.
+
+### Mods
+
 Put add-on mods in `mods/` under the same folder as your optional config.
 Shipped mods are kept separately in `data/mods/`.
 
@@ -106,7 +126,7 @@ Windows (for example, `/print-paths`). Quote paths with spaces.
 | `-path-mode auto`, `-path-mode portable`, `-path-mode user` | Choose where saves and settings go. The default is `auto`; portable mode is not available for the macOS `.app`. |
 | `-write-dir <path>` | Choose a different folder for your saves and settings in user mode. |
 | `-data-dir <path>` | Point Redone to its own `data/` folder, the one containing `base.zip`. |
-| `-no-dialog` | Report startup errors without opening the folder picker. |
+| `-no-dialog` | Report startup errors to stderr instead of opening a message box or folder picker. |
 
 If you have a split CD installation, `ORIONCD.INI` in the original game folder
 can point to the folder containing the remaining files. Relative paths in that

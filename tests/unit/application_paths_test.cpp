@@ -103,6 +103,11 @@ TEST_CASE("co-located game selects portable and forced user mode remains compact
     REQUIRE(fixture.Resolve(options, &paths, &error));
     CHECK(paths.portable);
     CHECK(paths.writable_directory == fixture.context.executable_directory);
+    fs::path output;
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "", &output, &error));
+    CHECK(output == paths.writable_directory);
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
+    CHECK(output == paths.resources_directory);
     options.path_mode = "user";
     REQUIRE(fixture.Resolve(options, &paths, &error));
     CHECK_FALSE(paths.portable);
@@ -124,9 +129,32 @@ TEST_CASE("portable state stays beside the executable with an external data-dir"
     CHECK(paths.resources_directory == shared_data);
     CHECK_FALSE(fs::exists(local_data));
     REQUIRE(startup::Prepare_Writable_Directory(&paths, &error));
+    CHECK_FALSE(fs::exists(local_data));
+    fs::path output;
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
+    CHECK(output == local_data);
     CHECK(fs::is_directory(local_data));
     CHECK(fs::is_directory(paths.writable_directory / "cache"));
     CHECK_FALSE(fs::exists(paths.writable_directory / "saves"));
+}
+
+TEST_CASE("portable output uses only relative paths and reserves the resource tree") {
+    s_fixture fixture;
+    fixture.Game(fixture.context.executable_directory);
+    startup::s_startup_options options;
+    startup::s_application_paths paths;
+    std::string error;
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    fs::path output;
+    for (const char* subdir : {"../other", "/other", "C:/other", "other\\nested", "other/../data", "other/.", "data.", "data/custom"}) {
+        CAPTURE(subdir);
+        CHECK_FALSE(startup::Prepare_Portable_Output_Directory(paths, subdir, &output, &error));
+    }
+    CHECK_FALSE(fs::exists(paths.writable_directory / "other"));
+    CHECK_FALSE(fs::exists(paths.resources_directory / "custom"));
+    REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "other/nested", &output, &error));
+    CHECK(output == paths.writable_directory / "other/nested");
+    CHECK(fs::is_directory(output));
 }
 
 TEST_CASE("a CD fallback to the same directory does not prevent portable startup") {
@@ -228,17 +256,21 @@ TEST_CASE("portable state folders and their data parent cannot be aliases") {
     startup::s_startup_options options;
     startup::s_application_paths paths;
     std::string error;
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    fs::path output;
     for (const auto* name : {"saves", "logs", "crashes"}) {
         CAPTURE(name);
         fs::create_directory_symlink(data, data / name);
-        CHECK_FALSE(fixture.Resolve(options, &paths, &error));
+        CHECK(startup::Prepare_Portable_Output_Directory(paths, "", &output, &error));
+        CHECK_FALSE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
         CHECK(error.find("aliased") != std::string::npos);
         fs::remove(data / name);
     }
     const auto shared = fixture.root / "shared";
     fs::rename(data, shared);
     fs::create_directory_symlink(shared, data);
-    CHECK_FALSE(fixture.Resolve(options, &paths, &error));
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    CHECK_FALSE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
     CHECK(error.find("aliased") != std::string::npos);
 }
 

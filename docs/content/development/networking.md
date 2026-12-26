@@ -93,8 +93,8 @@ Logging defaults to `false` in all builds. It is local to each peer, excluded
 from saves and network synchronization, and takes effect on config load or
 reload. Set it to `false` to disable logging.
 
-SDL logs are written to `logs/game.<pid>.log` in your [personal files folder](../manual/overview/file-locations.md#find-your-saves-and-settings),
-or to `data/logs/game.<pid>.log` beside the executable in portable mode.
+SDL logs are written to `logs/game.<pid>.log` in your [personal files folder](../manual/overview/file-locations.md#find-your-saves-and-settings)
+or under the [portable output folder](../manual/overview/file-locations.md#portable-output-folders).
 Search for `netdbg:`. Packet logs include numeric packet ID, byte count,
 sender/recipient network ID, resolved player slot, sync state, loopback,
 broadcast skipping, and send result. A successful send means the transport

@@ -7,6 +7,8 @@
 #include "startup_options.h"
 
 namespace startup {
+    inline char portable_output_subdir[256] = "";
+
     struct s_application_paths {
         std::filesystem::path resources_directory;
         std::filesystem::path game_directory;
@@ -30,4 +32,7 @@ namespace startup {
         std::string* error,
         t_resource_check check_resources = nullptr);
     bool Prepare_Writable_Directory(const s_application_paths* paths, std::string* error);
+    // Resolve and prepare the portable diagnostics/backup root after loading config.
+    bool Prepare_Portable_Output_Directory(const s_application_paths& paths,
+        const std::string& subdir, std::filesystem::path* directory, std::string* error);
 } // namespace startup

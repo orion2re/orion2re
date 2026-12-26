@@ -229,15 +229,15 @@ Debug builds log by default. Release builds leave SDL logging and the game log
 file off unless you launch with `-log` on Linux/macOS or `/log` on Windows.
 When enabled, messages go to SDL's usual platform output and to
 `logs/game.<pid>.log` in your [personal files folder](#finding-your-optional-configuration)
-or to `data/logs/game.<pid>.log` beside the executable in portable mode.
+or under the [portable output folder](docs/content/manual/overview/file-locations.md#portable-output-folders).
 The log is flushed after every message, so it can show what happened just before a crash.
 
 #### Debugging a crash without ASan
 
 On Windows (including the Win7 build), an unhandled native exception can
 automatically save a small minidump in `crashes/` under your
-[personal files folder](#finding-your-optional-configuration), or in
-`data/crashes/` beside the executable in portable mode.
+[personal files folder](#finding-your-optional-configuration) or the
+[portable output folder](docs/content/manual/overview/file-locations.md#portable-output-folders).
 No registry changes, admin rights, or `/log` switch
 are needed. The handler is disabled in ASan builds so ASan can report the fault.
 Nothing is uploaded automatically; send the dump privately along with the game
