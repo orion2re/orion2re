@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "player_orders.h"
 #include "player_roster.h"
 
 using game::current_state;
@@ -244,10 +245,11 @@ namespace MAINPUPS {
     void __cdecl Evaluate_Tax_Rate_Input(int16_t* input_val, int16_t* scan_val, int16_t* exit_flag) {
         if (mp_fields[25] == *input_val) {
             *exit_flag = 1;
-            game::current_state.players.at(MOX::local_player.id).tax_rate = static_cast<uint8_t>(g_temp_tax_rate);
+            player_orders::Set_Tax(game::current_state, MOX::local_player, static_cast<uint8_t>(g_temp_tax_rate));
         } else if (*input_val != 0) {
-            game::current_state.players.at(MOX::local_player.id).tax_rate = static_cast<uint8_t>(g_temp_tax_rate);
-            COLCALC::Do_Player_Colony_Calculations(MOX::local_player);
+            if (player_orders::Set_Tax(game::current_state, MOX::local_player, static_cast<uint8_t>(g_temp_tax_rate))) {
+                COLCALC::Do_Player_Colony_Calculations(game::current_state, MOX::local_player);
+            }
             COLONY::full_draw = 1;
         }
 

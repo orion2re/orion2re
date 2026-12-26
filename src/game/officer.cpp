@@ -315,14 +315,55 @@ namespace OFFICER {
      * Attempts to initiate the hiring process for an officer/leader.
      * Checks if the leader is available (status 4) and if the player has sufficient funds.
      */
+    std::optional<s_hire_plan> Plan_Hire(const game::s_game_state& world, game::id_player player,
+        game::id_leader officer, bool offer) {
+        if (player.id >= MAX_PLAYERS || officer.id >= world.leaders.size()) return std::nullopt;
+        const auto& leader = world.leaders[officer.id];
+        if (offer ? world.players[player.id].officer_for_hire != officer
+                  : leader.status != 4 || leader.employer != player) return std::nullopt;
+        return s_hire_plan{player, officer, leader, world.stardate, Officer_Cost(world, player, officer), offer};
+    }
+
+    bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept,
+        const game::s_tech_grant_context& context) {
+        if (Plan_Hire(world, plan.player, plan.officer, plan.offer) != plan || (!plan.offer && !accept)) return false;
+        auto& player = world.players[plan.player.id];
+        if (accept && player.bc < plan.cost) return false;
+        int owned = 0;
+        bool can_replace = false;
+        for (size_t i = 0; i < world.leaders.size(); ++i) {
+            const auto& leader = world.leaders[i];
+            if (i == plan.officer.id || leader.employer != plan.player || leader.type != plan.incoming.type ||
+                leader.status == -2 || leader.status == -1) continue;
+            ++owned;
+            can_replace |= leader.status == 4 && leader.eta > 0 && leader.id.id < world.leaders.size();
+        }
+        if (owned >= Leader_Type_Limit() && !can_replace) return false;
+        // Report offers historically apply the leader effects before charging;
+        // the officer-screen hire charges first.
+        if (!plan.offer) player.bc -= plan.cost;
+        Set_Officer_To_Player(world, plan.officer, plan.player, accept, context);
+        if (plan.offer) {
+            if (accept) {
+                player.bc -= plan.cost;
+                COLCALC::Do_Player_Colony_Calculations(world, plan.player, context.difficulty);
+                if (rejected_offer_keeps_timer != 0) player.stardate_last_offered_hero = static_cast<uint16_t>(world.stardate - 1);
+            }
+            player.officer_for_hire = game::NO_LEADER;
+        }
+        return true;
+    }
+
     uint8_t __cdecl Ask_For_Hire(int16_t leader_idx) {
         fields::Deactivate_Help_List();
         full_draw = 1;
 
-        uint8_t result = Hire_Officer_Popup(MOX::local_player, leader_idx);
+        const auto player = MOX::local_player;
+        const auto plan = Plan_Hire(current_state, player, leader_slots::Decode(leader_idx), false);
+        const bool approved = plan && Hire_Officer_Popup(player, leader_idx) != 0;
+        const bool result = approved && MOX::local_player == player && Apply_Hire(current_state, *plan, true, MOX::Tech_Grant_Context());
 
         if (result != 0) {
-            Hire_Officer(MOX::local_player, leader_idx);
             officer_button_mode = -1;
         } else {
             if (officer_button_mode == 0) {
@@ -1250,6 +1291,43 @@ namespace OFFICER {
         return true;
     }
 
+    std::optional<s_release_plan> Plan_Release(game::s_game_state& world, game::id_leader officer) {
+        if (officer.id >= world.leaders.size()) return std::nullopt;
+        const auto& leader = world.leaders[officer.id];
+        if (leader.employer.id >= MAX_PLAYERS || leader.status < 0) return std::nullopt;
+        s_release_plan plan{.officer = officer, .leader = leader, .governor_slot = game::NO_LEADER, .date = world.stardate};
+        const auto* ship = leader.type == LEADER_TYPE_SHIP ? game::Find_Leader_Ship(world, leader)
+            : game::Find_Legacy_Ship_At_Row(world, game::Leader_Assignment_Row(world, leader));
+        if (ship) plan.fleet = *ship;
+        if (leader.type == LEADER_TYPE_SHIP) plan.routes = SHIPMOVE::Preview_Officer_Change(world, officer, nullptr, 0);
+        else if (const auto star = world.stars.find(leader.star_location); star != world.stars.end()) {
+            plan.governor_slot = star->second.officer_id[leader.employer.id];
+        }
+        return plan;
+    }
+
+    bool Apply_Release(game::s_game_state& world, const s_release_plan& plan, bool dismiss, bool accept_route_warning) {
+        if ((!dismiss && plan.leader.status == 4) || (plan.routes.requires_approval() && !accept_route_warning) ||
+            Plan_Release(world, plan.officer) != plan) return false;
+        auto& leader = world.leaders[plan.officer.id];
+        if (leader.type == LEADER_TYPE_SHIP) {
+            if (auto* ship = game::Find_Leader_Ship(world, leader); ship && ship->officer_id == plan.officer) ship->officer_id = game::NO_LEADER;
+        } else if (const auto star = world.stars.find(leader.star_location); star != world.stars.end() &&
+            star->second.officer_id[leader.employer.id] == plan.officer) {
+            star->second.officer_id[leader.employer.id] = game::NO_LEADER;
+        }
+        if (dismiss) Deassign_Officer(world, plan.officer);
+        else {
+            leader.status = 2;
+            leader.Clear_Location();
+        }
+        if (plan.fleet) {
+            const auto ship = world.ships.find(plan.fleet->id);
+            if (ship != world.ships.end()) SHIPMOVE::Recalculate_Moving_Fleet(world, &ship->second);
+        }
+        return true;
+    }
+
     int16_t __cdecl Scan_Officer_Fields(
         int16_t* field_x_a,
         int16_t* field_x_b,
@@ -1382,15 +1460,20 @@ namespace OFFICER {
                         MOX::officer_selected = -1;
                     }
                 } else if (mode == 2 /* Dismiss */) {
+                    const auto plan = Plan_Release(current_state, leader_slots::Decode(MOX::officer_selected));
                     char format_str[200];
                     char final_msg[200];
                     strlcpy(format_str, HAROLD::H_Message(HESTR_126_DISMISS_S), sizeof(format_str));
                     mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                     snprintf(final_msg, sizeof(final_msg), format_str, Leader_Name(MOX::officer_selected, 1));
 
-                    if (Officer_Screen_User_Box(final_msg, 1) != 0 &&
-                        SHIPMOVE::Confirm_Officer_Change(leader_slots::Decode(MOX::officer_selected), nullptr, 0)) {
-                        Dismiss_Officer(MOX::officer_selected);
+                    if (plan && Officer_Screen_User_Box(final_msg, 1) != 0 && MOX::local_player == plan->leader.employer &&
+                        SHIPMOVE::Confirm_Officer_Routes(plan->routes) && MOX::local_player == plan->leader.employer &&
+                        Apply_Release(current_state, *plan, true, true)) {
+                        Build_Captain_Id_List();
+                        Get_Officer_Pictures();
+                        EVANHELP::Set_Officer_Screen_Help();
+                        officer_button_mode = -1;
                         MOX::officer_selected = -1;
                     } else {
                         mouse::Set_Mouse_List(&DIP_SCRN::diplomacy_hand_mouse, 1);
@@ -1455,31 +1538,12 @@ namespace OFFICER {
     }
 
     void __cdecl Dismiss_Officer(int16_t officer_idx) {
-        auto& leader = current_state.leaders.at(officer_idx);
-        const s_ship_data* recalculate = nullptr;
-
-        if (leader.type == LEADER_TYPE_SHIP) {
-            if (auto* ship = game::Find_Leader_Ship(current_state, leader)) {
-                recalculate = ship;
-                if (ship->officer_id == leader_slots::Decode(officer_idx)) ship->officer_id = game::NO_LEADER;
-            }
-        } else {
-            const auto location = game::Leader_Assignment_Row(current_state, leader);
-            if (const auto star = current_state.stars.find(leader.star_location);
-                star != current_state.stars.end() && leader.employer.id < MAX_PLAYERS &&
-                star->second.officer_id[leader.employer.id] == leader.id) {
-                star->second.officer_id[leader.employer.id] = game::NO_LEADER;
-            }
-            // Preserve the historical recalculation triggered by dismissing a governor.
-            recalculate = game::Find_Legacy_Ship_At_Row(current_state, location);
-        }
-
-        Deassign_Officer(officer_idx);
+        const auto plan = Plan_Release(current_state, leader_slots::Decode(officer_idx));
+        if (!plan || !Apply_Release(current_state, *plan, true, true)) return;
         Build_Captain_Id_List();
         Get_Officer_Pictures();
         EVANHELP::Set_Officer_Screen_Help();
 
-        SHIPMOVE::Recalculate_Moving_Fleet(recalculate);
         OFFICER::officer_button_mode = -1;
     }
 
@@ -1494,28 +1558,8 @@ namespace OFFICER {
     }
 
     void __cdecl Hire_Officer(game::id_player player_key, int16_t leader_idx) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        int16_t maintenance_cost;
-        int32_t hire_cost;
-
-        Get_Officer_Costs(leader_idx, &hire_cost, &maintenance_cost);
-
-        // Deduct hiring cost from player BC
-        game::current_state.players[player_idx].bc -= hire_cost;
-
-        // Status 1 likely means 'hired' or 'active'
-        Set_Officer_To_Player(leader_idx, player_key, 1);
-
-        // If officer type is 0 (Ship Officer), check for Galactic Lore skills
-        if (current_state.leaders.at(leader_idx).type == LEADER_TYPE_SHIP) {
-            bool has_lore = Officer_Has_Special_Skill(player_key, leader_idx, 0x12 /* SKILL_GALACTIC_LORE_1 */);
-            if (!has_lore) {
-                has_lore = Officer_Has_Special_Skill(player_key, leader_idx, 0x13 /* SKILL_GALACTIC_LORE_2 */);
-            }
-
-            if (has_lore) {
-                game::current_state.players[player_idx].has_galactic_lore = 1;
-            }
+        if (const auto plan = Plan_Hire(current_state, player_key, leader_slots::Decode(leader_idx), false)) {
+            Apply_Hire(current_state, *plan, true, MOX::Tech_Grant_Context());
         }
     }
 
@@ -1800,36 +1844,12 @@ namespace OFFICER {
             return;
         }
 
-        if (Is_Fleet_Officer_Screen() &&
-            !SHIPMOVE::Confirm_Officer_Change(leader_slots::Decode(leader_idx), nullptr, 0)) {
-            return;
-        }
-
-        int8_t player_idx = legacy_world::Encode_Player_Slot(leader.employer);
-        const s_ship_data* recalculate = nullptr;
-
+        const auto plan = Plan_Release(current_state, leader_slots::Decode(leader_idx));
+        if (!plan || !SHIPMOVE::Confirm_Officer_Routes(plan->routes) || MOX::local_player != plan->leader.employer ||
+            !Apply_Release(current_state, *plan, false, true)) return;
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-
-        if (Is_Fleet_Officer_Screen()) {
-            if (auto* ship = game::Find_Leader_Ship(current_state, leader)) {
-                recalculate = ship;
-                if (ship->officer_id == leader_slots::Decode(leader_idx)) ship->officer_id = game::NO_LEADER;
-            }
-        } else {
-            const auto location = game::Leader_Assignment_Row(current_state, leader);
-            if (const auto star = current_state.stars.find(leader.star_location);
-                star != current_state.stars.end() && leader.employer.id < MAX_PLAYERS &&
-                star->second.officer_id[leader.employer.id] == leader.id) {
-                star->second.officer_id[leader.employer.id] = game::NO_LEADER;
-            }
-            recalculate = game::Find_Legacy_Ship_At_Row(current_state, location);
-        }
-
-        leader.status = 2; /* LIMBO/READY */
-        leader.Clear_Location();
         officer_button_mode = -1;
         MOX::officer_selected = -1;
-        SHIPMOVE::Recalculate_Moving_Fleet(recalculate);
     }
 
     void __cdecl Change_Screen_Type(int8_t* out_flag) {

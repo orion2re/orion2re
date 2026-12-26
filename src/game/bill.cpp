@@ -281,15 +281,15 @@ namespace BILL {
     }
 
     void __cdecl Set_My_Spy_Mission(game::id_player target, int8_t mission) {
-        BILL::Set_Their_Spy_Mission(MOX::local_player, target, mission);
+        BILL::Set_Their_Spy_Mission(game::current_state, MOX::local_player, target, mission);
     }
 
     void __cdecl Set_My_Spy_Number(game::id_player target, uint8_t n_spies) {
-        BILL::Set_Their_Spy_Number(MOX::local_player, target, n_spies);
+        BILL::Set_Their_Spy_Number(game::current_state, MOX::local_player, target, n_spies);
     }
 
     void __cdecl Set_My_Agent_Number(uint8_t agent_num) {
-        BILL::Set_Their_Spy_Number(MOX::local_player, MOX::local_player, agent_num);
+        BILL::Set_Their_Spy_Number(game::current_state, MOX::local_player, MOX::local_player, agent_num);
     }
 
     void __cdecl Get_Players_Alive_Or_Omniscient(int32_t start_idx, char include_previously_contacted) {

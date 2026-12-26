@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/officer_orders.h"
 #include "../fixtures/ship_rows.h"
 #include "game/fleet_movement.h"
 #include "game/legacy_ship_location_codec.h"
@@ -138,7 +139,9 @@ namespace TEST_REPORT {
 
     void Add_Colony_Base_() {
         test_stars::Record(0).orbit_planet_ids[0] = game::id_planet{0};
+        test_planets::Record(0).star_id = game::id_star{0};
         test_planets::Record(0).colony_id = game::id_colony{0};
+        test_colonies::Record(0).planet_id = game::id_planet{0};
         test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
         test_colonies::Record(0).buildings[BUILDING_COLONY_BASE] = 1;
     }
@@ -161,6 +164,7 @@ namespace MOX {
     int16_t current_screen;
     int16_t return_screen;
     int16_t screen_data;
+    int16_t cur_combat_x;
     uint16_t global_esc;
 
     s_settings settings;
@@ -183,6 +187,26 @@ namespace OFFICER {
         leader.employer = player_key;
         leader.status = is_instant == 0 ? 4 : 0;
     }
+
+    std::optional<s_hire_plan> Plan_Hire(const game::s_game_state& world, game::id_player player, game::id_leader officer, bool offer) {
+        if (world.players.at(player.id).officer_for_hire != officer) return std::nullopt;
+        return s_hire_plan{player, officer, world.leaders.at(officer.id), world.stardate, 0, offer};
+    }
+
+    bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept, const game::s_tech_grant_context&) {
+        if (Plan_Hire(world, plan.player, plan.officer, plan.offer) != plan) return false;
+        auto& leader = world.leaders.at(plan.officer.id);
+        leader.status = accept ? 0 : 4;
+        leader.employer = plan.player;
+        leader.eta = 0;
+        auto& player = world.players.at(plan.player.id);
+        if (accept) {
+            ++TEST_REPORT::recalculation_calls;
+            if (rejected_offer_keeps_timer) player.stardate_last_offered_hero = static_cast<uint16_t>(world.stardate - 1);
+        }
+        player.officer_for_hire = game::NO_LEADER;
+        return true;
+    }
 }
 
 namespace COLCALC {
@@ -192,6 +216,7 @@ namespace COLCALC {
 
     void __cdecl Update_Player_Stats(s_player*) {
     }
+    void Update_Player_Stats(game::s_game_state&, s_player*, int16_t) {}
 }
 
 namespace COLONIZE {
@@ -214,6 +239,13 @@ namespace COLONIZE {
     void Scrap_Colony_Base(s_colony* colony) {
         colony->buildings[BUILDING_COLONY_BASE] = 0;
         ++TEST_REPORT::scrapped_bases;
+    }
+    void Scrap_Colony_Base(game::s_game_state&, s_colony& colony) { Scrap_Colony_Base(&colony); }
+    int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state&, const s_star_data&, game::id_player) {
+        return TEST_REPORT::colonizable_planet_count;
+    }
+    bool Found_Settlement(game::s_game_state&, game::id_planet site, game::id_player player, bool outpost) {
+        return outpost ? Make_New_Outpost(site, player) : Make_New_Colony(site, player);
     }
 }
 
@@ -310,6 +342,7 @@ namespace SHIPS {
     void Kill_Ship(s_ship_data&) {
         ++TEST_REPORT::colony_assets_consumed;
     }
+    void Kill_Ship(game::s_game_state&, s_ship_data& ship) { Kill_Ship(ship); }
 }
 
 namespace TECHDATA {

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "player_orders.h"
 
 namespace namestar {
 
@@ -231,7 +232,14 @@ namespace namestar {
 
     int8_t __cdecl Do_Change_Star_Name(int16_t x, int16_t y, int16_t star_idx, int8_t use_animated_popup, char* prompt_text) {
         s_colors colors;
-        char backup_name[20];
+        auto& world = game::current_state;
+        const auto star = game::Star_Key_At_Row(world, star_idx);
+        const auto entry = world.stars.find(star);
+        if (entry == world.stars.end()) return 0;
+        const auto date = world.stardate;
+        char proposed[sizeof(s_star_data::name)];
+        strlcpy(proposed, entry->second.name, sizeof(proposed));
+        const std::string expected(proposed);
 
         fonts::Set_Font_Style(3, &colors);
 
@@ -251,20 +259,14 @@ namespace namestar {
             max_name_width = 0xCD;
         }
 
-        strlcpy(backup_name, game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name, sizeof(backup_name));
-
         int8_t result;
         if (use_animated_popup != 0) {
-            result = Input_Box_Popup_Animated(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name, sizeof(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name), 15, max_name_width, prompt_text, x, y);
+            result = Input_Box_Popup_Animated(proposed, sizeof(proposed), 15, max_name_width, prompt_text, x, y);
         } else {
-            result = Input_Box_Popup(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name, sizeof(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name), 15, max_name_width, prompt_text, x, y, 0);
+            result = Input_Box_Popup(proposed, sizeof(proposed), 15, max_name_width, prompt_text, x, y, 0);
         }
-
-        if (game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name[0] == '\0') {
-            strlcpy(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name, backup_name, sizeof(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name));
-        }
-
-        fonts::Get_String_Width(game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name);
+        if (result) player_orders::Rename_Star(world, star, date, expected, proposed);
+        if (const auto live = world.stars.find(star); live != world.stars.end()) fonts::Get_String_Width(live->second.name);
 
         return result;
     }

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "player_orders.h"
 
 namespace {
     /** Draws one application name inside the grouped technology list popup. */
@@ -383,8 +384,9 @@ namespace TECH {
                             timer::Release_Time(4);
                         } while (blink_cnt != 0);
 
-                        if (!Commit_Selected_Entry(
-                                &game::current_state.players.at(MOX::local_player.id), g_selected_entry_p)) {
+                        const auto app_index = g_selected_entry_p->selected_app_index;
+                        if (app_index < 0 || app_index >= 4 || !player_orders::Select_Research(game::current_state, MOX::local_player,
+                                g_selected_entry_p->tech_field_id, static_cast<uint8_t>(g_selected_entry_p->app_ids[app_index]))) {
                             input_val = 0;
                             continue;
                         }

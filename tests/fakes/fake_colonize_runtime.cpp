@@ -1,4 +1,10 @@
 #include "pch.h"
+#include "game/fleet_movement.h"
+
+namespace SHIPMOVE {
+    bool Order_Fleet_Move(game::s_game_state&, std::span<const game::id_ship>, game::s_star_destination,
+        const s_ship_move_info*) { return false; }
+}
 #include "../fixtures/ship_rows.h"
 #include "../fixtures/star_roster.h"
 #include "../fixtures/colony_roster.h"

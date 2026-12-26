@@ -17,6 +17,7 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "game/ship_location_queries.h"
 #include "game/nextturn.h"
 #include "game/officer_orders.h"
+#include "game/player_orders.h"
 #include "game/refit_order.h"
 #include "game/ship_scrap.h"
 #include "../fixtures/game_state.h"
@@ -2122,6 +2123,85 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     }
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
+DOCTEST_TEST_CASE("officer offers accept, decline and release only against the approved world") {
+    test::s_game_state fixture;
+    auto world = std::make_unique<game::s_game_state>();
+    constexpr game::id_player owner{0};
+    constexpr game::id_leader captain{1};
+    world->player_count = 2;
+    world->stardate = 35012;
+    auto& player = world->players[owner.id];
+    auto& leader = world->leaders[captain.id];
+    leader.id = captain;
+    leader.type = LEADER_TYPE_SHIP;
+    leader.status = -1;
+    player.bc = 10000;
+    player.officer_for_hire = captain;
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    const auto quote = OFFICER::Plan_Hire(*world, owner, captain, true);
+    DOCTEST_REQUIRE(quote);
+    const auto context = game::s_tech_grant_context{GAME_DIFFICULTY_AVERAGE, 1, world->stardate, 0, false};
+    auto declined = std::make_unique<game::s_game_state>(*world);
+    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*declined, *quote, false, context));
+    DOCTEST_CHECK(declined->players[owner.id].bc == 10000);
+    DOCTEST_CHECK(declined->leaders[captain.id].status == 4);
+    ++leader.xp;
+    DOCTEST_CHECK_FALSE(OFFICER::Apply_Hire(*world, *quote, true, context));
+    DOCTEST_CHECK(player.officer_for_hire == captain);
+    --leader.xp;
+    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*world, *quote, true, context));
+    DOCTEST_CHECK(player.bc == 10000 - quote->cost);
+    DOCTEST_CHECK(player.officer_for_hire == game::NO_LEADER);
+    const auto release = OFFICER::Plan_Release(*world, captain);
+    DOCTEST_REQUIRE(release);
+    DOCTEST_REQUIRE(OFFICER::Apply_Release(*world, *release, true, false));
+    DOCTEST_CHECK(leader.employer == game::NO_PLAYER);
+    DOCTEST_CHECK(leader.status == -1);
+    DOCTEST_CHECK(game::current_state == *live);
+}
+
+DOCTEST_TEST_CASE("player choices leave the unrelated live campaign unchanged") {
+    test::s_game_state fixture;
+    auto world = std::make_unique<game::s_game_state>();
+    constexpr game::id_player owner{0}, rival{1};
+    world->player_count = 2;
+    world->stardate = 35001;
+    world->players[owner.id].bc = 30;
+    const auto star = game::Create_Star(*world);
+    DOCTEST_REQUIRE(star);
+    auto& name = world->stars.at(*star).name;
+    strlcpy(name, "Vega", sizeof(name));
+    const auto colony = game::Create_Colony(*world, {.owner = owner});
+    DOCTEST_REQUIRE(colony);
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    DOCTEST_CHECK_FALSE(player_orders::Transfer_Credits(*world, owner, rival, 31));
+    DOCTEST_REQUIRE(player_orders::Transfer_Credits(*world, owner, rival, 10));
+    DOCTEST_CHECK(world->players[owner.id].bc == 20);
+    DOCTEST_CHECK(world->players[rival.id].bc == 10);
+    DOCTEST_REQUIRE(player_orders::Set_Tribute(*world, owner, rival, 2));
+    DOCTEST_CHECK(world->players[owner.id].tribute_treaty[rival.id] == 2);
+    DOCTEST_REQUIRE(player_orders::Set_Tax(*world, owner, 12));
+    DOCTEST_CHECK(world->players[owner.id].tax_rate == 12);
+    const auto government = static_cast<uint8_t>(world->players[owner.id].traits[TRAIT_CURRENT_GOVERNMENT]);
+    DOCTEST_CHECK_FALSE(player_orders::Set_Occupation(*world, *colony, game::NO_PLANET, rival, government, 3));
+    DOCTEST_REQUIRE(player_orders::Set_Occupation(*world, *colony, game::NO_PLANET, owner, government, 3));
+    DOCTEST_CHECK(world->colonies.at(*colony).occupation_policy == 3);
+    DOCTEST_CHECK_FALSE(player_orders::Rename_Star(*world, *star, 35000, "Vega", "Vega II"));
+    DOCTEST_REQUIRE(player_orders::Rename_Star(*world, *star, 35001, "Vega", "Vega II"));
+    DOCTEST_CHECK(std::string_view(name) == "Vega II");
+    DOCTEST_REQUIRE(player_orders::Select_Research(*world, owner, TECH_FIELD_CHEMISTRY, TECH_APP_LASER_CANNON));
+    DOCTEST_CHECK(world->players[owner.id].current_research_field == TECH_FIELD_CHEMISTRY);
+    auto& player = world->players[owner.id];
+    const auto old_traits = std::to_array(player.traits);
+    auto choices = old_traits;
+    choices[TRAIT_AQUATIC] = 1;
+    player.tech_applications[TECH_APP_EVOLUTIONARY_MUTATION] = TECH_RESEARCH_STATUS_RESEARCHED;
+    DOCTEST_REQUIRE(player_orders::Select_Evolution(*world, owner, 35001, old_traits, choices));
+    DOCTEST_CHECK(player.evolutionary_upgrade_traits[TRAIT_AQUATIC] == 1);
+    DOCTEST_CHECK(player.traits[TRAIT_AQUATIC] == old_traits[TRAIT_AQUATIC]);
+    DOCTEST_CHECK(game::current_state == *live);
 }
 
 DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor changes in the supplied world") {

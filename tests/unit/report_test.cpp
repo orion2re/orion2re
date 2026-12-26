@@ -413,10 +413,13 @@ DOCTEST_TEST_CASE("colony bases left with no planet after a colony base settles 
     ship_slots::Resize(game::current_state, 0);
     TEST_REPORT::Add_Colony_Base_();
     test_stars::Record(0).orbit_planet_ids[1] = game::id_planet{1};
+    test_planets::Record(1).star_id = game::id_star{0};
     test_planets::Record(1).colony_id = game::id_colony{1};
+    test_colonies::Record(1).planet_id = game::id_planet{1};
     test_colonies::Record(1).owner = game::id_player{0};
     test_colonies::Record(1).buildings[BUILDING_COLONY_BASE] = 1;
     test_stars::Record(0).orbit_planet_ids[2] = game::id_planet{2};
+    test_planets::Record(2).star_id = game::id_star{0};
     test_planets::Record(2).colony_id = game::NO_COLONY;
     TEST_REPORT::selected_planet = game::id_planet{2};
     TEST_REPORT::colonizable_planet_count = 0; // the base took the last free planet
@@ -460,6 +463,28 @@ DOCTEST_TEST_CASE("failed founding retains the arrived colony ship and its order
     DOCTEST_CHECK(TEST_REPORT::founding_attempts == 1);
     DOCTEST_CHECK(TEST_REPORT::colony_assets_consumed == 0);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].colonization_target == target);
+}
+
+DOCTEST_TEST_CASE("supplied report choice marks a decline without consuming a hull or changing live") {
+    TEST_REPORT::Reset_();
+    TEST_REPORT::Add_Colony_Ship_();
+    const auto& live = game::current_state;
+    auto world = std::make_unique<game::s_game_state>(live);
+    const auto key = world->ship_slots[1];
+    DOCTEST_REQUIRE(key != game::NO_SHIP);
+    const auto star = world->star_order.front();
+    constexpr game::id_player owner{0};
+    const auto before = std::make_unique<game::s_game_state>(live);
+    using result = REPORT::e_colonization_result;
+    DOCTEST_CHECK(REPORT::Apply_Colonization_Decision(*world,
+        {owner, star, game::id_planet{71000}, game::NO_COLONY, key, game::NO_SHIP, false}) == result::stale);
+    DOCTEST_CHECK(*world == *before);
+    DOCTEST_CHECK(REPORT::Apply_Colonization_Decision(*world,
+        {owner, star, game::NO_PLANET, game::NO_COLONY, key, game::NO_SHIP, false}) == result::declined);
+    DOCTEST_CHECK(world->stars.at(star).ignore_colony_ships.test(owner));
+    DOCTEST_CHECK(struct_::Read_Bit_Field(world->report_progress.done_colonize_check, 0));
+    DOCTEST_CHECK(TEST_REPORT::colony_assets_consumed == 0);
+    DOCTEST_CHECK(live == *before);
 }
 
 DOCTEST_TEST_CASE("colonization confirmation cannot consume a replacement ship") {

@@ -60,7 +60,7 @@ this scope.
       creation, and removal operations. Keep `current_item`, drag/repeat edits,
       confirmation, and redraw live; test queue-head changes, retained/repeated
       hulls, stale prompts, and cancellation in `colbldg_test` / `colony_queue`.
-- [ ] **W04 — Officer hire, release, and offer decisions (next).** Complete the
+- [x] **W04 — Officer hire, release, and offer decisions.** Complete the
       lifecycle around [`Hire_Officer`, `Dismiss_Officer`, and `Move_Officer_To_Limbo`](src/game/officer.cpp#L1458)
       and [`Has_Officer_For_Hire`](src/game/report.cpp#L549). Reuse the existing
       world-taking pricing, `Set_Officer_To_Player`, `Deassign_Officer`, and
@@ -72,9 +72,9 @@ this scope.
       Decide refresh timing at each caller rather than adding a blanket
       refresh (AI refits and retirements can have their own phase). Check
       rejected/stale offers, relocation with a navigator, and governor release.
-      Captain/governor assignment itself is already in the unstaged
-      [`officer_orders.h`](src/game/officer_orders.h) patch, not a new task.
-- [ ] **W05 — Player colony founding, base orders, and report decisions.**
+      Captain/governor assignment was published separately in `54968122`;
+      [`officer_orders.h`](src/game/officer_orders.h) now also covers hire and release.
+- [x] **W05 — Player colony founding, base orders, and report decisions.**
       Separate [`REPORT::Colonization`](src/game/report.cpp#L205) and the
       planet/system selection adapters from the accepted action: issue or
       cancel a keyed settlement order, found/upgrade a colony or outpost,
@@ -85,7 +85,7 @@ this scope.
       home-system vs distant founding, and the base/ship alternatives in
       [`report_test.cpp`](tests/unit/report_test.cpp) and
       [`colonize_test.cpp`](tests/unit/colonize_test.cpp).
-- [ ] **W06 — Other durable player decisions.** Group the remaining commands
+- [x] **W06 — Other durable player decisions.** Group the remaining commands
       by domain, not screen: proposal response/gifts/tribute and spy orders
       ([`dip_scrn_main.cpp`](src/game/dip_scrn_main.cpp#L369),
       [`spy_actions.cpp`](src/game/spy_actions.cpp)); research selection,
@@ -99,7 +99,7 @@ this scope.
       Keep discovery/notice display, the prompt queue, and local map/edit
       buffers outside the world. Check accepted, declined, stale, and
       wrong-owner actions. Split into domain-sized patches as needed.
-- [ ] **W07 — Live encounter decisions and post-battle commit.**
+- [ ] **W07 — Live encounter decisions and post-battle commit (next).**
       [`combfind.cpp`](src/game/combfind.cpp) already has a world-taking search,
       strategic resolver, retreat/discovery pass, and automated colony victory.
       Finish the residual host/local committed choices: target and colony
@@ -208,7 +208,7 @@ this scope.
 
 ### Closeout checks
 
-W01–W03 are implemented in the working tree. The preset interpreter uses the
+W01–W03 were published in `0aa385c2`. The preset interpreter uses the
 supplied world; ship design names use caller-owned storage and the shared
 mounted resources (base-language special names for detached design); and the
 player queue, purchase, and building-scrap adapters use `production_orders`.
@@ -216,6 +216,14 @@ Focused build-queue, design/resource, and player-production tests passed.
 The macOS ASan/UBSan suite passed 135/135, and all ten pinned histories
 matched 1,000 turns without changes to reference digests. Receipts:
 `out/oracle-validation/w01-w03-a8sef85h/`.
+
+W04–W06 are implemented in the working tree. Officer hire/offer and release
+commits revalidate the captured records; colonization report outcomes and
+ship dispatch use keyed world operations; durable diplomacy, research, spy,
+tax, occupation, and rename choices use supplied-world services. The dialogs
+and negotiation/session coordination remain live. Ten focused targets and
+all 135 macOS ASan/UBSan targets passed; all 1,000 pinned turns matched with
+unchanged reference digests. Receipts: `out/oracle-validation/w04-w06-8mj1x7d1/`.
 
 - [ ] **V01 — Regression gates.** For each patch, check both the live adapter
       and the supplied-world path with dummy audio/video; use distinct worlds

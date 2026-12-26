@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "player_orders.h"
 
 namespace OCPOLPUP {
     uint16_t occupation_policy_value;
@@ -12,6 +13,7 @@ namespace OCPOLPUP {
         if (initial == state.colonies.end()) return;
         const auto planet = initial->second.planet_id;
         const auto owner = initial->second.owner;
+        const auto date = state.stardate;
         if (owner.id >= MAX_PLAYERS) return;
         occupation_policy_value = (uint16_t)(uint8_t)initial->second.occupation_policy;
 
@@ -32,10 +34,7 @@ namespace OCPOLPUP {
             occupation_policy_value = 3;
         }
 
-        const auto live = state.colonies.find(colony);
-        if (live != state.colonies.end() && live->second.planet_id == planet && live->second.owner == owner) {
-            live->second.occupation_policy = (char)occupation_policy_value;
-        }
+        if (state.stardate == date) player_orders::Set_Occupation(state, colony, planet, owner, government, occupation_policy_value);
 
         fields::Deactivate_Help_List();
         MOX2::Put_Auto_Function(&saved_autofunction);

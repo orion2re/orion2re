@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "officer_orders.h"
+#include "player_orders.h"
 #include "fleet_movement.h"
 #include "ship_location_queries.h"
 
@@ -202,6 +204,62 @@ namespace REPORT {
         return result;
     }
 
+    static bool Has_Colony_Base(const game::s_game_state& world, game::id_player player,
+        game::id_star star, game::id_colony key) {
+        const auto base = world.colonies.find(key);
+        if (base == world.colonies.end() || base->second.owner != player || !base->second.buildings[BUILDING_COLONY_BASE]) return false;
+        const auto planet = world.planets.find(base->second.planet_id);
+        return planet != world.planets.end() && planet->second.star_id == star;
+    }
+
+    static void Scrap_Reported_Bases(game::s_game_state& world, game::id_player player, game::id_star star, game::id_colony base) {
+        while (world.stars.contains(star) && Has_Colony_Base(world, player, star, base)) {
+            COLONIZE::Scrap_Colony_Base(world, world.colonies.at(base));
+            base = Player_Colony_Base_At_Star(world, player, star);
+        }
+    }
+
+    e_colonization_result Apply_Colonization_Decision(game::s_game_state& world, const s_colonization_decision& decision) {
+        using result = e_colonization_result;
+        const auto [player, star, site, base, colony_key, outpost_key, outpost] = decision;
+        const auto row = game::Star_Row(world, star);
+        if (player.id >= MAX_PLAYERS || row < 0) return result::stale;
+        auto& live_star = world.stars.at(star);
+        if (live_star.colonize_player != factions::From_Player(player)) return result::stale;
+        const auto mark_done = [&] { struct_::Set_Bit_Field(world.report_progress.done_colonize_check, row); };
+        const auto colony_ship = [&] { return Find_Eligible_Founding_Ship(world, colony_key, player.id, SHIP_TYPE_COLONY, star); };
+        const auto outpost_ship = [&] { return Find_Eligible_Founding_Ship(world, outpost_key, player.id, SHIP_TYPE_OUTPOST, star); };
+        if (base != game::NO_COLONY && (outpost || !Has_Colony_Base(world, player, star, base))) return result::stale;
+        if (site != game::NO_PLANET) {
+            const auto planet = world.planets.find(site);
+            if (planet == world.planets.end() || planet->second.star_id != star ||
+                (base == game::NO_COLONY && !(outpost ? outpost_ship() : colony_ship()))) return result::stale;
+            if (!COLONIZE::Found_Settlement(world, site, player, outpost)) {
+                mark_done();
+                return result::failed;
+            }
+        }
+
+        if (auto* ship = colony_ship()) SHIPS::Clear_Auto_Colonization_Flag(ship);
+        if (auto* ship = outpost_ship()) SHIPS::Clear_Auto_Colonization_Flag(ship);
+        if (site == game::NO_PLANET) {
+            mark_done();
+            live_star.ignore_colony_ships.set(player);
+            return result::declined;
+        }
+        if (base == game::NO_COLONY) {
+            if (auto* ship = outpost ? outpost_ship() : colony_ship()) SHIPS::Kill_Ship(world, *ship);
+            COLCALC::Update_Player_Stats(world, &world.players[player.id], world.rules.game_difficulty);
+        } else {
+            ERICNET::Remove_Building(world, base, BUILDING_COLONY_BASE);
+        }
+        if (!outpost && COLONIZE::Star_N_Colonizable_Planets_For_Player(world, live_star, player) == 0) {
+            mark_done();
+            if (base != game::NO_COLONY) Scrap_Reported_Bases(world, player, star, Player_Colony_Base_At_Star(world, player, star));
+        }
+        return result::founded;
+    }
+
     int8_t __cdecl Colonization(game::id_player player_key, int8_t show_dialog) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         auto& state = game::current_state;
@@ -226,6 +284,7 @@ namespace REPORT {
                             do {
                                 bool is_colony = false;
                                 MOVEBOX::Remove_Box_Check();
+                                const auto date = state.stardate;
                                 auto* outpost_ship = Find_Eligible_Founding_Ship(state, outpost_key, player_idx, SHIP_TYPE_OUTPOST, star_id_);
                                 auto* colony_prompt_ship = prompt_colony
                                     ? Find_Eligible_Founding_Ship(state, colony_key, player_idx, SHIP_TYPE_COLONY, star_id_) : nullptr;
@@ -286,74 +345,29 @@ namespace REPORT {
                                         if (GENDRAW::Do_Confirmation_Box(msg) == 0) {
                                             planet_id = MAINPUPS::New_Colony_Selection_Popup(star_idx, colony_base_id == game::NO_COLONY);
                                         } else {
-                                            do {
-                                                COLONIZE::Scrap_Colony_Base(&game::current_state.colonies.at(colony_base_id));
-                                                colony_base_id = Player_Colony_Base_At_Star(player_key, star_idx);
-                                            } while (colony_base_id != game::NO_COLONY);
+                                            if (state.stardate != date || !Has_Colony_Base(state, player_key, star_id_, colony_base_id)) break;
+                                            Scrap_Reported_Bases(state, player_key, star_id_, colony_base_id);
+                                            colony_base_id = game::NO_COLONY;
                                             break;
                                         }
                                     }
                                 }
 
-                                const auto live_star = state.stars.find(star_id_);
-                                if (live_star == state.stars.end() || game::Star_Key_At_Row(state, star_idx) != star_id_) break;
-                                if (planet_id != game::NO_PLANET && colony_base_id == game::NO_COLONY &&
-                                    !Find_Eligible_Founding_Ship(state, is_colony ? colony_key : outpost_key,
-                                        player_idx, is_colony ? SHIP_TYPE_COLONY : SHIP_TYPE_OUTPOST, star_id_)) break;
-                                if (planet_id != game::NO_PLANET &&
-                !(is_colony ? COLONIZE::Make_New_Colony(planet_id, player_key)
-                            : COLONIZE::Make_New_Outpost(planet_id, player_key))) {
-                                    struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
-                                    break;
-                                }
-                                auto* colony_ship = Find_Eligible_Founding_Ship(state, colony_key, player_idx, SHIP_TYPE_COLONY, star_id_);
-                                outpost_ship = Find_Eligible_Founding_Ship(state, outpost_key, player_idx, SHIP_TYPE_OUTPOST, star_id_);
-                                if (colony_ship != nullptr) {
-                                    SHIPS::Clear_Auto_Colonization_Flag(colony_ship);
-                                }
-                                if (outpost_ship != nullptr) {
-                                    SHIPS::Clear_Auto_Colonization_Flag(outpost_ship);
-                                }
-
-                                if (planet_id == game::NO_PLANET) {
-                                    struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
-                                    live_star->second.ignore_colony_ships.set_slot(player_idx);
-                                } else {
-                                    if (is_colony) {
-                                        if (colony_base_id == game::NO_COLONY) {
-                                            if (colony_ship) SHIPS::Kill_Ship(*colony_ship);
-                                            COLCALC::Update_Player_Stats(&game::current_state.players[player_idx]);
-                                            MAINSCR::Update_Ship_Icons_In_Between_Turns();
-                                            colony_base_id = game::NO_COLONY;
-                                        } else {
-                                            ERICNET::Remove_Building(game::current_state, colony_base_id, BUILDING_COLONY_BASE);
-                                            colony_base_id = Player_Colony_Base_At_Star(player_key, star_idx);
-                                        }
-
-            if (COLONIZE::Star_N_Colonizable_Planets_For_Player(&live_star->second, player_key) == 0) {
-                                            struct_::Set_Bit_Field(game::current_state.report_progress.done_colonize_check, star_idx);
-                                            if (colony_base_id != game::NO_COLONY) {
-                                                do {
-                                                    COLONIZE::Scrap_Colony_Base(&game::current_state.colonies.at(colony_base_id));
-                                                    colony_base_id = Player_Colony_Base_At_Star(player_key, star_idx);
-                                                } while (colony_base_id != game::NO_COLONY);
-                                            }
-                                        }
-
-                                        if (MOX::settings.animations_on != 0) {
-                                            MOX::current_screen = 0x21; /* SCR_COLONIZE */
-                                            MOX::return_screen = SCREEN_REPORTS;
-                                            MOX::screen_star_id = game::current_state.planets.at(planet_id).star_id;
-                                            MOX::global_esc = 1;
-                                            COLONY::screen_colony_id = game::current_state.planets.at(planet_id).colony_id;
-                                            return 3;
-                                        }
-                                        return 1;
-                                    } else {
-                                        if (outpost_ship) SHIPS::Kill_Ship(*outpost_ship);
-                                        COLCALC::Update_Player_Stats(&game::current_state.players[player_idx]);
-                                        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                                if (state.stardate != date || game::Star_Key_At_Row(state, star_idx) != star_id_) break;
+                                const auto result = Apply_Colonization_Decision(state,
+                                    {player_key, star_id_, planet_id, colony_base_id, colony_key, outpost_key, !is_colony});
+                                if (result != e_colonization_result::founded) break;
+                                if (colony_base_id == game::NO_COLONY) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                                if (is_colony) {
+                                    if (MOX::settings.animations_on != 0) {
+                                        MOX::current_screen = 0x21; /* SCR_COLONIZE */
+                                        MOX::return_screen = SCREEN_REPORTS;
+                                        MOX::screen_star_id = star_id_;
+                                        MOX::global_esc = 1;
+                                        COLONY::screen_colony_id = state.planets.at(planet_id).colony_id;
+                                        return 3;
                                     }
+                                    return 1;
                                 }
                             } while (colony_base_id != game::NO_COLONY);
                         }
@@ -555,22 +569,11 @@ namespace REPORT {
             has_officer = 1;
 
             if (hire_flag != 0) {
-                bool accepted = MAINPUPS::Random_New_Officer_Popup(player_key);
-                int32_t cost = OFFICER::Calculate_Officer_Cost(player_key, offer);
-
-                OFFICER::Set_Officer_To_Player(offer, player_key, (uint8_t)accepted);
-
-                if (accepted) {
-                    game::current_state.players[player_idx].bc -= cost;
-                    COLCALC::Do_Player_Colony_Calculations(player_key);
-                    if (OFFICER::rejected_offer_keeps_timer != 0) {
-                        // The offer was generated on the preceding turn.
-                        game::current_state.players[player_idx].stardate_last_offered_hero =
-                            static_cast<uint16_t>(game::current_state.stardate - 1);
-                    }
+                auto& world = game::current_state;
+                if (const auto plan = OFFICER::Plan_Hire(world, player_key, offer, true)) {
+                    const bool accepted = MAINPUPS::Random_New_Officer_Popup(player_key);
+                    OFFICER::Apply_Hire(world, *plan, accepted, MOX::Tech_Grant_Context());
                 }
-
-                game::current_state.players[player_idx].officer_for_hire = game::NO_LEADER;
             }
         }
 
@@ -584,8 +587,9 @@ namespace REPORT {
         if (game::current_state.players[player_idx].research_breakthrough != 0) {
             status = 1;
             if (do_select != 0) {
+                const auto date = game::current_state.stardate;
                 TECH::Tech_Select();
-                game::current_state.players[player_idx].research_breakthrough = 0;
+                player_orders::Acknowledge_Breakthrough(game::current_state, player_key, date);
                 status = 2;
             }
         }

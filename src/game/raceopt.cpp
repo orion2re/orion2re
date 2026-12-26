@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "player_orders.h"
 #include "string_overrides.h"
 
 namespace raceopt {
@@ -152,16 +153,15 @@ namespace raceopt {
         int8_t original_traits0 = plr.traits[TRAIT_CURRENT_GOVERNMENT];
 
         if (plr.objectives == PLAYER_OBJECTIVE_HUMAN) {
-            struct_::Copy_Structure(
-                &plr.evolutionary_upgrade_traits[1],
-                &plr.traits[1],
-                sizeof(plr.traits) - sizeof(plr.traits[TRAIT_CURRENT_GOVERNMENT]));
-
-            plr.evolutionary_upgrade_traits[TRAIT_CURRENT_GOVERNMENT] = original_traits0 & 0x0E;
-
-            Evolutionary_Mutation_Screen(plr.evolutionary_upgrade_traits);
-
-            plr.traits[TRAIT_CURRENT_GOVERNMENT] = original_traits0;
+            auto& world = game::current_state;
+            const auto player = plr.id;
+            const auto date = world.stardate;
+            const auto expected = std::to_array(plr.traits);
+            auto choices = expected;
+            choices[TRAIT_CURRENT_GOVERNMENT] = original_traits0 & 0x0E;
+            Evolutionary_Mutation_Screen(choices.data());
+            player_orders::Select_Evolution(world, player, date, expected, choices);
+            return;
         } else {
             struct_::Copy_Structure(
                 &plr.traits[1],

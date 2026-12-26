@@ -1,10 +1,17 @@
 #include "pch.h"
+#include "player_orders.h"
 #include "player_roster.h"
 
 #include "legacy_ids.h"
 #include "ship_ids.h"
 
 namespace DIP_SCRN {
+    static bool Grant_Offered_Tech(game::s_game_state& world, game::id_player recipient, int16_t tech,
+        const game::s_tech_grant_context& context) {
+        if (!player_orders::Has_Player(world, recipient) || tech <= 0 || tech >= TECH_APP_COUNT) return false;
+        COLCALC::Player_Gets_Tech_App(world, &world.players[recipient.id], tech, context);
+        return true;
+    }
     namespace {
         diplomac::s_conversation* active_conversation;
 
@@ -397,7 +404,7 @@ namespace DIP_SCRN {
                 } else {
                     uint8_t tech_app = differential_tech_ids[tech_idx];
                     old_response_message = -1;
-                    COLCALC::Player_Gets_Tech_App(&game::current_state.players[target_idx], tech_app);
+                    if (!Grant_Offered_Tech(game::current_state, target, tech_app, MOX::Tech_Grant_Context())) break;
 
                     if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
                         diplomac::Get_Gift_Response(player, target, 3, tech_app, &response_message, active_conversation);
@@ -764,7 +771,11 @@ namespace DIP_SCRN {
     }
 
     int16_t __cdecl Diplomacy_Need_Better_Offer(int16_t type, int16_t tech_app, int16_t bc, int16_t star_idx, int16_t tribute) {
-        const auto selected = game::Star_Key_At_Slot(game::current_state, star_idx);
+        auto& world = game::current_state;
+        const auto selected = game::Star_Key_At_Slot(world, star_idx);
+        const auto proposer = MOX::local_player;
+        const auto recipient = current_ambassador;
+        const auto date = world.stardate;
         uint8_t selectable[16] = {0};
         char text_buffer[40];
 
@@ -794,23 +805,19 @@ namespace DIP_SCRN {
         int16_t result = fields::Get_List_Field(
             10, 118, 245, text_buffer, diplomacy_list_choice[0], 50, &current_idx, selectable, 17, nullptr, 0, nullptr, 0, 0);
 
-        if (result == -1 || result == 1) {
+        if (result == -1 || result == 1 || world.stardate != date || MOX::local_player != proposer || current_ambassador != recipient) {
             return 0;
         }
 
         switch (type) {
             case 1:
-                game::current_state.players.at(MOX::local_player.id).bc -= bc;
-                game::current_state.players.at(current_ambassador.id).bc += bc;
-                return 1;
+                return player_orders::Transfer_Credits(world, proposer, recipient, bc) ? 1 : 0;
             case 2:
-                return Commit_System_Offer(selected, MOX::local_player, current_ambassador) ? 1 : 0;
+                return Commit_System_Offer(world, selected, proposer, recipient) ? 1 : 0;
             case 3:
-                game::current_state.players.at(MOX::local_player.id).tribute_treaty[current_ambassador.id] = tribute;
-                return 1;
+                return player_orders::Set_Tribute(world, proposer, recipient, tribute) ? 1 : 0;
             case 4:
-                COLCALC::Player_Gets_Tech_App(&game::current_state.players.at(current_ambassador.id), tech_app);
-                return 1;
+                return Grant_Offered_Tech(world, recipient, tech_app, MOX::Tech_Grant_Context()) ? 1 : 0;
             default:
                 return 1;
         }
@@ -944,8 +951,7 @@ namespace DIP_SCRN {
             result_bc = bc_options[selection];
             if (do_transaction == 1) {
                 old_response_message = -1;
-                game::current_state.players[player_idx].bc -= (int)result_bc;
-                game::current_state.players[target_idx].bc += (int)result_bc;
+                if (!player_orders::Transfer_Credits(game::current_state, player, target, result_bc)) return 0;
 
                 if (game::current_state.players[target_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     Get_Human_Gift_Response(player, target, 1, result_bc);
@@ -1733,12 +1739,14 @@ namespace DIP_SCRN {
                 1);
 
             if (result != -1) {
-                COLCALC::Player_Gets_Tech_App(
-                    &game::current_state.players.at(MOX::local_player.id),
-                    tech_list[result]);
-                COLCALC::Player_Gets_Tech_App(
-                    &game::current_state.players.at(current_ambassador.id),
-                    game::current_state.players.at(current_ambassador.id).diplomacy_proposal_exchange_tech[MOX::Legacy_Local_Player_Slot()]);
+                auto& world = game::current_state;
+                const auto local = MOX::local_player;
+                const auto other = current_ambassador;
+                const auto context = MOX::Tech_Grant_Context();
+                if (player_orders::Has_Player(world, local) && player_orders::Has_Player(world, other)) {
+                    const int16_t offered = world.players[other.id].diplomacy_proposal_exchange_tech[local.id];
+                    if (Grant_Offered_Tech(world, local, tech_list[result], context)) Grant_Offered_Tech(world, other, offered, context);
+                }
             }
         } else if (response_message == 0x7d) {
             fields::Clear_Fields();
@@ -2081,6 +2089,8 @@ namespace DIP_SCRN {
     }
 
     void __cdecl Npc_Give_Gift(game::id_player player, game::id_player target) {
+        auto& world = game::current_state;
+        if (!player_orders::Has_Player(world, player) || !player_orders::Has_Player(world, target) || player == target) return;
         const auto player_idx = player.id;
         const auto target_idx = target.id;
         if (game::current_state.players[player_idx].diplomacy_proposal_tribute_bribe[target_idx] != 0) {
@@ -2093,19 +2103,12 @@ namespace DIP_SCRN {
         }
 
         if (game::current_state.players[player_idx].diplomacy_proposal_tech_bribe1[target_idx] != 0) {
-            COLCALC::Player_Gets_Tech_App(
-                &game::current_state.players[target_idx],
-                game::current_state.players[player_idx].diplomacy_proposal_tech_bribe1[target_idx]);
+            Grant_Offered_Tech(world, target, world.players[player_idx].diplomacy_proposal_tech_bribe1[target_idx], MOX::Tech_Grant_Context());
             return;
         }
 
         if (game::current_state.players[player_idx].diplomacy_proposal_gold_bribe[target_idx] != 0) {
-            game::current_state.players[target_idx].bc += game::current_state.players[player_idx].diplomacy_proposal_gold_bribe[target_idx];
-            game::current_state.players[player_idx].bc -= game::current_state.players[player_idx].diplomacy_proposal_gold_bribe[target_idx];
-
-            if (game::current_state.players[player_idx].bc < 1) {
-                game::current_state.players[player_idx].bc = 0;
-            }
+            player_orders::Pay_Proposal_Gold(world, player, target);
             return;
         }
 

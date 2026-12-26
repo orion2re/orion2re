@@ -4,8 +4,12 @@
 namespace DIP_SCRN {
     t_system_demand_prompt system_demand_prompt = nullptr;
     bool Commit_System_Offer(game::id_star selected, game::id_player giver, game::id_player receiver) {
-        if (!COLCALC::May_Surrender_Star(game::current_state, selected, giver, receiver)) return false;
-        COLCALC::Surrender_Star(game::current_state, selected, giver, receiver);
+        return Commit_System_Offer(game::current_state, selected, giver, receiver);
+    }
+
+    bool Commit_System_Offer(game::s_game_state& world, game::id_star selected, game::id_player giver, game::id_player receiver) {
+        if (!COLCALC::May_Surrender_Star(world, selected, giver, receiver)) return false;
+        COLCALC::Surrender_Star(world, selected, giver, receiver);
         return true;
     }
     s_mouse_list diplomacy_hand_mouse = {19, 0, 0, 0, 639, 479};

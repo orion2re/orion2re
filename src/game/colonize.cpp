@@ -1,11 +1,11 @@
 #include "pch.h"
+#include "fleet_movement.h"
 #include "colony_reservations.h"
 #include "msg_queue.h"
 
 namespace COLONIZE {
     static bool Make_New_Colony_Or_Outpost(game::s_game_state& state, game::id_planet planet_id,
         game::id_player owner, bool is_outpost, bool require_reservation = true);
-    static void Scrap_Colony_Base(game::s_game_state& state, s_colony& colony);
 
     static int16_t Star_N_Uncolonized_Planets(const game::s_game_state& state, const s_star_data& star) {
         int16_t uncolonized_count = 0;
@@ -28,7 +28,7 @@ namespace COLONIZE {
         return Star_N_Uncolonized_Planets(star);
     }
 
-    static int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player_key) {
+    int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int16_t colonizable_count = 0;
 
@@ -189,7 +189,7 @@ namespace COLONIZE {
         Scrap_Colony_Base(game::current_state, *colony);
     }
 
-    static void Scrap_Colony_Base(game::s_game_state& state, s_colony& colony) {
+    void Scrap_Colony_Base(game::s_game_state& state, s_colony& colony) {
         const int16_t owner = legacy_world::Encode_Player_Slot(colony.owner);
         const int32_t refund = TECHDATA::buildings[BUILDING_COLONY_BASE].cost / 2;
         colony.buildings[BUILDING_COLONY_BASE] = 0;
@@ -390,6 +390,23 @@ namespace COLONIZE {
 
     bool __cdecl Make_New_Outpost(game::id_planet planet_id, game::id_player player_key) {
         return Make_New_Colony_Or_Outpost(game::current_state, planet_id, player_key, true);
+    }
+
+    bool Found_Settlement(game::s_game_state& world, game::id_planet site, game::id_player player, bool outpost) {
+        return Make_New_Colony_Or_Outpost(world, site, player, outpost);
+    }
+
+    bool Order_Settlement(game::s_game_state& world, game::id_ship key, game::id_planet site,
+        game::id_player player, const s_ship_move_info& route) {
+        const auto ship = world.ships.find(key);
+        const auto planet = world.planets.find(site);
+        if (player.id >= MAX_PLAYERS || !route.moving || ship == world.ships.end() || planet == world.planets.end() ||
+            ship->second.owner != factions::From_Player(player) || ship->second.status >= 3 ||
+            (ship->second.d.ship_type != SHIP_TYPE_COLONY && ship->second.d.ship_type != SHIP_TYPE_OUTPOST)) return false;
+        const game::id_ship keys[] = {key};
+        if (!SHIPMOVE::Order_Fleet_Move(world, keys, {game::e_star_destination::star, planet->second.star_id}, &route)) return false;
+        ship->second.colonization_target = site;
+        return true;
     }
 
     bool Found_From_Ship(game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_key, bool outpost) {

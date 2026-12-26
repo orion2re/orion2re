@@ -68,6 +68,17 @@ namespace REPORT {
      * @param show_dialog Nonzero to show the placement UI.
      */
     int8_t __cdecl Colonization(game::id_player player_idx, int8_t show_dialog);
+    struct s_colonization_decision {
+        game::id_player player;
+        game::id_star star;
+        game::id_planet site;
+        game::id_colony base;
+        game::id_ship colony_ship;
+        game::id_ship outpost_ship;
+        bool outpost;
+    };
+    enum class e_colonization_result { stale, declined, failed, founded };
+    e_colonization_result Apply_Colonization_Decision(game::s_game_state& world, const s_colonization_decision& decision);
 
     /**
      * Checks for queued reports for a player and optionally displays them.

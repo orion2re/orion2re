@@ -253,12 +253,11 @@ namespace PLNTSUM {
                     user_confirmed_move = (GENDRAW::Confirmation_Box(msg_buffer) != 0);
                 }
 
-                if (user_confirmed_move && unchanged() && SHIPMOVE::Order_Fleet_Move(game::current_state, ship_list, destination, &move_info)) {
+                if (user_confirmed_move && unchanged() && COLONIZE::Order_Settlement(state, key, planet_idx, MOX::local_player, move_info)) {
                     const auto ship_entry = state.ships.find(key);
                     auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
                     if (!ship) return;
                     last_ship_moved = key;
-                    ship->colonization_target = planet_idx;
 
                     int16_t confirm_msg_id = (move_info.turns_left == 1) ? 0x13D : 0x13E;
 
