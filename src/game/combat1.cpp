@@ -1177,10 +1177,10 @@ namespace COMBAT1 {
             }
         }
 
-        ship->unit_status = 5;
-        ship->is_retreating = 2;
-        CMBTFIRE::Retarget_Missiles_Aimed_At(ship_idx);
-        COMBAT1::Remove_Continuing_Effect_Specials(ship_idx);
+        const auto retarget = +[](game::s_combat_context&, int16_t index) {
+            CMBTFIRE::Retarget_Missiles_Aimed_At(index);
+        };
+        Complete_Tactical_Retreat(game::current_combat, ship_idx, *retarget, Refresh_After_Continuing_Effect_Removal);
     }
 
     void __cdecl Add_Missile_Fields() {

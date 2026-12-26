@@ -198,34 +198,49 @@ namespace COMBAT1 {
     }
 
     void __cdecl Remove_Continuing_Effect_Specials(int16_t source_idx) {
-        if (source_idx >= 0 && source_idx < MOX::combat_total_ship_count) {
-            MOX::combat_data[source_idx].special_cooldown = COMBAT_SHIP_NONE;
+        Clear_Continuing_Effect_Links(game::current_combat, source_idx);
+        Refresh_After_Continuing_Effect_Removal();
+    }
+
+    void Clear_Continuing_Effect_Links(game::s_combat_context& combat, int16_t source_idx) {
+        if (source_idx >= 0 && source_idx < combat.combat_total_ship_count) {
+            combat.combat_data[source_idx].special_cooldown = COMBAT_SHIP_NONE;
         }
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            // Check if this ship is being held in stasis by the source ship
-            if (MOX::combat_data[i].stasis_source_idx == source_idx) {
-                CMBTFIRE::Remove_Stasis_Beam(i);
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            auto& ship = combat.combat_data[i];
+            if (ship.stasis_source_idx == source_idx) {
+                ship.stasis_source_idx = COMBAT_SHIP_NONE;
             }
 
-            // Check if this ship is affected by a black hole created by the source ship
-            if (MOX::combat_data[i].black_hole_source_idx == source_idx) {
-                MOX::combat_data[i].black_hole_flag = 0;
-                MOX::combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
+            if (ship.black_hole_source_idx == source_idx) {
+                ship.black_hole_flag = 0;
+                ship.black_hole_source_idx = COMBAT_SHIP_NONE;
             }
 
-            // Check if special cooldown (or effect tracking) matches the source ship
-            if (MOX::combat_data[i].special_cooldown == source_idx) {
-                MOX::combat_data[i].special_cooldown = COMBAT_SHIP_NONE;
+            if (ship.special_cooldown == source_idx) {
+                ship.special_cooldown = COMBAT_SHIP_NONE;
             }
         }
+    }
 
+    void Refresh_After_Continuing_Effect_Removal() {
         for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
             Recalculate_Combat_Ship(i);
         }
         if (interactive_combat_stats != 0) {
             CMBTFIR2::Set_Combat_Ordnance_Values();
         }
+    }
+
+    void Complete_Tactical_Retreat(game::s_combat_context& combat, int16_t ship_idx,
+        void (&retarget)(game::s_combat_context&, int16_t), void (*refresh)()) {
+        auto& ship = combat.combat_data[ship_idx];
+        ship.unit_status = 5;
+        ship.is_retreating = 2;
+        retarget(combat, ship_idx);
+        Clear_Continuing_Effect_Links(combat, ship_idx);
+        if (refresh) refresh();
     }
 
 } // namespace COMBAT1

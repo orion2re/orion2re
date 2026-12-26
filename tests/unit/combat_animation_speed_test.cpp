@@ -2,6 +2,7 @@
 
 #include "doctest/doctest.h"
 #include "../fixtures/game_state.h"
+#include "game/tactical_motion.h"
 
 namespace {
     struct s_combat_state : test::s_game_state {
@@ -186,6 +187,76 @@ DOCTEST_TEST_CASE("rotation rules ignore cached screen coordinates after a camer
         DOCTEST_CHECK((state.combat[1].facing_dir == 2));
         DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
     }
+}
+
+DOCTEST_TEST_CASE("arena rotation advances pursuers before impact and skips a retargeted hit") {
+    std::array<s_combat_data, 3> units{};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    auto arena = std::make_unique<game::s_combat_context>();
+    arena->combat_data = units.data();
+    arena->missile = flyers.data();
+    arena->combat_total_ship_count = units.size();
+    units[1].facing_dir = 15;
+    units[1].current_speed = 1;
+    for (int i : {2, 6}) {
+        flyers[i].type = WEAPON_NUCLEAR_MISSILE;
+        flyers[i].target_unit_idx = 1;
+        flyers[i].speed = 80;
+    }
+    struct s_effects {
+        std::vector<int>& order;
+        bool move_flyer(game::s_combat_context&, int16_t index, int16_t, int16_t, int16_t speed) const {
+            DOCTEST_CHECK(speed == 400);
+            order.push_back(index);
+            return true;
+        }
+        void resolve_flyer(game::s_combat_context& combat, int16_t index, int16_t, int16_t) const {
+            order.push_back(-index);
+            combat.missile[6].target_unit_idx = 2;
+        }
+        bool is_dead(const game::s_combat_context&, int16_t) const { return false; }
+        void defensive_fire(game::s_combat_context&, int16_t, int16_t, int16_t, int16_t, int16_t) const {
+            order.push_back(102);
+        }
+    };
+    std::vector<int> order;
+    const auto live_turn = game::current_combat.combat_turn;
+    const auto live_units = game::current_combat.combat_data;
+    CMBTMOV1::Rotate_Tactical_Unit(*arena, 1, 0, 210, 210, s_effects{order},
+        [&] { order.push_back(100); }, [&] { order.push_back(101); });
+    DOCTEST_CHECK(order == std::vector<int>{100, 2, 6, 101, -2, 102});
+    DOCTEST_CHECK((units[1].facing_dir == 0));
+    DOCTEST_CHECK((flyers[6].target_unit_idx == 2));
+    DOCTEST_CHECK(game::current_combat.combat_turn == live_turn);
+    DOCTEST_CHECK(game::current_combat.combat_data == live_units);
+}
+
+DOCTEST_TEST_CASE("arena translation resolves effects at the fixed step and stops after lethal fire") {
+    std::array<s_combat_data, 2> units{};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    auto arena = std::make_unique<game::s_combat_context>();
+    arena->combat_data = units.data();
+    arena->missile = flyers.data();
+    arena->combat_total_ship_count = units.size();
+    struct s_effects {
+        std::vector<int16_t>& fire_x;
+        bool move_flyer(game::s_combat_context&, int16_t, int16_t, int16_t, int16_t) const { return false; }
+        void resolve_flyer(game::s_combat_context&, int16_t, int16_t, int16_t) const {}
+        bool is_dead(const game::s_combat_context& combat, int16_t unit) const {
+            return combat.combat_data[unit].unit_status == 5;
+        }
+        void defensive_fire(game::s_combat_context& combat, int16_t unit,
+            int16_t x, int16_t, int16_t, int16_t) const {
+            fire_x.push_back(x);
+            if (fire_x.size() == 2) combat.combat_data[unit].unit_status = 5;
+        }
+    };
+    std::vector<int16_t> fire_x, frames;
+    CMBTMOV1::Translate_Tactical_Unit(*arena, 1, 0, 0, 20, 0, 0, 0, s_effects{fire_x},
+        [&](int16_t x, int16_t, int16_t, bool) { frames.push_back(x); });
+    DOCTEST_CHECK(fire_x == std::vector<int16_t>{2, 8});
+    DOCTEST_CHECK(frames == std::vector<int16_t>{2, 4, 6, 8});
+    DOCTEST_CHECK(units[1].unit_status == 5);
 }
 
 DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in every mode") {

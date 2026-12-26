@@ -1,65 +1,40 @@
 #include "pch.h"
 
-#include "cmbtmov1_geometry.h"
+#include "tactical_motion.h"
 
 namespace CMBTMOV1 {
+    namespace {
+        struct s_live_motion_effects {
+            char move_flyer(game::s_combat_context&, int16_t flyer, int16_t x, int16_t y, int16_t speed) const {
+                return CMBTMIS::Move_Missile(flyer, x, y, speed);
+            }
+            void resolve_flyer(game::s_combat_context&, int16_t flyer, int16_t x, int16_t y) const {
+                CMBTMIS::Resolve_Missile(flyer, x, y);
+            }
+            bool is_dead(const game::s_combat_context&, int16_t unit) const {
+                return CMBTFIRE::Is_Combat_Ship_Dead(unit) != 0;
+            }
+            void defensive_fire(game::s_combat_context&, int16_t unit, int16_t x, int16_t y, int16_t end_x, int16_t end_y) const {
+                CMBTFIR2::Defensive_Fire_Check(unit, x, y, end_x, end_y);
+            }
+        };
+    }
+
     void __cdecl Rotate_Ship(int16_t ship_idx, int16_t target_facing, int16_t screen_x, int16_t screen_y) {
         int16_t center_x;
         int16_t center_y;
-        int16_t moved_missiles[MAX_COMBAT_FLYERS];
-        int16_t moved_count;
-        int16_t step;
-        int16_t saved_dont_draw;
-        int16_t current_facing;
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
-
-        current_facing = ship->facing_dir;
+        auto& combat = game::current_combat;
+        const auto& ship = combat.combat_data[ship_idx];
         COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
 
-        center_x += ship->x * 20;
-        center_y += ship->y * 20;
+        center_x += ship.x * 20;
+        center_y += ship.y * 20;
 
-        int16_t diff = current_facing - target_facing;
-        if (diff < 0) {
-            step = (abs(diff) > 8) ? -1 : 1;
-        } else {
-            step = (diff > 8) ? 1 : -1;
-        }
-
-        saved_dont_draw = MOX::dont_draw_ship;
+        const auto saved_dont_draw = MOX::dont_draw_ship;
         MOX::dont_draw_ship = ship_idx;
 
-        while (ship->facing_dir != target_facing && ship->unit_status == 0) {
-            timer::Mark_Time();
-
-            current_facing += step;
-            if (current_facing < 0) {
-                current_facing += 16;
-            }
-            current_facing %= 16;
-
-            ship->facing_dir = (int8_t)current_facing;
-            moved_count = 0;
-
-            if (!COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_NULLIFIER)) {
-                for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-                    s_missile* missile = &MOX::missile[i];
-                    if (CMBTMIS::Missile_Targets_Ship(missile, ship_idx)) {
-                        int16_t move_speed = 5;
-                        if (ship->current_speed != 0) {
-                            move_speed = (int16_t)((missile->speed * 5) / ship->current_speed);
-                        }
-                        if (move_speed < 2) {
-                            move_speed = 2;
-                        }
-
-                        if (CMBTMIS::Move_Missile(i, center_x, center_y, move_speed) != 0) {
-                            moved_missiles[moved_count++] = i;
-                        }
-                    }
-                }
-            }
-
+        Rotate_Tactical_Unit(combat, ship_idx, target_facing, center_x, center_y, s_live_motion_effects{},
+            [] { timer::Mark_Time(); }, [&] {
             if (MOX::super_fast_flag == 0 && CMBTDRW1::Ship_On_Screen(ship_idx) != 0) {
                 video::Set_Page_Off();
                 for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
@@ -87,18 +62,7 @@ namespace CMBTMOV1 {
                 timer::Release_Time(1);
             }
 
-            for (int16_t i = 0; i < moved_count; ++i) {
-                if (ship->unit_status == 0 && MOX::missile[moved_missiles[i]].target_unit_idx == ship_idx) {
-                    CMBTMIS::Resolve_Missile(moved_missiles[i], center_x, center_y);
-                }
-            }
-
-            if (CMBTFIRE::Is_Combat_Ship_Dead(ship_idx) == 0) {
-                int16_t fire_x = ship->x * 20;
-                int16_t fire_y = ship->y * 20;
-                CMBTFIR2::Defensive_Fire_Check(ship_idx, fire_x, fire_y, fire_x, fire_y);
-            }
-        }
+        });
 
         MOX::dont_draw_ship = saved_dont_draw;
     }
@@ -158,7 +122,6 @@ namespace CMBTMOV1 {
         int16_t test_move_result = 0;
         int16_t used_teleporter = CMBTFIR2::Used_Teleporter(ship_idx) != 0;
         int16_t move_cost = 0;
-        int16_t defensive_fire_counter = 0;
         int16_t old_missile_warning_gt_0 = MOX::missile_warning > 0;
         int16_t old_shields_flag = MOX::shields_flag;
 
@@ -209,19 +172,12 @@ namespace CMBTMOV1 {
 
             int16_t start_x_px = ship->x * 20;
             int16_t start_y_px = ship->y * 20;
-            // Every step moves chasing missiles and every third rolls defensive fire, so the
-            // step stays at the normal-speed 2 px. Faster settings draw fewer of the steps.
-            const int16_t speed_px = 2;
             int16_t draw_interval = 1;
             if (MOX::net_flag != 0) {
                 draw_interval = 3;
             } else if (MOX::speedx2_flag == 1) {
                 draw_interval = 6;
             }
-            int16_t step_count = 0;
-
-            int16_t cur_x_px = start_x_px;
-            int16_t cur_y_px = start_y_px;
             MOX::dont_draw_ship = ship_idx;
 
             if (MOX::super_fast_flag == 0) {
@@ -273,48 +229,13 @@ namespace CMBTMOV1 {
             }
 
             if (ship->facing_dir != facing_dir) {
-                Rotate_Ship(ship_idx, facing_dir, cur_x_px - MOX::cur_combat_x * 20, cur_y_px - MOX::cur_combat_y * 20);
+                Rotate_Ship(ship_idx, facing_dir, start_x_px - MOX::cur_combat_x * 20, start_y_px - MOX::cur_combat_y * 20);
             }
 
-            if (ship->unit_status == 0 && test_move_result == 0 && (start_x_px != dest_x_px || start_y_px != dest_y_px)) {
-                cur_x_px = start_x_px;
-                cur_y_px = start_y_px;
-                int16_t hit_missiles[MAX_COMBAT_FLYERS];
-
-                while (cur_x_px != dest_x_px || cur_y_px != dest_y_px) {
-                    if (CMBTFIRE::Is_Combat_Ship_Dead(ship_idx) != 0) {
-                        break;
-                    }
-
-                    special::Absolute_Interpolate_Line(
-                        &cur_x_px, &cur_y_px, start_x_px, start_y_px, dest_x_px, dest_y_px, speed_px);
-                    ++step_count;
-
-                    ship->x = cur_x_px / 20;
-                    ship->y = cur_y_px / 20;
-
-                    int16_t hit_missile_count = 0;
-                    facing_dir = Get_Facing(cur_x_px, cur_y_px, dest_x_px, dest_y_px);
-
-                    for (int16_t m = 0; m < MAX_COMBAT_FLYERS; ++m) {
-                        s_missile* msl = &MOX::missile[m];
-                        if (CMBTMIS::Missile_Targets_Ship(msl, ship_idx)) {
-                            int16_t msl_speed = 5;
-                            if (ship->current_speed != 0) {
-                                msl_speed = ((uint8_t)msl->speed * speed_px) / ship->current_speed;
-                            }
-                            if (msl_speed < 2) {
-                                msl_speed = 2;
-                            }
-                            // ORACLE: The original passes the full 16-bit distance;
-                            // values above 127 must not be truncated to signed int8_t.
-                            if (CMBTMIS::Move_Missile(m, center_x + cur_x_px, center_y + cur_y_px, msl_speed) != 0) {
-                                hit_missiles[hit_missile_count++] = m;
-                            }
-                        }
-                    }
-
-                    const bool last_step = cur_x_px == dest_x_px && cur_y_px == dest_y_px;
+            if (ship->unit_status == 0 && test_move_result == 0) {
+                Translate_Tactical_Unit(game::current_combat, ship_idx, start_x_px, start_y_px,
+                    dest_x_px, dest_y_px, center_x, center_y, s_live_motion_effects{},
+                    [&](int16_t cur_x_px, int16_t cur_y_px, int16_t step_count, bool last_step) {
                     if (MOX::super_fast_flag == 0 && (step_count % draw_interval == 0 || last_step)) {
                         graphics::Set_Window(0, 0, 639, 350);
                         video::Clip_On();
@@ -348,24 +269,7 @@ namespace CMBTMOV1 {
                         video::Clip_Off();
                     }
 
-                    for (int16_t i = 0; i < hit_missile_count; ++i) {
-                        if (ship->unit_status == 0) {
-                            s_missile* msl = &MOX::missile[hit_missiles[i]];
-                            if (msl->target_unit_idx == ship_idx) {
-                                CMBTMIS::Resolve_Missile(hit_missiles[i], center_x + cur_x_px, center_y + cur_y_px);
-                            }
-                        }
-                    }
-
-                    if (CMBTFIRE::Is_Combat_Ship_Dead(ship_idx) == 0) {
-                        if (ship->special_status_flag != 4) {
-                            if (defensive_fire_counter % 3 == 0) {
-                                CMBTFIR2::Defensive_Fire_Check(ship_idx, cur_x_px, cur_y_px, dest_x_px, dest_y_px);
-                            }
-                        }
-                    }
-                    defensive_fire_counter++;
-                }
+                });
             }
 
             if (MOX::super_fast_flag == 0) {

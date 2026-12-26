@@ -178,12 +178,18 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
     - [x] Pass the world and arena through tactical speed, defensive range,
           and start-of-turn preparation. Use arena data for cloak timers,
           movement and turning costs, and pending retreat eligibility.
-    - [ ] Move actual movement and retreat actions off the live arena,
-          including rotation, defensive fire, and cleanup of continuing
-          effects. Then convert firing, missile/fighter resolution, damage,
-          boarding, and AI decisions. Share the live and detached rules and
-          keep RNG with the supplied world. Move remaining stat refresh,
-          repair, and special-state updates as their consumers are converted.
+    - [x] Drive rotation and straight-line steps from the supplied arena via
+          [`tactical_motion.h`](src/game/tactical_motion.h). Keep pursuer
+          advancement, hit resolution, and defensive fire in order with
+          explicit effect handlers. Apply retreat status and clear continuing
+          links in the supplied arena after the live post-rotation recheck.
+    - [ ] Move the motion effect handlers off the live arena. Start with
+          missile pursuit/impact and defensive fire; include movement
+          prediction, teleportation, and post-move tractor cleanup. Then
+          convert firing, missile/fighter resolution, damage, boarding, and
+          AI decisions. Share live and detached rules and keep RNG with the
+          supplied world. Move remaining stat refresh, repair, and
+          special-state updates as their consumers are converted.
     - [ ] Compose a caller-owned deployment and interception setup, actual
           action execution, and persistent aftermath. Validate an encounter
           that exercises real actions across separate worlds and arenas down
@@ -198,6 +204,10 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       ASan/UBSan targets passed. All 1,000 pinned strategic turns matched;
       the live retreat adapter still owns rotation and its combat effects.
       Receipts: `out/oracle-validation/tactical-prepare-lcsxvwk3/`.
+      Motion checkpoint: 11 focused targets and all 135 macOS ASan/UBSan
+      targets passed. All 1,000 pinned strategic turns matched. The live
+      adapter still resolves missiles, defensive fire, and retreat retargeting
+      and stat refresh. Receipts: `out/oracle-validation/tactical-motion-xf2z_3x4/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,
