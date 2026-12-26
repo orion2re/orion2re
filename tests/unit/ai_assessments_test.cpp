@@ -1911,10 +1911,9 @@ DOCTEST_TEST_CASE("advanced start candidates resolve sparse orbit IDs in orbit o
 
     s_adv_civ_player candidates{};
     candidates.stars[1].star_slot = 1;
-    auto* previous = ADVCIV::adv_civ_player;
-    ADVCIV::adv_civ_player = &candidates;
-    ADVCIV::Build_Adv_Civ_Planet_List(state);
-    ADVCIV::adv_civ_player = previous;
+    std::unordered_set<game::id_planet> seen;
+    ADVCIV::Build_Adv_Civ_Planet_List(state, candidates, seen);
+    ADVCIV::Build_Adv_Civ_Planet_List(state, candidates, seen);
 
     DOCTEST_REQUIRE(candidates.candidate_planet_count == 2);
     DOCTEST_CHECK(candidates.planets[0].planet_id == game::id_planet{70000});
@@ -1943,21 +1942,81 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
     DOCTEST_CHECK(ADVCIV::Planned_Colony_Owner(owners, game::NO_STAR) == game::NO_PLAYER);
 
     // The scoring path also consults the plan, not the live system bitmap.
-    s_adv_civ_player candidates{};
-    for (auto& candidate : candidates.stars) candidate.star_slot = -1;
-    std::array<s_adv_civ_player, 2> player_scratch{};
-    player_scratch[owner.id] = candidates;
-    test::s_saved_value saved_players(ADVCIV::adv_civ_player);
-    ADVCIV::adv_civ_player = player_scratch.data();
     s_planet_data planet{.star_id = reserved, .planet_type = PLANET_TYPE_PLANET};
     auto& player = state.players[owner.id];
     int32_t worth = 0;
     int8_t has_colony = 0;
     int16_t proximity_bonus = 0;
-    ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, owners, planet, player, &worth, &has_colony, &proximity_bonus);
+    ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, owners, planet, player, 0, &worth, &has_colony, &proximity_bonus);
     DOCTEST_CHECK(has_colony == 1);
-    ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, {}, planet, player, &worth, &has_colony, &proximity_bonus);
+    ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, {}, planet, player, 0, &worth, &has_colony, &proximity_bonus);
     DOCTEST_CHECK(has_colony == 0);
+}
+
+DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement rounds in the supplied world") {
+    test::s_game_state fixture;
+    test::s_saved_value trace{MAPGEN::MAPGEN_TRACE};
+    MAPGEN::MAPGEN_TRACE = 1;
+    auto draft = std::make_unique<game::s_game_state>();
+    draft->player_count = 2;
+    draft->rules.galaxy_size = GALAXY_SIZE_SMALL;
+    draft->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    draft->rules.start_of_game_seed = 141;
+    draft->next_star_id = 70000;
+    draft->next_planet_id = 71000;
+    draft->next_colony_id = 72000;
+    constexpr int16_t coordinates[]{0, 100, 160, 220, 1000, 1060, 1120, 1800, 1900, 2000, 2100, 2200};
+    game::id_planet planets[7]{};
+    for (int row = 0; row < std::ssize(coordinates); ++row) {
+        const auto star = game::Create_Star(*draft, {.x = coordinates[row], .spectral_class = STAR_CLASS_G});
+        DOCTEST_REQUIRE(star);
+        if (row == 0 || row >= 7) continue;
+        const auto planet = game::Create_Planet(*draft, {.star_id = *star,
+            .planet_type = PLANET_TYPE_PLANET, .size = PLANET_SIZE_MEDIUM,
+            .mineral_class = MINERAL_RESOURCE_ABUNDANT, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+            .climate = static_cast<int8_t>(row < 4 ? PLANET_CLIMATE_GAIA : PLANET_CLIMATE_BARREN)});
+        DOCTEST_REQUIRE(planet);
+        planets[row] = *planet;
+        draft->stars.at(*star).orbit_planet_ids[0] = *planet;
+        if (row == 1 || row == 4) {
+            const game::id_player owner{static_cast<uint32_t>(row == 4)};
+            draft->players[owner.id].home_planet_id = *planet;
+            DOCTEST_REQUIRE(INITGAME::Init_Colony(*draft, game::NO_COLONY, *planet, owner) != game::NO_COLONY);
+        }
+    }
+
+    auto limited = std::make_unique<game::s_game_state>(*draft);
+    limited->planets.at(planets[6]).planet_type = PLANET_TYPE_ASTEROID;
+    game::current_state = *draft;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto limited_before = std::make_unique<game::s_game_state>(*limited);
+
+    MAPGEN::s_generation_rolls rolls{};
+    ADVCIV::Advanced_Civilization_Colonies(*draft, rolls, false);
+    DOCTEST_REQUIRE(draft->colonies.size() == 6);
+    for (const int row : {2, 3, 5, 6}) {
+        const auto& planet = draft->planets.at(planets[row]);
+        DOCTEST_REQUIRE(draft->colonies.contains(planet.colony_id));
+        const auto& colony = draft->colonies.at(planet.colony_id);
+        DOCTEST_CHECK(colony.owner == game::id_player{static_cast<uint32_t>(row > 3)});
+        DOCTEST_CHECK(colony.planet_id == planets[row]);
+        DOCTEST_CHECK(colony.climate == planet.climate);
+        DOCTEST_CHECK(colony.n_pops > 0);
+    }
+    DOCTEST_CHECK(draft->planets.at(planets[5]).climate > PLANET_CLIMATE_BARREN);
+    DOCTEST_CHECK(*limited == *limited_before);
+
+    MAPGEN::s_generation_rolls limited_rolls{};
+    ADVCIV::Advanced_Civilization_Colonies(*limited, limited_rolls, false);
+    DOCTEST_REQUIRE(limited->colonies.size() == 4);
+    DOCTEST_CHECK(limited->planets.at(planets[5]).colony_id != game::NO_COLONY);
+    DOCTEST_CHECK(limited->planets.at(planets[6]).colony_id == game::NO_COLONY);
+    const int first_empire_colonies = (limited->planets.at(planets[2]).colony_id != game::NO_COLONY) +
+        (limited->planets.at(planets[3]).colony_id != game::NO_COLONY);
+    DOCTEST_CHECK(first_empire_colonies == 1);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(MAPGEN::MAPGEN_TRACE == 1);
 }
 
 DOCTEST_TEST_CASE("nested game-state fixtures restore the outer roster") {
