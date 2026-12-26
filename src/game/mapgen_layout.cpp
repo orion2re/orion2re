@@ -315,12 +315,10 @@ namespace MAPGEN {
             }
         }
     }
-    void __cdecl Generate_Number_Of_Nebulas(int16_t galaxy_size, int16_t unused_nebula_freq) {
-        (void)unused_nebula_freq;
-        current_state.geometry.nebula_count = 0;
+    static void Generate_Number_Of_Nebulas(game::s_game_state& state, int16_t galaxy_size, int16_t planned_stars, bool enabled) {
+        state.geometry.nebula_count = 0;
 
-        if (MOX::nebula_screen_seg == nullptr ||
-            !special_generation_config.generate_nebulas ||
+        if (!enabled || !special_generation_config.generate_nebulas ||
             galaxy_size < 0 || galaxy_size >= GALAXY_SIZE_COUNT) {
             return;
         }
@@ -328,53 +326,48 @@ namespace MAPGEN {
         const s_nebula_count_config& range = nebula_count[galaxy_size];
         int32_t count = range.minimum;
         if (range.maximum > range.minimum) {
-            count += game_random::Random(range.maximum - range.minimum + 1) - 1;
+            count += game_random::Random(state, range.maximum - range.minimum + 1) - 1;
         }
         if (range.scale_with_star_count) {
-            count = (count * std::ssize(current_state.stars) + ORIGINAL_MAX_STARS * 2 - 1) /
+            count = (count * planned_stars + ORIGINAL_MAX_STARS * 2 - 1) /
                 (ORIGINAL_MAX_STARS * 2);
         }
-        current_state.geometry.nebula_count = (uint8_t)std::min<int32_t>(MAX_NEBULAS, count);
+        state.geometry.nebula_count = (uint8_t)std::min<int32_t>(MAX_NEBULAS, count);
     }
 
-    void __cdecl Generate_Nebulas() {
-        int16_t widths[12];
-        int16_t heights[12];
+    void __cdecl Generate_Number_Of_Nebulas(int16_t galaxy_size, int16_t) {
+        Generate_Number_Of_Nebulas(current_state, galaxy_size, std::ssize(current_state.stars), MOX::nebula_screen_seg != nullptr);
+    }
+
+    static void Build_Min_Point_Distances(game::s_game_state& state, int16_t x, int16_t y,
+        int16_t min_x, int16_t min_y, int16_t max_x, int16_t max_y, int32_t dist_sq,
+        int16_t* out_points, int16_t* count, int16_t max_count);
+
+    static constexpr int32_t POINT_BUFFER_VALUES = 30000 * 2;
+    static constexpr int32_t COORD_BUFFER_VALUES = 10000 * 2;
+    static constexpr int32_t WEIGHT_BUFFER_VALUES = 10000;
+
+    static void Place_Nebulas(game::s_game_state& state, const s_layout_parameters& layout,
+        s_nebula_extent extent, int16_t* point_buffer, int16_t* coord_buffer, uint16_t* weight_buffer,
+        void (*update)()) {
+        const auto service = [&] { if (update) update(); };
+        auto& geometry = state.geometry;
+        const auto scale = layout.scale;
         uint8_t nebula_types[MAX_NEBULAS];
         int16_t min_dist_param = 0x14;
         int16_t attempts = 0;
-        const int32_t point_buffer_value_count = 30000 * 2;
-        const int32_t coord_buffer_value_count = 10000 * 2;
-        const int32_t weight_buffer_value_count = 10000;
 
-        allocate::Push_Block(MOX::screen_seg);
-        int16_t* point_buffer = (int16_t*)allocate::Allocate_Next_Block(MOX::screen_seg, (int32_t)(sizeof(*point_buffer) * point_buffer_value_count));
-        int16_t* coord_buffer = (int16_t*)allocate::Allocate_Next_Block(MOX::screen_seg, (int32_t)(sizeof(*coord_buffer) * coord_buffer_value_count));
-        uint16_t* weight_buffer = (uint16_t*)allocate::Allocate_Next_Block(MOX::screen_seg, (int32_t)(sizeof(*weight_buffer) * weight_buffer_value_count));
-
-        RUSS::Mox_Update();
-
-        for (int i = 0; i < 12; ++i) {
-            s_animation_header* anim = (s_animation_header*)farload::Far_Reload("starbg.lbx", i * 4 + 6, MOX::nebula_screen_seg);
-            widths[i] = animate::Get_Width(anim);
-            heights[i] = animate::Get_Height(anim);
+        for (int16_t i = 0; i < geometry.nebula_count; ++i) {
+            service();
+            nebula_types[i] = static_cast<uint8_t>(game_random::Random(state, 12) - 1);
+            service();
         }
 
-        if (current_state.geometry.nebula_count != 0) {
-            for (int16_t i = 0; i < current_state.geometry.nebula_count; ++i) {
-                RUSS::Mox_Update();
-                // The original reads an uninitialized stack byte array before accepting
-                // a type. Use a direct random choice here instead of encoding UB.
-                nebula_types[i] = (uint8_t)((int16_t)game_random::Random(12) - 1);
-                RUSS::Mox_Update();
-            }
-        }
-
-        if (std::ssize(current_state.stars) > ORIGINAL_MAX_STARS) {
-            int16_t scaled_map_max_x = HAROLD::Get_Scaled_Value(current_state.geometry.max_x);
-            int16_t scaled_map_max_y = HAROLD::Get_Scaled_Value(current_state.geometry.max_y);
-            int16_t nebula_width = HAROLD::Get_Scaled_Value(0xA5);
-            int16_t nebula_height = HAROLD::Get_Scaled_Value(0x82);
+        if (layout.star_count > ORIGINAL_MAX_STARS) {
+            int16_t scaled_map_max_x = Scale_Coordinate(geometry.max_x, scale);
+            int16_t scaled_map_max_y = Scale_Coordinate(geometry.max_y, scale);
+            int16_t nebula_width = Scale_Coordinate(0xA5, scale);
+            int16_t nebula_height = Scale_Coordinate(0x82, scale);
             int16_t min_x = 10;
             int16_t min_y = 10;
             int16_t max_x = scaled_map_max_x - nebula_width;
@@ -385,14 +378,14 @@ namespace MAPGEN {
             int32_t initial_dy = nebula_height + 40;
             int32_t initial_min_dist_sq = initial_dx * initial_dx + initial_dy * initial_dy;
 
-            for (int16_t i = 0; i < current_state.geometry.nebula_count; ++i) {
+            for (int16_t i = 0; i < geometry.nebula_count; ++i) {
                 bool placed = false;
                 int32_t min_dist_sq = initial_min_dist_sq;
 
                 for (int16_t relaxation = 0; relaxation < 8 && !placed; ++relaxation) {
                     for (int16_t attempt = 0; attempt < 500 && !placed; ++attempt) {
-                        int16_t x = (int16_t)(game_random::Random(max_x - min_x + 1) + min_x - 1);
-                        int16_t y = (int16_t)(game_random::Random(max_y - min_y + 1) + min_y - 1);
+                        int16_t x = (int16_t)(game_random::Random(state, max_x - min_x + 1) + min_x - 1);
+                        int16_t y = (int16_t)(game_random::Random(state, max_y - min_y + 1) + min_y - 1);
                         bool too_close = false;
 
                         for (int16_t j = 0; j < i; ++j) {
@@ -413,57 +406,54 @@ namespace MAPGEN {
                 }
 
                 if (!placed) {
-                    placed_x[i] = (int16_t)(game_random::Random(max_x - min_x + 1) + min_x - 1);
-                    placed_y[i] = (int16_t)(game_random::Random(max_y - min_y + 1) + min_y - 1);
+                    placed_x[i] = (int16_t)(game_random::Random(state, max_x - min_x + 1) + min_x - 1);
+                    placed_y[i] = (int16_t)(game_random::Random(state, max_y - min_y + 1) + min_y - 1);
                 }
 
-                current_state.geometry.nebulas[i].type = (int8_t)nebula_types[i];
-                current_state.geometry.nebulas[i].x = (int16_t)HAROLD::Get_Up_Scaled_Value(placed_x[i]);
-                current_state.geometry.nebulas[i].y = (int16_t)HAROLD::Get_Up_Scaled_Value(placed_y[i]);
+                geometry.nebulas[i].type = (int8_t)nebula_types[i];
+                geometry.nebulas[i].x = Up_Scale_Coordinate(placed_x[i], scale);
+                geometry.nebulas[i].y = Up_Scale_Coordinate(placed_y[i], scale);
             }
 
-            RUSS::Mox_Update();
-            allocate::Pop_Block(MOX::screen_seg);
-            Load_Nebula_Pictures();
             return;
         }
 
-        int16_t scaled_x_limit = HAROLD::Get_Scaled_Value(0xA5);
-        int16_t scaled_y_limit = HAROLD::Get_Scaled_Value(0x82);
+        int16_t scaled_x_limit = Scale_Coordinate(0xA5, scale);
+        int16_t scaled_y_limit = Scale_Coordinate(0x82, scale);
         int16_t scaled_x_limit_plus_20 = scaled_x_limit + 0x14;
         int16_t scaled_y_limit_plus_20 = scaled_y_limit + 0x14;
 
         while (true) {
-            RUSS::Mox_Update();
+            service();
             ++attempts;
             if (attempts > 100) {
-                current_state.geometry.nebula_count = 1;
+                geometry.nebula_count = 1;
                 break;
             }
 
-            memset(point_buffer, 0, sizeof(*point_buffer) * point_buffer_value_count);
-            memset(coord_buffer, 0, sizeof(*coord_buffer) * coord_buffer_value_count);
-            memset(weight_buffer, 0, sizeof(*weight_buffer) * weight_buffer_value_count);
-            RUSS::Mox_Update();
+            memset(point_buffer, 0, sizeof(*point_buffer) * POINT_BUFFER_VALUES);
+            memset(coord_buffer, 0, sizeof(*coord_buffer) * COORD_BUFFER_VALUES);
+            memset(weight_buffer, 0, sizeof(*weight_buffer) * WEIGHT_BUFFER_VALUES);
+            service();
 
-            int16_t start_x = (int16_t)game_random::Random(0x1FA - widths[0]);
-            int16_t start_y = (int16_t)game_random::Random(0x190 - heights[0]);
+            int16_t start_x = (int16_t)game_random::Random(state, 0x1FA - extent.width);
+            int16_t start_y = (int16_t)game_random::Random(state, 0x190 - extent.height);
 
-            current_state.geometry.nebulas[0].type = (int8_t)nebula_types[0];
-            current_state.geometry.nebulas[0].x = HAROLD::Get_Up_Scaled_Value(start_x);
-            current_state.geometry.nebulas[0].y = HAROLD::Get_Up_Scaled_Value(start_y);
+            geometry.nebulas[0].type = (int8_t)nebula_types[0];
+            geometry.nebulas[0].x = Up_Scale_Coordinate(start_x, scale);
+            geometry.nebulas[0].y = Up_Scale_Coordinate(start_y, scale);
 
-            if (current_state.geometry.nebula_count < 2) break;
+            if (geometry.nebula_count < 2) break;
 
             int16_t valid_points_count = 0;
             int32_t dx = (int32_t)(scaled_x_limit_plus_20 + min_dist_param);
             int32_t dy = (int32_t)(scaled_y_limit_plus_20 + min_dist_param);
             int32_t dist_sq_threshold = dx * dx + dy * dy;
 
-            Build_Min_Point_Distances(start_x, start_y, 10, 10, 0x1FA - scaled_x_limit, 0x190 - scaled_y_limit, dist_sq_threshold, point_buffer, &valid_points_count, 30000);
-            RUSS::Mox_Update();
+            Build_Min_Point_Distances(state, start_x, start_y, 10, 10, 0x1FA - scaled_x_limit, 0x190 - scaled_y_limit, dist_sq_threshold, point_buffer, &valid_points_count, 30000);
+            service();
 
-            if (valid_points_count < current_state.geometry.nebula_count) {
+            if (valid_points_count < geometry.nebula_count) {
                 min_dist_param -= 10;
                 continue;
             }
@@ -502,14 +492,14 @@ namespace MAPGEN {
                 }
             }
 
-            RUSS::Mox_Update();
-            if (current_state.geometry.nebula_count <= placed_count) {
-                for (int16_t i = 0; i < current_state.geometry.nebula_count; ++i) {
-                    int16_t choice = RUSS::Get_Weighted_Choice_Short(weight_buffer, placed_count);
+            service();
+            if (geometry.nebula_count <= placed_count) {
+                for (int16_t i = 0; i < geometry.nebula_count; ++i) {
+                    const auto choice = *RUSS::Choose_Weighted_Index_U16(state, weight_buffer, placed_count);
 
-                    current_state.geometry.nebulas[i].type = (int8_t)nebula_types[i];
-                    current_state.geometry.nebulas[i].x = HAROLD::Get_Up_Scaled_Value(coord_buffer[choice * 2]);
-                    current_state.geometry.nebulas[i].y = HAROLD::Get_Up_Scaled_Value(coord_buffer[choice * 2 + 1]);
+                    geometry.nebulas[i].type = (int8_t)nebula_types[i];
+                    geometry.nebulas[i].x = Up_Scale_Coordinate(coord_buffer[choice * 2], scale);
+                    geometry.nebulas[i].y = Up_Scale_Coordinate(coord_buffer[choice * 2 + 1], scale);
                     weight_buffer[choice] = 0;
                 }
                 break;
@@ -519,36 +509,127 @@ namespace MAPGEN {
                 min_dist_param -= 10;
             }
         }
+    }
 
+    void __cdecl Generate_Nebulas() {
+        if (current_state.geometry.nebula_count == 0) return;
+        allocate::Push_Block(MOX::screen_seg);
+        auto* points = static_cast<int16_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(int16_t) * POINT_BUFFER_VALUES));
+        auto* coords = static_cast<int16_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(int16_t) * COORD_BUFFER_VALUES));
+        auto* weights = static_cast<uint16_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(uint16_t) * WEIGHT_BUFFER_VALUES));
+        RUSS::Mox_Update();
+        s_nebula_extent extent{};
+        for (int i = 0; i < 12; ++i) {
+            auto* anim = static_cast<s_animation_header*>(farload::Far_Reload("starbg.lbx", i * 4 + 6, MOX::nebula_screen_seg));
+            if (i == 0) extent = {static_cast<int16_t>(animate::Get_Width(anim)), static_cast<int16_t>(animate::Get_Height(anim))};
+        }
+        const s_layout_parameters parameters{.star_count = static_cast<int16_t>(std::ssize(current_state.stars)),
+            .columns = 0, .rows = 0, .scale = MOX::cur_map_scale};
+        Place_Nebulas(current_state, parameters, extent, points, coords, weights, RUSS::Mox_Update);
         RUSS::Mox_Update();
         allocate::Pop_Block(MOX::screen_seg);
         Load_Nebula_Pictures();
     }
 
-    /** Initializes main-screen map dimensions and zoom levels for a galaxy preset. */
-    void __cdecl Init_Main_Screen(uint8_t gal_size) {
-        if (gal_size >= GALAXY_SIZE_COUNT) return;
+    std::optional<s_galaxy_preset> Resolve_Galaxy_Preset(int16_t gal_size) {
+        if (gal_size < 0 || gal_size >= GALAXY_SIZE_COUNT) return std::nullopt;
+        const auto& configured = layout[gal_size];
+        s_galaxy_preset preset{
+            .layout = {.star_count = star_count_by_galaxy_size[gal_size], .columns = 0, .rows = 0,
+                .scale = static_cast<int16_t>(configured.star_spacing)},
+            .width = static_cast<int16_t>(configured.width),
+            .height = static_cast<int16_t>(configured.height),
+            .maximum_display_scale = static_cast<int16_t>(configured.maximum_display_scale),
+            .maximum_zoom = static_cast<int16_t>(configured.maximum_zoom_level),
+            .initial_zoom = static_cast<int16_t>(configured.initial_zoom_level),
+        };
+        auto& grid = preset.layout;
+        switch (Galaxy_Size_For_Classic_Rules_(gal_size)) {
+            case GALAXY_SIZE_SMALL: grid.columns = 5; grid.rows = 4; break;
+            case GALAXY_SIZE_MEDIUM: grid.columns = 6; grid.rows = 6; break;
+            case GALAXY_SIZE_LARGE: grid.columns = 9; grid.rows = 6; break;
+            case GALAXY_SIZE_HUGE: grid.columns = 9; grid.rows = 8; break;
+#if MAX_STARS > ORIGINAL_MAX_STARS
+            case GALAXY_SIZE_MAXIMUM: grid.columns = Maximum_Galaxy_Grid_X(); grid.rows = Maximum_Galaxy_Grid_Y(); break;
+#endif
+            default: return std::nullopt;
+        }
 
 #if MAX_STARS > ORIGINAL_MAX_STARS
-        if (gal_size == GALAXY_SIZE_MAXIMUM && layout[gal_size].automatic) {
+        if (gal_size == GALAXY_SIZE_MAXIMUM && configured.automatic) {
             const int16_t raw_cell_size = (MAXIMUM_GALAXY_CELL_SIZE * MAXIMUM_GALAXY_MAP_SCALE) / 10;
-            current_state.geometry.max_x = (int16_t)(Maximum_Galaxy_Grid_X() * raw_cell_size);
-            current_state.geometry.max_y = (int16_t)(Maximum_Galaxy_Grid_Y() * raw_cell_size);
-            MOX::cur_map_scale = MAXIMUM_GALAXY_MAP_SCALE;
-            MOX::max_map_scale = Maximum_Galaxy_Display_Scale();
-            MOX::max_zoom_count = 3;
-            MOX::zoom_count = 3;
-            return;
+            preset.width = grid.columns * raw_cell_size;
+            preset.height = grid.rows * raw_cell_size;
+            grid.scale = MAXIMUM_GALAXY_MAP_SCALE;
+            preset.maximum_display_scale = Maximum_Galaxy_Display_Scale();
+            preset.maximum_zoom = 3;
+            preset.initial_zoom = 3;
         }
 #endif
+        return preset;
+    }
 
-        const s_map_layout& layout = MAPGEN::layout[gal_size];
-        current_state.geometry.max_x = (int16_t)layout.width;
-        current_state.geometry.max_y = (int16_t)layout.height;
-        MOX::cur_map_scale = (int16_t)layout.star_spacing;
-        MOX::max_map_scale = (int16_t)layout.maximum_display_scale;
-        MOX::max_zoom_count = (int16_t)layout.maximum_zoom_level;
-        MOX::zoom_count = (int16_t)layout.initial_zoom_level;
+    static void Set_Map_Bounds(game::s_game_state& state, const s_galaxy_preset& preset) {
+        state.geometry.max_x = preset.width;
+        state.geometry.max_y = preset.height;
+    }
+
+    std::optional<s_galaxy_preset> Prepare_Native_Galaxy(game::s_game_state& state, s_map_generation& generation,
+        const s_star_vocabulary& vocabulary, std::optional<s_nebula_extent> nebula_extent) {
+        if (&state == &current_state || !state.stars.empty() || !state.planets.empty() ||
+            !state.colonies.empty() || !state.ships.empty()) return std::nullopt;
+        const auto preset = Resolve_Galaxy_Preset(state.rules.galaxy_size);
+        if (!preset) return std::nullopt;
+        const auto& grid = preset->layout;
+        if (grid.star_count <= 0 || grid.star_count > MAX_STARS || grid.scale <= 0 ||
+            preset->width < grid.columns || preset->height < grid.rows) return std::nullopt;
+        const int scaled_x = preset->width * 10 / grid.scale;
+        const int scaled_y = preset->height * 10 / grid.scale;
+        if (scaled_x > INT16_MAX || scaled_y > INT16_MAX) return std::nullopt;
+
+        const auto& count = nebula_count[state.rules.galaxy_size];
+        const bool place = nebula_extent && special_generation_config.generate_nebulas && (count.minimum || count.maximum);
+        std::unique_ptr<int16_t[]> points, coords;
+        std::unique_ptr<uint16_t[]> weights;
+        if (place) {
+            for (const auto& frames : MOX::nebula_pict_seg) {
+                if (!frames[3]) return std::nullopt;
+            }
+            if (grid.star_count <= ORIGINAL_MAX_STARS) {
+                if (nebula_extent->width <= 0 || nebula_extent->width >= 506 || nebula_extent->height <= 0 ||
+                    nebula_extent->height >= 400 || scaled_x < 506 || scaled_y < 400) return std::nullopt;
+                points = std::make_unique<int16_t[]>(POINT_BUFFER_VALUES);
+                coords = std::make_unique<int16_t[]>(COORD_BUFFER_VALUES);
+                weights = std::make_unique<uint16_t[]>(WEIGHT_BUFFER_VALUES);
+            } else if (scaled_x - Scale_Coordinate(0xA5, grid.scale) < 10 ||
+                       scaled_y - Scale_Coordinate(0x82, grid.scale) < 10) {
+                return std::nullopt;
+            }
+        }
+
+        uint16_t indices[STAR_NAME_COUNT];
+        Randomize_Star_Names(state, indices);
+        Prepare_Generated_Star_Names(generation, vocabulary.data(), indices);
+        Set_Map_Bounds(state, *preset);
+        state.geometry.nebulas.fill({});
+        Generate_Number_Of_Nebulas(state, state.rules.galaxy_size, grid.star_count, place);
+        if (state.geometry.nebula_count != 0) {
+            Place_Nebulas(state, grid, *nebula_extent, points.get(), coords.get(), weights.get(), nullptr);
+        }
+        return preset;
+    }
+
+    static void Apply_Live_Map_Preset(const s_galaxy_preset& preset) {
+        Set_Map_Bounds(current_state, preset);
+        MOX::cur_map_scale = preset.layout.scale;
+        MOX::max_map_scale = preset.maximum_display_scale;
+        MOX::max_zoom_count = preset.maximum_zoom;
+        MOX::zoom_count = preset.initial_zoom;
+    }
+
+    /** Initializes main-screen map dimensions and zoom levels for a galaxy preset. */
+    void __cdecl Init_Main_Screen(uint8_t gal_size) {
+        if (const auto preset = Resolve_Galaxy_Preset(gal_size)) Apply_Live_Map_Preset(*preset);
     }
 
     void __cdecl Load_Nebula_Pictures() {
@@ -663,7 +744,9 @@ namespace MAPGEN {
         }
     }
 
-    void __cdecl Build_Min_Point_Distances(int16_t x, int16_t y, int16_t min_x, int16_t min_y, int16_t max_x, int16_t max_y, int32_t dist_sq, int16_t* out_points, int16_t* count, int16_t max_count) {
+    static void Build_Min_Point_Distances(game::s_game_state& state, int16_t x, int16_t y,
+        int16_t min_x, int16_t min_y, int16_t max_x, int16_t max_y, int32_t dist_sq,
+        int16_t* out_points, int16_t* count, int16_t max_count) {
         int16_t x_coords[640];
         int16_t y_coords[480];
         bool finished = false;
@@ -678,8 +761,8 @@ namespace MAPGEN {
             y_coords[i] = i;
         }
 
-        HAROLD::Randomize_List(x_coords, 640, 0);
-        HAROLD::Randomize_List(y_coords, 480, 0);
+        HAROLD::Randomize_List(state, x_coords, 640, 0);
+        HAROLD::Randomize_List(state, y_coords, 480, 0);
 
         for (int i = 0; i < 640; ++i) {
             if (finished) break;
@@ -774,7 +857,6 @@ namespace MAPGEN {
         uint32_t last_stat_clock;
         uint32_t stats_start_clock = 0;
         char error_buf[80];
-        int16_t grid_x, grid_y;
         int32_t galaxy_size = (int32_t)gal_size;
 
         s_colors* font_colors_ptr = MISC::Font_Colors2(4, 'w', 'y');
@@ -849,38 +931,16 @@ namespace MAPGEN {
                 first_generation = false;
             }
 
-            switch (Galaxy_Size_For_Classic_Rules_((int8_t)galaxy_size)) {
-                case GALAXY_SIZE_SMALL:
-                    grid_x = 5;
-                    grid_y = 4;
-                    break;
-                case GALAXY_SIZE_MEDIUM:
-                    grid_x = 6;
-                    grid_y = 6;
-                    break;
-                case GALAXY_SIZE_LARGE:
-                    grid_x = 9;
-                    grid_y = 6;
-                    break;
-                case GALAXY_SIZE_HUGE:
-                    grid_x = 9;
-                    grid_y = 8;
-                    break;
-#if MAX_STARS > ORIGINAL_MAX_STARS
-                case GALAXY_SIZE_MAXIMUM:
-                    grid_x = Maximum_Galaxy_Grid_X();
-                    grid_y = Maximum_Galaxy_Grid_Y();
-                    break;
-#endif
-                default:
-                    snprintf(error_buf, sizeof(error_buf), "Galaxy size %d is undefined", galaxy_size);
-                    exitm::Exit_With_Message(error_buf);
-                    return;
+            const auto preset = Resolve_Galaxy_Preset(gal_size);
+            if (!preset) {
+                snprintf(error_buf, sizeof(error_buf), "Galaxy size %d is undefined", galaxy_size);
+                exitm::Exit_With_Message(error_buf);
+                return;
             }
 
-            const auto planned_stars = star_count_by_galaxy_size[galaxy_size];
+            const auto planned_stars = preset->layout.star_count;
             Reset_Layout_Stars(current_state, planned_stars);
-            Init_Main_Screen(gal_size);
+            Apply_Live_Map_Preset(*preset);
             RUSS::Mox_Update();
             RUSS::Mox_Update();
 
@@ -905,9 +965,10 @@ namespace MAPGEN {
                     Generate_Number_Of_Nebulas(gal_size, nebula_freq);
                 }
 
-                const s_layout_parameters parameters{.star_count = planned_stars, .columns = grid_x, .rows = grid_y,
-                    .scale = MOX::cur_map_scale, .star_width = static_cast<int16_t>(MOX::star_width),
-                    .star_height = static_cast<int16_t>(MOX::star_height)};
+                auto parameters = preset->layout;
+                parameters.scale = MOX::cur_map_scale;
+                parameters.star_width = MOX::star_width;
+                parameters.star_height = MOX::star_height;
                 if (!Generate_Layout_Attempt(current_state, generation, parameters, gal_age, &work,
                         work.maps_to_generate == 1 && map_idx < 1, &local_colors1, &local_colors2)) {
                     fonts::Set_Font_Style(4, &local_colors1);

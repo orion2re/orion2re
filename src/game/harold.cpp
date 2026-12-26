@@ -550,6 +550,10 @@ namespace HAROLD {
      * @param use_clock If non-zero, uses clock() % size for indices; otherwise uses Random_(size) - 1.
      */
     void __cdecl Randomize_List(int16_t* list, int16_t size, uint8_t use_clock) {
+        Randomize_List(game::current_state, list, size, use_clock);
+    }
+
+    void Randomize_List(game::s_game_state& state, int16_t* list, int16_t size, uint8_t use_clock) {
         // The number of shuffle iterations is 1.5 * size
         int32_t iterations = (static_cast<int32_t>(size) * 3) / 2;
 
@@ -563,8 +567,8 @@ namespace HAROLD {
 
             if (use_clock == 0) {
                 // Binary returns a 1-based random index here; convert to 0-based with -1
-                idx1 = static_cast<int16_t>(game_random::Random(static_cast<int32_t>(size))) - 1;
-                idx2 = static_cast<int16_t>(game_random::Random(static_cast<int32_t>(size))) - 1;
+                idx1 = static_cast<int16_t>(game_random::Random(state, size)) - 1;
+                idx2 = static_cast<int16_t>(game_random::Random(state, size)) - 1;
             } else {
                 idx1 = (int16_t)(clock() % (int32_t)size);
                 idx2 = (int16_t)(clock() % (int32_t)size);

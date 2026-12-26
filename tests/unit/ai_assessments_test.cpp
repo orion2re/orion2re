@@ -337,6 +337,75 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
+DOCTEST_TEST_CASE("native galaxy preparation shuffles names and places preset nebulas without binding live state") {
+    test::s_game_state fixture;
+    s_saved_table masks{MOX::nebula_pict_seg};
+    test::s_saved_array counts{MAPGEN::nebula_count};
+    test::s_saved_value enabled{MAPGEN::special_generation_config.generate_nebulas};
+    test::s_saved_value maximum{MAPGEN::maximum_star_count};
+    test::s_saved_value auto_layout{MAPGEN::layout[GALAXY_SIZE_MAXIMUM].automatic};
+    test::s_saved_value live_scale{MOX::cur_map_scale};
+    MAPGEN::special_generation_config.generate_nebulas = 1;
+    MAPGEN::maximum_star_count = 80;
+    MAPGEN::layout[GALAXY_SIZE_MAXIMUM].automatic = 1;
+    MOX::cur_map_scale = 20;
+    // Only preparation is exercised here; the mask pointers are not sampled until layout.
+    s_animation_header mask{};
+    for (auto& frames : MOX::nebula_pict_seg) frames[3] = &mask;
+
+    auto draft = std::make_unique<game::s_game_state>();
+    draft->rules.galaxy_size = GALAXY_SIZE_SMALL;
+    draft->random_seed = 141;
+    DOCTEST_SUBCASE("classic candidate-point placement") {}
+    DOCTEST_SUBCASE("extended placement uses the automatic grid and the planned star count") {
+        draft->rules.galaxy_size = GALAXY_SIZE_MAXIMUM;
+    }
+    const bool extended = draft->rules.galaxy_size == GALAXY_SIZE_MAXIMUM;
+    MAPGEN::nebula_count[draft->rules.galaxy_size] = {2, 2, static_cast<uint8_t>(extended)};
+    auto twin = std::make_unique<game::s_game_state>(*draft);
+    auto vocabulary = std::make_unique<MAPGEN::s_star_vocabulary>();
+    for (int i = 0; i < MAPGEN::STAR_NAME_COUNT; ++i) {
+        snprintf((*vocabulary)[i].data(), (*vocabulary)[i].size(), "Name %d", i);
+    }
+    auto generation = std::make_unique<MAPGEN::s_map_generation>();
+    auto repeated = std::make_unique<MAPGEN::s_map_generation>();
+    auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const MAPGEN::s_nebula_extent extent{55, 43};
+
+    MOX::nebula_pict_seg[11][3] = nullptr;
+    DOCTEST_CHECK_FALSE(MAPGEN::Prepare_Native_Galaxy(*draft, *generation, *vocabulary, extent));
+    DOCTEST_CHECK(*draft == *twin);
+    DOCTEST_CHECK_FALSE(generation->names_ready);
+    MOX::nebula_pict_seg[11][3] = &mask;
+    const auto preset = MAPGEN::Prepare_Native_Galaxy(*draft, *generation, *vocabulary, extent);
+    DOCTEST_REQUIRE(preset);
+    DOCTEST_REQUIRE(MAPGEN::Prepare_Native_Galaxy(*twin, *repeated, *vocabulary, extent));
+    DOCTEST_CHECK(*draft == *twin);
+    DOCTEST_CHECK(generation->names == repeated->names);
+    DOCTEST_CHECK(generation->names_ready);
+    DOCTEST_CHECK(generation->names.front() != vocabulary->front());
+    DOCTEST_CHECK(draft->random_seed != 141);
+    DOCTEST_CHECK(draft->stars.empty());
+    DOCTEST_CHECK(preset->layout.star_count == (extended ? 80 : 20));
+    DOCTEST_CHECK(preset->layout.columns == (extended ? 10 : 5));
+    DOCTEST_CHECK(preset->layout.rows == (extended ? 8 : 4));
+    DOCTEST_CHECK(draft->geometry.max_x == (extended ? 1500 : 506));
+    DOCTEST_CHECK(draft->geometry.max_y == (extended ? 1200 : 400));
+    DOCTEST_REQUIRE(draft->geometry.nebula_count == 2);
+    const auto nebulas = GEO::Session_Nebulas_For(*draft);
+    DOCTEST_CHECK((nebulas[0].x != nebulas[1].x || nebulas[0].y != nebulas[1].y));
+    for (const auto& nebula : nebulas) {
+        DOCTEST_CHECK(nebula.x > 0);
+        DOCTEST_CHECK(nebula.x < draft->geometry.max_x);
+        DOCTEST_CHECK(nebula.y > 0);
+        DOCTEST_CHECK(nebula.y < draft->geometry.max_y);
+        DOCTEST_CHECK(nebula.type >= 0);
+        DOCTEST_CHECK(nebula.type < 12);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(MOX::cur_map_scale == 20);
+}
+
 DOCTEST_TEST_CASE("native layout builds a connected planetary map without binding the live world") {
     test::s_game_state fixture;
     s_saved_table counts{MOX::class_to_num_satellites};
@@ -2026,8 +2095,23 @@ DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic w
         DOCTEST_CHECK(*first == *second);
     }
     DOCTEST_SUBCASE("successful campaigns advance without a live binding or encounter callback") {
-        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*first, setup));
-        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*second, setup));
+        auto vocabulary = std::make_unique<MAPGEN::s_star_vocabulary>();
+        for (int i = 0; i < MAPGEN::STAR_NAME_COUNT; ++i) {
+            snprintf((*vocabulary)[i].data(), (*vocabulary)[i].size(), "System %d", i);
+        }
+        first->random_seed = second->random_seed = first->rules.start_of_game_seed;
+        auto other_names = std::make_unique<MAPGEN::s_map_generation>();
+        const auto preset = MAPGEN::Prepare_Native_Galaxy(*first, *star_names, *vocabulary);
+        DOCTEST_REQUIRE(preset);
+        DOCTEST_REQUIRE(MAPGEN::Prepare_Native_Galaxy(*second, *other_names, *vocabulary));
+        auto prepared_layout = preset->layout;
+        prepared_layout.name_width = layout.name_width;
+        const SHIPS::s_nonplayer_placement prepared_placement{preset->maximum_display_scale,
+            prepared_layout.star_width, prepared_layout.star_height};
+        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*first,
+            {player_names, *star_names, prepared_layout, prepared_placement, game::id_player{0}, 0}));
+        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*second,
+            {player_names, *other_names, prepared_layout, prepared_placement, game::id_player{0}, 0}));
         DOCTEST_CHECK(*first == *second);
         DOCTEST_CHECK(first->random_seed == 141);
         DOCTEST_CHECK(first->stardate == 35000);
@@ -2044,7 +2128,7 @@ DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic w
             }));
         }
         const auto research = newtech::Live_Research_Context(*first);
-        const NEXTTURN::s_detached_turn_context turn{.placement = placement, .research = research, .viewer = game::id_player{0}};
+        const NEXTTURN::s_detached_turn_context turn{.placement = prepared_placement, .research = research, .viewer = game::id_player{0}};
         auto ai = std::make_unique<AIDATA::s_state>();
         auto twin_ai = std::make_unique<AIDATA::s_state>();
         DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*first, *ai, turn));
