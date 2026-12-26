@@ -13,7 +13,9 @@ Do not set `ORION2RE_GAME_DIR` to your installation: deployment is unnecessary.
 The benchmark reads your game assets/configuration and save, then runs in a new
 temporary working directory (printed as `scratch=...`). It disables autosave
 and debug saves; result serialization stays in memory. No proprietary assets
-or saves belong in the repository.
+or saves belong in the repository. `GAME_ROOT` must make both the original
+LBX files and the packaged `data/` tree (including mods required by the save)
+available. An isolated root with links to those resources is sufficient.
 
 ```sh
 out/build/turn-release/turn-benchmark GAME_ROOT SAVE_FILE [WARM_REPEATS] [precombat|turn|ai]
@@ -23,11 +25,12 @@ out/build/turn-release/turn-benchmark GAME_ROOT SAVE_FILE [WARM_REPEATS] [precom
   `COLCALC::Do_Surrenders`/`AIDATA::Complete_Turn`, stopping immediately before
   `COMBFIND::Search_For_Battles`. Reports phase timings. This is **not a full
   turn**: combat and all subsequent mechanics are excluded, and stardate does
-  not advance. Keep its sequence synchronized with `NEXTTURN::Next_Turn_Calc`.
-- `turn`: calls the real `NEXTTURN::Next_Turn_Calc`, without stubbing mechanics,
+  not advance. The checkpoint and timings come from the shared turn driver.
+- `turn`: runs the same driver to completion, without stubbing mechanics,
   and checks that stardate advances by one. Only use saves that do not require
   interactive combat, council, or event screens. This harness does not create
   a display or supply input; reaching presentation code can crash or block.
+  This is a live harness, not a detached-world test.
 - `ai`: only calls `AIDATA::Compute_AI_Data`; it does not advance the turn.
 
 Startup, configuration/save loading, resource initialization, result

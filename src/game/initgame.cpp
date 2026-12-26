@@ -333,6 +333,25 @@ namespace INITGAME {
         return false;
     }
 
+    std::optional<SHIPS::s_nonplayer_placement> Generate_Native_Campaign_From_Preset(
+        game::s_game_state& state, const s_native_campaign_preset& setup) {
+        if (&state == &game::current_state || !state.stars.empty() || !state.planets.empty() ||
+            !state.colonies.empty() || !state.ships.empty()) return std::nullopt;
+        auto draft = std::make_unique<game::s_game_state>(state);
+        auto generation = std::make_unique<MAPGEN::s_map_generation>();
+        // Name and nebula preparation is independent of the roster and layout streams.
+        draft->random_seed = draft->rules.start_of_game_seed;
+        auto preset = MAPGEN::Prepare_Native_Galaxy(*draft, *generation, setup.vocabulary, setup.nebula_extent);
+        if (!preset) return std::nullopt;
+        preset->layout.name_width = setup.name_width;
+        const SHIPS::s_nonplayer_placement placement{preset->maximum_display_scale,
+            preset->layout.star_width, preset->layout.star_height};
+        if (!Generate_Native_Campaign(*draft, {setup.player_names, *generation, preset->layout, placement,
+                setup.viewer, setup.requested_monsters, setup.max_attempts})) return std::nullopt;
+        state = std::move(*draft);
+        return placement;
+    }
+
     void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player) {
         const bool live = &state == &game::current_state;
         const auto service = [&] { if (live) RUSS::Mox_Update(); };

@@ -2776,7 +2776,7 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
-DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic world ready for its first turn") {
+DOCTEST_TEST_CASE("native campaign presets publish atomically and support interleaved strategic turns") {
     test::s_game_state fixture;
     test::s_saved_array stock{RACESEL::race_specials};
     s_saved_table hulls{TECHDATA::hull_data};
@@ -2837,7 +2837,15 @@ DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic w
     game_random::Set_Random_Seed(17);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto second = std::make_unique<game::s_game_state>(*first);
+    auto vocabulary = std::make_unique<MAPGEN::s_star_vocabulary>();
+    for (int i = 0; i < MAPGEN::STAR_NAME_COUNT; ++i) {
+        snprintf((*vocabulary)[i].data(), (*vocabulary)[i].size(), "System %d", i);
+    }
+    const INITGAME::s_native_campaign_preset from_preset{
+        .player_names = player_names, .vocabulary = *vocabulary, .viewer = game::id_player{0},
+        .requested_monsters = 0, .name_width = layout.name_width};
     DOCTEST_CHECK_FALSE(INITGAME::Generate_Native_Campaign(game::current_state, setup));
+    DOCTEST_CHECK_FALSE(INITGAME::Generate_Native_Campaign_From_Preset(game::current_state, from_preset));
 
     DOCTEST_SUBCASE("failed home placement does not publish a partial draft") {
         for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 0);
@@ -2846,23 +2854,27 @@ DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic w
         bounded.max_attempts = 2;
         DOCTEST_CHECK_FALSE(INITGAME::Generate_Native_Campaign(*first, bounded));
         DOCTEST_CHECK(*first == *second);
+        auto preset_bounded = from_preset;
+        preset_bounded.max_attempts = 2;
+        DOCTEST_CHECK_FALSE(INITGAME::Generate_Native_Campaign_From_Preset(*first, preset_bounded));
+        DOCTEST_CHECK(*first == *second);
     }
     DOCTEST_SUBCASE("successful campaigns advance without a live binding or encounter callback") {
-        auto vocabulary = std::make_unique<MAPGEN::s_star_vocabulary>();
-        for (int i = 0; i < MAPGEN::STAR_NAME_COUNT; ++i) {
-            snprintf((*vocabulary)[i].data(), (*vocabulary)[i].size(), "System %d", i);
-        }
-        first->random_seed = second->random_seed = first->rules.start_of_game_seed;
+        auto different = std::make_unique<game::s_game_state>(*first);
+        different->rules.start_of_game_seed = 150;
+        const auto placement_a = INITGAME::Generate_Native_Campaign_From_Preset(*first, from_preset);
+        const auto placement_b = INITGAME::Generate_Native_Campaign_From_Preset(*different, from_preset);
+        DOCTEST_REQUIRE(placement_a);
+        DOCTEST_REQUIRE(placement_b);
+        DOCTEST_CHECK(different->random_seed == 150);
+        second->random_seed = second->rules.start_of_game_seed;
         auto other_names = std::make_unique<MAPGEN::s_map_generation>();
-        const auto preset = MAPGEN::Prepare_Native_Galaxy(*first, *star_names, *vocabulary);
+        const auto preset = MAPGEN::Prepare_Native_Galaxy(*second, *other_names, *vocabulary);
         DOCTEST_REQUIRE(preset);
-        DOCTEST_REQUIRE(MAPGEN::Prepare_Native_Galaxy(*second, *other_names, *vocabulary));
         auto prepared_layout = preset->layout;
         prepared_layout.name_width = layout.name_width;
         const SHIPS::s_nonplayer_placement prepared_placement{preset->maximum_display_scale,
             prepared_layout.star_width, prepared_layout.star_height};
-        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*first,
-            {player_names, *star_names, prepared_layout, prepared_placement, game::id_player{0}, 0}));
         DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*second,
             {player_names, *other_names, prepared_layout, prepared_placement, game::id_player{0}, 0}));
         DOCTEST_CHECK(*first == *second);
@@ -2881,14 +2893,38 @@ DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic w
             }));
         }
         const auto research = newtech::Live_Research_Context(*first);
-        const NEXTTURN::s_detached_turn_context turn{.placement = prepared_placement, .research = research, .viewer = game::id_player{0}};
+        const auto research_b = newtech::Live_Research_Context(*different);
+        const NEXTTURN::s_detached_turn_context turn{.placement = *placement_a, .research = research, .viewer = game::id_player{0}};
+        const NEXTTURN::s_detached_turn_context other_turn{.placement = *placement_b, .research = research_b, .viewer = game::id_player{0}};
         auto ai = std::make_unique<AIDATA::s_state>();
         auto twin_ai = std::make_unique<AIDATA::s_state>();
-        DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*first, *ai, turn));
-        DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*second, *twin_ai, turn));
-        DOCTEST_CHECK(first->stardate == 35001);
-        DOCTEST_CHECK(first->history_metadata.next_sample == 1);
-        DOCTEST_CHECK(*first == *second);
+        auto other_ai = std::make_unique<AIDATA::s_state>();
+        for (auto* world : {first.get(), second.get(), different.get()}) {
+            const auto home = world->players[0].home_planet_id;
+            auto& colony = world->colonies.at(world->planets.at(home).colony_id);
+            colony.producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
+            world->events.records[EVENT_DONATION] = {.player = game::id_player{0}, .status = 1, .target_id = 30};
+        }
+        different->events.records[EVENT_DONATION].target_id = 60;
+        for (int n = 1; n <= 3; ++n) {
+            const auto other_before = std::make_unique<game::s_game_state>(*different);
+            DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*first, *ai, turn));
+            DOCTEST_CHECK(*different == *other_before);
+            const auto first_after = std::make_unique<game::s_game_state>(*first);
+            DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*different, *other_ai, other_turn));
+            DOCTEST_CHECK(*first == *first_after);
+            DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*second, *twin_ai, turn));
+            DOCTEST_CHECK(first->stardate == 35000 + n);
+            DOCTEST_CHECK(different->stardate == first->stardate);
+            DOCTEST_CHECK(first->history_metadata.next_sample == n);
+            DOCTEST_CHECK(different->history_metadata.next_sample == n);
+            DOCTEST_CHECK(*first == *second);
+            DOCTEST_CHECK(game::current_state == *live_before);
+            if (n == 1) {
+                DOCTEST_CHECK(first->events.records[EVENT_DONATION].status == 5);
+                DOCTEST_CHECK(different->events.records[EVENT_DONATION].status == 5);
+            }
+        }
     }
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);

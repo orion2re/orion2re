@@ -1,6 +1,9 @@
 #pragma once
 #include <span>
 #include <string_view>
+#include "consts.h"
+#include "mapgen.h"
+#include "ships.h"
 
 namespace MAPGEN { struct s_generation_rolls; struct s_layout_parameters; struct s_map_generation; }
 namespace SHIPS { struct s_nonplayer_placement; }
@@ -57,6 +60,21 @@ namespace INITGAME {
     // Uses installed native rule tables and resources, but does not run Lua setup or write files.
     // The supplied world is replaced only on success.
     bool Generate_Native_Campaign(game::s_game_state& state, const s_native_campaign_setup& setup);
+
+    struct s_native_campaign_preset {
+        const s_starting_player_names& player_names;
+        const MAPGEN::s_star_vocabulary& vocabulary;
+        std::optional<MAPGEN::s_nebula_extent> nebula_extent;
+        game::id_player viewer = game::NO_PLAYER;
+        uint8_t requested_monsters = 255;
+        uint8_t max_attempts = 8;
+        int16_t name_width = 40;
+    };
+
+    // Prepare the preset and publish the campaign as one transaction. The returned
+    // placement can also be used for nonplayer arrivals in later detached turns.
+    std::optional<SHIPS::s_nonplayer_placement> Generate_Native_Campaign_From_Preset(
+        game::s_game_state& state, const s_native_campaign_preset& setup);
 
     /** Repairs setup preferences without rolling Random; fallback counts must be fixed. */
     int16_t Normalize_New_Game_Player_Count(

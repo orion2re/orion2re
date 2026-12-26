@@ -17,6 +17,11 @@ namespace NEXTTURN {
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
     bool Next_Turn_Calc();
 
+    // Live profiling only: report completed phases and optionally stop before
+    // encounters. A precombat sample must be discarded, not resumed as a turn.
+    using t_phase_observer = void (*)(void*, const char*);
+    bool Profile_Live_Turn(bool precombat_only, t_phase_observer observer, void* context);
+
     struct s_detached_turn_context {
         const SHIPS::s_nonplayer_placement& placement;
         const newtech::s_research_context& research;

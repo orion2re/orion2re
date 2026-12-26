@@ -132,22 +132,20 @@ this scope.
       sparse-key, reorder/retirement, and cross-save-version coverage; leave
       released codecs alone. Treat the record alignment and domain namespace
       follow-ups as cleanup when touching these records, not a mass rename.
-- [ ] **W10 — Native setup integration and end-to-end closure (next).** The preset,
-      layout, homeworld, encounter, bootstrap, and finalization stages already
-      exist on supplied state. Keep the contract of
-      [`Prepare_Native_Galaxy`](src/game/mapgen_layout.cpp#L577) and
-      [`Generate_Native_Campaign`](src/game/initgame.cpp#L265) explicit: supply
-      names/leader records, geometry or preset inputs, and supported asset
-      data. Close any remaining resource/rule calls in supported native
-      modes, starting with W02; do not merge the live bootstrap shell into
-      detached generation. Run a prepared start through multiple native
-      turns with distinct inputs in two worlds, including AI technology/design,
-      production, scheduled combat, event and Council checkpoints. Extend the
-      existing campaign and turn tests; compare state, RNG, reports and live
-      isolation rather than only date advancement. Add failures discovered by
-      that pass to this queue with their actual dependency chain. The
-      [`turn_benchmark`](tools/turn_benchmark.cpp) is a live harness; audit its
-      phase calls against the shared driver before using it as detached evidence.
+- [x] **W10 — Native setup integration and end-to-end closure.**
+      [`Generate_Native_Campaign_From_Preset`](src/game/initgame.cpp#L336)
+      composes preset preparation and campaign generation on a private draft,
+      then returns the placement inputs for future turns. It uses caller
+      names/leader records and the installed native rules and resources; it
+      does not bind the live game or run Lua setup. The campaign integration
+      test compares the two setup paths, checks rollback, and interleaves
+      three turns across matching and distinct campaigns with separate AI
+      state, production, and a pending event. Dedicated tests exercise the
+      scheduled encounter, Council, and NPC tech/design paths; the short
+      campaign fixture is not intended to trigger every one of those paths.
+      [`turn_benchmark`](tools/turn_benchmark.cpp) now uses the production
+      driver and its precombat checkpoint. It remains a live harness, not a
+      detached-world test.
 
 ### Separate follow-ups when broader isolation is required
 
@@ -225,7 +223,7 @@ and negotiation/session coordination remain live. Ten focused targets and
 all 135 macOS ASan/UBSan targets passed; all 1,000 pinned turns matched with
 unchanged reference digests. Receipts: `out/oracle-validation/w04-w06-8mj1x7d1/`.
 
-W07–W09 are implemented in the working tree. Chosen colony outcomes and
+W07–W09 were published in `bbfa11a7`. Chosen colony outcomes and
 Dragon movement/payment commit against the supplied world. GNN preparation
 returns an explicit acknowledgment; hotseat deferral stays in the live
 session at the existing checkpoint, without changing its save behavior.
@@ -236,6 +234,13 @@ decoders and real positional traversal remain. Eight focused targets, all
 135 macOS ASan/UBSan targets, and the ten pinned histories (1,000 turns)
 passed; reference digests are unchanged. Receipts:
 `out/oracle-validation/w07-w09-lr0iz6_o/`.
+
+W10 validation: Eight focused targets and all 135
+macOS ASan/UBSan targets passed, and all 1,000 pinned replay turns matched
+with unchanged reference digests. The live benchmark's `ai`, `precombat`,
+and `turn` modes each produced identical serialized results on a warm repeat
+from seed 141's turn-zero save. Receipts:
+`out/oracle-validation/w10-native-nm0qbzsc/`.
 
 - [ ] **V01 — Regression gates.** For each patch, check both the live adapter
       and the supplied-world path with dummy audio/video; use distinct worlds

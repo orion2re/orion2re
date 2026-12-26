@@ -16,8 +16,9 @@ namespace {
     using t_clock = std::chrono::steady_clock;
 
     bool Compute_AI_Data() {
-        return AIDATA::Compute_AI_Data(&AIDATA::state, &game::current_state,
-            MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.stardate);
+        auto& world = game::current_state;
+        return AIDATA::Compute_AI_Data(&AIDATA::state, world,
+            world.rules.game_difficulty, world.rules.strategic_combat_flag, world.stardate);
     }
 
     template <typename Function>
@@ -32,65 +33,17 @@ namespace {
         double ms;
     };
 
-    template <typename Function>
-    void Measure(std::vector<s_phase>* phases, const char* name, Function function) {
-        phases->push_back({name, Time_Ms(function)});
-    }
+    struct s_phase_timer {
+        std::vector<s_phase>& phases;
+        t_clock::time_point last = t_clock::now();
 
-    // NEXTTURN::Next_Turn_Calc in production order, stopping before battles.
-    // No combat/event decisions are fabricated to make the benchmark headless.
-    void Precombat(std::vector<s_phase>* phases) {
-        Measure(phases, "prepare", [&] {
-            EVENTS::Clear_Deferred_Monster_Event_Target();
-            fields::Assign_Auto_Function(SCORE::nullsub, 1);
-            MSG_::Allocate_Msg_Slots();
-            if (MOX::settings.xenons_exist != 0 && game::current_state.antarans.invasion_check_suppressed == 0) antarans::Antaran_Invasion_Check();
-            RUSS::Mox_Update();
-        });
-        Measure(phases, "ai_data", [&] { Compute_AI_Data(); });
-        Measure(phases, "diplomacy", [&] {
-            DIP_SCRN::Resolve_Delayed_Diplomacy_Orders();
-            DIP_SCRN::Set_Opportunity_Attacks();
-            diplomac::Clear_Diplomacy_Messages();
-            npcdiplo::NPC_Diplomacy();
-            diplomac::Diplomacy_Growth();
-        });
-        Measure(phases, "leaders", [&] { aileader::Do_AI_Leaders(&AIDATA::state, &game::current_state); });
-        Measure(phases, "build_needs", [&] {
-            AIBUILD::Compute_Empire_Building_Needs(&AIDATA::state, &game::current_state, MOX::settings.game_difficulty);
-        });
-        Measure(phases, "colony_ai", [&] {
-            aidudes::All_Colony_AI(&AIDATA::state, &game::current_state,
-                MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, game::current_state.stardate);
-        });
-        Measure(phases, "movement_ai", [&] {
-            AIMOVE::Move_All_AI(&AIDATA::state, &game::current_state,
-                MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag);
-        });
-        Measure(phases, "colonization_research", [&] {
-            COLONIZE::All_AI_Colonize();
-            aitech::All_AI_Tech_Select(&AIDATA::state, &game::current_state,
-                newtech::Live_Research_Context(game::current_state));
-            RUSS::Mox_Update();
-        });
-        Measure(phases, "production_movement", [&] {
-            maintain::Make_Scrap_Ships_Dead();
-            REPORT::Initialize_Reports();
-            TRADE::Process_Trade_And_Research_Agreements();
-            SHIPMOVE::Move_All_Ships_Toward_Stars();
-        });
-        Measure(phases, "spy_colony_calculation", [&] {
-            spy::Resolve_Spies(AIDATA::state.players.data());
-            orion2re::lua::game::s_authoritative_population_growth_scope population_growth_scope(true);
-            COLCALC::All_Colony_Calculations();
-        });
-        Measure(phases, "apply_changes", [&] {
-            COLCALC::Apply_All_Player_Changes();
-            COLCALC::Apply_All_Colony_Changes();
-            COLCALC::Do_Surrenders();
-            AIDATA::Complete_Turn(&AIDATA::state);
-        });
-    }
+        static void Complete(void* context, const char* name) {
+            auto& timer = *static_cast<s_phase_timer*>(context);
+            const auto now = t_clock::now();
+            timer.phases.push_back({name, std::chrono::duration<double, std::milli>(now - timer.last).count()});
+            timer.last = now;
+        }
+    };
 
     bool Load(const std::vector<uint8_t>& bytes) {
         SERIAL::Reader_ reader(bytes.data(), (uint32_t)bytes.size(), "benchmark save underflow");
@@ -214,21 +167,22 @@ int main(int argc, char** argv) {
         if (!Load(bytes)) return 3;
         const int32_t stardate = game::current_state.stardate;
         std::vector<s_phase> phases;
-        phases.reserve(11);
+        phases.reserve(12);
+        bool completed = false;
         const double ms = Time_Ms([&] {
             if (ai_only) {
-                Compute_AI_Data();
-            } else if (precombat) {
-                Precombat(&phases);
+                completed = Compute_AI_Data();
             } else {
-                NEXTTURN::Next_Turn_Calc();
+                s_phase_timer timer{phases};
+                completed = NEXTTURN::Profile_Live_Turn(precombat, s_phase_timer::Complete, &timer);
             }
         });
-        if (!ai_only && !precombat && game::current_state.stardate != stardate + 1) return 4;
+        if (!completed || game::current_state.stardate != stardate + (!ai_only && !precombat)) return 4;
         std::vector<uint8_t> result(SAVEGAME::BUFFER_CAPACITY);
         SERIAL::Writer_ writer(result.data(), (uint32_t)result.size(), "benchmark result overflow");
         std::string save_error;
-        if (!SAVEGAME::Write_Game(&writer, "turn benchmark", game_random::Get_Random_Seed(), &save_error)) {
+        const char description[sizeof(SAVEGAME::s_metadata::description)] = "turn benchmark";
+        if (!SAVEGAME::Write_Game(&writer, description, game_random::Get_Random_Seed(), &save_error)) {
             std::fprintf(stderr, "result serialization failed: %s\n", save_error.c_str());
             return 4;
         }

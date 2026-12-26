@@ -22,7 +22,9 @@ namespace NEXTTURN {
         return Validate_Turn_Inputs(world, AIDATA::state);
     }
 
-    static bool Run_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context* detached) {
+    static bool Run_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context* detached,
+        bool precombat_only = false, t_phase_observer observer = nullptr, void* observer_context = nullptr) {
+        const auto completed = [&](const char* phase) { if (observer) observer(observer_context, phase); };
         const auto& rules = world.rules;
         if (!Validate_Turn_Inputs(world, ai)) return false;
         const auto tech_grant = [&]() -> game::s_tech_grant_context {
@@ -42,13 +44,19 @@ namespace NEXTTURN {
         }
 
         if (!detached) RUSS::Mox_Update();
+        completed("prepare");
         if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
+        completed("ai_data");
         diplomac::Prepare_Turn_Diplomacy(world, ai);
         npcdiplo::NPC_Diplomacy(world, tech_grant());
         diplomac::Diplomacy_Growth(world, ai);
+        completed("diplomacy");
         aileader::Do_AI_Leaders(&ai, world, tech_grant());
+        completed("leaders");
         aidudes::Run_Colony_AI(world, ai, detached ? detached->combat_x : MOX::cur_combat_x);
+        completed("colony_ai");
         AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag);
+        completed("movement_ai");
         COLONIZE::All_AI_Colonize(world);
         if (detached) {
             auto research = detached->research;
@@ -61,11 +69,13 @@ namespace NEXTTURN {
             aitech::All_AI_Tech_Select(&ai, world, newtech::Live_Research_Context(world));
             RUSS::Mox_Update();
         }
+        completed("colonization_research");
         maintain::Make_Scrap_Ships_Dead(world);
         REPORT::Initialize_Reports(world);
         TRADE::Process_Trade_And_Research_Agreements(world);
         SHIPMOVE::Move_All_Ships_Toward_Stars(world, !detached && MOX::game_type >= 2 && MOX::game_type <= 3);
         if (!detached) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        completed("production_movement");
         spy::Resolve_Spies(world, ai.players.data(), tech_grant());
         if (detached) {
             COLCALC::Refresh_Colony_Economy(world);
@@ -78,12 +88,16 @@ namespace NEXTTURN {
                             NETMOX::net.net_host_id);
             COLCALC::Refresh_Colony_Economy(world);
         }
+        completed("spy_colony_calculation");
         COLCALC::Apply_All_Player_Changes(world, tech_grant());
         COLCALC::Apply_All_Colony_Changes(world, ai);
         COLCALC::Do_Surrenders(world, tech_grant());
         AIDATA::Complete_Turn(&ai);
+        completed("apply_changes");
+        if (precombat_only) return true;
         if (detached) COMBFIND::Resolve_Automated_Battles(world, ai, tech_grant(), detached->resolve_encounter);
         else COMBFIND::Search_For_Battles();
+        completed("encounters");
         aitech::Apply_Evolutionary_Upgrades(world);
         EVENTS::Determine_Event(world, detached ? detached->forced_event : EVENTS::force_event_type);
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
@@ -104,11 +118,16 @@ namespace NEXTTURN {
         if (!detached && MAINSCR::in_auto_next_turn_mode == 0) {
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         }
+        completed("events_council_finalize");
         return true;
     }
 
     bool Next_Turn_Calc() {
         return Run_Turn(game::current_state, AIDATA::state, nullptr);
+    }
+
+    bool Profile_Live_Turn(bool precombat_only, t_phase_observer observer, void* context) {
+        return Run_Turn(game::current_state, AIDATA::state, nullptr, precombat_only, observer, context);
     }
 
     bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context) {
