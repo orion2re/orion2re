@@ -84,7 +84,7 @@ namespace game {
         return active;
     }
 
-    inline void Sort_Combat_Ship_Keys(s_game_state& world, std::span<id_ship> keys) {
+    inline void Sort_Combat_Ship_Keys(const s_game_state& world, std::span<id_ship> keys) {
         Legacy_Sort(keys, [&](id_ship a, id_ship b) {
             const auto first_entry = world.ships.find(a);
             const auto* first = first_entry == world.ships.end() ? nullptr : &first_entry->second;

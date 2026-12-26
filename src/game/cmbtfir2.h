@@ -129,6 +129,7 @@ namespace CMBTFIR2 {
     int16_t __cdecl Max_Defensive_Fire_Range(int16_t ship_idx);
 
     void __cdecl Init_Internal_Space(s_combat_data* ship);
+    void Init_Internal_Space(s_combat_data& unit, int16_t hull_class);
 
     int32_t __cdecl Max_Total_Internal_Space(int16_t ship_idx);
 

@@ -54,12 +54,12 @@ namespace {
     }
 
     uint16_t Defense_Weapon_Mods(
-        game::id_player defender,
+        const game::s_game_state& world, game::id_player defender,
         int16_t weapon_id,
         uint16_t required_mod,
         uint16_t allowed_mods) {
         if (defender.id >= MAX_PLAYERS) return required_mod;
-        const auto& record = game::current_state.players[defender.id];
+        const auto& record = world.players[defender.id];
         const int16_t miniaturization = DESIGN::Miniaturization_Level(
             record, TECHDATA::weapons[weapon_id].tech_app_id);
         uint16_t mods = required_mod;
@@ -84,10 +84,10 @@ namespace {
         return mods;
     }
 
-    int16_t Best_Defense_Point_Defense_Weapon(game::id_player defender) {
+    int16_t Best_Defense_Point_Defense_Weapon(const game::s_game_state& world, game::id_player defender) {
         int16_t best_weapon_id = WEAPON_LASER_CANNON;
         if (defender.id >= MAX_PLAYERS) return best_weapon_id;
-        const auto& record = game::current_state.players[defender.id];
+        const auto& record = world.players[defender.id];
         int32_t best_space = 0;
         int32_t best_damage = 0;
         bool found_weapon = false;
@@ -102,7 +102,7 @@ namespace {
             }
 
             uint16_t damage_mods = Defense_Weapon_Mods(
-                defender,
+                world, defender,
                 weapon_id,
                 WEAPON_MOD_FLAG_POINT_DEFENSE,
                 COMBINIT::defenses_allowed_mods.pd);
@@ -110,7 +110,7 @@ namespace {
                 WEAPON_MOD_FLAG_AUTO_FIRE | WEAPON_MOD_FLAG_ENVELOPING;
 
             const int32_t space = DESIGN::Weapon_Space(
-                factions::From_Player(defender),
+                world, factions::From_Player(defender),
                 weapon_id,
                 1,
                 WEAPON_FIRING_ARC_360,
@@ -139,6 +139,18 @@ namespace {
         }
 
         return best_weapon_id;
+    }
+
+    void Load_Ground_Mount(s_combat_data& unit, int slot, int16_t id, uint8_t count, int16_t ammo, uint16_t mods = 0) {
+        auto& mount = unit.weapons[slot];
+        mount.weapon_id = id;
+        mount.count = count;
+        mount.arc = WEAPON_FIRING_ARC_ALL_SECTORS;
+        mount.specials = mods;
+        mount.ammo = ammo;
+        mount.active = 1;
+        mount.shots_left = count;
+        mount.status = 0;
     }
 } // namespace
 
@@ -354,6 +366,45 @@ namespace COMBINIT {
         return -1;
     }
 
+    static const s_ship_data* Find_Tactical_Combatant(const game::s_game_state& world, game::id_ship key,
+        game::s_star_destination destination, game::owner_slot owner) {
+        const auto entry = world.ships.find(key);
+        if (entry == world.ships.end()) return nullptr;
+        const auto& ship = entry->second;
+        return ship.owner == owner && ship.status == 0 && ship.d.ship_type == SHIP_TYPE_COMBAT &&
+            ship.position.kind == game::e_ship_location::at_star && ships::Destination(ship.position) == destination
+            ? &ship : nullptr;
+    }
+
+    void Append_Tactical_Fleet(const game::s_game_state& world, std::span<game::id_ship> keys,
+        game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
+        std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features, void (*service)()) {
+        game::Sort_Combat_Ship_Keys(world, keys);
+        int16_t loaded = 0;
+        for (const auto key : keys) {
+            if (loaded < max_ships_per_side && count >= 0 && count < INT16_MAX && count < std::ssize(units)) {
+                if (const auto* ship = Find_Tactical_Combatant(world, key, destination, owner)) {
+                    auto& unit = units[count];
+                    Load_Combat_Ship(world, *ship, key, unit, in_nebula);
+                    for (const auto& weapon : unit.weapons) {
+                        switch (weapon.weapon_id) {
+                            case WEAPON_PLASMA_WEB:
+                            case WEAPON_CAUSTIC_SLIME: features.plasma_web = true; break;
+                            case WEAPON_BLACK_HOLE_GENERATOR: features.black_hole_generator = true; break;
+                            case WEAPON_STELLAR_CONVERTER: features.stellar_converter = true; break;
+                            case WEAPON_TRACTOR_BEAM: features.tractor_beam = true; break;
+                        }
+                    }
+                    features.reflection |= Has_Operational_Combat_Special(unit, SPECIAL_REFLECTION_FIELD);
+                    features.real_attack |= attacking && !Has_Operational_Combat_Special(unit, SPECIAL_PHASING_CLOAK);
+                    ++count;
+                    ++loaded;
+                }
+            }
+            if (service) service();
+        }
+    }
+
     int16_t Tactical_Combat(std::span<game::id_ship> plr1_ships, std::span<game::id_ship> plr2_ships,
         game::s_star_destination destination, game::id_colony colony_idx, int16_t retreat_flag) {
         const auto star_idx = game::Destination_Row(game::current_state, destination);
@@ -362,11 +413,7 @@ namespace COMBINIT {
         string_overrides::s_combat_message_cache_scope message_cache;
         int8_t abort_tactical = 0;
         bool no_defender_ships = !antares;
-        int16_t has_tractor_beam = 0;
-        int16_t has_plasma_web = 0;
-        int16_t has_special_26 = 0;
-        int16_t has_bhg = 0;
-        int16_t has_stellar_converter = 0;
+        s_tactical_fleet_features features;
         int16_t colony_pop = 0;
         s_mouse_list local_mouse_list = {0, 0, 0, 0, 0x27F, 0x1DF};
         MOX2::action_func_t auto_func;
@@ -455,53 +502,10 @@ namespace COMBINIT {
             MOX::in_nebula_flag = GEO::Point_Is_In_Some_Nebula(star.x, star.y) ? 1 : 0;
         }
 
-        game::Sort_Combat_Ship_Keys(world, plr1_ships);
-
-        int16_t loaded_ships_1 = 0;
-        const auto find_combatant = [&](game::id_ship key, int owner) -> const s_ship_data* {
-            const auto ship_entry = world.ships.find(key);
-            const auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
-            return ship && factions::Legacy_Code(ship->owner) == owner && ship->status == 0 && ship->d.ship_type == SHIP_TYPE_COMBAT &&
-                ship->position.kind == game::e_ship_location::at_star && ships::Destination(ship->position) == destination ? ship : nullptr;
-        };
-        for (const auto key : plr1_ships) {
-            const auto* ship = find_combatant(key, MOX::attacking_faction.code);
-            if (ship && loaded_ships_1 < max_ships_per_side) {
-                Load_Combat_Ship(*ship, key, MOX::combat_total_ship_count);
-
-                for (int j = 0; j < 8; ++j) {
-                    switch (MOX::combat_data[MOX::combat_total_ship_count].weapons[j].weapon_id) {
-                        case WEAPON_PLASMA_WEB:
-                        case WEAPON_CAUSTIC_SLIME:
-                            has_plasma_web = 1;
-                            break;
-                        case WEAPON_BLACK_HOLE_GENERATOR:
-                            has_bhg = 1;
-                            break;
-                        case WEAPON_STELLAR_CONVERTER:
-                            has_stellar_converter = 1;
-                            break;
-                        case WEAPON_TRACTOR_BEAM:
-                            has_tractor_beam = 1;
-                            break;
-                    }
-                }
-
-                if (Does_Combat_Ship_Have_Special(MOX::combat_total_ship_count, SPECIAL_PHASING_CLOAK) == 0) {
-                    COMBINIT::real_attack_flag = 1;
-                }
-
-                // Original binary calls this and discards the result.
-                Does_Combat_Ship_Have_Special(MOX::combat_total_ship_count, 10);
-                if (Does_Combat_Ship_Have_Special(MOX::combat_total_ship_count, SPECIAL_REFLECTION_FIELD) != 0) {
-                    has_special_26 = 1;
-                }
-
-                MOX::combat_total_ship_count++;
-                loaded_ships_1++;
-            }
-            RUSS::Mox_Update();
-        }
+        const auto units = std::span(combat.combat_data, MAX_COMBAT_SHIPS);
+        Append_Tactical_Fleet(world, plr1_ships, destination, MOX::attacking_faction, true, MOX::in_nebula_flag != 0,
+            units, combat.combat_total_ship_count, features, RUSS::Mox_Update);
+        COMBINIT::real_attack_flag = features.real_attack;
 
         if (MOX::defending_faction.code < MAX_PLAYERS && !antares) {
             if (HAROLD::Player_Has_Artemis_Net(&state.players[MOX::defending_faction.code], &state.stars.at(destination.star_id.get()))) {
@@ -519,7 +523,7 @@ namespace COMBINIT {
 
         if (no_defender_ships) {
             for (const auto key : plr2_ships) {
-                if (find_combatant(key, MOX::defending_faction.code)) {
+                if (Find_Tactical_Combatant(world, key, destination, MOX::defending_faction)) {
                     no_defender_ships = false;
                     break;
                 }
@@ -670,52 +674,18 @@ namespace COMBINIT {
             RUSS::Mox_Update();
 
             if (star_idx == game::ANTARES_POSITION) {
-                has_bhg = 1;
-                has_special_26 = 1;
+                features.black_hole_generator = true;
+                features.reflection = true;
                 Load_Antaran_Defense_Fleet();
                 Load_Antaran_Planet();
             } else {
-                game::Sort_Combat_Ship_Keys(world, plr2_ships);
-                int16_t loaded_ships_2 = 0;
-                for (const auto key : plr2_ships) {
-                    const auto* ship = find_combatant(key, MOX::defending_faction.code);
-                    if (ship && loaded_ships_2 < max_ships_per_side) {
-                        Load_Combat_Ship(*ship, key, MOX::combat_total_ship_count);
-
-                        for (int j = 0; j < 8; ++j) {
-                            switch (MOX::combat_data[MOX::combat_total_ship_count].weapons[j].weapon_id) {
-                                case WEAPON_PLASMA_WEB:
-                                case WEAPON_CAUSTIC_SLIME:
-                                    has_plasma_web = 1;
-                                    break;
-                                case WEAPON_BLACK_HOLE_GENERATOR:
-                                    has_bhg = 1;
-                                    break;
-                                case WEAPON_STELLAR_CONVERTER:
-                                    has_stellar_converter = 1;
-                                    break;
-                                case WEAPON_TRACTOR_BEAM:
-                                    has_tractor_beam = 1;
-                                    break;
-                            }
-                        }
-
-                        // Original binary calls this and discards the result.
-                        Does_Combat_Ship_Have_Special(MOX::combat_total_ship_count, 10);
-                        if (Does_Combat_Ship_Have_Special(MOX::combat_total_ship_count, SPECIAL_REFLECTION_FIELD) != 0) {
-                            has_special_26 = 1;
-                        }
-
-                        MOX::combat_total_ship_count++;
-                        loaded_ships_2++;
-                    }
-                    RUSS::Mox_Update();
-                }
+                Append_Tactical_Fleet(world, plr2_ships, destination, MOX::defending_faction, false, MOX::in_nebula_flag != 0,
+                    units, combat.combat_total_ship_count, features, RUSS::Mox_Update);
                 Load_Colony_Defense(colony_idx);
             }
 
             if ((CMBTFIRE::Does_Combat_Planet_Have_Defenses() & COMBAT_PLANET_DEFENSE_STELLAR_CONVERTER) != 0) {
-                has_stellar_converter = 1;
+                features.stellar_converter = true;
             }
 
             RUSS::Mox_Update();
@@ -742,7 +712,7 @@ namespace COMBINIT {
                 CMBTDRW1::Create_Ship_Darken_Map();
             }
 
-            BEAMS::Load_Combat_Beam_Stuff((int8_t)has_special_26);
+            BEAMS::Load_Combat_Beam_Stuff(features.reflection);
 
             MOX::shield_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
             RUSS::Mox_Update();
@@ -796,7 +766,7 @@ namespace COMBINIT {
             palette::Save_Glass_Remap_Block(MOX::warp_core_remap_colors);
             RUSS::Mox_Update();
 
-            if (has_tractor_beam != 0) {
+            if (features.tractor_beam) {
                 MOX::small_tractor_seg = (s_animation_header*)farload::Far_Reload_Next("cmbtsfx.lbx", 2, MOX::screen_seg);
                 RUSS::Mox_Update();
                 MOX::tractor_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
@@ -818,7 +788,7 @@ namespace COMBINIT {
 
             MOX::stasis_bubble_remap_colors = MOX::shield_remap_colors;
 
-            if (has_bhg != 0) {
+            if (features.black_hole_generator) {
                 MOX::bhg_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
                 s_animation_header* bhg_pal = (s_animation_header*)buffer::Buffer_Reload("cmbtsfx.lbx", 0x2E, MOX::global_cache_seg);
                 animate::Draw_Palette(bhg_pal);
@@ -837,7 +807,7 @@ namespace COMBINIT {
                 palette::Save_Glass_Remap_Block(MOX::bhg_remap_colors);
             }
 
-            if (has_plasma_web != 0) {
+            if (features.plasma_web) {
                 MOX::plasma_web_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
                 for (int16_t i = 1; i < 16; ++i) {
                     int16_t c = (i * 3 + 15) * 2;
@@ -855,7 +825,7 @@ namespace COMBINIT {
                 palette::Save_Glass_Remap_Block(MOX::plasma_web_remap_colors);
             }
 
-            if (has_stellar_converter != 0) {
+            if (features.stellar_converter) {
                 MOX::stellar_converter_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
                 RUSS::Mox_Update();
                 s_animation_header* stellar_pal = (s_animation_header*)buffer::Buffer_Reload("cmbtsfx.lbx", 0x28, MOX::global_cache_seg);
@@ -1419,153 +1389,120 @@ namespace COMBINIT {
     void __cdecl Load_Tactical_Colony(game::id_colony colony_idx, int16_t load_picture) {
         char* planet_name = HACCESS::Get_Planet_Name_No_Prime(game::current_state, game::current_state.colonies.at(colony_idx).planet_id);
         strlcpy(MOX::combat_data->name, planet_name, sizeof(MOX::combat_data->name));
+        Load_Ground_Defenses(game::current_state, colony_idx, MOX::defending_faction, *MOX::combat_data);
+        if (load_picture != 0) {
+            COMBINIT::Load_Combat_Colony_Picture(colony_idx);
+        }
+    }
 
-        const auto owner = factions::From_Player(game::current_state.colonies.at(colony_idx).owner);
-        MOX::combat_data->owner = owner;
-        MOX::combat_data->previous_owner = owner;
-        MOX::combat_data->ship_id = game::NO_SHIP;
-        MOX::combat_data->ftl_type = DRIVE_NO_DRIVE;
-        MOX::combat_data->officer_id = game::NO_LEADER;
-        MOX::combat_data->is_retreating = 0;
+    void Load_Ground_Defenses(const game::s_game_state& world, game::id_colony colony_idx,
+        game::owner_slot defending_faction, s_combat_data& unit) {
+        const auto& colony = world.colonies.at(colony_idx);
+        const auto owner = factions::From_Player(colony.owner);
+        const auto defender = factions::Player(defending_faction);
+        unit.owner = owner;
+        unit.previous_owner = owner;
+        unit.ship_id = game::NO_SHIP;
+        unit.ftl_type = DRIVE_NO_DRIVE;
+        unit.officer_id = game::NO_LEADER;
+        unit.is_retreating = 0;
 
         int16_t max_hits = 0;
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_RADIATION_SHIELD] != 0) {
-            MOX::combat_data->shield_type = 0x1c;
+        if (colony.buildings[BUILDING_RADIATION_SHIELD] != 0) {
+            unit.shield_type = 0x1c;
             max_hits = TECHDATA::planetary_shields[PLANETARY_RADIATION_SHIELD].absorption;
-        } else if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_BARRIER_SHIELD] != 0) {
-            MOX::combat_data->shield_type = 0x17;
+        } else if (colony.buildings[BUILDING_BARRIER_SHIELD] != 0) {
+            unit.shield_type = 0x17;
             max_hits = TECHDATA::planetary_shields[PLANETARY_BARRIER_SHIELD].absorption;
-        } else if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_FLUX_SHIELD] != 0) {
-            MOX::combat_data->shield_type = 0x18;
+        } else if (colony.buildings[BUILDING_FLUX_SHIELD] != 0) {
+            unit.shield_type = 0x18;
             max_hits = TECHDATA::planetary_shields[PLANETARY_FLUX_SHIELD].absorption;
         } else {
-            MOX::combat_data->shield_type = SHIELD_NO_SHIELD;
+            unit.shield_type = SHIELD_NO_SHIELD;
             max_hits = 0;
         }
 
-        MOX::combat_data->shield_arc_max = max_hits;
-        for (int i = 0; i < 4; i++) {
-            MOX::combat_data->shield_arc_current[i] = max_hits;
-        }
+        unit.shield_arc_max = max_hits;
+        std::ranges::fill(unit.shield_arc_current, max_hits);
 
-        int16_t shield_id = INITSHIP::Best_Ship_Shield(MOX::defending_faction);
-        MOX::combat_data->shield_arc_current[0] += TECHDATA::shields[shield_id].shield_class;
+        int16_t shield_id = INITSHIP::Best_Ship_Shield(world, defending_faction);
+        unit.shield_arc_current[0] += TECHDATA::shields[shield_id].shield_class;
 
-        MOX::combat_data->computer_type = (int8_t)INITSHIP::Best_Computer(factions::From_Player(game::current_state.colonies.at(colony_idx).owner));
-        MOX::combat_data->armor_type = (int8_t)INITSHIP::Best_Armor(factions::From_Player(game::current_state.colonies.at(colony_idx).owner));
+        unit.computer_type = (int8_t)INITSHIP::Best_Computer(world, owner);
+        unit.armor_type = (int8_t)INITSHIP::Best_Armor(world, owner);
 
-        MOX::combat_data->size_class = satellite_size_class_plus_one != 0
+        unit.size_class = satellite_size_class_plus_one != 0
             ? SHIP_SIZE_LARGE
             : SHIP_SIZE_DOOM_STAR;
-        MOX::combat_data->unit_status = 0;
+        unit.unit_status = 0;
 
-        for (int i = 0; i < 5; i++) {
-            MOX::combat_data->special_device_flags[i] = 0;
-            MOX::combat_data->special_device_damage_flags[i] = 0;
-        }
-
-        for (int i = 0; i < 8; i++) {
-            MOX::combat_data->weapons[i].weapon_id = WEAPON_NO_WEAPONS;
-        }
+        std::ranges::fill(unit.special_device_flags, 0);
+        std::ranges::fill(unit.special_device_damage_flags, 0);
+        for (auto& mount : unit.weapons) mount.weapon_id = WEAPON_NO_WEAPONS;
 
         int16_t weapon_index = 0;
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_GROUND_BATTERIES] != 0) {
-            int16_t weapon_id_1 = INITSHIP::Best_Beam_Weapon(
-                factions::From_Player(game::current_state.colonies.at(colony_idx).owner),
-                WEAPON_MOD_FLAG_HEAVY_MOUNT);
+        if (colony.buildings[BUILDING_GROUND_BATTERIES] != 0) {
+            int16_t weapon_id_1 = INITSHIP::Best_Beam_Weapon(world, owner, WEAPON_MOD_FLAG_HEAVY_MOUNT);
             uint16_t specials_1 = Defense_Weapon_Mods(
-                factions::Player(MOX::defending_faction),
+                world, defender,
                 weapon_id_1,
                 WEAPON_MOD_FLAG_HEAVY_MOUNT,
                 defenses_allowed_mods.heavy);
 
-            int32_t space_1 = DESIGN::Weapon_Space(MOX::defending_faction, weapon_id_1, 1, WEAPON_FIRING_ARC_360, 1, specials_1);
+            int32_t space_1 = DESIGN::Weapon_Space(world, defending_faction, weapon_id_1, 1, WEAPON_FIRING_ARC_360, 1, specials_1);
             int32_t count_1 = ground_defense.battery_hv_space / space_1;
 
-            MOX::combat_data->weapons[0].weapon_id = weapon_id_1;
-            MOX::combat_data->weapons[0].count = (uint8_t)count_1;
-            MOX::combat_data->weapons[0].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-            MOX::combat_data->weapons[0].specials = specials_1;
-            MOX::combat_data->weapons[0].ammo = -1;
-            MOX::combat_data->weapons[0].active = 1;
-            MOX::combat_data->weapons[0].shots_left = (uint8_t)count_1;
-            MOX::combat_data->weapons[0].status = 0;
+            Load_Ground_Mount(unit, 0, weapon_id_1, (uint8_t)count_1, -1, specials_1);
 
-            int16_t weapon_id_2 = Best_Defense_Point_Defense_Weapon(
-                game::current_state.colonies.at(colony_idx).owner);
+            int16_t weapon_id_2 = Best_Defense_Point_Defense_Weapon(world, colony.owner);
             uint16_t specials_2 = Defense_Weapon_Mods(
-                factions::Player(MOX::defending_faction),
+                world, defender,
                 weapon_id_2,
                 WEAPON_MOD_FLAG_POINT_DEFENSE,
                 defenses_allowed_mods.pd);
 
-            int32_t space_2 = DESIGN::Weapon_Space(MOX::defending_faction, weapon_id_2, 1, WEAPON_FIRING_ARC_360, 1, specials_2);
+            int32_t space_2 = DESIGN::Weapon_Space(world, defending_faction, weapon_id_2, 1, WEAPON_FIRING_ARC_360, 1, specials_2);
             int32_t count_2 = ground_defense.battery_pd_space / space_2;
 
-            MOX::combat_data->weapons[1].weapon_id = weapon_id_2;
-            MOX::combat_data->weapons[1].count = (uint8_t)count_2;
-            MOX::combat_data->weapons[1].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-            MOX::combat_data->weapons[1].specials = specials_2;
-            MOX::combat_data->weapons[1].ammo = -1;
-            MOX::combat_data->weapons[1].active = 1;
-            MOX::combat_data->weapons[1].shots_left = (uint8_t)count_2;
-            MOX::combat_data->weapons[1].status = 0;
+            Load_Ground_Mount(unit, 1, weapon_id_2, (uint8_t)count_2, -1, specials_2);
 
             weapon_index = 2;
         }
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_FIGHTER_GARRISON] != 0) {
+        if (colony.buildings[BUILDING_FIGHTER_GARRISON] != 0) {
             int16_t weapon_id_fg = WEAPON_INTERCEPTOR;
             int16_t count_fg = ground_defense.garrison_interceptors;
 
-            if (game::current_state.players[game::current_state.colonies.at(colony_idx).owner.id].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            const auto& tech = world.players[colony.owner.id].tech_applications;
+            if (tech[TECH_APP_HEAVY_FIGHTER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 weapon_id_fg = WEAPON_HEAVY_FIGHTER;
                 count_fg = ground_defense.garrison_heavy_fighters;
-            } else if (game::current_state.players[game::current_state.colonies.at(colony_idx).owner.id].tech_applications[TECH_APP_BOMBER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            } else if (tech[TECH_APP_BOMBER_BAYS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 weapon_id_fg = WEAPON_BOMBER;
                 count_fg = ground_defense.garrison_bombers;
             }
 
             for (int i = 0; i < ground_defense.garrison_slots; ++i) {
-                MOX::combat_data->weapons[weapon_index].weapon_id = weapon_id_fg;
-                MOX::combat_data->weapons[weapon_index].count = (uint8_t)count_fg;
-                MOX::combat_data->weapons[weapon_index].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-                MOX::combat_data->weapons[weapon_index].specials = 0;
-                MOX::combat_data->weapons[weapon_index].ammo =
-                    ground_defense.garrison_ammo;
-                MOX::combat_data->weapons[weapon_index].active = 1;
-                MOX::combat_data->weapons[weapon_index].status = 0;
-                MOX::combat_data->weapons[weapon_index].shots_left = (uint8_t)count_fg;
-                weapon_index++;
+                Load_Ground_Mount(unit, weapon_index++, weapon_id_fg, (uint8_t)count_fg, ground_defense.garrison_ammo);
             }
         }
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_STELLAR_CONVERTER] != 0) {
-            MOX::combat_data->weapons[weapon_index].weapon_id = WEAPON_STELLAR_CONVERTER;
-            MOX::combat_data->weapons[weapon_index].count =
-                ground_defense.stellar_amount;
-            MOX::combat_data->weapons[weapon_index].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-            MOX::combat_data->weapons[weapon_index].specials = 0;
-            MOX::combat_data->weapons[weapon_index].status = 0;
-            MOX::combat_data->weapons[weapon_index].ammo = -1;
-            MOX::combat_data->weapons[weapon_index].active = 1;
-            MOX::combat_data->weapons[weapon_index].shots_left =
-                ground_defense.stellar_amount;
-            weapon_index++;
+        if (colony.buildings[BUILDING_STELLAR_CONVERTER] != 0) {
+            Load_Ground_Mount(unit, weapon_index++, WEAPON_STELLAR_CONVERTER, ground_defense.stellar_amount, -1);
         }
 
-        if (game::current_state.colonies.at(colony_idx).buildings[BUILDING_MISSILE_BASE] != 0) {
-            int16_t weapon_id_m = INITSHIP::Best_Missile_Weapon_NT(factions::From_Player(game::current_state.colonies.at(colony_idx).owner));
+        if (colony.buildings[BUILDING_MISSILE_BASE] != 0) {
+            int16_t weapon_id_m = INITSHIP::Best_Missile_Weapon_NT(world, owner);
             uint16_t specials_m = Defense_Weapon_Mods(
-                factions::Player(MOX::defending_faction),
+                world, defender,
                 weapon_id_m,
                 WEAPON_MOD_FLAG_ECCM,
                 defenses_allowed_mods.missile_torp);
             const uint16_t missile_cost_mods =
                 specials_m & (uint16_t)~WEAPON_MOD_FLAG_ECCM;
 
-            int32_t space_m = DESIGN::Weapon_Space(MOX::defending_faction, weapon_id_m, 1, WEAPON_FIRING_ARC_360, missile_base_ammo_basis, missile_cost_mods);
+            int32_t space_m = DESIGN::Weapon_Space(world, defending_faction, weapon_id_m, 1, WEAPON_FIRING_ARC_360, missile_base_ammo_basis, missile_cost_mods);
             int32_t total_count = ground_defense.missile_base_space / space_m;
             int32_t slots = 1;
             int32_t count_per_slot = total_count;
@@ -1576,97 +1513,76 @@ namespace COMBINIT {
             }
 
             for (int i = 0; i < slots; i++) {
-                MOX::combat_data->weapons[weapon_index].weapon_id = weapon_id_m;
-                MOX::combat_data->weapons[weapon_index].count = (uint8_t)count_per_slot;
-                MOX::combat_data->weapons[weapon_index].arc = WEAPON_FIRING_ARC_ALL_SECTORS;
-                MOX::combat_data->weapons[weapon_index].specials = specials_m;
-                MOX::combat_data->weapons[weapon_index].status = 0;
-
-                if (TECHDATA::weapons[weapon_id_m].type == WEAPON_TYPE_MISSILE) {
-                    MOX::combat_data->weapons[weapon_index].ammo =
-                        ground_defense.missile_base_ammo;
-                } else {
-                    MOX::combat_data->weapons[weapon_index].ammo = 0;
-                }
-
-                MOX::combat_data->weapons[weapon_index].active = 1;
-                MOX::combat_data->weapons[weapon_index].shots_left = (uint8_t)count_per_slot;
-                weapon_index++;
+                const auto ammo = TECHDATA::weapons[weapon_id_m].type == WEAPON_TYPE_MISSILE
+                    ? ground_defense.missile_base_ammo : 0;
+                Load_Ground_Mount(unit, weapon_index++, weapon_id_m, (uint8_t)count_per_slot, ammo, specials_m);
             }
         }
 
         if (weapon_index > 0) {
-            const s_colony* colony = &game::current_state.colonies.at(colony_idx);
-            const s_player* defender =
-                &game::current_state.players[MOX::defending_faction.code];
+            const auto& tech = world.players.at(defender.id).tech_applications;
             const bool has_ground_batteries =
-                colony->buildings[BUILDING_GROUND_BATTERIES] != 0;
+                colony.buildings[BUILDING_GROUND_BATTERIES] != 0;
             const bool has_stellar_converter =
-                colony->buildings[BUILDING_STELLAR_CONVERTER] != 0;
+                colony.buildings[BUILDING_STELLAR_CONVERTER] != 0;
 
             if (has_ground_batteries && planet.rangemaster != 0 &&
-                defender->tech_applications[TECH_APP_RANGEMASTER_UNIT] ==
+                tech[TECH_APP_RANGEMASTER_UNIT] ==
                     TECH_RESEARCH_STATUS_RESEARCHED) {
                 struct_::Set_Bit_Field(
-                    MOX::combat_data->special_device_flags,
+                    unit.special_device_flags,
                     SPECIAL_RANGEMASTER_UNIT);
             }
             if (has_ground_batteries && planet.hef != 0 &&
-                defender->tech_applications[TECH_APP_HIGH_ENERGY_FOCUS] ==
+                tech[TECH_APP_HIGH_ENERGY_FOCUS] ==
                     TECH_RESEARCH_STATUS_RESEARCHED) {
                 struct_::Set_Bit_Field(
-                    MOX::combat_data->special_device_flags,
+                    unit.special_device_flags,
                     SPECIAL_HIGH_ENERGY_FOCUS);
             }
             if ((has_ground_batteries || has_stellar_converter) &&
                 planet.analyzer != 0 &&
-                defender->tech_applications[TECH_APP_STRUCTURAL_ANALYZER] ==
+                tech[TECH_APP_STRUCTURAL_ANALYZER] ==
                     TECH_RESEARCH_STATUS_RESEARCHED) {
                 struct_::Set_Bit_Field(
-                    MOX::combat_data->special_device_flags,
+                    unit.special_device_flags,
                     SPECIAL_STRUCTURAL_ANALYZER);
             }
             if ((has_ground_batteries || has_stellar_converter) &&
                 planet.achilles != 0 &&
-                defender->tech_applications[TECH_APP_ACHILLES_TARGETING_UNIT] ==
+                tech[TECH_APP_ACHILLES_TARGETING_UNIT] ==
                     TECH_RESEARCH_STATUS_RESEARCHED) {
                 struct_::Set_Bit_Field(
-                    MOX::combat_data->special_device_flags,
+                    unit.special_device_flags,
                     SPECIAL_ACHILLES_TARGETING_UNIT);
             }
 
             if (planet_damper_enabled != 0 &&
-                defender->tech_applications[TECH_APP_DAMPER_FIELD] ==
+                tech[TECH_APP_DAMPER_FIELD] ==
                     TECH_RESEARCH_STATUS_RESEARCHED) {
                 struct_::Set_Bit_Field(
-                    MOX::combat_data->special_device_flags,
+                    unit.special_device_flags,
                     SPECIAL_DAMPER_FIELD);
             }
 
-            if (defender->tech_applications[TECH_APP_BATTLE_SCANNER] ==
+            if (tech[TECH_APP_BATTLE_SCANNER] ==
                 TECH_RESEARCH_STATUS_RESEARCHED) {
-                struct_::Set_Bit_Field(MOX::combat_data->special_device_flags, SPECIAL_BATTLE_SCANNER);
+                struct_::Set_Bit_Field(unit.special_device_flags, SPECIAL_BATTLE_SCANNER);
             }
         }
 
-        MOX::combat_data->structure_max = 0;
-        MOX::combat_data->crew_quality = CREW_QUALITY_REGULAR;
+        unit.structure_max = 0;
+        unit.crew_quality = CREW_QUALITY_REGULAR;
         if (satellite_warlord_bonus != 0 &&
-            (uint8_t)factions::Legacy_Code(MOX::combat_data->owner) < MAX_PLAYERS &&
-            game::current_state.players.at(factions::Player(MOX::combat_data->owner).id).traits[TRAIT_WARLORD] != 0) {
-            ++MOX::combat_data->crew_quality;
+            colony.owner.id < MAX_PLAYERS && world.players.at(colony.owner.id).traits[TRAIT_WARLORD] != 0) {
+            ++unit.crew_quality;
         }
-        MOX::combat_data->officer_id = game::NO_LEADER;
-        MOX::combat_data->marine_count = 0;
-        MOX::combat_data->structure_damage = 0;
-        MOX::combat_data->current_speed = 0;
-        CMBTFIR2::Init_Internal_Space(MOX::combat_data);
-        MOX::combat_data->shield_max_hits = 0;
-        MOX::combat_data->shield_current_hits = 0;
-
-        if (load_picture != 0) {
-            COMBINIT::Load_Combat_Colony_Picture(colony_idx);
-        }
+        unit.marine_count = 0;
+        unit.structure_damage = 0;
+        unit.current_speed = 0;
+        CMBTFIR2::Init_Internal_Space(unit, unit.size_class);
+        unit.shield_max_hits = 0;
+        unit.shield_current_hits = 0;
     }
 
     void __cdecl Load_Combat_Satellite_Specials(
@@ -1695,7 +1611,8 @@ namespace COMBINIT {
     void __cdecl Load_Combat_Satelite(int16_t station_type) {
         const auto owner = MOX::defending_faction;
         const auto defender = factions::Player(owner);
-        const auto& record = game::current_state.players.at(defender.id);
+        const auto& world = game::current_state;
+        const auto& record = world.players.at(defender.id);
         MOX::combat_data[MOX::combat_total_ship_count].computer_type = (int8_t)INITSHIP::Best_Computer(owner);
         MOX::combat_data[MOX::combat_total_ship_count].armor_type = (int8_t)INITSHIP::Best_Armor(owner);
 
@@ -1782,7 +1699,7 @@ namespace COMBINIT {
         int16_t beam_id_1 = INITSHIP::Best_Beam_Weapon(
             owner, WEAPON_MOD_FLAG_HEAVY_MOUNT);
         uint16_t beam_mods_1 = Defense_Weapon_Mods(
-            defender,
+            world, defender,
             beam_id_1,
             WEAPON_MOD_FLAG_HEAVY_MOUNT,
             defenses_allowed_mods.heavy);
@@ -1804,7 +1721,7 @@ namespace COMBINIT {
 
         int16_t beam_id_2 = INITSHIP::Best_Beam_Weapon(owner);
         uint16_t beam_mods_2 = Defense_Weapon_Mods(
-            defender,
+            world, defender,
             beam_id_2,
             0,
             defenses_allowed_mods.normal);
@@ -1840,9 +1757,9 @@ namespace COMBINIT {
         MOX::combat_data[MOX::combat_total_ship_count].weapons[beam_idx].shots_left = (uint8_t)count2;
         beam_idx++;
 
-        int16_t pd_id = Best_Defense_Point_Defense_Weapon(defender);
+        int16_t pd_id = Best_Defense_Point_Defense_Weapon(world, defender);
         uint16_t pd_mods = Defense_Weapon_Mods(
-            defender,
+            world, defender,
             pd_id,
             WEAPON_MOD_FLAG_POINT_DEFENSE,
             defenses_allowed_mods.pd);
@@ -1885,7 +1802,7 @@ namespace COMBINIT {
 
         int16_t missile_id = INITSHIP::Best_Missile_Weapon_NT(owner);
         uint16_t missile_specials = Defense_Weapon_Mods(
-            defender,
+            world, defender,
             missile_id,
             WEAPON_MOD_FLAG_ECCM,
             defenses_allowed_mods.missile_torp);

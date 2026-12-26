@@ -554,6 +554,8 @@ namespace INITSHIP {
         return DRIVE_NO_DRIVE;
     }
 
+    int16_t Best_Warp_Drive(const game::s_game_state&, game::owner_slot owner) { return Best_Warp_Drive(owner); }
+
     int16_t Get_Ship_Armor_Hits(const s_ship_data&) {
         return 0;
     }
@@ -616,6 +618,8 @@ namespace CMBTFIR2 {
 
     void __cdecl Init_Internal_Space(s_combat_data*) {
     }
+
+    void Init_Internal_Space(s_combat_data& unit, int16_t) { Init_Internal_Space(&unit); }
 }
 
 namespace ERICNET {

@@ -192,6 +192,27 @@ namespace COMBINIT {
     // ship_idx: Strategic ship index to load.
     // combat_idx: Combat-data slot to populate.
     void Load_Combat_Ship(const s_ship_data& backing, game::id_ship key, int16_t combat_idx);
+    void Load_Combat_Ship(const game::s_game_state& world, const s_ship_data& backing, game::id_ship key,
+        s_combat_data& unit, bool in_nebula);
+
+    struct s_tactical_fleet_features {
+        bool tractor_beam = false;
+        bool plasma_web = false;
+        bool reflection = false;
+        bool black_hole_generator = false;
+        bool stellar_converter = false;
+        bool real_attack = false;
+    };
+
+    // Sort the requested keys in legacy order and append eligible ships to caller-owned storage.
+    void Append_Tactical_Fleet(const game::s_game_state& world, std::span<game::id_ship> keys,
+        game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
+        std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features,
+        void (*service)() = nullptr);
+
+    // Load the ground unit (slot zero), without names, art, or an orbital station.
+    void Load_Ground_Defenses(const game::s_game_state& world, game::id_colony colony,
+        game::owner_slot defending_faction, s_combat_data& unit);
 
     // Returns the maximum shield strength for a loaded combat ship.
     // ship_idx: Combat-data ship index to inspect.
@@ -201,6 +222,7 @@ namespace COMBINIT {
     // ship_idx: Combat-data ship index to inspect.
     // special_id: Special-device bit index to test.
     int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id);
+    bool Has_Operational_Combat_Special(const s_combat_data& unit, int16_t special_id);
 
     // Returns whether the colony has any tactical defensive installation.
     // colony_idx: Colony index to inspect.

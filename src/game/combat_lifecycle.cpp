@@ -56,9 +56,17 @@ namespace COMBINIT {
             (drive_max_hits - half_drive_hits));
     }
 
+    static void Init_Special_Devices(s_combat_data& unit);
+    static int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t hull_class, bool in_nebula);
+
     void Load_Combat_Ship(const s_ship_data& backing, game::id_ship key, int16_t combat_idx) {
+        Load_Combat_Ship(current_state, backing, key, MOX::combat_data[combat_idx], MOX::in_nebula_flag != 0);
+    }
+
+    void Load_Combat_Ship(const game::s_game_state& world, const s_ship_data& backing, game::id_ship key,
+        s_combat_data& unit, bool in_nebula) {
         const auto* ship = &backing;
-        s_combat_data* combat = &MOX::combat_data[combat_idx];
+        auto* combat = &unit;
 
         strlcpy(combat->name, ship->d.name, sizeof(combat->name));
         combat->owner = ship->owner;
@@ -70,7 +78,7 @@ namespace COMBINIT {
         if (factions::Legacy_Code(combat->owner) < MAX_PLAYERS) {
             combat->ftl_type = ship->d.ftl_type;
         } else {
-            combat->ftl_type = (int8_t)INITSHIP::Best_Warp_Drive(combat->owner);
+            combat->ftl_type = (int8_t)INITSHIP::Best_Warp_Drive(world, combat->owner);
         }
 
         combat->combat_speed_base = ship->d.combat_speed;
@@ -116,7 +124,7 @@ namespace COMBINIT {
 
         combat->crew_quality = ship->crew_quality;
 
-        combat->officer_id = game::Arrived_Captain(current_state, *ship);
+        combat->officer_id = game::Arrived_Captain(world, *ship);
 
         if (ship->d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship->owner) <= MAX_PLAYERS) {
             combat->marine_count = (uint8_t)TECHDATA::hull_data[combat->size_class].marines;
@@ -128,7 +136,7 @@ namespace COMBINIT {
             combat->marine_count = -1;
         }
 
-        combat->structure_max = INITSHIP::Get_Ship_Structure(*ship, game::current_state.rules.strategic_combat_flag != 0);
+        combat->structure_max = INITSHIP::Get_Ship_Structure(*ship, world.rules.strategic_combat_flag != 0);
         combat->armor_remaining = INITSHIP::Get_Ship_Armor_Hits(*ship) - ship->armor_damage;
         combat->armor_type = ship->d.armor_type;
         combat->structure_damage = ship->structural_damage;
@@ -145,7 +153,7 @@ namespace COMBINIT {
         }
 
         combat->is_retreating = 0;
-        CMBTFIR2::Init_Internal_Space(combat);
+        CMBTFIR2::Init_Internal_Space(unit, combat->size_class);
 
         combat->shield_current_hits = (uint16_t)((int32_t)(100 - ship->shield_damage_percent) *
             combat->shield_max_hits / 100);
@@ -153,7 +161,7 @@ namespace COMBINIT {
             combat->drive_max_hits / 100);
         combat->computer_current_hits = (uint16_t)(combat->computer_max_hits - ship->computer_damage);
 
-        combat->shield_arc_max = Calc_Combat_Shield_Max(combat_idx);
+        combat->shield_arc_max = Calc_Combat_Shield_Max(unit, combat->size_class, in_nebula);
         for (int i = 0; i < 4; ++i) {
             combat->shield_arc_current[i] = combat->shield_arc_max;
         }
@@ -177,11 +185,15 @@ namespace COMBINIT {
             }
         }
 
-        Init_Special_Devices(combat_idx);
+        Init_Special_Devices(unit);
     }
 
     void __cdecl Init_Special_Devices(int16_t combat_ship_idx) {
-        s_combat_data* ship = &MOX::combat_data[combat_ship_idx];
+        Init_Special_Devices(MOX::combat_data[combat_ship_idx]);
+    }
+
+    static void Init_Special_Devices(s_combat_data& unit) {
+        auto* ship = &unit;
 
         ship->stasis_source_idx = COMBAT_SHIP_NONE;
         ship->black_hole_source_idx = COMBAT_SHIP_NONE;
@@ -194,17 +206,17 @@ namespace COMBINIT {
         ship->special_status_flag = 0;
         ship->special_status_timer = 0;
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(combat_ship_idx, SPECIAL_CLOAKING_DEVICE) ||
+        if (Has_Operational_Combat_Special(unit, SPECIAL_CLOAKING_DEVICE) ||
             (CMBTFIR2::combat_bonus.stealth_field_beam_defense != 0 &&
-                COMBINIT::Does_Combat_Ship_Have_Special(combat_ship_idx, SPECIAL_STEALTH_FIELD))) {
+                Has_Operational_Combat_Special(unit, SPECIAL_STEALTH_FIELD))) {
             ship->special_status_flag = 1;
         }
-        if (COMBINIT::Does_Combat_Ship_Have_Special(combat_ship_idx, SPECIAL_PHASING_CLOAK)) {
+        if (Has_Operational_Combat_Special(unit, SPECIAL_PHASING_CLOAK)) {
             ship->special_status_timer = CMBTFIR2::combat_bonus.phasing_cloak_effective_turns;
             ship->special_status_flag = ship->special_status_timer != 0 ? 4 : 1;
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(combat_ship_idx, SPECIAL_HYPER_X_CAPACITORS)) {
+        if (Has_Operational_Combat_Special(unit, SPECIAL_HYPER_X_CAPACITORS)) {
             for (int i = 0; i < 8; ++i) {
                 if (TECHDATA::weapons[ship->weapons[i].weapon_id].type == WEAPON_TYPE_BEAM) {
                     ship->weapons[i].status = 1;
@@ -212,7 +224,7 @@ namespace COMBINIT {
             }
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(combat_ship_idx, SPECIAL_FAST_MISSILE_RACKS)) {
+        if (Has_Operational_Combat_Special(unit, SPECIAL_FAST_MISSILE_RACKS)) {
             for (int i = 0; i < 8; ++i) {
                 if (TECHDATA::weapons[ship->weapons[i].weapon_id].type == WEAPON_TYPE_MISSILE) {
                     ship->weapons[i].status = 1;
@@ -222,28 +234,26 @@ namespace COMBINIT {
     }
 
     int16_t __cdecl Calc_Combat_Shield_Max(int16_t ship_idx) {
+        const auto* ship = &MOX::combat_data[ship_idx];
+        const auto hull = Is_Combat_Satellite(ship) ? Combat_Satellite_Hull_Class(ship) : ship->size_class;
+        return Calc_Combat_Shield_Max(*ship, hull, MOX::in_nebula_flag != 0);
+    }
+
+    static int16_t Calc_Combat_Shield_Max(const s_combat_data& unit, int16_t hull_class, bool in_nebula) {
         int16_t max_shield = 0;
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
-        int8_t shield_type = ship->shield_type;
-
+        const auto shield_type = unit.shield_type;
         if (shield_type > 0) {
-            int8_t size_class = ship->size_class;
-
-            if (Is_Combat_Satellite(ship)) {
-                size_class = (int8_t)Combat_Satellite_Hull_Class(ship);
-            }
-
-            max_shield = (int16_t)TECHDATA::Shield_Strength(size_class, shield_type);
+            max_shield = (int16_t)TECHDATA::Shield_Strength(hull_class, shield_type);
 
             // Shields are suppressed in a nebula unless the ship has specific warp/shield stabilization (Special 13)
-            if (MOX::in_nebula_flag != 0) {
-                if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_HARD_SHIELDS) == 0) {
+            if (in_nebula) {
+                if (!Has_Operational_Combat_Special(unit, SPECIAL_HARD_SHIELDS)) {
                     max_shield = 0;
                 }
             }
 
             // Multi-Phased Shields apply the configured capacity bonus.
-            if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_MULTI_PHASED_SHIELDS) != 0) {
+            if (Has_Operational_Combat_Special(unit, SPECIAL_MULTI_PHASED_SHIELDS)) {
                 max_shield = (int16_t)
                     TECHDATA::Apply_Multi_Phased_Shields_Bonus(max_shield);
             }
@@ -253,15 +263,12 @@ namespace COMBINIT {
     }
 
     int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
-        int16_t result = 0;
+        return Has_Operational_Combat_Special(MOX::combat_data[ship_idx], special_id);
+    }
 
-        if (struct_::Test_Bit_Field(MOX::combat_data[ship_idx].special_device_flags, special_id) == 1) {
-            if (struct_::Test_Bit_Field(MOX::combat_data[ship_idx].special_device_damage_flags, special_id) == 0) {
-                result = 1;
-            }
-        }
-
-        return result;
+    bool Has_Operational_Combat_Special(const s_combat_data& unit, int16_t special_id) {
+        return struct_::Read_Bit_Field(unit.special_device_flags, special_id) &&
+            !struct_::Read_Bit_Field(unit.special_device_damage_flags, special_id);
     }
     void __cdecl Recharge_Shields(bool time_warp_only) {
         if (MOX::combat_total_ship_count <= 1) {

@@ -2023,6 +2023,104 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
     DOCTEST_CHECK(has_colony == 0);
 }
 
+DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied world into caller storage") {
+    test::s_game_state fixture;
+    test::s_saved_value slots{COMBINIT::ground_defense.garrison_slots};
+    test::s_saved_value limit{COMBINIT::max_ships_per_side};
+    COMBINIT::ground_defense.garrison_slots = 1;
+    COMBINIT::max_ships_per_side = 2;
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 2;
+    const game::id_player attacker{0}, defender{1};
+    const auto attacking = factions::From_Player(attacker), defending = factions::From_Player(defender);
+    const auto star = game::Create_Star(world);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(world, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET});
+    DOCTEST_REQUIRE(planet);
+    world.stars.at(*star).orbit_planet_ids[0] = *planet;
+    const auto colony = INITGAME::Init_Colony(world, game::NO_COLONY, *planet, defender);
+    DOCTEST_REQUIRE(colony != game::NO_COLONY);
+    auto& buildings = world.colonies.at(colony).buildings;
+    buildings[BUILDING_GROUND_BATTERIES] = buildings[BUILDING_FIGHTER_GARRISON] = 1;
+    buildings[BUILDING_STELLAR_CONVERTER] = buildings[BUILDING_MISSILE_BASE] = 1;
+    buildings[BUILDING_RADIATION_SHIELD] = 1;
+    auto& tech = world.players[defender.id].tech_applications;
+    tech[TECH_APP_LASER_CANNON] = tech[TECH_APP_NUCLEAR_MISSILE] = tech[TECH_APP_BOMBER_BAYS] = TECH_RESEARCH_STATUS_RESEARCHED;
+
+    constexpr game::id_ship small{90000}, flagship{90001}, transport{90002}, retired{90003}, guard{90004};
+    const game::s_star_destination destination{game::e_star_destination::star, *star};
+    ship_slots::Resize(world, 5);
+    const auto add_ship = [&](size_t slot, game::id_ship id, game::owner_slot owner, int8_t hull) {
+        s_ship_data ship{.id = id};
+        ship.owner = owner;
+        ship.d.ship_type = SHIP_TYPE_COMBAT;
+        ship.d.size = hull;
+        ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
+        ship.d.shield_type = SHIELD_CLASS_I_SHIELD;
+        ship.d.ftl_type = DRIVE_NUCLEAR_DRIVE;
+        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship_slots::Put(world, slot, ship);
+    };
+    add_ship(0, small, attacking, HULL_FRIGATE);
+    add_ship(1, guard, defending, HULL_FRIGATE);
+    add_ship(2, transport, attacking, HULL_CRUISER);
+    add_ship(3, retired, attacking, HULL_CRUISER);
+    add_ship(4, flagship, attacking, HULL_CRUISER);
+    world.ships.at(transport).d.ship_type = SHIP_TYPE_TRANSPORT;
+    world.ships.at(retired).status = 5;
+    auto& ship = world.ships.at(flagship);
+    ship.drive_damage_percent = 25;
+    ship.d.ship_weapon[0].type = WEAPON_TRACTOR_BEAM;
+    struct_::Set_Bit_Field(ship.d.special_device_flags, SPECIAL_REFLECTION_FIELD);
+    const auto captain = leader_slots::Decode(0);
+    ship.officer_id = captain;
+    auto& leader = world.leaders.at(captain.id);
+    leader.type = LEADER_TYPE_SHIP;
+    leader.employer = attacker;
+    leader.status = 1;
+    game::Set_Leader_Ship(leader, ship, 0);
+
+    auto second = std::make_unique<game::s_game_state>(world);
+    second->leaders.at(captain.id).eta = 2;
+    second->players[defender.id].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] = TECH_RESEARCH_STATUS_RESEARCHED;
+    struct_::Set_Bit_Field(second->ships.at(flagship).d.special_device_flags, SPECIAL_HARD_SHIELDS);
+    game::current_state = world;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    for (const auto* state : {draft.get(), second.get()}) {
+        std::array attacking_keys{small, retired, transport, flagship, game::id_ship{90005}};
+        std::array defending_keys{guard};
+        std::array<s_combat_data, 4> units{};
+        int16_t count = 1;
+        COMBINIT::s_tactical_fleet_features features;
+        COMBINIT::Append_Tactical_Fleet(*state, attacking_keys, destination, attacking, true, true, units, count, features);
+        DOCTEST_REQUIRE(count == 3);
+        COMBINIT::Append_Tactical_Fleet(*state, defending_keys, destination, defending, false, true, units, count, features);
+        COMBINIT::Load_Ground_Defenses(*state, colony, defending, units[0]);
+        DOCTEST_REQUIRE(count == 4);
+        DOCTEST_CHECK(units[1].ship_id == flagship);
+        DOCTEST_CHECK(units[2].ship_id == small);
+        DOCTEST_CHECK(units[3].ship_id == guard);
+        DOCTEST_CHECK(features.tractor_beam);
+        DOCTEST_CHECK(features.reflection);
+        DOCTEST_CHECK(features.real_attack);
+        DOCTEST_CHECK(units[1].drive_current_hits == units[1].drive_max_hits * 75 / 100);
+        const bool upgraded = state == second.get();
+        DOCTEST_CHECK(units[1].officer_id == (upgraded ? game::NO_LEADER : captain));
+        DOCTEST_CHECK(units[1].shield_arc_max == (upgraded ? TECHDATA::Shield_Strength(HULL_CRUISER, SHIELD_CLASS_I_SHIELD) : 0));
+        DOCTEST_CHECK(units[0].owner == defending);
+        DOCTEST_CHECK(units[0].shield_arc_max == TECHDATA::planetary_shields[PLANETARY_RADIATION_SHIELD].absorption);
+        DOCTEST_CHECK(units[0].weapons[0].weapon_id == WEAPON_LASER_CANNON);
+        DOCTEST_CHECK(units[0].weapons[2].weapon_id == (upgraded ? WEAPON_HEAVY_FIGHTER : WEAPON_BOMBER));
+        DOCTEST_CHECK(units[0].weapons[3].weapon_id == WEAPON_STELLAR_CONVERTER);
+        DOCTEST_CHECK(units[0].weapons[4].weapon_id == WEAPON_NUCLEAR_MISSILE);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satellites in the supplied world") {
     test::s_game_state fixture;
     constexpr game::id_player attacker{0}, defender{1};

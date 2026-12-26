@@ -44,11 +44,12 @@ namespace CMBTFIR2 {
     } // namespace
 
     void __cdecl Init_Internal_Space(s_combat_data* ship) {
-        int16_t hull_class = ship->size_class;
-        if (COMBINIT::Is_Combat_Satellite(ship)) {
-            hull_class = COMBINIT::Combat_Satellite_Hull_Class(ship);
-        }
+        Init_Internal_Space(*ship, COMBINIT::Is_Combat_Satellite(ship)
+            ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class);
+    }
 
+    void Init_Internal_Space(s_combat_data& unit, int16_t hull_class) {
+        auto* ship = &unit;
         if (ship->ftl_type <= 0) {
             ship->drive_max_hits = 0;
         } else {
