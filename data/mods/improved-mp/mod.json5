@@ -10,7 +10,7 @@
   },
 
   dependencies: [
-    { id: "improved", version: "26.14" },
+    { id: "improved", version: "26.15" },
     { id: "mirror_hw", version: "26.11" },
   ],
 
