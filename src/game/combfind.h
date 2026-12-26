@@ -35,6 +35,23 @@ namespace COMBFIND {
         game::owner_slot attacker, game::id_colony colony, s_star_presence& presence, s_battle_results& results,
         const game::s_tech_grant_context& tech_grant, const s_colony_victory_effects& effects);
 
+    enum class e_colony_choice { stellar, bombing_result, invasion, mind_control };
+    struct s_colony_target {
+        game::id_colony colony;
+        game::id_planet planet;
+        game::id_star star;
+        game::id_player defender;
+    };
+    struct s_chosen_colony_effects {
+        void (*destruction)() = nullptr;
+        void (*invasion)(game::id_colony, s_battle_results_info&) = nullptr;
+        void (*captured_tech)(game::id_planet, s_battle_results_info&) = nullptr;
+    };
+    bool Apply_Chosen_Colony_Outcome(game::s_game_state& world, s_colony_target target,
+        game::id_player attacker, std::span<const game::id_ship> fleet, e_colony_choice choice,
+        s_star_presence& presence, s_battle_results& results, const game::s_tech_grant_context& tech_grant,
+        const s_chosen_colony_effects& effects = {});
+
     struct s_combat_selection {
         s_combfind_target target{};
         s_star_presence* current_star = nullptr;
@@ -123,6 +140,8 @@ namespace COMBFIND {
         game::s_star_destination destination, game::owner_slot attacker);
 
     void __cdecl Do_Dragon_Bribe(game::id_player player, game::s_star_destination origin, game::s_star_destination destination);
+    bool Apply_Dragon_Bribe(game::s_game_state& world, game::id_player player, game::s_star_destination origin,
+        game::s_star_destination destination);
 
     void __cdecl Client_Combat_Loop();
 

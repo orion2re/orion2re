@@ -99,7 +99,7 @@ this scope.
       Keep discovery/notice display, the prompt queue, and local map/edit
       buffers outside the world. Check accepted, declined, stale, and
       wrong-owner actions. Split into domain-sized patches as needed.
-- [ ] **W07 — Live encounter decisions and post-battle commit (next).**
+- [x] **W07 — Live encounter decisions and post-battle commit.**
       [`combfind.cpp`](src/game/combfind.cpp) already has a world-taking search,
       strategic resolver, retreat/discovery pass, and automated colony victory.
       Finish the residual host/local committed choices: target and colony
@@ -110,7 +110,7 @@ this scope.
       policy outside; do not re-run encounters or rescan the fleet census
       after retreats. Extend [`event_notices_test.cpp`](tests/unit/event_notices_test.cpp)
       with representative chosen outcomes and canceled/stale plans.
-- [ ] **W08 — Event/report completion at the session edge.**
+- [x] **W08 — Event/report completion at the session edge.**
       [`events.cpp`](src/game/events.cpp#L2065) uses a live deferred-monster
       slot and clears durable event targets during display; the live turn
       [`Run_Turn`](src/game/nextturn.cpp#L25) clears the deferred target at
@@ -120,7 +120,7 @@ this scope.
       in the live adapter. Test viewing vs acknowledgment, the hotseat
       deferral, and save/load at the affected checkpoint. Do not redo event
       scheduling, `Event_Twiddle`, or notice generation already on the world.
-- [ ] **W09 — Retained identity and compatibility edges.** Finish the
+- [x] **W09 — Retained identity and compatibility edges.** Finish the
       `Ship_Row` / `Ship_Key_At_Row` caller pass in
       [`ship_ids.h`](src/game/ship_ids.h), AI assessment and movement, combat
       sync, Lua, and the UI retained-selection adapters. Use explicit slot
@@ -132,7 +132,7 @@ this scope.
       sparse-key, reorder/retirement, and cross-save-version coverage; leave
       released codecs alone. Treat the record alignment and domain namespace
       follow-ups as cleanup when touching these records, not a mass rename.
-- [ ] **W10 — Native setup integration and end-to-end closure.** The preset,
+- [ ] **W10 — Native setup integration and end-to-end closure (next).** The preset,
       layout, homeworld, encounter, bootstrap, and finalization stages already
       exist on supplied state. Keep the contract of
       [`Prepare_Native_Galaxy`](src/game/mapgen_layout.cpp#L577) and
@@ -217,13 +217,25 @@ The macOS ASan/UBSan suite passed 135/135, and all ten pinned histories
 matched 1,000 turns without changes to reference digests. Receipts:
 `out/oracle-validation/w01-w03-a8sef85h/`.
 
-W04–W06 are implemented in the working tree. Officer hire/offer and release
+W04–W06 were published in `311480a0`. Officer hire/offer and release
 commits revalidate the captured records; colonization report outcomes and
 ship dispatch use keyed world operations; durable diplomacy, research, spy,
 tax, occupation, and rename choices use supplied-world services. The dialogs
 and negotiation/session coordination remain live. Ten focused targets and
 all 135 macOS ASan/UBSan targets passed; all 1,000 pinned turns matched with
 unchanged reference digests. Receipts: `out/oracle-validation/w04-w06-8mj1x7d1/`.
+
+W07–W09 are implemented in the working tree. Chosen colony outcomes and
+Dragon movement/payment commit against the supplied world. GNN preparation
+returns an explicit acknowledgment; hotseat deferral stays in the live
+session at the existing checkpoint, without changing its save behavior.
+Reports/discoveries revalidate what was displayed before clearing it. Ship
+row aliases were removed in favor of record keys or explicit slot projection;
+encounter preparation retains a tagged destination. Legacy import/notice
+decoders and real positional traversal remain. Eight focused targets, all
+135 macOS ASan/UBSan targets, and the ten pinned histories (1,000 turns)
+passed; reference digests are unchanged. Receipts:
+`out/oracle-validation/w07-w09-lr0iz6_o/`.
 
 - [ ] **V01 — Regression gates.** For each patch, check both the live adapter
       and the supplied-world path with dummy audio/video; use distinct worlds

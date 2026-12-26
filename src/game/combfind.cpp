@@ -134,7 +134,7 @@ namespace COMBFIND {
         RUSS::Shuffle_Sint(state, search.battle_stars, search.count);
     }
 
-    static s_scheduled_encounter Prepare_Encounter(game::s_game_state& world, int16_t row,
+    static s_scheduled_encounter Prepare_Encounter(game::s_game_state& world, game::s_star_destination destination,
         game::owner_slot attacker, const s_automated_target& target) {
         auto defender = target.defender;
         if (target.colony != game::NO_COLONY) {
@@ -142,7 +142,7 @@ namespace COMBFIND {
             world.players.at(owner.id).last_attacker = attacker;
             defender = factions::From_Player(owner);
         }
-        return {game::Destination_At_Row(world, row), attacker, defender, target.colony, target.sneak_attack};
+        return {destination, attacker, defender, target.colony, target.sneak_attack};
     }
 
     void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
@@ -158,8 +158,9 @@ namespace COMBFIND {
         while (Pick_Encounter(world, search, candidates, row, attacker)) {
             const auto player = factions::Player(attacker);
             if (player != game::NO_PLAYER && world.players[player.id].objectives == PLAYER_OBJECTIVE_HUMAN) continue;
-            const auto target = Choose_Automated_Target(world, ai, game::Destination_At_Row(world, row), attacker, search, candidates);
-            const auto encounter = Prepare_Encounter(world, row, attacker, target);
+            const auto destination = game::Destination_At_Row(world, row);
+            const auto target = Choose_Automated_Target(world, ai, destination, attacker, search, candidates);
+            const auto encounter = Prepare_Encounter(world, destination, attacker, target);
             if (encounter.defender == game::NO_OWNER) continue;
             game::Destination_Record_At_Row(world, row).ignore_combat_ships.reset();
             const auto defender = factions::Player(encounter.defender);
@@ -212,6 +213,11 @@ namespace COMBFIND {
                 Pick_Star_And_Attacker(&star_idx, &attacker);
                 const auto attacker_idx = attacker.code;
                 if (star_idx != -1) {
+                    const auto destination = game::Destination_At_Row(world, star_idx);
+                    const auto date = world.stardate;
+                    const auto still_current = [&] {
+                        return world.stardate == date && game::Destination_Row(world, destination) == star_idx;
+                    };
                     int16_t defender_idx = -1;
                     game::id_colony colony_idx = game::NO_COLONY;
                     int8_t unk_flag = 0;
@@ -220,30 +226,34 @@ namespace COMBFIND {
                         auto& location = game::Destination_Record_At_Row(world, star_idx);
                         if (!location.ignore_combat_ships.test_slot(attacker_idx & 0x1F)) {
                             auto defender = game::NO_OWNER;
-                            Get_Local_Human_Target(game::Destination_At_Row(world, star_idx), world.players[attacker_idx].id, &defender, &colony_idx);
+                            Get_Local_Human_Target(destination, world.players[attacker_idx].id, &defender, &colony_idx);
+                            if (!still_current()) break;
                             defender_idx = defender.code;
                             if (colony_idx == game::NO_COLONY && defender_idx == -1) {
-                                location.ignore_combat_ships.set_slot(attacker_idx & 0x1F);
+                                game::Destination_Record_At_Row(world, star_idx).ignore_combat_ships.set_slot(attacker_idx & 0x1F);
                             }
                         }
                     } else {
                         const auto target = Choose_Automated_Target(world, AIDATA::state,
-                            game::Destination_At_Row(world, star_idx), attacker, search, selection.target);
+                            destination, attacker, search, selection.target);
                         defender_idx = target.defender.code;
                         colony_idx = target.colony;
                         unk_flag = target.sneak_attack;
                     }
 
-                    const auto encounter = Prepare_Encounter(world, star_idx, attacker,
+                    if (!still_current()) break;
+                    if (colony_idx != game::NO_COLONY && !world.colonies.contains(colony_idx)) continue;
+                    const auto encounter = Prepare_Encounter(world, destination, attacker,
                         {factions::From_Legacy(defender_idx), colony_idx, unk_flag});
                     int16_t final_defender_idx = encounter.defender.code;
 
                     if (attacker_idx == 12 /* Antarans */ && colony_idx != game::NO_COLONY) {
-                        const auto origin = game::Destination_At_Row(current_state, star_idx);
+                        const auto origin = encounter.destination;
                         auto selected = game::NO_STAR;
                         if (game::current_state.players[final_defender_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                             selected = MAINPUPS::Dragon_New_Star_Popup(current_state.players[final_defender_idx].id, origin.star_id.get());
                         }
+                        if (!still_current()) break;
                         if (current_state.stars.contains(selected)) {
                             Do_Dragon_Bribe(current_state.players[final_defender_idx].id, origin, {game::e_star_destination::star, selected});
                             final_defender_idx = -1;
@@ -253,7 +263,7 @@ namespace COMBFIND {
                     if (final_defender_idx != -1) {
                         const auto planet_idx = COMBFIND::Target_Colony_To_Planet(colony_idx);
                         game::Destination_Record_At_Row(current_state, star_idx).ignore_combat_ships.reset();
-                        Do_1_Combat(game::Destination_At_Row(current_state, star_idx), attacker, factions::From_Legacy(defender_idx), planet_idx, nullptr, unk_flag);
+                        Do_1_Combat(encounter.destination, attacker, factions::From_Legacy(defender_idx), planet_idx, nullptr, unk_flag);
                         selection.current_star = nullptr;
                         Update_Player_Needs_To_Attack(star_idx, attacker, factions::From_Legacy(final_defender_idx));
                     }
@@ -599,31 +609,37 @@ namespace COMBFIND {
     }
 
     void __cdecl Do_Dragon_Bribe(game::id_player player, game::s_star_destination origin, game::s_star_destination destination) {
-        const auto star_idx = game::Destination_Row(current_state, origin);
-        if (star_idx < 0 || game::Destination_Row(current_state, destination) < 0) return;
-        auto& record = current_state.players.at(player.id);
-        auto& world = current_state;
+        if (Apply_Dragon_Bribe(current_state, player, origin, destination) && active_search) {
+            active_search->stars[game::Destination_Row(current_state, origin)].nonplayer &= 0xEF;
+        }
+    }
+
+    bool Apply_Dragon_Bribe(game::s_game_state& world, game::id_player player, game::s_star_destination origin, game::s_star_destination destination) {
+        if (player.id >= MAX_PLAYERS || game::Destination_Row(world, origin) < 0 ||
+            game::Destination_Row(world, destination) < 0 || origin == destination) return false;
+        auto& record = world.players.at(player.id);
+        if (record.bc < 0 || static_cast<uint32_t>(record.bc) < dragon_bribe_bc) return false;
         auto key = game::NO_SHIP;
 
-        for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
-            if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
+        for (int16_t i = 0; i < static_cast<int16_t>(world.ship_slots.size()); ++i) {
+            if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             // Owner 12 is the Dragon/Guardian
             const auto& ship = ship_slots::At(world, i);
-            if (factions::Legacy_Code(ship.owner) == 12 && ship.position.kind == game::e_ship_location::at_star &&
+            if (factions::Legacy_Code(ship.owner) == NONPLAYER_SHIP_TYPE_DRAGON && ship.status == 0 && ship.position.kind == game::e_ship_location::at_star &&
                 ships::Destination(ship.position) == origin) {
                 key = ship.id;
             }
         }
 
-        if (key == game::NO_SHIP) return;
+        if (key == game::NO_SHIP) return false;
         const game::id_ship ships[] = {key};
         s_ship_move_info move_info{};
-        SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ships, destination, &move_info);
-        SHIPMOVE::Order_Fleet_Move(game::current_state, ships, destination, &move_info);
+        if (SHIPMOVE::Evaluate_Fleet_Move(world, ships, destination, &move_info) != SHIPMOVE::e_fleet_evaluation::can_move ||
+            !SHIPMOVE::Order_Fleet_Move(world, ships, destination, &move_info)) return false;
 
         record.bc -= static_cast<int32_t>(dragon_bribe_bc);
 
-        active_search->stars[star_idx].nonplayer &= 0xEF;
+        return true;
     }
 
     game::id_star Closest_Other_Colony_Star(const game::s_game_state& state, game::id_player player, game::id_star source) {
@@ -2327,6 +2343,89 @@ namespace COMBFIND {
         return true;
     }
 
+    bool Apply_Chosen_Colony_Outcome(game::s_game_state& world, s_colony_target target,
+        game::id_player attacker, std::span<const game::id_ship> keys, e_colony_choice choice,
+        s_star_presence& presence, s_battle_results& results, const game::s_tech_grant_context& tech_grant,
+        const s_chosen_colony_effects& effects) {
+        const auto [colony_id, planet_id, star, defender] = target;
+        const auto row = game::Star_Row(world, star);
+        const auto planet = world.planets.find(planet_id);
+        const auto colony = world.colonies.find(colony_id);
+        if (attacker.id >= MAX_PLAYERS || defender.id >= MAX_PLAYERS || attacker == defender || row < 0 ||
+            planet == world.planets.end() || planet->second.star_id != star || planet->second.colony_id != colony_id ||
+            colony == world.colonies.end() || colony->second.owner != defender || colony->second.planet_id != planet_id) return false;
+
+        const auto owner = factions::From_Player(attacker);
+        const game::s_star_destination orbit{game::e_star_destination::star, star};
+        std::vector<game::id_ship> fleet;
+        bool has_converter = false;
+        for (const auto key : keys) {
+            if (const auto* ship = Find_Victorious_Ship(world, key, owner, orbit)) {
+                fleet.push_back(key);
+                has_converter |= INITSHIP::Ship_Has_Weapon(*ship, WEAPON_STELLAR_CONVERTER) != 0;
+            }
+        }
+        if (fleet.empty()) return false;
+        const auto relation = [&](int16_t losses) {
+            if (&world == &current_state) NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, row, losses);
+            else diplomac::Change_Relations(world, -10000, attacker, defender, 10, row, losses);
+        };
+        const auto capture = [&] {
+            ++presence.players[attacker.id].colony_count;
+            --presence.players[defender.id].colony_count;
+        };
+        switch (choice) {
+            case e_colony_choice::stellar: {
+                if (!has_converter) return false;
+                const auto old_population = colony->second.n_pops;
+                results.info.planet_destroyed_flag = 1;
+                BOMB::Destroy_Colony(world, colony_id, 2);
+                if (effects.destruction) effects.destruction();
+                --presence.players[defender.id].colony_count;
+                if (auto live = world.planets.find(planet_id); live != world.planets.end() && live->second.star_id == star) {
+                    live->second.planet_type = PLANET_TYPE_ASTEROID;
+                    if (live->second.planet_special != SYSTEM_SPECIAL_NO_SPECIAL) {
+                        live->second.planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                        world.stars.at(star).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                    }
+                }
+                relation(old_population);
+                return true;
+            }
+            case e_colony_choice::bombing_result:
+                if (results.bomb.attacker.get() != owner || results.bomb.colony_id.get() != colony_id) return false;
+                relation(results.bomb.population_killed);
+                if (results.bomb.colony_wiped_out != 0) {
+                    const auto live = world.colonies.find(colony_id);
+                    if (live != world.colonies.end() && live->second.owner == defender && live->second.planet_id == planet_id) {
+                        BOMB::Destroy_Colony(world, colony_id, 1);
+                        --presence.players[defender.id].colony_count;
+                    }
+                }
+                return true;
+            case e_colony_choice::invasion: {
+                if (!invasion::Invade(world, attacker, fleet, colony_id, results.info, tech_grant)) return false;
+                if (effects.invasion) effects.invasion(colony_id, results.info);
+                if (effects.captured_tech && results.info.captured_tech_id) effects.captured_tech(results.info.captured_tech_planet_id.get(), results.info);
+                relation(0);
+                const auto live = world.colonies.find(colony_id);
+                if (live != world.colonies.end() && live->second.owner == attacker && live->second.planet_id == planet_id) capture();
+                return true;
+            }
+            case e_colony_choice::mind_control: {
+                if (!ERIC::Player_Can_Mind_Control_Colony(world, attacker, colony_id)) return false;
+                invasion::Change_Colony_Ownership(world, colony_id, &colony->second, attacker, &results.info, tech_grant);
+                results.info.is_mind_controlled = 1;
+                const auto remaining_pop = world.colonies.at(colony_id).n_pops;
+                if (effects.captured_tech && results.info.captured_tech_id) effects.captured_tech(planet_id, results.info);
+                relation(remaining_pop);
+                capture();
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void Do_Attacker_Beat_Colony_Stuff(std::span<const game::id_ship> keys, game::owner_slot attacking_owner, game::id_colony colony_idx, s_battle_results* results) {
         if (keys.empty()) return;
         auto& presence = *Selection().current_star;
@@ -2410,6 +2509,25 @@ namespace COMBFIND {
                     int seed = game_random::Get_Random_Seed();
                     int16_t selection = MAINPUPS::Colony_Selection_Popup(&results->info.attacker_invasion, &results->info.defender_invasion, seed, colony_idx, bombardment_res, has_stellar);
 
+                    const s_colony_target approved_target{colony_id, planet_idx, star, defender};
+                    const s_chosen_colony_effects effects{
+                        .destruction = [] { ERIC::Play_Planetary_Destruction_Flic(); },
+                        .invasion = [](game::id_colony id, s_battle_results_info& info) {
+                            const auto combat_seed = game_random::Get_Random_Seed();
+                            ERIC::Force_Fade_To_Colony_Palette(1);
+                            COLGCBT::Colony_Combat_Screen(&info.attacker_invasion, &info.defender_invasion, info.ground_defense_strength, id);
+                            ERIC::Force_Fade_To_Colony_Palette(0);
+                            game_random::Set_Random_Seed(combat_seed);
+                        },
+                        .captured_tech = [](game::id_planet site, s_battle_results_info& info) {
+                            SCIENCE::Show_Off_Captured_Tech_At_Planet(info.captured_techs_data, info.captured_tech_id, site);
+                        },
+                    };
+                    const auto apply = [&](e_colony_choice choice) {
+                        return Apply_Chosen_Colony_Outcome(world, approved_target, attacker, attackers, choice,
+                            presence, *results, MOX::Tech_Grant_Context(), effects);
+                    };
+
                     bool loop_done = false;
                     do {
                         if (selection < 1 || selection > 4) break;
@@ -2419,21 +2537,7 @@ namespace COMBFIND {
                         has_stellar = has_stellar_converter(attackers);
                         switch (selection) {
                             case 1: { // Stellar Converter
-                                if (!has_stellar) {
-                                    loop_done = true;
-                                    break;
-                                }
-                                int8_t old_n_pops = colony->n_pops;
-                                results->info.planet_destroyed_flag = 1;
-                                BOMB::Destroy_Colony(current_state, colony_id, 2);
-                                ERIC::Play_Planetary_Destruction_Flic();
-                                presence.players[colony_owner].colony_count--;
-                                current_state.planets.at(planet_idx).planet_type = PLANET_TYPE_ASTEROID;
-                                if (current_state.planets.at(planet_idx).planet_special != SYSTEM_SPECIAL_NO_SPECIAL) {
-                                    current_state.planets.at(planet_idx).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
-                                    game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
-                                }
-                                NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, old_n_pops);
+                                apply(e_colony_choice::stellar);
                                 loop_done = true;
                                 break;
                             }
@@ -2446,13 +2550,7 @@ namespace COMBFIND {
 
                                 invasion::Get_Invasion_Info(current_state, attacker, attackers, colony_id, &results->info.attacker_invasion, &results->info.defender_invasion);
                                 selection = MAINPUPS::Colony_Bombing_Popup(&results->bomb, &results->info.attacker_invasion, &results->info.defender_invasion, bomb_seed, colony_idx, bombardment_res, has_stellar);
-                                NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, results->bomb.population_killed);
-
-                                if (results->bomb.colony_wiped_out != 0) {
-                                    if (const auto* target = find_target(); target && legacy_world::Encode_Player_Slot(target->owner) == colony_owner) {
-                                        BOMB::Destroy_Colony(current_state, colony_id, 1);
-                                        presence.players[colony_owner].colony_count--;
-                                    }
+                                if (!apply(e_colony_choice::bombing_result) || results->bomb.colony_wiped_out != 0) {
                                     loop_done = true;
                                 } else {
                                     if (results->info.attacker_invasion.unit_counts[1] == 0 && !has_stellar && !ERIC::Player_Can_Mind_Control_Colony(attacker, colony_idx)) {
@@ -2463,39 +2561,12 @@ namespace COMBFIND {
                                 break;
                             }
                             case 3: { // Invasion
-                                if (!invasion::Invade(attacker, attackers, colony_idx, &results->info)) {
-                                    loop_done = true;
-                                    break;
-                                }
-                                int combat_seed = game_random::Get_Random_Seed();
-                                ERIC::Force_Fade_To_Colony_Palette(1);
-                                COLGCBT::Colony_Combat_Screen(&results->info.attacker_invasion, &results->info.defender_invasion, results->info.ground_defense_strength, colony_idx);
-                                ERIC::Force_Fade_To_Colony_Palette(0);
-                                game_random::Set_Random_Seed(combat_seed);
-
-                                if (results->info.captured_tech_id != 0) {
-                                    SCIENCE::Show_Off_Captured_Tech_At_Planet(results->info.captured_techs_data, results->info.captured_tech_id, results->info.captured_tech_planet_id.get());
-                                }
-                                NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, 0);
-
-                                if (const auto* target = find_target(); target && legacy_world::Encode_Player_Slot(target->owner) == attacker_id) {
-                                    presence.players[attacker_id].colony_count++;
-                                    presence.players[colony_owner].colony_count--;
-                                }
-                                COMBFIND::messed_up_fleet_palette = 1;
+                                if (apply(e_colony_choice::invasion)) COMBFIND::messed_up_fleet_palette = 1;
                                 loop_done = true;
                                 break;
                             }
                             case 4: { // Surrender/Mind Control
-                                invasion::Change_Colony_Ownership(colony_id, colony, attacker, &results->info);
-                                results->info.is_mind_controlled = 1;
-                                const auto remaining_pop = colony->n_pops;
-                                if (results->info.captured_tech_id != 0) {
-                                    SCIENCE::Show_Off_Captured_Tech_At_Planet(results->info.captured_techs_data, results->info.captured_tech_id, planet_idx);
-                                }
-                                NETMOX::Russ_Change_Relations(-10000, attacker, defender, 10, star_idx, remaining_pop);
-                                presence.players[attacker_id].colony_count++;
-                                presence.players[colony_owner].colony_count--;
+                                apply(e_colony_choice::mind_control);
                                 loop_done = true;
                                 break;
                             }

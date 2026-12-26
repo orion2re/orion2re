@@ -460,7 +460,7 @@ namespace SHIPMOVE {
     }
     bool Order_Fleet_Move(game::s_game_state&, std::span<const game::id_ship> keys, game::s_star_destination destination, const s_ship_move_info*) {
         if (keys.size() != 1) return false;
-        const auto row = game::Ship_Row(game::current_state, keys.front());
+        const auto row = game::Ship_Slot(game::current_state, keys.front());
         const auto star = game::Destination_Row(game::current_state, destination);
         if (row < 0 || star < 0) return false;
         ++TEST_REPORT::move_calls;

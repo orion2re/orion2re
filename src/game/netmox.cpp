@@ -1790,7 +1790,7 @@ namespace NETMOX {
         };
         for (const auto& [sender_row, ship] : ship_orders) {
             const auto key = ship.id;
-            if (const auto row = game::Ship_Row(state, key); row >= 0) {
+            if (const auto row = game::Ship_Slot(state, key); row >= 0) {
                 if (factions::Legacy_Code(ship_slots::At(game::current_state, row).owner) != player_idx || ship_slots::At(game::current_state, row).status == 5) {
                     if (diagnostic) *diagnostic = "Ship identity collision: orders overwrite a foreign or retired ship.";
                     return false;

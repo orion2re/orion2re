@@ -652,7 +652,7 @@ namespace PLNTSUM {
         const auto* colony = live_ship(summary->colony_ship.get());
         const auto* outpost = live_ship(summary->outpost_ship.get());
         // The original marker used the later ship in roster order.
-        const auto* ship = outpost && (!colony || game::Ship_Row(state, outpost->id) > game::Ship_Row(state, colony->id)) ? outpost : colony;
+        const auto* ship = outpost && (!colony || game::Ship_Slot(state, outpost->id) > game::Ship_Slot(state, colony->id)) ? outpost : colony;
         if (!ship) return false;
         const auto& position = ship->position;
         bool is_space_location = position.kind == game::e_ship_location::in_flight;

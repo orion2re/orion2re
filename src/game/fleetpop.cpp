@@ -334,7 +334,7 @@ namespace FLEETPOP {
                 if (ship_node_idx != -1) {
                     s_ship_node& node = MOX::ship_node[ship_node_idx];
 
-                    const auto key = game::Ship_Key_At_Row(game::current_state, node.ship_idx);
+                    const auto key = game::Ship_Key_At_Slot(game::current_state, node.ship_idx);
                     if (key == game::NO_SHIP) continue;
                     if (node.selected) MOX::fleet_selected_ships.insert(key);
                     else MOX::fleet_selected_ships.erase(key);

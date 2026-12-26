@@ -40,6 +40,67 @@ namespace {
     }
 }
 
+DOCTEST_TEST_CASE("monster report prepares its payload and clears only the acknowledged target") {
+    test::s_game_state fixture;
+    auto world = std::make_unique<game::s_game_state>();
+    world->stardate = 35002;
+    world->next_star_id = 70000;
+    world->next_planet_id = 71000;
+    const auto target = Add_Colony_(*world, game::id_player{0});
+    const auto other = Add_Colony_(*world, game::id_player{1});
+    auto& event = world->events.records[EVENT_SPACE_DRAGON];
+    event.status = 4;
+    event.colony_target = target.colony;
+    event.planet_target = target.planet;
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    const auto prepared = EVENTS::Prepare_Event_Report(*world, EVENT_SPACE_DRAGON);
+    DOCTEST_REQUIRE(prepared);
+    DOCTEST_REQUIRE(prepared->acknowledgment);
+    DOCTEST_CHECK(prepared->subtype == 3);
+    DOCTEST_CHECK(prepared->text.colony == target.colony);
+    DOCTEST_CHECK(prepared->text.planet == target.planet);
+    DOCTEST_CHECK(event.planet_target == target.planet);
+    event.planet_target = other.planet;
+    DOCTEST_CHECK_FALSE(EVENTS::Acknowledge_Event_Report(*world, *prepared->acknowledgment));
+    DOCTEST_CHECK(event.planet_target == other.planet);
+    event.planet_target = target.planet;
+    DOCTEST_REQUIRE(EVENTS::Acknowledge_Event_Report(*world, *prepared->acknowledgment));
+    DOCTEST_CHECK(event.planet_target == game::NO_PLANET);
+    DOCTEST_CHECK(game::current_state == *live);
+}
+
+DOCTEST_TEST_CASE("dragon bribery relocates the selected hull before charging the supplied player") {
+    test::s_game_state fixture;
+    test::s_saved_value cost{COMBFIND::dragon_bribe_bc};
+    COMBFIND::dragon_bribe_bc = 50;
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    world.player_count = 1;
+    const auto origin = game::Create_Star(world);
+    const auto destination = game::Create_Star(world);
+    DOCTEST_REQUIRE((origin && destination));
+    world.stars.at(*destination).x = 90;
+    constexpr game::id_player payer{0};
+    constexpr game::id_ship dragon{90000};
+    s_ship_data ship{.id = dragon};
+    ship.owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_DRAGON);
+    ship.position.Set({game::e_ship_location::at_star, *origin});
+    ship_slots::Resize(world, 1);
+    ship_slots::Put(world, 0, ship);
+    auto& player = world.players[payer.id];
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    const game::s_star_destination from{game::e_star_destination::star, *origin}, to{game::e_star_destination::star, *destination};
+    player.bc = 49;
+    DOCTEST_CHECK_FALSE(COMBFIND::Apply_Dragon_Bribe(world, payer, from, to));
+    DOCTEST_CHECK(world.ships.at(dragon) == ship);
+    DOCTEST_CHECK(player.bc == 49);
+    player.bc = 100;
+    DOCTEST_REQUIRE(COMBFIND::Apply_Dragon_Bribe(world, payer, from, to));
+    DOCTEST_CHECK(world.ships.at(dragon).position.star_id == *destination);
+    DOCTEST_CHECK(player.bc == 50);
+    DOCTEST_CHECK(game::current_state == *live);
+}
+
 DOCTEST_TEST_CASE("ongoing event notices use the supplied world and preserve recipient order") {
     test::s_game_state fixture;
     auto first = std::make_unique<game::s_game_state>();
@@ -690,6 +751,22 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
     const game::s_tech_grant_context tech_grant{};
     game::current_state = world;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    DOCTEST_SUBCASE("a chosen bombing result cannot consume a replacement colony") {
+        results.bomb.attacker = ship.owner;
+        results.bomb.colony_id = target.colony;
+        results.bomb.colony_wiped_out = 1;
+        using choice = COMBFIND::e_colony_choice;
+        const auto before = std::make_unique<game::s_game_state>(world);
+        DOCTEST_CHECK_FALSE(COMBFIND::Apply_Chosen_Colony_Outcome(world, {target.colony, capital.planet, target.star, defender},
+            attacker, fleet, choice::bombing_result, presence, results, tech_grant));
+        DOCTEST_CHECK(world == *before);
+        DOCTEST_REQUIRE(COMBFIND::Apply_Chosen_Colony_Outcome(world, {target.colony, target.planet, target.star, defender},
+            attacker, fleet, choice::bombing_result, presence, results, tech_grant));
+        DOCTEST_CHECK_FALSE(world.colonies.contains(target.colony));
+        DOCTEST_CHECK(world.colonies.contains(capital.colony));
+        DOCTEST_CHECK(presence.players[defender.id].colony_count == 0);
+    }
 
     DOCTEST_SUBCASE("an eligible defender offers the system without using the hits or transports") {
         const COMBFIND::s_colony_victory_effects effects{

@@ -91,7 +91,7 @@ namespace maintain {
                     for (int32_t k = 0; k < player_count; ++k) {
                         if (eligible_players[k]) {
                             worths[j] += AIPOWER::Ship_Strength_Vs_Ships(&state, state.rules.strategic_combat_flag,
-                                game::Ship_Key_At_Row(state, j), factions::From_Player(state.players[k].id));
+                                game::Ship_Key_At_Slot(state, j), factions::From_Player(state.players[k].id));
                         }
                     }
                     worths[j] = worths[j] / ((ship.d.size + 1) * eligible_count);

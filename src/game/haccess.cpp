@@ -65,7 +65,7 @@ namespace HACCESS {
         for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.ship_slots.size()); ++i) {
             if (game::current_state.ship_slots[i] == ::game::NO_SHIP) continue;
             // Status >= 3 typically indicates the ship is inactive/destroyed
-            const auto key = game::Ship_Key_At_Row(game::current_state, i);
+            const auto key = game::Ship_Key_At_Slot(game::current_state, i);
             if (ship_slots::At(game::current_state, i).status < 3 && MOX::fleet_box_ship_ids.contains(key)) {
                 const auto target_owner = Ship_Owner(i);
 
@@ -414,7 +414,7 @@ namespace HACCESS {
     }
 
     int16_t Ship_Stack_From_Ship_Key(game::id_ship ship) {
-        const auto row = game::Ship_Row(game::current_state, ship);
+        const auto row = game::Ship_Slot(game::current_state, ship);
         if (row < 0) return -1;
         for (int16_t stack = 0; stack < MOX::ship_stack_count && stack < std::ssize(MOX::ship_stack_start); ++stack) {
             int16_t node = MOX::ship_stack_start[stack];
@@ -468,7 +468,7 @@ namespace HACCESS {
 
             do {
                 // Check if ship from this stack is in the saved ship collection
-                const auto key = game::Ship_Key_At_Row(game::current_state, MOX::ship_node[node_idx].ship_idx);
+                const auto key = game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[node_idx].ship_idx);
                 if (MOX::fleet_box_ship_ids.contains(key)) {
                     MOX::fleet_box_ship_stack = stack_idx;
                     found = true;
@@ -715,7 +715,7 @@ namespace HACCESS {
         if ((MOX::ship_stack_count > 0) && (MOX::fleet_box.count > 0)) {
             for (int16_t saved_ship_idx = 0; saved_ship_idx < MOX::fleet_box.count; ++saved_ship_idx) {
                 const int32_t ship_node_idx = MOX::fleet_movement_icon[saved_ship_idx].ship_node_idx;
-                const auto key = game::Ship_Key_At_Row(game::current_state, MOX::ship_node[ship_node_idx].ship_idx);
+                const auto key = game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[ship_node_idx].ship_idx);
                 if (key != game::NO_SHIP) MOX::fleet_box_ship_ids.insert(key);
             }
         }
@@ -726,7 +726,7 @@ namespace HACCESS {
         if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
             const int32_t ship_node_idx = MOX::fleet_movement_icon[0].ship_node_idx;
             MAINSCR::hotseat_fleet_box[player.id].stack_ship_id =
-                game::Ship_Key_At_Row(game::current_state, MOX::ship_node[ship_node_idx].ship_idx);
+                game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[ship_node_idx].ship_idx);
             return;
         }
 

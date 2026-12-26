@@ -3189,7 +3189,7 @@ namespace OFFICER {
             }
         }
 
-        const auto ship_idx = game::Ship_Row(state, id);
+        const auto ship_idx = game::Ship_Slot(state, id);
         if (ship_idx >= 0) {
             std::optional<orion2re::lua::game::s_ship_generation_scope> generations;
             if (&state != &current_state) generations.emplace(state.ship_generations.data());

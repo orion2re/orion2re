@@ -86,6 +86,9 @@ namespace REPORT {
      * @param show_messages True to display queued report UI.
      */
     int8_t __cdecl Has_Report(game::id_player player_idx, bool show_messages);
+    bool Acknowledge_Report(game::s_game_state& world, int32_t date, int16_t slot, const s_report& displayed);
+    bool Acknowledge_Discovery(game::s_game_state& world, int32_t date, game::id_star star,
+        game::id_player player, int8_t displayed_special, bool clear_special);
 
     /**
      * Formats a report record into a displayable text buffer.

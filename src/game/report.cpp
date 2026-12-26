@@ -666,7 +666,18 @@ namespace REPORT {
         return has_special;
     }
 
+    bool Acknowledge_Discovery(game::s_game_state& world, int32_t date, game::id_star star,
+        game::id_player player, int8_t displayed_special, bool clear_special) {
+        const auto live = world.stars.find(star);
+        if (world.stardate != date || player.id >= MAX_PLAYERS || live == world.stars.end() ||
+            live->second.system_special != displayed_special) return false;
+        live->second.just_visited.reset(player);
+        if (clear_special) live->second.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+        return true;
+    }
+
     int8_t __cdecl Explored_New_Star(game::id_player player_key, int8_t show_popup) {
+        if (player_key.id >= MAX_PLAYERS) return 0;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         for (const auto star_id : game::current_state.star_order) {
             s_star_data* star = &game::current_state.stars.at(star_id);
@@ -676,22 +687,20 @@ namespace REPORT {
             if ((star->just_visited.test_slot(player_idx)) != 0 || has_special != 0) {
                 // If telepathic and the star discovery is not a special, clear discovery flag and skip report
                 if (game::current_state.players[player_idx].traits[27] != 0 && has_special == 0) {
-                    star->just_visited.reset_slot(player_idx);
+                    Acknowledge_Discovery(game::current_state, game::current_state.stardate, star_id, player_key, star->system_special, false);
                     return 0;
                 }
 
                 if (show_popup != 0) {
+                    const auto date = game::current_state.stardate;
+                    const auto displayed_special = star->system_special;
                     MOVEBOX::Remove_Box_Check();
                     char special_type = REPORT::Draw_Special(star, player_key);
                     int16_t star_idx = game::Star_Row(game::current_state, star->id);
                     MAINPUPS::New_System_Discovery_Popup(star_idx, (int16_t)special_type);
 
                     // Mark as no longer "just visited" after reporting
-                    star->just_visited.reset_slot(player_idx);
-
-                    if (has_special != 0) {
-                        star->system_special = SYSTEM_SPECIAL_NO_SPECIAL;
-                    }
+                    Acknowledge_Discovery(game::current_state, date, star_id, player_key, displayed_special, has_special != 0);
                 }
                 return 1;
             }
@@ -870,6 +879,13 @@ namespace REPORT {
         }
     }
 
+    bool Acknowledge_Report(game::s_game_state& world, int32_t date, int16_t slot, const s_report& displayed) {
+        if (date != world.stardate || slot < 0 || slot >= world.report_count || slot >= std::ssize(world.reports) ||
+            displayed.recipient == game::NO_PLAYER || world.reports[slot] != displayed) return false;
+        world.reports[slot].recipient = game::NO_PLAYER;
+        return true;
+    }
+
     int8_t __cdecl Has_Report(game::id_player player_key, bool show_messages) {
         int8_t status = 0;
         char buf[200];
@@ -877,10 +893,11 @@ namespace REPORT {
         auto& state = game::current_state;
         if (state.report_count > 0) {
             for (int16_t i = 0; i < state.report_count; ++i) {
-                auto& report = state.reports[i];
+                const auto report = state.reports[i];
                 if (report.recipient == player_key) {
                     status = 1;
                     if (show_messages) {
+                        const auto date = state.stardate;
                         bool report_handled = false;
 
                         // Check for special report type (steal tech)
@@ -903,7 +920,7 @@ namespace REPORT {
                             GENDRAW::Message_Box(buf);
                         }
 
-                        report.recipient = game::NO_PLAYER;
+                        Acknowledge_Report(state, date, i, report);
                     }
                 }
             }

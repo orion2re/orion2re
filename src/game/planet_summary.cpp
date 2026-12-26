@@ -1020,8 +1020,8 @@ namespace PLNTSUM {
                     // Preserve the old preference for the later roster row.
                     const auto colony = planet_summary[i].best_colony_ship.get();
                     const auto outpost = planet_summary[i].best_outpost_ship.get();
-                    const auto colony_row = game::Ship_Row(game::current_state, colony);
-                    const auto outpost_row = game::Ship_Row(game::current_state, outpost);
+                    const auto colony_row = game::Ship_Slot(game::current_state, colony);
+                    const auto outpost_row = game::Ship_Slot(game::current_state, outpost);
                     if (outpost_row > colony_row) best_ship = outpost;
                     else if (colony_row >= 0) best_ship = colony;
                 }

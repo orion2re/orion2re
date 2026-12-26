@@ -477,9 +477,9 @@ namespace AI_SNOOPS_DEBUG {
             g_dest_star = std::clamp(g_dest_star, 0, (int)std::ssize(game::current_state.stars) - 1);
             ImGui::SliderInt("Ship", &g_ship, 0, static_cast<int16_t>(game::current_state.ship_slots.size()) - 1);
             ImGui::SliderInt("Destination", &g_dest_star, 0, std::ssize(game::current_state.stars) - 1);
-            const auto turns = AIDATA::Ship_N_Turns_To(routes, game::Ship_Key_At_Row(game::current_state, g_ship), game::Star_Key_At_Row(game::current_state, g_dest_star));
+            const auto turns = AIDATA::Ship_N_Turns_To(routes, game::Ship_Key_At_Slot(game::current_state, g_ship), game::Star_Key_At_Row(game::current_state, g_dest_star));
             ImGui::Text("Direct turns: %s", turns ? std::to_string(*turns).c_str() : "unreachable");
-            auto entry = routes->ship_intermediate.find(AIDATA::Ship_Route_Key(game::Ship_Key_At_Row(game::current_state, g_ship), game::Star_Key_At_Row(game::current_state, g_dest_star)));
+            auto entry = routes->ship_intermediate.find(AIDATA::Ship_Route_Key(game::Ship_Key_At_Slot(game::current_state, g_ship), game::Star_Key_At_Row(game::current_state, g_dest_star)));
             if (entry == routes->ship_intermediate.end()) {
                 ImGui::TextDisabled("Intermediate route not computed.");
                 return;

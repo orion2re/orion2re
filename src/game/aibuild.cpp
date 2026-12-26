@@ -140,11 +140,11 @@ namespace AIBUILD {
 
                 if (ship->d.ship_type == SHIP_TYPE_COMBAT) {
                     const auto opponents = Opponents(world, difficulty);
-                    int32_t strength = (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Row(world, i)], &ai->players[owner].empire, ship);
+                    int32_t strength = (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Slot(world, i)], &ai->players[owner].empire, ship);
                     needs.combat_strength.total += strength;
 
                     if (ship->status != 6) {
-                        needs.combat_strength.excluding_queued_builds += (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Row(world, i)], &ai->players[owner].empire, ship);
+                        needs.combat_strength.excluding_queued_builds += (int32_t)Mean_Ship_Strength(&opponents, &ai->ships[game::Ship_Key_At_Slot(world, i)], &ai->players[owner].empire, ship);
                     }
 
                     needs.ship_sizes.ship_counts[(int32_t)ship->d.size]++;

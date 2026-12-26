@@ -52,7 +52,7 @@ namespace game {
             const auto rank = order->ranks.find(key);
             if (rank != order->ranks.end()) return rank->second;
         }
-        return Ship_Row(state, key);
+        return Ship_Slot(state, key);
     }
 
     struct s_combat_fleets {

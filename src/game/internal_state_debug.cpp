@@ -1104,7 +1104,7 @@ namespace INTERNAL_STATE_DEBUG {
                 case EVENT_TARGET_SHIP: {
                     auto key = g_event_draft.ship_target;
                     if (Input_U32_("Target ship ID", &key.id)) {
-                        const auto row = game::Ship_Row(current_state, key);
+                        const auto row = game::Ship_Slot(current_state, key);
                         g_event_draft.ship_target = key;
                         g_event_draft.target_id = row;
                     }

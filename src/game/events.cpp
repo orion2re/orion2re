@@ -30,7 +30,7 @@ namespace EVENTS {
         return result;
     }
     namespace {
-        int16_t deferred_monster_event_target = -1;
+        std::optional<s_event_ack> deferred_monster_event_target;
 
         s_ship_data* Find_Event_Ship(game::s_game_state& state, const s_event_data& event) {
             const auto entry = state.ships.find(event.ship_target);
@@ -151,7 +151,7 @@ namespace EVENTS {
 
     void Init_Events(game::s_game_state& state, uint32_t stardate) {
         state.events = {.last_event_stardate = stardate};
-        if (&state == &game::current_state) deferred_monster_event_target = -1;
+        if (&state == &game::current_state) deferred_monster_event_target.reset();
     }
 
     int16_t Event_Check_Space_Anomaly(const game::s_game_state& state, game::id_colony colony_id) {
@@ -2060,10 +2060,20 @@ namespace EVENTS {
     }
 
     void __cdecl Clear_Deferred_Monster_Event_Target() {
-        if (deferred_monster_event_target != -1) {
-            game::current_state.events.records[deferred_monster_event_target].planet_target = game::NO_PLANET;
-            deferred_monster_event_target = -1;
+        if (deferred_monster_event_target) {
+            Acknowledge_Event_Report(game::current_state, *deferred_monster_event_target);
+            deferred_monster_event_target.reset();
         }
+    }
+
+    bool Acknowledge_Event_Report(game::s_game_state& world, const s_event_ack& ack) {
+        if (ack.date != world.stardate || ack.event < EVENT_SPACE_AMOEBA || ack.event > EVENT_SPACE_HYDRA) return false;
+        auto& event = world.events.records[ack.event];
+        if (event.status != ack.status || event.planet_target != ack.planet || event.star_target != ack.star) return false;
+        if (ack.status == 4 && ack.planet != game::NO_PLANET) event.planet_target = game::NO_PLANET;
+        else if (ack.status == 6) event.star_target = game::NO_STAR;
+        else return false;
+        return true;
     }
 
     void __cdecl Load_Event_Picture(int16_t event_id) {
@@ -2115,13 +2125,14 @@ namespace EVENTS {
         }
     }
 
-    void __cdecl Setup_Next_Event(int16_t event_id) {
-        auto& event_data = game::current_state.events.records;
+    std::optional<s_event_report> Prepare_Event_Report(game::s_game_state& world, int16_t event_id) {
+        if (event_id < 0 || event_id >= EVENT_COUNT) return std::nullopt;
+        const auto& event_data = world.events.records;
         int16_t event_subtype = -1;
         const auto& event = event_data[event_id];
         const auto player = event.player;
         s_gnn_template_inputs text{.subject = player};
-        char text_buffer[40];
+        std::optional<s_event_ack> acknowledgment;
 
         switch (event_id) {
             case EVENT_DERELICT:
@@ -2134,7 +2145,7 @@ namespace EVENTS {
                 break;
             case EVENT_CLIMATIC_CHANGE:
                 event_subtype = 0;
-                text.colony = game::current_state.planets.at(event.planet_target).colony_id;
+                text.colony = world.planets.at(event.planet_target).colony_id;
                 break;
             case EVENT_COMET:
                 text.colony = event.colony_target;
@@ -2203,25 +2214,25 @@ namespace EVENTS {
             case EVENT_INDUSTRIAL_ACCIDENT:
                 event_subtype = 0;
                 text.planet = event.planet_target;
-                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
+                text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
                 break;
             case EVENT_MINERAL_DEPLETION:
                 text.named_player = player;
                 event_subtype = 0;
                 text.planet = event.planet_target;
-                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
-                text.primary_value = game::current_state.planets.at(text.planet).mineral_class;
+                text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                text.primary_value = world.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MINERAL_DEPOSIT:
                 event_subtype = 0;
                 text.planet = event.planet_target;
-                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
-                text.primary_value = game::current_state.planets.at(text.planet).mineral_class;
+                text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                text.primary_value = world.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MUTINY:
                 break;
             case EVENT_PIRATE_ACTIVITY:
-                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.star_row = game::Star_Row(world, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2229,7 +2240,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_PIRATE_RAID:
-                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.star_row = game::Star_Row(world, event.star_target);
                 text.primary_value = event.amount;
                 event_subtype = 0;
                 break;
@@ -2268,13 +2279,8 @@ namespace EVENTS {
                         event_subtype = 3;
                         text.colony = event.colony_target;
                         text.planet = event.planet_target;
-                        text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
-
-                        if (MOX::game_type == 1) {
-                            deferred_monster_event_target = event_id;
-                        } else {
-                            event_data[event_id].planet_target = game::NO_PLANET;
-                        }
+                        text.star_row = game::Star_Row(world, world.planets.at(text.planet).star_id);
+                        acknowledgment = s_event_ack{event_id, event.status, world.stardate, event.planet_target, event.star_target};
                     }
                 } else if (event_data[event_id].status == 5) {
                     if (event_data[event_id].amount == -1) {
@@ -2283,12 +2289,12 @@ namespace EVENTS {
                         event_subtype = 1;
                     }
                 } else if (event_data[event_id].status == 6) {
-                    event_data[event_id].star_target = game::NO_STAR;
+                    acknowledgment = s_event_ack{event_id, event.status, world.stardate, event.planet_target, event.star_target};
                     event_subtype = 0;
                 }
                 break;
             case EVENT_SUPERNOVA:
-                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.star_row = game::Star_Row(world, event.star_target);
                 text.primary_value = event.turn_count;
                 text.secondary_value = event.amount;
                 if (event_data[event_id].status == 4) {
@@ -2304,7 +2310,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_TIME_SPACE_ANOMALY:
-                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.star_row = game::Star_Row(world, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2324,10 +2330,10 @@ namespace EVENTS {
                 text.primary_value = event.target_id; // Ships moved.
                 text.star_row = event.amount == UNSTABLE_WORMHOLE_ANTARES &&
                     event_data[event_id].star_target == game::NO_STAR
-                    ? game::ANTARES_POSITION : game::Star_Row(game::current_state, event_data[event_id].star_target);
+                    ? game::ANTARES_POSITION : game::Star_Row(world, event_data[event_id].star_target);
                 break;
             case EVENT_EMPIRE_DESTROYED:
-                event_subtype = (int16_t)(game_random::Random(4) - 1);
+                event_subtype = (int16_t)(game_random::Random(world, 4) - 1);
                 break;
             case EVENT_EMPIRE_GROWN_IN_STRENGTH:
                 event_subtype = event_data[event_id].amount;
@@ -2340,25 +2346,35 @@ namespace EVENTS {
                 event_subtype = event_data[event_id].amount;
                 break;
             case EVENT_ORION_VISITED:
-                event_subtype = (int16_t)(game_random::Random(4) - 1);
+                event_subtype = (int16_t)(game_random::Random(world, 4) - 1);
                 text.named_player = player;
                 break;
             case EVENT_ANTARANS_DEFEATED:
-                event_subtype = (int16_t)(game_random::Random(4) - 1);
+                event_subtype = (int16_t)(game_random::Random(world, 4) - 1);
                 break;
             case EVENT_EMPIRE_SURRENDERS:
                 text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
-                event_subtype = (int16_t)(game_random::Random(4) - 1);
+                event_subtype = (int16_t)(game_random::Random(world, 4) - 1);
                 break;
             case EVENT_REBEL_ASSIMILATION:
-                event_subtype = (int16_t)(game_random::Random(4) - 1);
+                event_subtype = (int16_t)(game_random::Random(world, 4) - 1);
                 text.named_player = legacy_world::Decode_Player_Slot(event.target_id);
                 break;
             default:
                 break;
         }
 
-        if (event_subtype != -1) {
+        if (event_subtype == -1) return std::nullopt;
+        return s_event_report{event_subtype, text, acknowledgment};
+    }
+
+    void __cdecl Setup_Next_Event(int16_t event_id) {
+        auto& world = game::current_state;
+        if (const auto report = Prepare_Event_Report(world, event_id)) {
+            if (const auto& ack = report->acknowledgment) {
+                if (MOX::game_type == 1 && ack->status == 4) deferred_monster_event_target = ack;
+                else Acknowledge_Event_Report(world, *ack);
+            }
             if (MOX::settings.show_gnn_report == 1) {
                 if (current_event == 0) {
                     Start_Main_Event();
@@ -2380,12 +2396,13 @@ namespace EVENTS {
                 Load_Event_Picture(event_id);
             }
 
-            Get_Event_Message(event_id + 2, event_subtype, text, event_message, sizeof(event_message));
+            Get_Event_Message(event_id + 2, report->subtype, report->text, event_message, sizeof(event_message));
             event_status_flag = 0;
 
             if (MOX::settings.show_gnn_report == 1) {
                 Drive_Event_Screen();
             } else {
+                char text_buffer[40];
                 JIM::Get_Text_Message("jimtext.lbx", 29, text_buffer, sizeof(text_buffer));
                 MAINSCR::Mini_Main_Screen_Text_Box(text_buffer, event_message);
                 fields::Clear_Fields();

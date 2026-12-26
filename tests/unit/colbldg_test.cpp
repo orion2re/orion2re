@@ -620,7 +620,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reser
         COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
-    const auto ship_idx = game::Ship_Row(game::current_state, key);
+    const auto ship_idx = game::Ship_Slot(game::current_state, key);
     DOCTEST_REQUIRE(ship_idx == 2);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == 3);
     DOCTEST_CHECK(ship_slots::Owner(game::current_state, 1) == factions::From_Legacy(2));
@@ -696,7 +696,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation reuses only an owne
         COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
-    const auto ship_idx = game::Ship_Row(game::current_state, key);
+    const auto ship_idx = game::Ship_Slot(game::current_state, key);
     DOCTEST_REQUIRE(ship_idx == 1);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].status == 5);

@@ -626,14 +626,14 @@ DOCTEST_TEST_CASE("new nonplayer ship lifetime advances Lua slot generation") {
 
     const auto first = SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(first != game::NO_SHIP);
-    DOCTEST_CHECK(game::Ship_Row(game::current_state, first) == 0);
+    DOCTEST_CHECK(game::Ship_Slot(game::current_state, first) == 0);
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(0) == 1);
 
     test_ships::Rows(game::current_state)[0].status = 5;
     const auto second = SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(second != game::NO_SHIP);
     DOCTEST_CHECK(second != first);
-    DOCTEST_CHECK(game::Ship_Row(game::current_state, second) == 0);
+    DOCTEST_CHECK(game::Ship_Slot(game::current_state, second) == 0);
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(0) == 2);
 }
 

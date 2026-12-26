@@ -567,7 +567,7 @@ namespace orion2re::lua::game::internal {
     }
 
     void Push_Ship(lua_State* lua_state, std::int16_t ship_id) {
-        Push_Active_Ship_Key_(lua_state, ::game::Ship_Key_At_Row(current_state, ship_id));
+        Push_Active_Ship_Key_(lua_state, ::game::Ship_Key_At_Slot(current_state, ship_id));
     }
 
     bool Read_Ship_Storage_Reference(lua_State* lua_state,

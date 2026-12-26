@@ -415,7 +415,7 @@ DOCTEST_TEST_CASE("recall targets the dispatched ship with or without an idle al
                 int16_t row = PLNTSUM::Planet_Summary_List_Id(game::id_planet{0});
                 DOCTEST_REQUIRE(row >= 0);
                 // These are deliberately not the dispatched ship.
-                const auto free_key = game::Ship_Key_At_Row(game::current_state, free_ship);
+                const auto free_key = game::Ship_Key_At_Slot(game::current_state, free_ship);
                 PLNTSUM::planet_summary[row].best_colony_ship = free_key;
                 PLNTSUM::planet_summary[row].best_outpost_ship = free_key;
                 PLNTSUM::send_choice = idle ? (type == SHIP_TYPE_COLONY ? 0 : 1) : -1;

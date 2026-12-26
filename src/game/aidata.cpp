@@ -167,15 +167,15 @@ namespace AIDATA {
                     for (int p = 0; p < world.player_count; ++p) {
                         if (owner != p && world.players[p].eliminated == 0) {
                             if (ship.d.ship_type == SHIP_TYPE_COMBAT) {
-                                uint16_t str = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(&world, strategic_combat, game::Ship_Key_At_Row(world, i), factions::From_Player(world.players[p].id));
-                                ai->ships[game::Ship_Key_At_Row(world, i)].strengths[p] = str;
+                                uint16_t str = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(&world, strategic_combat, game::Ship_Key_At_Slot(world, i), factions::From_Player(world.players[p].id));
+                                ai->ships[game::Ship_Key_At_Slot(world, i)].strengths[p] = str;
                                 if (player_owned) {
                                     ai->players[owner].empire.strength_vs_player[p] += str;
                                 }
-                                ai->ships[game::Ship_Key_At_Row(world, i)].strengths_in_nebula[p] = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(&world, strategic_combat, game::Ship_Key_At_Row(world, i), factions::From_Player(world.players[p].id));
-                                AIPOWER::Ship_Strength_Vs_Planetary_Shield(&world, strategic_combat, game::Ship_Key_At_Row(world, i), ai->ships[game::Ship_Key_At_Row(world, i)].bomb_strengths);
+                                ai->ships[game::Ship_Key_At_Slot(world, i)].strengths_in_nebula[p] = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships_In_Nebula(&world, strategic_combat, game::Ship_Key_At_Slot(world, i), factions::From_Player(world.players[p].id));
+                                AIPOWER::Ship_Strength_Vs_Planetary_Shield(&world, strategic_combat, game::Ship_Key_At_Slot(world, i), ai->ships[game::Ship_Key_At_Slot(world, i)].bomb_strengths);
                                 if (player_owned && turn_idx < FORECAST_TURN_COUNT) {
-                                    uint16_t cur_str = in_nebula ? ai->ships[game::Ship_Key_At_Row(world, i)].strengths_in_nebula[p] : ai->ships[game::Ship_Key_At_Row(world, i)].strengths[p];
+                                    uint16_t cur_str = in_nebula ? ai->ships[game::Ship_Key_At_Slot(world, i)].strengths_in_nebula[p] : ai->ships[game::Ship_Key_At_Slot(world, i)].strengths[p];
                                     star_assessment.enroute_strengths[owner][p][turn_idx] += cur_str;
                                 }
                             }
@@ -204,7 +204,7 @@ namespace AIDATA {
             int owner = factions::Legacy_Code(ship_slots::At(world, i).owner);
             if (owner >= 0 && owner < MAX_PLAYERS) {
                 for (int p = 0; p < world.player_count; ++p) {
-                    world.players[owner].total_ship_strength[p] += ai->ships[game::Ship_Key_At_Row(world, i)].strengths[p];
+                    world.players[owner].total_ship_strength[p] += ai->ships[game::Ship_Key_At_Slot(world, i)].strengths[p];
                 }
             }
         }
@@ -416,12 +416,12 @@ namespace AIDATA {
             if (world.ship_slots[i] == ::game::NO_SHIP) continue;
             s_ship_data* ship = &ship_slots::At(world, i);
             if (ship->d.ship_type == SHIP_TYPE_COMBAT && factions::Legacy_Code(ship->owner) >= 0 && factions::Legacy_Code(ship->owner) < world.player_count && ship->status < 3 && ship->mission != 4 /* SHIP_MISSION_SCRAP */) {
-                ai->combat_ships.push_back(game::Ship_Key_At_Row(world, i));
+                ai->combat_ships.push_back(ship->id);
                 if (ship->status == 0) {
                     int32_t d = Refit_Desirability(&world.players.at(factions::Player(ship->owner).id), &ai->players.at(factions::Player(ship->owner).id).technology, ship);
-                    ai->ships[game::Ship_Key_At_Row(world, i)].refit_desirability = d;
+                    ai->ships[ship->id].refit_desirability = d;
                     if (d != 0) {
-                        ai->players.at(factions::Player(ship->owner).id).refits.push_back({game::Ship_Key_At_Row(world, i), d});
+                        ai->players.at(factions::Player(ship->owner).id).refits.push_back({ship->id, d});
                     }
                 }
             }

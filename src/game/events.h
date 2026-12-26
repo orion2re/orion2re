@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include "planning_context.h"
 namespace game { struct s_game_state; struct s_tech_grant_context; }
 namespace SHIPS { struct s_nonplayer_placement; }
@@ -213,6 +214,20 @@ namespace EVENTS {
     void __cdecl Load_Event_Picture(int16_t event_id);
 
     /** Prepares and presents the next pending event report. */
+    struct s_event_ack {
+        int16_t event;
+        int8_t status;
+        int32_t date;
+        game::id_planet planet;
+        game::id_star star;
+    };
+    struct s_event_report {
+        int16_t subtype;
+        s_gnn_template_inputs text;
+        std::optional<s_event_ack> acknowledgment;
+    };
+    std::optional<s_event_report> Prepare_Event_Report(game::s_game_state& world, int16_t event_id);
+    bool Acknowledge_Event_Report(game::s_game_state& world, const s_event_ack& acknowledgment);
     void __cdecl Setup_Next_Event(int16_t event_id);
 
     /** Reinitializes the event table after a full cleanup checkpoint. */

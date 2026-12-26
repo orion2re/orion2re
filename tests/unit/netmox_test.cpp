@@ -2067,10 +2067,10 @@ DOCTEST_TEST_CASE("combat participants retain host order without replacing guest
     const auto order = combat_ship_sync::Participant_Order(batch, destination);
     combat_ship_sync::Apply_Batch(state, batch);
     DOCTEST_CHECK(state.ship_slots.size() == 5);
-    DOCTEST_CHECK(game::Ship_Row(state, first) == 1);
-    DOCTEST_CHECK(game::Ship_Row(state, second) == 0);
-    DOCTEST_CHECK(game::Ship_Row(state, nonparticipant) == 2);
-    DOCTEST_CHECK(game::Ship_Row(state, new_ship) == 4);
+    DOCTEST_CHECK(game::Ship_Slot(state, first) == 1);
+    DOCTEST_CHECK(game::Ship_Slot(state, second) == 0);
+    DOCTEST_CHECK(game::Ship_Slot(state, nonparticipant) == 2);
+    DOCTEST_CHECK(game::Ship_Slot(state, new_ship) == 4);
     DOCTEST_CHECK(game::Find_Queued_Ship(state, product) == off_battle);
     DOCTEST_CHECK(game::Find_Leader_Ship(state, state.leaders.at(0)) == off_battle);
     DOCTEST_CHECK(*off_battle == off_battle_copy);

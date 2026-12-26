@@ -118,7 +118,7 @@ DOCTEST_TEST_CASE("intermediate routes and wormhole departures use the supplied 
     test_ships::Rows(state).Swap_Rows(0, 1);
     auto& routed_record = test_ships::Rows(state)[1];
     routed_record.x = 120;
-    DOCTEST_CHECK(game::Ship_Key_At_Row(world, 0) == game::NO_SHIP);
+    DOCTEST_CHECK(game::Ship_Key_At_Slot(world, 0) == game::NO_SHIP);
     DOCTEST_CHECK([&] { const auto entry = world.ships.find(Ship_Id(0)); return entry == world.ships.end() ? nullptr : &entry->second; }() == nullptr);
     for (const auto key : {source, stop, target}) {
         ai.stars[key].in_range = ai.stars[key].in_extended_range = game::player_bitmap::From_Byte(1);

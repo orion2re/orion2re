@@ -210,7 +210,7 @@ namespace AIMOVE {
                     if (status == 0) {
                         if ((ship_slots::At(*world, i).mission == 0 || ship_slots::At(*world, i).mission == 3) &&
                             ship_slots::At(*world, i).d.ship_type == SHIP_TYPE_COMBAT) {
-                            ship_indices[num_ships_selected] = game::Ship_Key_At_Row(*world, i);
+                            ship_indices[num_ships_selected] = game::Ship_Key_At_Slot(*world, i);
                             num_ships_selected++;
                         }
                         star_flags_0[loc] = 1;
@@ -575,14 +575,14 @@ namespace AIMOVE {
                     ship->mission != 4 && ship->mission != 5 &&
                     ship->mission != 6 && ship->mission != 7) {
                     if (SHIPMOVE::Can_Order_Ship(*world, *ship)) {
-                        ship_indices[num_ships] = game::Ship_Key_At_Row(*world, ship_idx);
+                        ship_indices[num_ships] = game::Ship_Key_At_Slot(*world, ship_idx);
                         num_ships++;
                     } else {
                         const auto destination = ships::Location(ship->position);
                         if (destination) {
                             auto point = stage_point_map.find(destination->star_id);
                             if (point != stage_point_map.end()) {
-                                stage_points[point->second].strength += (int16_t)Ship_Rough_Strength_At_Star(ai, ctx, game::Ship_Key_At_Row(*world, ship_idx), destination->star_id);
+                                stage_points[point->second].strength += (int16_t)Ship_Rough_Strength_At_Star(ai, ctx, game::Ship_Key_At_Slot(*world, ship_idx), destination->star_id);
                             }
                         }
                     }
@@ -936,7 +936,7 @@ namespace AIMOVE {
                         }
                     }
                     if (ship->status != 5) {
-                        transport_ships[num_transports] = game::Ship_Key_At_Row(*world, i);
+                        transport_ships[num_transports] = game::Ship_Key_At_Slot(*world, i);
                         num_transports++;
                     }
                 }
@@ -1129,12 +1129,12 @@ namespace AIMOVE {
             if (ship->d.ship_type == SHIP_TYPE_COLONY) {
                 if (factions::Legacy_Code(ship->owner) == i_ai) {
                     if (SHIPMOVE::Can_Order_Ship(*world, *ship)) {
-                        my_colony_ships.push_back(game::Ship_Key_At_Row(*world, i));
+                        my_colony_ships.push_back(game::Ship_Key_At_Slot(*world, i));
                     } else if (ship->status < 3) {
-                        competing_colony_ships.push_back(game::Ship_Key_At_Row(*world, i));
+                        competing_colony_ships.push_back(game::Ship_Key_At_Slot(*world, i));
                     }
                 } else if (ship->status < 3) {
-                    competing_colony_ships.push_back(game::Ship_Key_At_Row(*world, i));
+                    competing_colony_ships.push_back(game::Ship_Key_At_Slot(*world, i));
                 }
             }
         }
@@ -1500,7 +1500,7 @@ namespace AIMOVE {
                 {
                     const uint32_t star_idx = game::Star_Row(*world, location->star_id);
                     if (game::Has_Player_Colony(world->stars.at(location->star_id), i_ai)) {
-                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Row(*world, s), factions::From_Player(ctx->player_idx));
+                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Slot(*world, s), factions::From_Player(ctx->player_idx));
                         alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength += strength;
                         if (alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength == 0) {
                             alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength = 1;
@@ -1512,7 +1512,7 @@ namespace AIMOVE {
                 {
                     const uint32_t star_idx = game::Star_Row(*world, location->star_id);
                     if (game::Has_Player_Colony(world->stars.at(location->star_id), i_ai)) {
-                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Row(*world, s), factions::From_Player(ctx->player_idx));
+                        uint32_t strength = (uint16_t)AIPOWER::Ship_Strength_Vs_Ships(world, ctx->strategic_combat, game::Ship_Key_At_Slot(*world, s), factions::From_Player(ctx->player_idx));
                         alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength += strength;
                         if (alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength == 0) {
                             alien_str[star_idx][factions::Legacy_Code(ship->owner) - MAX_PLAYERS].strength = 1;
@@ -2180,7 +2180,7 @@ namespace AIMOVE {
                         s_ship_data* ship = &ship_slots::At(*world, i);
                         if (factions::Legacy_Code(ship->owner) == i_ai && ships::Same_Location(ship->position, lead->position)) {
                             if (ship->status < 3 && (ship->x == lead->x && ship->y == lead->y)) {
-                                const auto key = game::Ship_Key_At_Row(*world, i);
+                                const auto key = game::Ship_Key_At_Slot(*world, i);
                                 if (key == game::NO_SHIP) continue;
                                 strength += (int16_t)AIMOVE::Ship_Rough_Strength_At_Star(ai, ctx, key, star_id);
                                 fleet.push_back(key);
@@ -2242,7 +2242,7 @@ namespace AIMOVE {
                     s_ship_data* ship = &ship_slots::At(*world, i);
                     if (factions::Legacy_Code(ship->owner) == i_ai && ships::Same_Location(ship->position, lead->position)) {
                         if (ship->status < 3 && (ship->x == lead->x && ship->y == lead->y)) {
-                            const auto key = game::Ship_Key_At_Row(*world, i);
+                            const auto key = game::Ship_Key_At_Slot(*world, i);
                             if (key == game::NO_SHIP) continue;
                             ship->mission = 4;
                             fleet.push_back(key);

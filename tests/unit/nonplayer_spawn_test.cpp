@@ -78,7 +78,7 @@ namespace {
 
         const auto key = SHIPS::Set_Nonplayer_Ship_XY(0, type, &design, randomize_xy);
         DOCTEST_REQUIRE(key != game::NO_SHIP);
-        DOCTEST_CHECK(game::Ship_Row(game::current_state, key) == spawn_slot);
+        DOCTEST_CHECK(game::Ship_Slot(game::current_state, key) == spawn_slot);
         DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(spawn_slot) == generation + 1);
         const s_ship_data& spawned = test_ships::Rows(game::current_state)[spawn_slot];
         DOCTEST_CHECK((factions::Legacy_Code(spawned.owner) == type));

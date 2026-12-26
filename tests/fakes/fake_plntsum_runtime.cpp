@@ -183,7 +183,7 @@ namespace SHIPMOVE {
         auto* ship = keys.size() == 1 ? [&] { const auto entry = state.ships.find(keys.front()); return entry == state.ships.end() ? nullptr : &entry->second; }() : nullptr;
         const auto star = game::Destination_Row(state, destination);
         if (!ship || star < 0 || !info) return false;
-        TEST_PLNTSUM::moved_ship = game::Ship_Row(state, keys.front());
+        TEST_PLNTSUM::moved_ship = game::Ship_Slot(state, keys.front());
         TEST_PLNTSUM::moved_to_star = star;
         const auto kind = ship->position.kind == game::e_ship_location::at_star ? game::e_ship_location::at_star : game::e_ship_location::in_flight;
         ship->position.Set(legacy_world::Location_From_Slot(kind, star, std::ssize(state.stars)));
