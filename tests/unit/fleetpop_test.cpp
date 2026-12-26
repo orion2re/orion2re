@@ -60,16 +60,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     }
     ships[0].d.size = SHIP_SIZE_SMALL;
     ships[0].d.picture_num = 45;
-    ships[0].crew_experience = 600;
+    ships[0].crew_experience = 450;
     ships[1].d.picture_num = 4;
-    ships[1].crew_experience = 550;
+    ships[1].crew_experience = 400;
     ships[2].crew_experience = 170;
     ships[3].crew_experience = 190;
     ships[4].owner = MOX::PLAYER_NUM + 1;
     ships[5].location = 0;
     ships[6].status = 3;
     ships[7].d.ship_type = SHIP_TYPE_COLONY;
-    ships[7].crew_experience = 1000;
 
     for (int16_t i = 0; i < 4; ++i) {
         MOX::ship_node[i].ship_idx = i;
