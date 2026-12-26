@@ -344,7 +344,26 @@ namespace SHIPSTAK {
         const int16_t* left_words = (const int16_t*)left_entry;
         const int16_t* right_words = (const int16_t*)right_entry;
 
-        return (int)right_words[1] - (int)left_words[1];
+        const int type_order = (int)right_words[1] - (int)left_words[1];
+        if (type_order != 0) {
+            return type_order;
+        }
+
+        const auto& left_ship = MOX::ship[left_words[0]];
+        const auto& right_ship = MOX::ship[right_words[0]];
+        const bool left_is_combat = left_ship.d.ship_type == SHIP_TYPE_COMBAT;
+        const bool right_is_combat = right_ship.d.ship_type == SHIP_TYPE_COMBAT;
+        if (!left_is_combat || !right_is_combat) {
+            return (int)right_is_combat - (int)left_is_combat;
+        }
+
+        // Separate different hulls if their packed size/picture keys coincide.
+        const int size_order = (int)right_ship.d.size - (int)left_ship.d.size;
+        if (size_order != 0) {
+            return size_order;
+        }
+
+        return (int)right_ship.crew_experience - (int)left_ship.crew_experience;
     }
 
     void __cdecl Delete_Ship_Stack(int16_t stack_idx) {
