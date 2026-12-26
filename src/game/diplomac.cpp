@@ -597,70 +597,77 @@ namespace diplomac {
     }
 
     void Init_Diplomatic_Relations() {
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            for (int16_t j = 0; j < (int16_t)game::current_state.player_count; ++j) {
-                int32_t race_i = (uint8_t)game::current_state.players[i].race;
-                int32_t race_j = (uint8_t)game::current_state.players[j].race;
+        Init_Diplomatic_Relations(game::current_state);
+    }
+
+    void Init_Diplomatic_Relations(game::s_game_state& state) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            for (int16_t j = 0; j < state.player_count; ++j) {
+                int32_t race_i = (uint8_t)player.race;
+                int32_t race_j = (uint8_t)state.players[j].race;
 
                 int16_t relation_val = starting_relations[race_i][race_j];
-                game::current_state.players[i].relations[j] = (int8_t)relation_val;
-                game::current_state.players[i].base_relations[j] = game::current_state.players[i].relations[j];
+                player.relations[j] = (int8_t)relation_val;
+                player.base_relations[j] = player.relations[j];
 
-                game::current_state.players[i].treaty[j] = 0;
-                game::current_state.players[i].trade_treaty[j] = 0;
-                game::current_state.players[i].research_treaty[j] = 0;
-                game::current_state.players[i].first_contact[j] = 0;
-                game::current_state.players[i].diplomacy_severity[j] = 0;
-                game::current_state.players[i].diplomacy_incident[j] = 0;
-                game::current_state.players[i].diplomacy_value[j] = 0;
-                game::current_state.players[i].diplomacy_system[j] = game::Star_Key_At_Slot(game::current_state, 0);
-                game::current_state.players[i].treaty_modifier[j] = 0;
-                game::current_state.players[i].trade_modifier[j] = 0;
-                game::current_state.players[i].tech_exchange_modifier[j] = 0;
-                game::current_state.players[i].peace_modifier[j] = 0;
-                game::current_state.players[i].last_bad_diplomatic_incident[j] = 0;
-                game::current_state.players[i].broken_treaties_modifier[j] = 0;
-                game::current_state.players[i].threats[j] = 0;
-                game::current_state.players[i].trust_worthiness[j] = 0;
-                game::current_state.players[i].trust_breaker_player[j] = legacy_world::Decode_Player_Slot(-1);
-                game::current_state.players[i].last_diplomacy_threat_turn[j] = 0;
-                game::current_state.players[i].reward_amount[j] = 0;
-                game::current_state.players[i].reward_tech[j] = 0;
-                game::current_state.players[i].reward_attack_player[j] = legacy_world::Decode_Player_Slot(-1);
-                game::current_state.players[i].peace_duration[j] = 0;
-                game::current_state.players[i].tribute_treaty[j] = 0;
-                game::current_state.players[i].ship_war_losses[j] = 0;
-                game::current_state.players[i].colony_war_losses[j] = 0;
-                game::current_state.players[i].biological_weapons_flag[j] = 0;
-                game::current_state.players[i].time_since_last_attack[j] = 0;
-                game::current_state.players[i].dishonored_flag[j] = 0;
-                game::current_state.players[i].last_turn_treaty[j] = 0;
-                game::current_state.players[i].diplomacy_message[j] = 0;
-                game::current_state.players[i].diplomacy_proposal_request[j] = 0;
-                game::current_state.players[i].diplomacy_proposal_tribute_bribe[j] = 0;
-                game::current_state.players[i].diplomacy_proposal_tech_bribe1[j] = 0;
-                game::current_state.players[i].diplomacy_proposal_tech_bribe2[j] = 0;
-                game::current_state.players[i].diplomacy_proposal_gold_bribe[j] = 0;
-                game::current_state.players[i].diplomacy_proposal_war_player[j] = legacy_world::Decode_Player_Slot(0);
-                game::current_state.players[i].opportunity_planet_id[j] = game::NO_PLANET;
-                game::current_state.players[i].delayed_diplomacy_orders[j] = -1;
+                player.treaty[j] = 0;
+                player.trade_treaty[j] = 0;
+                player.research_treaty[j] = 0;
+                player.first_contact[j] = 0;
+                player.diplomacy_severity[j] = 0;
+                player.diplomacy_incident[j] = 0;
+                player.diplomacy_value[j] = 0;
+                player.diplomacy_system[j] = game::Star_Key_At_Slot(state, 0);
+                player.treaty_modifier[j] = 0;
+                player.trade_modifier[j] = 0;
+                player.tech_exchange_modifier[j] = 0;
+                player.peace_modifier[j] = 0;
+                player.last_bad_diplomatic_incident[j] = 0;
+                player.broken_treaties_modifier[j] = 0;
+                player.threats[j] = 0;
+                player.trust_worthiness[j] = 0;
+                player.trust_breaker_player[j] = game::NO_PLAYER;
+                player.last_diplomacy_threat_turn[j] = 0;
+                player.reward_amount[j] = 0;
+                player.reward_tech[j] = 0;
+                player.reward_attack_player[j] = game::NO_PLAYER;
+                player.peace_duration[j] = 0;
+                player.tribute_treaty[j] = 0;
+                player.ship_war_losses[j] = 0;
+                player.colony_war_losses[j] = 0;
+                player.biological_weapons_flag[j] = 0;
+                player.time_since_last_attack[j] = 0;
+                player.dishonored_flag[j] = 0;
+                player.last_turn_treaty[j] = 0;
+                player.diplomacy_message[j] = 0;
+                player.diplomacy_proposal_request[j] = 0;
+                player.diplomacy_proposal_tribute_bribe[j] = 0;
+                player.diplomacy_proposal_tech_bribe1[j] = 0;
+                player.diplomacy_proposal_tech_bribe2[j] = 0;
+                player.diplomacy_proposal_gold_bribe[j] = 0;
+                player.diplomacy_proposal_war_player[j] = legacy_world::Decode_Player_Slot(0);
+                player.opportunity_planet_id[j] = game::NO_PLANET;
+                player.delayed_diplomacy_orders[j] = -1;
 
-                npcdiplo::Clear_Last_Proposal_Turn(game::current_state.players[i].id, game::current_state.players[j].id);
+                npcdiplo::Clear_Last_Proposal_Turn(state, player.id, state.players[j].id);
             }
-            game::current_state.players[i].war_buildup_duration = 0;
-            game::current_state.players[i].council_voted_for = legacy_world::Decode_Player_Slot(-1);
-            game::current_state.players[i].council_threat = legacy_world::Decode_Player_Slot(-1);
-            game::current_state.players[i].sneak_attack_planet = game::NO_PLANET;
-            game::current_state.players[i].sneak_attack_message = 0;
-            game::current_state.players[i].time_since_last_lucky_event = 0;
+            player.war_buildup_duration = 0;
+            player.council_voted_for = game::NO_PLAYER;
+            player.council_threat = game::NO_PLAYER;
+            player.sneak_attack_planet = game::NO_PLANET;
+            player.sneak_attack_message = 0;
+            player.time_since_last_lucky_event = 0;
         }
 
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
-            if (game::current_state.players[i].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                for (int16_t j = i + 1; j < (int16_t)game::current_state.player_count; ++j) {
-                    if (game::current_state.players[j].objectives == PLAYER_OBJECTIVE_HUMAN) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            auto& player = state.players[i];
+            if (player.objectives != PLAYER_OBJECTIVE_HUMAN) {
+                for (int16_t j = i + 1; j < state.player_count; ++j) {
+                    auto& other = state.players[j];
+                    if (other.objectives == PLAYER_OBJECTIVE_HUMAN) {
                         int16_t rejection_mod = 0;
-                        switch (game::current_state.players[i].personality) {
+                        switch (player.personality) {
                             case PLAYER_PERSONALITY_XENOPHOBIC: rejection_mod = -3; break;
                             case PLAYER_PERSONALITY_RUTHLESS: rejection_mod = -2; break;
                             case PLAYER_PERSONALITY_AGGRESSIVE:
@@ -668,14 +675,14 @@ namespace diplomac {
                             case PLAYER_PERSONALITY_HONORABLE: rejection_mod = 2; break;
                             case PLAYER_PERSONALITY_PACIFIST: rejection_mod = 5; break;
                         }
-                        game::current_state.players[i].diplomacy_proposal_rejection[j] = rejection_mod;
-                        game::current_state.players[j].diplomacy_proposal_rejection[i] = rejection_mod;
+                        player.diplomacy_proposal_rejection[j] = rejection_mod;
+                        other.diplomacy_proposal_rejection[i] = rejection_mod;
                     }
                 }
             }
         }
 
-        game::current_state.council = {.next_meeting_turn = 25};
+        state.council = {.next_meeting_turn = 25};
     }
 
     static void Modifier_Diplomacy_Adjustments(game::s_game_state& state);

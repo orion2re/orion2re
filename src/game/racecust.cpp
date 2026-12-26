@@ -279,9 +279,13 @@ namespace RACECUST {
     s_variants variants = Default_Variants();
 
     void __cdecl Race_Customization(s_player& player) {
+        Race_Customization(game::current_state, player, MOX::settings.game_difficulty);
+    }
+
+    void Race_Customization(game::s_game_state& state, s_player& player, int16_t difficulty) {
         // Only applies on Hard (3) or Impossible (4) difficulties
-        if (MOX::settings.game_difficulty > GAME_DIFFICULTY_AVERAGE) {
-            int32_t difficulty_offset = MOX::settings.game_difficulty - GAME_DIFFICULTY_HARD;
+        if (difficulty > GAME_DIFFICULTY_AVERAGE) {
+            int32_t difficulty_offset = difficulty - GAME_DIFFICULTY_HARD;
             int32_t variant_count = 0;
             while (variant_count < AI_RACE_VARIANT_COUNT &&
                 ai_race_variants[variant_count] != 0) {
@@ -290,7 +294,7 @@ namespace RACECUST {
             if (variant_count == 0) {
                 return;
             }
-            int32_t variant_index = game_random::Random(variant_count) - 1;
+            int32_t variant_index = game_random::Random(state, variant_count) - 1;
             int32_t random_offset = ai_race_variants[variant_index] - 1;
 
             // 1. Apply Customization Traits

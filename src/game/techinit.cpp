@@ -175,16 +175,20 @@ namespace TECHINIT {
     }
 
     int16_t __cdecl Tech_Is_Legal_For_Player(game::id_player player_key, int16_t tech_id) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        return Tech_Is_Legal_For_Player(game::current_state, player_key, tech_id);
+    }
+
+    int16_t Tech_Is_Legal_For_Player(const game::s_game_state& state, game::id_player player_key, int16_t tech_id) {
+        const auto& traits = state.players[player_key.id].traits;
         int16_t is_legal = 1;
 
-        if (game::current_state.players[player_idx].traits[TRAIT_CYBERNETIC] != 0) {
+        if (traits[TRAIT_CYBERNETIC] != 0) {
             if (tech_id == TECH_APP_ADVANCED_DAMAGE_CONTROL) {
                 is_legal = 0;
             }
         }
 
-        if (game::current_state.players[player_idx].traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_UNIFICATION) {
+        if (traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_UNIFICATION) {
             if (tech_id == TECH_APP_HOLO_SIMULATOR ||
                 tech_id == TECH_APP_VIRTUAL_REALITY_NETWORK ||
                 tech_id == TECH_APP_PLEASURE_DOME) {
@@ -192,7 +196,7 @@ namespace TECHINIT {
             }
         }
 
-        if (game::current_state.players[player_idx].traits[TRAIT_ENVIRONMENT_IMMUNE] != 0) {
+        if (traits[TRAIT_ENVIRONMENT_IMMUNE] != 0) {
             if (tech_id == TECH_APP_POLLUTION_PROCESSOR ||
                 tech_id == TECH_APP_ATMOSPHERIC_RENEWER ||
                 tech_id == TECH_APP_CORE_WASTE_DUMPS ||
@@ -201,7 +205,7 @@ namespace TECHINIT {
             }
         }
 
-        if (game::current_state.players[player_idx].traits[TRAIT_EATS_MINERALS] != 0) {
+        if (traits[TRAIT_EATS_MINERALS] != 0) {
             if (tech_id == TECH_APP_ANDROID_FARMERS ||
                 tech_id == TECH_APP_FOOD_REPLICATORS ||
                 tech_id == TECH_APP_HYDROPONIC_FARM ||
@@ -215,14 +219,14 @@ namespace TECHINIT {
             }
         }
 
-        if (game::current_state.rules.strategic_combat_flag == 1) {
+        if (state.rules.strategic_combat_flag == 1) {
             if (TECHDATA::technology_applications[tech_id].in_strategic == 0) {
                 is_legal = 0;
             }
         }
 
         if (tech_id == 0x34) {
-            if (game::current_state.rules.xenons_exist == 0) {
+            if (state.rules.xenons_exist == 0) {
                 is_legal = 0;
             }
         }
@@ -231,8 +235,11 @@ namespace TECHINIT {
     }
 
     void __cdecl Init_Player_Tech(game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        s_player* player = &game::current_state.players[player_idx];
+        Init_Player_Tech(game::current_state, player_key);
+    }
+
+    void Init_Player_Tech(game::s_game_state& state, game::id_player player_key) {
+        s_player* player = &state.players[player_key.id];
         int16_t starting_tech_count = 0;
 
         player->tech_fields[TECH_FIELD_ASTRO_BIOLOGY] = 2;
@@ -245,7 +252,7 @@ namespace TECHINIT {
         player->tech_fields[TECH_FIELD_MILITARY_TACTICS] = 2;
 
         switch (Starting_Civilization_Level_For_Classic_Rules_(
-            game::current_state.rules.starting_civilization_level)) {
+            state.rules.starting_civilization_level)) {
             case STARTING_CIVILIZATION_LEVEL_PRE_WARP:
                 starting_tech_count = 1;
                 break;
@@ -272,13 +279,13 @@ namespace TECHINIT {
                                tech_field_id == TECH_FIELD_INVALID ||
                                TECHDATA::technology_fields[tech_field_id].cost == 0x32 ||
                                tech_field_id == 0x17) &&
-                    TECHINIT::Tech_Is_Legal_For_Player(player_key, tech_app_id)) {
+                    TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_AVAILABLE;
                 } else {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_UNAVAILABLE;
                 }
 
-                if (tech_app_id == 0x34 && game::current_state.rules.xenons_exist == 0) {
+                if (tech_app_id == 0x34 && state.rules.xenons_exist == 0) {
                     player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_UNAVAILABLE;
                 }
             }
@@ -333,7 +340,7 @@ namespace TECHINIT {
 
                 ++configured_count;
                 if (player->tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_UNAVAILABLE) {
-                    if (TECHINIT::Tech_Is_Legal_For_Player(player_key, tech_app_id)) {
+                    if (TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                         legal_tech_ids[legal_count++] = tech_app_id;
                     }
                 } else {
@@ -345,10 +352,10 @@ namespace TECHINIT {
                 int16_t selected_tech_app_id = 0;
                 if (legal_count > 0) {
                     selected_tech_app_id =
-                        legal_tech_ids[game_random::Random(legal_count) - 1];
+                        legal_tech_ids[game_random::Random(state, legal_count) - 1];
                 } else if (configured_count > 0) {
                     selected_tech_app_id =
-                        field_tech_ids[game_random::Random(configured_count) - 1];
+                        field_tech_ids[game_random::Random(state, configured_count) - 1];
                 }
 
                 if (selected_tech_app_id != 0) {
@@ -385,12 +392,12 @@ namespace TECHINIT {
                         break;
                     }
 
-                    if (TECHINIT::Tech_Is_Legal_For_Player(player_key, tech_app_id)) {
+                    if (TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
                     }
                 }
             } else {
-                int16_t selected_tech_app_id = newtech::Choose_Tech_Application(player_key);
+                int16_t selected_tech_app_id = newtech::Choose_Tech_Application(state, player_key, newtech::Live_Research_Context(state));
                 int16_t field_id = TECHDATA::technology_applications[selected_tech_app_id].tech_field_id;
                 const int16_t* field_tech_ids = TECHDATA::technology_fields[field_id].tech;
 
@@ -406,7 +413,7 @@ namespace TECHINIT {
                             break;
                         }
 
-                        if (TECHINIT::Tech_Is_Legal_For_Player(player_key, tech_app_id)) {
+                        if (TECHINIT::Tech_Is_Legal_For_Player(state, player_key, tech_app_id)) {
                             player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
                         }
                     }
@@ -422,8 +429,8 @@ namespace TECHINIT {
             player->objectives = PLAYER_OBJECTIVE_HUMAN;
         }
 
-        player->best_ftl_drive = (char)INITSHIP::Best_Warp_Drive(factions::From_Legacy(player_idx));
-        player->ship_speed = (uint8_t)INITSHIP::Calc_Player_FTL_Speed(player->id);
+        player->best_ftl_drive = (char)INITSHIP::Best_Warp_Drive(state, factions::From_Player(player_key));
+        player->ship_speed = (uint8_t)INITSHIP::Calc_Player_FTL_Speed(state, player->id);
     }
 
     void __cdecl Rebuild_Derived_Tech_Data() {

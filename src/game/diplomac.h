@@ -30,6 +30,7 @@ namespace diplomac {
     extern int16_t personality_sneak_attack_modifiers[8];
 
     void Init_Diplomatic_Relations();
+    void Init_Diplomatic_Relations(game::s_game_state& state);
 
     void __cdecl Change_Relations(int16_t amount, game::id_player p_a, game::id_player p_b, int16_t incident, int16_t system, int16_t value);
     void Change_Relations(game::s_game_state& state, int16_t amount, game::id_player p_a, game::id_player p_b,

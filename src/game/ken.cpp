@@ -126,19 +126,20 @@ namespace KEN {
     }
 
     void __cdecl Init_NPC_Personalities_Objectives_Themes() {
-        if (game::current_state.player_count <= 0) {
-            return;
-        }
+        Init_NPC_Personalities_Objectives_Themes(game::current_state);
+    }
 
-        for (int i = 0; i < game::current_state.player_count; i++) {
-            int difficulty_val = game_random::Random(10) - game::current_state.rules.game_difficulty + 1;
+    void Init_NPC_Personalities_Objectives_Themes(game::s_game_state& state) {
+        for (int i = 0; i < state.player_count; i++) {
+            auto& player = state.players[i];
+            int difficulty_val = game_random::Random(state, 10) - state.rules.game_difficulty + 1;
             if (difficulty_val < 0) {
                 difficulty_val = 0;
             } else if (difficulty_val > 9) {
                 difficulty_val = 9;
             }
 
-            game::current_state.players[i].personality = personalities[game::current_state.players[i].race][difficulty_val];
+            player.personality = personalities[player.race][difficulty_val];
 
             int obj_w[6];
             int des_w[4];
@@ -167,7 +168,7 @@ namespace KEN {
             spec_w[AI_SHIP_SPECIAL_THEME_CLOAKING] = 1;
             spec_w[AI_SHIP_SPECIAL_THEME_SHIELD] = 3;
 
-            int8_t* traits = game::current_state.players[i].traits;
+            const auto& traits = player.traits;
 
             if (traits[TRAIT_POP_GROWTH_BONUS] == raceopt::pick_rules.primary[raceopt::PRIMARY_PICK_GROWTH][raceopt::PRIMARY_CHOICE_BONUS].value) {
                 obj_w[5] = 11;
@@ -299,17 +300,17 @@ namespace KEN {
                 spec_w[AI_SHIP_SPECIAL_THEME_MISSILE_DEFENSE] += 100;
             }
 
-            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
+            if (state.rules.game_difficulty == GAME_DIFFICULTY_HARD) {
                 obj_w[4] += 3;
                 obj_w[2] += 3;
                 obj_w[3] += 3;
             }
-            if (game::current_state.rules.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
+            if (state.rules.game_difficulty == GAME_DIFFICULTY_IMPOSSIBLE) {
                 obj_w[4] += 10;
                 obj_w[2] += 10;
                 obj_w[3] += 10;
             }
-            if (game::current_state.players[i].personality == PLAYER_PERSONALITY_XENOPHOBIC) {
+            if (player.personality == PLAYER_PERSONALITY_XENOPHOBIC) {
                 spec_w[AI_SHIP_SPECIAL_THEME_BIO_WEAPON] = 4;
             }
 
@@ -325,7 +326,7 @@ namespace KEN {
                     total_obj += obj_w[j];
                 }
             }
-            int rand_obj = game_random::Random(total_obj);
+            int rand_obj = game_random::Random(state, total_obj);
             int selected_obj = 0;
             rand_obj -= obj_w[0];
             if (rand_obj > 0) {
@@ -336,10 +337,10 @@ namespace KEN {
                 }
             }
 
-            uint8_t prev_obj = game::current_state.players[i].objectives;
-            game::current_state.players[i].objectives = selected_obj;
+            uint8_t prev_obj = player.objectives;
+            player.objectives = selected_obj;
             if (prev_obj == 100) {
-                game::current_state.players[i].objectives = 100;
+                player.objectives = 100;
             }
 
             // Calculate ship design theme
@@ -354,7 +355,7 @@ namespace KEN {
                     total_des += des_w[j];
                 }
             }
-            int rand_des = game_random::Random(total_des);
+            int rand_des = game_random::Random(state, total_des);
             int selected_des = AI_SHIP_DESIGN_THEME_BALANCED;
             rand_des -= des_w[AI_SHIP_DESIGN_THEME_BALANCED];
             if (rand_des > 0) {
@@ -364,7 +365,7 @@ namespace KEN {
                     if (rand_des <= 0) break;
                 }
             }
-            game::current_state.players[i].ship_design_theme = selected_des;
+            player.ship_design_theme = selected_des;
 
             // Calculate ship special theme
             int total_spec = 0;
@@ -378,7 +379,7 @@ namespace KEN {
                     total_spec += spec_w[j];
                 }
             }
-            int rand_spec = game_random::Random(total_spec);
+            int rand_spec = game_random::Random(state, total_spec);
             int selected_spec = AI_SHIP_SPECIAL_THEME_BEAM_DEFENSE;
             rand_spec -= spec_w[AI_SHIP_SPECIAL_THEME_BEAM_DEFENSE];
             if (rand_spec > 0) {
@@ -388,7 +389,7 @@ namespace KEN {
                     if (rand_spec <= 0) break;
                 }
             }
-            game::current_state.players[i].ship_special_theme = selected_spec;
+            player.ship_special_theme = selected_spec;
         }
     }
 

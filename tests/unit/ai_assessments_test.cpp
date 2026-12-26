@@ -1953,6 +1953,93 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
     DOCTEST_CHECK(has_colony == 0);
 }
 
+DOCTEST_TEST_CASE("native starting player setup keeps identity, technology and diplomacy in the supplied world") {
+    test::s_game_state fixture;
+    test::s_saved_array race_specials{RACESEL::race_specials};
+    test::s_saved_array treasury{INITGAME::tech_start};
+    s_saved_table hulls{TECHDATA::hull_data};
+    uint8_t stock_traits[TRAIT_COUNT]{};
+    stock_traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DICTATORSHIP;
+    for (int i = 0; i < STOCK_RACE_COUNT; ++i) RACESEL::race_specials[i] = stock_traits;
+    for (auto& hull : TECHDATA::hull_data) hull.name = const_cast<char*>("Starting hull");
+    INITGAME::tech_start[STARTING_CIVILIZATION_LEVEL_PRE_WARP].money = 135;
+    INITGAME::tech_start[STARTING_CIVILIZATION_LEVEL_AVERAGE].money = 275;
+
+    auto first = std::make_unique<game::s_game_state>();
+    first->player_count = 3;
+    first->stardate = 35005;
+    first->random_seed = 141;
+    first->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    first->rules.strategic_combat_flag = 1;
+    first->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_PRE_WARP;
+    auto& human = first->players[0];
+    human.objectives = PLAYER_OBJECTIVE_HUMAN;
+    human.race = STOCK_RACE_HUMAN;
+    human.color = 7;
+    human.traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
+    strlcpy(human.name, "Human ruler", sizeof(human.name));
+    human.last_diplomacy_proposal_turn[1] = 99;
+    human.trade_treaty[1] = 1;
+    first->next_star_id = 70000;
+    const auto first_star = game::Create_Star(*first);
+    DOCTEST_REQUIRE(first_star);
+
+    auto second = std::make_unique<game::s_game_state>(*first);
+    second->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
+    second->stardate = 35007;
+    auto repeated = std::make_unique<game::s_game_state>(*first);
+    const auto second_before = std::make_unique<game::s_game_state>(*second);
+    game::current_state = *first;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+
+    std::array<std::string_view, STOCK_RACE_COUNT> races;
+    std::array<std::string_view, STOCK_RACE_COUNT * 8> rulers;
+    races.fill("Draft race");
+    rulers.fill("Draft ruler");
+    const INITGAME::s_starting_player_names names{races, rulers};
+    DOCTEST_CHECK_FALSE(INITGAME::Init_Players(game::current_state, names));
+    DOCTEST_CHECK_FALSE(INITGAME::Init_Players(*first, {}));
+    DOCTEST_REQUIRE(INITGAME::Init_Players(*first, names));
+    DOCTEST_CHECK(*second == *second_before);
+    DOCTEST_REQUIRE(INITGAME::Init_Players(*second, names));
+    DOCTEST_REQUIRE(INITGAME::Init_Players(*repeated, names));
+    DOCTEST_CHECK(*first == *repeated);
+    DOCTEST_CHECK(human.objectives == PLAYER_OBJECTIVE_HUMAN);
+    DOCTEST_CHECK(std::string_view(human.name) == "Human ruler");
+    DOCTEST_CHECK(human.evolutionary_upgrade_traits[TRAIT_CURRENT_GOVERNMENT] == GOVERNMENT_DEMOCRACY);
+    DOCTEST_CHECK(first->players[1].race != first->players[2].race);
+    DOCTEST_CHECK(first->players[1].color != first->players[2].color);
+    const auto later_field = TECHDATA::starting_tech_field_ids[1];
+    DOCTEST_CHECK(first->players[0].tech_fields[later_field] != 3);
+    DOCTEST_CHECK(second->players[0].tech_fields[later_field] == 3);
+    for (const auto* draft : {first.get(), second.get()}) {
+        for (int i = 0; i < draft->player_count; ++i) {
+            const auto& player = draft->players[i];
+            if (i != 0) {
+                DOCTEST_CHECK(std::string_view(player.race_name) == "Draft race");
+                DOCTEST_CHECK(std::string_view(player.name) == "Draft ruler");
+                DOCTEST_CHECK(player.race != STOCK_RACE_HUMAN);
+                DOCTEST_CHECK(player.color != 7);
+                DOCTEST_CHECK(player.objectives != PLAYER_OBJECTIVE_HUMAN);
+            }
+            DOCTEST_CHECK(player.bc == (draft == first.get() ? 135 : 275));
+            DOCTEST_CHECK(player.contact[i] == 1);
+            DOCTEST_CHECK(player.last_tech_report_date[0] == draft->stardate);
+            DOCTEST_CHECK(player.diplomacy_system[0] == *first_star);
+            DOCTEST_CHECK(player.ship_designs[0].date_of_design == draft->stardate);
+            const auto fuel = INITSHIP::Best_Ship_Fuel(*draft, factions::From_Player(player.id));
+            DOCTEST_CHECK(player.ship_range == TECHDATA::fuel[fuel].ship_range);
+        }
+        DOCTEST_CHECK(draft->players[0].trade_treaty[1] == 0);
+        DOCTEST_CHECK(draft->players[0].last_diplomacy_proposal_turn[1] == 0);
+        DOCTEST_CHECK(draft->council.next_meeting_turn == 25);
+        DOCTEST_CHECK(draft->random_seed != 141);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement rounds in the supplied world") {
     test::s_game_state fixture;
     test::s_saved_value trace{MAPGEN::MAPGEN_TRACE};
