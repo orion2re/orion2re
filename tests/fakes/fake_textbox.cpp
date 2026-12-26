@@ -4,11 +4,8 @@
 
 namespace TEXTBOX {
     int16_t bottom_y = 0;
-    uint8_t* textbox_seg = nullptr;
-    s_animation_header* help_anim_bitmap = nullptr;
     uint16_t field_save_ix = 0;
     s_fieldsav_data textbox_field_save[2]{};
-    uint8_t reload_saved_block = 0;
     int16_t box_x = 0;
     int16_t box_y = 0;
     uint16_t old_draw_fields_flag = 0;
@@ -32,10 +29,6 @@ namespace TEXTBOX {
         }
     }
 
-    void __cdecl Text_Box_Startup(int32_t required_buffer_size) {
-        (void)required_buffer_size;
-    }
-
     void __cdecl Box_Centered_On_XY(int16_t* x_ptr, int16_t* y_ptr, int16_t height) {
         (void)height;
         if (x_ptr != nullptr) {
@@ -48,9 +41,6 @@ namespace TEXTBOX {
 
     void __cdecl Text_Box_Get_Input(uint16_t ticks) {
         (void)ticks;
-    }
-
-    void __cdecl Text_Box_Cleanup() {
     }
 
     void __cdecl Do_Text_Box(const char* title, const char* text, uint16_t input_ticks) {

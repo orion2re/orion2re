@@ -9924,7 +9924,7 @@
     portable_output_subdir: {
       title: "Portable output subdirectory",
       description: "Sets the folder for portable turn backups, logs, and Windows crash reports, relative to the Redone executable.",
-      remarks: "Set in user.cfg and restart. Empty puts saves/, logs/, and crashes/ beside the executable. Use forward slashes for a relative path, or set it to data to put them under data/. Regular save slots, cache, and personal-folder mode are unaffected. This setting is not saved or synchronized.",
+      remarks: "Set in user.cfg and restart. Empty puts saves/, logs/, and crashes/ beside the executable. Use forward slashes for a relative path, or set it to data to put them under data/. Regular save slots and personal-folder mode are unaffected. This setting is not saved or synchronized.",
       examples: ["interface portable_output_subdir = \"data\";"],
       group: "interface",
       namespace: "interface",

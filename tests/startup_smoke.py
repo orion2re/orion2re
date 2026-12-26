@@ -92,6 +92,8 @@ def check_startup(executable):
         run(*common, "log", "game-dir=../portable", ok=True, env=env)
         assert len(list((user / "logs").glob("game.*.log"))) == 1
         assert not (user / "data").exists()
+        for parent in (portable, portable / "data", user):
+            assert not (parent / "cache").exists() and not (parent / "TEMP.TMP").exists()
     print("Native startup: path resolution, config errors, and portable log routing verified")
 
 

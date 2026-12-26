@@ -90,7 +90,7 @@ TEST_CASE("three roots resolve without changing cwd or creating user directories
     CHECK(fs::current_path() == cwd);
     REQUIRE(startup::Prepare_Writable_Directory(&paths, &error));
     CHECK(fs::is_directory(paths.writable_directory / "saves"));
-    CHECK(fs::is_directory(paths.writable_directory / "cache"));
+    CHECK_FALSE(fs::exists(paths.writable_directory / "cache"));
     CHECK_FALSE(fs::exists(paths.resources_directory / "saves"));
 }
 
@@ -134,7 +134,7 @@ TEST_CASE("portable state stays beside the executable with an external data-dir"
     REQUIRE(startup::Prepare_Portable_Output_Directory(paths, "data", &output, &error));
     CHECK(output == local_data);
     CHECK(fs::is_directory(local_data));
-    CHECK(fs::is_directory(paths.writable_directory / "cache"));
+    CHECK_FALSE(fs::exists(paths.writable_directory / "cache"));
     CHECK_FALSE(fs::exists(paths.writable_directory / "saves"));
 }
 

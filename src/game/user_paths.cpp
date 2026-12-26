@@ -32,7 +32,6 @@ namespace user_paths {
             {"ORION2RE.RAC", USER_DIRECTORY_DATA, LEGACY_FILE_USER},
             {GAME_SETTINGS_FILENAME, USER_DIRECTORY_CONFIG, LEGACY_FILE_USER},
             {"LANGUAGE.INI", USER_DIRECTORY_CONFIG, LEGACY_FILE_USER_WITH_INSTALL_FALLBACK},
-            {"TEMP.TMP", USER_DIRECTORY_CACHE, LEGACY_FILE_USER},
             {"ORIONCD.INI", USER_DIRECTORY_COUNT, LEGACY_FILE_INSTALL},
         };
 
@@ -181,7 +180,6 @@ namespace user_paths {
         state.directories[USER_DIRECTORY_CONFIG] = Base_Directory_("XDG_CONFIG_HOME", home, ".config/") + APPLICATION_DIRECTORY_NAME;
         state.directories[USER_DIRECTORY_DATA] = data_home + APPLICATION_DIRECTORY_NAME;
         state.directories[USER_DIRECTORY_STATE] = Base_Directory_("XDG_STATE_HOME", home, ".local/state/") + APPLICATION_DIRECTORY_NAME;
-        state.directories[USER_DIRECTORY_CACHE] = Base_Directory_("XDG_CACHE_HOME", home, ".cache/") + APPLICATION_DIRECTORY_NAME;
 
         state.game_asset_directories.push_back(data_home + GAME_ASSET_DIRECTORY_NAME);
         state.game_asset_directories.push_back(data_home + APPLICATION_DIRECTORY_NAME);
@@ -212,7 +210,7 @@ namespace user_paths {
             state.installed_data_directory = With_Trailing_Separator_(installed_data_directory);
         }
         state.enabled = true;
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "user paths: config '%s', data '%s', state '%s', cache '%s'", state.directories[USER_DIRECTORY_CONFIG].c_str(), state.directories[USER_DIRECTORY_DATA].c_str(), state.directories[USER_DIRECTORY_STATE].c_str(), state.directories[USER_DIRECTORY_CACHE].c_str());
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "user paths: config '%s', data '%s', state '%s'", state.directories[USER_DIRECTORY_CONFIG].c_str(), state.directories[USER_DIRECTORY_DATA].c_str(), state.directories[USER_DIRECTORY_STATE].c_str());
         return true;
     }
 
@@ -229,7 +227,6 @@ namespace user_paths {
         state.directories[USER_DIRECTORY_CONFIG] = root;
         state.directories[USER_DIRECTORY_DATA] = portable ? root : root + "saves/";
         state.directories[USER_DIRECTORY_STATE] = root;
-        state.directories[USER_DIRECTORY_CACHE] = root + "cache/";
         state.executable_directory = With_Trailing_Separator_(game_directory);
         state.game_asset_directories.push_back(state.executable_directory);
     }

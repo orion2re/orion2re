@@ -222,9 +222,7 @@ namespace startup {
             *error = "The writable directory must not be inside the original game installation.";
             return false;
         }
-        for (const char* child : {"mods", "cache"}) {
-            if (!Validate_Output_(*paths, child, context->bundle_directory, colocated, false, error)) return false;
-        }
+        if (!Validate_Output_(*paths, "mods", context->bundle_directory, colocated, false, error)) return false;
         if (!paths->portable) {
             for (const char* child : {"saves", "saves/backups", "logs", "crashes"}) {
                 if (!Validate_Output_(*paths, child, context->bundle_directory, colocated, false, error)) return false;
@@ -234,7 +232,7 @@ namespace startup {
     }
 
     bool Prepare_Writable_Directory(const s_application_paths* paths, std::string* error) {
-        std::vector<fs::path> directories = {paths->writable_directory, paths->writable_directory / "cache"};
+        std::vector<fs::path> directories = {paths->writable_directory};
         if (!paths->portable) directories.push_back(paths->writable_directory / "saves");
         for (const auto& directory : directories) {
             std::error_code code;

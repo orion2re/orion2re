@@ -104,7 +104,7 @@ interface portable_output_subdir = "data";
 
 Use `""` for the default or another relative folder path with forward slashes.
 Only the explicit `"data"` option can put these folders inside the installed resources.
-This does not change regular save slots or cache, and has no effect in
+This does not change regular save slots and has no effect in
 personal-folder mode. Changing it does not move existing files. If you have
 backups in `data/saves/`, copy them to `saves/` without overwriting newer backups
 before replacing `data/`.

@@ -158,6 +158,74 @@ namespace {
     };
 } // namespace
 
+DOCTEST_TEST_CASE("text boxes and help work with a full screen arena without a scratch file") {
+    Fixture fixture;
+    struct s_restore_directory {
+        fs::path path = fs::current_path();
+        ~s_restore_directory() { fs::current_path(path); }
+    } restore_directory;
+    fs::current_path(fixture.root);
+
+    struct s_test_animation {
+        s_animation_header header;
+        uint32_t offsets[3];
+        s_palette_header palette;
+        s_packed_frame_header frame;
+    } animation{};
+    animation.header.width = 1;
+    animation.header.height = 1;
+    animation.header.frame_count = 2;
+    animation.header.flags = ANIMATION_FLAG_HAS_PALETTE;
+    animation.offsets[0] = animation.offsets[1] = offsetof(s_test_animation, frame);
+    animation.offsets[2] = sizeof(animation);
+    animation.frame.start_y = 1; // Empty sprite frame.
+    const std::string bytes(reinterpret_cast<const char*>(&animation), sizeof(animation));
+    for (const char* entry : {"000", "001", "002", "003"}) {
+        fixture.Write(std::string("data/TEXTBOX.LBX/") + entry, bytes);
+    }
+    s_help_record help{};
+    help.title[0] = '\x14'; // No title.
+    strlcpy(help.anim_lbx, "TEXTBOX.LBX", sizeof(help.anim_lbx));
+    fixture.Write("data/HELP.LBX/000", Fixture::Record(std::string(reinterpret_cast<const char*>(&help), sizeof(help))));
+
+    std::vector<uint8_t> off(640 * 480), back(640 * 480);
+    video::s_scan_list_entry refresh[480]{}, stencil[480]{};
+    test::s_saved_value saved_off{video::g_page_off};
+    test::s_saved_value saved_back{video::g_page_back};
+    test::s_saved_value saved_x{video::g_screen_res_x};
+    test::s_saved_value saved_y{video::g_screen_res_y};
+    test::s_saved_value saved_page{video::current_video_page};
+    test::s_saved_value saved_buffer{platform::g_render_buffer};
+    test::s_saved_value saved_refresh{video::refresh_scan_list};
+    test::s_saved_value saved_stencil{video::refresh_stencil_list};
+    test::s_saved_value saved_refresh_flag{video::screen_refresh_flag};
+    test::s_saved_value saved_animation{animate::animation_header};
+    test::s_saved_value saved_palette{animate::palette_header};
+    test::s_saved_value saved_game_type{MOX::game_type};
+    MOX::game_type = 0;
+    video::g_page_off = {off.data(), 640, 480};
+    video::g_page_back = {back.data(), 640, 480};
+    video::g_screen_res_x = 640;
+    video::g_screen_res_y = 480;
+    video::refresh_scan_list = refresh;
+    video::refresh_stencil_list = stencil;
+    video::Set_Page_Off();
+    graphics::Reset_Window();
+
+    const auto capacity = allocate::Get_Max_Block_Space(MOX::screen_seg);
+    DOCTEST_REQUIRE(allocate::Allocate_Next_Block_No_Header(MOX::screen_seg, capacity) != nullptr);
+    const auto mark_depth = allocate::mark_stack_pos[0];
+    TEXTBOX::Timed_Text_Box(nullptr, "", 1);
+    DOCTEST_CHECK(allocate::Get_Remaining_Block_Space(MOX::screen_seg) == 0);
+    key::Push_Key_Code(0x011B, SDL_SCANCODE_ESCAPE);
+    TEXTBOX::Draw_Help_Entry(0);
+    DOCTEST_CHECK(allocate::Get_Remaining_Block_Space(MOX::screen_seg) == 0);
+    DOCTEST_CHECK(allocate::mark_stack_pos[0] == mark_depth);
+    DOCTEST_CHECK(TEXTBOX::field_save_ix == 0);
+    DOCTEST_CHECK_FALSE(fs::exists("TEMP.TMP"));
+    DOCTEST_CHECK_FALSE(fs::exists("cache"));
+}
+
 DOCTEST_TEST_CASE("imported setup preferences recover without changing the loaded player count") {
     Fixture fixture;
     const uint32_t prior_seed = game_random::Get_Random_Seed();

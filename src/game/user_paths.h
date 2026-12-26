@@ -9,7 +9,6 @@ namespace user_paths {
         USER_DIRECTORY_CONFIG,
         USER_DIRECTORY_DATA,
         USER_DIRECTORY_STATE,
-        USER_DIRECTORY_CACHE,
         USER_DIRECTORY_COUNT,
     };
 

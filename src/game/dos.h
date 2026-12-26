@@ -7,7 +7,6 @@ namespace dos {
      * Returns the available free space on the current drive in bytes.
      * @return Available free space, or 0 if the query fails.
      */
-    int32_t __cdecl Disk_Free(void);
 
     /**
      * Finds the first matching file for the provided pattern.
