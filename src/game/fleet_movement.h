@@ -8,6 +8,7 @@
 #include "planning_context.h"
 
 struct s_ship_move_info;
+struct s_ship_data;
 struct s_nebula;
 namespace game { struct s_game_state; }
 
@@ -39,6 +40,21 @@ namespace SHIPMOVE {
     };
 
     using t_confirm_fleet_order = bool (*)(e_fleet_order_side, s_fleet_warning, void*);
+
+    struct s_officer_route_warnings {
+        s_fleet_warning source;
+        s_fleet_warning target;
+
+        bool operator==(const s_officer_route_warnings&) const = default;
+        bool requires_approval() const {
+            return source.reason != e_fleet_warning::none || target.reason != e_fleet_warning::none;
+        }
+    };
+
+    // Project the proposed captain links and restore them before returning.
+    s_officer_route_warnings Preview_Officer_Change(game::s_game_state& world, game::id_leader officer,
+        s_ship_data* target, int8_t eta);
+    bool Confirm_Officer_Routes(const s_officer_route_warnings& warnings);
 
     // The first ship determines departure conditions. Evaluation leaves the roster unchanged.
     e_fleet_evaluation Evaluate_Fleet_Move(game::s_game_state& state, std::span<const game::id_ship> ships,

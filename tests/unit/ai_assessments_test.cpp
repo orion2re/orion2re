@@ -16,6 +16,7 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "game/ship_ids.h"
 #include "game/ship_location_queries.h"
 #include "game/nextturn.h"
+#include "game/officer_orders.h"
 #include "game/refit_order.h"
 #include "game/ship_scrap.h"
 #include "../fixtures/game_state.h"
@@ -2121,6 +2122,105 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     }
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
+DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor changes in the supplied world") {
+    test::s_game_state fixture;
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    constexpr game::id_player owner{0}, foreign{1};
+    constexpr game::id_leader navigator{0}, captain{1}, governor{2}, incumbent{3};
+    constexpr game::id_ship source{90000}, target{90001};
+    world.player_count = 2;
+    world.stardate = 35000;
+    world.random_seed = 141;
+    world.next_ship_id = 90002;
+    world.players[owner.id].ship_speed = 3;
+    world.players[owner.id].ship_range = 30;
+    const auto home = game::Create_Star(world);
+    const auto colony = game::Create_Star(world);
+    const auto rival = game::Create_Star(world);
+    DOCTEST_REQUIRE((home && colony && rival));
+    world.stars.at(*home).has_colony.set(owner);
+    world.stars.at(*colony).has_colony.set(owner);
+    world.stars.at(*colony).x = 300;
+    world.stars.at(*rival).has_colony.set(foreign);
+
+    ship_slots::Resize(world, 2);
+    const auto assign_fixture = [&](game::id_leader officer, int type) -> s_leader_data& {
+        auto& entry = world.leaders[officer.id];
+        entry.id = officer;
+        entry.employer = owner;
+        entry.type = type;
+        entry.status = 1;
+        return entry;
+    };
+    s_ship_data hull{.id = source};
+    hull.owner = factions::From_Player(owner);
+    hull.d.ship_type = SHIP_TYPE_COMBAT;
+    hull.position.Set({game::e_ship_location::in_flight, *colony});
+    hull.status = 1;
+    hull.x = 30;
+    hull.travelling_speed = 4;
+    hull.group_has_navigator = 1;
+    hull.turns_left = 1;
+    hull.officer_id = navigator;
+    ship_slots::Put(world, 0, hull);
+    auto& first = assign_fixture(navigator, LEADER_TYPE_SHIP);
+    first.special_skills = LEADER_SHIP_SKILL_NAVIGATOR;
+    game::Set_Leader_Ship(first, hull, 0);
+
+    hull.id = target;
+    hull.status = 0;
+    hull.x = 300;
+    hull.position.Set({game::e_ship_location::at_star, *colony});
+    hull.officer_id = captain;
+    ship_slots::Put(world, 1, hull);
+    game::Set_Leader_Ship(assign_fixture(captain, LEADER_TYPE_SHIP), hull, 1);
+    assign_fixture(governor, LEADER_TYPE_COLONY).Set_Star_Location(*home);
+    assign_fixture(incumbent, LEADER_TYPE_COLONY).Set_Star_Location(*colony);
+    world.stars.at(*home).officer_id[owner.id] = governor;
+    world.stars.at(*colony).officer_id[owner.id] = incumbent;
+
+    game::current_state = world;
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    DOCTEST_CHECK_FALSE(OFFICER::Plan_Assignment(world, foreign, navigator, target, 5));
+    DOCTEST_CHECK_FALSE(OFFICER::Plan_Assignment(world, owner, navigator, *home, 5));
+    DOCTEST_CHECK_FALSE(OFFICER::Plan_Assignment(world, owner, governor, *rival, 5));
+    const auto ship_order = OFFICER::Plan_Assignment(world, owner, navigator, target, 5);
+    const auto star_order = OFFICER::Plan_Assignment(world, owner, governor, *colony, 0);
+    DOCTEST_REQUIRE((ship_order && star_order));
+    DOCTEST_CHECK(ship_order->incumbent == captain);
+    DOCTEST_CHECK(ship_order->routes.source.reason == SHIPMOVE::e_fleet_warning::delayed);
+    DOCTEST_CHECK(ship_order->routes.source.delay > 0);
+    DOCTEST_CHECK(star_order->incumbent == incumbent);
+    DOCTEST_CHECK(world == *live_before);
+    DOCTEST_CHECK_FALSE(OFFICER::Apply_Assignment(world, *ship_order, {.replace_incumbent = true}));
+    DOCTEST_CHECK_FALSE(OFFICER::Apply_Assignment(world, *star_order));
+    DOCTEST_CHECK(world == *live_before);
+
+    auto stale = std::make_unique<game::s_game_state>(world);
+    stale->leaders[incumbent.id].eta = 2;
+    DOCTEST_CHECK_FALSE(OFFICER::Apply_Assignment(*stale, *star_order, {.replace_incumbent = true}));
+    DOCTEST_CHECK(stale->stars.at(*colony).officer_id[owner.id] == incumbent);
+    const auto old_eta = world.ships.at(source).turns_left;
+    DOCTEST_REQUIRE(OFFICER::Apply_Assignment(world, *ship_order, {.replace_incumbent = true, .accept_route_warnings = true}));
+    DOCTEST_CHECK(world.ships.at(source).officer_id == game::NO_LEADER);
+    DOCTEST_CHECK(world.ships.at(source).group_has_navigator == 0);
+    DOCTEST_CHECK(world.ships.at(source).turns_left > old_eta);
+    DOCTEST_CHECK(world.ships.at(target).officer_id == navigator);
+    DOCTEST_CHECK(world.leaders[navigator.id].eta == 5);
+    DOCTEST_CHECK(world.leaders[navigator.id].ship_location == target);
+    DOCTEST_CHECK(world.leaders[captain.id].status == 0);
+    DOCTEST_CHECK(world.leaders[captain.id].ship_location == game::NO_SHIP);
+    DOCTEST_REQUIRE(OFFICER::Apply_Assignment(world, *star_order, {.replace_incumbent = true}));
+    DOCTEST_CHECK(world.stars.at(*home).officer_id[owner.id] == game::NO_LEADER);
+    DOCTEST_CHECK(world.stars.at(*colony).officer_id[owner.id] == governor);
+    DOCTEST_CHECK(world.leaders[governor.id].star_location == *colony);
+    DOCTEST_CHECK(world.leaders[incumbent.id].status == 0);
+    DOCTEST_CHECK(world.leaders[incumbent.id].star_location == game::NO_STAR);
+    DOCTEST_CHECK(world.random_seed == 141);
+    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hulls in the supplied world") {

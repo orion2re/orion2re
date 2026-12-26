@@ -185,10 +185,6 @@ namespace SHIPMOVE {
             return GENDRAW::Confirmation_Box(message) != 0;
         }
 
-        bool Confirm_Fleet_Change(const s_ship_data* ship, const s_ship_move_info* move_info) {
-            return Confirm_Fleet_Warning(e_fleet_order_side::remainder, Fleet_Route_Warning(ship, *move_info), nullptr);
-        }
-
         std::vector<s_ship_data> Capture_Fleet(t_fleet_view ships) {
             std::vector<s_ship_data> records;
             records.reserve(ships.size());
@@ -1168,14 +1164,14 @@ namespace SHIPMOVE {
         }
     }
 
-    bool Confirm_Officer_Change(game::id_leader key, s_ship_data* target, int8_t target_eta) {
-        if (key.id >= current_state.leaders.size() ||
-            current_state.leaders.at(key.id).type != LEADER_TYPE_SHIP) {
-            return true;
+    s_officer_route_warnings Preview_Officer_Change(game::s_game_state& world, game::id_leader key,
+        s_ship_data* target, int8_t target_eta) {
+        if (key.id >= world.leaders.size() || world.leaders.at(key.id).type != LEADER_TYPE_SHIP) {
+            return {};
         }
 
-        auto* leader = &current_state.leaders.at(key.id);
-        auto* source = game::Find_Leader_Ship(current_state, *leader);
+        auto* leader = &world.leaders.at(key.id);
+        auto* source = game::Find_Leader_Ship(world, *leader);
         const auto source_officer = source ? source->officer_id : game::NO_LEADER;
         const auto target_officer = target ? target->officer_id : game::NO_LEADER;
 
@@ -1190,20 +1186,20 @@ namespace SHIPMOVE {
             leader->eta = 0;
         }
 
-        const auto source_list = Moving_Fleet(current_state, source);
-        auto target_list = Moving_Fleet(current_state, target);
+        const auto source_list = Moving_Fleet(world, source);
+        auto target_list = Moving_Fleet(world, target);
         s_ship_move_info source_info{};
         s_ship_move_info target_info{};
         if (!source_list.empty()) {
             const auto destination = ships::Destination(Movement_Location(*source_list.front()));
-            Evaluate_Ship_Movement(current_state, source_list, destination, &source_info, nullptr);
+            Evaluate_Ship_Movement(world, source_list, destination, &source_info, nullptr);
         }
         if (!target_list.empty()) {
             if (std::ranges::find(source_list, target_list.front()) != source_list.end()) {
                 target_list.clear();
             } else {
                 const auto destination = ships::Destination(Movement_Location(*target_list.front()));
-                Evaluate_Ship_Movement(current_state, target_list, destination, &target_info, nullptr);
+                Evaluate_Ship_Movement(world, target_list, destination, &target_info, nullptr);
             }
         }
 
@@ -1211,10 +1207,19 @@ namespace SHIPMOVE {
         if (target) target->officer_id = target_officer;
         *leader = prior_leader;
 
-        const auto target_before_confirmation = target_list.empty()
-            ? std::optional<s_ship_data>{} : std::optional<s_ship_data>{*target_list.front()};
-        return Confirm_Fleet_Change(source_list.empty() ? nullptr : source_list.front(), &source_info) &&
-            Confirm_Fleet_Change(target_before_confirmation ? &*target_before_confirmation : nullptr, &target_info);
+        return {
+            Fleet_Route_Warning(source_list.empty() ? nullptr : source_list.front(), source_info),
+            Fleet_Route_Warning(target_list.empty() ? nullptr : target_list.front(), target_info),
+        };
+    }
+
+    bool Confirm_Officer_Routes(const s_officer_route_warnings& warnings) {
+        return Confirm_Fleet_Warning(e_fleet_order_side::remainder, warnings.source, nullptr) &&
+            Confirm_Fleet_Warning(e_fleet_order_side::destination, warnings.target, nullptr);
+    }
+
+    bool Confirm_Officer_Change(game::id_leader key, s_ship_data* target, int8_t target_eta) {
+        return Confirm_Officer_Routes(Preview_Officer_Change(current_state, key, target, target_eta));
     }
 
     static void Recalculate_Fleet(game::s_game_state& state, t_fleet ships) {
@@ -1226,7 +1231,11 @@ namespace SHIPMOVE {
     }
 
     void Recalculate_Moving_Fleet(const s_ship_data* ship) {
-        Recalculate_Fleet(current_state, Moving_Fleet(current_state, ship));
+        Recalculate_Moving_Fleet(current_state, ship);
+    }
+
+    void Recalculate_Moving_Fleet(game::s_game_state& world, const s_ship_data* ship) {
+        Recalculate_Fleet(world, Moving_Fleet(world, ship));
     }
 
     void __cdecl Recalculate_All_Moving_Fleets() {

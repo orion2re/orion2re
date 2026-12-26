@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "combat_fleets.h"
+#include "officer_orders.h"
 #include "legacy_ids.h"
 #include "ship_ids.h"
 #include "officer_roster.h"
@@ -1188,6 +1189,67 @@ namespace OFFICER {
         ship->officer_id = key;
     }
 
+    std::optional<s_assignment_plan> Plan_Assignment(game::s_game_state& world, game::id_player player,
+        game::id_leader officer, t_assignment_target destination, int8_t eta) {
+        if (player.id >= MAX_PLAYERS || player.id >= world.player_count || officer.id >= world.leaders.size() || eta < 0) {
+            return std::nullopt;
+        }
+        const auto& leader = world.leaders[officer.id];
+        if (leader.employer != player || leader.status < 0 || leader.status > 2) return std::nullopt;
+
+        s_assignment_plan plan{.player = player, .officer = officer, .destination = destination,
+            .eta = eta, .stardate = world.stardate, .incoming = leader};
+        if (const auto* ship_id = std::get_if<game::id_ship>(&destination)) {
+            const auto target = world.ships.find(*ship_id);
+            if (leader.type != LEADER_TYPE_SHIP || target == world.ships.end() || *ship_id == game::NO_SHIP ||
+                target->second.owner != factions::From_Player(player) || target->second.status < 0 ||
+                target->second.status >= 3 || target->second.d.ship_type != SHIP_TYPE_COMBAT) return std::nullopt;
+            if (const auto* source = game::Find_Leader_Ship(world, leader)) plan.source_ship = *source;
+            plan.target_ship = target->second;
+            plan.incumbent = target->second.officer_id;
+            plan.routes = SHIPMOVE::Preview_Officer_Change(world, officer, &target->second, eta);
+        } else {
+            const auto target = world.stars.find(std::get<game::id_star>(destination));
+            if (leader.type != LEADER_TYPE_COLONY || target == world.stars.end() || !target->second.has_colony.test(player)) {
+                return std::nullopt;
+            }
+            plan.incumbent = target->second.officer_id[player.id];
+            if (const auto source = world.stars.find(leader.star_location); source != world.stars.end()) {
+                plan.source_governor = source->second.officer_id[player.id];
+            }
+        }
+        if (plan.incumbent != game::NO_LEADER && plan.incumbent != officer) {
+            if (plan.incumbent.id >= world.leaders.size()) return std::nullopt;
+            const auto& incumbent = world.leaders[plan.incumbent.id];
+            if (incumbent.employer != player || incumbent.type != leader.type) return std::nullopt;
+            plan.outgoing = incumbent;
+        }
+        return plan;
+    }
+
+    bool Assignment_Is_Current(game::s_game_state& world, const s_assignment_plan& plan) {
+        if (world.stardate != plan.stardate) return false;
+        const auto fresh = Plan_Assignment(world, plan.player, plan.officer, plan.destination, plan.eta);
+        return fresh && *fresh == plan;
+    }
+
+    bool Apply_Assignment(game::s_game_state& world, const s_assignment_plan& plan, s_assignment_approval approval) {
+        if ((plan.outgoing && !approval.replace_incumbent) || (plan.routes.requires_approval() && !approval.accept_route_warnings) ||
+            !Assignment_Is_Current(world, plan)) return false;
+
+        if (const auto* ship_id = std::get_if<game::id_ship>(&plan.destination)) {
+            auto& target = world.ships.at(*ship_id);
+            const auto* source = game::Find_Leader_Ship(world, world.leaders[plan.officer.id]);
+            Assign_Leader_To_Ship(world, plan.officer, &target, plan.eta);
+            SHIPMOVE::Recalculate_Moving_Fleet(world, source);
+            SHIPMOVE::Recalculate_Moving_Fleet(world, &target);
+        } else {
+            auto& target = world.stars.at(std::get<game::id_star>(plan.destination));
+            Assign_Leader_To_Star(world, plan.player, plan.officer, &target, plan.eta);
+        }
+        return true;
+    }
+
     int16_t __cdecl Scan_Officer_Fields(
         int16_t* field_x_a,
         int16_t* field_x_b,
@@ -1535,33 +1597,28 @@ namespace OFFICER {
                 return;
             }
 
-            eta = Get_Ship_Leader_ETA(current_state, current_state.players.at(MOX::local_player.id), officer, *target_ship);
-            const auto target_before = *target_ship;
-            const auto leader_before = current_state.leaders.at(officer.id);
-            const auto date = current_state.stardate;
-            const auto resolve_target = [&]() -> s_ship_data* {
-                if (date != current_state.stardate || current_state.leaders.at(officer.id) != leader_before) return nullptr;
-                const auto ship_entry = current_state.ships.find(key);
-                auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
-                return ship && *ship == target_before && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() ? ship : nullptr;
-            };
+            auto& world = current_state;
+            const auto player = MOX::local_player;
+            eta = Get_Ship_Leader_ETA(world, world.players.at(player.id), officer, *target_ship);
+            const auto plan = Plan_Assignment(world, player, officer, key, eta);
+            if (!plan) return;
+            const auto* target_name = plan->target_ship->d.name;
 
             if (eta == 0) {
                 strlcpy(format_buf, HAROLD::H_Message(HESTR_119_ASSIGN_S_TO_S), sizeof(format_buf));
-                snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), target_ship);
+                snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), target_name);
             } else {
                 strlcpy(format_buf, HAROLD::H_Message(HESTR_118_IT_WILL_TAKE_D_TURNS_F), sizeof(format_buf));
                 if (MOX::settings.language == 4) {
-                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), (int)eta, target_ship);
+                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), (int)eta, target_name);
                 } else {
-                    snprintf(display_buf, sizeof(display_buf), format_buf, (int)eta, Leader_Name(leader_idx, 0), target_ship);
+                    snprintf(display_buf, sizeof(display_buf), format_buf, (int)eta, Leader_Name(leader_idx, 0), target_name);
                 }
             }
 
             if (Officer_Screen_User_Box(display_buf, 1)) {
-                target_ship = resolve_target();
-                if (!target_ship) return;
-                const auto existing_leader = leader_slots::Encode(target_ship->officer_id);
+                if (MOX::local_player != player || !Assignment_Is_Current(world, *plan)) return;
+                const auto existing_leader = leader_slots::Encode(plan->incumbent);
                 bool proceed = true;
 
                 if (existing_leader != -1) {
@@ -1569,44 +1626,47 @@ namespace OFFICER {
                     int16_t msg_id = (leader->eta < 1) ? HESTR_11B_S_CURRENTLY_ON_S_WILL_ : HESTR_11A_S_IN_ROUTE_TO_S_WILL_B;
 
                     strlcpy(format_buf, HAROLD::H_Message(msg_id), sizeof(format_buf));
-                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(existing_leader, 1), target_ship);
+                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(existing_leader, 1), target_name);
                     proceed = Officer_Screen_User_Box(display_buf, 1) != 0;
                 }
 
-                if (proceed && (target_ship = resolve_target()) && SHIPMOVE::Confirm_Officer_Change(officer, target_ship, eta) &&
-                    (target_ship = resolve_target())) {
-                    const auto* source = game::Find_Leader_Ship(current_state, current_state.leaders.at(officer.id));
-                    Assign_Leader_To_Ship(current_state, officer, target_ship, eta);
-                    SHIPMOVE::Recalculate_Moving_Fleet(source);
-                    SHIPMOVE::Recalculate_Moving_Fleet(target_ship);
+                if (proceed && MOX::local_player == player && Assignment_Is_Current(world, *plan) &&
+                    SHIPMOVE::Confirm_Officer_Routes(plan->routes) && MOX::local_player == player) {
+                    Apply_Assignment(world, *plan, {.replace_incumbent = true, .accept_route_warnings = true});
                 }
             }
         }
     }
 
     void Assign_Governor(game::id_leader officer, game::id_star key) {
-        if (officer.id >= current_state.leaders.size() || !current_state.stars.contains(key)) return;
+        auto& world = current_state;
+        const auto player = MOX::local_player;
+        if (player.id >= MAX_PLAYERS || officer.id >= world.leaders.size() || !world.stars.contains(key)) return;
         const auto leader_idx = leader_slots::Encode(officer); // Dialogue catalog slot.
         char format_buf[200];
         char display_buf[200];
-        const auto eta = Get_Star_Leader_ETA(current_state, current_state.players.at(MOX::local_player.id), officer, key);
+        const auto eta = Get_Star_Leader_ETA(world, world.players.at(player.id), officer, key);
+        const auto plan = Plan_Assignment(world, player, officer, key, eta);
+        if (!plan) return;
         {
-            auto* target_star = &current_state.stars.at(key);
+            char target_name[sizeof(s_star_data::name)];
+            strlcpy(target_name, world.stars.at(key).name, sizeof(target_name));
 
             if (eta == 0) {
                 strlcpy(format_buf, HAROLD::H_Message(HESTR_119_ASSIGN_S_TO_S), sizeof(format_buf));
-                snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), target_star);
+                snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), target_name);
             } else {
                 strlcpy(format_buf, HAROLD::H_Message(HESTR_118_IT_WILL_TAKE_D_TURNS_F), sizeof(format_buf));
                 if (MOX::settings.language == 4) {
-                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), (int)eta, target_star);
+                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(leader_idx, 0), (int)eta, target_name);
                 } else {
-                    snprintf(display_buf, sizeof(display_buf), format_buf, (int)eta, Leader_Name(leader_idx, 0), target_star);
+                    snprintf(display_buf, sizeof(display_buf), format_buf, (int)eta, Leader_Name(leader_idx, 0), target_name);
                 }
             }
 
             if (Officer_Screen_User_Box(display_buf, 1)) {
-                const auto existing_leader = leader_slots::Encode(target_star->officer_id[MOX::local_player.id]);
+                if (MOX::local_player != player || !Assignment_Is_Current(world, *plan)) return;
+                const auto existing_leader = leader_slots::Encode(plan->incumbent);
                 bool proceed = true;
 
                 if (leader_idx != existing_leader && existing_leader != -1) {
@@ -1614,12 +1674,12 @@ namespace OFFICER {
                     int16_t msg_id = (leader->eta < 1) ? HESTR_11B_S_CURRENTLY_ON_S_WILL_ : HESTR_11A_S_IN_ROUTE_TO_S_WILL_B;
 
                     strlcpy(format_buf, HAROLD::H_Message(msg_id), sizeof(format_buf));
-                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(existing_leader, 1), target_star);
+                    snprintf(display_buf, sizeof(display_buf), format_buf, Leader_Name(existing_leader, 1), target_name);
                     proceed = Officer_Screen_User_Box(display_buf, 1) != 0;
                 }
 
-                if (proceed) {
-                    Assign_Leader_To_Star(current_state, MOX::local_player, officer, target_star, eta);
+                if (proceed && MOX::local_player == player) {
+                    Apply_Assignment(world, *plan, {.replace_incumbent = true});
                 }
             }
         }
