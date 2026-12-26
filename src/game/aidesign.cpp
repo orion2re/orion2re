@@ -1208,7 +1208,7 @@ namespace aidesign {
                 if (TECHDATA::weapons[w_idx].max_damage < max_shield + 4) {
                     weapon_indices[i] = 0;
                     sort_keys[i] = 0;
-                    out_weapon_mods[i] = 0;
+                    weapon_mods[i] = 0;
                 } else {
                     int16_t mini_level = DESIGN::Miniaturization_Level(*legacy_player, TECHDATA::weapons[w_idx].tech_app_id);
                     if (mini_level > 5) {
