@@ -6,6 +6,7 @@
 
 namespace game { struct s_game; }
 namespace game_origin { struct s_origin; }
+namespace SERIAL { class Writer_; }
 
 namespace NETMOX {
     /** Keeps an eligible established host, otherwise chooses the lowest eligible slot, excluding a departing peer. */
@@ -124,6 +125,14 @@ namespace NETMOX {
     bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player);
     bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic);
     bool Try_Decode_Game_Orders(void* data, uint32_t len, std::string* diagnostic);
+
+    // Encode the ordinary peer orders payload without touching the live session.
+    bool Write_Game_Orders(const game::s_game_state& world, game::id_player sender, SERIAL::Writer_& writer,
+        std::span<const uint8_t> leader_deassignments = {});
+    bool Validate_Game_Orders(const game::s_game_state& world, game::id_player sender,
+        const void* data, uint32_t len, std::string* diagnostic);
+    bool Apply_Game_Orders(game::s_game_state& world, game::id_player sender,
+        const void* data, uint32_t len, std::string* diagnostic);
 
     uint32_t __cdecl Encode_Broadcast_Game_Data_Snapshot(void* buffer, uint32_t len);
     /** Captures the supplied owner without consuming the live session's queued Lua load state. */

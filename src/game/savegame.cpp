@@ -1361,7 +1361,7 @@ namespace SAVEGAME {
                     if ((section.flags & SECTION_FLAG_REQUIRED) == 0 ||
                         found_lua ||
                         !orion2re::lua::Read_Lua_Save_Snapshot(
-                            &section_reader, &lua_snapshot, &lua_diagnostic) ||
+                            &section_reader, world.ship_slots.size(), &lua_snapshot, &lua_diagnostic) ||
                         section_reader.Remaining() != 0) {
                         if (error_text != nullptr) {
                             *error_text = found_lua
@@ -1378,7 +1378,7 @@ namespace SAVEGAME {
                         (metadata->game_type != 2 && metadata->game_type != 3) ||
                         section.flags != SECTION_FLAG_REQUIRED || section.size != SERIAL::CREATION_ALLOWANCES_BYTES ||
                         !SERIAL::Read_Creation_Allowances(section_reader, game::current_session.local_player, loaded_creation) ||
-                        !loaded_creation.enabled || !entity_allocation::Valid(game::current_state, loaded_creation) ||
+                        !loaded_creation.enabled || !entity_allocation::Valid(world, loaded_creation) ||
                         section_reader.Remaining() != 0) {
                         if (error_text) *error_text = "Cannot load this save: invalid creation allowances.";
                         return fail_after_native_read();

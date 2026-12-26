@@ -195,6 +195,12 @@ this scope.
       `netmox_test`, and `config_lifecycle_test` rather than replacing working
       transaction code. Keep released saves v0–v8 readable, current keyed v9,
       and handshake `orion2re-keyed/1`.
+      The Lua save decoder now takes the native ship-slot extent explicitly.
+      Multiplayer orders can be written, validated, and applied in supplied
+      worlds; live transport and update pumping remain in the adapters.
+      The round-trip test covers different sender/receiver slots for the same
+      ship key and verifies that rejection and preflight do not mutate either
+      world. This is packet-level coverage, not the live two-peer gate.
 - [ ] **X05 — Presentation, tooling, and preferences.** Keep viewport picking
       (see the [Stars checklist](#stars)), retained map coordinates/row adapters,
       debugger/cheat editors, session flags, startup, and the [settings-format
@@ -241,6 +247,11 @@ with unchanged reference digests. The live benchmark's `ai`, `precombat`,
 and `turn` modes each produced identical serialized results on a warm repeat
 from seed 141's turn-zero save. Receipts:
 `out/oracle-validation/w10-native-nm0qbzsc/`.
+
+Explicit Lua decode and multiplayer orders validation: seven focused targets
+and all 135 macOS ASan/UBSan targets passed; all 1,000 pinned turns matched
+with unchanged reference digests. The Linux x86/x64 GCC and live two-peer
+checks remain open. Receipts: `out/oracle-validation/explicit-orders-7bx6zpcy/`.
 
 - [ ] **V01 — Regression gates.** For each patch, check both the live adapter
       and the supplied-world path with dummy audio/video; use distinct worlds

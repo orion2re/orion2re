@@ -55,7 +55,7 @@ namespace orion2re::lua {
         writer->Write_Uint32(0);
     }
 
-    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader,
+    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader, size_t,
         s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
         *snapshot = {};

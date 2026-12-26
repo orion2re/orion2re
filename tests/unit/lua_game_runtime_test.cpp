@@ -1646,7 +1646,7 @@ TEST_CASE("stored keyed ship references survive recreation and expire on slot re
         encoded.data(), encoded.size(), "Lua save snapshot underflow");
     orion2re::lua::s_lua_save_snapshot decoded;
     REQUIRE(orion2re::lua::Read_Lua_Save_Snapshot(
-        &reader, &decoded, &storage_diagnostic));
+        &reader, game::current_state.ship_slots.size(), &decoded, &storage_diagnostic));
     CHECK(reader.Remaining() == 0);
 
     REQUIRE(orion2re::lua::game::Advance_Ship_Generation(0));

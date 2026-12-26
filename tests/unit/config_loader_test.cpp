@@ -2117,7 +2117,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             orion2re::lua::s_lua_save_snapshot decoded;
             std::string diagnostic;
             DOCTEST_REQUIRE(orion2re::lua::Read_Lua_Save_Snapshot(
-                &reader, &decoded, &diagnostic));
+                &reader, game::current_state.ship_slots.size(), &decoded, &diagnostic));
             DOCTEST_CHECK(reader.Remaining() == 0);
             DOCTEST_CHECK(decoded.registry.prototype_identity == marker);
         }

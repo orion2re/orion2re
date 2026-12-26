@@ -52,7 +52,7 @@ namespace orion2re::lua {
     uint32_t Lua_Save_Snapshot_Size(const s_lua_save_snapshot* snapshot);
     void Write_Lua_Save_Snapshot(SERIAL::Writer_* writer,
         const s_lua_save_snapshot* snapshot);
-    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader,
+    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader, size_t expected_ship_slots,
         s_lua_save_snapshot* snapshot,
         std::string* diagnostic);
     bool Restore_Lua_Save_Snapshot(const s_lua_save_snapshot* snapshot,

@@ -1372,6 +1372,50 @@ DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless o
     DOCTEST_CHECK(state.creation_budget.peer == game::id_player{2});
 }
 
+DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a live world") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    constexpr game::id_player sender{1};
+    const auto& live = game::current_state;
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    auto source = std::make_unique<game::s_game_state>(live);
+    auto receiver = std::make_unique<game::s_game_state>(live);
+    ++source->stardate;
+    receiver->stardate = source->stardate;
+    source->players[sender.id].bc = 512;
+    source->colonies.at(game::id_colony{0}).production_spent = 29;
+    source->stars.at(game::id_star{0}).ignore_combat_ships.set(sender);
+    constexpr game::id_ship ordered{0}, other{1};
+    source->ships.at(ordered).status = 4;
+    std::swap(receiver->ship_slots[0], receiver->ship_slots[1]);
+    receiver->leaders[3].employer = sender;
+    receiver->leaders[3].status = 0;
+    source->leaders[3].xp = 65;
+    std::array<uint8_t, MAX_LEADERS> deassignments{};
+    deassignments[3] = 1;
+    std::vector<uint8_t> bytes(65536);
+    NETPROTO::Packet_Writer_ writer(bytes.data(), bytes.size(), "test orders overflow");
+    DOCTEST_REQUIRE(NETMOX::Write_Game_Orders(*source, sender, writer, deassignments));
+    const auto receiver_before = std::make_unique<game::s_game_state>(*receiver);
+    std::string diagnostic;
+    DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(live, sender, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Apply_Game_Orders(*receiver, game::id_player{2}, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Apply_Game_Orders(*receiver, sender, bytes.data(), writer.Length() - 1, &diagnostic));
+    DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(*receiver, sender, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK(*receiver == *receiver_before);
+    DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(*receiver, sender, bytes.data(), writer.Length(), &diagnostic));
+    DOCTEST_CHECK(receiver->players[sender.id].bc == 512);
+    DOCTEST_CHECK(receiver->colonies.at(game::id_colony{0}).production_spent == 29);
+    DOCTEST_CHECK(receiver->stars.at(game::id_star{0}).ignore_combat_ships.test(sender));
+    DOCTEST_CHECK(receiver->ship_slots[1] == ordered);
+    DOCTEST_CHECK(receiver->ships.at(ordered).status == 4);
+    DOCTEST_CHECK(receiver->ship_slots[0] == other);
+    DOCTEST_CHECK(receiver->ships.at(other) == receiver_before->ships.at(other));
+    DOCTEST_CHECK(receiver->leaders[3].employer == game::NO_PLAYER);
+    DOCTEST_CHECK(receiver->leaders[3].xp == 65);
+    DOCTEST_CHECK(live == *live_before);
+}
+
 DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing either colony queue") {
     Scoped_Netmox_Roundtrip_State_ scope;
     Prepare_Ship_Orders_State_();

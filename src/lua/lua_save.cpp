@@ -602,7 +602,7 @@ namespace orion2re::lua {
         }
     }
 
-    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader,
+    bool Read_Lua_Save_Snapshot(SERIAL::Reader_* reader, size_t expected_ship_slots,
         s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
         if (reader == nullptr || snapshot == nullptr || diagnostic == nullptr) {
@@ -658,8 +658,7 @@ namespace orion2re::lua {
         if (version >= 3) {
             if (!Read_U32(&section, &snapshot->ship_generation_count) ||
                 snapshot->ship_generation_count > MAX_SHIPS ||
-                snapshot->ship_generation_count !=
-                    static_cast<uint32_t>(static_cast<int16_t>(current_state.ship_slots.size())) ||
+                snapshot->ship_generation_count != expected_ship_slots ||
                 section.Remaining() <
                     snapshot->ship_generation_count * sizeof(uint64_t)) {
                 *diagnostic = "invalid Lua ship generation count";

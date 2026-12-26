@@ -1354,97 +1354,91 @@ namespace NETMOX {
         NETMOX::is_updating = 0;
     }
 
-    void __cdecl Send_Game_Orders() {
-        Scoped_Net_Update_Suspension_ suspend_net_updates;
-        allocate::Push_Block(MOX::screen_seg);
-        uint8_t* packet = reinterpret_cast<uint8_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES));
-        NETPROTO::Packet_Writer_ writer(packet, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES, "invalid game orders payload");
+    static bool Write_Game_Orders_Impl(const game::s_game_state& world, game::id_player sender,
+        SERIAL::Writer_& writer, std::span<const uint8_t> deassignments, void (*service)()) {
+        if (sender.id >= MAX_PLAYERS || world.player_count <= 0 || sender.id >= static_cast<unsigned>(world.player_count) ||
+            world.stars.size() > MAX_STARS || world.ship_slots.size() > MAX_SHIPS ||
+            (!deassignments.empty() && deassignments.size() != MAX_LEADERS)) return false;
 
-        Net_Debug_Log(
-            "Send_Game_Orders_: player=%d stardate=%u sync=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)game::current_state.stardate,
-            (unsigned int)net.sync_state);
+        writer.Write_Int32(world.stardate);
+        writer.Write_Uint8(static_cast<uint8_t>(sender.id));
+        NETPROTO::Write_Player(writer, world.players.at(sender.id));
+        if (service) service();
 
-        writer.Write_Int32(game::current_state.stardate);
-        writer.Write_Uint8(static_cast<uint8_t>(MOX::Legacy_Local_Player_Slot()));
-        NETPROTO::Write_Player(writer, game::current_state.players.at(MOX::local_player.id));
-
-        RUSS::Mox_Update();
-
-        s_net_pack_star_order star_orders[MAX_STARS];
-        memset(star_orders, 0, sizeof(star_orders));
-
-        int16_t order_index = 0;
-        writer.Write_Uint16(static_cast<uint16_t>(game::current_state.stars.size()));
-        for (const auto& [id, star] : game::current_state.stars) {
-                s_net_pack_star_order* order = &star_orders[order_index++];
-
-                order->flags =
-                    ((star.ignore_colony_ships.test(MOX::local_player)) << 0) |
-                    ((star.ignore_combat_ships.test(MOX::local_player)) << 1) |
-                    ((star.has_colony.test(MOX::local_player)) << 2) |
-                    ((star.has_warp_field_interdictor.test(MOX::local_player)) << 3) |
-                    ((star.has_tachyon.test(MOX::local_player)) << 4) |
-                    ((star.has_subspace.test(MOX::local_player)) << 5) |
-                    ((star.has_stargate.test(MOX::local_player)) << 6) |
-                    ((star.has_jumpgate.test(MOX::local_player)) << 7) |
-                    ((star.has_artemis_net.test(MOX::local_player)) << 8) |
-                    ((star.has_dimensional_portal.test(MOX::local_player)) << 9);
-
-                order->officer_index = leader_slots::Encode(star.officer_id[MOX::local_player.id]);
-
-                if (factions::Legacy_Code(star.colonize_player) == MOX::Legacy_Local_Player_Slot()) {
-                    strlcpy(order->name, star.name, sizeof(order->name));
-                }
-
-                order->surrender_to = SERIAL::Encode_Star_Surrender(star.surrender_to[MOX::Legacy_Local_Player_Slot()]);
-                writer.Write_Uint32(id.id);
-                writer.Write_Bytes(order, sizeof(*order));
+        writer.Write_Uint16(static_cast<uint16_t>(world.stars.size()));
+        for (const auto& [id, star] : world.stars) {
+            s_net_pack_star_order order{};
+            order.flags =
+                (star.ignore_colony_ships.test(sender) << 0) |
+                (star.ignore_combat_ships.test(sender) << 1) |
+                (star.has_colony.test(sender) << 2) |
+                (star.has_warp_field_interdictor.test(sender) << 3) |
+                (star.has_tachyon.test(sender) << 4) |
+                (star.has_subspace.test(sender) << 5) |
+                (star.has_stargate.test(sender) << 6) |
+                (star.has_jumpgate.test(sender) << 7) |
+                (star.has_artemis_net.test(sender) << 8) |
+                (star.has_dimensional_portal.test(sender) << 9);
+            order.officer_index = leader_slots::Encode(star.officer_id[sender.id]);
+            if (star.colonize_player == factions::From_Player(sender)) {
+                strlcpy(order.name, star.name, sizeof(order.name));
+            }
+            order.surrender_to = SERIAL::Encode_Star_Surrender(star.surrender_to[sender.id]);
+            writer.Write_Uint32(id.id);
+            writer.Write_Bytes(&order, sizeof(order));
         }
+        if (service) service();
 
-        RUSS::Mox_Update();
-
-        writer.Write_Uint32(game::current_state.next_colony_id);
-        for (const auto& [id, colony] : game::current_state.colonies) {
-            if (legacy_world::Encode_Player_Slot(colony.owner) == MOX::Legacy_Local_Player_Slot()) {
+        writer.Write_Uint32(world.next_colony_id);
+        for (const auto& [id, colony] : world.colonies) {
+            if (colony.owner == sender) {
                 assert(colony.id == id);
-                SERIAL::Write_Colony_Packet(writer, game::current_state, colony);
+                SERIAL::Write_Colony_Packet(writer, world, colony);
             }
         }
-
         writer.Write_Uint32(game::NO_COLONY.id);
+        if (service) service();
 
-        RUSS::Mox_Update();
-
-        writer.Write_Int16((int16_t)static_cast<int16_t>(game::current_state.ship_slots.size()));
-
-        if (static_cast<int16_t>(game::current_state.ship_slots.size()) > 0) {
-            for (int16_t i = 0; i < std::ssize(game::current_state.ship_slots); ++i) {
-                if (game::current_state.ship_slots[i] == game::NO_SHIP) continue;
-                if (factions::Legacy_Code(ship_slots::At(game::current_state, i).owner) == MOX::Legacy_Local_Player_Slot() && ship_slots::At(game::current_state, i).status != 5) {
-                    writer.Write_Int16(i);
-                    SERIAL::Write_Ship_Packet(writer, ship_slots::At(game::current_state, i));
-                }
+        writer.Write_Int16(static_cast<int16_t>(world.ship_slots.size()));
+        for (int16_t i = 0; i < std::ssize(world.ship_slots); ++i) {
+            if (world.ship_slots[i] == game::NO_SHIP) continue;
+            const auto& ship = ship_slots::At(world, i);
+            if (ship.owner == factions::From_Player(sender) && ship.status != 5) {
+                writer.Write_Int16(i);
+                SERIAL::Write_Ship_Packet(writer, ship);
             }
         }
-
         writer.Write_Int16(-1);
-
-        RUSS::Mox_Update();
-
-        const auto& state = game::current_state;
+        if (service) service();
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            const auto& leader = state.leaders.at(i);
-            if (leader.employer == MOX::local_player ||
-                deassigned_leaders[i] != 0) {
+            const auto& leader = world.leaders.at(i);
+            if (leader.employer == sender || (!deassignments.empty() && deassignments[i] != 0)) {
                 SERIAL::Write_Leader_Update(writer, leader);
             }
         }
-
         writer.Write_Int16(-1);
-        Clear_Leader_Deassignments();
+        return true;
+    }
 
+    bool Write_Game_Orders(const game::s_game_state& world, game::id_player sender, SERIAL::Writer_& writer,
+        std::span<const uint8_t> leader_deassignments) {
+        return Write_Game_Orders_Impl(world, sender, writer, leader_deassignments, nullptr);
+    }
+
+    void __cdecl Send_Game_Orders() {
+        Scoped_Net_Update_Suspension_ suspend_net_updates;
+        auto& world = game::current_state;
+        const auto sender = MOX::local_player;
+        allocate::Push_Block(MOX::screen_seg);
+        uint8_t* packet = reinterpret_cast<uint8_t*>(allocate::Allocate_Next_Block(MOX::screen_seg, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES));
+        NETPROTO::Packet_Writer_ writer(packet, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES, "invalid game orders payload");
+        Net_Debug_Log("Send_Game_Orders_: player=%d stardate=%u sync=%u",
+            (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)world.stardate, (unsigned int)net.sync_state);
+        if (!Write_Game_Orders_Impl(world, sender, writer, deassigned_leaders, [] { RUSS::Mox_Update(); })) {
+            allocate::Pop_Block(MOX::screen_seg);
+            return;
+        }
+        Clear_Leader_Deassignments();
         RUSS::Mox_Update();
 
         int32_t packet_size = (int32_t)writer.Length();
@@ -1687,28 +1681,34 @@ namespace NETMOX {
         }
     }
 
-    static bool Process_Game_Orders(const void* data, uint32_t len, game::id_player expected_player,
-        bool apply, std::string* diagnostic) {
-        Scoped_Net_Update_Suspension_ suspend_net_updates;
+    struct s_prepared_game_orders {
+        s_player player{};
+        std::map<game::id_star, std::array<uint8_t, sizeof(s_net_pack_star_order)>> star_updates;
+        std::vector<s_colony> colony_orders;
+        std::vector<std::pair<int16_t, s_ship_data>> ship_orders;
+        std::vector<s_leader_data> leader_orders;
+        std::vector<int16_t> local_rows;
+        std::vector<bool> claimed = std::vector<bool>(MAX_SHIPS);
+        uint32_t next_colony_id = 0;
+        uint32_t next_ship_id = 0;
+        uint16_t new_colonies = 0;
+        int16_t ship_extent = 0;
+    };
+
+    static bool Prepare_Game_Orders(const game::s_game_state& state, const void* data, uint32_t len,
+        game::id_player expected_player, s_prepared_game_orders& orders, std::string* diagnostic) {
         if (data == nullptr) return false;
         NETPROTO::Packet_Reader_ reader(data, len, "invalid game orders payload", true);
 
         const auto stardate = reader.Read_Uint32();
         const auto player_idx = reader.Read_Uint8();
 
-        Net_Debug_Log(
-            "Decode_Game_Orders_: local_player=%d sender_player=%u len=%u stardate=%u",
-            (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)player_idx,
-            (unsigned int)len,
-            (unsigned int)game::current_state.stardate);
-
-        if (reader.Failed() || stardate != static_cast<uint32_t>(game::current_state.stardate) || player_idx != expected_player.id ||
-            player_idx >= MAX_PLAYERS || player_idx >= game::current_state.player_count) return false;
+        if (reader.Failed() || stardate != static_cast<uint32_t>(state.stardate) || player_idx != expected_player.id ||
+            player_idx >= MAX_PLAYERS || player_idx >= state.player_count) return false;
 
         if (!reader.Require(NETPROTO::PLAYER_BYTES + sizeof(uint16_t))) return false;
 
-        s_player player = {};
+        auto& player = orders.player;
         if (!NETPROTO::Read_Player(reader, player)) return false;
 
         const int32_t freight_count = player.settlers_freighted;
@@ -1716,11 +1716,10 @@ namespace NETMOX {
             freight_count > SETTLER::max_pop_freighted ||
             freight_count > MAX_FREIGHTED_SETTLERS) return false;
 
-        auto& state = game::current_state;
         if (!entity_allocation::Valid(state, state.creation_budget)) return false;
         const auto star_count = reader.Read_Uint16();
         if (star_count != state.stars.size() || !reader.Require(star_count * (sizeof(uint32_t) + sizeof(s_net_pack_star_order)))) return false;
-        std::map<game::id_star, std::array<uint8_t, sizeof(s_net_pack_star_order)>> star_updates;
+        auto& star_updates = orders.star_updates;
         for (uint16_t i = 0; i < star_count; ++i) {
             const game::id_star id{reader.Read_Uint32()};
             const auto star = state.stars.find(id);
@@ -1731,11 +1730,11 @@ namespace NETMOX {
             if (factions::Legacy_Code(star->second.colonize_player) == player_idx && !memchr(update->second.data() + 4, 0, sizeof(s_net_pack_star_order::name))) return false;
         }
 
-        const auto next_id = reader.Read_Uint32();
-        std::vector<s_colony> colony_orders;
+        const auto next_id = orders.next_colony_id = reader.Read_Uint32();
+        auto& colony_orders = orders.colony_orders;
         std::set<game::id_planet> colony_sites;
         auto colony_count = state.colonies.size();
-        size_t new_colonies = 0;
+        auto& new_colonies = orders.new_colonies;
         for (;;) {
             s_colony colony{};
             if (!SERIAL::Read_Colony_Packet_Update(reader, colony)) return false;
@@ -1767,7 +1766,7 @@ namespace NETMOX {
 
         const auto max_ships = reader.Read_Int16();
         if (reader.Failed() || max_ships < 0 || max_ships > MAX_SHIPS) return false;
-        std::vector<std::pair<int16_t, s_ship_data>> ship_orders;
+        auto& ship_orders = orders.ship_orders;
         std::set<game::id_ship> ordered_ids;
         for (;;) {
             const auto id = reader.Read_Int16();
@@ -1780,8 +1779,9 @@ namespace NETMOX {
             ship_orders.emplace_back(id, ship);
         }
 
-        std::vector<int16_t> local_rows(max_ships, -1);
-        std::vector<bool> claimed(MAX_SHIPS);
+        auto& local_rows = orders.local_rows;
+        local_rows.assign(max_ships, -1);
+        auto& claimed = orders.claimed;
         const auto can_claim = [&](int row) {
             if (claimed[row]) return false;
             if (ship_slots::Available(state, row)) return true;
@@ -1791,7 +1791,8 @@ namespace NETMOX {
         for (const auto& [sender_row, ship] : ship_orders) {
             const auto key = ship.id;
             if (const auto row = game::Ship_Slot(state, key); row >= 0) {
-                if (factions::Legacy_Code(ship_slots::At(game::current_state, row).owner) != player_idx || ship_slots::At(game::current_state, row).status == 5) {
+                const auto& existing = ship_slots::At(state, row);
+                if (factions::Legacy_Code(existing.owner) != player_idx || existing.status == 5) {
                     if (diagnostic) *diagnostic = "Ship identity collision: orders overwrite a foreign or retired ship.";
                     return false;
                 }
@@ -1808,9 +1809,9 @@ namespace NETMOX {
             });
             if (ship_orders.size() > owned + state.creation_budget.ships[player_idx]) return false;
         }
-        auto next_ship_id = state.next_ship_id;
+        auto& next_ship_id = orders.next_ship_id = state.next_ship_id;
         int16_t free_row = 0;
-        int16_t ship_extent = static_cast<int16_t>(state.ship_slots.size());
+        auto& ship_extent = orders.ship_extent = static_cast<int16_t>(state.ship_slots.size());
         for (const auto& [sender_row, ship] : ship_orders) {
             auto& row = local_rows[sender_row];
             if (row < 0) {
@@ -1828,7 +1829,7 @@ namespace NETMOX {
             next_ship_id = std::max(next_ship_id, key.id + 1);
         }
 
-        std::vector<s_leader_data> leader_orders;
+        auto& leader_orders = orders.leader_orders;
         for (;;) {
             s_leader_data leader{};
             if (!SERIAL::Read_Leader_Update(reader, leader)) return false;
@@ -1840,7 +1841,7 @@ namespace NETMOX {
                 } else {
                     if (leader.location < 0 || leader.location >= max_ships || local_rows[leader.location] < 0) return false;
                     const auto sender_row = leader.location;
-                    const auto order = std::ranges::lower_bound(ship_orders, sender_row, {}, &decltype(ship_orders)::value_type::first);
+                    const auto order = std::ranges::lower_bound(ship_orders, sender_row, {}, &std::pair<int16_t, s_ship_data>::first);
                     if (order == ship_orders.end() || order->first != sender_row) return false;
                     game::Import_Leader_Ship_Assignment(leader, order->second);
                     if (leader.ship_location == game::NO_SHIP) leader.location = local_rows[sender_row];
@@ -1856,14 +1857,16 @@ namespace NETMOX {
             if (ship.owner.code == player_idx && !ordered_ids.contains(key)) ship.status = 5;
         }
         for (const auto& [row, ship] : ship_orders) proposed->ships.insert_or_assign(ship.id, ship);
-        if (!BUILD_QUEUE::Validate_Queued_Ships(proposed.get(), diagnostic)) return false;
-        if (!apply) return true;
+        return BUILD_QUEUE::Validate_Queued_Ships(proposed.get(), diagnostic);
+    }
 
-        // Nothing above changes the live game. Apply only after all sections validate.
-        player_roster::Install(state, player_idx, player);
-        RUSS::Mox_Update();
+    static void Commit_Game_Orders(game::s_game_state& state, game::id_player sender,
+        const s_prepared_game_orders& orders, void (*service)()) {
+        const auto player_idx = sender.id;
+        player_roster::Install(state, player_idx, orders.player);
+        if (service) service();
 
-        for (const auto& [id, bytes] : star_updates) {
+        for (const auto& [id, bytes] : orders.star_updates) {
                 const auto* update = bytes.data();
                 uint32_t flags;
                 memcpy(&flags, update, sizeof(flags));
@@ -1928,44 +1931,44 @@ namespace NETMOX {
                 star->surrender_to[player_idx] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(update[0x17]));
         }
 
-        RUSS::Mox_Update();
+        if (service) service();
 
-        state.next_colony_id = std::max(state.next_colony_id, next_id);
-        if (state.creation_budget.enabled) state.creation_budget.colonies[player_idx] -= static_cast<uint16_t>(new_colonies);
-        for (const auto& colony : colony_orders) {
+        state.next_colony_id = std::max(state.next_colony_id, orders.next_colony_id);
+        if (state.creation_budget.enabled) state.creation_budget.colonies[player_idx] -= orders.new_colonies;
+        for (const auto& colony : orders.colony_orders) {
             const auto id = colony.id;
             state.colonies.insert_or_assign(id, colony);
             state.planets.at(colony.planet_id).colony_id = id;
             std::erase(state.colony_reservations[player_idx], id);
 
-            RUSS::Mox_Update();
+            if (service) service();
         }
 
-        RUSS::Mox_Update();
+        if (service) service();
 
         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
-            if (claimed[i] || state.ship_slots[i] == game::NO_SHIP) continue;
+            if (orders.claimed[i] || state.ship_slots[i] == game::NO_SHIP) continue;
             auto& ship = ship_slots::At(state, i);
             if (factions::Legacy_Code(ship.owner) == player_idx && ship.status != 5) {
                 ship.officer_id = game::NO_LEADER;
-                SHIPS::Kill_Ship(ship);
+                SHIPS::Kill_Ship(state, ship);
             }
         }
         const auto old_extent = static_cast<int16_t>(state.ship_slots.size());
-        ship_slots::Grow(state, ship_extent);
-        for (int16_t i = old_extent; i < ship_extent; ++i) {
-            if (!claimed[i]) state.spare_ship_owners[i] = {};
+        ship_slots::Grow(state, orders.ship_extent);
+        for (int16_t i = old_extent; i < orders.ship_extent; ++i) {
+            if (!orders.claimed[i]) state.spare_ship_owners[i] = {};
         }
-        state.next_ship_id = next_ship_id;
-        for (const auto& [sender_row, ship] : ship_orders) ship_slots::Put(state, local_rows[sender_row], ship);
+        state.next_ship_id = orders.next_ship_id;
+        for (const auto& [sender_row, ship] : orders.ship_orders) ship_slots::Put(state, orders.local_rows[sender_row], ship);
 
-        RUSS::Mox_Update();
+        if (service) service();
 
         int leader_idx_prev = 0;
-        for (const auto& leader : leader_orders) {
+        for (const auto& leader : orders.leader_orders) {
             const auto leader_idx = static_cast<int>(leader.id.id);
             for (int i = leader_idx_prev; i < leader_idx; ++i) {
-                if (state.leaders.at(i).employer == expected_player) {
+                if (state.leaders.at(i).employer == sender) {
                     NETMOX::Ditch_Leader(state, leader_slots::Decode(i));
                 }
             }
@@ -1976,17 +1979,48 @@ namespace NETMOX {
         }
 
         for (int i = leader_idx_prev; i < MAX_LEADERS; ++i) {
-            if (state.leaders.at(i).employer == expected_player) {
+            if (state.leaders.at(i).employer == sender) {
                 NETMOX::Ditch_Leader(state, leader_slots::Decode(i));
             }
         }
 
-        RUSS::Mox_Update();
+        if (service) service();
+    }
+
+    bool Validate_Game_Orders(const game::s_game_state& world, game::id_player sender,
+        const void* data, uint32_t len, std::string* diagnostic) {
+        if (diagnostic) *diagnostic = "Invalid game orders payload.";
+        s_prepared_game_orders orders;
+        const bool valid = Prepare_Game_Orders(world, data, len, sender, orders, diagnostic);
+        if (valid && diagnostic) diagnostic->clear();
+        return valid;
+    }
+
+    static bool Apply_Game_Orders_Impl(game::s_game_state& world, game::id_player sender,
+        const void* data, uint32_t len, std::string* diagnostic, void (*service)()) {
+        if (diagnostic) *diagnostic = "Invalid game orders payload.";
+        s_prepared_game_orders orders;
+        if (!Prepare_Game_Orders(world, data, len, sender, orders, diagnostic)) return false;
+        Commit_Game_Orders(world, sender, orders, service);
+        if (diagnostic) diagnostic->clear();
         return true;
     }
 
+    bool Apply_Game_Orders(game::s_game_state& world, game::id_player sender,
+        const void* data, uint32_t len, std::string* diagnostic) {
+        return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, nullptr);
+    }
+
+    static bool Decode_Live_Game_Orders(const void* data, uint32_t len, game::id_player sender, std::string* diagnostic) {
+        Scoped_Net_Update_Suspension_ suspend_net_updates;
+        auto& world = game::current_state;
+        Net_Debug_Log("Decode_Game_Orders_: local_player=%d sender_player=%u len=%u stardate=%u",
+            (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)sender.id, (unsigned int)len, (unsigned int)world.stardate);
+        return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, [] { RUSS::Mox_Update(); });
+    }
+
     bool __cdecl Decode_Game_Orders(const void* data, uint32_t len, game::id_player expected_player) {
-        return Process_Game_Orders(data, len, expected_player, true, nullptr);
+        return Decode_Live_Game_Orders(data, len, expected_player, nullptr);
     }
 
     static bool Process_Reported_Game_Orders(const void* data, uint32_t len, bool apply, std::string* diagnostic) {
@@ -1995,9 +2029,8 @@ namespace NETMOX {
         SERIAL::Reader_ reader(data, len, "invalid game orders header", true);
         reader.Read_Uint32();
         const game::id_player player{reader.Read_Uint8()};
-        const bool valid = Process_Game_Orders(data, len, player, apply, diagnostic);
-        if (valid && diagnostic) diagnostic->clear();
-        return valid;
+        return apply ? Decode_Live_Game_Orders(data, len, player, diagnostic)
+                     : Validate_Game_Orders(game::current_state, player, data, len, diagnostic);
     }
 
     bool Validate_Game_Orders(const void* data, uint32_t len, std::string* diagnostic) {

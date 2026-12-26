@@ -767,7 +767,7 @@ namespace config {
             "invalid network Lua save snapshot");
         orion2re::lua::s_lua_save_snapshot snapshot;
         if (!orion2re::lua::Read_Lua_Save_Snapshot(
-                &reader, &snapshot, diagnostic) ||
+                &reader, game::current_state.ship_slots.size(), &snapshot, diagnostic) ||
             reader.Remaining() != 0 ||
             !Restore_Lua_Save_To_Config_Transaction(
                 (*candidate)->transaction, &snapshot,

@@ -2703,6 +2703,22 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
         CHECK(detached_capture.ship_generations[0] == 77);
         CHECK(game::current_state.ship_generations[0] == 1);
 
+        const auto save_size = orion2re::lua::Lua_Save_Snapshot_Size(&detached_capture);
+        REQUIRE(save_size > 0);
+        std::vector<uint8_t> save(save_size);
+        SERIAL::Writer_ writer(save.data(), save.size(), "detached Lua save overflow");
+        orion2re::lua::Write_Lua_Save_Snapshot(&writer, &detached_capture);
+        orion2re::lua::s_lua_save_snapshot decoded;
+        SERIAL::Reader_ live_extent(save.data(), writer.Length(), "detached Lua save underflow");
+        REQUIRE(game::current_state.ship_slots.size() == 2);
+        CHECK_FALSE(orion2re::lua::Read_Lua_Save_Snapshot(&live_extent, game::current_state.ship_slots.size(), &decoded, &diagnostic));
+        CHECK(diagnostic == "invalid Lua ship generation count");
+        SERIAL::Reader_ owner_extent(save.data(), writer.Length(), "detached Lua save underflow");
+        REQUIRE(orion2re::lua::Read_Lua_Save_Snapshot(&owner_extent, detached->world.ship_slots.size(), &decoded, &diagnostic));
+        CHECK(owner_extent.Remaining() == 0);
+        CHECK(decoded.ship_generation_count == 1);
+        CHECK(decoded.ship_generations[0] == 77);
+
         std::vector<uint8_t> network(orion2re::lua::LUA_NETWORK_MAX_BYTES);
         uint32_t network_size = 0;
         REQUIRE(orion2re::lua::Capture_Lua_Network_State(*detached,
@@ -2736,7 +2752,7 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
     SERIAL::Reader_ reader(encoded.data(), encoded.size(), "Lua save underflow");
     orion2re::lua::s_lua_save_snapshot decoded;
     REQUIRE(orion2re::lua::Read_Lua_Save_Snapshot(
-        &reader, &decoded, &diagnostic));
+        &reader, captured.ship_generation_count, &decoded, &diagnostic));
     CHECK(reader.Remaining() == 0);
     REQUIRE(decoded.registry.runtime_packages.size() == 1);
     REQUIRE(decoded.registry.runtime_packages[0].callbacks.size() == 4);
