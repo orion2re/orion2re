@@ -111,16 +111,22 @@ namespace newtech {
     int16_t __cdecl Choose_Tech_Application(game::id_player) {
         return 1;
     }
+    s_research_context Live_Research_Context(const game::s_game_state&) { return {}; }
+    int16_t Choose_Tech_Application(game::s_game_state&, game::id_player player, const s_research_context&) {
+        return Choose_Tech_Application(player);
+    }
 }
 
 namespace INITSHIP {
     int16_t Best_Warp_Drive(game::owner_slot) {
         return 0;
     }
+    int16_t Best_Warp_Drive(const game::s_game_state&, game::owner_slot owner) { return Best_Warp_Drive(owner); }
 
     int16_t __cdecl Calc_Player_FTL_Speed(game::id_player) {
         return 0;
     }
+    int16_t Calc_Player_FTL_Speed(const game::s_game_state&, game::id_player player) { return Calc_Player_FTL_Speed(player); }
 }
 
 

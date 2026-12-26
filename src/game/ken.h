@@ -28,6 +28,7 @@ namespace KEN {
 
     /* Assigns NPC personalities, objectives, and ship themes. */
     void __cdecl Init_NPC_Personalities_Objectives_Themes();
+    void Init_NPC_Personalities_Objectives_Themes(game::s_game_state& state);
 
     /* Performs secondary KEN initialization. */
     void __cdecl Ken_Init2();

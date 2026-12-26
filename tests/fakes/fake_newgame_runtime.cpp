@@ -65,7 +65,7 @@ namespace RACESEL {
 }
 
 namespace RACECUST {
-    void __cdecl Race_Customization(s_player&) {}
+    void Race_Customization(game::s_game_state&, s_player&, int16_t) {}
 }
 
 namespace allocate {
@@ -82,7 +82,7 @@ namespace farload {
 }
 
 namespace KEN {
-    void __cdecl Init_NPC_Personalities_Objectives_Themes() {}
+    void Init_NPC_Personalities_Objectives_Themes(game::s_game_state&) {}
 }
 
 namespace TECHINIT {
@@ -91,17 +91,17 @@ namespace TECHINIT {
         return true;
     }
 
-    void __cdecl Init_Player_Tech(game::id_player) {
+    void Init_Player_Tech(game::s_game_state&, game::id_player) {
         player_technology_order = next_order++;
     }
 }
 
 namespace INITSHIP {
-    void __cdecl Init_Ship_Designs(game::id_player) {
+    void Init_Ship_Designs(game::s_game_state&, game::id_player) {
         ship_design_order = next_order++;
     }
 
-    int16_t __cdecl Best_Ship_Fuel(game::owner_slot) {
+    int16_t Best_Ship_Fuel(const game::s_game_state&, game::owner_slot) {
         return 0;
     }
 }
@@ -119,7 +119,7 @@ namespace HOMEGEN {
 }
 
 namespace diplomac {
-    void Init_Diplomatic_Relations() {}
+    void Init_Diplomatic_Relations(game::s_game_state&) {}
 }
 
 namespace exitm {
