@@ -2023,6 +2023,119 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
     DOCTEST_CHECK(has_colony == 0);
 }
 
+DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satellites in the supplied world") {
+    test::s_game_state fixture;
+    constexpr game::id_player attacker{0}, defender{1};
+    constexpr game::id_ship lost{90000}, survivor{90001}, enemy{90002};
+    const auto captain = leader_slots::Decode(0);
+    const auto attacking = factions::From_Player(attacker);
+    const auto defending = factions::From_Player(defender);
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& state = *draft;
+    state.player_count = 2;
+    state.stardate = 35000;
+    state.random_seed = 141;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90003;
+    state.players[attacker.id].objectives = PLAYER_OBJECTIVE_HUMAN;
+    state.players[defender.id].objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
+    state.players[attacker.id].contact[defender.id] = state.players[defender.id].contact[attacker.id] = 1;
+    state.players[attacker.id].tech_applications[TECH_APP_SURVIVAL_PODS] = TECH_RESEARCH_STATUS_RESEARCHED;
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET});
+    DOCTEST_REQUIRE(planet);
+    state.stars.at(*star).orbit_planet_ids[0] = *planet;
+    const auto colony = INITGAME::Init_Colony(state, game::NO_COLONY, *planet, defender);
+    DOCTEST_REQUIRE(colony != game::NO_COLONY);
+    state.colonies.at(colony).n_pops = 1;
+    state.colonies.at(colony).buildings[BUILDING_STAR_BASE] = 1;
+
+    ship_slots::Resize(state, 3);
+    const auto add_ship = [&](int row, game::id_ship key, game::owner_slot owner, int8_t hull) {
+        s_ship_data ship{.id = key};
+        ship.owner = owner;
+        ship.officer_id = game::NO_LEADER;
+        ship.d.size = hull;
+        ship.d.armor_type = ARMOR_TITANIUM_ARMOR;
+        ship.d.combat_speed = 4;
+        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship_slots::Put(state, row, ship);
+    };
+    add_ship(0, survivor, attacking, HULL_FRIGATE);
+    add_ship(1, enemy, defending, HULL_CRUISER);
+    add_ship(2, lost, attacking, HULL_FRIGATE);
+    auto& officer = state.leaders.at(captain.id);
+    officer.type = LEADER_TYPE_SHIP;
+    officer.employer = attacker;
+    state.ships.at(lost).officer_id = captain;
+    game::Set_Leader_Ship(officer, state.ships.at(lost), -1);
+
+    std::array<s_combat_data, 4> units{};
+    for (auto& unit : units) unit.officer_id = game::NO_LEADER;
+    units[0].ship_id = lost;
+    units[0].owner = units[0].previous_owner = attacking;
+    units[0].unit_status = 5;
+    units[0].officer_id = captain;
+    units[1].ship_id = survivor;
+    units[1].owner = units[1].previous_owner = attacking;
+    units[1].structure_damage = 3;
+    units[1].armor_remaining = INITSHIP::Get_Ship_Armor_Hits(state.ships.at(survivor));
+    units[1].current_speed = 1;
+    units[1].drive_max_hits = units[1].shield_max_hits = 20;
+    units[1].drive_current_hits = 15;
+    units[1].shield_current_hits = 10;
+    units[2].ship_id = enemy;
+    units[2].owner = units[2].previous_owner = defending;
+    units[2].unit_status = 5;
+    units[2].size_class = HULL_CRUISER;
+    units[3].ship_id = game::NO_SHIP;
+    units[3].owner = attacking;
+    units[3].previous_owner = defending;
+    units[3].ftl_type = DRIVE_NO_DRIVE;
+
+    auto repaired = std::make_unique<game::s_game_state>(state);
+    repaired->players[attacker.id].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] = TECH_RESEARCH_STATUS_RESEARCHED;
+    auto repaired_units = units;
+    game::current_state = state;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const COMBINIT::s_tactical_aftermath aftermath{
+        .destination = {game::e_star_destination::star, *star}, .colony = colony,
+        .attacker = attacking, .defender = defending, .winner = 1, .biological_weapons = true,
+        .capture_satellites = true,
+    };
+    const auto captured = COMBINIT::Apply_Tactical_Aftermath(state, units, aftermath);
+    const auto repaired_capture = COMBINIT::Apply_Tactical_Aftermath(*repaired, repaired_units, aftermath);
+
+    DOCTEST_CHECK(captured.colony_idx == colony);
+    DOCTEST_CHECK(captured.building_idx == BUILDING_STAR_BASE);
+    DOCTEST_CHECK(repaired_capture.building_idx == captured.building_idx);
+    DOCTEST_CHECK(state.colonies.at(colony).buildings[BUILDING_STAR_BASE] == 0);
+    DOCTEST_CHECK(int(state.ships.at(lost).status) == 5);
+    DOCTEST_CHECK(int(state.ships.at(enemy).status) == 5);
+    DOCTEST_CHECK(officer.ship_location == survivor);
+    DOCTEST_CHECK(state.ships.at(survivor).officer_id == captain);
+    DOCTEST_CHECK(units[1].officer_id == captain);
+    DOCTEST_CHECK(officer.xp == 1);
+    DOCTEST_CHECK(state.ships.at(survivor).crew_experience == 1);
+    DOCTEST_CHECK(state.players[attacker.id].ship_war_losses[defender.id] == 2);
+    DOCTEST_CHECK(state.players[defender.id].ship_war_losses[attacker.id] == 8);
+    DOCTEST_CHECK(state.ships.at(survivor).structural_damage == 3);
+    DOCTEST_CHECK(state.ships.at(survivor).drive_damage_percent == 25);
+    DOCTEST_CHECK(state.ships.at(survivor).shield_damage_percent == 50);
+    DOCTEST_CHECK(repaired->ships.at(survivor).structural_damage == 0);
+    DOCTEST_CHECK(repaired->ships.at(survivor).drive_damage_percent == 0);
+    DOCTEST_CHECK(repaired->ships.at(survivor).shield_damage_percent == 0);
+    DOCTEST_CHECK(state.random_seed != 141);
+    DOCTEST_CHECK(state.random_seed == repaired->random_seed);
+    DOCTEST_CHECK(state.players[defender.id].relations[attacker.id] < 0);
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic world ready for its first turn") {
     test::s_game_state fixture;
     test::s_saved_array stock{RACESEL::race_specials};

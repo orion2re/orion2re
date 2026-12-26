@@ -597,6 +597,8 @@ namespace CMBTFIRE {
 namespace CMBTFIR2 {
     s_combat_bonus combat_bonus = {};
 
+    int16_t Engineer_Bonus(const game::s_game_state&, game::id_leader) { return 0; }
+
     void __cdecl Clear_Internal_Space(s_combat_data*) {
     }
 
@@ -635,6 +637,12 @@ namespace OFFICER {
 
     void __cdecl Give_Officer_XP(game::id_player, game::id_leader, int16_t) {
     }
+
+    void Move_Officer_To_Pool(game::s_game_state&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
+    void Kill_Officer(game::s_game_state&, game::id_leader officer) { Kill_Officer(officer); }
+    void Give_Officer_XP(game::s_game_state&, game::id_player player, game::id_leader officer, int16_t xp) {
+        Give_Officer_XP(player, officer, xp);
+    }
 }
 
 namespace NETMOX {
@@ -643,18 +651,27 @@ namespace NETMOX {
     }
 }
 
+namespace diplomac {
+    void Change_Relations(game::s_game_state&, int16_t, game::id_player, game::id_player, int16_t, int16_t, int16_t) {}
+}
+
 namespace antarans {
     void __cdecl Kill_Antaran_Defensive_Ship(int16_t) {
     }
 
     void __cdecl Kill_Antaran_Offensive_Ship(int16_t) {
     }
+
+    void Kill_Antaran_Defensive_Ship(game::s_game_state&, int16_t hull) { Kill_Antaran_Defensive_Ship(hull); }
+    void Kill_Antaran_Offensive_Ship(game::s_game_state&, int16_t hull) { Kill_Antaran_Offensive_Ship(hull); }
 }
 
 namespace SHIPS {
     void Kill_Ship(s_ship_data& ship) {
         if (&ship == &test_ships::Rows(game::current_state)[0]) strategic_ship_killed = true;
     }
+
+    void Kill_Ship(game::s_game_state&, s_ship_data& ship) { Kill_Ship(ship); }
 
 }
 

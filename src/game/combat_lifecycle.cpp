@@ -439,7 +439,38 @@ namespace COMBINIT {
             }
         }
     }
-    void __cdecl End_Of_Combat(int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner) {
+    static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t live_index);
+
+    static void Change_Battle_Relations(game::s_game_state& state, int16_t change, game::id_player player,
+        game::id_player target, int16_t reason, int16_t star_idx, int16_t losses) {
+        if (&state == &current_state) NETMOX::Russ_Change_Relations(change, player, target, reason, star_idx, losses);
+        else diplomac::Change_Relations(state, change, player, target, reason, star_idx, losses);
+    }
+
+    static void Apply_Bio_Weapon_Penalty(game::s_game_state& state, game::id_player player,
+        int16_t star_idx, int16_t colony_pop_lost);
+
+    static bool Is_Antaran_Reserve(const s_combat_data& unit) {
+        return unit.ship_id == game::NO_SHIP && unit.previous_owner == game::owner_slot{MAX_PLAYERS} &&
+            unit.officer_id == game::NO_LEADER;
+    }
+
+    static bool Has_Detached_Engineer(const game::s_game_state& state,
+        std::span<const s_combat_data> units, game::owner_slot owner) {
+        return std::ranges::any_of(units, [&](const s_combat_data& unit) {
+            return unit.owner == owner && unit.is_captured == 0 && unit.unit_status == 0 &&
+                unit.officer_id != game::NO_LEADER && CMBTFIR2::Engineer_Bonus(state, unit.officer_id) > 0;
+        });
+    }
+
+    static void Settle_Tactical_Battle(game::s_game_state& state, std::span<s_combat_data> units,
+        const s_tactical_aftermath& aftermath, int16_t star_idx, s_satellite_capture_state& satellites) {
+        const bool live = &state == &current_state;
+        const auto attacker_faction = aftermath.attacker;
+        const auto defender_faction = aftermath.defender;
+        const auto colony = aftermath.colony;
+        const auto colony_pop_lost = aftermath.population_lost;
+        const auto combat_winner = aftermath.winner;
         int16_t leader_count = 0;
         int16_t defender_losses = 0;
         int16_t attacker_losses = 0;
@@ -449,24 +480,25 @@ namespace COMBINIT {
 
         auto victor = game::NO_OWNER;
         if (combat_winner < 0) {
-            victor = MOX::defending_faction;
+            victor = defender_faction;
         } else if (combat_winner == 666) {
             victor = game::NO_OWNER;
         } else {
-            victor = MOX::attacking_faction;
+            victor = attacker_faction;
         }
         const auto victor_player = factions::Player(victor);
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            COMBINIT::Init_Special_Devices(i);
-            s_combat_data* ship = &MOX::combat_data[i];
+        for (size_t row = 0; row < units.size(); ++row) {
+            const auto live_index = static_cast<int16_t>(row + 1);
+            if (live) COMBINIT::Init_Special_Devices(live_index);
+            auto* ship = &units[row];
 
-            if (Is_Combat_Satellite(ship) &&
+            if (ship->ship_id == game::NO_SHIP && ship->ftl_type == DRIVE_NO_DRIVE && !Is_Antaran_Reserve(*ship) &&
                 (ship->unit_status == 5 ||
-                    victor == MOX::attacking_faction ||
-                    factions::Legacy_Code(ship->owner) != MOX::defending_faction.code)) {
-                if (star_idx != game::ANTARES_POSITION) {
-                    s_colony* col = &game::current_state.colonies.at(MOX::cmbt_colony_id);
+                    victor == attacker_faction || ship->owner != defender_faction)) {
+                const auto entry = state.colonies.find(colony);
+                if (star_idx != game::ANTARES_POSITION && entry != state.colonies.end()) {
+                    const auto* col = &entry->second;
                     int16_t satellite_building = -1;
                     if (col->buildings[BUILDING_STAR_BASE] != 0) {
                         satellite_building = BUILDING_STAR_BASE;
@@ -477,12 +509,11 @@ namespace COMBINIT {
                     }
 
                     if (satellite_building != -1) {
-                        if (ship->unit_status != 5 &&
-                            Satellite_Was_Captured_By_Attacker(
-                                ship->owner, victor, MOX::attacking_faction)) {
-                            Record_Captured_Satellite(MOX::cmbt_colony_id, satellite_building);
+                        if (ship->unit_status != 5 && aftermath.capture_satellites &&
+                            attacker_faction != game::NO_OWNER && victor == attacker_faction && ship->owner == attacker_faction) {
+                            Record_Captured_Satellite_State(&satellites, colony, satellite_building);
                         }
-                        ERICNET::Remove_Building(game::current_state, MOX::cmbt_colony_id, satellite_building);
+                        ERICNET::Remove_Building(state, colony, satellite_building);
                     }
                 }
                 continue;
@@ -491,16 +522,16 @@ namespace COMBINIT {
             const bool discard_monster_capture =
                 factions::Legacy_Code(ship->owner) >= MAX_PLAYERS &&
                 ship->previous_owner != ship->owner &&
-                crystal_keep == 0;
-            const auto strategic_entry = current_state.ships.find(ship->ship_id);
-            auto* strategic = strategic_entry == current_state.ships.end() ? nullptr : &strategic_entry->second;
+                !aftermath.keep_monster_captures;
+            const auto strategic_entry = state.ships.find(ship->ship_id);
+            auto* strategic = strategic_entry == state.ships.end() ? nullptr : &strategic_entry->second;
 
             if ((ship->unit_status == 5 && ship->is_retreating != 2) ||
                 (ship->is_captured != 0 && ship->owner != victor) ||
                 discard_monster_capture) {
                 ship->unit_status = 5;
 
-                if (MOX::attacking_faction.code == factions::Legacy_Code(ship->owner)) {
+                if (attacker_faction == ship->owner) {
                     attacker_losses += (ship->size_class + 1);
                     attacker_power_lost += (1 << (ship->size_class + 1));
                 } else {
@@ -510,22 +541,26 @@ namespace COMBINIT {
 
                 if (strategic && ship->officer_id != game::NO_LEADER) {
                     const auto officer_idx = ship->officer_id;
-                    if (current_state.leaders.at(officer_idx.id).eta > 0) {
-                        OFFICER::Move_Officer_To_Pool(officer_idx);
+                    if (state.leaders.at(officer_idx.id).eta > 0) {
+                        OFFICER::Move_Officer_To_Pool(state, officer_idx);
                     } else {
-                        if (game::current_state.players.at(factions::Player(ship->owner).id).tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                        const auto* owner = player_roster::Find(state, factions::Player(ship->owner));
+                        if (owner && owner->tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                             leaders[leader_count] = officer_idx;
                             leader_count++;
                             strategic->officer_id = game::NO_LEADER;
                         } else {
-                            OFFICER::Kill_Officer(officer_idx);
+                            OFFICER::Kill_Officer(state, officer_idx);
                         }
                     }
                 }
             } else {
-                if (COMBINIT::Does_Combat_Ship_Have_Special(i, SPECIAL_AUTOMATED_REPAIR_UNIT) == 1 ||
-                    CMBTFIR2::Get_Fleet_Engineer_Bonus(ship->owner) > 0 ||
-                    (factions::Legacy_Code(ship->owner) < MAX_PLAYERS && (game::current_state.players.at(factions::Player(ship->owner).id).tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] == TECH_RESEARCH_STATUS_RESEARCHED || game::current_state.players.at(factions::Player(ship->owner).id).traits[TRAIT_CYBERNETIC] != 0))) {
+                const bool repair_unit = struct_::Read_Bit_Field(ship->special_device_flags, SPECIAL_AUTOMATED_REPAIR_UNIT) &&
+                    !struct_::Read_Bit_Field(ship->special_device_damage_flags, SPECIAL_AUTOMATED_REPAIR_UNIT);
+                const auto* owner = player_roster::Find(state, factions::Player(ship->owner));
+                if (repair_unit || (live ? CMBTFIR2::Get_Fleet_Engineer_Bonus(ship->owner) > 0 : Has_Detached_Engineer(state, units, ship->owner)) ||
+                    (owner && (owner->tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] == TECH_RESEARCH_STATUS_RESEARCHED ||
+                        owner->traits[TRAIT_CYBERNETIC] != 0))) {
                     CMBTFIR2::Clear_Internal_Space(ship);
                     for (int16_t j = 0; j < 5; ++j) {
                         ship->special_device_damage_flags[j] = 0;
@@ -537,7 +572,7 @@ namespace COMBINIT {
                 }
 
                 const bool retained_crystal_capture =
-                    crystal_keep != 0 &&
+                    aftermath.keep_monster_captures &&
                     factions::Legacy_Code(ship->owner) == NONPLAYER_SHIP_TYPE_CRYSTAL &&
                     ship->previous_owner != ship->owner &&
                     ship->owner == victor &&
@@ -546,17 +581,17 @@ namespace COMBINIT {
                     strategic->d.speed = 0;
                 }
 
-                COMBINIT::Unload_Combat_Ship(i);
+                Unload_Combat_Ship(state, *ship, live ? live_index : -1);
             }
         }
 
-        const auto attacking_player = factions::Player(MOX::attacking_faction);
-        const auto defending_player = factions::Player(MOX::defending_faction);
-        if (auto* attacker = player_roster::Find(current_state, attacking_player)) {
-            if (MOX::bio_weapon_flag != 0) {
-                COMBINIT::Apply_Bio_Weapon_Penalty(attacking_player, star_idx, colony_pop_lost);
+        const auto attacking_player = factions::Player(attacker_faction);
+        const auto defending_player = factions::Player(defender_faction);
+        if (auto* attacker = player_roster::Find(state, attacking_player)) {
+            if (aftermath.biological_weapons) {
+                Apply_Bio_Weapon_Penalty(state, attacking_player, star_idx, colony_pop_lost);
             }
-            if (auto* defender = player_roster::Find(current_state, defending_player)) {
+            if (auto* defender = player_roster::Find(state, defending_player)) {
                 attacker->ship_war_losses[defending_player.id] += (int16_t)attacker_power_lost;
                 defender->ship_war_losses[attacking_player.id] += (int16_t)defender_power_lost;
 
@@ -564,27 +599,27 @@ namespace COMBINIT {
                     defender_losses = 1;
                 }
 
-                if (COMBINIT::real_attack_flag != 0) {
+                if (aftermath.real_attack) {
                     if (colony_pop_lost > 0) {
-                        NETMOX::Russ_Change_Relations(-10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
+                        Change_Battle_Relations(state, -10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
                     }
-                    NETMOX::Russ_Change_Relations(-15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
+                    Change_Battle_Relations(state, -15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
                 }
             }
         }
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data* ship = &MOX::combat_data[i];
+        for (const auto& unit : units) {
+            const auto* ship = &unit;
             if ((ship->unit_status == 0 || ship->is_retreating == 2) &&
                 ship->officer_id != game::NO_LEADER &&
                 ship->owner == victor &&
-                current_state.ships.contains(ship->ship_id)) {
-                int16_t xp = (victor == MOX::attacking_faction) ? defender_losses : attacker_losses;
+                state.ships.contains(ship->ship_id)) {
+                int16_t xp = (victor == attacker_faction) ? defender_losses : attacker_losses;
                 xp /= 2;
                 if (xp < 1) {
                     xp = 1;
                 }
-                OFFICER::Give_Officer_XP(victor_player, ship->officer_id, xp);
+                OFFICER::Give_Officer_XP(state, victor_player, ship->officer_id, xp);
             }
         }
 
@@ -594,19 +629,19 @@ namespace COMBINIT {
                 int16_t ship_assigned = 0;
                 const auto leader_id = leaders[j];
 
-                for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+                for (auto& unit : units) {
                     if (ship_idx_found != 0) {
                         break;
                     }
-                    s_combat_data* ship = &MOX::combat_data[i];
+                    auto* ship = &unit;
                     if (ship->unit_status == 5 && ship->is_retreating != 2) continue;
-                    const auto strategic_entry = current_state.ships.find(ship->ship_id);
-                    auto* strategic = strategic_entry == current_state.ships.end() ? nullptr : &strategic_entry->second;
-                    auto& leader = current_state.leaders.at(leader_id.id);
+                    const auto strategic_entry = state.ships.find(ship->ship_id);
+                    auto* strategic = strategic_entry == state.ships.end() ? nullptr : &strategic_entry->second;
+                    auto& leader = state.leaders.at(leader_id.id);
                     if (!strategic || factions::From_Player(leader.employer) != ship->owner) continue;
                     if (strategic->officer_id == game::NO_LEADER) {
                         ship_idx_found = 1;
-                        if (auto* original = game::Find_Leader_Ship(current_state, leader)) original->officer_id = game::NO_LEADER;
+                        if (auto* original = game::Find_Leader_Ship(state, leader)) original->officer_id = game::NO_LEADER;
                         strategic->officer_id = leader_id;
                         ship->officer_id = leader_id;
                         game::Set_Leader_Ship(leader, *strategic, -1);
@@ -615,45 +650,45 @@ namespace COMBINIT {
                 }
 
                 if (ship_idx_found != 0 || ship_assigned != 0) {
-                    if (victor_player != game::NO_PLAYER && current_state.leaders.at(leader_id.id).employer == victor_player) {
-                        int16_t xp = (victor == MOX::attacking_faction) ? defender_losses : attacker_losses;
+                    if (victor_player != game::NO_PLAYER && state.leaders.at(leader_id.id).employer == victor_player) {
+                        int16_t xp = (victor == attacker_faction) ? defender_losses : attacker_losses;
                         xp /= 2;
                         if (xp < 1) {
                             xp = 1;
                         }
-                        OFFICER::Give_Officer_XP(victor_player, leader_id, xp);
+                        OFFICER::Give_Officer_XP(state, victor_player, leader_id, xp);
                     }
                 }
 
                 if (ship_idx_found == 0) {
                     if (ship_assigned == 1) {
-                        OFFICER::Move_Officer_To_Pool(leader_id);
+                        OFFICER::Move_Officer_To_Pool(state, leader_id);
                     } else {
-                        OFFICER::Kill_Officer(leader_id);
+                        OFFICER::Kill_Officer(state, leader_id);
                     }
                 }
             }
         }
 
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data* ship = &MOX::combat_data[i];
-            const auto strategic_entry = current_state.ships.find(ship->ship_id);
-            auto* strategic = strategic_entry == current_state.ships.end() ? nullptr : &strategic_entry->second;
+        for (const auto& unit : units) {
+            const auto* ship = &unit;
+            const auto strategic_entry = state.ships.find(ship->ship_id);
+            auto* strategic = strategic_entry == state.ships.end() ? nullptr : &strategic_entry->second;
 
             if (star_idx == game::ANTARES_POSITION &&
-                Is_Generated_Antaran_Combat_Ship(ship) &&
+                Is_Antaran_Reserve(*ship) &&
                 ship->unit_status == 5) {
-                antarans::Kill_Antaran_Defensive_Ship(ship->size_class);
+                antarans::Kill_Antaran_Defensive_Ship(state, ship->size_class);
             } else if (ship->unit_status == 5 && strategic && ship->is_retreating != 2) {
                 if (factions::Legacy_Code(ship->previous_owner) == MAX_PLAYERS) {
-                    antarans::Kill_Antaran_Offensive_Ship(ship->size_class);
+                    antarans::Kill_Antaran_Offensive_Ship(state, ship->size_class);
                 }
                 if (strategic->officer_id != game::NO_LEADER) {
-                    OFFICER::Move_Officer_To_Pool(strategic->officer_id);
+                    OFFICER::Move_Officer_To_Pool(state, strategic->officer_id);
                 }
-                SHIPS::Kill_Ship(*strategic);
+                SHIPS::Kill_Ship(state, *strategic);
             } else if (ship->owner == victor && strategic) {
-                int16_t xp = (victor == MOX::attacking_faction) ? defender_losses : attacker_losses;
+                int16_t xp = (victor == attacker_faction) ? defender_losses : attacker_losses;
                 xp /= 2;
                 if (xp < 1) {
                     xp = 1;
@@ -665,8 +700,8 @@ namespace COMBINIT {
             }
         }
 
-        if (MOX::cmbt_colony_id != game::NO_COLONY) {
-            s_colony* col = &game::current_state.colonies.at(MOX::cmbt_colony_id);
+        if (const auto entry = state.colonies.find(colony); entry != state.colonies.end()) {
+            const auto* col = &entry->second;
             if (col->outpost_flag == 0 && col->n_pops == 0) {
                 int16_t has_buildings = 0;
                 for (int16_t i = 0; i < BUILDING_COUNT; ++i) {
@@ -676,25 +711,50 @@ namespace COMBINIT {
                     has_buildings += col->buildings[i];
                 }
                 if (has_buildings == 0) {
-                    BOMB::Destroy_Colony(game::current_state, MOX::cmbt_colony_id, 1);
+                    BOMB::Destroy_Colony(state, colony, 1);
                 }
             }
         }
     }
 
+    s_satellite_capture_state Apply_Tactical_Aftermath(game::s_game_state& state,
+        std::span<s_combat_data> units, const s_tactical_aftermath& aftermath) {
+        s_satellite_capture_state satellites;
+        if (&state != &current_state) {
+            Settle_Tactical_Battle(state, units, aftermath, game::Destination_Row(state, aftermath.destination), satellites);
+        }
+        return satellites;
+    }
+
+    void __cdecl End_Of_Combat(int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner) {
+        const s_tactical_aftermath aftermath{
+            .colony = MOX::cmbt_colony_id, .attacker = MOX::attacking_faction, .defender = MOX::defending_faction,
+            .population_lost = colony_pop_lost, .winner = combat_winner,
+            .biological_weapons = MOX::bio_weapon_flag != 0, .real_attack = real_attack_flag != 0,
+            .keep_monster_captures = crystal_keep != 0, .capture_satellites = satellite_capture_enabled != 0,
+        };
+        const auto units = MOX::combat_total_ship_count > 1
+            ? std::span(MOX::combat_data + 1, static_cast<size_t>(MOX::combat_total_ship_count - 1))
+            : std::span<s_combat_data>{};
+        Settle_Tactical_Battle(current_state, units, aftermath, star_idx, satellite_capture_state);
+    }
+
     void __cdecl Unload_Combat_Ship(int16_t combat_ship_idx) {
-        auto& unit = MOX::combat_data[combat_ship_idx];
-        const auto strategic_entry = current_state.ships.find(unit.ship_id);
-        auto* strategic = strategic_entry == current_state.ships.end() ? nullptr : &strategic_entry->second;
+        Unload_Combat_Ship(current_state, MOX::combat_data[combat_ship_idx], combat_ship_idx);
+    }
+
+    static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t live_index) {
+        const auto strategic_entry = state.ships.find(unit.ship_id);
+        auto* strategic = strategic_entry == state.ships.end() ? nullptr : &strategic_entry->second;
         if (!strategic) return;
         auto& ship = *strategic;
 
         if (ship.d.combat_speed == 0) {
             unit.drive_current_hits = unit.drive_max_hits;
-        } else {
+        } else if (live_index >= 0) {
             while (unit.current_speed < 1) {
                 unit.drive_current_hits++;
-                unit.current_speed = COMBAT1::Calc_Current_Speed(combat_ship_idx);
+                unit.current_speed = COMBAT1::Calc_Current_Speed(live_index);
             }
         }
 
@@ -727,12 +787,16 @@ namespace COMBINIT {
     }
 
     void __cdecl Apply_Bio_Weapon_Penalty(game::id_player player, int16_t star_idx, int16_t colony_pop_lost) {
+        Apply_Bio_Weapon_Penalty(current_state, player, star_idx, colony_pop_lost);
+    }
+
+    static void Apply_Bio_Weapon_Penalty(game::s_game_state& state, game::id_player player, int16_t star_idx, int16_t colony_pop_lost) {
         if (player.id >= MAX_PLAYERS) return;
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            const auto& other = game::current_state.players[i];
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& other = state.players[i];
             if (other.objectives != PLAYER_OBJECTIVE_HUMAN && other.id != player) {
-                int16_t change = -(int16_t)game_random::Random(10);
-                NETMOX::Russ_Change_Relations(change, player, other.id, 6, star_idx, colony_pop_lost);
+                int16_t change = -(int16_t)game_random::Random(state, 10);
+                Change_Battle_Relations(state, change, player, other.id, 6, star_idx, colony_pop_lost);
             }
         }
     }

@@ -2351,8 +2351,6 @@ namespace OFFICER {
         return found;
     }
 
-    static void Give_Officer_XP(game::s_game_state& state, game::id_player player, game::id_leader key, int16_t xp_amount);
-
     void __cdecl Check_For_Officer_Level() {
         Check_For_Officer_Level(current_state);
     }
@@ -2889,7 +2887,7 @@ namespace OFFICER {
         Give_Officer_XP(current_state, player_key, key, xp_amount);
     }
 
-    static void Give_Officer_XP(game::s_game_state& state, game::id_player player_key, game::id_leader key, int16_t xp_amount) {
+    void Give_Officer_XP(game::s_game_state& state, game::id_player player_key, game::id_leader key, int16_t xp_amount) {
         if (key.id >= state.leaders.size()) return;
         auto& leader = state.leaders.at(key.id);
         const auto level = [&] {

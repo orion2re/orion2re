@@ -214,6 +214,7 @@ namespace OFFICER {
     inline void Kill_Officer(int16_t catalog_slot) { Kill_Officer(leader_slots::Decode(catalog_slot)); }
 
     void __cdecl Give_Officer_XP(game::id_player player, game::id_leader leader, int16_t xp_amount);
+    void Give_Officer_XP(game::s_game_state& state, game::id_player player, game::id_leader leader, int16_t xp_amount);
     inline void Give_Officer_XP(game::id_player player, int16_t catalog_slot, int16_t xp_amount) {
         Give_Officer_XP(player, leader_slots::Decode(catalog_slot), xp_amount);
     }
