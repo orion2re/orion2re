@@ -57,6 +57,7 @@ namespace HAROLD {
     void __cdecl Get_Monetary_Unit_String(char* buffer);
 
     void __cdecl Randomize_List(int16_t* list, int16_t size, uint8_t use_clock);
+    void Randomize_List(game::s_game_state& state, int16_t* list, int16_t size, uint8_t use_clock);
 
     void __cdecl Save_Mouse_List();
 

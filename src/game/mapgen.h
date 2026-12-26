@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -35,6 +36,17 @@ namespace MAPGEN {
         bool allow_monster_specials = true;
     };
 
+    struct s_galaxy_preset {
+        s_layout_parameters layout;
+        int16_t width;
+        int16_t height;
+        int16_t maximum_display_scale;
+        int16_t maximum_zoom;
+        int16_t initial_zoom;
+    };
+
+    std::optional<s_galaxy_preset> Resolve_Galaxy_Preset(int16_t galaxy_size);
+
     // One native layout attempt using existing bounds, nebula records and prepared names.
     // If nebulas are present their shared mask assets must already be loaded.
     // On failure the draft may be partial; the caller can discard it or retry.
@@ -66,6 +78,15 @@ namespace MAPGEN {
     int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star);
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas);
     constexpr int32_t STAR_NAME_COUNT = 829;
+    using s_star_vocabulary = std::array<std::array<char, 15>, STAR_NAME_COUNT>;
+
+    struct s_nebula_extent { int16_t width; int16_t height; };
+
+    // Prepare the bounds, shuffled names and optional nebulas before fitting a detached layout.
+    // The extent is the type-zero base sprite size used by classic placement. The probe masks
+    // must already be loaded when nebula generation is requested. Failure leaves the inputs intact.
+    std::optional<s_galaxy_preset> Prepare_Native_Galaxy(game::s_game_state& state, s_map_generation& generation,
+        const s_star_vocabulary& vocabulary, std::optional<s_nebula_extent> nebula_extent = std::nullopt);
     struct s_map_layout {
         uint8_t automatic;
         uint16_t width;
@@ -188,6 +209,7 @@ namespace MAPGEN {
 
     /** Shuffles the star-name index table in place. */
     void __cdecl Randomize_Star_Names(uint16_t* star_name_indices);
+    void Randomize_Star_Names(game::s_game_state& state, uint16_t* star_name_indices);
     /** Saves the shuffled vocabulary before screen allocations are reused. */
     void Prepare_Generated_Star_Names(s_map_generation& generation, const void* name_table, const uint16_t* name_indices);
 
@@ -197,8 +219,6 @@ namespace MAPGEN {
     void __cdecl Generate_Number_Of_Nebulas(int16_t galaxy_size, int16_t unused_nebula_freq);
 
     void __cdecl Generate_Nebulas();
-
-    void __cdecl Build_Min_Point_Distances(int16_t x, int16_t y, int16_t min_x, int16_t min_y, int16_t max_x, int16_t max_y, int32_t dist_sq, int16_t* out_points, int16_t* count, int16_t max_count);
 
     /** Copies a name from the current galaxy's shuffled vocabulary. */
     bool Copy_Generated_Star_Name(int16_t star_idx, char* name, size_t name_size);
