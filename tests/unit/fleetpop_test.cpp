@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "doctest/doctest.h"
+#include "game/colrefit.h"
 #include "game/fleetpop.h"
 #include "game/shipstak.h"
 #include "../fixtures/game_state.h"
@@ -36,6 +37,54 @@ namespace {
             MOX::fleet_box_ship_stack = fleet;
         }
     };
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit list matches fleet sort order without changing its filters") {
+    int16_t ship_list[MAX_SHIPS];
+    test::s_saved_value saved_list{COLREFIT::g_ship_list_ptr};
+    test::s_saved_value saved_count{COLREFIT::n_ships_in_list};
+    test::s_saved_value saved_system{MOX::screen_data};
+    COLREFIT::g_ship_list_ptr = ship_list;
+    MOX::screen_data = 1;
+
+    for (auto& ship : ships) {
+        ship.owner = -1;
+    }
+
+    for (int16_t i = 0; i < 8; ++i) {
+        ships[i].owner = MOX::PLAYER_NUM;
+        ships[i].location = MOX::screen_data;
+        ships[i].d.ship_type = SHIP_TYPE_COMBAT;
+        ships[i].d.size = SHIP_SIZE_LARGE;
+        ships[i].d.picture_num = 9;
+    }
+    ships[0].d.size = SHIP_SIZE_SMALL;
+    ships[0].d.picture_num = 45;
+    ships[1].d.picture_num = 4;
+    ships[4].owner = MOX::PLAYER_NUM + 1;
+    ships[5].location = 0;
+    ships[6].status = 3;
+    ships[7].d.ship_type = SHIP_TYPE_COLONY;
+
+    for (int16_t i = 0; i < 4; ++i) {
+        MOX::ship_node[i].ship_idx = i;
+        MOX::ship_node[i].next_node = i + 1;
+    }
+    MOX::ship_node[3].next_node = -1;
+    SHIPSTAK::Sort_Ships_In_Stack(0);
+
+    COLREFIT::Build_Ship_List();
+
+    DOCTEST_REQUIRE(COLREFIT::n_ships_in_list == 4);
+    DOCTEST_CHECK(((ship_list[0] == 2 && ship_list[1] == 3) ||
+        (ship_list[0] == 3 && ship_list[1] == 2)));
+    DOCTEST_CHECK(ship_list[2] == 1);
+    DOCTEST_CHECK(ship_list[3] == 0);
+    for (int16_t i = 0; i < 4; ++i) {
+        const int16_t fleet_ship = MOX::ship_node[i].ship_idx;
+        DOCTEST_CHECK(ship_list[i] == fleet_ship);
+    }
+    DOCTEST_CHECK(ship_list[4] == -1);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet at last active star exposes build outpost button") {

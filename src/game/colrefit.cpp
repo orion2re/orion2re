@@ -49,6 +49,7 @@ namespace COLREFIT {
             }
         }
 
+        SHIPSTAK::Sort_Combat_Ship_List(g_ship_list_ptr, n_ships);
         n_ships_in_list = n_ships;
 
         while (n_ships < MAX_SHIPS) {

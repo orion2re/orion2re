@@ -260,6 +260,29 @@ namespace SHIPSTAK {
         }
     }
 
+    static int16_t Combat_Ship_Sort_Key(const s_ship_design* design) {
+        return (int16_t)design->size * 50 + (int16_t)design->picture_num;
+    }
+
+    void Sort_Combat_Ship_List(int16_t* ship_list, int16_t ship_count) {
+        if (ship_count < 2) {
+            return;
+        }
+
+        int16_t ship_entries[MAX_SHIPS * 2];
+        for (int16_t i = 0; i < ship_count; ++i) {
+            const int16_t ship_idx = ship_list[i];
+            ship_entries[i * 2] = ship_idx;
+            ship_entries[i * 2 + 1] = Combat_Ship_Sort_Key(&MOX::ship[ship_idx].d);
+        }
+
+        qsort(ship_entries, (size_t)ship_count, sizeof(ship_entries[0]) * 2, qsort_ships_by_type);
+
+        for (int16_t i = 0; i < ship_count; ++i) {
+            ship_list[i] = ship_entries[i * 2];
+        }
+    }
+
     void __cdecl Sort_Ships_In_Stack(int16_t start_node) {
         int16_t ship_count;
         int16_t ship_entries[MAX_SHIPS * 2];
@@ -295,7 +318,7 @@ namespace SHIPSTAK {
 
                 switch (ship.d.ship_type) {
                     case SHIP_TYPE_COMBAT:
-                        stack_array[*count_ptr * 2 + 1] = (int16_t)ship.d.size * 50 + (int16_t)ship.d.picture_num;
+                        stack_array[*count_ptr * 2 + 1] = Combat_Ship_Sort_Key(&ship.d);
                         break;
                     case SHIP_TYPE_COLONY:
                         stack_array[*count_ptr * 2 + 1] = -1;

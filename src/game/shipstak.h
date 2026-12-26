@@ -90,4 +90,7 @@ namespace SHIPSTAK {
     // Sorts the ships in one stack by the generated type key.
     // stack_start_idx: First node in the stack to sort.
     void __cdecl Sort_Ships_In_Stack(int16_t stack_start_idx);
+
+    // Sorts a list of combat ship indexes by the same key as a fleet stack.
+    void Sort_Combat_Ship_List(int16_t* ship_list, int16_t ship_count);
 } // namespace SHIPSTAK
