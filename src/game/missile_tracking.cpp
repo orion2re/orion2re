@@ -375,10 +375,15 @@ namespace CMBTMIS {
         }
     }
 
+    s_incoming_point Missile_Approach_Point(const game::s_combat_context& combat, int16_t missile_idx) {
+        const auto& missile = combat.missile[missile_idx];
+        return combat.incoming_valid[missile_idx]
+            ? s_incoming_point{combat.incoming_x[missile_idx], combat.incoming_y[missile_idx]}
+            : s_incoming_point{missile.x, missile.y};
+    }
+
     int16_t __cdecl Missile_Shield_Bearing(int16_t missile_idx, int16_t target_idx) {
-        const s_missile& missile = MOX::missile[missile_idx];
-        const int16_t x = incoming_valid[missile_idx] ? incoming_x[missile_idx] : missile.x;
-        const int16_t y = incoming_valid[missile_idx] ? incoming_y[missile_idx] : missile.y;
+        const auto [x, y] = Missile_Approach_Point(game::current_combat, missile_idx);
         return CMBTDRW1::Relative_Bearing_XY(target_idx, x, y);
     }
 

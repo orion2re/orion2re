@@ -141,6 +141,10 @@ namespace INITSHIP {
         return best_warp_drive;
     }
 
+    int16_t Best_Warp_Drive(const game::s_game_state&, game::owner_slot owner) {
+        return Best_Warp_Drive(owner);
+    }
+
     int16_t Best_Computer(game::owner_slot) {
         return COMPUTER_NO_COMPUTER;
     }

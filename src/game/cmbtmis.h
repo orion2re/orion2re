@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+namespace game { struct s_combat_context; struct s_game_state; }
+
 namespace CMBTMIS {
     extern int8_t missile_initiative;
     extern bool missile_cross_round_merge;
@@ -134,6 +136,13 @@ namespace CMBTMIS {
 
     /** Advances a missile toward a target point and reports whether it reached hit range. */
     char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist);
+    struct s_missile_travel_effects {
+        void (&resolve_interceptor)(game::s_combat_context&, int16_t, int16_t, int16_t);
+        void (&retire)(game::s_combat_context&, int16_t);
+    };
+    char Move_Missile(const game::s_game_state& world, game::s_combat_context& combat,
+        const int16_t (&ordnance)[15], int16_t missile_idx, int16_t target_x, int16_t target_y,
+        int16_t move_dist, const s_missile_travel_effects& effects);
 
     /** Returns whether a missile is within hit range of a target point. */
     int8_t __cdecl Did_Missile_Hit(int16_t missile_idx, int16_t x, int16_t y);
@@ -143,12 +152,17 @@ namespace CMBTMIS {
 
     /** Returns the incoming bearing used to select a missile impact's shield arc. */
     int16_t __cdecl Missile_Shield_Bearing(int16_t missile_idx, int16_t target_idx);
+    struct s_incoming_point { int16_t x; int16_t y; };
+    s_incoming_point Missile_Approach_Point(const game::s_combat_context& combat, int16_t missile_idx);
 
     /** Returns the movement speed for a missile or fighter weapon type. */
     int32_t __cdecl Missile_Speed(int16_t type, uint16_t specials, game::owner_slot owner);
+    int32_t Missile_Speed(const game::s_game_state& world, int16_t type, uint16_t specials, game::owner_slot owner);
 
     /** Returns Plasma Torpedo damage after distance-based dissipation. */
     int64_t Plasma_Torpedo_Remaining_Damage(
+        const s_missile* missile, int64_t base_damage, bool resolving_impact);
+    int64_t Plasma_Torpedo_Remaining_Damage(const game::s_game_state& world,
         const s_missile* missile, int64_t base_damage, bool resolving_impact);
 
     /** Returns the hit strength associated with a missile or fighter weapon id. */

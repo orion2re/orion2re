@@ -143,6 +143,41 @@ DOCTEST_TEST_CASE("separate tactical arenas quote moves and gate retreats indepe
     DOCTEST_CHECK(game::current_combat.cur_ship == live_ship);
 }
 
+DOCTEST_TEST_CASE("supplied rotation prediction keeps the last safe facing and restores flyer positions") {
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 2> units{};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->missile = flyers.data();
+    arena->combat_total_ship_count = units.size();
+    auto& flyer = flyers[0];
+    flyer.type = WEAPON_NUCLEAR_MISSILE;
+    flyer.target_unit_idx = 1;
+    flyer.source_unit_idx = 0;
+    flyer.is_active = 1;
+    flyer.x = 40;
+    flyer.y = 10;
+    flyer.travel_dist = 20;
+    flyer.facing_dir = 5;
+    const auto prior = flyer;
+    const CMBTMOV1::s_impact_prediction prediction{
+        *+[](game::s_combat_context& combat, int16_t i, int16_t, int16_t, int16_t step) -> char {
+            auto& missile = combat.missile[i];
+            missile.x -= step;
+            missile.y = 0;
+            missile.travel_dist -= step;
+            missile.facing_dir = 8;
+            return missile.travel_dist == 10;
+        },
+        *+[](const game::s_combat_context&, int16_t, int16_t) { return true; },
+    };
+    int16_t facing = 3;
+    DOCTEST_CHECK(CMBTMOV1::Rotate_Ship_Until_Impact(*arena, 1, 10, 10, &facing, prediction) == 1);
+    DOCTEST_CHECK(facing == 1);
+    DOCTEST_CHECK(std::memcmp(&flyer, &prior, sizeof(flyer)) == 0);
+    DOCTEST_CHECK((units[1].facing_dir == 0));
+}
+
 namespace {
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
     s_missile missiles[MAX_COMBAT_FLYERS];

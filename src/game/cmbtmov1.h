@@ -96,6 +96,12 @@ namespace CMBTMOV1 {
      * @param target_facing In/out facing updated to the last safe value.
      */
     int16_t __cdecl Rotate_Ship_Until_Impact(int16_t ship_idx, int16_t* target_facing);
+    struct s_impact_prediction {
+        char (&move)(game::s_combat_context&, int16_t, int16_t, int16_t, int16_t);
+        bool (&can_damage)(const game::s_combat_context&, int16_t, int16_t);
+    };
+    int16_t Rotate_Ship_Until_Impact(game::s_combat_context& combat, int16_t ship_idx,
+        int16_t center_x, int16_t center_y, int16_t* target_facing, const s_impact_prediction& prediction);
 
     /**
      * @brief Returns whether the current interpolated position maps to a legal destination square.
@@ -115,6 +121,9 @@ namespace CMBTMOV1 {
      * @param dest_facing Out facing reached by the simulated move.
      */
     int16_t __cdecl Test_Move_Until_Impact(int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing);
+    int16_t Test_Move_Until_Impact(game::s_combat_context& combat, int16_t ship_idx, int16_t grid_ship_idx,
+        int16_t center_x, int16_t center_y, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing,
+        const s_impact_prediction& prediction);
 
     /**
      * @brief Handles incoming tactical-combat network packets for the current client.

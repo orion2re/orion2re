@@ -3,7 +3,12 @@
 namespace CMBTMIS {
     int64_t Plasma_Torpedo_Remaining_Damage(
         const s_missile* missile, int64_t base_damage, bool resolving_impact) {
-        int64_t speed = Missile_Speed(
+        return Plasma_Torpedo_Remaining_Damage(game::current_state, missile, base_damage, resolving_impact);
+    }
+
+    int64_t Plasma_Torpedo_Remaining_Damage(const game::s_game_state& world,
+        const s_missile* missile, int64_t base_damage, bool resolving_impact) {
+        int64_t speed = Missile_Speed(world,
             missile->type, missile->specials, missile->owner.get());
         int64_t distance = speed * ((int64_t)missile->fighter_count + 1) * 20 -
             missile->travel_dist;
@@ -15,6 +20,10 @@ namespace CMBTMIS {
     }
 
     int32_t __cdecl Missile_Speed(int16_t type, uint16_t flags, game::owner_slot owner) {
+        return Missile_Speed(game::current_state, type, flags, owner);
+    }
+
+    int32_t Missile_Speed(const game::s_game_state& world, int16_t type, uint16_t flags, game::owner_slot owner) {
         bool boost_drive = false;
         bool boost_td = false;
         int32_t missile_speed = 0;
@@ -83,13 +92,13 @@ namespace CMBTMIS {
         }
 
         if (boost_drive) {
-            int32_t drive_level = INITSHIP::Best_Warp_Drive(owner);
+            int32_t drive_level = INITSHIP::Best_Warp_Drive(world, owner);
             missile_speed += (drive_level * 2) - 2;
         }
 
         const auto player = factions::Player(owner);
         if (boost_td && player != game::NO_PLAYER &&
-            game::current_state.players[player.id].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
+            world.players[player.id].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
             missile_speed += COMBAT1::td_combat_speed_bonus;
         }
 

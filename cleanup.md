@@ -183,13 +183,18 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           advancement, hit resolution, and defensive fire in order with
           explicit effect handlers. Apply retreat status and clear continuing
           links in the supplied arena after the live post-rotation recheck.
-    - [ ] Move the motion effect handlers off the live arena. Start with
-          missile pursuit/impact and defensive fire; include movement
-          prediction, teleportation, and post-move tractor cleanup. Then
-          convert firing, missile/fighter resolution, damage, boarding, and
-          AI decisions. Share live and detached rules and keep RNG with the
-          supplied world. Move remaining stat refresh, repair, and
-          special-state updates as their consumers are converted.
+    - [x] Advance flyers in the supplied arena and compute launch speed from
+          the supplied world. Preserve interceptor ordering, range decay,
+          and the pre-clamp approach point. Rotation and movement prediction
+          take an arena and explicit effects, restoring the classic four
+          direct-flyer fields after a probe.
+    - [ ] Move the remaining motion effect handlers off the live arena:
+          missile/interceptor hit resolution, defensive fire, teleportation,
+          and post-move tractor cleanup. Move prediction's damage queries
+          and effect handling before treating probes as fully isolated.
+          Convert firing, damage, boarding, and AI decisions, sharing rules
+          and keeping RNG with the supplied world. Move remaining stat
+          refresh, repair, and special-state updates with their consumers.
     - [ ] Compose a caller-owned deployment and interception setup, actual
           action execution, and persistent aftermath. Validate an encounter
           that exercises real actions across separate worlds and arenas down
@@ -208,6 +213,10 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       targets passed. All 1,000 pinned strategic turns matched. The live
       adapter still resolves missiles, defensive fire, and retreat retargeting
       and stat refresh. Receipts: `out/oracle-validation/tactical-motion-xf2z_3x4/`.
+      Flyer-travel checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 1,000 pinned strategic turns matched.
+      Hit resolution and defensive fire still require live adapters.
+      Receipts: `out/oracle-validation/tactical-pursuit-_ysfrrag/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

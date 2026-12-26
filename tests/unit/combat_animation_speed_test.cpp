@@ -231,6 +231,47 @@ DOCTEST_TEST_CASE("arena rotation advances pursuers before impact and skips a re
     DOCTEST_CHECK(game::current_combat.combat_data == live_units);
 }
 
+DOCTEST_TEST_CASE("supplied flyer travel resolves interceptors before the parent clamps its approach") {
+    auto world = std::make_unique<game::s_game_state>();
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 2> units{};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    units[1].size_class = SHIP_SIZE_SMALL;
+    flyers[0].type = WEAPON_NUCLEAR_MISSILE;
+    flyers[0].target_unit_idx = 1;
+    flyers[0].travel_dist = 20;
+    flyers[5].type = WEAPON_INTERCEPTOR;
+    flyers[5].target_is_missile = 1;
+    flyers[5].target_unit_idx = 0;
+    flyers[5].travel_dist = 20;
+    constexpr int16_t ordnance[15]{};
+    const auto live = game::current_combat.missile;
+    const auto live_bearing = game::current_combat.incoming_valid[0];
+    const CMBTMIS::s_missile_travel_effects effects{
+        *+[](game::s_combat_context& combat, int16_t index, int16_t x, int16_t y) {
+            DOCTEST_CHECK(index == 5);
+            DOCTEST_CHECK(x == 10);
+            DOCTEST_CHECK(y == 0);
+            DOCTEST_CHECK((combat.missile[0].x == 10));
+            combat.missile[index].type = 0;
+        },
+        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("non-dissipating flyer retired"); },
+    };
+    DOCTEST_CHECK(CMBTMIS::Move_Missile(*world, *arena, ordnance, 0, 10, 0, 10, effects) == 1);
+    DOCTEST_CHECK((flyers[5].type == 0));
+    DOCTEST_CHECK((flyers[0].x == 7));
+    DOCTEST_CHECK((flyers[0].travel_dist == 10));
+    const auto [x, y] = CMBTMIS::Missile_Approach_Point(*arena, 0);
+    DOCTEST_CHECK(arena->incoming_valid[0]);
+    DOCTEST_CHECK(x == 0);
+    DOCTEST_CHECK(y == 0);
+    DOCTEST_CHECK(game::current_combat.missile == live);
+    DOCTEST_CHECK(game::current_combat.incoming_valid[0] == live_bearing);
+}
+
 DOCTEST_TEST_CASE("arena translation resolves effects at the fixed step and stops after lethal fire") {
     std::array<s_combat_data, 2> units{};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);

@@ -41,20 +41,25 @@ namespace CMBTMIS {
         {18, -1, -1, 18, -18, -1, 1, -18},
         {15, -8, 4, 16, -15, 8, -4, -16},
     };
-    int8_t __cdecl Did_Missile_Hit(int16_t missile_idx, int16_t x, int16_t y) {
-        int32_t dx = (int32_t)x - (int32_t)MOX::missile[missile_idx].x;
-        int32_t dy = (int32_t)y - (int32_t)MOX::missile[missile_idx].y;
+    static bool Did_Missile_Hit(const game::s_combat_context& combat, int16_t missile_idx, int16_t x, int16_t y) {
+        const auto& missile = combat.missile[missile_idx];
+        int32_t dx = (int32_t)x - missile.x;
+        int32_t dy = (int32_t)y - missile.y;
         int32_t dist_sq = dx * dx + dy * dy;
 
-        if (MOX::missile[missile_idx].target_is_missile == 1) {
+        if (missile.target_is_missile == 1) {
             return dist_sq < 64 /* 0x40 */;
         }
 
-        int16_t target_idx = MOX::missile[missile_idx].target_unit_idx;
-        int32_t radius = (int32_t)MOX::missile_hit_radius[MOX::combat_data[target_idx].size_class];
+        int16_t target_idx = missile.target_unit_idx;
+        int32_t radius = MOX::missile_hit_radius[combat.combat_data[target_idx].size_class];
         int32_t radius_sq = radius * radius;
 
         return dist_sq < radius_sq;
+    }
+
+    int8_t __cdecl Did_Missile_Hit(int16_t missile_idx, int16_t x, int16_t y) {
+        return Did_Missile_Hit(game::current_combat, missile_idx, x, y);
     }
 
     game::owner_slot __cdecl Missile_Owner(int16_t missile_idx) {
@@ -77,11 +82,22 @@ namespace CMBTMIS {
     }
 
     char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist) {
-        s_missile* missile = &MOX::missile[missile_idx];
+        const auto resolve = +[](game::s_combat_context&, int16_t index, int16_t x, int16_t y) {
+            Resolve_Missile(index, x, y);
+        };
+        const auto retire = +[](game::s_combat_context&, int16_t index) { Kill_Missile(index); };
+        return Move_Missile(game::current_state, game::current_combat, MOX::ordnance_bonus,
+            missile_idx, target_x, target_y, move_dist, {*resolve, *retire});
+    }
+
+    char Move_Missile(const game::s_game_state& world, game::s_combat_context& combat,
+        const int16_t (&ordnance)[15], int16_t missile_idx, int16_t target_x, int16_t target_y,
+        int16_t move_dist, const s_missile_travel_effects& effects) {
+        auto* missile = &combat.missile[missile_idx];
         int16_t type = missile->type;
         char hit_flag = 0;
         int16_t dx, dy;
-        incoming_valid[missile_idx] = false;
+        combat.incoming_valid[missile_idx] = false;
 
         if (missile->x == target_x && missile->y == target_y) {
             return 1;
@@ -101,10 +117,10 @@ namespace CMBTMIS {
             missile->y += dy;
 
             for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-                s_missile* other = &MOX::missile[i];
+                auto* other = &combat.missile[i];
                 if (other->type > WEAPON_NO_WEAPONS && other->target_is_missile == 1 && other->target_unit_idx == missile_idx) {
-                    if (Move_Missile(i, missile->x, missile->y, dist)) {
-                        Resolve_Missile(i, missile->x, missile->y);
+                    if (Move_Missile(world, combat, ordnance, i, missile->x, missile->y, dist, effects)) {
+                        effects.resolve_interceptor(combat, i, missile->x, missile->y);
                     }
                 }
             }
@@ -129,26 +145,25 @@ namespace CMBTMIS {
                 }
             }
 
-            hit_flag = Did_Missile_Hit(missile_idx, target_x, target_y);
+            hit_flag = Did_Missile_Hit(combat, missile_idx, target_x, target_y);
             if (hit_flag) {
                 // The three-pixel stand-off can distort a shallow approach into
                 // a diagonal; retain the position before that final step.
-                incoming_x[missile_idx] = start_x;
-                incoming_y[missile_idx] = start_y;
-                incoming_valid[missile_idx] = true;
+                combat.incoming_x[missile_idx] = start_x;
+                combat.incoming_y[missile_idx] = start_y;
+                combat.incoming_valid[missile_idx] = true;
             }
             missile->travel_dist -= dist;
-            missile->facing_dir = (int8_t)Get_Facing(missile_idx, target_x, target_y);
+            missile->facing_dir = (int8_t)CMBTMOV1::Get_Facing(missile->x, missile->y, target_x, target_y);
         }
 
-        missile = &MOX::missile[missile_idx];
+        missile = &combat.missile[missile_idx];
         type = missile->type;
         if ((type == WEAPON_PLASMA_TORPEDO || type == WEAPON_DRAGON_BREATH) &&
             hit_flag == 0 &&
             (missile->specials & WEAPON_MOD_FLAG_NO_RANGE_DISSIPATION) == 0) {
-            int16_t owner = Missile_Owner(missile_idx).code;
-            owner = Missile_Owner(missile_idx).code;
-            int64_t bonus = MOX::ordnance_bonus[owner];
+            const auto owner = missile->owner.get();
+            int64_t bonus = ordnance[owner.code];
             if (missile->specials & WEAPON_MOD_FLAG_OVERLOADED) {
                 bonus += 50;
             }
@@ -158,9 +173,9 @@ namespace CMBTMIS {
             int64_t remaining_damage;
             if (type == WEAPON_PLASMA_TORPEDO) {
                 remaining_damage = Plasma_Torpedo_Remaining_Damage(
-                    missile, base_damage, false);
+                    world, missile, base_damage, false);
             } else {
-                int64_t speed = Missile_Speed(type, missile->specials, missile->owner.get());
+                int64_t speed = Missile_Speed(world, type, missile->specials, owner);
                 int64_t distance =
                     speed * ((int64_t)missile->fighter_count + 1) * 20 -
                     missile->travel_dist;
@@ -168,7 +183,7 @@ namespace CMBTMIS {
             }
 
             if (remaining_damage < 1) {
-                Kill_Missile(missile_idx);
+                effects.retire(combat, missile_idx);
             }
         }
 
