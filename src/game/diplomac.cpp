@@ -2603,8 +2603,8 @@ namespace diplomac {
      * in the original compiled code, making the 0x9F branch effectively dead code.
      */
     void __cdecl Get_Break_Research_Message(int16_t other_player_idx, int16_t this_player_idx, int16_t* out_msg_id) {
-        int16_t war_count = Get_War_Count(other_player_idx, this_player_idx);
-        int16_t fleet_diff = Fleet_Comparison(other_player_idx, this_player_idx);
+        int16_t war_count = Get_War_Count(this_player_idx, other_player_idx);
+        int16_t fleet_diff = Fleet_Comparison(this_player_idx, other_player_idx);
         int16_t rand_bonus = (int16_t)game_random::Random(200);
 
         // Calculate diplomatic score based on state and military comparison

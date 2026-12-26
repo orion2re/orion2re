@@ -101,6 +101,48 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "accepted stop spying demand protec
     DOCTEST_CHECK(MOX::player[responder].stop_spying_duration[0] == 0);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and fleet strength from the responding AI's side") {
+    const int16_t sender = 0;
+    const int16_t responder = 1;
+    const int16_t third_party = 2;
+    const int8_t nonaggression = 1;
+    const int8_t war = 4;
+    const struct {
+        int16_t at_war;
+        bool responder_stronger;
+        bool breaks_pact;
+    } cases[] = {
+        {sender, false, true},
+        {responder, false, false},
+        {-1, true, false},
+    };
+
+    for (const auto& scenario : cases) {
+        DOCTEST_CAPTURE(scenario.at_war);
+        DOCTEST_CAPTURE(scenario.responder_stronger);
+        TEST_DIPLOMAC::Reset_();
+        MOX::NUM_PLAYERS = 3;
+        MOX::player[sender].objectives = PLAYER_OBJECTIVE_HUMAN;
+        MOX::player[responder].personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        MOX::player[sender].treaty[responder] = nonaggression;
+        MOX::player[responder].treaty[sender] = nonaggression;
+        MOX::player[sender].total_ship_strength[responder] = scenario.responder_stronger ? 100 : 1000;
+        MOX::player[responder].total_ship_strength[sender] = scenario.responder_stronger ? 1000 : 100;
+        if (scenario.at_war >= 0) {
+            MOX::player[scenario.at_war].treaty[third_party] = war;
+            MOX::player[third_party].treaty[scenario.at_war] = war;
+        }
+
+        game_random::Set_Random_Seed(14); // Score roll 120, personality roll 48.
+        int16_t response = 0;
+        diplomac::Get_Break_Research_Message(sender, responder, &response);
+
+        const int8_t expected_treaty = scenario.breaks_pact ? 0 : nonaggression;
+        DOCTEST_CHECK(MOX::player[sender].treaty[responder] == expected_treaty);
+        DOCTEST_CHECK(MOX::player[responder].treaty[sender] == expected_treaty);
+    }
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "configured starting relations initialize current and base values") {
     TEST_DIPLOMAC::Reset_();
     MOX::player[0].race = STOCK_RACE_HUMAN;
