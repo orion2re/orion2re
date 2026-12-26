@@ -223,6 +223,7 @@ namespace MAPGEN {
     void Enforce_Configured_Planet_Max(game::s_game_state& state, std::span<const int16_t> food_worlds);
 
     void __cdecl Set_Black_Hole_Visited_Flags();
+    void Set_Black_Hole_Visited_Flags(game::s_game_state& state);
 
     void Generate_Wormhole_Links(uint8_t wormholes);
     void Generate_Wormhole_Links(game::s_game_state& state, uint8_t wormholes);
@@ -232,6 +233,8 @@ namespace MAPGEN {
 
     /** Applies configured transformations that require a completed new-game galaxy. */
     bool __cdecl Finalize_Configured_New_Game(bool* succeeded = nullptr);
+    // Apply native configured transformations and starting reveal without invoking Lua.
+    bool Finalize_Native_Galaxy(game::s_game_state& state);
 
     /** Runs the selected galaxy generator over disposable construction state. */
     bool __cdecl Apply_Lua_Galaxy_Generator(

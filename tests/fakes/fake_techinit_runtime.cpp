@@ -160,4 +160,8 @@ namespace COLCALC {
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
         player->got_new_app = 1;
     }
+
+    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
+        Player_Gets_Tech_App(player, tech_app_id);
+    }
 } // namespace COLCALC

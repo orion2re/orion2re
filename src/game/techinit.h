@@ -4,6 +4,7 @@
 
 struct s_tech_app_data;
 struct s_tech_field_data;
+namespace game { struct s_game_state; struct s_tech_grant_context; }
 
 namespace TECHINIT {
     inline constexpr int16_t POSTWARP_TECH_COUNT = 29;
@@ -16,6 +17,7 @@ namespace TECHINIT {
      * Grants configured Post-warp technologies to every player.
      */
     void __cdecl Grant_Postwarp_Technologies();
+    void Grant_Postwarp_Technologies(game::s_game_state& state, const game::s_tech_grant_context& context);
 
     /**
      * Initializes global technology metadata and populates per-field application lists.

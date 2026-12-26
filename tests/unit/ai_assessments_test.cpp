@@ -15,6 +15,7 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "game/dip_scrn.h"
 #include "game/ship_ids.h"
 #include "game/ship_location_queries.h"
+#include "game/nextturn.h"
 #include "../fixtures/game_state.h"
 #include "../fixtures/planet_roster.h"
 
@@ -1951,6 +1952,109 @@ DOCTEST_TEST_CASE("advanced start reservations follow star IDs rather than slots
     DOCTEST_CHECK(has_colony == 1);
     ADVCIV::Get_Adv_Civ_Planet_Worthiness(state, {}, planet, player, 0, &worth, &has_colony, &proximity_bonus);
     DOCTEST_CHECK(has_colony == 0);
+}
+
+DOCTEST_TEST_CASE("native campaign generation publishes a repeatable strategic world ready for its first turn") {
+    test::s_game_state fixture;
+    test::s_saved_array stock{RACESEL::race_specials};
+    s_saved_table hulls{TECHDATA::hull_data};
+    s_saved_table counts{MOX::class_to_num_satellites};
+    s_saved_table types{MOX::orbit_to_satellite_type};
+    test::s_saved_value specials{MAPGEN::special_generation_config};
+    test::s_saved_value planets{MAPGEN::planet_generation_config};
+    test::s_saved_value homes{MAPGEN::home_system_config};
+    test::s_saved_value reveal{MAPGEN::starting_reveal_radius};
+    test::s_saved_value gate{MOX::planet_special};
+    test::s_saved_value ships{ERICNET::starting_ships};
+    test::s_saved_value name_format{ESTRINGS::strings[0x2a]};
+    char format[] = "%s %d";
+    ESTRINGS::strings[0x2a] = format;
+    uint8_t stock_traits[TRAIT_COUNT]{};
+    stock_traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DICTATORSHIP;
+    for (int i = 0; i < STOCK_RACE_COUNT; ++i) RACESEL::race_specials[i] = stock_traits;
+    for (auto& hull : TECHDATA::hull_data) hull.name = const_cast<char*>("Hull");
+    for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 3);
+    for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
+    MAPGEN::special_generation_config = {};
+    MAPGEN::planet_generation_config = {};
+    MAPGEN::home_system_config = {3};
+    MAPGEN::home_system_config.improve_first_unoccupied_planet = 1;
+    MAPGEN::starting_reveal_radius = 6;
+    MOX::planet_special = 100;
+    ERICNET::starting_ships = 0;
+
+    auto first = std::make_unique<game::s_game_state>();
+    first->player_count = 2;
+    first->rules.number_of_players = 2;
+    first->rules.galaxy_size = GALAXY_SIZE_SMALL;
+    first->rules.galaxy_age = GALAXY_AGE_AVERAGE;
+    first->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    first->rules.strategic_combat_flag = 1;
+    first->rules.start_of_game_seed = 141;
+    first->rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_AVERAGE;
+    first->geometry.max_x = 759;
+    first->geometry.max_y = 600;
+    first->players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+    first->players[0].race = STOCK_RACE_HUMAN;
+    first->players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DICTATORSHIP;
+    strlcpy(first->players[0].name, "Human ruler", sizeof(first->players[0].name));
+    for (auto& leader : first->leaders) leader.status = -1;
+
+    std::array<std::string_view, STOCK_RACE_COUNT> races;
+    std::array<std::string_view, STOCK_RACE_COUNT * 8> rulers;
+    races.fill("Native race");
+    rulers.fill("Native ruler");
+    const INITGAME::s_starting_player_names player_names{races, rulers};
+    auto star_names = std::make_unique<MAPGEN::s_map_generation>();
+    star_names->names_ready = true;
+    for (int i = 0; i < 20; ++i) snprintf(star_names->names[i].data(), star_names->names[i].size(), "System %d", i);
+    const MAPGEN::s_layout_parameters layout{.star_count = 20, .columns = 5, .rows = 4, .scale = 15, .name_width = 28};
+    const SHIPS::s_nonplayer_placement placement{15, 37, 37};
+    const INITGAME::s_native_campaign_setup setup{player_names, *star_names, layout, placement, game::id_player{0}, 0};
+
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    auto second = std::make_unique<game::s_game_state>(*first);
+    DOCTEST_CHECK_FALSE(INITGAME::Generate_Native_Campaign(game::current_state, setup));
+
+    DOCTEST_SUBCASE("failed home placement does not publish a partial draft") {
+        for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 0);
+        MAPGEN::home_system_config.minimum_planets = 0;
+        auto bounded = setup;
+        bounded.max_attempts = 2;
+        DOCTEST_CHECK_FALSE(INITGAME::Generate_Native_Campaign(*first, bounded));
+        DOCTEST_CHECK(*first == *second);
+    }
+    DOCTEST_SUBCASE("successful campaigns advance without a live binding or encounter callback") {
+        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*first, setup));
+        DOCTEST_REQUIRE(INITGAME::Generate_Native_Campaign(*second, setup));
+        DOCTEST_CHECK(*first == *second);
+        DOCTEST_CHECK(first->random_seed == 141);
+        DOCTEST_CHECK(first->stardate == 35000);
+        DOCTEST_CHECK(first->stars.size() == 20);
+        DOCTEST_CHECK(first->colonies.size() == 2);
+        for (const auto& player : std::span(first->players).first(first->player_count)) {
+            const auto& planet = first->planets.at(player.home_planet_id);
+            const auto& star = first->stars.at(planet.star_id);
+            DOCTEST_CHECK(star.has_colony.test(player.id));
+            DOCTEST_CHECK(first->colonies.at(planet.colony_id).owner == player.id);
+            DOCTEST_CHECK(std::ranges::any_of(star.orbit_planet_ids, [&](game::id_planet id) {
+                return id != game::NO_PLANET && id != planet.id && first->planets.at(id).size == PLANET_SIZE_HUGE &&
+                    first->planets.at(id).mineral_class == MINERAL_RESOURCE_RICH;
+            }));
+        }
+        const auto research = newtech::Live_Research_Context(*first);
+        const NEXTTURN::s_detached_turn_context turn{.placement = placement, .research = research, .viewer = game::id_player{0}};
+        auto ai = std::make_unique<AIDATA::s_state>();
+        auto twin_ai = std::make_unique<AIDATA::s_state>();
+        DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*first, *ai, turn));
+        DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(*second, *twin_ai, turn));
+        DOCTEST_CHECK(first->stardate == 35001);
+        DOCTEST_CHECK(first->history_metadata.next_sample == 1);
+        DOCTEST_CHECK(*first == *second);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
 DOCTEST_TEST_CASE("native starting player setup keeps identity, technology and diplomacy in the supplied world") {
