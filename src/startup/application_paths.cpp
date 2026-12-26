@@ -4,6 +4,7 @@
 #include "startup/game_discovery.h"
 #include "startup/game_location.h"
 #include "game/file_io.h"
+#include "game/user_paths.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -193,15 +194,24 @@ namespace startup {
             *error = "The writable directory must not be inside the original game installation.";
             return false;
         }
-        // A writable parent is safe only if its fixed output subdirectories do not overlap resources/assets.
-        for (const char* child : {"saves", "saves/backups", "mods", "cache", "logs", "crashes"}) {
+        const fs::path portable_state = user_paths::PORTABLE_STATE_DIRECTORY;
+        const bool local_resources = paths->portable && Same_(paths->writable_directory / portable_state, paths->resources_directory);
+        std::vector<fs::path> children = {"mods", "cache"};
+        if (paths->portable) {
+            for (const char* child : {"saves", "logs", "crashes"}) children.push_back(portable_state / child);
+        } else {
+            children.insert(children.end(), {"saves", "saves/backups", "logs", "crashes"});
+        }
+        for (const auto& child : children) {
             const auto output = paths->writable_directory / child;
-            if (Overlap_(output, paths->resources_directory) || Overlap_(output, context->bundle_directory) ||
+            // Only the fixed portable state folders may share the local resource directory.
+            const bool in_portable_data = local_resources && child.parent_path() == portable_state;
+            if ((!in_portable_data && Overlap_(output, paths->resources_directory)) || Overlap_(output, context->bundle_directory) ||
                 (!colocated && Overlap_(output, paths->game_directory)) || Overlap_(output, paths->legacy_cd_directory)) {
                 *error = "A writable output directory overlaps distributed resources or original assets.";
                 return false;
             }
-            if (strcmp(child, "mods") != 0 && !file_io::Plain_Output_Path(paths->writable_directory, child, true)) {
+            if (child != "mods" && !file_io::Plain_Output_Path(paths->writable_directory, child, true)) {
                 *error = "A writable output directory is aliased or invalid: " + file_io::Text(output);
                 return false;
             }
@@ -234,6 +244,16 @@ namespace startup {
             const bool removed = fs::remove(probe, code);
             if (!closed || !removed || code) {
                 *error = "Unable to finish write probe: " + file_io::Text(probe);
+                return false;
+            }
+        }
+        if (paths->portable) {
+            // The crash handler creates crashes/ on demand, but needs its parent in place.
+            const auto directory = paths->writable_directory / user_paths::PORTABLE_STATE_DIRECTORY;
+            std::error_code code;
+            fs::create_directories(directory, code);
+            if (code) {
+                *error = "Cannot create portable state directory: " + file_io::Text(directory) + ": " + code.message();
                 return false;
             }
         }

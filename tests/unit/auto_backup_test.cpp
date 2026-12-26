@@ -2,6 +2,7 @@
 
 #include "doctest/doctest.h"
 #include "game/auto_backup.h"
+#include "game/file_io.h"
 #include "game/savegame.h"
 #include "game/user_paths.h"
 #include "../fixtures/game_state.h"
@@ -198,6 +199,19 @@ DOCTEST_TEST_CASE("autosave integration honors local preferences and keeps backu
     fs::remove("session/SAVE10.GAM");
     fs::create_directory("session/SAVE10.GAM");
     DOCTEST_CHECK_FALSE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
+}
+
+DOCTEST_TEST_CASE("portable autosave keeps the save slot beside the executable and backs up under data") {
+    s_directory_scope scope;
+    const auto root = file_io::Text(scope.root);
+    user_paths::Init_Compact(root, root, true);
+    SAVEGAME::auto_backup = true;
+    SAVEGAME::auto_backup_player_names = false;
+    const auto bytes = Save_();
+    DOCTEST_REQUIRE(FILEDEF::Write_Autosave(bytes.data(), bytes.size()));
+    DOCTEST_CHECK(fs::is_regular_file("SAVE10.GAM"));
+    DOCTEST_CHECK(Files_("data/saves/2026_11_29_4ac7c6f8") == 1);
+    DOCTEST_CHECK_FALSE(fs::exists("saves"));
 }
 
 #if !defined(_WIN32)

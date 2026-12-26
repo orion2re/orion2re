@@ -20,6 +20,7 @@ namespace user_paths {
 #endif
 
     inline constexpr const char XDG_MARKER_NAME[] = "xdg";
+    inline constexpr const char PORTABLE_STATE_DIRECTORY[] = "data";
 
     // Legacy resolver retained for existing tool/test callers; normal startup uses Init_Compact.
     // Directory arguments must end with a separator. The explicit platform flag
@@ -40,7 +41,7 @@ namespace user_paths {
     void Set_Session_Directory(const std::string& directory);
 
     // Only recognized bare legacy names and DOS save patterns are redirected.
-    // Explicit paths and all paths in portable mode are left alone.
+    // Explicit paths are left alone.
     // An insufficient output buffer yields an empty path and ENAMETOOLONG, but
     // still reports redirected so callers cannot fall back to the installation.
     bool Redirect_Legacy_Path(const char* path, bool writing, char* output_path, size_t output_path_size);

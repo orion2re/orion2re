@@ -109,6 +109,26 @@ TEST_CASE("co-located game selects portable and forced user mode remains compact
     CHECK(paths.writable_directory == fixture.context.user_directory);
 }
 
+TEST_CASE("portable state stays beside the executable with an external data-dir") {
+    s_fixture fixture;
+    fixture.Game(fixture.context.executable_directory);
+    const auto local_data = fixture.context.executable_directory / "data";
+    const auto shared_data = fixture.root / "shared";
+    fs::rename(local_data, shared_data);
+    startup::s_startup_options options;
+    options.data_directory = file_io::Text(shared_data);
+    startup::s_application_paths paths;
+    std::string error;
+    REQUIRE(fixture.Resolve(options, &paths, &error));
+    CHECK(paths.portable);
+    CHECK(paths.resources_directory == shared_data);
+    CHECK_FALSE(fs::exists(local_data));
+    REQUIRE(startup::Prepare_Writable_Directory(&paths, &error));
+    CHECK(fs::is_directory(local_data));
+    CHECK(fs::is_directory(paths.writable_directory / "cache"));
+    CHECK_FALSE(fs::exists(paths.writable_directory / "saves"));
+}
+
 TEST_CASE("a CD fallback to the same directory does not prevent portable startup") {
     s_fixture fixture;
     const auto& game = fixture.context.executable_directory;
@@ -201,11 +221,34 @@ TEST_CASE("bundle resources require user mode even with co-located assets") {
 }
 
 #if !defined(_WIN32)
-TEST_CASE("writable subdirectories cannot point into distributed resources") {
+TEST_CASE("portable state folders and their data parent cannot be aliases") {
     s_fixture fixture;
     fixture.Game(fixture.context.executable_directory);
-    fs::create_directory_symlink(fixture.context.executable_directory / "data", fixture.context.executable_directory / "logs");
+    const auto data = fixture.context.executable_directory / "data";
     startup::s_startup_options options;
+    startup::s_application_paths paths;
+    std::string error;
+    for (const auto* name : {"saves", "logs", "crashes"}) {
+        CAPTURE(name);
+        fs::create_directory_symlink(data, data / name);
+        CHECK_FALSE(fixture.Resolve(options, &paths, &error));
+        CHECK(error.find("aliased") != std::string::npos);
+        fs::remove(data / name);
+    }
+    const auto shared = fixture.root / "shared";
+    fs::rename(data, shared);
+    fs::create_directory_symlink(shared, data);
+    CHECK_FALSE(fixture.Resolve(options, &paths, &error));
+    CHECK(error.find("aliased") != std::string::npos);
+}
+
+TEST_CASE("user output subdirectories cannot point into distributed resources") {
+    s_fixture fixture;
+    fixture.Game(fixture.context.executable_directory);
+    fs::create_directory(fixture.context.user_directory);
+    fs::create_directory_symlink(fixture.context.executable_directory / "data", fixture.context.user_directory / "logs");
+    startup::s_startup_options options;
+    options.path_mode = "user";
     startup::s_application_paths paths;
     std::string error;
     CHECK_FALSE(fixture.Resolve(options, &paths, &error));

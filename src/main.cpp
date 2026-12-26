@@ -252,7 +252,8 @@ int main(int argc, char** argv) {
         fprintf(stderr, "Original assets: %s: %s\n", file_io::Text(application_paths.game_directory).c_str(), application_paths.diagnostic.c_str());
     }
 #if defined(_WIN32) && !defined(ORION2RE_ASAN_BUILD)
-    const std::wstring crash_parent = isolated_smoke ? file_io::Path(startup_options.save_load_smoke).wstring() : application_paths.writable_directory.wstring();
+    const std::wstring crash_parent = file_io::Path(isolated_smoke ? startup_options.save_load_smoke.c_str() :
+        user_paths::Get_Directory(user_paths::USER_DIRECTORY_STATE)).wstring();
     const bool crash_handler_installed = crash_dump::Install_Windows_Handler(crash_parent.c_str());
 #endif
     if (logging_enabled) {

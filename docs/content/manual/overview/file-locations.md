@@ -67,8 +67,8 @@ use the folder beside the Redone executable instead.
 | --- | --- | --- |
 | Saves (`SAVE1.GAM`, etc.) | `saves/` | Beside the executable |
 | In-game settings and optional config | Directly in the personal files folder | Beside the executable |
-| Optional turn backups | `saves/backups/` | `saves/` |
-| Logs and Windows crash reports | `logs/` and `crashes/` | `logs/` and `crashes/` beside the executable |
+| Optional turn backups | `saves/backups/` | `data/saves/` |
+| Logs and Windows crash reports | `logs/` and `crashes/` | `data/logs/` and `data/crashes/` |
 
 If a save no longer appears after an update or a move, it may still be in the
 old folder. Close the game and **copy** it into the new save location without
