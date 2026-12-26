@@ -2040,6 +2040,109 @@ DOCTEST_TEST_CASE("native starting player setup keeps identity, technology and d
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
+DOCTEST_TEST_CASE("generated world bootstrap settles starting colonies, fleets and bookkeeping without touching the live world") {
+    test::s_game_state fixture;
+    test::s_saved_value base_command{COLCALC::command_points.starting};
+    s_saved_table hulls{TECHDATA::hull_data};
+    char name_format[] = "%s %d";
+    test::s_saved_value saved_format{ESTRINGS::strings[0x2a]};
+    ESTRINGS::strings[0x2a] = name_format;
+    COLCALC::command_points.starting = 4;
+    for (auto& hull : TECHDATA::hull_data) hull.name = const_cast<char*>("Hull");
+
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& state = *draft;
+    state.player_count = 2;
+    state.stardate = 35000;
+    state.rules.strategic_combat_flag = 1;
+    state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    state.rules.starting_civilization_level = STARTING_CIVILIZATION_LEVEL_ADVANCED;
+    state.next_star_id = 70000;
+    state.next_planet_id = 71000;
+    state.next_colony_id = 72000;
+    state.next_ship_id = 90000;
+    state.random_seed = 141;
+    state.report_count = 8;
+    state.report_progress.something_interesting_happened[0] = 1;
+    state.history_metadata.population_scale = 9;
+    for (auto& leader : state.leaders) leader.status = -1;
+
+    for (int i = 0; i < state.player_count; ++i) {
+        auto& player = state.players[i];
+        player.traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DICTATORSHIP;
+        player.traits[TRAIT_TAX_BONUS] = i;
+        player.surrender_to = game::id_player{static_cast<uint32_t>(1 - i)};
+        const auto star = game::Create_Star(state, {.x = static_cast<int16_t>(150 + i * 360), .y = 150,
+            .spectral_class = STAR_CLASS_G, .system_special = SYSTEM_SPECIAL_SPLINTER_COLONY});
+        DOCTEST_REQUIRE(star);
+        auto& system = state.stars.at(*star);
+        system.surrender_to[i] = game::star_surrender_order::To(player.surrender_to);
+        const auto planet = game::Create_Planet(state, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET,
+            .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G, .climate = PLANET_CLIMATE_TERRAN,
+            .mineral_class = MINERAL_RESOURCE_ABUNDANT, .planet_special = SYSTEM_SPECIAL_SPLINTER_COLONY,
+            .food_per_farmer = 3, .max_farms = 8});
+        DOCTEST_REQUIRE(planet);
+        system.orbit_planet_ids[0] = *planet;
+        player.home_planet_id = *planet;
+        const auto expansion = game::Create_Planet(state, {.star_id = *star, .orbit = 1,
+            .planet_type = PLANET_TYPE_PLANET, .size = PLANET_SIZE_MEDIUM, .gravity_class = PLANET_GRAVITY_NORMAL_G,
+            .climate = PLANET_CLIMATE_TERRAN, .mineral_class = MINERAL_RESOURCE_ABUNDANT});
+        DOCTEST_REQUIRE(expansion);
+        system.orbit_planet_ids[1] = *expansion;
+        const auto colony_id = INITGAME::Init_Colony(state, game::NO_COLONY, *planet, player.id);
+        DOCTEST_REQUIRE(colony_id != game::NO_COLONY);
+        auto& colony = state.colonies.at(colony_id);
+        colony.climate = PLANET_CLIMATE_TERRAN;
+        colony.max_farms = 8;
+        colony.food2_per_farmer = 3;
+        colony.buildings[BUILDING_COLONY_BASE] = 1;
+        colony.n_pops = 4;
+        for (int pop = 0; pop < colony.n_pops; ++pop) {
+            colony.pop[pop] = {.group = static_cast<uint8_t>(i), .profession = POP::PROF_FARMER,
+                .assigned = true, .original_owner = player.id};
+        }
+        INITSHIP::Init_Ship_Designs(state, player.id);
+    }
+
+    auto repeated = std::make_unique<game::s_game_state>(state);
+    game::current_state = state;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    INITGAME::Bootstrap_Generated_World(state, game::id_player{0});
+    INITGAME::Bootstrap_Generated_World(*repeated, game::id_player{0});
+    DOCTEST_CHECK(state == *repeated);
+    DOCTEST_CHECK(state.history_metadata.population_scale == 1);
+    DOCTEST_CHECK(state.report_count == 0);
+    DOCTEST_CHECK(state.report_progress.something_interesting_happened[0] == 0);
+    DOCTEST_REQUIRE(state.ships.size() == 4);
+    for (const auto& player : std::span(state.players).first(state.player_count)) {
+        const auto owner = factions::From_Player(player.id);
+        const auto& planet = state.planets.at(player.home_planet_id);
+        const auto& star = state.stars.at(planet.star_id);
+        const auto& colony = state.colonies.at(planet.colony_id);
+        DOCTEST_CHECK(star.owner == owner);
+        DOCTEST_CHECK(star.colonize_player == owner);
+        DOCTEST_CHECK(star.has_colony.test(player.id));
+        DOCTEST_CHECK(star.ignore_colony_ships.test(player.id));
+        DOCTEST_CHECK(star.surrender_to[player.id.id].Is_None());
+        DOCTEST_CHECK(star.system_special == SYSTEM_SPECIAL_NO_SPECIAL);
+        DOCTEST_CHECK(planet.planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
+        const auto population = std::span(colony.pop).first(colony.n_pops);
+        DOCTEST_CHECK(std::ranges::any_of(population, [](const auto& pop) { return pop.profession == POP::PROF_SCIENTIST; }));
+        DOCTEST_CHECK(player.surrender_to == game::NO_PLAYER);
+        DOCTEST_CHECK(player.bc == 200 + 100 * static_cast<int>(player.id.id));
+        // Two destroyers count as four in the hull-weighted fleet statistic.
+        DOCTEST_CHECK(player.total_ships == 4);
+        DOCTEST_CHECK(std::ranges::count_if(state.ships, [&](const auto& ship) {
+            return ship.second.owner == owner && ship.second.position.star_id == star.id && ship.second.d.size == HULL_DESTROYER;
+        }) == 2);
+        DOCTEST_CHECK(ship_slots::First_Available_Reservation(state, owner) >= 0);
+        DOCTEST_CHECK_FALSE(state.colony_reservations[player.id.id].empty());
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
 DOCTEST_TEST_CASE("advanced start balances and founds only complete settlement rounds in the supplied world") {
     test::s_game_state fixture;
     test::s_saved_value trace{MAPGEN::MAPGEN_TRACE};

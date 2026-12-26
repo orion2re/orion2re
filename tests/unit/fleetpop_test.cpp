@@ -46,20 +46,18 @@ namespace {
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experience to break hull and picture ties") {
-    int16_t ship_list[MAX_SHIPS];
-    test::s_saved_value saved_list{COLREFIT::g_ship_list_ptr};
     test::s_saved_value saved_count{COLREFIT::n_ships_in_list};
-    test::s_saved_value saved_system{MOX::screen_data};
-    COLREFIT::g_ship_list_ptr = ship_list;
-    MOX::screen_data = 1;
-
-    for (auto& ship : ships) {
-        ship.owner = -1;
-    }
+    test::s_saved_value saved_system{MOX::screen_star_id};
+    const auto other = *game::Create_Star(game::current_state);
+    const auto refit = *game::Create_Star(game::current_state);
+    MOX::screen_star_id = refit;
+    ship_slots::Resize(game::current_state, 8);
+    const auto key = [](int i) { return game::id_ship{static_cast<uint32_t>(90007 - i)}; };
 
     for (int16_t i = 0; i < 8; ++i) {
-        ships[i].owner = MOX::PLAYER_NUM;
-        ships[i].location = MOX::screen_data;
+        ships.Set_Key_At_Row(i, key(i));
+        ships[i].owner = factions::From_Player(MOX::local_player);
+        ships[i].position.Set({game::e_ship_location::at_star, refit});
         ships[i].d.ship_type = SHIP_TYPE_COMBAT;
         ships[i].d.size = SHIP_SIZE_LARGE;
         ships[i].d.picture_num = 9;
@@ -71,8 +69,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     ships[1].crew_experience = 400;
     ships[2].crew_experience = 170;
     ships[3].crew_experience = 190;
-    ships[4].owner = MOX::PLAYER_NUM + 1;
-    ships[5].location = 0;
+    ships[4].owner = factions::From_Player(game::id_player{1});
+    ships[5].position.Set({game::e_ship_location::at_star, other});
     ships[6].status = 3;
     ships[7].d.ship_type = SHIP_TYPE_COLONY;
 
@@ -87,17 +85,17 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "refit and fleet lists use crew experie
     COLREFIT::Build_Ship_List();
 
     DOCTEST_REQUIRE(COLREFIT::n_ships_in_list == 4);
-    DOCTEST_CHECK(ship_list[0] == 3);
-    DOCTEST_CHECK(ship_list[1] == 2);
-    DOCTEST_CHECK(ship_list[2] == 1);
-    DOCTEST_CHECK(ship_list[3] == 0);
+    DOCTEST_CHECK(COLREFIT::Choice_At(0) == key(3));
+    DOCTEST_CHECK(COLREFIT::Choice_At(1) == key(2));
+    DOCTEST_CHECK(COLREFIT::Choice_At(2) == key(1));
+    DOCTEST_CHECK(COLREFIT::Choice_At(3) == key(0));
     for (int16_t i = 0; i < 4; ++i) {
         const int16_t fleet_ship = MOX::ship_node[i].ship_idx;
-        DOCTEST_CHECK(ship_list[i] == fleet_ship);
+        DOCTEST_CHECK(COLREFIT::Choice_At(i) == key(fleet_ship));
     }
     const int16_t last_fleet_ship = MOX::ship_node[4].ship_idx;
     DOCTEST_CHECK(last_fleet_ship == 7);
-    DOCTEST_CHECK(ship_list[4] == -1);
+    DOCTEST_CHECK(COLREFIT::Choice_At(4) == game::NO_SHIP);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet at last active star exposes build outpost button") {

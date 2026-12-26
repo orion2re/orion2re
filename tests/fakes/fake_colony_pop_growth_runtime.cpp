@@ -502,6 +502,9 @@ namespace COLCALC {
     void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony*) {
         TEST_COLONY_POP_GROWTH::services.homeworlds.push_back(static_cast<int16_t>(colony_id.id));
     }
+    void Twiddle_Initial_Homeworld(game::s_game_state&, game::id_colony colony_id, s_colony& colony) {
+        Twiddle_Initial_Homeworld(colony_id, &colony);
+    }
 
     void __cdecl Compute_Player_Maintenance(s_player* player, STRBUILD::s_builder* builder) {
         TEST_COLONY_POP_GROWTH::services.maintenance_summary_player = (int16_t)(player - game::current_state.players.data());
@@ -664,6 +667,7 @@ namespace CONTACT {
     void __cdecl Compute_Contacts() {
         ++TEST_COLONY_POP_GROWTH::services.contact_updates;
     }
+    void Compute_Contacts(game::s_game_state&) { Compute_Contacts(); }
 }
 
 namespace diplomac {

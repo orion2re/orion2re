@@ -830,8 +830,8 @@ DOCTEST_TEST_CASE("raid outcome margins are independent and strictly exceeded") 
 DOCTEST_TEST_CASE("ship capture passes its own roll caps to opposed combat") {
     for (bool custom : {false, true}) {
         TEST_BOARDING::Reset_();
-        MOX::combat_data[0].owner = 0;
-        MOX::combat_data[1].owner = 1;
+        MOX::combat_data[0].owner = factions::From_Legacy(0);
+        MOX::combat_data[1].owner = factions::From_Legacy(1);
         MOX::combat_data[1].marine_count = 1;
         BOARDING::boarding.raid_roll_random_bonus = {7, 9};
         if (custom) {
@@ -843,7 +843,7 @@ DOCTEST_TEST_CASE("ship capture passes its own roll caps to opposed combat") {
         const auto caps = TEST_BOARDING::Capture_Roll_Caps_();
         DOCTEST_CHECK(caps.attacker == (custom ? 0 : 100));
         DOCTEST_CHECK(caps.defender == (custom ? 33 : 100));
-        DOCTEST_CHECK((MOX::combat_data[1].owner == 0));
+        DOCTEST_CHECK(MOX::combat_data[1].owner == factions::From_Legacy(0));
     }
 }
 

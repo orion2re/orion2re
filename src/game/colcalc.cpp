@@ -184,51 +184,64 @@ namespace COLCALC {
             ? officer : game::NO_LEADER;
     }
 
+    static game::id_colony First_Player_Colony(const game::s_game_state& state, game::id_player player);
+    static bool Monster_At_Star(const game::s_game_state& state, int16_t star_idx);
+
     void __cdecl Twiddle_Initial_Homeworlds() {
+        Twiddle_Initial_Homeworlds(current_state);
+    }
+
+    void Twiddle_Initial_Homeworlds(game::s_game_state& state) {
+        const bool live = &state == &current_state;
+        const auto service = [&] { if (live) RUSS::Mox_Update(); };
+        const auto refresh_economy = [&] {
+            if (live) RUSS::Assert_Settings();
+            Refresh_Colony_Economy(state);
+        };
         int min_command_points = 30000;
 
-        CONTACT::Compute_Contacts();
-        RUSS::Mox_Update();
+        CONTACT::Compute_Contacts(state);
+        service();
 
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(current_state)) {
-            Twiddle_Initial_Homeworld(roster_id, &roster_colony);
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
+            Twiddle_Initial_Homeworld(state, roster_id, roster_colony);
         }
 
-        SHIPMOVE::Update_All_Ship_Ranges(current_state);
-        All_Colony_Calculations();
+        SHIPMOVE::Update_All_Ship_Ranges(state);
+        refresh_economy();
 
-        for (int i = 0; i < game::current_state.player_count; ++i) {
-            s_player* player = &game::current_state.players[i];
-            game::current_state.stars.at(current_state.planets.at(player->home_planet_id).star_id).colonize_player = factions::From_Legacy((int8_t)i);
+        for (int i = 0; i < state.player_count; ++i) {
+            const auto& player = state.players[i];
+            state.stars.at(state.planets.at(player.home_planet_id).star_id).colonize_player = factions::From_Player(player.id);
 
-            if (player->command_points < (int16_t)min_command_points) {
-                min_command_points = player->command_points;
+            if (player.command_points < (int16_t)min_command_points) {
+                min_command_points = player.command_points;
             }
         }
 
-        if (current_state.rules.starting_civilization_level ==
+        if (state.rules.starting_civilization_level ==
             STARTING_CIVILIZATION_LEVEL_ADVANCED) {
             int starting_ship_points = (min_command_points - 2) / 2;
 
-            for (int i = 0; i < game::current_state.player_count; ++i) {
-                s_player* player = &game::current_state.players[i];
-                RUSS::Mox_Update();
+            for (int i = 0; i < state.player_count; ++i) {
+                auto* player = &state.players[i];
+                service();
 
-                game::current_state.stars.at(current_state.planets.at(player->home_planet_id).star_id).colonize_player = factions::From_Legacy((int8_t)i);
+                state.stars.at(state.planets.at(player->home_planet_id).star_id).colonize_player = factions::From_Player(player->id);
 
                 player->bc = (player->traits[TRAIT_TAX_BONUS] * 100 + 200);
 
-                for (int16_t s = 0; s < std::ssize(current_state.star_order); ++s) {
-                    const auto star_id = current_state.star_order[s];
-                    s_star_data* star = &game::current_state.stars.at(star_id);
+                for (int16_t s = 0; s < std::ssize(state.star_order); ++s) {
+                    const auto star_id = state.star_order[s];
+                    auto* star = &state.stars.at(star_id);
                     if (star->system_special < SYSTEM_SPECIAL_SPLINTER_COLONY ||
                         star->system_special > SYSTEM_SPECIAL_MAROONED_HERO) {
-                        if (SHIPMOVE::Star_In_Normal_Range_Of_Player(current_state, *star, current_state.players[i].id)) {
+                        if (SHIPMOVE::Star_In_Normal_Range_Of_Player(state, *star, player->id)) {
                             star->visited.set_slot(i);
 
                             if (star->system_special > SYSTEM_SPECIAL_STABLE_WORMHOLE &&
                                 star->system_special < SYSTEM_SPECIAL_GOLD_DEPOSITS) {
-                                if (Monster_At_Star(s) == 0) {
+                                if (!Monster_At_Star(state, s)) {
                                     star->system_special = SYSTEM_SPECIAL_NO_SPECIAL;
                                 }
                             }
@@ -241,7 +254,7 @@ namespace COLCALC {
                 if (player->surplus_food < 0) freighter_pool -= player->surplus_food;
                 player->n_freighters = (int16_t)((freighter_pool + 4) / 5) * 5;
 
-                const auto first_colony = Get_First_Player_Colony_Idx(current_state.players[i].id);
+                const auto first_colony = First_Player_Colony(state, player->id);
                 int pool_remaining = min_command_points;
                 if (pool_remaining < 0) {
                     pool_remaining = 0;
@@ -261,8 +274,8 @@ namespace COLCALC {
                 }
 
                 for (;;) {
-                    RUSS::Mox_Update();
-                    if (pool_remaining == 0) {
+                    service();
+                    if (pool_remaining == 0 || first_colony == game::NO_COLONY) {
                         break;
                     }
 
@@ -270,22 +283,29 @@ namespace COLCALC {
                         max_design_idx = pool_remaining - 1;
                     }
 
-                    if (static_cast<int16_t>(current_state.ship_slots.size()) < MAX_SHIPS) {
-                        ship_slots::Reserve(current_state, static_cast<int16_t>(current_state.ship_slots.size()), factions::From_Player(player->id));
+                    if (state.ship_slots.size() < MAX_SHIPS) {
+                        ship_slots::Reserve(state, state.ship_slots.size(), factions::From_Player(player->id));
                     }
-                    INITSHIP::Update_Player_Ship_Designs(player->id);
-                    COLBLDG::Create_Ship(player->id, (int16_t)max_design_idx, first_colony);
+                    const auto& rules = state.rules;
+                    const auto grant = live ? MOX::Tech_Grant_Context() : game::s_tech_grant_context{
+                        rules.game_difficulty, rules.strategic_combat_flag, state.stardate, 0, rules.xenons_exist != 0};
+                    INITSHIP::Update_Player_Ship_Designs(state, player->id, grant);
+                    COLBLDG::Create_Ship(state, player->id, (int16_t)max_design_idx, first_colony);
 
                     pool_remaining -= (max_design_idx + 1);
                 }
             }
-            All_Colony_Calculations();
+            refresh_economy();
         }
     }
 
     void __cdecl Compute_All_Star_Colony_Stuff() {
-        for (auto& [id, star] : current_state.stars) {
-            Compute_Star_Colony_Stuff(&star);
+        Compute_All_Star_Colony_Stuff(current_state);
+    }
+
+    void Compute_All_Star_Colony_Stuff(game::s_game_state& state) {
+        for (auto& [id, star] : state.stars) {
+            Compute_Star_Colony_Stuff(state, star);
         }
     }
 
@@ -432,14 +452,18 @@ namespace COLCALC {
     }
 
     void __cdecl Init_Surrenders() {
-        for (auto& [star_id, star] : current_state.stars) {
-            for (int j = 0; j < (int)game::current_state.player_count; ++j) {
+        Init_Surrenders(current_state);
+    }
+
+    void Init_Surrenders(game::s_game_state& state) {
+        for (auto& [star_id, star] : state.stars) {
+            for (int j = 0; j < state.player_count; ++j) {
                 star.surrender_to[j] = game::star_surrender_order::None();
             }
         }
 
-        for (int i = 0; i < (int)game::current_state.player_count; ++i) {
-            game::current_state.players[i].surrender_to = legacy_world::Decode_Player_Slot(-1);
+        for (int i = 0; i < state.player_count; ++i) {
+            state.players[i].surrender_to = game::NO_PLAYER;
         }
     }
 
@@ -563,9 +587,12 @@ namespace COLCALC {
     }
 
     void __cdecl Recalculate_Colony(game::id_colony colony_id, s_colony* colony) {
-        Pre_Import_Computing(colony_id, colony);
+        Recalculate_Colony(current_state, colony_id, *colony);
+    }
 
-        Pass_Out_Imports(colony->owner, colony_id);
+    void Recalculate_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony) {
+        Pre_Import_Computing(state, colony_id, &colony);
+        Pass_Out_Imports(state, colony.owner, colony_id);
     }
 
     int __cdecl Player_Research_Cost(s_player* plr, int16_t tech_field) {
@@ -1208,9 +1235,12 @@ namespace COLCALC {
     }
 
     game::id_colony __cdecl Get_First_Player_Colony_Idx(game::id_player player_key) {
-        int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(current_state)) {
-            if (legacy_world::Encode_Player_Slot(colony.owner) == player_idx) return id;
+        return First_Player_Colony(current_state, player_key);
+    }
+
+    static game::id_colony First_Player_Colony(const game::s_game_state& state, game::id_player player) {
+        for (const auto& [id, colony] : game::Colonies_In_Slot_Order(state)) {
+            if (colony.owner == player) return id;
         }
         return game::NO_COLONY;
     }
@@ -1289,14 +1319,16 @@ namespace COLCALC {
     }
 
     bool __cdecl Monster_At_Star(int16_t star_idx) {
-        int16_t num_ships = static_cast<int16_t>(game::current_state.ship_slots.size());
+        return Monster_At_Star(current_state, star_idx);
+    }
 
-        for (int16_t i = 0; i < num_ships; ++i) {
-            if (current_state.ship_slots[i] == game::NO_SHIP) continue;
-            s_ship_data* current_ship = &ship_slots::At(current_state, i);
+    static bool Monster_At_Star(const game::s_game_state& state, int16_t star_idx) {
+        for (const auto id : state.ship_slots) {
+            if (id == game::NO_SHIP) continue;
+            const auto& ship = state.ships.at(id);
 
             // In MoO2, owner indices 8 and above typically represent monsters or guardians
-            if (factions::Legacy_Code(current_ship->owner) >= MAX_PLAYERS && game::Ship_Orbit_Row(current_state, current_ship->position) == star_idx) {
+            if (factions::Legacy_Code(ship.owner) >= MAX_PLAYERS && game::Ship_Orbit_Row(state, ship.position) == star_idx) {
                 return true;
             }
         }

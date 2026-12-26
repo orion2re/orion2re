@@ -61,6 +61,10 @@ namespace INITGAME {
         MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
         const SHIPS::s_nonplayer_placement& placement);
 
+    // Initialize the native opening economy and fleets in a generated world with founded homeworlds.
+    // Existing nebulas require their shared masks to be loaded.
+    void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player);
+
     /**
      * Initializes a colony record and links it to the given planet and owner.
      * @param colony_idx Colony slot to populate.

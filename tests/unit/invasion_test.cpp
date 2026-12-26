@@ -99,19 +99,22 @@ DOCTEST_TEST_CASE("planetary invasion and its AI prediction use the same asymmet
     using namespace test_ground_commando_runtime;
     for (bool estimate : {false, true}) {
         Reset_();
-        Ship_(0)->owner = 1;
+        Ship_(0)->owner = factions::From_Player(game::id_player{1});
         Ship_(0)->d.ship_type = SHIP_TYPE_TRANSPORT;
-        Ship_(0)->officer_index = -1;
+        Ship_(0)->officer_id = game::NO_LEADER;
         Colony_()->military[0] = 1;
         invasion::settings.roll_random_bonus = {0, 33};
-        int16_t ships[] = {0};
+        auto& state = game::current_state;
+        const game::id_ship transport{90000};
+        test_ships::Rows(state).Set_Key_At_Row(0, transport);
+        const game::id_ship ships[] = {transport};
 
         if (estimate) {
-            DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(1, ships, 1, Colony_()));
+            DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(state, game::id_player{1}, ships, game::id_colony{0}, 0));
         } else {
             s_battle_results_info results = {};
-            invasion::Invade(ships, 1, 0, &results);
-            DOCTEST_CHECK((Colony_()->owner == 0));
+            DOCTEST_REQUIRE(invasion::Invade(game::id_player{1}, ships, game::id_colony{0}, &results));
+            DOCTEST_CHECK(Colony_()->owner == game::id_player{0});
         }
 
         // Four attacking marines die per battle; the estimate rejects after four losses.
@@ -124,11 +127,11 @@ DOCTEST_TEST_CASE("a contested rebellion keeps the classic rolls when invasion c
     using namespace test_ground_commando_runtime;
     Reset_();
     Colony_()->n_pops = 1;
-    Colony_()->pop[0] = 1 | 0x400;
+    Colony_()->pop[0] = SERIAL::Decode_Colony_Pop(1 | 0x400);
     Colony_()->military[0] = 1;
     invasion::settings.roll_random_bonus = {0, 0};
 
-    invasion::Check_Rebellion(Colony_());
+    invasion::Check_Rebellion(game::id_colony{0}, Colony_());
 
     DOCTEST_CHECK((Random_Bounds_() == std::vector<uint32_t>{1000, 1, 100, 100}));
     Reset_();

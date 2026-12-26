@@ -124,27 +124,34 @@ namespace COLCALC {
     }
 
     void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony* colony) {
+        Twiddle_Initial_Homeworld(current_state, colony_id, *colony);
+    }
+
+    void Twiddle_Initial_Homeworld(game::s_game_state& state, game::id_colony colony_id, s_colony& record) {
+        auto* colony = &record;
+        const auto recalculate = [&] { Recalculate_Colony(state, colony_id, record); };
         s_colony_pop* p_pop = colony->pop;
         s_colony_pop* p_pop_end = &p_pop[colony->n_pops];
         s_colony_pop* last_adjusted_pop = nullptr;
 
-        RUSS::Mox_Update();
+        if (&state == &current_state) RUSS::Mox_Update();
 
         // Convert all initial population to Scientists
         for (auto* p = p_pop; p < p_pop_end; ++p) {
             p->profession = POP::PROF_SCIENTIST;
         }
 
-        const auto star_id = current_state.planets.at(colony->planet_id).star_id;
-        const int16_t star_idx = game::Star_Row(current_state, star_id);
-        current_state.stars.at(star_id).ignore_colony_ships.set(colony->owner);
+        const auto star_id = state.planets.at(colony->planet_id).star_id;
+        const int16_t star_idx = game::Star_Row(state, star_id);
+        auto& star = state.stars.at(star_id);
+        star.ignore_colony_ships.set(colony->owner);
 
-        Recalculate_Colony(colony_id, colony);
+        recalculate();
 
         // Convert Scientists to Workers to meet industry maintenance requirements
         while (p_pop < p_pop_end && colony->production[ECON_INDUSTRY] < (int16_t)colony->maintenance[ECON_INDUSTRY]) {
             p_pop->profession = POP::PROF_WORKER;
-            Recalculate_Colony(colony_id, colony);
+            recalculate();
             last_adjusted_pop = p_pop;
             p_pop++;
         }
@@ -153,7 +160,7 @@ namespace COLCALC {
         if (colony->food2_per_farmer != 0) {
             while (p_pop < p_pop_end && (int16_t)colony->maintenance[ECON_FOOD] > colony->production[ECON_FOOD]) {
                 p_pop->profession = POP::PROF_FARMER;
-                Recalculate_Colony(colony_id, colony);
+                recalculate();
                 last_adjusted_pop = p_pop;
                 p_pop++;
             }
@@ -162,7 +169,7 @@ namespace COLCALC {
         // Convert Scientists to Workers if Research production exceeds Industry
         while (p_pop < p_pop_end && colony->production[ECON_RESEARCH] > colony->production[ECON_INDUSTRY]) {
             p_pop->profession = POP::PROF_WORKER;
-            Recalculate_Colony(colony_id, colony);
+            recalculate();
             last_adjusted_pop = p_pop;
             p_pop++;
         }
@@ -171,37 +178,36 @@ namespace COLCALC {
         if (last_adjusted_pop != nullptr &&
             colony->production[ECON_INDUSTRY] >= colony->production[ECON_RESEARCH]) {
             last_adjusted_pop->profession = POP::PROF_SCIENTIST;
-            Recalculate_Colony(colony_id, colony);
+            recalculate();
         }
 
         // Handle unique system specials (Orion/Guardians/Monsters/Artifacts)
-        switch (game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).system_special) {
+        switch (star.system_special) {
             case SYSTEM_SPECIAL_SPACE_DEBRIS:
             case SYSTEM_SPECIAL_PIRATE_CACHE:
-                game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                star.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
                 break;
             case SYSTEM_SPECIAL_NATIVES:
             case SYSTEM_SPECIAL_SPLINTER_COLONY:
-                game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
-                for (int i = 0; i < 5; ++i) {
-                    const auto p_idx = game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).orbit_planet_ids[i];
+                star.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                for (const auto p_idx : star.orbit_planet_ids) {
                     if (p_idx != game::NO_PLANET) {
-                        current_state.planets.at(p_idx).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                        state.planets.at(p_idx).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
                     }
                 }
                 break;
             case SYSTEM_SPECIAL_MAROONED_HERO:
                 // Deassign officers if the system special is removed (e.g., Orion conquered)
                 for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-                    const auto& leader = current_state.leaders.at(i);
-                    if (leader.status == 5 && game::Leader_Assignment_Row(current_state, leader) == star_idx) {
-                        OFFICER::Deassign_Officer(i);
+                    const auto& leader = state.leaders.at(i);
+                    if (leader.status == 5 && game::Leader_Assignment_Row(state, leader) == star_idx) {
+                        OFFICER::Deassign_Officer(state, leader_slots::Decode(i));
                     }
                 }
-                game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+                star.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
                 break;
             case SYSTEM_SPECIAL_ANCIENT_ARTIFACTS:
-                game::current_state.stars.at(game::Star_Key_At_Row(current_state, star_idx)).artifacts_gave_app = 1;
+                star.artifacts_gave_app = 1;
                 break;
         }
     }

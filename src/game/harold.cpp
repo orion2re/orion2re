@@ -719,29 +719,42 @@ namespace HAROLD {
         return found;
     }
 
-    game::id_player __cdecl Star_Owner(int16_t star_idx, game::id_player viewer) {
-        int16_t player_counts[MAX_PLAYERS];
-        int16_t visible_owner_count;
-
-        bool hide_unexplored = !HAROLD::Player_Is_Omniscient(viewer);
-
-        Colony_Owners(star_idx, player_counts, &visible_owner_count, hide_unexplored);
-
-        if (MOX::local_player.id < MAX_PLAYERS && player_counts[MOX::local_player.id] > 0) {
-            return MOX::local_player;
+    static game::id_player Dominant_Star_Owner(const game::s_game_state& state, const int16_t* player_counts,
+        game::id_player preferred) {
+        if (preferred.id < MAX_PLAYERS && player_counts[preferred.id] > 0) {
+            return preferred;
         }
 
         int16_t max_colonies = 0;
         auto winner = game::NO_PLAYER;
 
-        for (int16_t i = 0; i < (int16_t)game::current_state.player_count; ++i) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
             if (player_counts[i] > max_colonies) {
                 max_colonies = player_counts[i];
-                winner = game::current_state.players[i].id;
+                winner = state.players[i].id;
             }
         }
 
         return winner;
+    }
+
+    game::id_player __cdecl Star_Owner(int16_t star_idx, game::id_player viewer) {
+        int16_t player_counts[MAX_PLAYERS];
+        int16_t visible_owner_count;
+        Colony_Owners(star_idx, player_counts, &visible_owner_count, !HAROLD::Player_Is_Omniscient(viewer));
+        return Dominant_Star_Owner(game::current_state, player_counts, MOX::local_player);
+    }
+
+    game::id_player Star_Owner(const game::s_game_state& state, game::id_star star, game::id_player preferred) {
+        int16_t player_counts[MAX_PLAYERS]{};
+        for (const auto planet : state.stars.at(star).orbit_planet_ids) {
+            if (planet == game::NO_PLANET) continue;
+            const auto colony = state.colonies.find(state.planets.at(planet).colony_id);
+            if (colony != state.colonies.end() && colony->second.owner.id < MAX_PLAYERS) {
+                ++player_counts[colony->second.owner.id];
+            }
+        }
+        return Dominant_Star_Owner(state, player_counts, preferred);
     }
 
     int16_t First_Monster_Orbiting_Star(game::id_star star_id) {

@@ -16,6 +16,7 @@ namespace GEO {
     void __cdecl Initialize_Black_Hole_Blocks(int16_t distance);
     void Initialize_Black_Hole_Blocks(game::s_game_state& state, int16_t distance);
     void __cdecl Initialize_Star_In_Nebula_Info();
+    void Initialize_Star_In_Nebula_Info(game::s_game_state& state);
 
     uint8_t __cdecl Star_Is_In_Some_Nebula(int16_t star_idx);
 

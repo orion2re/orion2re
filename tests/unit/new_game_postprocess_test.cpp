@@ -206,8 +206,8 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
 
 TEST_CASE("starting reveal uses the postprocessed galaxy") {
     s_postprocess_state state;
-    MOX::star[0].y = 50;
-    MOX::star[1].y = 50;
+    test_stars::Record(0).y = 50;
+    test_stars::Record(1).y = 50;
     bool reveal_enabled = true;
     SUBCASE("with a starting reveal radius") {
         MAPGEN::starting_reveal_radius = 12;
@@ -223,6 +223,7 @@ events.on("new_game.postprocess", function()
   local copy = game.systems:copy(source)
   copy.x = 400
   local distant = game.systems:get(2)
+  assert(distant.visited == 0)
   distant.x, distant.y = 250, 395
   distant.visited = 1
 end)
@@ -231,10 +232,10 @@ end)
     bool succeeded = false;
     REQUIRE(MAPGEN::Finalize_Configured_New_Game(&succeeded));
     REQUIRE(succeeded);
-    REQUIRE(MOX::NUM_STARS == 5);
-    CHECK(MOX::star[3].visited == (reveal_enabled ? 1 : 0));
-    CHECK(MOX::star[4].visited == (reveal_enabled ? 2 : 0));
-    CHECK(MOX::star[2].visited == 1);
+    REQUIRE(game::current_state.stars.size() == 5);
+    CHECK(test_stars::Record(3).visited.To_Byte() == (reveal_enabled ? 1 : 0));
+    CHECK(test_stars::Record(4).visited.To_Byte() == (reveal_enabled ? 2 : 0));
+    CHECK(test_stars::Record(2).visited.To_Byte() == 1);
 }
 
 TEST_CASE("postprocessing reserves yellow stars for home systems") {
