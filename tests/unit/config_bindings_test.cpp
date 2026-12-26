@@ -130,16 +130,16 @@ namespace {
     };
 
     s_npc_theme_result NPC_Theme_Result_(TRAIT trait, int8_t value, uint32_t random_seed) {
-        memset(&MOX::player[0], 0, sizeof(MOX::player[0]));
+        memset(&game::current_state.players[0], 0, sizeof(game::current_state.players[0]));
         MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-        MOX::player[0].race = STOCK_RACE_ALKARI;
-        MOX::player[0].traits[trait] = value;
+        game::current_state.players[0].race = STOCK_RACE_ALKARI;
+        game::current_state.players[0].traits[trait] = value;
         game_random::Set_Random_Seed(random_seed);
         KEN::Init_NPC_Personalities_Objectives_Themes();
         return {
-            MOX::player[0].objectives,
-            MOX::player[0].ship_design_theme,
-            MOX::player[0].ship_special_theme,
+            game::current_state.players[0].objectives,
+            game::current_state.players[0].ship_design_theme,
+            game::current_state.players[0].ship_special_theme,
         };
     }
 
@@ -2190,20 +2190,20 @@ DOCTEST_TEST_CASE("race pick rules bind through named nested choices") {
 
 DOCTEST_TEST_CASE("configured primary trait values drive all NPC theme weights") {
     struct s_player_scope {
-        s_player player = {};
-        s_player* saved_players = MOX::player;
-        int16_t saved_count = MOX::NUM_PLAYERS;
+        s_player& player = game::current_state.players[0];
+        decltype(game::current_state.players) saved_players = game::current_state.players;
+        int16_t saved_count = game::current_state.player_count;
         s_settings saved_settings = MOX::settings;
         uint32_t saved_seed = game_random::Get_Random_Seed();
 
         s_player_scope() {
-            MOX::player = &player;
-            MOX::NUM_PLAYERS = 1;
+            game::current_state.players = player_roster::Make_Roster();
+            game::current_state.player_count = 1;
         }
 
         ~s_player_scope() {
-            MOX::player = saved_players;
-            MOX::NUM_PLAYERS = saved_count;
+            game::current_state.players = saved_players;
+            game::current_state.player_count = saved_count;
             MOX::settings = saved_settings;
             game_random::Set_Random_Seed(saved_seed);
         }
@@ -3427,31 +3427,28 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(group->synchronize);
 
     struct s_world_scope {
-        s_leader_data* saved_leaders = MOX::leaders;
-        s_player* saved_players = MOX::player;
-        s_leader_data leaders[MAX_LEADERS] = {};
-        s_player players[MAX_PLAYERS] = {};
-
-        s_world_scope() {
-            MOX::leaders = leaders;
-            MOX::player = players;
-        }
+        decltype(game::current_state.leaders) saved_leaders = std::exchange(game::current_state.leaders, {});
+        decltype(game::current_state.players) saved_players = std::exchange(game::current_state.players, {});
+        int16_t saved_count = std::exchange(game::current_state.player_count, MAX_PLAYERS);
+        auto& Leaders() { return game::current_state.leaders; }
 
         ~s_world_scope() {
-            MOX::leaders = saved_leaders;
-            MOX::player = saved_players;
+            game::current_state.leaders = saved_leaders;
+            game::current_state.players = saved_players;
+            game::current_state.player_count = saved_count;
         }
     } world;
 
     const auto check_turn = [&](int16_t instructor_xp, int16_t learner_xp) {
-        for (auto& leader : world.leaders) {
+        auto& leaders = world.Leaders();
+        for (uint32_t i = 0; i < leaders.size(); ++i) {
+            auto& leader = leaders[i];
             leader = {};
-            leader.player_index = -1;
+            leader.id = game::id_leader{i};
             leader.location = -1;
         }
-        auto* leaders = world.leaders;
         for (int idx = 0; idx < 6; ++idx) {
-            leaders[idx].player_index = 0;
+            leaders[idx].employer = game::id_player{0};
             leaders[idx].type = LEADER_TYPE_SHIP;
         }
         leaders[0].type = LEADER_TYPE_COLONY;
@@ -3464,9 +3461,9 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
         leaders[3].special_skills = LEADER_COLONY_SKILL_INSTRUCTOR2;
         leaders[3].xp = 500;
         leaders[3].eta = 1; // Stronger, but hasn't arrived yet.
-        leaders[4].player_index = 1;
+        leaders[4].employer = game::id_player{1};
         leaders[5].status = 3; // Not eligible for turn XP.
-        leaders[6].player_index = 0;
+        leaders[6].employer = game::id_player{0};
         leaders[6].type = LEADER_TYPE_SHIP;
         leaders[6].xp = 29999;
 
@@ -3493,8 +3490,8 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.numerator == 1);
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.denominator == 2);
     check_turn(151, 2);
-    OFFICER::Give_Officer_XP(0, 2, 5);
-    DOCTEST_CHECK(static_cast<int>(world.leaders[2].xp) == 7); // Explicit awards are not scaled.
+    OFFICER::Give_Officer_XP(game::id_player{0}, 2, 5);
+    DOCTEST_CHECK(static_cast<int>(world.Leaders()[2].xp) == 7); // Explicit awards are not scaled.
 
     configure_ratio("leaders instructor_xp_ratio = 32767/1;");
     check_turn(30000, 30000);
@@ -6075,22 +6072,22 @@ DOCTEST_TEST_CASE("planetary biological shields and Lithovore Fungi preserve cla
 DOCTEST_TEST_CASE("satellite capture state applies once to the matching colony") {
     COMBINIT::s_satellite_capture_state state;
     COMBINIT::Record_Captured_Satellite_State(
-        &state, 4, BUILDING_BATTLESTATION);
+        &state, game::id_colony{4}, BUILDING_BATTLESTATION);
 
-    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&state, 5) == -1);
-    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&state, 4) ==
+    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&state, game::id_colony{5}) == -1);
+    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&state, game::id_colony{4}) ==
         BUILDING_BATTLESTATION);
-    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&state, 4) == -1);
+    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite_State(&state, game::id_colony{4}) == -1);
 }
 
 DOCTEST_TEST_CASE("satellite capture requires an attacker-owned prize") {
     COMBINIT::satellite_capture_enabled = 0;
-    DOCTEST_CHECK_FALSE(COMBINIT::Satellite_Was_Captured_By_Attacker(1, 1, 1));
+    DOCTEST_CHECK_FALSE(COMBINIT::Satellite_Was_Captured_By_Attacker(game::owner_slot{1}, game::owner_slot{1}, game::owner_slot{1}));
 
     COMBINIT::satellite_capture_enabled = 1;
-    DOCTEST_CHECK(COMBINIT::Satellite_Was_Captured_By_Attacker(1, 1, 1));
-    DOCTEST_CHECK_FALSE(COMBINIT::Satellite_Was_Captured_By_Attacker(0, 1, 1));
-    DOCTEST_CHECK_FALSE(COMBINIT::Satellite_Was_Captured_By_Attacker(1, 0, 1));
+    DOCTEST_CHECK(COMBINIT::Satellite_Was_Captured_By_Attacker(game::owner_slot{1}, game::owner_slot{1}, game::owner_slot{1}));
+    DOCTEST_CHECK_FALSE(COMBINIT::Satellite_Was_Captured_By_Attacker(game::owner_slot{0}, game::owner_slot{1}, game::owner_slot{1}));
+    DOCTEST_CHECK_FALSE(COMBINIT::Satellite_Was_Captured_By_Attacker(game::owner_slot{1}, game::owner_slot{0}, game::owner_slot{1}));
 
     COMBINIT::satellite_capture_enabled = 0;
 }

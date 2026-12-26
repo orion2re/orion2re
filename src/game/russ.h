@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <vector>
 
+namespace game { struct s_game_state; }
+
 namespace RUSS {
     /** Legacy variadic formatting entry point.
      * @param unused1 Legacy control value.
@@ -19,6 +21,8 @@ namespace RUSS {
      */
     int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count);
+    std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count);
+    int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count);
 
     /** Returns a weighted random index from a 16-bit weight table, or -1 when all weights are zero.
      * @param weights Pointer to count weight values.
@@ -26,13 +30,16 @@ namespace RUSS {
      */
     int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U16(const uint16_t* weights, uint32_t count);
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& state, const uint16_t* weights, uint32_t count);
 
     /** Returns a weighted random index from a 32-bit weight table, or -1 when all weights are zero.
      * @param weights Pointer to count weight values.
      * @param count Number of entries in weights.
      */
     int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count);
+    int16_t Get_Weighted_Choice_Int(game::s_game_state& state, const uint32_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count);
+    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count);
 
     /** Returns the display name for a star index, or a fallback name when out of range.
      * @param star_index Star table index to resolve.
@@ -64,6 +71,7 @@ namespace RUSS {
      * @param count Number of elements in the buffer.
      */
     void __cdecl Shuffle_Sint(int16_t* data, int16_t count);
+    void Shuffle_Sint(game::s_game_state& state, int16_t* data, int16_t count);
 
     /** Randomly shuffles an array of 32-bit integers in place.
      * @param array Buffer to shuffle.
@@ -77,6 +85,7 @@ namespace RUSS {
      * @param num_elements Number of elements in the buffer.
      */
     void __cdecl Shuffle(void* buffer, int16_t element_size, int16_t num_elements);
+    void Shuffle(game::s_game_state& state, void* buffer, int16_t element_size, int16_t num_elements);
 
     /** Resets an allocation segment back to its first block.
      * @param segment Segment handle to reset.
@@ -87,9 +96,9 @@ namespace RUSS {
     void __cdecl Make_All_AI_Game();
 
     /** Replaces a player slot with AI settings and recalculates its colonies.
-     * @param player_idx Player index to convert.
+     * @param player Player to convert.
      */
-    void __cdecl Make_Player_Into_AI(int32_t player_idx);
+    void __cdecl Make_Player_Into_AI(game::id_player player);
 
     /** Compares two ratios without converting them to floating point.
      * @param first_numerator Numerator of the first ratio.

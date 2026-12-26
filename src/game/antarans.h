@@ -1,5 +1,13 @@
 #pragma once
 
+#include "object_ids.h"
+#include <functional>
+
+namespace SHIPS { struct s_nonplayer_placement; }
+
+struct s_ship_design;
+namespace game { struct s_antaran_progression; struct s_game_state; }
+
 namespace antarans {
     enum class e_offensive_crew : uint8_t {
         veteran,
@@ -70,23 +78,31 @@ namespace antarans {
     extern s_antaran_fleet_config fleet_config;
     extern e_offensive_crew offensive_crew;
 
+    // Allocation and the first ship's map placement are supplied by the caller.
+    struct s_raid_spawn {
+        std::function<game::id_ship(game::s_game_state&, game::id_star, const s_ship_design&)> lead;
+        game::id_ship (*escort)(game::s_game_state& state, int16_t x, int16_t y, const s_ship_design& design);
+    };
+
     /// Processes Antaran resource growth, fleet production, and any invasion launch.
     void __cdecl Antaran_Invasion_Check();
-
-    /// Clears transient Antaran fleet-policy state for a new game.
-    void Reset_Fleet_Runtime();
+    void Antaran_Invasion_Check(game::s_game_state& state, const s_raid_spawn& spawn);
+    void Antaran_Invasion_Check(game::s_game_state& state, const SHIPS::s_nonplayer_placement& placement);
 
     /// Returns one deployed Antaran ship of the given size to the reserve pool.
     /// @param ship_type_idx Antaran ship size slot to restock.
     void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx);
+    void Restock_Antaran_Ship(game::s_game_state& state, int16_t ship_type_idx);
 
     /// Removes one ship of the given size from the defensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.
     void __cdecl Kill_Antaran_Defensive_Ship(int16_t ship_idx);
+    void Kill_Antaran_Defensive_Ship(game::s_game_state& state, int16_t ship_idx);
 
     /// Removes one ship of the given size from the offensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.
     void __cdecl Kill_Antaran_Offensive_Ship(int16_t ship_idx);
+    void Kill_Antaran_Offensive_Ship(game::s_game_state& state, int16_t ship_idx);
 
     /// Returns the number of stardate ticks since the Antaran timeline baseline.
     int32_t __cdecl Delta_Stardate();
@@ -106,13 +122,13 @@ namespace antarans {
     int16_t __cdecl Antarans_Offensive_Resource_Bonus();
 
     /// Returns the largest undeployed offensive ship size currently available.
-    int16_t __cdecl Next_Antaran_Ship_Size();
+    int16_t Next_Antaran_Ship_Size(const game::s_antaran_progression& fleet);
 
     /// Returns whether all defensive ship caps have been reached.
-    bool __cdecl Antaran_Defensive_Force_At_Maximum();
+    bool Antaran_Defensive_Force_At_Maximum(const game::s_antaran_progression& fleet);
 
     /// Advances Antaran resource pools when the current stardate reaches a growth interval.
-    void __cdecl Increment_Antaran_Resource_Level();
+    void Increment_Antaran_Resource_Level(game::s_antaran_progression& fleet);
 
     /// Returns the last turn on which small Antaran ships may still be built.
     int16_t __cdecl No_Small_Ships_After_N_Turns();
@@ -121,40 +137,19 @@ namespace antarans {
     int16_t __cdecl No_Medium_Ships_After_N_Turns();
 
     /// Spends an Antaran resource pool to build ships up to the configured caps.
-    /// @param resources Resource pool consumed by construction.
-    /// @param ships Per-size ship counts to increase.
-    /// @param max_ships Per-size cap table used to gate construction.
-    /// @param is_offensive Nonzero when building the offensive fleet.
-    void __cdecl Build_Antaran_Ships(int16_t* resources, int16_t* ships, const uint8_t* max_ships, int8_t is_offensive);
-
-    /// Builds as many offensive ships as the current offensive resource pool allows.
-    void __cdecl Build_Antaran_Offensive_Ships();
-
-    /// Collects and lightly shuffles the stars colonized by the given player.
-    /// @param player_idx Player index to scan for colonies.
-    /// @param star_list Output buffer that receives matching star indices.
-    /// @param list_count Receives the number of entries written to star_list.
-    void __cdecl Build_List_Of_Stars_By_Player(int16_t player_idx, int16_t* star_list, int16_t* list_count);
-
-    /// Chooses a random colonized star to target for an Antaran attack.
-    /// @param player_idx Player index whose colonies are eligible targets.
-    int16_t __cdecl Get_Antaran_Target_Star(int16_t player_idx);
-
-    /// Builds as many defensive ships as the current defensive resource pool allows.
-    void __cdecl Build_Antaran_Defensive_Ships();
-
-    /// Deploys an Antaran strike fleet toward the current victim's colonies.
-    bool __cdecl Deploy_Antaran_Ships();
+    /// @param fleet Progression whose resources, ships, and limit history are updated.
+    /// @param is_offensive Selects the offensive rather than defensive fleet.
+    void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive);
 
     /// Returns the total Antaran resources including ship value and stored reserves.
-    int16_t __cdecl Antaran_Total_Resources();
+    int16_t Antaran_Total_Resources(const game::s_antaran_progression& fleet);
 
     /// Returns the total offensive fleet value based on per-size ship costs.
-    int16_t __cdecl Antaran_Offensive_Force();
+    int16_t Antaran_Offensive_Force(const game::s_antaran_progression& fleet);
 
     /// Returns the total defensive fleet value based on per-size ship costs.
-    int16_t __cdecl Antaran_Defensive_Force();
+    int16_t Antaran_Defensive_Force(const game::s_antaran_progression& fleet);
 
     /// Returns whether the current offensive pressure is high enough to trigger an attack.
-    bool __cdecl Antarans_Should_Attack();
+    bool Antarans_Should_Attack(game::s_antaran_progression& fleet);
 } // namespace antarans

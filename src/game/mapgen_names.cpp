@@ -1,17 +1,11 @@
 #include "pch.h"
 
 namespace MAPGEN {
-    void* name_seg;
-    uint16_t* name_index;
-
     namespace {
-        std::array<std::array<char, 15>, MAX_STARS> generated_star_names;
-        bool generated_star_names_ready = false;
-
-        void Format_Star_Name(int16_t star_idx, char* dest_name, size_t dest_size) {
-            int32_t name_id = name_index[star_idx % STAR_NAME_COUNT];
+        void Format_Star_Name(const char (*name_table)[15], const uint16_t* name_indices,
+            int16_t star_idx, char* dest_name, size_t dest_size) {
+            int32_t name_id = name_indices[star_idx % STAR_NAME_COUNT];
             int32_t numeral_id = star_idx / STAR_NAME_COUNT;
-            const char(*name_table)[15] = (const char(*)[15])name_seg;
             const char* src_name = name_table[name_id];
 
             if (numeral_id == 0) {
@@ -49,28 +43,22 @@ namespace MAPGEN {
         }
     }
 
-    void __cdecl Get_Star_Name(int16_t star_idx) {
-        Format_Star_Name(star_idx, MOX::star[star_idx].name, sizeof(MOX::star[star_idx].name));
-    }
-
-    void Reset_Generated_Star_Names() {
-        generated_star_names_ready = false;
-    }
-
-    void Prepare_Generated_Star_Names() {
-        generated_star_names_ready = false;
+    void Prepare_Generated_Star_Names(s_map_generation& generation, const void* name_table, const uint16_t* name_indices) {
+        generation.names_ready = false;
         for (int16_t i = 0; i < MAX_STARS; ++i) {
-            Format_Star_Name(i, generated_star_names[i].data(), generated_star_names[i].size());
+            Format_Star_Name(static_cast<const char (*)[15]>(name_table), name_indices, i,
+                generation.names[i].data(), generation.names[i].size());
         }
-        generated_star_names_ready = true;
+        generation.names_ready = true;
     }
 
     bool Copy_Generated_Star_Name(int16_t star_idx, char* name, size_t name_size) {
-        if (!generated_star_names_ready || star_idx < 0 ||
+        const auto* generation = s_map_generation_scope::Get();
+        if (!generation || !generation->names_ready || star_idx < 0 ||
             star_idx >= MAX_STARS || name == nullptr || name_size == 0) {
             return false;
         }
-        snprintf(name, name_size, "%s", generated_star_names[star_idx].data());
+        snprintf(name, name_size, "%s", generation->names[star_idx].data());
         return true;
     }
 } // namespace MAPGEN

@@ -5,9 +5,8 @@
 
 namespace INITGAME {
 
-    static uint32_t Starting_Money() {
-        const int civilization_level =
-            MOX::settings.starting_civilization_level;
+    static uint32_t Starting_Money(const game::s_game_state& state) {
+        const int civilization_level = state.rules.starting_civilization_level;
         if (civilization_level >= STARTING_CIVILIZATION_LEVEL_PRE_WARP &&
             civilization_level < STARTING_CIVILIZATION_LEVEL_COUNT) {
             const int32_t configured_money =
@@ -19,17 +18,18 @@ namespace INITGAME {
         return start.money;
     }
 
-    void __cdecl Init_Players(void) {
-        std::string technology_diagnostic;
-        if (!TECHINIT::Finalize_Configured_New_Game_Technology(
-                &technology_diagnostic)) {
-            const std::string message =
-                "Lua new_game.technology_setup failed: " +
-                technology_diagnostic;
-            exitm::Exit_With_Message(message.c_str());
-        }
-        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
-            s_player& player = MOX::player[player_idx];
+    template<size_t N>
+    static void Copy_Name(char (&destination)[N], std::string_view name) {
+        const auto count = std::min(N - 1, name.size());
+        if (count != 0) memcpy(destination, name.data(), count);
+        destination[count] = '\0';
+    }
+
+    static void Initialize_Player_Roster(game::s_game_state& state, const s_starting_player_names* names) {
+        const bool live = names == nullptr;
+        const auto service = [&] { if (live) RUSS::Mox_Update(); };
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+            auto& player = state.players[player_idx];
 
             if (player.objectives == PLAYER_OBJECTIVE_HUMAN) {
                 struct_::Copy_Structure(
@@ -42,14 +42,14 @@ namespace INITGAME {
             int16_t race_idx = 0;
             while (true) {
                 bool unique_race = true;
-                race_idx = (int16_t)(game_random::Random(STOCK_RACE_COUNT) - 1);
+                race_idx = (int16_t)(game_random::Random(state, STOCK_RACE_COUNT) - 1);
 
                 for (int16_t prev_player_idx = 0; prev_player_idx < player_idx; ++prev_player_idx) {
                     if (!unique_race) {
                         break;
                     }
 
-                    if ((uint8_t)MOX::player[prev_player_idx].race ==
+                    if ((uint8_t)state.players[prev_player_idx].race ==
                         (uint8_t)race_idx) {
                         unique_race = false;
                     }
@@ -61,14 +61,15 @@ namespace INITGAME {
             }
 
             player.race = (uint8_t)race_idx;
-            strlcpy(player.race_name, MOX::race_names[race_idx], sizeof(player.race_name));
+            if (live) strlcpy(player.race_name, MOX::race_names[race_idx], sizeof(player.race_name));
+            else Copy_Name(player.race_name, names->races[race_idx]);
 
             struct_::Copy_Structure(player.traits, RACESEL::race_specials[race_idx], sizeof(player.traits));
             struct_::Copy_Structure(player.evolutionary_upgrade_traits, RACESEL::race_specials[race_idx], sizeof(player.evolutionary_upgrade_traits));
-            RUSS::Mox_Update();
+            service();
 
-            RACECUST::Race_Customization(player_idx);
-            RUSS::Mox_Update();
+            RACECUST::Race_Customization(state, player, live ? MOX::settings.game_difficulty : state.rules.game_difficulty);
+            service();
 
             for (int16_t trait_idx = 1; trait_idx < 10; ++trait_idx) {
                 uint8_t trait_value = (uint8_t)player.traits[trait_idx];
@@ -80,14 +81,14 @@ namespace INITGAME {
                     trait_value ? raceopt::pick_rules.primary[trait_idx - 1][trait_value - 1].value : 0;
             }
 
-            RUSS::Mox_Update();
+            service();
 
-            int16_t color_idx = (int16_t)(game_random::Random(8) - 1);
+            int16_t color_idx = (int16_t)(game_random::Random(state, 8) - 1);
             while (true) {
                 bool duplicate_color = false;
 
                 for (int16_t prev_player_idx = 0; prev_player_idx < player_idx; ++prev_player_idx) {
-                    if (MOX::player[prev_player_idx].color == (uint8_t)color_idx) {
+                    if (state.players[prev_player_idx].color == (uint8_t)color_idx) {
                         duplicate_color = true;
                     }
                 }
@@ -102,69 +103,90 @@ namespace INITGAME {
             }
 
             player.color = (uint8_t)color_idx;
-            RUSS::Mox_Update();
+            service();
 
-            allocate::Push_Block(MOX::screen_seg);
-
-            const uint32_t name_index = race_idx * 8 + game_random::Random(8) - 1;
-            char* player_name = (char*)farload::Far_Reload_Next_Data(
-                "RACENAME.LBX",
-                0,
-                MOX::screen_seg,
-                name_index,
-                1,
-                20);
-            string_overrides::Apply_String("RACENAME.LBX", name_index + 1, player_name, 20);
-            RUSS::Mox_Update();
-
-            allocate::Pop_Block(MOX::screen_seg);
-
-            strlcpy(player.name, player_name, sizeof(player.name));
+            if (live) allocate::Push_Block(MOX::screen_seg);
+            const uint32_t name_index = race_idx * 8 + game_random::Random(state, 8) - 1;
+            if (live) {
+                auto* player_name = static_cast<char*>(farload::Far_Reload_Next_Data(
+                    "RACENAME.LBX", 0, MOX::screen_seg, name_index, 1, 20));
+                string_overrides::Apply_String("RACENAME.LBX", name_index + 1, player_name, 20);
+                service();
+                allocate::Pop_Block(MOX::screen_seg);
+                strlcpy(player.name, player_name, sizeof(player.name));
+            } else {
+                Copy_Name(player.name, names->rulers[name_index]);
+            }
         }
 
-        RUSS::Mox_Update();
-        KEN::Init_NPC_Personalities_Objectives_Themes();
-        RUSS::Mox_Update();
+        service();
+        KEN::Init_NPC_Personalities_Objectives_Themes(state);
+        service();
 
-        const int32_t starting_money = (int32_t)Starting_Money();
-        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
-            s_player& player = MOX::player[player_idx];
+        const int32_t starting_money = (int32_t)Starting_Money(state);
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
+            auto& player = state.players[player_idx];
 
-            player.officer_for_hire = -1;
-            player.offensive_stagepoint = -1;
+            player.officer_for_hire = game::NO_LEADER;
+            player.offensive_stagepoint = game::NO_STAR;
             player.contact[player_idx] = 1;
             player.player_done_flags = 0;
             player.bc = starting_money;
-            RUSS::Mox_Update();
+            service();
 
             player.spies[player_idx] = 0;
             player.history_btns = 'O';
-            player.ignoring = 0;
+            player.ignoring.reset();
             player.n_freighters = 0;
 
-            for (int16_t other_player_idx = 0; other_player_idx < MOX::NUM_PLAYERS; ++other_player_idx) {
-                player.last_tech_report_date[other_player_idx] = MOX::stardate;
+            for (int16_t other_player_idx = 0; other_player_idx < state.player_count; ++other_player_idx) {
+                player.last_tech_report_date[other_player_idx] = state.stardate;
             }
 
-            RUSS::Mox_Update();
-            TECHINIT::Init_Player_Tech(player_idx);
-            RUSS::Mox_Update();
-            const orion2re::lua::game::s_player_setup_event setup_event = {
-                player_idx,
-            };
-            orion2re::lua::game::Player_Setup(&setup_event);
-            INITSHIP::Init_Ship_Designs(player_idx);
+            service();
+            TECHINIT::Init_Player_Tech(state, player.id);
+            service();
+            if (live) {
+                const orion2re::lua::game::s_player_setup_event setup_event{player.id};
+                orion2re::lua::game::Player_Setup(&setup_event);
+            }
+            INITSHIP::Init_Ship_Designs(state, player.id);
 
-            const int16_t best_fuel_idx = INITSHIP::Best_Ship_Fuel(player_idx);
+            const int16_t best_fuel_idx = INITSHIP::Best_Ship_Fuel(state, factions::From_Player(player.id));
             player.ship_range = TECHDATA::fuel[best_fuel_idx].ship_range;
         }
 
-        MOX::player[MOX::PLAYER_NUM].contact[MOX::PLAYER_NUM] = 1;
-        RUSS::Mox_Update();
-        HOMEGEN::Assign_Home_Star_Names();
-        RUSS::Mox_Update();
-        diplomac::Init_Diplomatic_Relations();
-        RUSS::Mox_Update();
+        if (live) {
+            state.players.at(MOX::local_player.id).contact[MOX::Legacy_Local_Player_Slot()] = 1;
+            service();
+            HOMEGEN::Assign_Home_Star_Names();
+            service();
+        }
+        diplomac::Init_Diplomatic_Relations(state);
+        service();
+    }
+
+    void __cdecl Init_Players() {
+        std::string diagnostic;
+        if (!TECHINIT::Finalize_Configured_New_Game_Technology(&diagnostic)) {
+            const std::string message = "Lua new_game.technology_setup failed: " + diagnostic;
+            exitm::Exit_With_Message(message.c_str());
+        }
+        Initialize_Player_Roster(game::current_state, nullptr);
+    }
+
+    bool Init_Players(game::s_game_state& state, const s_starting_player_names& names) {
+        if (&state == &game::current_state || state.player_count <= 0 || state.player_count > MAX_PLAYERS ||
+            state.rules.game_difficulty < 0 || state.rules.game_difficulty >= GAME_DIFFICULTY_COUNT ||
+            names.races.size() < STOCK_RACE_COUNT ||
+            names.rulers.size() < STOCK_RACE_COUNT * 8) return false;
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            const auto& player = state.players[i];
+            if (player.id != game::id_player{static_cast<uint32_t>(i)} ||
+                (player.objectives == PLAYER_OBJECTIVE_HUMAN && player.race >= STOCK_RACE_COUNT)) return false;
+        }
+        Initialize_Player_Roster(state, &names);
+        return true;
     }
 
     int16_t Normalize_New_Game_Player_Count(

@@ -36,7 +36,7 @@ namespace turn_oracle {
             KEN::Ken_Init();
             HAROLD::Harold_Init();
             ERIC::Eric_Init();
-            BILL::Bill_Init();
+            BILL::Bill_Init(game::current_state);
             SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(bytes.size()), "invalid oracle save", true);
             SAVEGAME::s_metadata metadata = {};
             s_settings settings = {};
@@ -45,17 +45,16 @@ namespace turn_oracle {
                 if (error->empty()) *error = "invalid initial oracle save";
                 return false;
             }
-            if (metadata.game_type != 0 || metadata.version != SAVEGAME::CURRENT_VERSION) {
-                *error = "oracle requires a current-version single-player save";
+            if (metadata.game_type != 0 || (metadata.version != SAVEGAME::GAME_ORIGIN_VERSION && metadata.version != SAVEGAME::CURRENT_VERSION)) {
+                *error = "oracle requires a v8 or current-version single-player save";
                 return false;
             }
             MOX::settings = settings;
-            MOX::stardate = metadata.stardate;
             MOX::game_type = metadata.game_type;
             SHIPMOVE::Allocate_New_Ship_Slots();
             RUSS::all_ai_game = 1;
             BILL::Cache_Player_Scientist_Anim();
-            if (MOX::NUM_NEBULAS != 0) MAPGEN::Load_Nebula_Pictures();
+            if (game::current_state.geometry.nebula_count != 0) MAPGEN::Load_Nebula_Pictures();
             HAROLD::Load_Leader_Titles();
             CONFIG_REFRESH::Reload_Resources_Between_Screens();
             game_random::Set_Random_Seed(seed);
@@ -67,7 +66,7 @@ namespace turn_oracle {
             RUSS::all_ai_game = 1;
             if (recording) {
                 // Every player is generated as AI, without race-selection UI.
-                memset(MOX::player, 0, MAX_PLAYERS * sizeof(*MOX::player));
+                game::current_state.players = player_roster::Make_Roster();
                 MOX::settings.strategic_combat_flag = 1;
                 MOX::settings.auto_saves = 0;
                 if (MOX::cmd_line_seed == 0) MOX::cmd_line_seed = 1;
@@ -86,7 +85,7 @@ namespace turn_oracle {
                 const auto actual = Turn_Path(temporary_directory, turn);
                 if (!Capture_(recording ? canonical : actual, error)) return false;
                 if (!recording && !Compare_Files(canonical, actual, error)) {
-                    *error = "oracle mismatch at turn " + std::to_string(turn) + ", stardate " + std::to_string(MOX::stardate) + "\n" + *error;
+                    *error = "oracle mismatch at turn " + std::to_string(turn) + ", stardate " + std::to_string(game::current_state.stardate) + "\n" + *error;
                     return false;
                 }
                 if (!recording) {

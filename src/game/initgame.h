@@ -1,4 +1,9 @@
 #pragma once
+#include <span>
+#include <string_view>
+
+namespace MAPGEN { struct s_generation_rolls; struct s_layout_parameters; struct s_map_generation; }
+namespace SHIPS { struct s_nonplayer_placement; }
 
 namespace INITGAME {
     struct s_start {
@@ -24,10 +29,34 @@ namespace INITGAME {
     void Init_Colonies_Array();
 
     /** Loads leader data and refreshes randomized and derived leader fields. */
-    void __cdecl Init_Leaders();
+    void __cdecl Init_Leaders(game::s_game_state& state);
 
     /** Initializes player records, including race traits, colors, names, and starting tech state. */
     void __cdecl Init_Players();
+
+    struct s_starting_player_names {
+        std::span<const std::string_view> races;
+        // Eight names per stock race, in race order.
+        std::span<const std::string_view> rulers;
+    };
+
+    // Initialize a detached roster using the currently configured native rule tables.
+    bool Init_Players(game::s_game_state& state, const s_starting_player_names& names);
+
+    struct s_native_campaign_setup {
+        const s_starting_player_names& player_names;
+        const MAPGEN::s_map_generation& star_names;
+        const MAPGEN::s_layout_parameters& layout;
+        const SHIPS::s_nonplayer_placement& placement;
+        game::id_player viewer = game::NO_PLAYER;
+        uint8_t requested_monsters = 255;
+        uint8_t max_attempts = 8;
+    };
+
+    // Start a detached strategic campaign from rules, geometry, player choices and a prepared leader catalog.
+    // Uses installed native rule tables and resources, but does not run Lua setup or write files.
+    // The supplied world is replaced only on success.
+    bool Generate_Native_Campaign(game::s_game_state& state, const s_native_campaign_setup& setup);
 
     /** Repairs setup preferences without rolling Random; fallback counts must be fixed. */
     int16_t Normalize_New_Game_Player_Count(
@@ -42,13 +71,22 @@ namespace INITGAME {
     /** Converts generated system-monster markers into ship instances on the map. */
     void __cdecl Make_System_Monsters_Into_Ships();
 
+    // Seed encounters and leaders after native home/start placement, before Lua galaxy publication.
+    void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+        MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
+        const SHIPS::s_nonplayer_placement& placement);
+
+    // Initialize the native opening economy and fleets in a generated world with founded homeworlds.
+    // Existing nebulas require their shared masks to be loaded.
+    void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player);
+
     /**
      * Initializes a colony record and links it to the given planet and owner.
      * @param colony_idx Colony slot to populate.
      * @param planet_idx Planet that will host the colony.
      * @param player_num Owning player ID.
      */
-    void __cdecl Init_Colony(int16_t colony_idx, int16_t planet_idx, uint8_t player_num);
+    game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner);
 
     /** Resets colony auto-select history and computes the initial per-star selection state. */
     void __cdecl Set_Initial_Colony_Auto_Selects();

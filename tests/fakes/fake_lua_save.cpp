@@ -33,6 +33,11 @@ namespace orion2re::lua {
         return true;
     }
 
+    bool Capture_Lua_Save_Snapshot(const ::game::s_game&, s_lua_save_snapshot* snapshot,
+        std::string* diagnostic) {
+        return Capture_Lua_Save_Snapshot(snapshot, diagnostic);
+    }
+
     bool Finalize_Registry_Fingerprint(s_lua_registry*,
         const config::s_config_state*,
         std::string* diagnostic) {

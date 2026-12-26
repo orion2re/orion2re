@@ -1,5 +1,10 @@
 #pragma once
 
+#include <span>
+#include <utility>
+
+namespace AIDATA { struct s_state; }
+
 namespace COMBFIND {
     struct s_system_discovery_bc {
         uint8_t space_debris;
@@ -14,15 +19,40 @@ namespace COMBFIND {
 
     extern uint8_t messed_up_fleet_palette;
     extern uint8_t in_net_update;
-    extern s_combfind_target target;
-    extern uint16_t (*player_needs_to_attack)[MAX_STARS + 1];
-    extern int16_t* battle_stars;
-    extern uint8_t (*star_has_nonplayer)[MAX_STARS + 1];
-    extern int16_t n_battle_stars;
-    extern int8_t (*attack_confirmed)[MAX_PLAYERS][MAX_PLAYERS];
-    extern s_combfind_star_has_player (*star_has_player)[MAX_STARS + 1][MAX_PLAYERS];
-    extern uint8_t* current_star_has_nonplayer;
-    extern s_combfind_star_has_player* current_star_has_player;
+    struct s_star_presence {
+        s_combfind_star_has_player players[MAX_PLAYERS]{};
+        uint8_t nonplayer = 0;
+    };
+
+    struct s_colony_victory_effects {
+        void (*bombard)(game::s_game_state&, s_combat_bomb_result&) = nullptr;
+        void (*show_damage)(game::id_player, s_combat_bomb_result&) = nullptr;
+        void (*show_invasion)(game::id_player, game::id_colony, s_battle_results_info&) = nullptr;
+    };
+
+    // Resolve an already-won encounter; the caller supplies bombardment hit generation.
+    bool Resolve_Automated_Colony_Victory(game::s_game_state& world, std::span<const game::id_ship> fleet,
+        game::owner_slot attacker, game::id_colony colony, s_star_presence& presence, s_battle_results& results,
+        const game::s_tech_grant_context& tech_grant, const s_colony_victory_effects& effects);
+
+    struct s_combat_selection {
+        s_combfind_target target{};
+        s_star_presence* current_star = nullptr;
+        int8_t (*attack_confirmed)[MAX_PLAYERS][MAX_PLAYERS] = nullptr;
+    };
+
+    class s_scoped_combat_selection {
+        inline static s_combat_selection* active = nullptr;
+        s_combat_selection* prior;
+
+    public:
+        explicit s_scoped_combat_selection(s_combat_selection& selection) : prior(std::exchange(active, &selection)) {}
+        ~s_scoped_combat_selection() { active = prior; }
+        s_scoped_combat_selection(const s_scoped_combat_selection&) = delete;
+        s_scoped_combat_selection& operator=(const s_scoped_combat_selection&) = delete;
+
+        static s_combat_selection* Get() { return active; }
+    };
     extern char* research_treaty_msg;
     extern char* s_attacks_you_at_s_msg;
     extern char* outpost_destroyed_msg;
@@ -36,53 +66,63 @@ namespace COMBFIND {
 
     void __cdecl Search_For_Battles();
 
-    void __cdecl Process_Retreating_Ships();
+    struct s_scheduled_encounter {
+        game::s_star_destination destination;
+        game::owner_slot attacker;
+        game::owner_slot defender;
+        game::id_colony colony;
+        int8_t sneak_attack;
+    };
 
+    enum class e_search_progress { continue_search, stop_search };
+    using t_resolve_encounter = e_search_progress (*)(game::s_game_state&, const s_scheduled_encounter&, s_star_presence&);
+
+    // Detached search: human attackers are skipped. The resolver owns combat outcomes and
+    // updates the supplied census in place; it must not change star topology.
+    // A null resolver uses native auto-resolve in strategic mode. Stopping ends
+    // encounter selection, but still runs retreat, discovery, and elimination.
+    void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
+        const game::s_tech_grant_context& tech_grant, t_resolve_encounter resolve = nullptr);
+
+    void __cdecl Process_Retreating_Ships();
+    void Process_Retreating_Ships(game::s_game_state& world);
+
+    bool Wandering_Monster_Retires(
+        game::s_game_state& world, int8_t monster_type, bool amoeba_toxicized_colony = false);
     bool Wandering_Monster_Retires(
         int8_t monster_type, bool amoeba_toxicized_colony = false);
 
     bool Is_Star_Or_Antares_Location(int16_t location, int16_t star_count);
 
-    int16_t __cdecl Closest_Other_Colony_Star(int16_t player_idx, int16_t star_idx);
+    game::id_star Closest_Other_Colony_Star(const game::s_game_state& state, game::id_player player, game::id_star source);
 
-    void __cdecl Pick_Star_And_Attacker(int16_t* star_idx, int16_t* attacker_idx);
+    void __cdecl Pick_Star_And_Attacker(int16_t* star_idx, game::owner_slot* attacker);
 
     void __cdecl Reset_One_Shot_System_Special(s_star_data* star);
+    void Reset_One_Shot_System_Special(game::s_game_state& state, s_star_data& star);
 
-    void __cdecl Do_System_Discoveries_At_Star(s_star_data* star);
+    // Resolve discoveries from current orbital presence without running battles.
+    void Resolve_System_Discoveries(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
 
-    int16_t __cdecl Find_Planet_At_Star_Satisfying(s_star_data* star, bool(__cdecl* predicate)(s_planet_data*));
 
-    void __cdecl Update_Player_Needs_To_Attack(int16_t star_idx, int player_a_idx, int player_b_idx);
+    void __cdecl Update_Player_Needs_To_Attack(int16_t star_idx, game::owner_slot first, game::owner_slot second);
 
-    void __cdecl Get_Local_Human_Target(int16_t star_idx, int16_t player_idx, int16_t* target_player_idx_out, int16_t* target_colony_idx_out);
+    void Get_Local_Human_Target(game::s_star_destination destination, game::id_player player, game::owner_slot* target_owner, game::id_colony* target_colony);
 
-    int8_t __cdecl Human_Confirms_Attack(int player_idx, int target_idx);
+    int8_t __cdecl Human_Confirms_Attack(game::id_player player, game::owner_slot target);
 
-    void __cdecl Get_AI_Target(int16_t star_idx, int16_t player_idx, int16_t* target_player, int16_t* target_colony, int8_t* is_sneak_attack);
+    struct s_automated_target {
+        game::owner_slot defender = game::NO_OWNER;
+        game::id_colony colony = game::NO_COLONY;
+        int8_t sneak_attack = 0;
+    };
 
-    void __cdecl Get_Ship_Strength_Info(uint32_t* enemy_strength, uint32_t* player_strength, uint32_t* shield_strength, int16_t star_idx, int16_t player_idx);
+    // Select an automated attack at one location from current orbital presence.
+    // May consume a sneak-attack order; does not start combat or prompt humans.
+    s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
+        game::s_star_destination destination, game::owner_slot attacker);
 
-    void __cdecl Get_Best_Colony_Target(
-        uint32_t* enemy_fleet_space_str_arr,
-        uint32_t* our_space_str_arr,
-        uint32_t* our_ground_str_arr,
-        int16_t star_idx,
-        int16_t player_idx,
-        uint32_t* best_score,
-        int16_t* best_colony_idx,
-        int32_t preferred_owner);
-
-    /**
-     * Chooses a non-player combat target at a star.
-     * @param star_idx Star containing the pending combat.
-     * @param attacker_idx Non-player attacker identifier.
-     * @param target_player_idx_out Receives the chosen ship-only defender, or -1.
-     * @param target_colony_idx_out Receives the chosen colony target, or -1.
-     */
-    void __cdecl Get_NPC_Target(int16_t star_idx, int16_t attacker_idx, int16_t* target_player_idx_out, int16_t* target_colony_idx_out);
-
-    void __cdecl Do_Dragon_Bribe(int player_idx, int16_t star_idx, int16_t dest_idx);
+    void __cdecl Do_Dragon_Bribe(game::id_player player, game::s_star_destination origin, game::s_star_destination destination);
 
     void __cdecl Client_Combat_Loop();
 
@@ -90,72 +130,57 @@ namespace COMBFIND {
 
     void __cdecl Strategic_Results_Popup(s_battle_results* battle_results);
 
-    void __cdecl Get_Combat_Ships(int16_t* ships, int16_t star_idx, int16_t plr1_idx, int16_t* plr1_offset, int16_t* plr1_count, int16_t plr2_idx, int16_t* plr2_offset, int16_t* plr2_count);
-
-    int16_t __cdecl Russ_Combat(int16_t attacker_idx, int16_t* attacker_ships, int16_t attacker_count, int16_t defender_idx, int16_t* defender_ships, int16_t defender_count, int16_t star_idx, int16_t colony_idx, int8_t is_sneak_attack, s_battle_results* results);
-
-    void __cdecl Kill_Noncombat_Ships(int16_t* ship_indices, int16_t count);
-
     /**
      * Marks a defeated fleet to retreat or be destroyed when no colony can shelter it.
      * @param star_idx Star where combat ended.
      * @param player_idx Owner of the retreating fleet.
      * @param colony_idx Colony that can still anchor the fleet, or -1.
      */
-    void __cdecl Determine_Retreat_Ships(int16_t star_idx, int16_t player_idx, int16_t colony_idx);
+    void __cdecl Determine_Retreat_Ships(int16_t star_idx, game::id_player player, game::id_colony colony_idx);
 
-    void __cdecl Reset_Combat_Ships_At_Current_Star_Has_Player(int16_t player_idx);
+    void __cdecl Reset_Combat_Ships_At_Current_Star_Has_Player(game::id_player player);
 
-    void __cdecl Do_Attacker_Beat_Colony_Stuff(int16_t* ships, int n_ships, int16_t colony_idx, s_battle_results* results);
 
     char* __cdecl Load_Combfind_Strings(char* strings_block);
 
-    s_colony* __cdecl Free_Colony_Slot();
 
     bool __cdecl Planet_Has_Splinter_Colony(s_planet_data* planet);
 
-    int16_t __cdecl Target_Planet_To_Colony(int16_t planet_idx);
+    game::id_colony __cdecl Target_Planet_To_Colony(game::id_planet planet_idx);
 
-    int16_t __cdecl Target_Colony_To_Planet(int16_t colony_idx);
+    game::id_planet __cdecl Target_Colony_To_Planet(game::id_colony colony_idx);
 
     /**
-     * Resolves one combat at a star and optionally fills a battle-results record.
-     * @param star_idx Star where combat occurs.
-     * @param attacker_idx Attacking player or monster.
-     * @param defender_idx Defending player or monster, or -1 to derive from the colony.
-     * @param planet_idx Defending planet, or -1 for ship-only combat.
+     * Resolves one combat and optionally fills a battle-results record.
+     * @param destination Star key or the Antares destination.
+     * @param attacker Attacking player or monster.
+     * @param defender Defending player or monster, or NO_OWNER to derive from the colony.
+     * @param planet_idx Defending planet, or NO_PLANET for ship-only combat.
      * @param result Receives battle results when non-null.
      * @param is_sneak_attack Nonzero when sneak-attack handling applies.
      */
-    int16_t __cdecl Do_1_Combat(int16_t star_idx, int16_t attacker_idx, int16_t defender_idx, int16_t planet_idx, s_battle_results* result, int8_t is_sneak_attack);
+    int16_t __cdecl Do_1_Combat(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot defender, game::id_planet planet_idx, s_battle_results* result, int8_t is_sneak_attack);
 
-    int8_t __cdecl AI_Can_Retreat(int8_t player_idx, int16_t excluded_colony_idx);
+    int8_t __cdecl AI_Can_Retreat(game::id_player player, game::id_colony excluded_colony_idx);
 
     int8_t __cdecl Some_Star_Player_Is_Busy(int16_t star_idx);
 
-    int16_t __cdecl Pick_Attacker_At_Star(int16_t star_idx);
-
-    void __cdecl Collect_Targets_For_Combat(int16_t star_idx, int16_t player_idx);
-
-    int8_t __cdecl Player_May_Attack_Player(int attacker_idx, int target_idx);
+    game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
+        std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
+    game::owner_slot Pick_Attacker_At_Star(game::s_game_state& world, game::s_star_destination destination,
+        std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
 
     void __cdecl Copy_Target_Info(s_combfind_target* src);
 
     void __cdecl Decode_Star_Player_Presence(NETPROTO::Packet_Reader_* reader, int16_t star_idx);
 
-    int32_t __cdecl Do_Bombardment(int8_t attacker_id, int16_t colony_idx);
+    int32_t __cdecl Do_Bombardment(game::owner_slot attacker, game::id_colony colony_idx);
 
-    uint8_t __cdecl Has_Stellar_Converter(int16_t* ship_list, int16_t ship_count);
 
-    int32_t __cdecl N_Enemy_Stars_In_Range(int16_t player_idx, uint8_t enemy_player_idx);
 
-    int32_t __cdecl N_Enemy_Stars(int8_t player_idx);
+    void __cdecl GNN_Reports_Combat(game::owner_slot first, game::owner_slot second);
 
-    int8_t __cdecl Player_Owns_Transports(int player_idx);
-
-    void __cdecl GNN_Reports_Combat(int player1_idx, int player2_idx);
-
-    void __cdecl Do_Nonhuman_Attack_Against_Human(int player_idx);
+    void __cdecl Do_Nonhuman_Attack_Against_Human(game::id_player player);
 
     /** Advances multiplayer combat synchronization state. */
     void __cdecl Do_Net_Combat_Update(bool unused);

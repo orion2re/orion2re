@@ -2,17 +2,54 @@
 #include "string_overrides.h"
 
 namespace EVENTS {
+    using game::s_event_data;
+
+    static game::id_colony Pick_Random_Colony_No_Outpost(game::s_game_state& state, game::id_player player);
+    static game::id_colony Pick_Random_Colony_No_Capitol(game::s_game_state& state, game::id_player player);
+    static game::id_colony Get_Event_Climate_Change_Colony(game::s_game_state& state, game::id_player player);
+    static game::id_colony Get_Event_Industrial_Accident_Colony(game::s_game_state& state, game::id_player player);
+    static game::id_colony Get_Event_Mineral_Deposit_Colony(game::s_game_state& state, game::id_player player);
+    static game::id_player Pick_Random_Player_In_Contact(game::s_game_state& state, game::id_player player);
+    static game::id_ship Pick_Random_Ship(game::s_game_state& state, game::id_player owner);
+    static int16_t Pick_Random_Star(game::s_game_state& state, game::id_player player);
+    static int16_t Pick_Completely_Random_Star(game::s_game_state& state);
+    static int16_t Star_Has_Event(const game::s_game_state& state, int16_t star_idx);
+    static int16_t Event_Pirate_Activity_Strength(const game::s_game_state& state, int16_t star_idx);
+    static void Update_Lucky_Players_Events(game::s_game_state& state);
+    static void Event_Check_Planet_Warning(game::s_game_state& state);
+    static void Event_Check_General_Status(game::s_game_state& state);
+    static int16_t Colony_Research_Points(const game::s_game_state& state, game::id_colony colony);
+
+    game::s_planning_context Planning_Context_For(const game::s_game_state& world) {
+        game::s_planning_context result{GEO::Session_Nebulas_For(world)};
+        const auto& event_data = world.events.records;
+        const auto active = [](const auto& event) { return event.status == 2 || event.status == 4 || event.status == 6; };
+        result.hyperspace_flux = active(event_data[EVENT_HYPERSPACE_FLUX]);
+        if (active(event_data[EVENT_TIME_SPACE_ANOMALY])) result.anomaly_star = event_data[EVENT_TIME_SPACE_ANOMALY].star_target;
+        if (active(event_data[EVENT_PLAGUE])) result.plague_colony = event_data[EVENT_PLAGUE].colony_target;
+        return result;
+    }
     namespace {
         int16_t deferred_monster_event_target = -1;
 
-        uint16_t System_Colony_Research(int16_t star_idx) {
+        s_ship_data* Find_Event_Ship(game::s_game_state& state, const s_event_data& event) {
+            const auto entry = state.ships.find(event.ship_target);
+            return entry == state.ships.end() ? nullptr : &entry->second;
+        }
+
+        void Set_Event_Ship(const game::s_game_state& state, s_event_data& event, game::id_ship ship) {
+            event.target_id = game::Ship_Slot(state, ship); // Historical report projection.
+            event.ship_target = ship;
+        }
+
+        uint16_t System_Colony_Research(const game::s_game_state& state, int16_t star_idx) {
             uint16_t research = 0;
             for (int16_t i = 0; i < 5; ++i) {
-                const int16_t planet_idx = MOX::star[star_idx].planet_index[i];
-                if (planet_idx != -1) {
-                    const int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                    if (colony_idx != -1) {
-                        research = (uint16_t)(research + Colony_Research_Points(colony_idx));
+                const auto planet_idx = state.stars.at(game::Star_Key_At_Row(state, star_idx)).orbit_planet_ids[i];
+                if (planet_idx != game::NO_PLANET) {
+                    const auto colony_id = state.planets.at(planet_idx).colony_id;
+                    if (colony_id != game::NO_COLONY) {
+                        research = (uint16_t)(research + Colony_Research_Points(state, colony_id));
                     }
                 }
             }
@@ -22,10 +59,7 @@ namespace EVENTS {
 
     uint8_t current_event;
     s_animation_header* event_display_seg;
-    s_event_data event_data[EVENT_COUNT];
     MOX2::action_func_t jim_saved_autofunction;
-    uint32_t last_event_year;
-    int16_t event_delay_count;
     int8_t event_good_array[EVENT_COUNT] = {
         1,
         1,
@@ -70,24 +104,24 @@ namespace EVENTS {
     s_colors event_normal_colors = {{248, 254, 253, 251, 252, 253, 254, 255}};
     s_mouse_list event_blank_mouse = {0, 0, 0, 0, 639, 479};
 
-    int16_t __cdecl Get_Event_Mineral_Depletion_Colony(int16_t player_idx) {
-        int16_t found_colony_idx = -1;
+    static game::id_colony Get_Event_Mineral_Depletion_Colony(game::s_game_state& state, game::id_player player_key) {
+        auto found_colony_idx = game::NO_COLONY;
         int16_t attempts = 0;
 
         while (attempts < 200) {
-            int16_t pick = Pick_Random_Colony_No_Capitol(player_idx);
+            const auto pick = Pick_Random_Colony_No_Capitol(state, player_key);
 
-            if (pick != -1) {
-                int16_t planet_idx = MOX::colony[pick].planet;
+            if (pick != game::NO_COLONY) {
+                const auto planet_idx = state.colonies.at(pick).planet_id;
                 // Mineral class richer than MINERAL_RESOURCE_RICH required for depletion event
-                if (MOX::planet[planet_idx].mineral_class > MINERAL_RESOURCE_RICH) {
+                if (state.planets.at(planet_idx).mineral_class > MINERAL_RESOURCE_RICH) {
                     found_colony_idx = pick;
                 }
             }
 
             attempts++;
 
-            if (found_colony_idx != -1) {
+            if (found_colony_idx != game::NO_COLONY) {
                 break;
             }
         }
@@ -95,42 +129,39 @@ namespace EVENTS {
         return found_colony_idx;
     }
 
+    game::id_colony __cdecl Get_Event_Mineral_Depletion_Colony(game::id_player player_key) {
+        return Get_Event_Mineral_Depletion_Colony(game::current_state, player_key);
+    }
+
     /**
-     * Checks if a comet event is currently active at the specified target ID (star or planet index).
+     * Checks if a comet event is currently active at the specified colony.
      */
-    int16_t __cdecl Event_Check_Comet(int16_t target_id) {
+    int16_t Event_Check_Comet(const game::s_game_state& state, game::id_colony colony_id) {
+        const auto& event = state.events.records[EVENT_COMET];
         // Event statuses: 2: Active, 4: (Unknown Active State), 6: Just Started
-        const int8_t status = event_data[EVENT_COMET].status;
+        const int8_t status = event.status;
 
         if ((status == 2 || status == 4 || status == 6) &&
-            target_id == event_data[EVENT_COMET].target_id) {
+            colony_id != game::NO_COLONY && colony_id == event.colony_target) {
             return 1;
         }
 
         return 0;
     }
 
-    void __cdecl Init_Events() {
-        event_delay_count = 0;
-        last_event_year = MOX::stardate;
-        deferred_monster_event_target = -1;
-
-        for (int i = 0; i < EVENT_COUNT; ++i) {
-            event_data[i].player_idx = -1;
-            event_data[i].status = 0;
-            event_data[i].turn_count = 0;
-            event_data[i].target_id = -1;
-            event_data[i].amount = -1;
-            event_data[i].max_amount = -1;
-        }
+    void Init_Events(game::s_game_state& state, uint32_t stardate) {
+        state.events = {.last_event_stardate = stardate};
+        if (&state == &game::current_state) deferred_monster_event_target = -1;
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly(int16_t colony_idx) {
-        auto& event = event_data[EVENT_TIME_SPACE_ANOMALY];
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state& state, game::id_colony colony_id) {
+        const auto& event = state.events.records[EVENT_TIME_SPACE_ANOMALY];
 
         if (event.status == 2 || event.status == 4 || event.status == 6) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == event.target_id) {
+            const auto colony = state.colonies.find(colony_id);
+            if (colony == state.colonies.end()) return 0;
+            const auto planet = state.planets.find(colony->second.planet_id);
+            if (planet != state.planets.end() && planet->second.star_id == event.star_target) {
                 return 1;
             }
         }
@@ -138,25 +169,26 @@ namespace EVENTS {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Space_Anomaly_At_Star(int16_t star_idx) {
-        auto& event = event_data[EVENT_TIME_SPACE_ANOMALY];
+    int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state& state, int16_t star_idx) {
+        const auto& event = state.events.records[EVENT_TIME_SPACE_ANOMALY];
 
         if ((event.status == 2 || event.status == 4 || event.status == 6) &&
-            (event.target_id == star_idx)) {
+            (star_idx >= 0 && game::Star_Key_At_Row(state, star_idx) == event.star_target)) {
             return 1;
         }
 
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Pirate_Activity(uint8_t player_idx) {
-        uint8_t event_status = event_data[EVENT_PIRATE_ACTIVITY].status;
+    int16_t Event_Check_Pirate_Activity(const game::s_game_state& state, game::id_player player_key) {
+        const auto& event = state.events.records[EVENT_PIRATE_ACTIVITY];
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        uint8_t event_status = event.status;
 
         if (event_status == 2 || event_status == 4 || event_status == 6) {
-            int16_t star_idx = event_data[EVENT_PIRATE_ACTIVITY].target_id;
-            s_star_data* star = &MOX::star[star_idx];
+            const auto* star = &state.stars.at(event.star_target);
 
-            if ((star->has_colony >> (player_idx & 0x1F)) & 1) {
+            if (star->has_colony.test_slot(player_idx & 0x1F)) {
                 return 1;
             }
         }
@@ -164,15 +196,18 @@ namespace EVENTS {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Colony_Researching(int16_t colony_idx) {
+    int16_t Event_Check_Colony_Researching(const game::s_game_state& state, game::id_colony colony_id) {
+        const auto& event_data = state.events.records;
         if ((event_data[EVENT_PLAGUE].status == 2 || event_data[EVENT_PLAGUE].status == 6) &&
-            (event_data[EVENT_PLAGUE].target_id == colony_idx)) {
+            (colony_id != game::NO_COLONY && event_data[EVENT_PLAGUE].colony_target == colony_id)) {
             return 1;
         }
 
         if ((event_data[EVENT_SUPERNOVA].status == 2 || event_data[EVENT_SUPERNOVA].status == 6)) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == event_data[EVENT_SUPERNOVA].target_id) {
+            const auto colony = state.colonies.find(colony_id);
+            if (colony == state.colonies.end()) return 0;
+            const auto planet = state.planets.find(colony->second.planet_id);
+            if (planet != state.planets.end() && planet->second.star_id == event_data[EVENT_SUPERNOVA].star_target) {
                 return 1;
             }
         }
@@ -180,30 +215,31 @@ namespace EVENTS {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Population_Boom(int16_t colony_idx) {
-        int8_t status = event_data[EVENT_POPULATION_BOOM].status;
+    int16_t Event_Check_Population_Boom(const game::s_game_state& state, game::id_colony colony_id) {
+        const auto& event = state.events.records[EVENT_POPULATION_BOOM];
+        int8_t status = event.status;
 
         if ((status == 2 || status == 4 || status == 6) &&
-            (event_data[EVENT_POPULATION_BOOM].target_id == colony_idx)) {
+            (colony_id != game::NO_COLONY && event.colony_target == colony_id)) {
             return 1;
         }
 
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Plague(int16_t colony_idx) {
-        const auto& event = event_data[EVENT_PLAGUE];
+    int16_t Event_Check_Plague(const game::s_game_state& state, game::id_colony colony_id) {
+        const auto& event = state.events.records[EVENT_PLAGUE];
 
         if ((event.status == 2 || event.status == 4 || event.status == 6) &&
-            event.target_id == colony_idx) {
+            colony_id != game::NO_COLONY && event.colony_target == colony_id) {
             return 1;
         }
 
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Hyperspace_Flux() {
-        int8_t state = event_data[EVENT_HYPERSPACE_FLUX].status;
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state& world) {
+        int8_t state = world.events.records[EVENT_HYPERSPACE_FLUX].status;
 
         if (state == 2 || state == 4 || state == 6) {
             return 1;
@@ -212,8 +248,8 @@ namespace EVENTS {
         return 0;
     }
 
-    int16_t __cdecl Event_Check_Warp_Beast() {
-        int8_t status = event_data[EVENT_WARP_BEAST].status;
+    int16_t Event_Check_Warp_Beast(const game::s_game_state& state) {
+        int8_t status = state.events.records[EVENT_WARP_BEAST].status;
 
         if (status == 2 /* Active */ || status == 4 || status == 6 /* Just Started */) {
             return 1;
@@ -222,92 +258,67 @@ namespace EVENTS {
         return 0;
     }
 
-    void __cdecl Event_Surrender(int8_t player_idx, int16_t target_id) {
-        event_data[EVENT_EMPIRE_SURRENDERS].target_id = target_id;
-        event_data[EVENT_EMPIRE_SURRENDERS].player_idx = player_idx;
-        event_data[EVENT_EMPIRE_SURRENDERS].status = 1 /* Triggered */;
+    void Event_Surrender(game::s_game_state& state, game::id_player player_key, game::id_player target_key) {
+        auto& event = state.events.records[EVENT_EMPIRE_SURRENDERS];
+        event.target_id = legacy_world::Encode_Player_Slot(target_key);
+        event.player = player_key;
+        event.status = 1 /* Triggered */;
     }
 
     /**
      * @brief Marks the "Orion Discovered" event as triggered for a specific player.
      * @param player_idx The index of the player who discovered Orion.
      */
-    void __cdecl Event_Orion_Discovered(int8_t player_idx) {
-        event_data[EVENT_ORION_VISITED].status = 1 /* Triggered */;
-        event_data[EVENT_ORION_VISITED].player_idx = player_idx;
+    void Event_Orion_Discovered(game::s_game_state& state, game::id_player player_key) {
+        auto& event = state.events.records[EVENT_ORION_VISITED];
+        event.status = 1 /* Triggered */;
+        event.player = player_key;
     }
 
-    void __cdecl Allocate_Comet_Hit(int16_t colony_idx) {
-        s_combat_bomb_result result;
-        // Zero out the full result structure.
-        memset(&result, 0, sizeof(s_combat_bomb_result));
-
-        result.attacker_idx = -1;
-        result.colony_idx = colony_idx;
-        result.is_planetary_hit = 1;
-
-        int16_t building_count = 0;
-        s_colony* colony = &MOX::colony[colony_idx];
-
-        const int16_t building_slot_count = (int16_t)(sizeof(colony->buildings) / sizeof(colony->buildings[0]));
-        for (int16_t i = 0; i < building_slot_count; ++i) {
-            if (colony->buildings[i] != 0) {
-                building_count++;
-            }
-        }
-
-        // Potential hits based on sum of buildings and population
-        uint8_t population = (uint8_t)colony->n_pops;
-        int32_t random_val1 = game_random::Random(3);
-        int32_t random_val2 = game_random::Random(3);
-
-        int16_t hits = (int16_t)((random_val1 + random_val2) * (building_count + population) / 10);
-        if (hits == 0) {
-            hits = 1;
-        }
-
-        result.bomb_hits_remaining = hits;
-        result.is_bio_weapon = 0;
-        result.bio_hits_remaining = 0;
-
-        BOMB::Apply_Bomb_Hits(&result);
+    void __cdecl Event_Race_Eliminated(game::id_player player_key) {
+        Event_Race_Eliminated(game::current_state, player_key);
     }
 
-    void __cdecl Event_Race_Eliminated(int8_t player_idx) {
+    void Event_Race_Eliminated(game::s_game_state& state, game::id_player player_key) {
+        auto& event_data = state.events.records;
         event_data[EVENT_EMPIRE_DESTROYED].status = 1 /* Triggered */;
-        event_data[EVENT_EMPIRE_DESTROYED].player_idx = player_idx;
+        event_data[EVENT_EMPIRE_DESTROYED].player = player_key;
     }
 
-    int16_t __cdecl Determine_Lucky_Players_Events() {
+    static game::id_player Determine_Lucky_Players_Events(game::s_game_state& state) {
         int16_t lucky_divisor;
-        int16_t lucky_player_idx = -1;
+        auto lucky_player = game::NO_PLAYER;
 
         // Determine the divisor based on game settings
-        if (MOX::settings.random_events == 0) {
-            lucky_divisor = (MOX::settings.xenons_exist != 0) ? 12 : 10;
+        if (state.rules.random_events == 0) {
+            lucky_divisor = (state.rules.xenons_exist != 0) ? 12 : 10;
         } else {
-            lucky_divisor = (MOX::settings.xenons_exist != 0) ? 8 : 6;
+            lucky_divisor = (state.rules.xenons_exist != 0) ? 8 : 6;
         }
 
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            if (lucky_player_idx != -1) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            if (lucky_player != game::NO_PLAYER) {
                 break;
             }
 
-            s_player& player = MOX::player[i];
+            s_player& player = state.players[i];
 
             // Check if player is active and has the 'Lucky' trait (index 26)
             if (player.eliminated == 0 && player.traits[TRAIT_LUCKY] == 1) {
                 int16_t chance = player.time_since_last_lucky_event / lucky_divisor;
 
-                if ((int32_t)game_random::Random(event_roll.lucky_player) <= chance) {
-                    lucky_player_idx = i;
+                if ((int32_t)game_random::Random(state, event_roll.lucky_player) <= chance) {
+                    lucky_player = player.id;
                     player.time_since_last_lucky_event = 0;
                 }
             }
         }
 
-        return lucky_player_idx;
+        return lucky_player;
+    }
+
+    game::id_player __cdecl Determine_Lucky_Players_Events() {
+        return Determine_Lucky_Players_Events(game::current_state);
     }
 
     int16_t __cdecl Donation_Amount(int32_t game_turn) {
@@ -316,8 +327,8 @@ namespace EVENTS {
             donation_bc.base);
     }
 
-    int16_t __cdecl Pirate_Raid_Amount(int32_t bc) {
-        const uint32_t percent = game_random::Random(pirate_raid.random_percent) +
+    static int16_t Pirate_Raid_Amount(game::s_game_state& state, int32_t bc) {
+        const uint32_t percent = game_random::Random(state, pirate_raid.random_percent) +
             pirate_raid.fixed_percent;
         int64_t amount = (int64_t)bc * percent / 100;
         if (amount > INT16_MAX) {
@@ -326,14 +337,41 @@ namespace EVENTS {
         return (int16_t)amount;
     }
 
-    int16_t __cdecl Supernova_Research_Requirement(int16_t star_idx,
-        int16_t turn_count) {
+    int16_t __cdecl Pirate_Raid_Amount(int32_t bc) {
+        return Pirate_Raid_Amount(game::current_state, bc);
+    }
+
+    static int16_t Supernova_Research_Requirement(const game::s_game_state& state, int16_t star_idx, int16_t turn_count) {
         const uint16_t research_per_turn = (uint16_t)(supernova.minimum_research_per_turn +
-            System_Colony_Research(star_idx));
+            System_Colony_Research(state, star_idx));
         return (int16_t)((int32_t)turn_count * (int16_t)research_per_turn);
     }
 
+    int16_t __cdecl Supernova_Research_Requirement(int16_t star_idx, int16_t turn_count) {
+        return Supernova_Research_Requirement(game::current_state, star_idx, turn_count);
+    }
+
+    static int16_t Ship_Size_Points_At_Star(const game::s_game_state& state, game::id_star star);
+    static game::id_player Get_Event_Victim(game::s_game_state& state, int8_t type);
+
     void __cdecl Event_Twiddle() {
+        Event_Twiddle(game::current_state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    }
+
+    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+        const SHIPS::s_nonplayer_placement& placement) {
+        const s_event_effects effects{
+            .spawn_monster = [placement](game::s_game_state& world, int16_t type, game::id_star star) {
+                SHIPS::Build_Nonplayer_Ship(world, type, {game::e_star_destination::star, star}, 1, placement);
+            },
+            .attack_with_warp_beast = SHIPMOVE::Do_Hyperspace_Beast,
+        };
+        Event_Twiddle(state, tech_grant, effects);
+    }
+
+    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+        const s_event_effects& effects) {
+        auto& event_data = state.events.records;
         for (int16_t i = 0; i < EVENT_COUNT; ++i) {
             if (event_data[i].status == 5 /* Finishing */) {
                 event_data[i].status = 3 /* Expired */;
@@ -349,24 +387,37 @@ namespace EVENTS {
                 continue;
             }
 
+            const auto advance_monster = [&](int16_t type) {
+                auto& event = event_data[i];
+                if (event.status == 6) {
+                    effects.spawn_monster(state, type, event.star_target);
+                } else if (event.planet_target != game::NO_PLANET && event.colony_target != game::NO_COLONY) {
+                    event.status = 4;
+                } else if (event.turn_count > 4 || event.amount != -1) {
+                    event.status = 5;
+                }
+            };
             switch (i) {
-                case EVENT_DERELICT:
-                    COLCALC::Player_Gets_Tech_App(&MOX::player[event_data[i].player_idx], event_data[i].target_id);
+                case EVENT_DERELICT: {
+                    auto* player = &state.players[legacy_world::Encode_Player_Slot(event_data[i].player)];
+                    COLCALC::Player_Gets_Tech_App(state, player, event_data[i].target_id, tech_grant);
                     if (event_data[i].amount != 0) {
-                        COLCALC::Player_Gets_Tech_App(&MOX::player[event_data[i].player_idx], event_data[i].amount);
+                        COLCALC::Player_Gets_Tech_App(state, player, event_data[i].amount, tech_grant);
                     }
                     event_data[i].status = 5;
                     break;
+                }
 
                 case EVENT_CLIMATIC_CHANGE: {
-                    int16_t planet_idx = event_data[i].target_id;
-                    int8_t old_climate = MOX::planet[planet_idx].climate;
-                    MOX::planet[planet_idx].climate = PLANET_CLIMATE_TERRAN;
-                    MOX::planet[planet_idx].food_per_farmer += (MOX::food_per_farmer_table[PLANET_CLIMATE_TERRAN] - MOX::food_per_farmer_table[old_climate]);
-                    int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                    if (colony_idx != -1) {
-                        COLCALC::Colony_Calculation(colony_idx);
-                        COLBLDG::Delete_Prod_From_Colony_Queue(colony_idx, BUILDING_TERRAFORMING);
+                    const auto planet_idx = event_data[i].planet_target;
+                    auto& planet = state.planets.at(planet_idx);
+                    int8_t old_climate = planet.climate;
+                    planet.climate = PLANET_CLIMATE_TERRAN;
+                    planet.food_per_farmer += (MOX::food_per_farmer_table[PLANET_CLIMATE_TERRAN] - MOX::food_per_farmer_table[old_climate]);
+                    const auto colony_id = planet.colony_id;
+                    if (colony_id != game::NO_COLONY) {
+                        COLCALC::Recalculate_Colony_And_Player(state, colony_id);
+                        COLBLDG::Delete_Prod_From_Colony_Queue(state, colony_id, BUILDING_TERRAFORMING);
                     }
                     event_data[i].status = 5;
                     break;
@@ -374,19 +425,19 @@ namespace EVENTS {
 
                 case EVENT_COMET:
                     if (event_data[i].status != 6) {
-                        int16_t star_idx = MOX::planet[MOX::colony[event_data[i].target_id].planet].star_index;
-                        event_data[i].amount -= Ship_Size_Points_At_Star(star_idx);
+                        const auto star = state.planets.at(state.colonies.at(event_data[i].colony_target).planet_id).star_id;
+                        event_data[i].amount -= Ship_Size_Points_At_Star(state, star);
                         if (event_data[i].amount <= 0) {
                             event_data[i].amount = 0;
                             event_data[i].status = 5;
                         } else {
                             event_data[i].turn_count--;
                             if (event_data[i].turn_count < 1) {
-                                Allocate_Comet_Hit(event_data[i].target_id);
+                                BOMB::Apply_Planetary_Impact(state, event_data[i].colony_target, BOMB::e_planetary_impact::comet);
                                 event_data[i].status = 5;
                             }
                         }
-                        if (game_random::Random(20) == 1 && event_data[i].status != 5 &&
+                        if (game_random::Random(state, 20) == 1 && event_data[i].status != 5 &&
                             event_data[i].amount != event_data[i].max_amount) {
                             event_data[i].status = 4;
                         }
@@ -394,8 +445,8 @@ namespace EVENTS {
                     break;
 
                 case EVENT_COMPUTER_VIRUS: {
-                    s_player& player = MOX::player[event_data[i].player_idx];
-                    int16_t loss = (int16_t)(game_random::Random(computer_virus.random_research) +
+                    s_player& player = state.players[legacy_world::Encode_Player_Slot(event_data[i].player)];
+                    int16_t loss = (int16_t)(game_random::Random(state, computer_virus.random_research) +
                         computer_virus.fixed_research);
                     if (player.research_accumulated < loss) {
                         loss = (int16_t)player.research_accumulated;
@@ -408,44 +459,54 @@ namespace EVENTS {
                 }
 
                 case EVENT_DIPLOMATIC_BLUNDER:
-                    diplomac::Change_Relations(-100, event_data[i].target_id, event_data[i].player_idx, 0, 0, 0);
+                    diplomac::Change_Relations(state, -100, legacy_world::Decode_Player_Slot(event_data[i].target_id), event_data[i].player, 0, 0, 0);
                     event_data[i].status = 5;
                     break;
 
                 case EVENT_DIPLOMATIC_MARRIAGE:
-                    diplomac::Change_Relations(100, event_data[i].target_id, event_data[i].player_idx, 0, 0, 0);
+                    diplomac::Change_Relations(state, 100, legacy_world::Decode_Player_Slot(event_data[i].target_id), event_data[i].player, 0, 0, 0);
                     event_data[i].status = 5;
                     break;
 
                 case EVENT_DONATION:
-                    MOX::player[event_data[i].player_idx].bc +=
+                    state.players[legacy_world::Encode_Player_Slot(event_data[i].player)].bc +=
                         event_data[i].target_id;
                     event_data[i].status = 5;
                     break;
 
-                case EVENT_EARTHQUAKE:
+                case EVENT_EARTHQUAKE: {
                     event_data[i].status = 5;
-                    Allocate_Earthquake_Hit(event_data[i].target_id, &event_data[i].amount, &event_data[i].max_amount);
+                    const auto result = BOMB::Apply_Planetary_Impact(state, event_data[i].colony_target, BOMB::e_planetary_impact::earthquake);
+                    event_data[i].amount = result.population_killed;
+                    event_data[i].max_amount = static_cast<int16_t>(std::ranges::count(result.buildings_destroyed, 1));
                     if (event_data[i].amount < 1 && event_data[i].max_amount < 1) {
                         event_data[i].status = 0;
-                        event_data[i].player_idx = -1;
+                        event_data[i].player = legacy_world::Decode_Player_Slot(-1);
                     }
-                    COLCALC::Colony_Calculation(event_data[i].target_id);
+                    COLCALC::Recalculate_Colony_And_Player(state, event_data[i].colony_target);
                     break;
+                }
 
-                case EVENT_FREAK_ACCIDENT:
-                    if (MOX::ship[event_data[i].target_id].officer_index != -1) {
-                        event_data[i].amount = MOX::ship[event_data[i].target_id].officer_index;
-                        OFFICER::Kill_Officer(MOX::ship[event_data[i].target_id].officer_index);
+                case EVENT_FREAK_ACCIDENT: {
+                    auto* ship = Find_Event_Ship(state, event_data[i]);
+                    if (!ship || ship->status == 5) {
+                        event_data[i].status = 3;
+                        break;
                     }
-                    SHIPS::Kill_Ship(event_data[i].target_id);
+                    const auto officer = ship->officer_id;
+                    if (officer != game::NO_LEADER) {
+                        event_data[i].amount = leader_slots::Encode(officer);
+                        OFFICER::Kill_Officer(state, officer);
+                    }
+                    SHIPS::Kill_Ship(state, *ship);
                     event_data[i].status = 5;
                     break;
+                }
 
                 case EVENT_HYPERSPACE_FLUX:
                     if (event_data[i].status == 2) {
                         if (event_data[i].turn_count > duration.flux_min &&
-                            game_random::Random(duration.flux_chance) == 1) {
+                            game_random::Random(state, duration.flux_chance) == 1) {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].turn_count > 20) {
@@ -456,34 +517,36 @@ namespace EVENTS {
                     break;
 
                 case EVENT_INDUSTRIAL_ACCIDENT: {
-                    int16_t colony_idx = MOX::planet[event_data[i].target_id].colony_index;
-                    if (colony_idx != -1) {
-                        Allocate_Industrial_Accident_Hit(colony_idx);
-                        COLCALC::Colony_Calculation(colony_idx);
+                    const auto colony_id = state.planets.at(event_data[i].planet_target).colony_id;
+                    if (colony_id != game::NO_COLONY) {
+                        BOMB::Apply_Planetary_Impact(state, colony_id, BOMB::e_planetary_impact::industrial_accident);
+                        COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                     }
                     event_data[i].status = 5;
                     break;
                 }
 
                 case EVENT_MINERAL_DEPLETION: {
-                    int8_t mineral = MOX::planet[event_data[i].target_id].mineral_class - 1;
+                    auto& planet = state.planets.at(event_data[i].planet_target);
+                    int8_t mineral = planet.mineral_class - 1;
                     if (mineral <= MINERAL_RESOURCE_ULTRA_POOR) mineral = MINERAL_RESOURCE_ULTRA_POOR;
-                    MOX::planet[event_data[i].target_id].mineral_class = mineral;
-                    int16_t colony_idx = MOX::planet[event_data[i].target_id].colony_index;
-                    if (colony_idx != -1) {
-                        COLCALC::Colony_Calculation(colony_idx);
+                    planet.mineral_class = mineral;
+                    const auto colony_id = planet.colony_id;
+                    if (colony_id != game::NO_COLONY) {
+                        COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                     }
                     event_data[i].status = 5;
                     break;
                 }
 
                 case EVENT_MINERAL_DEPOSIT: {
-                    int8_t mineral = MOX::planet[event_data[i].target_id].mineral_class + 2;
+                    auto& planet = state.planets.at(event_data[i].planet_target);
+                    int8_t mineral = planet.mineral_class + 2;
                     if (mineral >= MINERAL_RESOURCE_ULTRA_RICH) mineral = MINERAL_RESOURCE_ULTRA_RICH;
-                    MOX::planet[event_data[i].target_id].mineral_class = mineral;
-                    int16_t colony_idx = MOX::planet[event_data[i].target_id].colony_index;
-                    if (colony_idx != -1) {
-                        COLCALC::Colony_Calculation(colony_idx);
+                    planet.mineral_class = mineral;
+                    const auto colony_id = planet.colony_id;
+                    if (colony_id != game::NO_COLONY) {
+                        COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                     }
                     event_data[i].status = 5;
                     break;
@@ -491,37 +554,37 @@ namespace EVENTS {
 
                 case EVENT_PIRATE_ACTIVITY:
                     if (event_data[i].status != 6) {
-                        if ((int32_t)game_random::Random(100) <= (int)event_data[i].amount * 100 / (int)event_data[i].max_amount) {
-                            for (int16_t j = 0; j < MOX::NUM_PLAYERS; ++j) {
-                                if ((MOX::star[event_data[i].target_id].has_colony >> j) & 1) {
-                                    if (MOX::player[j].n_freighters > 0) {
-                                        MOX::player[j].n_freighters--;
+                        if ((int32_t)game_random::Random(state, 100) <= (int)event_data[i].amount * 100 / (int)event_data[i].max_amount) {
+                            for (int16_t j = 0; j < state.player_count; ++j) {
+                                if (state.stars.at(event_data[i].star_target).has_colony.test_slot(j)) {
+                                    if (state.players[j].n_freighters > 0) {
+                                        state.players[j].n_freighters--;
                                     }
                                 }
                             }
                         }
-                        event_data[i].amount -= Ship_Size_Points_At_Star(event_data[i].target_id);
+                        event_data[i].amount -= Ship_Size_Points_At_Star(state, event_data[i].star_target);
                         if (event_data[i].amount <= 0) {
                             event_data[i].status = 5;
                         }
                     }
                     break;
 
-                case EVENT_PIRATE_RAID:
-                    MOX::player[event_data[i].player_idx].bc -= (int)event_data[i].amount;
-                    if (MOX::player[event_data[i].player_idx].bc < 0) {
-                        MOX::player[event_data[i].player_idx].bc = 0;
-                    }
+                case EVENT_PIRATE_RAID: {
+                    auto& player = state.players[legacy_world::Encode_Player_Slot(event_data[i].player)];
+                    player.bc -= (int)event_data[i].amount;
+                    if (player.bc < 0) player.bc = 0;
                     event_data[i].status = 5;
                     break;
+                }
 
                 case EVENT_PLAGUE:
                     if (event_data[i].status != 6) {
-                        event_data[i].amount -= Colony_Research_Points(event_data[i].target_id);
-                        COLCALC::Colony_Calculation(event_data[i].target_id);
+                        event_data[i].amount -= Colony_Research_Points(state, event_data[i].colony_target);
+                        COLCALC::Recalculate_Colony_And_Player(state, event_data[i].colony_target);
                         if (event_data[i].amount <= 0) {
                             event_data[i].status = 5;
-                        } else if (event_data[i].turn_count > 4 && game_random::Random(20) == 1) {
+                        } else if (event_data[i].turn_count > 4 && game_random::Random(state, 20) == 1) {
                             event_data[i].status = 4;
                         }
                         event_data[i].turn_count++;
@@ -530,8 +593,8 @@ namespace EVENTS {
 
                 case EVENT_POPULATION_BOOM:
                     if (event_data[i].status == 2) {
-                        COLCALC::Colony_Calculation(event_data[i].target_id);
-                        if (event_data[i].turn_count > 4 && game_random::Random(20) == 1) {
+                        COLCALC::Recalculate_Colony_And_Player(state, event_data[i].colony_target);
+                        if (event_data[i].turn_count > 4 && game_random::Random(state, 20) == 1) {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].turn_count > 20) {
@@ -542,10 +605,10 @@ namespace EVENTS {
                     break;
 
                 case EVENT_SERENDIPITY: {
-                    s_player* player = &MOX::player[event_data[i].player_idx];
+                    s_player* player = &state.players[legacy_world::Encode_Player_Slot(event_data[i].player)];
                     int8_t field = player->current_research_field;
                     event_data[i].target_id = (int16_t)field;
-                    COLCALC::Give_Player_Field(player, (int)field, 1);
+                    COLCALC::Give_Player_Field(state, player, (int)field, 1, tech_grant);
                     bool keep_points = COLCALC::keep_research_on_breakthrough != 0 &&
                         player->research_breakthrough != 0;
                     COLCALC::Resolve_Research_Completion(player, keep_points, 0);
@@ -554,70 +617,35 @@ namespace EVENTS {
                 }
 
                 case EVENT_SPACE_AMOEBA:
-                    if (event_data[i].status == 6) {
-                        SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_AMOEBA, event_data[i].target_id, 1);
-                    } else if (event_data[i].target_id != -1 && event_data[i].max_amount != -1) {
-                        event_data[i].status = 4;
-                    } else {
-                        if (event_data[i].turn_count > 4) event_data[i].status = 5;
-                        if (event_data[i].amount != -1) event_data[i].status = 5;
-                    }
+                    advance_monster(NONPLAYER_SHIP_TYPE_AMOEBA);
                     break;
 
                 case EVENT_SPACE_CRYSTAL:
-                    if (event_data[i].status == 6) {
-                        SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_CRYSTAL, event_data[i].target_id, 1);
-                    } else if (event_data[i].target_id != -1 && event_data[i].max_amount != -1) {
-                        event_data[i].status = 4;
-                    } else {
-                        if (event_data[i].turn_count > 4) event_data[i].status = 5;
-                        if (event_data[i].amount != -1) event_data[i].status = 5;
-                    }
+                    advance_monster(NONPLAYER_SHIP_TYPE_CRYSTAL);
                     break;
 
                 case EVENT_SPACE_DRAGON:
-                    if (event_data[i].status == 6) {
-                        SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_DRAGON, event_data[i].target_id, 1);
-                    } else if (event_data[i].target_id != -1 && event_data[i].max_amount != -1) {
-                        event_data[i].status = 4;
-                    } else {
-                        if (event_data[i].turn_count > 4) event_data[i].status = 5;
-                        if (event_data[i].amount != -1) event_data[i].status = 5;
-                    }
+                    advance_monster(NONPLAYER_SHIP_TYPE_DRAGON);
                     break;
 
                 case EVENT_SPACE_EEL:
-                    if (event_data[i].status == 6) {
-                        SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_EEL, event_data[i].target_id, 1);
-                    } else if (event_data[i].target_id != -1 && event_data[i].max_amount != -1) {
-                        event_data[i].status = 4;
-                    } else {
-                        if (event_data[i].turn_count > 4) event_data[i].status = 5;
-                        if (event_data[i].amount != -1) event_data[i].status = 5;
-                    }
+                    advance_monster(NONPLAYER_SHIP_TYPE_EEL);
                     break;
 
                 case EVENT_SPACE_HYDRA:
-                    if (event_data[i].status == 6) {
-                        SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_HYDRA, event_data[i].target_id, 1);
-                    } else if (event_data[i].target_id != -1 && event_data[i].max_amount != -1) {
-                        event_data[i].status = 4;
-                    } else {
-                        if (event_data[i].turn_count > 4) event_data[i].status = 5;
-                        if (event_data[i].amount != -1) event_data[i].status = 5;
-                    }
+                    advance_monster(NONPLAYER_SHIP_TYPE_HYDRA);
                     break;
 
                 case EVENT_SUPERNOVA:
                     if (event_data[i].status != 6) {
                         for (int j = 0; j < 5; ++j) {
-                            int16_t planet_idx = MOX::star[event_data[i].target_id].planet_index[j];
-                            if (planet_idx != -1) {
-                                int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                                if (colony_idx != -1) {
-                                    const int16_t research = Colony_Research_Points(colony_idx);
+                            const auto planet_idx = state.stars.at(event_data[i].star_target).orbit_planet_ids[j];
+                            if (planet_idx != game::NO_PLANET) {
+                                const auto colony_id = state.planets.at(planet_idx).colony_id;
+                                if (colony_id != game::NO_COLONY) {
+                                    const int16_t research = Colony_Research_Points(state, colony_id);
                                     event_data[i].amount -= research;
-                                    COLCALC::Colony_Calculation(colony_idx);
+                                    COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                                 }
                             }
                         }
@@ -627,22 +655,23 @@ namespace EVENTS {
                             event_data[i].turn_count--;
                             if (event_data[i].turn_count <= 0) {
                                 for (int j = 0; j < 5; ++j) {
-                                    int16_t planet_idx = MOX::star[event_data[i].target_id].planet_index[j];
-                                    if (planet_idx != -1) {
-                                        MOX::planet[planet_idx].climate = PLANET_CLIMATE_RADIATED;
-                                        MOX::planet[planet_idx].environmental_alterations = 0;
-                                        MOX::planet[planet_idx].food_per_farmer =
+                                    const auto planet_idx = state.stars.at(event_data[i].star_target).orbit_planet_ids[j];
+                                    if (planet_idx != game::NO_PLANET) {
+                                        auto& planet = state.planets.at(planet_idx);
+                                        planet.climate = PLANET_CLIMATE_RADIATED;
+                                        planet.environmental_alterations = 0;
+                                        planet.food_per_farmer =
                                             MOX::food_per_farmer_table[PLANET_CLIMATE_RADIATED];
-                                        int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                                        if (colony_idx != -1) {
-                                            BOMB::Destroy_Colony(&MOX::colony[colony_idx], -1);
+                                        const auto colony_id = planet.colony_id;
+                                        if (colony_id != game::NO_COLONY) {
+                                            BOMB::Destroy_Colony(state, colony_id, -1);
                                         }
                                     }
                                 }
                                 event_data[i].status = 5;
                             }
                         }
-                        if (game_random::Random(20) == 1 && event_data[i].status != 5) {
+                        if (game_random::Random(state, 20) == 1 && event_data[i].status != 5) {
                             event_data[i].status = 4;
                         }
                     }
@@ -651,16 +680,16 @@ namespace EVENTS {
                 case EVENT_TIME_SPACE_ANOMALY:
                     if (event_data[i].status == 2) {
                         for (int j = 0; j < 5; ++j) {
-                            int16_t planet_idx = MOX::star[event_data[i].target_id].planet_index[j];
-                            if (planet_idx != -1) {
-                                int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                                if (colony_idx != -1) {
-                                    COLCALC::Colony_Calculation(colony_idx);
+                            const auto planet_idx = state.stars.at(event_data[i].star_target).orbit_planet_ids[j];
+                            if (planet_idx != game::NO_PLANET) {
+                                const auto colony_id = state.planets.at(planet_idx).colony_id;
+                                if (colony_id != game::NO_COLONY) {
+                                    COLCALC::Recalculate_Colony_And_Player(state, colony_id);
                                 }
                             }
                         }
                         if (event_data[i].turn_count > duration.anomaly_min &&
-                            game_random::Random(duration.anomaly_chance) == 1) {
+                            game_random::Random(state, duration.anomaly_chance) == 1) {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].turn_count > 20) {
@@ -673,15 +702,15 @@ namespace EVENTS {
                 case EVENT_WARP_BEAST:
                     if (event_data[i].status == 2) {
                         if (event_data[i].turn_count > duration.beast_min &&
-                            game_random::Random(duration.beast_chance) == 1) {
+                            game_random::Random(state, duration.beast_chance) == 1) {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].turn_count > 20) {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].status != 5) {
-                            SHIPMOVE::Do_Hyperspace_Beast((int)event_data[i].player_idx);
-                            event_data[i].player_idx = (int8_t)Get_Event_Victim(event_good_array[i]);
+                            effects.attack_with_warp_beast(state, event_data[i].player);
+                            event_data[i].player = Get_Event_Victim(state, event_good_array[i]);
                         }
                         event_data[i].turn_count++;
                     }
@@ -689,7 +718,7 @@ namespace EVENTS {
 
                 case EVENT_WARP_FUNNEL:
                     if (event_data[i].status == 2) {
-                        if (event_data[i].turn_count > 4 && game_random::Random(20) == 1) {
+                        if (event_data[i].turn_count > 4 && game_random::Random(state, 20) == 1) {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].turn_count > 20) {
@@ -716,35 +745,36 @@ namespace EVENTS {
         }
     }
 
-    int16_t __cdecl Colony_Has_Event(int16_t colony_idx) {
-        if (Event_Check_Comet(colony_idx) == 1) {
+    int16_t Colony_Has_Event(const game::s_game_state& state, game::id_colony colony_id) {
+        const auto& event_data = state.events.records;
+        if (Event_Check_Comet(state, colony_id) == 1) {
             return EVENT_COMET;
         }
 
-        if (Event_Check_Plague(colony_idx) == 1) {
+        if (Event_Check_Plague(state, colony_id) == 1) {
             return EVENT_PLAGUE;
         }
 
-        if (Event_Check_Population_Boom(colony_idx) == 1) {
+        if (Event_Check_Population_Boom(state, colony_id) == 1) {
             return EVENT_POPULATION_BOOM;
         }
 
-        if (Event_Check_Space_Anomaly(colony_idx) == 1) {
+        if (Event_Check_Space_Anomaly(state, colony_id) == 1) {
             return EVENT_TIME_SPACE_ANOMALY;
         }
 
         int8_t status14 = event_data[EVENT_PIRATE_ACTIVITY].status;
         if (status14 == 2 || status14 == 4 || status14 == 6) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == event_data[EVENT_PIRATE_ACTIVITY].target_id) {
+            const auto planet_idx = state.colonies.at(colony_id).planet_id;
+            if (state.planets.at(planet_idx).star_id == event_data[EVENT_PIRATE_ACTIVITY].star_target) {
                 return EVENT_PIRATE_ACTIVITY;
             }
         }
 
         int8_t status24 = event_data[EVENT_SUPERNOVA].status;
         if (status24 == 2 || status24 == 4 || status24 == 6) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == event_data[EVENT_SUPERNOVA].target_id) {
+            const auto planet_idx = state.colonies.at(colony_id).planet_id;
+            if (state.planets.at(planet_idx).star_id == event_data[EVENT_SUPERNOVA].star_target) {
                 return EVENT_SUPERNOVA;
             }
         }
@@ -752,8 +782,8 @@ namespace EVENTS {
         return -1;
     }
 
-    static bool Hyperspace_Flux_Blocks_Event(EVENT event_type) {
-        if (EVENTS::Event_Check_Hyperspace_Flux() == 0) {
+    static bool Hyperspace_Flux_Blocks_Event(const game::s_game_state& state, EVENT event_type) {
+        if (EVENTS::Event_Check_Hyperspace_Flux(state) == 0) {
             return false;
         }
 
@@ -771,35 +801,40 @@ namespace EVENTS {
     }
 
     void __cdecl Determine_Event() {
+        Determine_Event(game::current_state, force_event_type);
+    }
+
+    void Determine_Event(game::s_game_state& state, uint8_t forced_event) {
+        auto& events = state.events;
         bool is_random_event_due = false;
 
-        EVENTS::Update_Lucky_Players_Events();
-        int16_t lucky_player_event = EVENTS::Determine_Lucky_Players_Events();
+        Update_Lucky_Players_Events(state);
+        const auto lucky_player_event = Determine_Lucky_Players_Events(state);
 
-        if (lucky_player_event != -1) {
+        if (lucky_player_event != game::NO_PLAYER) {
             is_random_event_due = true;
-            if ((int32_t)(MOX::stardate - 35000) < all_events_delay) {
+            if ((state.stardate - 35000) < all_events_delay) {
                 is_random_event_due = false;
             }
         }
 
-        if (MOX::settings.random_events == 1 && !is_random_event_due) {
+        if (state.rules.random_events == 1 && !is_random_event_due) {
             int32_t delay = 0;
-            if ((int32_t)MOX::stardate >= (int32_t)EVENTS::last_event_year &&
-                (int32_t)(MOX::stardate - 35000) >= all_events_delay) {
-                delay = (int32_t)(MOX::stardate - EVENTS::last_event_year);
+            if (state.stardate >= (int32_t)events.last_event_stardate &&
+                (state.stardate - 35000) >= all_events_delay) {
+                delay = (int32_t)(state.stardate - events.last_event_stardate);
                 if (delay < 0) {
                     delay = 0;
                 }
             }
 
-            if (EVENTS::event_delay_count < between_events_delay) {
-                EVENTS::event_delay_count++;
+            if (events.delay_count < between_events_delay) {
+                events.delay_count++;
                 delay = 0;
             }
 
             int32_t probability = delay;
-            switch (MOX::settings.game_difficulty) {
+            switch (state.rules.game_difficulty) {
                 case GAME_DIFFICULTY_TUTOR: probability = delay / 2; break;
                 case GAME_DIFFICULTY_EASY: probability = (delay * 2) / 3; break;
                 case GAME_DIFFICULTY_AVERAGE: probability = (delay * 3) / 4; break;
@@ -807,7 +842,7 @@ namespace EVENTS {
                 case GAME_DIFFICULTY_IMPOSSIBLE: probability = (delay * 5) / 6; break;
             }
 
-            if ((int32_t)game_random::Random(event_roll.all_events) <= probability) {
+            if ((int32_t)game_random::Random(state, event_roll.all_events) <= probability) {
                 is_random_event_due = true;
             }
         }
@@ -821,45 +856,46 @@ namespace EVENTS {
         s_wormhole_data wormhole_data;
 
         for (int16_t loop_idx = 0; loop_idx < 5; ++loop_idx) {
-            int16_t event_type = game_random::Random(EVENT_RANDOM_COUNT) - 1;
+            int16_t event_type = game_random::Random(state, EVENT_RANDOM_COUNT) - 1;
 
             const EVENT candidate = (EVENT)event_type;
-            const int32_t game_turn = (int32_t)(MOX::stardate - 35000);
+            const int32_t game_turn = state.stardate - 35000;
             if (game_turn < EVENTS::event_delay[candidate] ||
-                Hyperspace_Flux_Blocks_Event(candidate)) {
+                Hyperspace_Flux_Blocks_Event(state, candidate)) {
                 event_type = -1;
             }
 
-            if (EVENTS::force_event_type != 0) {
-                event_type = EVENTS::force_event_type - 1;
+            if (forced_event != 0) {
+                event_type = forced_event - 1;
             }
 
             if (event_type == -1) {
                 continue;
             }
 
-            if (MOX::settings.game_difficulty == GAME_DIFFICULTY_TUTOR && EVENTS::event_good_array[event_type] == 0) {
+            if (state.rules.game_difficulty == GAME_DIFFICULTY_TUTOR && EVENTS::event_good_array[event_type] == 0) {
                 continue;
             }
 
             int16_t target_id = -1;
-            int16_t player_idx = -1;
-            int16_t contact_player_idx = -1;
-            int16_t ship_idx = -1;
+            auto target_colony = game::NO_COLONY;
+            auto player = game::NO_PLAYER;
+            auto contact = game::NO_PLAYER;
+            auto ship_id = game::NO_SHIP;
 
-            if (EVENTS::event_data[event_type].status != 0) {
+            if (events.records[event_type].status != 0) {
                 event_type = -1;
             } else {
-                if (lucky_player_event != -1) {
+                if (lucky_player_event != game::NO_PLAYER) {
                     if (EVENTS::event_good_array[event_type] != 1) {
                         event_type = -1;
                     } else {
-                        player_idx = lucky_player_event;
+                        player = lucky_player_event;
                     }
                 } else {
                     if (event_type != EVENT_HYPERSPACE_FLUX && event_type != EVENT_SUPERNOVA) {
-                        player_idx = EVENTS::Get_Event_Victim(EVENTS::event_good_array[event_type]);
-                        if (player_idx == -1) {
+                        player = Get_Event_Victim(state, event_good_array[event_type]);
+                        if (player == game::NO_PLAYER) {
                             event_type = -1;
                         }
                     }
@@ -867,64 +903,64 @@ namespace EVENTS {
             }
 
             if (event_type == EVENT_DERELICT) {
-                KEN::Get_Derelict_Applications((int8_t)player_idx, derelict_apps, &derelict_count);
+                KEN::Get_Derelict_Applications(state, player, derelict_apps, &derelict_count);
                 if (derelict_count < 1) {
                     event_type = -1;
                 }
             }
 
-            if (event_type == EVENT_PIRATE_RAID && MOX::player[player_idx].bc < 100) {
+            if (event_type == EVENT_PIRATE_RAID && state.players[player.id].bc < 100) {
                 event_type = -1;
             }
 
             if (event_type == EVENT_CLIMATIC_CHANGE) {
-                target_id = EVENTS::Get_Event_Climate_Change_Colony((int8_t)player_idx);
-                if (target_id == -1) {
+                target_colony = Get_Event_Climate_Change_Colony(state, player);
+                if (target_colony == game::NO_COLONY) {
                     event_type = -1;
                 }
             }
 
             if (event_type == EVENT_DIPLOMATIC_BLUNDER || event_type == EVENT_DIPLOMATIC_MARRIAGE) {
-                contact_player_idx = EVENTS::Pick_Random_Player_In_Contact((int8_t)player_idx);
-                if (contact_player_idx == -1 || MOX::player[player_idx].treaty[contact_player_idx] >= 4) {
+                contact = Pick_Random_Player_In_Contact(state, player);
+                if (contact == game::NO_PLAYER || state.players[player.id].treaty[contact.id] >= 4) {
                     event_type = -1;
                 }
             }
 
             if (event_type == EVENT_FREAK_ACCIDENT) {
-                ship_idx = EVENTS::Pick_Random_Ship((int8_t)player_idx);
-                if (ship_idx == -1) {
+                ship_id = Pick_Random_Ship(state, player);
+                if (ship_id == game::NO_SHIP) {
                     event_type = -1;
                 }
             }
 
             if (event_type == EVENT_INDUSTRIAL_ACCIDENT) {
-                if (MOX::player[player_idx].traits[23] == 1) {
+                if (state.players[player.id].traits[23] == 1) {
                     event_type = -1;
                 } else {
-                    target_id = EVENTS::Get_Event_Industrial_Accident_Colony((int8_t)player_idx);
-                    if (target_id == -1) {
+                    target_colony = Get_Event_Industrial_Accident_Colony(state, player);
+                    if (target_colony == game::NO_COLONY) {
                         event_type = -1;
                     }
                 }
             }
 
             if (event_type == EVENT_MINERAL_DEPLETION) {
-                target_id = EVENTS::Get_Event_Mineral_Depletion_Colony((int8_t)player_idx);
-                if (target_id == -1) {
+                target_colony = Get_Event_Mineral_Depletion_Colony(state, player);
+                if (target_colony == game::NO_COLONY) {
                     event_type = -1;
                 }
             }
 
             if (event_type == EVENT_MINERAL_DEPOSIT) {
-                target_id = EVENTS::Get_Event_Mineral_Deposit_Colony((int8_t)player_idx);
-                if (target_id == -1) {
+                target_colony = Get_Event_Mineral_Deposit_Colony(state, player);
+                if (target_colony == game::NO_COLONY) {
                     event_type = -1;
                 }
             }
 
             if (event_type == EVENT_PIRATE_ACTIVITY) {
-                if (MOX::player[player_idx].n_freighters < 4) {
+                if (state.players[player.id].n_freighters < 4) {
                     event_type = -1;
                 }
             }
@@ -934,13 +970,13 @@ namespace EVENTS {
             }
 
             if (event_type == EVENT_PLAGUE) {
-                target_id = EVENTS::Pick_Random_Colony_No_Capitol(player_idx);
-                if (target_id != -1) {
-                    if (EVENTS::event_data[EVENT_POPULATION_BOOM].status == 2 &&
-                        EVENTS::event_data[EVENT_POPULATION_BOOM].target_id == target_id) {
+                target_colony = Pick_Random_Colony_No_Capitol(state, player);
+                if (target_colony != game::NO_COLONY) {
+                    if (events.records[EVENT_POPULATION_BOOM].status == 2 &&
+                        events.records[EVENT_POPULATION_BOOM].colony_target == target_colony) {
                         event_type = -1;
                     }
-                    if (EVENTS::Colony_Has_Event(target_id) != -1) {
+                    if (EVENTS::Colony_Has_Event(state, target_colony) != -1) {
                         event_type = -1;
                     }
                 } else {
@@ -949,16 +985,17 @@ namespace EVENTS {
             }
 
             if (event_type == EVENT_POPULATION_BOOM) {
-                target_id = EVENTS::Pick_Random_Colony_No_Outpost((int8_t)player_idx);
-                if (target_id != -1) {
-                    if (EVENTS::event_data[EVENT_PLAGUE].status == 2 &&
-                        EVENTS::event_data[EVENT_PLAGUE].target_id == target_id) {
+                target_colony = Pick_Random_Colony_No_Outpost(state, player);
+                if (target_colony != game::NO_COLONY) {
+                    if (events.records[EVENT_PLAGUE].status == 2 &&
+                        events.records[EVENT_PLAGUE].colony_target == target_colony) {
                         event_type = -1;
                     }
-                    if (EVENTS::Colony_Has_Event(target_id) != -1) {
+                    if (EVENTS::Colony_Has_Event(state, target_colony) != -1) {
                         event_type = -1;
                     }
-                    if (COLCALC::Planet_Max_Population_For_Player(&MOX::planet[MOX::colony[target_id].planet], (int8_t)player_idx) == MOX::colony[target_id].n_pops) {
+                    const auto& colony = state.colonies.at(target_colony);
+                    if (COLCALC::Planet_Max_Population_For_Player(state, &state.planets.at(colony.planet_id), player) == colony.n_pops) {
                         event_type = -1;
                     }
                 } else {
@@ -967,214 +1004,218 @@ namespace EVENTS {
             }
 
             if (event_type == EVENT_UNSTABLE_WORMHOLE) {
-                SHIPMOVE::Do_Wormhole_Event((int8_t)player_idx, &wormhole_data);
+                SHIPMOVE::Do_Wormhole_Event(state, player, &wormhole_data);
+                if (&state == &game::current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
                 if (wormhole_data.success == 0) {
                     event_type = -1;
                 }
             }
 
             if (event_type == EVENT_WARP_BEAST || event_type == EVENT_WARP_FUNNEL) {
-                ship_idx = EVENTS::Pick_Random_Ship((int8_t)player_idx);
-                if (ship_idx == -1) {
+                ship_id = Pick_Random_Ship(state, player);
+                if (ship_id == game::NO_SHIP) {
                     event_type = -1;
                 }
             }
 
             if (event_type == -1) continue;
 
-            EVENTS::last_event_year = MOX::stardate;
-            EVENTS::event_delay_count = 0;
+            events.last_event_stardate = state.stardate;
+            events.delay_count = 0;
 
-            EVENTS::event_data[event_type].player_idx = (int8_t)player_idx;
-            EVENTS::event_data[event_type].status = 1;
-            EVENTS::event_data[event_type].turn_count = -1;
-            EVENTS::event_data[event_type].target_id = -1;
-            EVENTS::event_data[event_type].amount = -1;
-            EVENTS::event_data[event_type].max_amount = -1;
+            auto& event = events.records[event_type];
+            event = {.player = player, .status = 1, .turn_count = -1};
 
             switch (event_type) {
                 case EVENT_DERELICT:
-                    EVENTS::event_data[event_type].target_id = derelict_apps[0];
-                    EVENTS::event_data[event_type].amount = 0;
+                    event.target_id = derelict_apps[0];
+                    event.amount = 0;
                     if (derelict_count > 1) {
-                        EVENTS::event_data[event_type].amount = derelict_apps[1];
+                        event.amount = derelict_apps[1];
                     }
                     break;
                 case EVENT_CLIMATIC_CHANGE:
-                    EVENTS::event_data[event_type].target_id = MOX::colony[target_id].planet;
+                    event.planet_target = state.colonies.at(target_colony).planet_id;
                     break;
                 case EVENT_COMET:
-                    target_id = EVENTS::Pick_Random_Colony_No_Capitol(player_idx);
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    if (target_id == -1 || EVENTS::Colony_Has_Event(target_id) != -1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                    target_colony = Pick_Random_Colony_No_Capitol(state, player);
+                    event.colony_target = target_colony;
+                    if (target_colony == game::NO_COLONY || EVENTS::Colony_Has_Event(state, target_colony) != -1) {
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     } else {
-                        int16_t amount = (game_random::Random(5) + MOX::settings.game_difficulty + 10) * 10;
-                        EVENTS::event_data[event_type].amount = amount;
-                        EVENTS::event_data[event_type].max_amount = amount;
-                        EVENTS::event_data[event_type].turn_count = game_random::Random(5) - MOX::settings.game_difficulty + 10;
+                        int16_t amount = (game_random::Random(state, 5) + state.rules.game_difficulty + 10) * 10;
+                        event.amount = amount;
+                        event.max_amount = amount;
+                        event.turn_count = game_random::Random(state, 5) - state.rules.game_difficulty + 10;
                     }
                     break;
                 case EVENT_COMPUTER_VIRUS:
-                    if (MOX::player[player_idx].research_accumulated < 10) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                    if (state.players[player.id].research_accumulated < 10) {
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     }
                     break;
                 case EVENT_DIPLOMATIC_BLUNDER:
                 case EVENT_DIPLOMATIC_MARRIAGE:
-                    EVENTS::event_data[event_type].target_id = contact_player_idx;
+                    event.target_id = legacy_world::Encode_Player_Slot(contact);
                     break;
                 case EVENT_DONATION:
-                    EVENTS::event_data[event_type].target_id = Donation_Amount(
-                        MOX::stardate - 35000);
+                    event.target_id = Donation_Amount(
+                        state.stardate - 35000);
                     break;
                 case EVENT_EARTHQUAKE:
-                    target_id = EVENTS::Pick_Random_Colony_No_Capitol(player_idx);
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    if (target_id == -1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                    target_colony = Pick_Random_Colony_No_Capitol(state, player);
+                    event.colony_target = target_colony;
+                    if (target_colony == game::NO_COLONY) {
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     }
                     break;
                 case EVENT_FREAK_ACCIDENT:
-                    EVENTS::event_data[event_type].target_id = ship_idx;
+                    Set_Event_Ship(state, event, ship_id);
                     break;
                 case EVENT_HYPERSPACE_FLUX:
-                    EVENTS::event_data[event_type].turn_count = 0;
+                    event.turn_count = 0;
                     break;
                 case EVENT_INDUSTRIAL_ACCIDENT:
                 case EVENT_MINERAL_DEPLETION:
                 case EVENT_MINERAL_DEPOSIT:
-                    EVENTS::event_data[event_type].target_id = MOX::colony[target_id].planet;
+                    event.planet_target = state.colonies.at(target_colony).planet_id;
                     break;
                 case EVENT_MUTINY:
-                    EVENTS::event_data[event_type].target_id = ship_idx;
-                    EVENTS::event_data[event_type].amount = contact_player_idx;
+                    Set_Event_Ship(state, event, ship_id);
+                    event.amount = legacy_world::Encode_Player_Slot(contact);
                     break;
                 case EVENT_PIRATE_ACTIVITY:
-                    target_id = EVENTS::Pick_Random_Star((int8_t)player_idx);
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    if (target_id == -1 || EVENTS::Star_Has_Event(target_id) != -1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                    target_id = Pick_Random_Star(state, player);
+                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    if (target_id == -1 || Star_Has_Event(state, target_id) != -1) {
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     } else {
-                        int16_t str = EVENTS::Event_Pirate_Activity_Strength(target_id);
-                        EVENTS::event_data[event_type].amount = str;
-                        EVENTS::event_data[event_type].max_amount = str;
+                        int16_t str = Event_Pirate_Activity_Strength(state, target_id);
+                        event.amount = str;
+                        event.max_amount = str;
                         if (str < 1) {
-                            EVENTS::event_data[event_type].status = 0;
-                            EVENTS::event_data[event_type].player_idx = -1;
+                            event.status = 0;
+                            event.player = game::NO_PLAYER;
                         }
                     }
                     break;
                 case EVENT_PIRATE_RAID:
-                    target_id = EVENTS::Pick_Random_Star((int8_t)player_idx);
-                    EVENTS::event_data[event_type].target_id = target_id;
+                    target_id = Pick_Random_Star(state, player);
+                    event.star_target = game::Star_Key_At_Row(state, target_id);
                     if (target_id == -1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     } else {
-                        EVENTS::event_data[event_type].amount =
-                            Pirate_Raid_Amount(MOX::player[player_idx].bc);
+                        event.amount =
+                            Pirate_Raid_Amount(state, state.players[player.id].bc);
                     }
                     break;
                 case EVENT_PLAGUE: {
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    int16_t multiplier = game_random::Random(8) + MOX::settings.game_difficulty * 2;
-                    int16_t pts = multiplier * EVENTS::Colony_Research_Points(target_id);
-                    EVENTS::event_data[event_type].amount = pts;
-                    EVENTS::event_data[event_type].max_amount = pts;
+                    event.colony_target = target_colony;
+                    int16_t multiplier = game_random::Random(state, 8) + state.rules.game_difficulty * 2;
+                    int16_t pts = multiplier * Colony_Research_Points(state, target_colony);
+                    event.amount = pts;
+                    event.max_amount = pts;
                     if (pts < 1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     }
                     break;
                 }
                 case EVENT_POPULATION_BOOM:
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    EVENTS::event_data[event_type].turn_count = 0;
+                    event.colony_target = target_colony;
+                    event.turn_count = 0;
                     break;
                 case EVENT_SPACE_AMOEBA:
                 case EVENT_SPACE_CRYSTAL:
                 case EVENT_SPACE_DRAGON:
                 case EVENT_SPACE_EEL:
                 case EVENT_SPACE_HYDRA:
-                    target_id = EVENTS::Pick_Random_Star((int8_t)player_idx);
-                    EVENTS::event_data[event_type].target_id = target_id;
+                    target_id = Pick_Random_Star(state, player);
+                    event.star_target = game::Star_Key_At_Row(state, target_id);
                     if (target_id == -1) {
-                        EVENTS::event_data[event_type].status = 0;
+                        event.status = 0;
                     }
-                    EVENTS::event_data[event_type].player_idx = -1;
+                    event.player = game::NO_PLAYER;
                     break;
                 case EVENT_SUPERNOVA: {
-                    target_id = EVENTS::Pick_Completely_Random_Star();
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    if (target_id == -1 || EVENTS::Star_Has_Event(target_id) != -1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                    target_id = Pick_Completely_Random_Star(state);
+                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    if (target_id == -1 || Star_Has_Event(state, target_id) != -1) {
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     } else {
-                        EVENTS::event_data[event_type].turn_count = game_random::Random(5) - MOX::settings.game_difficulty + 10;
+                        event.turn_count = game_random::Random(state, 5) - state.rules.game_difficulty + 10;
                         int16_t total = Supernova_Research_Requirement(
-                            target_id, EVENTS::event_data[event_type].turn_count);
-                        EVENTS::event_data[event_type].amount = total;
-                        EVENTS::event_data[event_type].max_amount = total;
+                            state, target_id, event.turn_count);
+                        event.amount = total;
+                        event.max_amount = total;
                     }
                     break;
                 }
                 case EVENT_TIME_SPACE_ANOMALY:
-                    target_id = EVENTS::Pick_Random_Star((int8_t)player_idx);
-                    EVENTS::event_data[event_type].target_id = target_id;
-                    EVENTS::event_data[event_type].turn_count = 0;
-                    if (target_id == -1 || EVENTS::Star_Has_Event(target_id) != -1) {
-                        EVENTS::event_data[event_type].status = 0;
-                        EVENTS::event_data[event_type].player_idx = -1;
+                    target_id = Pick_Random_Star(state, player);
+                    event.star_target = game::Star_Key_At_Row(state, target_id);
+                    event.turn_count = 0;
+                    if (target_id == -1 || Star_Has_Event(state, target_id) != -1) {
+                        event.status = 0;
+                        event.player = game::NO_PLAYER;
                     }
                     break;
                 case EVENT_WARP_BEAST:
-                    EVENTS::event_data[event_type].turn_count = 0;
+                    event.turn_count = 0;
                     break;
                 case EVENT_WARP_FUNNEL:
-                    EVENTS::event_data[event_type].status = 3;
-                    EVENTS::event_data[event_type].target_id = ship_idx;
-                    EVENTS::event_data[event_type].turn_count = 0;
+                    event.status = 3;
+                    Set_Event_Ship(state, event, ship_id);
+                    event.turn_count = 0;
                     break;
                 case EVENT_UNSTABLE_WORMHOLE:
-                    EVENTS::event_data[event_type].target_id = wormhole_data.dest_star_idx;
-                    EVENTS::event_data[event_type].amount = wormhole_data.count;
+                    event.target_id = wormhole_data.ships_moved;
+                    event.star_target = wormhole_data.destination.star_id.get();
+                    if (wormhole_data.destination.kind == game::e_star_destination::antares) {
+                        event.amount = UNSTABLE_WORMHOLE_ANTARES;
+                    }
                     break;
             }
 
             break;
         }
 
-        EVENTS::Event_Check_Planet_Warning();
-        EVENTS::Event_Check_General_Status();
+        Event_Check_Planet_Warning(state);
+        Event_Check_General_Status(state);
     }
 
-    int16_t __cdecl Get_Antaran_Victim() {
+    game::id_player __cdecl Get_Antaran_Victim() {
+        return Get_Antaran_Victim(game::current_state);
+    }
+
+    game::id_player Get_Antaran_Victim(game::s_game_state& state) {
         uint32_t weights[MAX_PLAYERS];
         int32_t candidate_weights[MAX_PLAYERS];
-        int16_t candidates[MAX_PLAYERS];
+        game::id_player candidates[MAX_PLAYERS];
         int16_t count = 0;
 
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             weights[i] = 0;
             candidate_weights[i] = 0;
-            candidates[i] = -1;
+            candidates[i] = game::NO_PLAYER;
         }
 
-        if (MOX::NUM_PLAYERS > 0) {
-            for (int i = 0; i < (int)MOX::NUM_PLAYERS; ++i) {
-                s_player* plr = &MOX::player[i];
+        if (state.player_count > 0) {
+            for (int i = 0; i < (int)state.player_count; ++i) {
+                const auto* plr = &state.players[i];
 
                 if (plr->eliminated == 0) {
                     int32_t weight = plr->total_pop;
-                    candidates[count] = i;
+                    candidates[count] = plr->id;
 
                     if (plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
-                        switch (MOX::settings.game_difficulty) {
+                        switch (state.rules.game_difficulty) {
                             case GAME_DIFFICULTY_TUTOR:
                                 weight /= 10;
                                 break;
@@ -1208,7 +1249,7 @@ namespace EVENTS {
 
         if (count > 0) {
             for (int i = 0; i < count; ++i) {
-                int16_t current_pop = MOX::player[candidates[i]].total_pop;
+                int16_t current_pop = state.players[candidates[i].id].total_pop;
                 if (current_pop < min_pop) {
                     min_pop = current_pop;
                     min_idx = i;
@@ -1230,7 +1271,7 @@ namespace EVENTS {
             weights[i] = (uint32_t)((int64_t)diff * diff);
         }
 
-        int16_t choice_idx = RUSS::Get_Weighted_Choice_Int(weights, count);
+        int16_t choice_idx = RUSS::Get_Weighted_Choice_Int(state, weights, count);
         if (choice_idx < 0) {
             choice_idx = 0;
         }
@@ -1239,92 +1280,51 @@ namespace EVENTS {
 
     /**
      * Terminate events associated with a colony that is no longer valid (e.g. destroyed or abandoned).
-     * Specifically handles Comets, Plagues, Population Booms, and Space Anomalies.
+     * Finished reports can still name the planet after the colony is erased.
      */
-    void __cdecl Kill_All_Events_At_Colony(int16_t colony_idx) {
-        if (EVENTS::Event_Check_Comet(colony_idx) == 1) {
-            event_data[EVENT_COMET].status = 3 /* Expired */;
-            event_data[EVENT_COMET].player_idx = -1;
-        }
-
-        if (EVENTS::Event_Check_Plague(colony_idx) == 1) {
-            event_data[EVENT_PLAGUE].status = 3 /* Expired */;
-            event_data[EVENT_PLAGUE].player_idx = -1;
-        }
-
-        if (EVENTS::Event_Check_Population_Boom(colony_idx) == 1) {
-            event_data[EVENT_POPULATION_BOOM].status = 3 /* Expired */;
-            event_data[EVENT_POPULATION_BOOM].player_idx = -1;
-        }
-
-        if (EVENTS::Event_Check_Space_Anomaly(colony_idx) == 1) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            int16_t star_idx = MOX::planet[planet_idx].star_index;
-            int16_t presence_count = 0;
-            uint8_t has_colony_mask = MOX::star[star_idx].has_colony;
-
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                if ((has_colony_mask >> i) & 1) {
-                    presence_count++;
-                }
+    void Kill_All_Events_At_Colony(game::s_game_state& state, game::id_colony colony_id) {
+        const auto colony = state.colonies.find(colony_id);
+        if (colony == state.colonies.end()) return;
+        auto& event_data = state.events.records;
+        for (const auto type : {EVENT_COMET, EVENT_EARTHQUAKE, EVENT_PLAGUE, EVENT_POPULATION_BOOM}) {
+            auto& event = event_data[type];
+            if (event.colony_target != colony_id || event.status == 0 || event.status == 3) continue;
+            if (event.status == 5) {
+                event.planet_target = colony->second.planet_id;
+            } else {
+                event.status = 3; // Expired.
+                event.player = legacy_world::Decode_Player_Slot(-1);
             }
-
-            if (presence_count < 2) {
-                event_data[EVENT_TIME_SPACE_ANOMALY].status = 3 /* Expired */;
-                event_data[EVENT_TIME_SPACE_ANOMALY].player_idx = -1;
-            }
+            event.colony_target = game::NO_COLONY;
         }
 
-        int8_t status14 = event_data[EVENT_PIRATE_ACTIVITY].status;
-        if (status14 == 2 || status14 == 4 || status14 == 6) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            int16_t star_idx = MOX::planet[planet_idx].star_index;
-
-            if (event_data[EVENT_PIRATE_ACTIVITY].target_id == star_idx) {
-                int16_t presence_count = 0;
-                uint8_t has_colony_mask = MOX::star[star_idx].has_colony;
-
-                for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                    if ((has_colony_mask >> i) & 1) {
-                        presence_count++;
-                    }
-                }
-
-                if (presence_count < 2) {
-                    event_data[EVENT_PIRATE_ACTIVITY].status = 3 /* Expired */;
-                    event_data[EVENT_PIRATE_ACTIVITY].player_idx = -1;
-                }
-            }
+        const auto planet = state.planets.find(colony->second.planet_id);
+        if (planet == state.planets.end()) return;
+        const auto star = state.stars.find(planet->second.star_id);
+        if (star == state.stars.end()) return;
+        int presence_count = 0;
+        for (int i = 0; i < state.player_count; ++i) {
+            if (star->second.has_colony.test_slot(i)) ++presence_count;
         }
-
-        int8_t status24 = event_data[EVENT_SUPERNOVA].status;
-        if (status24 == 2 || status24 == 4 || status24 == 6) {
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            int16_t star_idx = MOX::planet[planet_idx].star_index;
-
-            if (event_data[EVENT_SUPERNOVA].target_id == star_idx) {
-                int16_t presence_count = 0;
-                uint8_t has_colony_mask = MOX::star[star_idx].has_colony;
-
-                for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                    if ((has_colony_mask >> i) & 1) {
-                        presence_count++;
-                    }
-                }
-
-                if (presence_count < 2) {
-                    event_data[EVENT_SUPERNOVA].status = 3 /* Expired */;
-                    event_data[EVENT_SUPERNOVA].player_idx = -1;
-                }
+        if (presence_count >= 2) return;
+        for (const auto type : {EVENT_TIME_SPACE_ANOMALY, EVENT_PIRATE_ACTIVITY, EVENT_SUPERNOVA}) {
+            auto& event = event_data[type];
+            if (event.star_target == star->first && (event.status == 2 || event.status == 4 || event.status == 6)) {
+                event.status = 3;
+                event.player = game::NO_PLAYER;
             }
         }
     }
 
     void __cdecl Update_Lucky_Players_Events() {
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+        Update_Lucky_Players_Events(game::current_state);
+    }
+
+    static void Update_Lucky_Players_Events(game::s_game_state& state) {
+        for (int16_t i = 0; i < state.player_count; ++i) {
             // Index 0x1a corresponds to the 'Lucky' racial trait
-            if (MOX::player[i].eliminated == 0 && MOX::player[i].traits[TRAIT_LUCKY] == 1) {
-                MOX::player[i].time_since_last_lucky_event++;
+            if (state.players[i].eliminated == 0 && state.players[i].traits[TRAIT_LUCKY] == 1) {
+                state.players[i].time_since_last_lucky_event++;
             }
         }
     }
@@ -1334,36 +1334,41 @@ namespace EVENTS {
      * It first tries to pick a colony randomly up to 200 times. If that fails, it performs a 
      * sequential search through all colonies.
      */
-    int16_t __cdecl Get_Event_Climate_Change_Colony(int16_t player_idx) {
-        int16_t colony_idx = -1;
+    game::id_colony __cdecl Get_Event_Climate_Change_Colony(game::id_player player_key) {
+        return Get_Event_Climate_Change_Colony(game::current_state, player_key);
+    }
+
+    static game::id_colony Get_Event_Climate_Change_Colony(game::s_game_state& state, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        auto colony_idx = game::NO_COLONY;
 
         // Attempt to pick a random colony that satisfies the climate condition
         for (int i = 0; i < 200; ++i) {
-            int16_t picked = Pick_Random_Colony_No_Outpost((int8_t)player_idx);
-            if (picked != -1) {
-                int16_t planet_idx = MOX::colony[picked].planet;
-                if (MOX::planet[planet_idx].climate < PLANET_CLIMATE_TERRAN) {
+            const auto picked = Pick_Random_Colony_No_Outpost(state, player_key);
+            if (picked != game::NO_COLONY) {
+                const auto planet_idx = state.colonies.at(picked).planet_id;
+                if (state.planets.at(planet_idx).climate < PLANET_CLIMATE_TERRAN) {
                     colony_idx = picked;
                     break;
                 }
             }
 
-            if (colony_idx != -1) {
+            if (colony_idx != game::NO_COLONY) {
                 break;
             }
         }
 
         // Fallback: sequential search through all colonies
-        if (colony_idx == -1) {
-            for (int16_t i = 0; i < (int16_t)MOX::NUM_COLONIES; ++i) {
-                if (colony_idx != -1) {
+        if (colony_idx == game::NO_COLONY) {
+            for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
+                if (colony_idx != game::NO_COLONY) {
                     break;
                 }
 
-                if (MOX::colony[i].owner == player_idx) {
-                    int16_t planet_idx = MOX::colony[i].planet;
-                    if (MOX::planet[planet_idx].climate < PLANET_CLIMATE_TERRAN) {
-                        colony_idx = i;
+                if (legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx) {
+                    const auto planet_idx = roster_colony.planet_id;
+                    if (state.planets.at(planet_idx).climate < PLANET_CLIMATE_TERRAN) {
+                        colony_idx = roster_id;
                     }
                 }
             }
@@ -1371,19 +1376,26 @@ namespace EVENTS {
 
         return colony_idx;
     }
-    int16_t __cdecl Pick_Random_Player_In_Contact(int16_t player_idx) {
-        int16_t selected_player = -1;
-        int16_t eligible_count = 0;
+    game::id_player __cdecl Pick_Random_Player_In_Contact(game::id_player player) {
+        return Pick_Random_Player_In_Contact(game::current_state, player);
+    }
 
-        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-            if (MOX::player[i].eliminated == 0) {
-                if (struct_::Test_Bit_Field(MOX::player[player_idx].contact, i)) {
-                    if (i != player_idx) {
+    static game::id_player Pick_Random_Player_In_Contact(game::s_game_state& state, game::id_player player) {
+        if (player.id >= MAX_PLAYERS) return game::NO_PLAYER;
+        auto selected_player = game::NO_PLAYER;
+        int16_t eligible_count = 0;
+        // The legacy event picker reads the first contact value as a bitmap.
+        const auto contacts = game::player_bitmap::From_Byte(static_cast<uint8_t>(state.players[player.id].contact[0]));
+
+        for (int16_t i = 0; i < state.player_count; ++i) {
+            if (state.players[i].eliminated == 0) {
+                if (contacts.test_slot(i)) {
+                    if (state.players[i].id != player) {
                         eligible_count++;
 
                         // Reservoir sampling: pick one of N elements with 1/N probability
-                        if (game_random::Random(eligible_count) == 1) {
-                            selected_player = i;
+                        if (game_random::Random(state, eligible_count) == 1) {
+                            selected_player = state.players[i].id;
                         }
                     }
                 }
@@ -1397,27 +1409,34 @@ namespace EVENTS {
      * Picks a random ship belonging to the specified player that is currently active.
      * Uses reservoir sampling to ensure uniform distribution in a single pass.
      */
-    int16_t __cdecl Pick_Random_Ship(int16_t owner_idx) {
+    game::id_ship __cdecl Pick_Random_Ship(game::id_player owner_key) {
+        return Pick_Random_Ship(game::current_state, owner_key);
+    }
+
+    static game::id_ship Pick_Random_Ship(game::s_game_state& state, game::id_player owner_key) {
+        const auto owner = factions::From_Player(owner_key);
+        if (owner == game::NO_OWNER) return game::NO_SHIP;
         int16_t match_count = 0;
-        int16_t selected_ship_idx = -1;
+        auto selected_ship = game::NO_SHIP;
 
-        for (int16_t i = 0; i < (int16_t)MOX::NUM_SHIPS; ++i) {
-            s_ship_data* ship = &MOX::ship[i];
+        for (int16_t i = 0; i < std::ssize(state.ship_slots); ++i) {
+            if (state.ship_slots[i] == game::NO_SHIP) continue;
+            const auto* ship = &ship_slots::At(state, i);
 
-            if (ship->owner == owner_idx) {
+            if (ship->owner == owner) {
                 // status 0 or 1 usually indicates active ships (e.g., normal or in transit)
                 if (ship->status == 0 || ship->status == 1) {
                     match_count++;
 
                     // Reservoir sampling: pick the nth item with probability 1/n
-                    if (game_random::Random((int32_t)match_count) == 1) {
-                        selected_ship_idx = i;
+                    if (game_random::Random(state, match_count) == 1) {
+                        selected_ship = ship->id;
                     }
                 }
             }
         }
 
-        return selected_ship_idx;
+        return selected_ship;
     }
 
     /**
@@ -1425,38 +1444,43 @@ namespace EVENTS {
      * Searches randomly first, then falls back to a linear scan of player colonies.
      * Only selects colonies on planets with climate > 1.
      */
-    int16_t __cdecl Get_Event_Industrial_Accident_Colony(int16_t player_idx) {
-        int16_t result_colony_idx = -1;
+    game::id_colony __cdecl Get_Event_Industrial_Accident_Colony(game::id_player player_key) {
+        return Get_Event_Industrial_Accident_Colony(game::current_state, player_key);
+    }
+
+    static game::id_colony Get_Event_Industrial_Accident_Colony(game::s_game_state& state, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        auto result_colony_idx = game::NO_COLONY;
         int16_t attempts = 0;
 
         // Attempt to pick a random colony that isn't the capitol
         while (attempts < 200) {
-            int16_t random_idx = Pick_Random_Colony_No_Capitol(player_idx);
+            const auto random_idx = Pick_Random_Colony_No_Capitol(state, player_key);
 
-            if (random_idx != -1) {
-                int16_t planet_idx = MOX::colony[random_idx].planet;
-                if (MOX::planet[planet_idx].climate > PLANET_CLIMATE_RADIATED) {
+            if (random_idx != game::NO_COLONY) {
+                const auto planet_idx = state.colonies.at(random_idx).planet_id;
+                if (state.planets.at(planet_idx).climate > PLANET_CLIMATE_RADIATED) {
                     result_colony_idx = random_idx;
                 }
             }
 
             attempts++;
-            if (result_colony_idx != -1) {
+            if (result_colony_idx != game::NO_COLONY) {
                 break;
             }
         }
 
         // Fallback: if no colony found randomly, scan all colonies linearly
-        if (result_colony_idx == -1) {
-            for (int16_t i = 0; i < (int16_t)MOX::NUM_COLONIES; ++i) {
-                if (result_colony_idx != -1) {
+        if (result_colony_idx == game::NO_COLONY) {
+            for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
+                if (result_colony_idx != game::NO_COLONY) {
                     break;
                 }
 
-                if (MOX::colony[i].owner == player_idx) {
-                    int16_t planet_idx = MOX::colony[i].planet;
-                    if (MOX::planet[planet_idx].climate > PLANET_CLIMATE_RADIATED) {
-                        result_colony_idx = i;
+                if (legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx) {
+                    const auto planet_idx = roster_colony.planet_id;
+                    if (state.planets.at(planet_idx).climate > PLANET_CLIMATE_RADIATED) {
+                        result_colony_idx = roster_id;
                     }
                 }
             }
@@ -1465,26 +1489,30 @@ namespace EVENTS {
         return result_colony_idx;
     }
 
-    int16_t __cdecl Get_Event_Mineral_Deposit_Colony(int16_t player_idx) {
-        int16_t colony_idx = -1;
+    game::id_colony __cdecl Get_Event_Mineral_Deposit_Colony(game::id_player player_key) {
+        return Get_Event_Mineral_Deposit_Colony(game::current_state, player_key);
+    }
+
+    static game::id_colony Get_Event_Mineral_Deposit_Colony(game::s_game_state& state, game::id_player player_key) {
+        auto colony_idx = game::NO_COLONY;
         int16_t attempts = 0;
 
         while (attempts < 200) {
-            int16_t random_idx = Pick_Random_Colony_No_Outpost((int8_t)player_idx);
+            const auto random_idx = Pick_Random_Colony_No_Outpost(state, player_key);
 
-            if (random_idx != -1) {
-                int16_t planet_idx = MOX::colony[random_idx].planet;
+            if (random_idx != game::NO_COLONY) {
+                const auto planet_idx = state.colonies.at(random_idx).planet_id;
 
                 // Mineral classes: 0=Ultra Poor, 1=Poor, 2=Abundant, 3=Rich, 4=Ultra Rich
                 // The check is for mineral_class < 4.
-                if (MOX::planet[planet_idx].mineral_class < MINERAL_RESOURCE_ULTRA_RICH) {
+                if (state.planets.at(planet_idx).mineral_class < MINERAL_RESOURCE_ULTRA_RICH) {
                     colony_idx = random_idx;
                 }
             }
 
             attempts++;
 
-            if (colony_idx != -1) {
+            if (colony_idx != game::NO_COLONY) {
                 break;
             }
         }
@@ -1492,18 +1520,23 @@ namespace EVENTS {
         return colony_idx;
     }
 
-    int16_t __cdecl Pick_Random_Colony_No_Outpost(int8_t player_idx) {
-        int16_t selected_colony_idx = -1;
+    game::id_colony __cdecl Pick_Random_Colony_No_Outpost(game::id_player player_key) {
+        return Pick_Random_Colony_No_Outpost(game::current_state, player_key);
+    }
+
+    static game::id_colony Pick_Random_Colony_No_Outpost(game::s_game_state& state, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        auto selected_colony_idx = game::NO_COLONY;
         int16_t match_count = 0;
 
-        for (int16_t i = 0; i < MOX::NUM_COLONIES; ++i) {
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             // Check if the colony is owned by the specified player and is not an outpost (outpost_flag == 0)
-            if (MOX::colony[i].owner == player_idx && MOX::colony[i].outpost_flag == 0) {
+            if (legacy_world::Encode_Player_Slot(roster_colony.owner) == player_idx && roster_colony.outpost_flag == 0) {
                 match_count++;
 
                 // Using reservoir sampling: for the n-th match found, the probability of selecting it is 1/n.
-                if (game_random::Random((int32_t)match_count) == 1) {
-                    selected_colony_idx = i;
+                if (game_random::Random(state, match_count) == 1) {
+                    selected_colony_idx = roster_id;
                 }
             }
         }
@@ -1511,21 +1544,26 @@ namespace EVENTS {
         return selected_colony_idx;
     }
 
-    int16_t __cdecl Pick_Random_Colony_No_Capitol(int16_t player_idx) {
-        int16_t selected_colony_idx = -1;
+    game::id_colony __cdecl Pick_Random_Colony_No_Capitol(game::id_player player_key) {
+        return Pick_Random_Colony_No_Capitol(game::current_state, player_key);
+    }
+
+    static game::id_colony Pick_Random_Colony_No_Capitol(game::s_game_state& state, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
+        auto selected_colony_idx = game::NO_COLONY;
         int16_t match_count = 0;
 
-        for (int16_t i = 0; i < (int16_t)MOX::NUM_COLONIES; ++i) {
-            s_colony* colony = &MOX::colony[i];
+        for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
+            const auto* colony = &roster_colony;
 
-            if (colony->owner == player_idx &&
+            if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx &&
                 colony->buildings[BUILDING_CAPITOL] == 0 &&
                 colony->outpost_flag == 0) {
                 match_count++;
 
                 // Reservoir sampling: replace the current selection with 1/match_count probability
-                if (game_random::Random((int32_t)match_count) == 1) {
-                    selected_colony_idx = i;
+                if (game_random::Random(state, match_count) == 1) {
+                    selected_colony_idx = roster_id;
                 }
             }
         }
@@ -1533,27 +1571,33 @@ namespace EVENTS {
         return selected_colony_idx;
     }
 
-    int16_t __cdecl Pick_Random_Star(int16_t player_idx) {
+    int16_t __cdecl Pick_Random_Star(game::id_player player_key) {
+        return Pick_Random_Star(game::current_state, player_key);
+    }
+
+    static int16_t Pick_Random_Star(game::s_game_state& state, game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int16_t result_star_idx = -1;
         int16_t star_idx = 0;
         int16_t count = 0;
 
-        if (star_idx < MOX::NUM_STARS) {
+        if (star_idx < std::ssize(state.stars)) {
             do {
                 // Check if the player owns the star system
-                if (MOX::star[star_idx].owner == (int8_t)player_idx) {
+                const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
+                if (factions::Legacy_Code(star.owner) == (int8_t)player_idx) {
                     for (int16_t p = 0; p < 5; ++p) {
-                        int16_t planet_idx = MOX::star[star_idx].planet_index[p];
-                        if (planet_idx != -1) {
-                            int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                            if (colony_idx != -1) {
-                                s_colony* colony = &MOX::colony[colony_idx];
+                        const auto planet_idx = star.orbit_planet_ids[p];
+                        if (planet_idx != game::NO_PLANET) {
+                            const auto colony_id = state.planets.at(planet_idx).colony_id;
+                            if (colony_id != game::NO_COLONY) {
+                                const auto* colony = &state.colonies.at(colony_id);
                                 // Only consider colonies (not outposts) belonging to the player
-                                if (colony->outpost_flag == 0 && colony->owner == (int8_t)player_idx) {
+                                if (colony->outpost_flag == 0 && legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)player_idx) {
                                     count++;
                                     // Reservoir sampling: pick the current star with 1/count probability.
                                     // The check 'count == 0' handles the unlikely case of a 16-bit counter overflow.
-                                    if (count == 0 || game_random::Random((int32_t)count) == 1) {
+                                    if (count == 0 || game_random::Random(state, count) == 1) {
                                         result_star_idx = star_idx;
                                     }
                                 }
@@ -1562,27 +1606,32 @@ namespace EVENTS {
                     }
                 }
                 star_idx++;
-            } while (star_idx < MOX::NUM_STARS);
+            } while (star_idx < std::ssize(state.stars));
         }
 
         return result_star_idx;
     }
 
     int16_t __cdecl Star_Has_Event(int16_t star_idx) {
+        return Star_Has_Event(game::current_state, star_idx);
+    }
+
+    static int16_t Star_Has_Event(const game::s_game_state& state, int16_t star_idx) {
+        const auto& event_data = state.events.records;
         if ((event_data[EVENT_COMET].status == 2 || event_data[EVENT_COMET].status == 4 ||
                 event_data[EVENT_COMET].status == 6)) {
-            int16_t colony_idx = event_data[EVENT_COMET].target_id;
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == star_idx) {
+            const auto colony_id = event_data[EVENT_COMET].colony_target;
+            const auto planet_idx = state.colonies.at(colony_id).planet_id;
+            if (game::Star_Row(state, state.planets.at(planet_idx).star_id) == star_idx) {
                 return EVENT_COMET;
             }
         }
 
         if ((event_data[EVENT_PLAGUE].status == 2 || event_data[EVENT_PLAGUE].status == 4 ||
                 event_data[EVENT_PLAGUE].status == 6)) {
-            int16_t colony_idx = event_data[EVENT_PLAGUE].target_id;
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == star_idx) {
+            const auto colony_id = event_data[EVENT_PLAGUE].colony_target;
+            const auto planet_idx = state.colonies.at(colony_id).planet_id;
+            if (game::Star_Row(state, state.planets.at(planet_idx).star_id) == star_idx) {
                 return EVENT_PLAGUE;
             }
         }
@@ -1590,9 +1639,9 @@ namespace EVENTS {
         if ((event_data[EVENT_POPULATION_BOOM].status == 2 ||
                 event_data[EVENT_POPULATION_BOOM].status == 4 ||
                 event_data[EVENT_POPULATION_BOOM].status == 6)) {
-            int16_t colony_idx = event_data[EVENT_POPULATION_BOOM].target_id;
-            int16_t planet_idx = MOX::colony[colony_idx].planet;
-            if (MOX::planet[planet_idx].star_index == star_idx) {
+            const auto colony_id = event_data[EVENT_POPULATION_BOOM].colony_target;
+            const auto planet_idx = state.colonies.at(colony_id).planet_id;
+            if (game::Star_Row(state, state.planets.at(planet_idx).star_id) == star_idx) {
                 return EVENT_POPULATION_BOOM;
             }
         }
@@ -1600,7 +1649,7 @@ namespace EVENTS {
         if ((event_data[EVENT_TIME_SPACE_ANOMALY].status == 2 ||
                 event_data[EVENT_TIME_SPACE_ANOMALY].status == 4 ||
                 event_data[EVENT_TIME_SPACE_ANOMALY].status == 6)) {
-            if (event_data[EVENT_TIME_SPACE_ANOMALY].target_id == star_idx) {
+            if (event_data[EVENT_TIME_SPACE_ANOMALY].star_target == game::Star_Key_At_Row(state, star_idx)) {
                 return EVENT_TIME_SPACE_ANOMALY;
             }
         }
@@ -1608,14 +1657,14 @@ namespace EVENTS {
         if ((event_data[EVENT_PIRATE_ACTIVITY].status == 2 ||
                 event_data[EVENT_PIRATE_ACTIVITY].status == 4 ||
                 event_data[EVENT_PIRATE_ACTIVITY].status == 6)) {
-            if (event_data[EVENT_PIRATE_ACTIVITY].target_id == star_idx) {
+            if (event_data[EVENT_PIRATE_ACTIVITY].star_target == game::Star_Key_At_Row(state, star_idx)) {
                 return EVENT_PIRATE_ACTIVITY;
             }
         }
 
         if ((event_data[EVENT_SUPERNOVA].status == 2 || event_data[EVENT_SUPERNOVA].status == 4 ||
                 event_data[EVENT_SUPERNOVA].status == 6)) {
-            if (event_data[EVENT_SUPERNOVA].target_id == star_idx) {
+            if (event_data[EVENT_SUPERNOVA].star_target == game::Star_Key_At_Row(state, star_idx)) {
                 return EVENT_SUPERNOVA;
             }
         }
@@ -1624,18 +1673,22 @@ namespace EVENTS {
     }
 
     int16_t __cdecl Event_Pirate_Activity_Strength(int16_t star_idx) {
+        return Event_Pirate_Activity_Strength(game::current_state, star_idx);
+    }
+
+    static int16_t Event_Pirate_Activity_Strength(const game::s_game_state& state, int16_t star_idx) {
         int16_t total_cp = 0;
 
         // Sum command points used by all players who have a colony in this system
-        for (int16_t player_idx = 0; player_idx < MOX::NUM_PLAYERS; ++player_idx) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
             // has_colony is treated as a bitfield where each bit corresponds to a player index
-            if ((MOX::star[star_idx].has_colony >> (player_idx & 0x1f)) & 1) {
-                total_cp += MOX::player[player_idx].command_points_used;
+            if (state.stars.at(game::Star_Key_At_Row(state, star_idx)).has_colony.test_slot(player_idx & 0x1f)) {
+                total_cp += state.players[player_idx].command_points_used;
             }
         }
 
         int32_t scaled_cp;
-        switch (MOX::settings.game_difficulty) {
+        switch (state.rules.game_difficulty) {
             case GAME_DIFFICULTY_TUTOR:
                 scaled_cp = total_cp / 5;
                 break;
@@ -1663,23 +1716,29 @@ namespace EVENTS {
     }
 
     int16_t __cdecl Pick_Completely_Random_Star() {
+        return Pick_Completely_Random_Star(game::current_state);
+    }
+
+    static int16_t Pick_Completely_Random_Star(game::s_game_state& state) {
         int16_t found = 0;
         int16_t counter = 0;
         int16_t star_idx;
 
         // Pick initial star
-        star_idx = (int16_t)game_random::Random(MOX::NUM_STARS) - 1; /* INDEX_NARROWING */
+        star_idx = (int16_t)game_random::Random(state, std::ssize(state.stars)) - 1; /* INDEX_NARROWING */
 
         while (counter < 1000) {
-            if (MOX::star[star_idx].has_colony != 0) {
+            const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_idx));
+            if (star.has_colony.any()) {
                 // If the star has a colony, check if any colony on its planets meets the criteria
                 for (int i = 0; i < 5; ++i) {
-                    int16_t planet_ptr_idx = MOX::star[star_idx].planet_index[i];
-                    if (planet_ptr_idx != -1) {
-                        int16_t colony_idx = MOX::planet[planet_ptr_idx].colony_index;
-                        if (colony_idx != -1) {
+                    const auto planet_ptr_idx = star.orbit_planet_ids[i];
+                    if (planet_ptr_idx != game::NO_PLANET) {
+                        const auto colony_id = state.planets.at(planet_ptr_idx).colony_id;
+                        if (colony_id != game::NO_COLONY) {
                             // Check if colony is not an outpost and does not have building index 9
-                            if (MOX::colony[colony_idx].outpost_flag == 0 && MOX::colony[colony_idx].buildings[BUILDING_CAPITOL] == 0) {
+                            const auto& colony = state.colonies.at(colony_id);
+                            if (colony.outpost_flag == 0 && colony.buildings[BUILDING_CAPITOL] == 0) {
                                 found = 1;
                             }
                         }
@@ -1687,7 +1746,7 @@ namespace EVENTS {
                 }
             } else {
                 // If no colony on star, pick a new random star
-                star_idx = (int16_t)game_random::Random(MOX::NUM_STARS) - 1; /* INDEX_NARROWING */
+                star_idx = (int16_t)game_random::Random(state, std::ssize(state.stars)) - 1; /* INDEX_NARROWING */
             }
 
             counter++;
@@ -1710,73 +1769,39 @@ namespace EVENTS {
     }
 
     void __cdecl Event_Check_General_Status() {
-        if (game_random::Random(40 /* 0x28 */) == 1) {
+        Event_Check_General_Status(game::current_state);
+    }
+
+    static void Event_Check_General_Status(game::s_game_state& state) {
+        auto& event_data = state.events.records;
+        if (game_random::Random(state, 40) == 1) {
             // Check if stardate is past 35050 and the Galactic Council hasn't been established.
-            if (MOX::stardate > 35050 /* 35000 + 50 */ && diplodef::COUNCIL_FLAG == 0) {
+            if (state.stardate > 35050 /* 35000 + 50 */ &&
+                state.council.phase == game::e_council_phase::not_convened) {
                 event_data[EVENT_EMPIRES_RANKING].status = 6; /* Just Started */
-                event_data[EVENT_EMPIRES_RANKING].amount = (int16_t)(game_random::Random(4) - 1);
+                event_data[EVENT_EMPIRES_RANKING].amount = (int16_t)(game_random::Random(state, 4) - 1);
             }
         }
     }
 
-    int16_t __cdecl Ship_Size_Points_At_Star(int16_t star_idx) {
+    static int16_t Ship_Size_Points_At_Star(const game::s_game_state& state, game::id_star star) {
         int16_t total_size_points = 0;
 
-        for (int16_t i = 0; i < MAX_SHIPS; ++i) {
-            if (MOX::ship[i].location == star_idx && MOX::ship[i].status == 0) {
-                total_size_points += (int16_t)MOX::ship[i].d.size + 1;
-            }
+        if (game::Star_Row(state, star) < 0) return 0;
+        const game::s_ship_location orbit{game::e_ship_location::at_star, star};
+        for (const auto& [key, ship] : state.ships) {
+            if (ship.status == 0 && ship.position.Get() == orbit) total_size_points += ship.d.size + 1;
         }
 
         return total_size_points;
     }
 
-    void __cdecl Allocate_Earthquake_Hit(int16_t colony_idx, int16_t* pop_killed, int16_t* buildings_destroyed_count) {
-        s_combat_bomb_result result;
-        memset(&result, 0, sizeof(s_combat_bomb_result));
-
-        result.attacker_idx = -1;
-        result.colony_idx = colony_idx;
-        result.is_planetary_hit = 1;
-
-        int16_t building_count = 0;
-        const int16_t building_slot_count =
-            (int16_t)(sizeof(MOX::colony[colony_idx].buildings) / sizeof(MOX::colony[colony_idx].buildings[0]));
-        for (int16_t i = 0; i < building_slot_count; ++i) {
-            if (MOX::colony[colony_idx].buildings[i] != 0) {
-                building_count++;
-            }
-        }
-
-        uint8_t population = MOX::colony[colony_idx].n_pops;
-        int16_t total_targets = building_count + population;
-
-        int32_t random1 = game_random::Random(2);
-        int32_t random2 = game_random::Random(3);
-        int16_t final_hits = (int16_t)(((random1 + random2) * total_targets) / 10);
-
-        if (final_hits == 0) {
-            final_hits = 1;
-        }
-
-        result.bomb_hits_remaining = final_hits;
-        result.bio_hits_remaining = 0;
-        result.is_bio_weapon = 0;
-
-        BOMB::Apply_Bomb_Hits(&result);
-
-        *pop_killed = result.population_killed;
-        *buildings_destroyed_count = 0;
-
-        for (int16_t i = 0; i < building_slot_count; ++i) {
-            if (result.buildings_destroyed[i] == 1) {
-                *buildings_destroyed_count += 1;
-            }
-        }
+    int16_t __cdecl Colony_Research_Points(game::id_colony colony_id) {
+        return Colony_Research_Points(game::current_state, colony_id);
     }
 
-    int16_t __cdecl Colony_Research_Points(int16_t colony_idx) {
-        return MOX::colony[colony_idx].production[ECON_RESEARCH];
+    static int16_t Colony_Research_Points(const game::s_game_state& state, game::id_colony colony_id) {
+        return state.colonies.at(colony_id).production[ECON_RESEARCH];
     }
 
     /**
@@ -1786,7 +1811,9 @@ namespace EVENTS {
      * specified player, is active (status not Inactive/Expired), and is marked
      * as a bad event in the good_event_array.
      */
-    bool __cdecl Player_Has_Bad_Event(int16_t player_idx) {
+    static bool Player_Has_Bad_Event(const game::s_game_state& state, game::id_player player_key) {
+        const auto& event_data = state.events.records;
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
         bool found = false;
 
         for (int i = 0; i < EVENT_COUNT; ++i) {
@@ -1799,7 +1826,7 @@ namespace EVENTS {
 
             // Status 0: Inactive, Status 3: Expired
             if (event.status != 0 /* Inactive */ && event.status != 3 /* Expired */) {
-                if (event.player_idx == player_idx) {
+                if (legacy_world::Encode_Player_Slot(event.player) == player_idx) {
                     if (event_good_array[i] == 0) {
                         found = true;
                     }
@@ -1810,14 +1837,22 @@ namespace EVENTS {
         return found;
     }
 
-    int16_t __cdecl Get_Event_Victim(int8_t type) {
+    bool __cdecl Player_Has_Bad_Event(game::id_player player_key) {
+        return Player_Has_Bad_Event(game::current_state, player_key);
+    }
+
+    game::id_player __cdecl Get_Event_Victim(int8_t type) {
+        return Get_Event_Victim(game::current_state, type);
+    }
+
+    static game::id_player Get_Event_Victim(game::s_game_state& state, int8_t type) {
         uint16_t weights[MAX_PLAYERS];
-        int16_t candidates[MAX_PLAYERS];
+        game::id_player candidates[MAX_PLAYERS];
         int16_t num_candidates = 0;
 
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             weights[i] = 0;
-            candidates[i] = -1;
+            candidates[i] = game::NO_PLAYER;
         }
 
         int16_t extreme_val;
@@ -1825,11 +1860,12 @@ namespace EVENTS {
 
         if (type == 0) {
             // "Bad" events: targets players with existing population but no pending bad events.
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                if (MOX::player[i].eliminated == 0) {
-                    if (EVENTS::Player_Has_Bad_Event(i) == 0) {
-                        candidates[num_candidates] = i;
-                        weights[num_candidates] = MOX::player[i].total_pop;
+            for (int16_t i = 0; i < state.player_count; ++i) {
+                if (state.players[i].eliminated == 0) {
+                    const auto player = state.players[i].id;
+                    if (!Player_Has_Bad_Event(state, player)) {
+                        candidates[num_candidates] = player;
+                        weights[num_candidates] = state.players[i].total_pop;
                         num_candidates++;
                     }
                 }
@@ -1837,8 +1873,8 @@ namespace EVENTS {
 
             extreme_val = 32000 /* 0x7D00 */;
             for (int16_t i = 0; i < num_candidates; ++i) {
-                if (MOX::player[candidates[i]].total_pop < extreme_val) {
-                    extreme_val = MOX::player[candidates[i]].total_pop;
+                if (state.players[candidates[i].id].total_pop < extreme_val) {
+                    extreme_val = state.players[candidates[i].id].total_pop;
                     extreme_idx = i;
                 }
             }
@@ -1856,18 +1892,18 @@ namespace EVENTS {
             }
         } else {
             // Other events: targets all active players.
-            for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
-                if (MOX::player[i].eliminated == 0) {
-                    candidates[num_candidates] = i;
-                    weights[num_candidates] = MOX::player[i].total_pop;
+            for (int16_t i = 0; i < state.player_count; ++i) {
+                if (state.players[i].eliminated == 0) {
+                    candidates[num_candidates] = state.players[i].id;
+                    weights[num_candidates] = state.players[i].total_pop;
                     num_candidates++;
                 }
             }
 
             extreme_val = 0;
             for (int16_t i = 0; i < num_candidates; ++i) {
-                if (MOX::player[candidates[i]].total_pop > extreme_val) {
-                    extreme_val = MOX::player[candidates[i]].total_pop;
+                if (state.players[candidates[i].id].total_pop > extreme_val) {
+                    extreme_val = state.players[candidates[i].id].total_pop;
                     extreme_idx = i;
                 }
             }
@@ -1888,49 +1924,49 @@ namespace EVENTS {
             }
         }
 
-        int16_t selection_idx = (int16_t)KEN::Get_Weighted_Choice(weights, num_candidates);
-        int16_t selected_player = candidates[selection_idx];
+        int16_t selection_idx = (int16_t)KEN::Get_Weighted_Choice(state, weights, num_candidates);
+        if (selection_idx < 0 || selection_idx >= MAX_PLAYERS) return game::NO_PLAYER;
+        const auto selected_player = candidates[selection_idx];
 
         // The "Lucky" trait (index 26) protects from bad events.
-        if (type == 0 && MOX::player[selected_player].traits[TRAIT_LUCKY] == 1) {
-            return -1;
+        if (type == 0 && selected_player != game::NO_PLAYER && state.players[selected_player.id].traits[TRAIT_LUCKY] == 1) {
+            return game::NO_PLAYER;
         }
 
         return selected_player;
     }
 
     void __cdecl Event_Check_Planet_Warning() {
+        Event_Check_Planet_Warning(game::current_state);
+    }
+
+    static void Event_Check_Planet_Warning(game::s_game_state& state) {
+        auto& event_data = state.events.records;
         if (event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].amount <= 2) {
-            int16_t half_stars = MOX::NUM_STARS / 2;
+            int16_t half_stars = std::ssize(state.stars) / 2;
             int16_t colony_counts[MAX_PLAYERS];
 
             for (int i = 0; i < MAX_PLAYERS; ++i) {
                 colony_counts[i] = 0;
             }
 
-            for (int16_t i = 0; i < MOX::NUM_STARS; ++i) {
-                int16_t player_idx;
-
-                switch (MOX::star[i].has_colony) {
-                    case 0x01: player_idx = 0; break;
-                    case 0x02: player_idx = 1; break;
-                    case 0x04: player_idx = 2; break;
-                    case 0x08: player_idx = 3; break;
-                    case 0x10: player_idx = 4; break;
-                    case 0x20: player_idx = 5; break;
-                    case 0x40: player_idx = 6; break;
-                    case 0x80: player_idx = 7; break;
-                    default: player_idx = -1; break;
+            for (const auto& [star_id, star_record] : state.stars) {
+                int16_t player_idx = -1;
+                for (int16_t slot = 0; slot < MAX_PLAYERS; ++slot) {
+                    if (star_record.has_colony == game::player_bitmap::Only_Slot(slot)) {
+                        player_idx = slot;
+                        break;
+                    }
                 }
 
                 if (player_idx != -1) {
                     bool has_real_colony = false;
                     for (int p = 0; p < 5; ++p) {
-                        int16_t planet_idx = MOX::star[i].planet_index[p];
-                        if (planet_idx != -1) {
-                            int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                            if (colony_idx != -1) {
-                                if (MOX::colony[colony_idx].outpost_flag == 0) {
+                        const auto planet_idx = star_record.orbit_planet_ids[p];
+                        if (planet_idx != game::NO_PLANET) {
+                            const auto colony_id = state.planets.at(planet_idx).colony_id;
+                            if (colony_id != game::NO_COLONY) {
+                                if (state.colonies.at(colony_id).outpost_flag == 0) {
                                     has_real_colony = true;
                                     break;
                                 }
@@ -1946,7 +1982,7 @@ namespace EVENTS {
 
             int16_t max_colonies = 0;
             int16_t top_player = 0;
-            for (int p = 0; p < MOX::NUM_PLAYERS; ++p) {
+            for (int p = 0; p < state.player_count; ++p) {
                 if (colony_counts[p] > max_colonies) {
                     max_colonies = colony_counts[p];
                     top_player = p;
@@ -1959,35 +1995,17 @@ namespace EVENTS {
 
             if (max_colonies >= threshold ||
                 (current_amount == 2 && max_colonies >= (half_stars - 2) &&
-                    max_colonies < half_stars && diplodef::COUNCIL_FLAG == 0)) {
+                    max_colonies < half_stars && state.council.phase == game::e_council_phase::not_convened)) {
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].target_id = max_colonies;
-                event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].player_idx = (int8_t)top_player;
+                event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].player = state.players[top_player].id;
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].status = 6 /* EVENT_JUST_STARTED */;
                 event_data[EVENT_EMPIRE_GROWN_IN_STRENGTH].amount = next_amount;
             }
         }
     }
 
-    void __cdecl Allocate_Industrial_Accident_Hit(int16_t colony_idx) {
-        s_combat_bomb_result bomb_result;
-        memset(&bomb_result, 0, sizeof(s_combat_bomb_result));
-
-        bomb_result.attacker_idx = -1;
-        bomb_result.colony_idx = colony_idx;
-        bomb_result.is_planetary_hit = 1;
-        bomb_result.bomb_hits_remaining = 1;
-        bomb_result.is_bio_weapon = 1;
-
-        int rand_val1 = game_random::Random(3);
-        int rand_val2 = game_random::Random(3);
-        int rand_sum = rand_val1 + rand_val2;
-
-        bomb_result.bio_hits_remaining = (int16_t)((rand_sum * (uint8_t)MOX::colony[colony_idx].n_pops) / 10);
-
-        BOMB::Apply_Bomb_Hits(&bomb_result);
-    }
-
     bool __cdecl Check_For_Event_Message() {
+        const auto& event_data = game::current_state.events.records;
         for (int16_t event_idx = 0; event_idx < EVENT_COUNT; ++event_idx) {
             int8_t status = event_data[event_idx].status;
             if (status == 4 || status == 6 || status == 5) {
@@ -1997,10 +2015,10 @@ namespace EVENTS {
         return false;
     }
 
-    void __cdecl Event_Monster_Update(int16_t monster_type, int16_t target_id, int16_t player_idx_or_amount) {
+    void Event_Monster_Update(game::s_game_state& state, game::owner_slot monster, game::id_planet target_id, game::owner_slot victor) {
         int16_t event_index;
 
-        switch (monster_type) {
+        switch (monster.code) {
             case NONPLAYER_SHIP_TYPE_AMOEBA:
                 event_index = EVENT_SPACE_AMOEBA;
                 break;
@@ -2020,22 +2038,25 @@ namespace EVENTS {
                 return;
         }
 
-        s_event_data& event = event_data[event_index];
-        if (target_id != -1) {
-            const int16_t colony_idx = MOX::planet[target_id].colony_index;
-            event.target_id = target_id;
-            event.max_amount = colony_idx;
+        auto& event = state.events.records[event_index];
+        if (target_id != game::NO_PLANET) {
+            const auto it = state.planets.find(target_id);
+            if (it == state.planets.end()) return;
+            const auto colony_id = it->second.colony_id;
+            event.star_target = game::NO_STAR;
+            event.planet_target = target_id;
+            event.colony_target = colony_id;
             event.turn_count = 0;
-            if (colony_idx != -1) {
-                event.player_idx = (uint8_t)MOX::colony[colony_idx].owner;
+            if (colony_id != game::NO_COLONY) {
+                event.player = state.colonies.at(colony_id).owner;
             }
             event.status = 4;
             return;
         }
 
-        event.player_idx = (uint8_t)player_idx_or_amount;
-        event.amount = player_idx_or_amount;
-        if (player_idx_or_amount == -1) {
+        event.player = factions::Player(victor);
+        event.amount = static_cast<int16_t>(victor.code);
+        if (victor == game::NO_OWNER) {
             event.turn_count = 20;
         }
         event.status = 4;
@@ -2043,7 +2064,7 @@ namespace EVENTS {
 
     void __cdecl Clear_Deferred_Monster_Event_Target() {
         if (deferred_monster_event_target != -1) {
-            event_data[deferred_monster_event_target].target_id = -1;
+            game::current_state.events.records[deferred_monster_event_target].planet_target = game::NO_PLANET;
             deferred_monster_event_target = -1;
         }
     }
@@ -2062,7 +2083,7 @@ namespace EVENTS {
         MOX2::Get_Auto_Function(&jim_saved_autofunction);
         EVENTS::current_event = 0;
         for (event_idx = 0; event_idx < EVENT_COUNT; ++event_idx) {
-            event_status = EVENTS::event_data[event_idx].status;
+            event_status = game::current_state.events.records[event_idx].status;
             if ((event_status == 4) || (event_status == 6) || (event_status == 5)) {
                 EVENTS::Setup_Next_Event(event_idx);
             }
@@ -2087,50 +2108,42 @@ namespace EVENTS {
     }
 
     void __cdecl Reset_Events() {
-        if ((int32_t)MOX::stardate % 20 == 0) {
+        if (game::current_state.stardate % 20 == 0) {
             for (int16_t i = 0; i < EVENT_COUNT; ++i) {
-                if (EVENTS::event_data[i].status == 0) {
+                if (game::current_state.events.records[i].status == 0) {
                     return;
                 }
             }
-            EVENTS::Init_Events();
+            EVENTS::Init_Events(game::current_state, game::current_state.stardate);
         }
     }
 
     void __cdecl Setup_Next_Event(int16_t event_id) {
+        auto& event_data = game::current_state.events.records;
         int16_t event_subtype = -1;
-        int16_t p3 = 0;
-        int16_t planet_idx = -1;
-        int16_t p4 = 0;
-        int16_t p5 = 0;
-        int16_t player_idx = (int16_t)(int8_t)event_data[event_id].player_idx;
-        int16_t p7 = 0;
-        int16_t p8 = 0;
-        int16_t p9 = 0;
-        int16_t p10 = 0;
-        int16_t p11 = 0;
-        int16_t p12 = 0;
-        int16_t p13 = 0;
+        const auto& event = event_data[event_id];
+        const auto player = event.player;
+        s_gnn_template_inputs text{.subject = player};
         char text_buffer[40];
 
         switch (event_id) {
             case EVENT_DERELICT:
-                p12 = event_data[event_id].target_id;
+                text.first_tech_app = event.target_id;
                 event_subtype = 0;
-                p13 = 0;
                 if (event_data[event_id].amount != 0) {
                     event_subtype = 1;
-                    p13 = event_data[event_id].amount;
+                    text.second_tech_app = event.amount;
                 }
                 break;
             case EVENT_CLIMATIC_CHANGE:
                 event_subtype = 0;
-                p3 = MOX::planet[event_data[event_id].target_id].colony_index;
+                text.colony = game::current_state.planets.at(event.planet_target).colony_id;
                 break;
             case EVENT_COMET:
-                p3 = event_data[event_id].target_id;
-                p4 = event_data[event_id].turn_count;
-                p5 = ((event_data[event_id].max_amount - event_data[event_id].amount) * 100) / event_data[event_id].max_amount;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
+                text.primary_value = event.turn_count;
+                text.secondary_value = ((event.max_amount - event.amount) * 100) / event.max_amount;
                 if (event_data[event_id].status == 4) {
                     event_subtype = 1;
                     if (event_data[event_id].amount == 0) {
@@ -2147,39 +2160,40 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_COMPUTER_VIRUS:
-                p4 = event_data[event_id].target_id;
-                p7 = event_data[event_id].amount;
+                text.primary_value = event.target_id; // Research lost.
+                text.tech_field = event.amount;
                 event_subtype = 0;
                 break;
             case EVENT_DIPLOMATIC_BLUNDER:
-                p10 = event_data[event_id].target_id;
+                text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
                 event_subtype = 0;
                 break;
             case EVENT_DIPLOMATIC_MARRIAGE:
-                p4 = 100;
-                p10 = event_data[event_id].target_id;
+                text.primary_value = 100;
+                text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
                 event_subtype = 0;
                 break;
             case EVENT_DONATION:
-                p8 = player_idx;
-                p4 = event_data[event_id].target_id;
+                text.named_player = player;
+                text.primary_value = event.target_id; // BC awarded.
                 event_subtype = 0;
                 break;
             case EVENT_EARTHQUAKE:
-                p3 = event_data[event_id].target_id;
-                p4 = event_data[event_id].amount;
-                p5 = event_data[event_id].max_amount;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
+                text.primary_value = event.amount;
+                text.secondary_value = event.max_amount;
                 event_subtype = 0;
-                if (p4 < 1) {
+                if (text.primary_value < 1) {
                     event_subtype = 1;
-                    p4 = p5;
+                    text.primary_value = text.secondary_value;
                 }
                 break;
             case EVENT_FREAK_ACCIDENT:
                 event_subtype = 0;
                 if (event_data[event_id].amount != -1) {
                     event_subtype = 1;
-                    p9 = event_data[event_id].amount;
+                    text.leader_slot = event.amount;
                 }
                 break;
             case EVENT_HYPERSPACE_FLUX:
@@ -2191,26 +2205,26 @@ namespace EVENTS {
                 break;
             case EVENT_INDUSTRIAL_ACCIDENT:
                 event_subtype = 0;
-                planet_idx = event_data[event_id].target_id;
-                p11 = MOX::planet[event_data[event_id].target_id].star_index;
+                text.planet = event.planet_target;
+                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
                 break;
             case EVENT_MINERAL_DEPLETION:
-                p8 = player_idx;
+                text.named_player = player;
                 event_subtype = 0;
-                planet_idx = event_data[event_id].target_id;
-                p11 = MOX::planet[event_data[event_id].target_id].star_index;
-                p4 = MOX::planet[event_data[event_id].target_id].mineral_class;
+                text.planet = event.planet_target;
+                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
+                text.primary_value = game::current_state.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MINERAL_DEPOSIT:
                 event_subtype = 0;
-                planet_idx = event_data[event_id].target_id;
-                p11 = MOX::planet[event_data[event_id].target_id].star_index;
-                p4 = MOX::planet[event_data[event_id].target_id].mineral_class;
+                text.planet = event.planet_target;
+                text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
+                text.primary_value = game::current_state.planets.at(text.planet).mineral_class;
                 break;
             case EVENT_MUTINY:
                 break;
             case EVENT_PIRATE_ACTIVITY:
-                p11 = event_data[event_id].target_id;
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2218,13 +2232,14 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_PIRATE_RAID:
-                p11 = event_data[event_id].target_id;
-                p4 = event_data[event_id].amount;
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.primary_value = event.amount;
                 event_subtype = 0;
                 break;
             case EVENT_PLAGUE:
-                p3 = event_data[event_id].target_id;
-                p4 = event_data[event_id].amount;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
+                text.primary_value = event.amount;
                 if (event_data[event_id].status == 4) {
                     event_subtype = 1;
                 } else if (event_data[event_id].status == 5) {
@@ -2234,7 +2249,8 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_POPULATION_BOOM:
-                p3 = event_data[event_id].target_id;
+                text.colony = event.colony_target;
+                text.planet = event.planet_target;
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2243,7 +2259,7 @@ namespace EVENTS {
                 break;
             case EVENT_SERENDIPITY:
                 event_subtype = 0;
-                p7 = event_data[event_id].target_id;
+                text.tech_field = event.target_id;
                 break;
             case EVENT_SPACE_AMOEBA:
             case EVENT_SPACE_CRYSTAL:
@@ -2251,16 +2267,16 @@ namespace EVENTS {
             case EVENT_SPACE_EEL:
             case EVENT_SPACE_HYDRA:
                 if (event_data[event_id].status == 4) {
-                    if (event_data[event_id].target_id != -1) {
+                    if (event_data[event_id].planet_target != game::NO_PLANET) {
                         event_subtype = 3;
-                        p3 = event_data[event_id].max_amount;
-                        planet_idx = event_data[event_id].target_id;
-                        p11 = MOX::planet[planet_idx].star_index;
+                        text.colony = event.colony_target;
+                        text.planet = event.planet_target;
+                        text.star_row = game::Star_Row(game::current_state, game::current_state.planets.at(text.planet).star_id);
 
                         if (MOX::game_type == 1) {
                             deferred_monster_event_target = event_id;
                         } else {
-                            event_data[event_id].target_id = -1;
+                            event_data[event_id].planet_target = game::NO_PLANET;
                         }
                     }
                 } else if (event_data[event_id].status == 5) {
@@ -2270,18 +2286,18 @@ namespace EVENTS {
                         event_subtype = 1;
                     }
                 } else if (event_data[event_id].status == 6) {
-                    event_data[event_id].target_id = -1;
+                    event_data[event_id].star_target = game::NO_STAR;
                     event_subtype = 0;
                 }
                 break;
             case EVENT_SUPERNOVA:
-                p11 = event_data[event_id].target_id;
-                p4 = event_data[event_id].turn_count;
-                p5 = event_data[event_id].amount;
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
+                text.primary_value = event.turn_count;
+                text.secondary_value = event.amount;
                 if (event_data[event_id].status == 4) {
                     event_subtype = 1;
                 } else if (event_data[event_id].status == 5) {
-                    if (p5 <= 0) {
+                    if (text.secondary_value <= 0) {
                         event_subtype = 2;
                     } else {
                         event_subtype = 3;
@@ -2291,7 +2307,7 @@ namespace EVENTS {
                 }
                 break;
             case EVENT_TIME_SPACE_ANOMALY:
-                p11 = event_data[event_id].target_id;
+                text.star_row = game::Star_Row(game::current_state, event.star_target);
                 if (event_data[event_id].status == 5) {
                     event_subtype = 2;
                 } else if (event_data[event_id].status == 6) {
@@ -2308,8 +2324,10 @@ namespace EVENTS {
                 break;
             case EVENT_UNSTABLE_WORMHOLE:
                 event_subtype = 0;
-                p4 = event_data[event_id].target_id;
-                p11 = event_data[event_id].amount;
+                text.primary_value = event.target_id; // Ships moved.
+                text.star_row = event.amount == UNSTABLE_WORMHOLE_ANTARES &&
+                    event_data[event_id].star_target == game::NO_STAR
+                    ? game::ANTARES_POSITION : game::Star_Row(game::current_state, event_data[event_id].star_target);
                 break;
             case EVENT_EMPIRE_DESTROYED:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
@@ -2319,26 +2337,25 @@ namespace EVENTS {
                 if (event_subtype > 3) {
                     event_subtype = 3;
                 }
-                p4 = event_data[event_id].target_id;
+                text.primary_value = event.target_id;
                 break;
             case EVENT_EMPIRES_RANKING:
-                p4 = 0;
                 event_subtype = event_data[event_id].amount;
                 break;
             case EVENT_ORION_VISITED:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
-                p8 = player_idx;
+                text.named_player = player;
                 break;
             case EVENT_ANTARANS_DEFEATED:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
                 break;
             case EVENT_EMPIRE_SURRENDERS:
-                p10 = event_data[event_id].target_id;
+                text.other_race = legacy_world::Decode_Player_Slot(event.target_id);
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
                 break;
             case EVENT_REBEL_ASSIMILATION:
                 event_subtype = (int16_t)(game_random::Random(4) - 1);
-                p8 = event_data[event_id].target_id;
+                text.named_player = legacy_world::Decode_Player_Slot(event.target_id);
                 break;
             default:
                 break;
@@ -2349,10 +2366,12 @@ namespace EVENTS {
                 if (current_event == 0) {
                     Start_Main_Event();
                     event_display_seg = 0;
-                    Get_Event_Message(0, (int16_t)(game_random::Random(4) - 1), 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, event_message, sizeof(event_message));
+                    Get_Event_Message(0, (int16_t)(game_random::Random(4) - 1),
+                        {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
                 } else {
                     event_display_seg = 0;
-                    Get_Event_Message(1, (int16_t)(game_random::Random(4) - 1), 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, event_message, sizeof(event_message));
+                    Get_Event_Message(1, (int16_t)(game_random::Random(4) - 1),
+                        {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
                     event_status_flag = 0;
                 }
                 Drive_Event_Screen();
@@ -2364,7 +2383,7 @@ namespace EVENTS {
                 Load_Event_Picture(event_id);
             }
 
-            Get_Event_Message(event_id + 2, event_subtype, p3, planet_idx, p4, p5, player_idx, p7, p8, p9, p10, p11, p12, p13, event_message, sizeof(event_message));
+            Get_Event_Message(event_id + 2, event_subtype, text, event_message, sizeof(event_message));
             event_status_flag = 0;
 
             if (MOX::settings.show_gnn_report == 1) {
@@ -2380,20 +2399,11 @@ namespace EVENTS {
     void __cdecl Get_Event_Message(
         int16_t event_type,
         int16_t event_subtype,
-        int16_t colony_idx,
-        int16_t planet_idx,
-        int16_t val1,
-        int16_t val2,
-        int16_t player_idx1,
-        int16_t tech_field_idx1,
-        int16_t player_idx2,
-        int16_t leader_idx,
-        int16_t player_idx3,
-        int16_t star_idx,
-        int16_t tech_app_idx1,
-        int16_t tech_app_idx2,
+        const s_gnn_template_inputs& text,
         char* out_str,
         uint32_t out_str_size) {
+        const auto& [colony_id, planet_idx, val1, val2, first_player, tech_field_idx1,
+            second_player, leader_idx, third_player, star_idx, tech_app_idx1, tech_app_idx2] = text;
         if (out_str_size == 0) {
             return;
         }
@@ -2442,16 +2452,15 @@ namespace EVENTS {
             }
 
             const char* append_str = nullptr;
-            int16_t fetch_player = -1;
+            auto fetch_player = game::NO_PLAYER;
 
             if (c == '\x80') {
-                int16_t name_planet_idx = planet_idx;
-                if (name_planet_idx == -1 && colony_idx >= 0 &&
-                    colony_idx < MAX_COLONIES) {
-                    name_planet_idx = MOX::colony[colony_idx].planet;
+                auto name_planet_idx = planet_idx;
+                if (name_planet_idx == game::NO_PLANET && game::current_state.colonies.contains(colony_id)) {
+                    name_planet_idx = game::current_state.colonies.at(colony_id).planet_id;
                 }
-                if (name_planet_idx >= 0 && name_planet_idx < MAX_PLANETS) {
-                    append_str = HACCESS::Get_Planet_Name(name_planet_idx);
+                if (game::current_state.planets.contains(name_planet_idx)) {
+                    append_str = HACCESS::Get_Planet_Name(game::current_state, name_planet_idx);
                 }
             } else if (c == '\x81') {
                 snprintf(temp_str, sizeof(temp_str), "%i", val1);
@@ -2472,19 +2481,21 @@ namespace EVENTS {
                     continue;
                 }
             } else if (c == '\x85') {
-                fetch_player = player_idx1;
+                fetch_player = first_player;
             } else if (c == '\x86') {
                 append_str = TECHDATA::technology_fields[tech_field_idx1].name;
             } else if (c == '\x87') {
                 append_str = TECHDATA::technology_fields[val1].name;
             } else if (c == '\x88') {
-                append_str = MOX::player[player_idx2].name;
+                if (second_player.id < MAX_PLAYERS) append_str = game::current_state.players[second_player.id].name;
             } else if (c == '\x89') {
-                append_str = MOX::leaders[leader_idx].name;
+                const auto& state = game::current_state;
+                append_str = state.leaders.at(leader_idx).name;
             } else if (c == '\x8A') {
-                fetch_player = player_idx3;
+                fetch_player = third_player;
             } else if (c == '\x8B') {
-                append_str = MOX::star[star_idx].name;
+                append_str = star_idx == game::ANTARES_POSITION ? "Antares"
+                    : game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name;
             } else if (c == '\x8C') {
                 append_str = MOX::mineral_class_string[val1];
             } else if (c == '\x8D') {
@@ -2492,34 +2503,34 @@ namespace EVENTS {
             } else if (c == '\x8E') {
                 append_str = TECHDATA::technology_applications[tech_app_idx2].name;
             } else if (c == '\x8F') {
-                if (MOX::PLAYER_NUM != player_idx1) {
+                if (MOX::local_player != first_player) {
                     JIM::Get_Text_Message("jimtext2.lbx", 0x3d, temp_str, 30);
                     append_str = temp_str;
                 } else {
                     continue;
                 }
             } else if (c == '\x90') {
-                if (MOX::PLAYER_NUM == player_idx1) {
+                if (first_player != game::NO_PLAYER && MOX::local_player == first_player) {
                     JIM::Get_Text_Message("jimtext2.lbx", 0x3e, temp_str, 30);
                     append_str = temp_str;
-                } else if (player_idx1 >= 0) {
-                    fetch_player = player_idx1;
+                } else if (first_player != game::NO_PLAYER) {
+                    fetch_player = first_player;
                 } else {
                     continue;
                 }
             } else if (c == '\x91') {
-                if (MOX::PLAYER_NUM != player_idx3) {
+                if (MOX::local_player != third_player) {
                     JIM::Get_Text_Message("jimtext2.lbx", 0x3d, temp_str, 30);
                     append_str = temp_str;
                 } else {
                     continue;
                 }
             } else if (c == '\x92') {
-                if (MOX::PLAYER_NUM == player_idx3) {
+                if (third_player != game::NO_PLAYER && MOX::local_player == third_player) {
                     JIM::Get_Text_Message("jimtext2.lbx", 0x3e, temp_str, 30);
                     append_str = temp_str;
-                } else if (player_idx3 >= 0) {
-                    fetch_player = player_idx3;
+                } else if (third_player != game::NO_PLAYER) {
+                    fetch_player = third_player;
                 } else {
                     continue;
                 }
@@ -2528,8 +2539,8 @@ namespace EVENTS {
                 continue;
             }
 
-            if (fetch_player >= 0) {
-                append_str = MOX::player[fetch_player].race_name;
+            if (fetch_player.id < MAX_PLAYERS) {
+                append_str = game::current_state.players[fetch_player.id].race_name;
             }
 
             const int16_t old_out_len = out_len;
@@ -2550,24 +2561,24 @@ namespace EVENTS {
 
             int32_t bldg_costs[MAX_PLAYERS];
             if (event_subtype == 0) {
-                COLCALC::Compute_Total_Building_Costs(bldg_costs);
+                COLCALC::Compute_Total_Building_Costs(game::current_state, bldg_costs);
             }
 
             int16_t player_indices[MAX_PLAYERS];
             int32_t player_values[MAX_PLAYERS];
             int16_t num_active = 0;
 
-            for (int16_t p = 0; p < MOX::NUM_PLAYERS; ++p) {
-                if (MOX::player[p].eliminated == 0) {
+            for (int16_t p = 0; p < game::current_state.player_count; ++p) {
+                if (game::current_state.players[p].eliminated == 0) {
                     player_indices[num_active] = p;
                     if (event_subtype == 0) {
                         player_values[num_active] = bldg_costs[p];
                     } else if (event_subtype == 1) {
-                        player_values[num_active] = MOX::player[p].total_pop;
+                        player_values[num_active] = game::current_state.players[p].total_pop;
                     } else if (event_subtype == 2) {
-                        player_values[num_active] = MOX::player[p].total_known_tech_cost;
+                        player_values[num_active] = game::current_state.players[p].total_known_tech_cost;
                     } else if (event_subtype == 3) {
-                        player_values[num_active] = Event_Get_Fleet_Strength(p);
+                        player_values[num_active] = Event_Get_Fleet_Strength(game::current_state.players[p].id);
                     }
                     num_active++;
                 }
@@ -2601,7 +2612,7 @@ namespace EVENTS {
                                                      "X%d.%d. %s",
                     spacing,
                     k + 1,
-                    MOX::player[player_indices[k]].race_name);
+                    game::current_state.players[player_indices[k]].race_name);
                 strlcat(out_str, temp_str, out_str_size);
 
                 if (((k + 1) % 3) == 0) {
@@ -2638,16 +2649,14 @@ namespace EVENTS {
         }
     }
 
-    int32_t __cdecl Event_Get_Fleet_Strength(int16_t player_idx) {
+    int32_t __cdecl Event_Get_Fleet_Strength(game::id_player player_key) {
+        int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int32_t strength = 0;
 
-        for (int16_t i = 0; i < (int16_t)MOX::NUM_SHIPS; ++i) {
-            if (MOX::ship[i].owner == player_idx) {
-                if (MOX::ship[i].status <= 1) {
-                    strength += MOX::ship[i].d.size + 1;
-                }
-            }
-        }
+        auto& state = game::current_state;
+        ship_slots::Visit_Records(state, [&](const s_ship_data& ship) {
+            if (factions::Legacy_Code(ship.owner) == player_idx && ship.status <= 1) strength += ship.d.size + 1;
+        });
 
         return strength;
     }

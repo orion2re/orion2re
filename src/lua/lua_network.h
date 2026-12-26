@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+namespace game { struct s_game; }
+
 namespace orion2re::lua {
 
     inline constexpr uint32_t LUA_NETWORK_DIGEST_BYTES = 32;
@@ -158,6 +160,8 @@ namespace orion2re::lua {
         uint32_t capacity,
         uint32_t* size,
         std::string* diagnostic);
+    bool Capture_Lua_Network_State(const ::game::s_game& owner,
+        void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic);
     bool Prepare_Lua_Network_State(
         const void* buffer,
         uint32_t size,

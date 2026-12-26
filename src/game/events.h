@@ -1,11 +1,20 @@
 #pragma once
 #include <cstdint>
+#include <functional>
+#include "planning_context.h"
+namespace game { struct s_game_state; struct s_tech_grant_context; }
+namespace SHIPS { struct s_nonplayer_placement; }
 
 struct s_colors;
 struct s_mouse_list;
 struct s_animation_header;
+struct s_combat_bomb_result;
 
 namespace EVENTS {
+    game::s_planning_context Planning_Context_For(const game::s_game_state& world);
+    // In keyed unstable-wormhole events, the otherwise unused amount tags Antares.
+    inline constexpr int16_t UNSTABLE_WORMHOLE_ANTARES = 1;
+
     struct s_event_roll {
         uint32_t all_events;
         uint32_t lucky_player;
@@ -33,10 +42,7 @@ namespace EVENTS {
 
     extern uint8_t current_event;
     extern s_animation_header* event_display_seg;
-    extern s_event_data event_data[EVENT_COUNT];
     extern MOX2::action_func_t jim_saved_autofunction;
-    extern uint32_t last_event_year;
-    extern int16_t event_delay_count;
     extern int8_t event_good_array[EVENT_COUNT];
     extern uint8_t force_event_type;
     extern uint8_t all_events_delay;
@@ -59,39 +65,50 @@ namespace EVENTS {
 
     extern s_event_duration duration;
 
-    int16_t __cdecl Get_Antaran_Victim();
-    void __cdecl Init_Events();
-    int32_t __cdecl Event_Get_Fleet_Strength(int16_t player_idx);
+    game::id_player __cdecl Get_Antaran_Victim();
+    game::id_player Get_Antaran_Victim(game::s_game_state& state);
+    void Init_Events(game::s_game_state& state, uint32_t stardate);
+    int32_t __cdecl Event_Get_Fleet_Strength(game::id_player player_idx);
 
-    int16_t __cdecl Event_Check_Comet(int16_t target_id);
+    int16_t Event_Check_Comet(const game::s_game_state& state, game::id_colony colony_id);
 
-    int16_t __cdecl Event_Check_Space_Anomaly(int16_t colony_idx);
-    int16_t __cdecl Event_Check_Space_Anomaly_At_Star(int16_t star_idx);
+    int16_t Event_Check_Space_Anomaly(const game::s_game_state& state, game::id_colony colony_id);
+    int16_t Event_Check_Space_Anomaly_At_Star(const game::s_game_state& state, int16_t star_idx);
 
-    int16_t __cdecl Event_Check_Population_Boom(int16_t colony_idx);
-    int16_t __cdecl Event_Check_Plague(int16_t colony_idx);
+    int16_t Event_Check_Population_Boom(const game::s_game_state& state, game::id_colony colony_id);
+    int16_t Event_Check_Plague(const game::s_game_state& state, game::id_colony colony_id);
 
-    int16_t __cdecl Event_Check_Pirate_Activity(uint8_t player_idx);
-    int16_t __cdecl Event_Check_Colony_Researching(int16_t colony_idx);
+    int16_t Event_Check_Pirate_Activity(const game::s_game_state& state, game::id_player player_idx);
+    int16_t Event_Check_Colony_Researching(const game::s_game_state& state, game::id_colony colony_id);
 
-    int16_t __cdecl Event_Check_Hyperspace_Flux();
+    int16_t Event_Check_Hyperspace_Flux(const game::s_game_state& state);
 
-    void __cdecl Event_Surrender(int8_t player_idx, int16_t target_id);
+    void Event_Surrender(game::s_game_state& state, game::id_player player_idx, game::id_player target_id);
 
-    int16_t __cdecl Colony_Has_Event(int16_t colony_idx);
+    int16_t Colony_Has_Event(const game::s_game_state& state, game::id_colony colony_id);
 
     /** Clears a monster target retained for all players in a hotseat report pass. */
     void __cdecl Clear_Deferred_Monster_Event_Target();
 
-    bool __cdecl Player_Has_Bad_Event(int16_t player_idx);
+    bool __cdecl Player_Has_Bad_Event(game::id_player player_idx);
 
     void __cdecl Determine_Event();
+    void Determine_Event(game::s_game_state& state, uint8_t forced_event = 0);
+
+    struct s_event_effects {
+        std::function<void(game::s_game_state&, int16_t, game::id_star)> spawn_monster;
+        void (*attack_with_warp_beast)(game::s_game_state&, game::id_player);
+    };
 
     void __cdecl Event_Twiddle();
+    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+        const s_event_effects& effects);
+    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+        const SHIPS::s_nonplayer_placement& placement);
 
     void __cdecl Update_Lucky_Players_Events();
 
-    int16_t __cdecl Determine_Lucky_Players_Events();
+    game::id_player __cdecl Determine_Lucky_Players_Events();
 
     /** Calculates a Donation event award for the given elapsed game turn. */
     int16_t __cdecl Donation_Amount(int32_t game_turn);
@@ -103,22 +120,22 @@ namespace EVENTS {
     int16_t __cdecl Supernova_Research_Requirement(int16_t star_idx,
         int16_t turn_count);
 
-    int16_t __cdecl Get_Event_Climate_Change_Colony(int16_t player_idx);
+    game::id_colony __cdecl Get_Event_Climate_Change_Colony(game::id_player player_idx);
 
-    int16_t __cdecl Pick_Random_Player_In_Contact(int16_t player_idx);
+    game::id_player __cdecl Pick_Random_Player_In_Contact(game::id_player player);
 
-    int16_t __cdecl Pick_Random_Ship(int16_t player_idx);
+    game::id_ship __cdecl Pick_Random_Ship(game::id_player player);
 
-    int16_t __cdecl Get_Event_Industrial_Accident_Colony(int16_t player_idx);
+    game::id_colony __cdecl Get_Event_Industrial_Accident_Colony(game::id_player player_idx);
 
-    int16_t __cdecl Get_Event_Mineral_Depletion_Colony(int16_t player_idx);
-    int16_t __cdecl Get_Event_Mineral_Deposit_Colony(int16_t player_idx);
+    game::id_colony __cdecl Get_Event_Mineral_Depletion_Colony(game::id_player player_idx);
+    game::id_colony __cdecl Get_Event_Mineral_Deposit_Colony(game::id_player player_idx);
 
-    int16_t __cdecl Pick_Random_Colony_No_Capitol(int16_t player_idx);
+    game::id_colony __cdecl Pick_Random_Colony_No_Capitol(game::id_player player_idx);
 
-    int16_t __cdecl Pick_Random_Colony_No_Outpost(int8_t player_idx);
+    game::id_colony __cdecl Pick_Random_Colony_No_Outpost(game::id_player player_idx);
 
-    int16_t __cdecl Pick_Random_Star(int16_t player_idx);
+    int16_t __cdecl Pick_Random_Star(game::id_player player_idx);
 
     int16_t __cdecl Star_Has_Event(int16_t star_idx);
 
@@ -136,23 +153,17 @@ namespace EVENTS {
 
     extern char event_message[300];
 
-    int16_t __cdecl Ship_Size_Points_At_Star(int16_t star_idx);
+    int16_t __cdecl Colony_Research_Points(game::id_colony colony_id);
 
-    void __cdecl Allocate_Comet_Hit(int16_t colony_idx);
 
-    void __cdecl Allocate_Earthquake_Hit(int16_t colony_idx, int16_t* pop_killed, int16_t* buildings_destroyed_count);
+    game::id_player __cdecl Get_Event_Victim(int8_t type);
 
-    int16_t __cdecl Colony_Research_Points(int16_t colony_idx);
+    void Event_Orion_Discovered(game::s_game_state& state, game::id_player player_idx);
+    void __cdecl Event_Race_Eliminated(game::id_player player_idx);
+    void Event_Race_Eliminated(game::s_game_state& state, game::id_player player);
+    int16_t Event_Check_Warp_Beast(const game::s_game_state& state);
 
-    void __cdecl Allocate_Industrial_Accident_Hit(int16_t colony_idx);
-
-    int16_t __cdecl Get_Event_Victim(int8_t type);
-
-    void __cdecl Event_Orion_Discovered(int8_t player_idx);
-    void __cdecl Event_Race_Eliminated(int8_t player_idx);
-    int16_t __cdecl Event_Check_Warp_Beast();
-
-    void __cdecl Kill_All_Events_At_Colony(int16_t colony_idx);
+    void Kill_All_Events_At_Colony(game::s_game_state& state, game::id_colony colony_id);
 
     bool __cdecl Check_For_Event_Message();
 
@@ -172,30 +183,26 @@ namespace EVENTS {
     /** Draws the current event illustration and formatted report text. */
     void __cdecl Draw_Event_Screen();
 
-    /**
-     * Builds the localized message text for a specific event report variant.
-     * @param colony_idx Colony index used by planet-name substitution tokens.
-     * @param planet_idx Explicit planet index, or -1 to resolve through colony_idx.
-     * @param val1 First numeric or lookup substitution value.
-     * @param val2 Second numeric substitution value.
-     * @param out_str Destination buffer that receives the formatted message.
-     * @param out_str_size Size of the destination buffer in bytes.
-     */
+    // The numeric LBX substitutions can also be lookup indices, depending on the token.
+    struct s_gnn_template_inputs {
+        game::id_colony colony = game::NO_COLONY;
+        game::id_planet planet = game::NO_PLANET;
+        int16_t primary_value = 0;
+        int16_t secondary_value = 0;
+        game::id_player subject = game::NO_PLAYER;
+        int16_t tech_field = 0;
+        game::id_player named_player{0};
+        int16_t leader_slot = 0;
+        game::id_player other_race{0};
+        int16_t star_row = 0;
+        int16_t first_tech_app = 0;
+        int16_t second_tech_app = 0;
+    };
+
     void __cdecl Get_Event_Message(
         int16_t event_type,
         int16_t event_subtype,
-        int16_t colony_idx,
-        int16_t planet_idx,
-        int16_t val1,
-        int16_t val2,
-        int16_t player_idx1,
-        int16_t tech_field_idx1,
-        int16_t player_idx2,
-        int16_t leader_idx,
-        int16_t player_idx3,
-        int16_t star_idx,
-        int16_t tech_app_idx1,
-        int16_t tech_app_idx2,
+        const s_gnn_template_inputs& text,
         char* out_str,
         uint32_t out_str_size);
 
@@ -217,5 +224,5 @@ namespace EVENTS {
      * @param target_id Target index for a location update, or -1 for a payload-only update.
      * @param player_idx_or_amount Player index for target updates, or amount for payload updates.
      */
-    void __cdecl Event_Monster_Update(int16_t monster_type, int16_t target_id, int16_t player_idx_or_amount);
+    void Event_Monster_Update(game::s_game_state& state, game::owner_slot monster, game::id_planet target, game::owner_slot victor = game::NO_OWNER);
 } // namespace EVENTS

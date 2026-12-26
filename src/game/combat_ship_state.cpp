@@ -1,8 +1,6 @@
 #include "pch.h"
 
 namespace COMBAT1 {
-    static int16_t movement_reserve[MAX_COMBAT_SHIPS] = {};
-
     static int16_t Maximum_Combat_Speed(int16_t ship_idx) {
         s_combat_data& ship = MOX::combat_data[ship_idx];
         int16_t speed = (uint8_t)ship.combat_speed_base;
@@ -12,8 +10,8 @@ namespace COMBAT1 {
             speed += DESIGN::augmented_engines_speed_bonus;
         }
 
-        if (ship.owner >= 0 && ship.owner < MAX_PLAYERS &&
-            MOX::player[ship.owner].traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
+        if (factions::Legacy_Code(ship.owner) >= 0 && factions::Legacy_Code(ship.owner) < MAX_PLAYERS &&
+            game::current_state.players.at(factions::Player(ship.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
             speed += td_combat_speed_bonus;
         }
 
@@ -36,7 +34,7 @@ namespace COMBAT1 {
                 new_speed,
                 Maximum_Combat_Speed(ship_idx),
                 ship.movement_left,
-                &movement_reserve[ship_idx]);
+                &game::current_combat.movement_reserve[ship_idx]);
             ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(ship_idx);
             ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 0);
             ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 1);
@@ -129,7 +127,7 @@ namespace COMBAT1 {
         int16_t speed = Calc_Current_Speed(ship_idx);
         ship->current_speed = speed;
         ship->movement_left = speed;
-        movement_reserve[ship_idx] = Maximum_Combat_Speed(ship_idx) - speed;
+        game::current_combat.movement_reserve[ship_idx] = Maximum_Combat_Speed(ship_idx) - speed;
 
         if (ship->special_status_flag < 4 &&
             ship->special_status_timer != 0 &&

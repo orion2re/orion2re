@@ -7,6 +7,7 @@ namespace TEST_NEXTTURN {
     extern bool invalid_inputs;
     extern int32_t turn_side_effects;
     extern std::vector<std::string> ai_service_order;
+    extern std::vector<std::string> bookkeeping_order;
     extern int32_t observed_event_bc;
     extern int32_t observed_event_research;
     extern bool colony_changes_saw_current_economy;
@@ -24,10 +25,10 @@ DOCTEST_TEST_CASE("invalid AI inputs reject a turn before any turn side effects"
     TEST_NEXTTURN::Reset_();
     TEST_NEXTTURN::invalid_inputs = true;
     MOX::game_type = 0;
-    const int32_t stardate = MOX::stardate;
+    const auto stardate = game::current_state.stardate;
     DOCTEST_CHECK_FALSE(NEXTTURN::Next_Turn_Calc());
     DOCTEST_CHECK(TEST_NEXTTURN::turn_side_effects == 0);
-    DOCTEST_CHECK(MOX::stardate == stardate);
+    DOCTEST_CHECK(game::current_state.stardate == stardate);
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order.empty());
 }
 
@@ -36,6 +37,17 @@ DOCTEST_TEST_CASE("turn orchestration services the application around the AI pas
     DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
     DOCTEST_CHECK(TEST_NEXTTURN::ai_service_order ==
         std::vector<std::string>{"service", "ai_data", "ai_tech", "service"});
+}
+
+DOCTEST_TEST_CASE("turn bookkeeping preserves the Council checkpoint and report order") {
+    TEST_NEXTTURN::Reset_();
+    MOX::game_type = 0;
+    RUSS::all_ai_game = 0;
+    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
+    DOCTEST_CHECK(TEST_NEXTTURN::bookkeeping_order == std::vector<std::string>{
+        "messages", "reports", "events", "blockades", "settlers", "reservations", "diplomacy",
+        "council", "recruitment", "ongoing notices", "transit notices", "history"});
+    DOCTEST_CHECK(game::current_state.stardate == 35001);
 }
 
 DOCTEST_TEST_CASE("network population growth is scoped to the elected host calculation") {
@@ -76,7 +88,7 @@ DOCTEST_TEST_CASE("next turn applies current economy before colony changes and e
 
 DOCTEST_TEST_CASE("leader hire selection preserves interleaved RNG order") {
     TEST_NEXTTURN::Reset_();
-    MOX::NUM_PLAYERS = 4;
+    game::current_state.player_count = 4;
     game_random::Set_Random_Seed(3);
 
     NEXTTURN::Next_Turn_Calc();

@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include "game/tech.h"
+#include "../fixtures/game_state.h"
 
 TEST_CASE("technology selection ignores activation without a pointer selection") {
     s_player player = {};
@@ -46,9 +47,13 @@ TEST_CASE("technology selection rejects an invalid application index") {
 }
 
 TEST_CASE("technology help lists selectable hyper-advanced applications for an Uncreative empire") {
+    test::s_saved_value saved_player(game::current_state.players[0]);
+    test::s_saved_value saved_local(MOX::local_player);
+    MOX::local_player = game::id_player{0};
+    auto& player = game::current_state.players[0];
     for (int16_t group = 1; group <= 8; ++group) {
         CAPTURE(group);
-        s_player player = {};
+        player = {};
         player.traits[TRAIT_UNCREATIVE] = 1;
 
         int16_t field = MOX::first_field_in_group[group];
@@ -65,15 +70,12 @@ TEST_CASE("technology help lists selectable hyper-advanced applications for an U
         const auto build_list = [&] {
             char hyper_title[] = "Hyper-advanced";
             char* saved_title = MOX::hyper_field_title;
-            s_player* saved_player = MOX::cur_plyr_ptr;
             MOX::hyper_field_title = hyper_title;
-            MOX::cur_plyr_ptr = &player;
             int16_t& app_slot = TECHDATA::technology_fields[field].tech[0];
             const int16_t saved_app = app_slot;
             app_slot = app;
             TECH::Get_Group_List(&list, group);
             app_slot = saved_app;
-            MOX::cur_plyr_ptr = saved_player;
             MOX::hyper_field_title = saved_title;
         };
 

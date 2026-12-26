@@ -1,8 +1,13 @@
 #pragma once
 
 struct s_leader_data;
+namespace game { struct s_tech_grant_context; }
 
 namespace spy {
+    // Each packed spy entry stores the count in the low bits, below the mission.
+    inline constexpr int SPY_COUNT_BITS = 6;
+    inline constexpr int16_t MAX_SPIES_PER_TARGET = (1 << SPY_COUNT_BITS) - 1;
+
     enum e_steal_mode : uint8_t {
         STEAL_MODE_EXCEPT_CURRENT_FIELD,
         STEAL_MODE_EXCEPT_CURRENT_TECH,
@@ -74,47 +79,31 @@ namespace spy {
      * @param attack_bonus_out Receives the computed offensive bonus.
      */
     void __cdecl Compute_Spy_Bonuses(s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
+    void Compute_Spy_Bonuses(const game::s_game_state& state, s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
 
     /* Resolves the turn's global spy phase for all active players. */
-    void __cdecl Resolve_Spies(const AIDATA::s_player_assessment* players);
-
-    extern int16_t spy_bonuses[16];
+    void Resolve_Spies(game::s_game_state& state, const AIDATA::s_player_assessment* players,
+        const game::s_tech_grant_context& tech_grant);
 
     /* Resolves assassin attempts made by eligible leaders this turn. */
-    void __cdecl Resolve_Assassins();
+    void Resolve_Assassins(game::s_game_state& state);
 
     /* Resolves a completed assassination attempt against the given leader.
      * @param leader Leader targeted by the assassination event.
      */
-    void __cdecl Leader_Assassinates(s_leader_data* leader);
-
-    /* Allocates an AI player's available spies across home and foreign targets.
-     * @param player AI player whose spies are being reassigned.
-     */
-    void __cdecl Allocate_AI_Spies(s_player* player, int16_t contact_count);
-
-    /* Resolves all spy actions currently targeting the given player.
-     * @param player Player whose incoming spy actions are processed.
-     */
-    void __cdecl Resolve_Player_Spies(s_player* player);
+    void Leader_Assassinates(game::s_game_state& state, game::id_leader leader);
 
     /* Returns the player's spies home from the specified enemy.
      * @param player_idx Player whose spies are being recalled.
      * @param enemy_idx Enemy player the spies are returning from.
      */
-    void __cdecl Bring_Home_Spies_Vs(int16_t player_idx, int16_t enemy_idx);
+    void __cdecl Bring_Home_Spies_Vs(game::id_player player_idx, game::id_player enemy_idx);
+    void Bring_Home_Spies_Vs(game::s_game_state& world, game::id_player player, game::id_player enemy);
 
     /* Returns the roll bonus contributed by the given number of spies.
      * @param spy_count Number of spies contributing to the bonus.
      */
     int32_t __cdecl N_Spies_Bonus(int32_t spy_count);
-
-    /* Attempts to steal a technology application from the victim.
-     * @param attacker Player performing the theft.
-     * @param victim Player being targeted.
-     * @param frame_flag Nonzero to attempt framing another player for the theft.
-     */
-    void __cdecl Steal_App(s_player* attacker, s_player* victim, int8_t frame_flag);
 
     /* Selects another player to frame for a spy action when possible.
      * @param player_idx_a Acting player performing the spy action.
@@ -122,12 +111,6 @@ namespace spy {
      * @param framed_player_idx Receives the selected framed player index.
      * @param tech_app_id Optional stolen tech id used to filter candidates, or -1.
      */
-    bool __cdecl Frame_Another(int16_t player_idx_a, int16_t player_idx_b, int16_t* framed_player_idx, int32_t tech_app_id);
-
-    /* Destroys a random victim building and reports the sabotage outcome.
-     * @param acting_player_idx Player who actually performed the sabotage.
-     * @param victim_player_idx Player whose building is destroyed.
-     * @param framed_player_idx Player blamed for the sabotage, or the acting player if no one was framed.
-     */
-    void __cdecl Destroy_Random_Building(int16_t acting_player_idx, int16_t victim_player_idx, int32_t framed_player_idx);
+    bool Frame_Another(game::s_game_state& state, game::id_player actor, game::id_player victim,
+        game::id_player* framed, int32_t tech_app_id);
 } // namespace spy

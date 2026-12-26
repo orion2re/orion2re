@@ -38,18 +38,13 @@ namespace MOX {
     int8_t previous_screen;
     int16_t current_screen;
     s_animation_header* screen_seg;
-    int8_t game_type;
     char temp_string[512];
-    int16_t PLAYER_NUM;
-    s_player* player;
-    int16_t NUM_PLAYERS;
-    int32_t stardate;
+
     uint16_t FULL_DRAW_SCREEN_FLAG;
     s_save_game_description save_game_description[10];
 } // namespace MOX
 
 namespace NETMOX {
-    s_network net;
 
     void __cdecl Net_Debug_Log(const char*, ...) {}
     void __cdecl Clear_Leader_Deassignments() {}
@@ -57,14 +52,14 @@ namespace NETMOX {
         int16_t, uint16_t, void*, uint32_t) {
         return 1;
     }
-    void __cdecl Decode_Game_Orders(void*, uint32_t) {}
+    bool __cdecl Decode_Game_Orders(const void*, uint32_t, game::id_player) { return true; }
     void __cdecl Broadcast_Game_Data_Differential(uint8_t) {}
     int8_t __cdecl Decode_Broadcast_Game_Data_Differential(
         void*, size_t, uint8_t) {
         return 1;
     }
     void __cdecl Send_Game_Orders() {}
-    void __cdecl Human_Surrenders(int32_t) {}
+    void __cdecl Human_Surrenders(game::id_player) {}
 } // namespace NETMOX
 
 namespace FILEDEF {
@@ -128,8 +123,6 @@ namespace COLCALC {
 } // namespace COLCALC
 
 namespace COMBFIND {
-    s_combfind_star_has_player* current_star_has_player;
-    uint8_t* current_star_has_nonplayer;
 
     void __cdecl Client_Combat_Loop() {}
 } // namespace COMBFIND
@@ -149,7 +142,6 @@ namespace RUSS {
 } // namespace RUSS
 
 namespace REPORT {
-    uint8_t something_interesting_happened[MAX_PLAYERS];
 } // namespace REPORT
 
 namespace allocate {
@@ -157,7 +149,7 @@ namespace allocate {
 } // namespace allocate
 
 namespace netcode {
-    void Net_End_Game_After_Save(int) {}
+    void Net_End_Game_After_Save(game::id_player) {}
     int32_t __cdecl Net_Is_Sending() {
         return 0;
     }

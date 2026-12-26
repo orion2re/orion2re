@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "game/game_wire_version.h"
+#include "game/game_runtime.h"
 
 #include "lua/lua_network.h"
 
@@ -153,7 +155,7 @@ namespace orion2re::lua {
                 Append_U32(bytes, LUID_MAGIC);
                 Append_U16(bytes, LUID_VERSION);
                 Append_U16(bytes, 8);
-                if (!Append_String(bytes, GAME_BUILD_DATE) ||
+                if (!Append_String(bytes, NETPROTO::GAME_WIRE_VERSION) ||
                     !Append_String(bytes, registry->lua_version)) {
                     *diagnostic = "Lua network identity string limit exceeded";
                     return false;
@@ -354,7 +356,7 @@ namespace orion2re::lua {
         bool Assignment_Less(
             const s_lua_player_race_trait_assignment& left,
             const s_lua_player_race_trait_assignment& right) {
-            return left.player_id < right.player_id ||
+            return left.player_id.id < right.player_id.id ||
                 (left.player_id == right.player_id &&
                     left.trait_id < right.trait_id);
         }
@@ -986,11 +988,20 @@ namespace orion2re::lua {
         uint32_t capacity,
         uint32_t* size,
         std::string* diagnostic) {
+        return Capture_Lua_Network_State(::game::current_game, buffer, capacity, size, diagnostic);
+    }
+
+    bool Capture_Lua_Network_State(const ::game::s_game& owner,
+        void* buffer, uint32_t capacity, uint32_t* size, std::string* diagnostic) {
         if (buffer == nullptr || size == nullptr || diagnostic == nullptr) {
             return false;
         }
         diagnostic->clear();
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        if (!owner.runtime || !owner.runtime->lua.mods) {
+            *diagnostic = "world has no bound Lua runtime";
+            return false;
+        }
+        auto* runtimes = owner.runtime->lua.mods.get();
         const size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count > LUA_SAVE_MAX_PACKAGE_COUNT) {
             *diagnostic = "Lua network storage package limit exceeded";
@@ -1015,7 +1026,7 @@ namespace orion2re::lua {
                 }
                 storage.push_back(std::move(saved));
             }
-            const s_lua_game_traits* traits = Get_Active_Game_Traits();
+            const s_lua_game_traits* traits = Get_Game_Traits(runtimes);
             const size_t assignment_count =
                 Get_Player_Race_Trait_Assignment_Count(traits);
             if (assignment_count > LUA_SAVE_MAX_RECORD_COUNT) {
@@ -1037,11 +1048,12 @@ namespace orion2re::lua {
             *diagnostic = "unable to allocate Lua network state";
             return false;
         }
-        if (!game::Capture_Ship_Generations(
-                generations, MAX_SHIPS, &generation_count)) {
+        generation_count = owner.world.ship_slots.size();
+        if (generation_count > MAX_SHIPS) {
             *diagnostic = "unable to capture Lua network ship generations";
             return false;
         }
+        std::copy_n(owner.world.ship_generations.begin(), generation_count, generations);
         uint64_t required = LUNS_HEADER_BYTES + sizeof(uint32_t);
         for (const s_lua_saved_storage& saved : storage) {
             required += sizeof(uint32_t) + saved.package_id.size() +
@@ -1075,7 +1087,7 @@ namespace orion2re::lua {
         writer.Write_Uint32(static_cast<uint32_t>(assignments.size()));
         for (const s_lua_player_race_trait_assignment& assignment :
             assignments) {
-            writer.Write_Int16(assignment.player_id);
+            writer.Write_Int16(static_cast<int16_t>(assignment.player_id.id));
             writer.Write_Uint32(static_cast<uint32_t>(
                 assignment.trait_id.size()));
             writer.Write_Bytes(
@@ -1185,8 +1197,8 @@ namespace orion2re::lua {
                     return false;
                 }
                 s_lua_player_race_trait_assignment assignment;
-                assignment.player_id = reader.Read_Int16();
-                if (!Read_String(&reader, &assignment.trait_id) ||
+                assignment.player_id = ::game::id_player{static_cast<uint32_t>(reader.Read_Int16())};
+                if (assignment.player_id.id >= MAX_PLAYERS || !Read_String(&reader, &assignment.trait_id) ||
                     (index != 0 &&
                         !Assignment_Less(assignments.back(), assignment))) {
                     *diagnostic =

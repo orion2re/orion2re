@@ -4,7 +4,7 @@ namespace MAINSCR {
     namespace {
         bool Is_Extended_Max_Map_View() {
             return MAP_SCALE::Is_Extended_Max_Map_View_(
-                MOX::NUM_STARS,
+                std::ssize(game::current_state.stars),
                 ORIGINAL_MAX_STARS,
                 MOX::cur_map_scale,
                 MOX::max_map_scale);
@@ -19,8 +19,8 @@ namespace MAINSCR {
     void Show_Relocation_Confirmation(int16_t target_star_idx, int16_t message_id, uint8_t* redraw) {
         char unexplored_label[80];
         const char* destination;
-        if (HAROLD::Player_Has_Visited(MOX::PLAYER_NUM, target_star_idx)) {
-            destination = MOX::star[target_star_idx].name;
+        if (HAROLD::Player_Has_Visited(MOX::local_player, target_star_idx)) {
+            destination = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, target_star_idx)).name;
         } else {
             snprintf(unexplored_label, sizeof(unexplored_label), "(%s)", HAROLD::H_Message(HESTR_094_UNEXPLORED));
             destination = unexplored_label;
@@ -33,7 +33,7 @@ namespace MAINSCR {
 
     bool Use_Classic_Maximum_Galaxy_Display() {
         return maximum_galaxy_display == MAXIMUM_GALAXY_DISPLAY_CLASSIC &&
-            MOX::settings.galaxy_size == GALAXY_SIZE_MAXIMUM &&
+            game::current_state.rules.galaxy_size == GALAXY_SIZE_MAXIMUM &&
             Is_Extended_Max_Map_View();
     }
 
@@ -98,8 +98,8 @@ namespace MAINSCR {
         int16_t old_y = MOX::cur_map_y;
 
         // Calculate top-left corner based on centered target
-        MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(target_x - HAROLD::Get_Up_Scaled_Value(253), MOX::MAP_MAX_X, HAROLD::Get_Up_Scaled_Value(506));
-        MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(target_y - HAROLD::Get_Up_Scaled_Value(200), MOX::MAP_MAX_Y, HAROLD::Get_Up_Scaled_Value(400));
+        MOX::cur_map_x = MAP_SCALE::Clamp_Map_Offset_(target_x - HAROLD::Get_Up_Scaled_Value(253), game::current_state.geometry.max_x, HAROLD::Get_Up_Scaled_Value(506));
+        MOX::cur_map_y = MAP_SCALE::Clamp_Map_Offset_(target_y - HAROLD::Get_Up_Scaled_Value(200), game::current_state.geometry.max_y, HAROLD::Get_Up_Scaled_Value(400));
 
         // If viewport position changed, update parallax offsets
         if (old_x != MOX::cur_map_x || old_y != MOX::cur_map_y) {

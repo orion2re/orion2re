@@ -1,11 +1,12 @@
 #include "lua/lua_registry.h"
+#include "game/game_runtime.h"
 
 #include <algorithm>
 #include <utility>
 
 namespace orion2re::lua {
     namespace {
-        s_lua_registry active_registry_;
+        auto& active_registry_ = ::game::Ensure_Game_Runtime(::game::current_game).lua.registry;
 
         bool Fail(const std::string& source, const std::string& message, config::s_cfg_diagnostic* diagnostic) {
             diagnostic->location = {};

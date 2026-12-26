@@ -1,4 +1,8 @@
+#include "../fixtures/star_roster.h"
+#include "../fixtures/ship_rows.h"
 #include "lua/lua_mod_runtime.h"
+#include "../fixtures/planet_roster.h"
+#include "../fixtures/colony_roster.h"
 
 #include <doctest/doctest.h>
 
@@ -10,6 +14,8 @@
 
 #include "config/mod_manifest.h"
 #include "game/consts.h"
+#include "game/game_runtime.h"
+#include "game/legacy_ship_location_codec.h"
 #include "game/random.h"
 #include "game/vfs.h"
 #include "lua/lua_game.h"
@@ -30,6 +36,7 @@ extern "C" {
 
 namespace TEST_LUA_GAME {
     void Reset_();
+    void Prepare_Names_(MAPGEN::s_map_generation& generation);
 }
 
 namespace config {
@@ -123,8 +130,8 @@ TEST_CASE("Lua galaxy generator is exclusive versioned and uses ordinary game ob
         &invoked, &diagnostic));
     CHECK(invoked);
     CHECK(diagnostic.empty());
-    CHECK((MOX::star[0].x == 77));
-    CHECK((MOX::star[0].y == expected_y));
+    CHECK((test_stars::Record(0).x == 77));
+    CHECK((test_stars::Record(0).y == expected_y));
     CHECK(game_random::Get_Random_Seed() == expected_seed);
 
     orion2re::lua::Reset_Mod_Runtimes();
@@ -169,7 +176,7 @@ TEST_CASE("Lua new-game postprocessing composes ordered callbacks with topology 
     REQUIRE(orion2re::lua::Dispatch_Active_New_Game_Postprocess(
         &invoked, &diagnostic));
     CHECK(invoked);
-    CHECK((MOX::star[0].x == 33));
+    CHECK(test_stars::Record(0).x == 33);
     orion2re::lua::Reset_Mod_Runtimes();
     Shutdown_Module_Files_(&files);
 }
@@ -228,7 +235,13 @@ TEST_CASE("Lua save restoration does not dispatch galaxy generation or postproce
 }
 
 TEST_CASE("Lua reads player freight, colonies, ship designs and reciprocal officer assignments") {
-    using namespace orion2re::lua;
+    using orion2re::lua::s_lua_mod_limits;
+    using orion2re::lua::s_lua_registry;
+    using orion2re::lua::s_lua_mod_runtime_set;
+    using orion2re::lua::Stage_Mod_Runtimes;
+    using orion2re::lua::Commit_Mod_Runtimes;
+    using orion2re::lua::Dispatch_Active_Initialized_Event;
+    using orion2re::lua::Reset_Mod_Runtimes;
     s_module_files files;
     Initialize_Package_Files_(&files, {"details"});
     Write_Package_File_(&files, "details", "main.lua", Load_Lua_Fixture_("galaxy/object_details.lua"));
@@ -240,19 +253,19 @@ TEST_CASE("Lua reads player freight, colonies, ship designs and reciprocal offic
     REQUIRE(Stage_Mod_Runtimes(&packages, &limits, &registry, &runtimes, &config_diagnostic));
     Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    auto& player = MOX::player[0];
+    auto& world = game::current_state;
+    auto& player = world.players[0];
     std::strcpy(player.name, "\x90milie");
     std::strcpy(player.race_name, "Nova");
     player.race = 3;
     player.spies[1] = 0xc5;
-    std::memset(MOX::player[1].name, 'X', sizeof(MOX::player[1].name));
-    std::strcpy(MOX::player[1].race_name, "Adjacent");
-    MOX::player[1].spies[0] = 2;
-    MOX::NUM_COLONIES = 1;
-    MOX::planet[0].colony_index = 0;
-    auto& colony = MOX::colony[0];
-    colony.planet = 0;
-    colony.owner = 0;
+    std::memset(world.players[1].name, 'X', sizeof(world.players[1].name));
+    std::strcpy(world.players[1].race_name, "Adjacent");
+    world.players[1].spies[0] = 2;
+    test_planets::Record(0).colony_id = game::id_colony{0};
+    auto& colony = test_colonies::Record(0);
+    colony.planet_id = game::id_planet{0};
+    colony.owner = game::id_player{0};
     colony.n_pops = 4;
     colony.morale = -5;
     colony.food2_per_farmer = 7;
@@ -260,20 +273,21 @@ TEST_CASE("Lua reads player freight, colonies, ship designs and reciprocal offic
     colony.research_per_scientist = 4;
     colony.production[ECON_INDUSTRY] = 13;
     colony.maintenance[ECON_INDUSTRY] = 2;
-    SETTLER::value_type settler = 0;
-    SETTLER::Set_Race(&settler, 3);
-    SETTLER::Set_Eta(&settler, 7);
-    SETTLER::Set_Prof(&settler, POP::PROF_SCIENTIST);
     player.settlers_freighted = 2;
-    SETTLER::Store(&player.settlers[0].val, settler);
-    SETTLER::Set_Source_Colony(&settler, SETTLER::SOURCE_COLONY_IN_TRANSIT);
-    SETTLER::Store(&player.settlers[1].val, settler);
+    player.settlers[0] = {game::id_colony{0}, game::id_planet{0}, 3, 7, POP::PROF_SCIENTIST};
+    player.settlers[1] = player.settlers[0];
+    player.settlers[1].source_colony = game::NO_COLONY;
 
-    MOX::NUM_SHIPS = 4;
+    auto ships = test_ships::Rows(world);
+    ships.resize(4);
+    ships.Set_Key_At_Row(2, game::id_ship{2});
+    ships.Set_Key_At_Row(3, game::id_ship{3});
+    world.next_ship_id = 4;
     orion2re::lua::game::Restore_Legacy_Ship_Generations();
-    auto& ship = MOX::ship[0];
+    auto& ship = ships[0];
+    ship.owner = factions::From_Player(game::id_player{0});
     ship.status = 1;
-    ship.location = SHIP_LOCATION_MOVING_OFFSET + 1;
+    ship.position.Set({game::e_ship_location::in_flight, game::id_star{1}});
     ship.turns_left = 8;
     ship.travelling_speed = 6;
     ship.crew_quality = 2;
@@ -287,7 +301,7 @@ TEST_CASE("Lua reads player freight, colonies, ship designs and reciprocal offic
     ship.special_device_damage_flags[4] = 0x80;
     ship.mission = 4;
     ship.just_built = 1;
-    ship.officer_index = 0;
+    ship.officer_id = game::id_leader{0};
     std::strcpy(ship.d.name, "Test");
     ship.d.size = 4;
     ship.d.picture_num = 7;
@@ -297,43 +311,51 @@ TEST_CASE("Lua reads player freight, colonies, ship designs and reciprocal offic
     ship.d.armor_type = 4;
     ship.d.speed = 5;
     ship.d.combat_speed = 6;
-    ship.d.previous_owner = 1;
+    ship.d.previous_owner = factions::From_Legacy(1);
     ship.d.cost = 322;
     ship.d.date_of_design = 48000;
     ship.d.special_device_flags[0] = 1 << SPECIAL_BATTLE_PODS;
     ship.d.special_device_flags[4] = -128;
     ship.d.ship_weapon[7] = {9, 4, 3, 1, 32768, 2};
-    MOX::ship[1].status = 2;
-    MOX::ship[1].location = SHIP_LOCATION_WORMHOLE_OFFSET + 1;
-    MOX::ship[1].x = MOX::star[0].x;
-    MOX::ship[1].y = MOX::star[0].y;
-    MOX::ship[2].status = 1;
-    MOX::ship[2].location = SHIP_LOCATION_MOVING_OFFSET + MOX::NUM_STARS;
+    ships[1].status = 2;
+    ships[1].position.Set({game::e_ship_location::in_wormhole, game::id_star{1}});
+    ships[1].x = test_stars::Record(0).x;
+    ships[1].y = test_stars::Record(0).y;
+    ships[2].status = 1;
+    ships[2].position.Set({game::e_ship_location::in_flight, game::NO_STAR, game::e_ship_target::antares});
+    ships[3].status = 0;
+    ships[3].position.Set({game::e_ship_location::at_star, game::id_star{0}});
 
-    auto& captain = MOX::leaders[0];
+    auto& captain = world.leaders[0];
+    captain.id = game::id_leader{0};
     captain.type = LEADER_TYPE_SHIP;
     captain.status = 1;
-    captain.location = 0;
+    captain.employer = game::id_player{0};
+    game::Set_Leader_Ship(captain, ship, 0);
     std::strcpy(captain.title, "Pilot");
     captain.xp = 42;
     captain.level = 3;
     captain.eta = 2;
     captain.pict_num = 8;
-    MOX::leaders[1].type = LEADER_TYPE_COLONY;
-    MOX::leaders[1].status = 1;
-    MOX::leaders[1].location = 1;
-    MOX::star[1].officer_index[0] = 1;
-    MOX::leaders[2].status = 4;
-    MOX::leaders[2].eta = 19;
+    auto& governor = world.leaders[1];
+    governor.id = game::id_leader{1};
+    governor.type = LEADER_TYPE_COLONY;
+    governor.status = 1;
+    governor.employer = game::id_player{0};
+    governor.Set_Star_Location(game::id_star{1});
+    test_stars::Record(1).officer_id[0] = game::id_leader{1};
+    world.leaders[2].status = 4;
+    world.leaders[2].eta = 19;
 
     std::string diagnostic;
     CAPTURE(diagnostic);
     CHECK(Dispatch_Active_Initialized_Event(&diagnostic));
     CHECK(diagnostic.empty());
-    CHECK(orion2re::lua::game::Advance_Ship_Generation(0));
-    ship.officer_index = -1;
-    MOX::star[1].officer_index[0] = -1;
-    MOX::planet[0].colony_index = -1;
+    ships.Set_Key_At_Row(0, game::id_ship{4});
+    world.next_ship_id = 5;
+    ships[0].officer_id = game::NO_LEADER;
+    test_stars::Record(1).officer_id[0] = game::NO_LEADER;
+    test_planets::Record(0).colony_id = game::NO_COLONY;
     player.settlers_freighted = MAX_FREIGHTED_SETTLERS + 1;
     CHECK(Dispatch_Active_Initialized_Event(&diagnostic));
     CHECK(diagnostic.empty());
@@ -363,8 +385,8 @@ TEST_CASE("Lua structural galaxy operations require service capability") {
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    MOX::NUM_NEBULAS = 1;
-    MOX::nebula[0] = {10, 20, 1};
+    game::current_state.geometry.nebula_count = 1;
+    game::current_state.geometry.nebulas[0] = {10, 20, 1};
 
     std::string diagnostic;
     CAPTURE(diagnostic);
@@ -407,8 +429,9 @@ TEST_CASE("Lua galaxy candidate handles expire after publication and rejection")
             &config_diagnostic));
         orion2re::lua::Commit_Mod_Runtimes(&runtimes);
         TEST_LUA_GAME::Reset_();
-        MOX::leaders[0].status = 5;
-        MOX::leaders[0].location = 0;
+        auto& leader = game::current_state.leaders[0];
+        leader.status = 5;
+        leader.location = 0;
 
         const uint64_t live_topology_generation =
             orion2re::lua::game::internal::Topology_Generation();
@@ -437,11 +460,11 @@ TEST_CASE("Lua galaxy candidate handles expire after publication and rejection")
         if (callback_fails) {
             CHECK(diagnostic.find("requested candidate failure") !=
                 std::string::npos);
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
             orion2re::lua::game::internal::Restore_Topology_Generation(
                 live_topology_generation);
         } else if (owner_rejects) {
-            MOX::NUM_NEBULAS = 0;
+            game::current_state.geometry.nebula_count = 0;
             orion2re::lua::game::internal::Restore_Topology_Generation(
                 live_topology_generation);
         } else {
@@ -496,13 +519,13 @@ TEST_CASE("Lua galaxy collections enforce native capacity limits") {
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    MOX::NUM_STARS = MAX_STARS;
-    MOX::planet_count = MAX_PLANETS;
+    test_stars::Resize(MAX_STARS);
+    test_planets::Resize_Dense(MAX_PLANETS);
     for (int16_t planet_id = 3; planet_id < MAX_PLANETS; ++planet_id) {
-        MOX::planet[planet_id].star_index = 0;
+        test_planets::Record(planet_id).star_id = game::id_star{static_cast<uint32_t>(0)};
     }
-    MOX::NUM_SHIPS = MAX_SHIPS;
-    MOX::NUM_NEBULAS = MAX_NEBULAS;
+    ship_slots::Resize(game::current_state, MAX_SHIPS);
+    game::current_state.geometry.nebula_count = MAX_NEBULAS;
 
     bool invoked = false;
     std::string diagnostic;
@@ -538,29 +561,30 @@ TEST_CASE("Lua galaxy collections expose complete stable domain objects") {
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    MOX::NUM_COLONIES = 2;
-    MOX::planet[0].colony_index = 0;
-    MOX::colony[0].planet = 0;
-    MOX::colony[0].owner = 0;
-    MOX::planet[1].planet_type = PLANET_TYPE_PLANET;
-    MOX::planet[1].colony_index = 1;
-    MOX::colony[1].planet = 1;
-    MOX::colony[1].owner = 1;
-    MOX::star[0].size = 1;
-    MOX::star[0].pict_type = 2;
-    MOX::star[0].in_nebula = 1;
-    MOX::star[0].wormhole_star_id = -1;
-    MOX::star[1].wormhole_star_id = -1;
-    MOX::ship[0].owner = 0;
-    MOX::ship[0].status = 1;
-    MOX::ship[0].location = 0;
-    MOX::ship[0].x = 10;
-    MOX::ship[0].y = 20;
-    std::strcpy(MOX::leaders[0].name, "Pathfinder");
-    MOX::leaders[0].status = 5;
-    MOX::leaders[0].location = 0;
-    MOX::leaders[1].status = -1;
-    MOX::leaders[1].location = -1;
+    test_planets::Record(0).colony_id = game::id_colony{0};
+    test_colonies::Record(0).planet_id = game::id_planet{0};
+    test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
+    test_planets::Record(1).planet_type = PLANET_TYPE_PLANET;
+    test_planets::Record(1).colony_id = game::id_colony{1};
+    test_colonies::Record(1).planet_id = game::id_planet{1};
+    test_colonies::Record(1).owner = legacy_world::Decode_Player_Slot(1);
+    test_stars::Record(0).size = 1;
+    test_stars::Record(0).pict_type = 2;
+    test_stars::Record(0).in_nebula = 1;
+    test_stars::Record(0).wormhole_star_id = game::NO_STAR;
+    test_stars::Record(1).wormhole_star_id = game::NO_STAR;
+    test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
+    test_ships::Rows(game::current_state)[0].status = 1;
+    test_ships::Rows(game::current_state)[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(game::current_state.stars)));
+    test_ships::Rows(game::current_state)[0].x = 10;
+    test_ships::Rows(game::current_state)[0].y = 20;
+    auto& first = game::current_state.leaders[0];
+    auto& second = game::current_state.leaders[1];
+    std::strcpy(first.name, "Pathfinder");
+    first.status = 5;
+    first.Set_Star_Location(game::id_star{0});
+    second.status = -1;
+    second.location = -1;
 
     bool invoked = false;
     std::string diagnostic;
@@ -569,11 +593,11 @@ TEST_CASE("Lua galaxy collections expose complete stable domain objects") {
         &invoked, &diagnostic));
     CHECK(invoked);
     CHECK(diagnostic.empty());
-    CHECK(std::string(MOX::star[0].name) == "\x90toile");
-    CHECK(MOX::star[0].has_stargate == 255);
-    CHECK(MOX::star[0].has_jumpgate == 2);
-    CHECK(MOX::star[0].size == 2);
-    CHECK(MOX::star[0].pict_type == 0);
+    CHECK(std::string(test_stars::Record(0).name) == "\x90toile");
+    CHECK(test_stars::Record(0).has_stargate.To_Byte() == 255);
+    CHECK(test_stars::Record(0).has_jumpgate.To_Byte() == 2);
+    CHECK(test_stars::Record(0).size == 2);
+    CHECK(test_stars::Record(0).pict_type == 0);
 
     TEST_LUA_GAME::Reset_();
     orion2re::lua::Reset_Mod_Runtimes();
@@ -601,12 +625,11 @@ TEST_CASE("Lua galaxy mutations reject invalid domains and references") {
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    MOX::NUM_COLONIES = 1;
-    MOX::planet[0].colony_index = 0;
-    MOX::colony[0].planet = 0;
-    MOX::colony[0].owner = 0;
-    MOX::leaders[0].status = 0;
-    MOX::leaders[1].status = 0;
+    test_planets::Record(0).colony_id = game::id_colony{0};
+    test_colonies::Record(0).planet_id = game::id_planet{0};
+    test_colonies::Record(0).owner = legacy_world::Decode_Player_Slot(0);
+    game::current_state.leaders[0].status = 0;
+    game::current_state.leaders[1].status = 0;
 
     bool invoked = false;
     std::string diagnostic;
@@ -672,7 +695,7 @@ TEST_CASE("Lua galaxy generator registration and provider conflicts fail activat
     }
 }
 
-TEST_CASE("Lua galaxy structural operations preserve stable candidate handles") {
+TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities") {
     s_module_files files;
     Initialize_Package_Files_(&files, {"provider"});
     Write_Package_File_(&files,
@@ -693,20 +716,40 @@ TEST_CASE("Lua galaxy structural operations preserve stable candidate handles") 
         &config_diagnostic));
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
-    MOX::NUM_PLAYERS = 1;
+    game::current_state.player_count = 1;
     bool invoked = false;
     std::string diagnostic;
 
+    auto candidate_storage = std::make_unique<game::s_game_state>();
+    auto& candidate = *candidate_storage;
+    for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.planets.size()); ++i) {
+        REQUIRE(game::Create_Planet(candidate, test_planets::Record(i)).has_value());
+    }
+    candidate.next_planet_id = 70000;
+    const auto first_new = candidate.next_planet_id;
+    const auto live_count = static_cast<int16_t>(game::current_state.planets.size());
     CAPTURE(diagnostic);
-    REQUIRE(orion2re::lua::Dispatch_Active_Galaxy_Generator(
-        &invoked, &diagnostic));
+    auto generation = std::make_unique<MAPGEN::s_map_generation>();
+    TEST_LUA_GAME::Prepare_Names_(*generation);
+    const MAPGEN::s_map_generation_scope binding(*generation);
+    orion2re::lua::game::internal::galaxy_planet_candidate = &candidate;
+    const bool dispatched = orion2re::lua::Dispatch_Active_Galaxy_Generator(&invoked, &diagnostic);
+    orion2re::lua::game::internal::galaxy_planet_candidate = nullptr;
+    REQUIRE(dispatched);
 
     CHECK(invoked);
     CHECK(diagnostic.empty());
-    CHECK((MOX::star[1].x == 70));
-    CHECK((MOX::star[1].y == 80));
-    CHECK((MOX::star[0].wormhole_star_id == 1));
-    CHECK((MOX::star[1].wormhole_star_id == 0));
+    CHECK((test_stars::At_Position(1).x == 70));
+    CHECK((test_stars::At_Position(1).y == 80));
+    CHECK(test_stars::At_Position(1).id != game::id_star{1});
+    CHECK_FALSE(game::current_state.stars.contains(game::id_star{1}));
+    CHECK(test_stars::Record(0).wormhole_star_id == test_stars::At_Position(1).id);
+    CHECK((static_cast<int32_t>(test_stars::At_Position(1).wormhole_star_id.id) == 0));
+    CHECK(static_cast<int16_t>(game::current_state.planets.size()) == live_count);
+    CHECK(candidate.next_planet_id == first_new + 2);
+    CHECK_FALSE(candidate.planets.contains(game::id_planet{first_new}));
+    CHECK(candidate.planet_order.back() == game::id_planet{first_new + 1});
+    CHECK(candidate.planets.at(game::id_planet{first_new + 1}).star_id == test_stars::At_Position(1).id);
 
     TEST_LUA_GAME::Reset_();
     orion2re::lua::Reset_Mod_Runtimes();
@@ -1752,7 +1795,7 @@ TEST_CASE("Lua network state replacement commits atomically") {
         &diagnostic));
     REQUIRE(orion2re::lua::Set_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Active_Game_Traits(),
-        1,
+        game::id_player{1},
         "scavenger",
         true));
     orion2re::lua::game::Restore_Legacy_Ship_Generations();
@@ -1778,7 +1821,7 @@ TEST_CASE("Lua network state replacement commits atomically") {
         &diagnostic));
     REQUIRE(orion2re::lua::Set_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Active_Game_Traits(),
-        1,
+        game::id_player{1},
         "scavenger",
         false));
     REQUIRE(orion2re::lua::game::Advance_Ship_Generation(0));
@@ -1791,7 +1834,7 @@ TEST_CASE("Lua network state replacement commits atomically") {
     REQUIRE(orion2re::lua::Prepare_Lua_Network_State(
         network_state.data(),
         network_state_size,
-        static_cast<uint32_t>(MOX::NUM_SHIPS),
+        static_cast<uint32_t>(static_cast<int16_t>(game::current_state.ship_slots.size())),
         &transaction,
         &diagnostic));
     std::vector<uint8_t> before_commit;
@@ -1800,7 +1843,7 @@ TEST_CASE("Lua network state replacement commits atomically") {
     CHECK(before_commit == changed_storage);
     CHECK_FALSE(orion2re::lua::Has_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Active_Game_Traits(),
-        1,
+        game::id_player{1},
         "scavenger"));
     CHECK(orion2re::lua::game::Ship_Generation(0) == 2);
 
@@ -1812,7 +1855,7 @@ TEST_CASE("Lua network state replacement commits atomically") {
     CHECK(restored_storage == captured_storage);
     CHECK(orion2re::lua::Has_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Active_Game_Traits(),
-        1,
+        game::id_player{1},
         "scavenger"));
     CHECK(orion2re::lua::game::Ship_Generation(0) == 1);
 
@@ -1820,7 +1863,7 @@ TEST_CASE("Lua network state replacement commits atomically") {
     CHECK_FALSE(orion2re::lua::Prepare_Lua_Network_State(
         network_state.data(),
         network_state_size,
-        static_cast<uint32_t>(MOX::NUM_SHIPS),
+        static_cast<uint32_t>(static_cast<int16_t>(game::current_state.ship_slots.size())),
         &transaction,
         &diagnostic));
     CHECK(transaction == nullptr);
@@ -1910,7 +1953,7 @@ TEST_CASE("Lua new-game setup callbacks execute only on the gameplay host") {
     orion2re::lua::s_lua_network_state_transaction* transaction = nullptr;
     REQUIRE(orion2re::lua::Prepare_Lua_Network_State(network_state.data(),
         network_state_size,
-        static_cast<uint32_t>(MOX::NUM_SHIPS),
+        static_cast<uint32_t>(static_cast<int16_t>(game::current_state.ship_slots.size())),
         &transaction,
         &diagnostic));
     orion2re::lua::Commit_Lua_Network_State(&transaction);
@@ -2288,6 +2331,8 @@ TEST_CASE("population growth rules use package order and immutable context") {
         "high",
         "main.lua",
         "rules.modify('population.growth', function(context, value)\n"
+        "  assert(context.colony_id == 70000)\n"
+        "  assert(context.planet_id == 90000)\n"
         "  return value * 2\n"
         "end)\n");
     std::vector<config::s_mod_manifest> packages = {
@@ -2313,9 +2358,9 @@ TEST_CASE("population growth rules use package order and immutable context") {
     const auto prior_game_type = MOX::game_type;
     MOX::game_type = 0;
     orion2re::lua::game::s_population_growth_context context;
-    context.colony_id = 1;
-    context.planet_id = 2;
-    context.owner_id = 0;
+    context.colony_id = game::id_colony{70000};
+    context.planet_id = game::id_planet{90000};
+    context.owner_id = game::id_player{0};
     context.race_id = 0;
     context.race_population = 3;
     context.total_population = 4;
@@ -2486,8 +2531,8 @@ TEST_CASE("combat beam damage rules use package order and immutable context") {
     const auto prior_game_type = MOX::game_type;
     MOX::game_type = 0;
     orion2re::lua::game::s_combat_beam_damage_context context;
-    context.attacker_player_id = 2;
-    context.target_player_id = 1;
+    context.attacker = game::owner_slot{2};
+    context.target = game::owner_slot{1};
     context.weapon_id = 7;
     context.beam_ordinal = 1;
     context.beam_count = 3;
@@ -2548,34 +2593,34 @@ TEST_CASE("planet generated callbacks compose writes in package order") {
 
     const auto prior_game_type = MOX::game_type;
     MOX::game_type = 0;
-    MOX::planet_count = 2;
-    MOX::NUM_STARS = 2;
-    MOX::planet[1].star_index = 1;
-    MOX::planet[1].orbit = 3;
-    MOX::planet[1].planet_type = PLANET_TYPE_PLANET;
-    MOX::planet[1].size = PLANET_SIZE_SMALL;
-    MOX::planet[1].gravity_class = PLANET_GRAVITY_LOW_G;
-    MOX::planet[1].climate = PLANET_CLIMATE_BARREN;
-    MOX::planet[1].mineral_class = MINERAL_RESOURCE_POOR;
-    MOX::planet[1].planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-    MOX::star[1].planet_index[3] = 1;
-    const orion2re::lua::game::s_planet_generated_event event = {1};
+    test_planets::Resize_Dense(2);
+    test_stars::Resize(2);
+    test_planets::Record(1).star_id = game::id_star{static_cast<uint32_t>(1)};
+    test_planets::Record(1).orbit = 3;
+    test_planets::Record(1).planet_type = PLANET_TYPE_PLANET;
+    test_planets::Record(1).size = PLANET_SIZE_SMALL;
+    test_planets::Record(1).gravity_class = PLANET_GRAVITY_LOW_G;
+    test_planets::Record(1).climate = PLANET_CLIMATE_BARREN;
+    test_planets::Record(1).mineral_class = MINERAL_RESOURCE_POOR;
+    test_planets::Record(1).planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
+    test_stars::Record(1).orbit_planet_ids[3] = game::id_planet{1};
+    const orion2re::lua::game::s_planet_generated_event event = {game::id_planet{1}};
     orion2re::lua::game::Planet_Generated(&event);
-    CHECK(MOX::planet[1].mineral_class == MINERAL_RESOURCE_ABUNDANT);
-    CHECK(MOX::planet[1].gravity_class == PLANET_GRAVITY_NORMAL_G);
+    CHECK(test_planets::Record(1).mineral_class == MINERAL_RESOURCE_ABUNDANT);
+    CHECK(test_planets::Record(1).gravity_class == PLANET_GRAVITY_NORMAL_G);
 
     MOX::game_type = 3;
-    MOX::planet[1].mineral_class = MINERAL_RESOURCE_POOR;
-    MOX::planet[1].gravity_class = PLANET_GRAVITY_LOW_G;
+    test_planets::Record(1).mineral_class = MINERAL_RESOURCE_POOR;
+    test_planets::Record(1).gravity_class = PLANET_GRAVITY_LOW_G;
     {
         orion2re::lua::game::s_network_new_game_host_scope host_setup;
         orion2re::lua::game::Planet_Generated(&event);
     }
-    CHECK(MOX::planet[1].mineral_class == MINERAL_RESOURCE_ABUNDANT);
-    MOX::planet[1].mineral_class = MINERAL_RESOURCE_POOR;
-    MOX::planet[1].gravity_class = PLANET_GRAVITY_LOW_G;
+    CHECK(test_planets::Record(1).mineral_class == MINERAL_RESOURCE_ABUNDANT);
+    test_planets::Record(1).mineral_class = MINERAL_RESOURCE_POOR;
+    test_planets::Record(1).gravity_class = PLANET_GRAVITY_LOW_G;
     orion2re::lua::game::Planet_Generated(&event);
-    CHECK(MOX::planet[1].gravity_class == PLANET_GRAVITY_LOW_G);
+    CHECK(test_planets::Record(1).gravity_class == PLANET_GRAVITY_LOW_G);
     MOX::game_type = prior_game_type;
     orion2re::lua::Reset_Mod_Runtimes();
     Shutdown_Module_Files_(&files);
@@ -2619,12 +2664,12 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
         active_runtime, "game.initialized", nullptr, nullptr, &result));
     REQUIRE(orion2re::lua::Set_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Active_Game_Traits(),
-        1,
+        game::id_player{1},
         "scavenger",
         true));
     CHECK_FALSE(orion2re::lua::Set_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Active_Game_Traits(),
-        MAX_PLAYERS,
+        game::id_player{MAX_PLAYERS},
         "scavenger",
         true));
 
@@ -2634,11 +2679,52 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
     REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(
         &captured, &diagnostic));
     REQUIRE(captured.trait_assignments.size() == 1);
-    CHECK(captured.trait_assignments[0].player_id == 1);
+    CHECK(captured.trait_assignments[0].player_id == game::id_player{1});
     CHECK(captured.trait_assignments[0].trait_id == "scavenger");
     REQUIRE(captured.ship_generation_count == 2);
     CHECK(captured.ship_generations[0] == 1);
     CHECK(captured.ship_generations[1] == 1);
+    {
+        auto detached = std::make_unique<game::s_game>();
+        auto& runtime = game::Ensure_Game_Runtime(*detached);
+        orion2re::lua::s_lua_mod_runtime_set* mods = nullptr;
+        REQUIRE(orion2re::lua::Stage_Mod_Runtimes(
+            &packages, &limits, &runtime.lua.registry, &mods, &config_diagnostic));
+        runtime.lua.mods = {mods, &orion2re::lua::Destroy_Mod_Runtime_Set};
+        ship_slots::Resize(detached->world, 1);
+        detached->world.ship_generations[0] = 77;
+        orion2re::lua::s_lua_save_snapshot detached_capture;
+        REQUIRE(orion2re::lua::Capture_Lua_Save_Snapshot(*detached, &detached_capture, &diagnostic));
+        REQUIRE(detached_capture.storage.size() == 1);
+        REQUIRE(captured.storage.size() == 1);
+        CHECK(detached_capture.storage[0].bytes != captured.storage[0].bytes);
+        CHECK(detached_capture.trait_assignments.empty());
+        CHECK(detached_capture.ship_generation_count == 1);
+        CHECK(detached_capture.ship_generations[0] == 77);
+        CHECK(game::current_state.ship_generations[0] == 1);
+
+        std::vector<uint8_t> network(orion2re::lua::LUA_NETWORK_MAX_BYTES);
+        uint32_t network_size = 0;
+        REQUIRE(orion2re::lua::Capture_Lua_Network_State(*detached,
+            network.data(), network.size(), &network_size, &diagnostic));
+        SERIAL::Reader_ network_reader(network.data(), network_size, "network ownership underflow", true);
+        network_reader.Skip(8); // Magic, version, and header size.
+        REQUIRE(network_reader.Read_Uint32() == 1); // Packages.
+        CHECK(network_reader.Read_Uint32() == 0); // No separate RNG records.
+        const auto package_size = network_reader.Read_Uint32();
+        network_reader.Skip(package_size);
+        CHECK(network_reader.Read_Uint32() == detached_capture.storage[0].storage_version);
+        const auto storage_size = network_reader.Read_Uint32();
+        REQUIRE(storage_size == detached_capture.storage[0].bytes.size());
+        REQUIRE(network_reader.Remaining() >= storage_size);
+        CHECK(std::memcmp(network_reader.Ptr(), detached_capture.storage[0].bytes.data(), storage_size) == 0);
+        network_reader.Skip(storage_size);
+        CHECK(network_reader.Read_Uint32() == 0); // Detached trait assignments.
+        REQUIRE(network_reader.Read_Uint32() == 1);
+        CHECK(network_reader.Read_Uint64() == 77);
+        CHECK(network_reader.Remaining() == 0);
+        CHECK_FALSE(network_reader.Failed());
+    }
     const uint32_t encoded_size =
         orion2re::lua::Lua_Save_Snapshot_Size(&captured);
     REQUIRE(encoded_size != 0);
@@ -2691,7 +2777,7 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
         &decoded, &restored_registry, restored, &diagnostic));
     CHECK(orion2re::lua::Has_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Game_Traits(restored),
-        1,
+        game::id_player{1},
         "scavenger"));
 
     s_event_observation observation;

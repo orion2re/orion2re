@@ -1,27 +1,23 @@
 #pragma once
 
 namespace MSG_ {
-    extern uint8_t first_msg[MAX_PLAYERS];
-    extern uint8_t n_msgs[MAX_PLAYERS];
-    extern s_MSG msgs[MAX_MESSAGES];
-    extern uint8_t max_msgs[MAX_PLAYERS];
 
     void __cdecl Allocate_Msg_Slots();
-    int16_t __cdecl N_Msgs_For_Player(int16_t player_idx);
+    void Allocate_Msg_Slots(game::s_game_state& state);
+    int16_t __cdecl N_Msgs_For_Player(game::id_player player);
 
-    void __cdecl Add_Msg(s_MSG msg, int16_t plr_idx);
+    void __cdecl Add_Msg(s_MSG msg, game::id_player recipient);
 
-    int16_t __cdecl First_Msg_For_Player(int16_t player_idx);
+    int16_t __cdecl First_Msg_For_Player(game::id_player player);
 
     char* __cdecl Load_Msg_Strings(char* native_msg);
 
     void __cdecl Add_Ongoing_Event_Msgs();
+    /** Queues notices from persisted game events only, without consulting the wall clock. */
+    void Add_Ongoing_Event_Msgs(game::s_game_state& state);
 
-    void __cdecl Add_Peace_Ended_Msg(int player_i, int player_j);
-
-    void __cdecl Add_Peace_Msg(int32_t player_a_idx, int32_t player_b_idx);
-
-    void __cdecl Add_Diplomacy_Msg(int16_t plr_a, int16_t plr_b, int16_t diplomacy_idx);
+    void Add_Peace_Ended_Msg(game::s_game_state& state, game::id_player first, game::id_player second);
+    void Add_Diplomacy_Turn_Summary_Messages(game::s_game_state& state, game::id_player viewer);
 
     extern char* msg_artifacts_fmt;
     extern char* msg_colony_your_rebellion_lost_fmt;
@@ -94,13 +90,18 @@ namespace MSG_ {
 
     void __cdecl sprintf_msg(char* out_text, uint32_t out_text_size, s_MSG* msg);
 
+    inline void sprintf_msg(char* out_text, uint32_t out_text_size, const s_message* msg) {
+        auto view = msg->View();
+        sprintf_msg(out_text, out_text_size, &view);
+    }
+
     void __cdecl Add_Msg_All(s_MSG msg);
 
     int8_t __cdecl Goto_Msg_Colony(s_MSG* msg);
 
-    void __cdecl Add_Nonaggression_Msg(int16_t plr_a, int16_t plr_b);
+    inline int8_t Goto_Msg_Colony(const s_message* msg) {
+        auto view = msg->View();
+        return Goto_Msg_Colony(&view);
+    }
 
-    void __cdecl Add_Alliance_Msg(uint32_t player_a_idx, uint32_t player_b_idx);
-
-    void __cdecl Add_War_Msg(int32_t player_a, int32_t player_b);
 } // namespace MSG_

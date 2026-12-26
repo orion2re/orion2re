@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../fixtures/star_roster.h"
 
 #include "doctest/doctest.h"
 
@@ -52,8 +53,8 @@ DOCTEST_TEST_CASE("galaxy size classification uses configured classic star count
         MAPGEN::star_count_by_galaxy_size[4],
         MAPGEN::star_count_by_galaxy_size[5],
     };
-    const int16_t previous_num_stars = MOX::NUM_STARS;
-    const int8_t previous_galaxy_size = MOX::settings.galaxy_size;
+    const int16_t previous_num_stars = std::ssize(game::current_state.stars);
+    const auto previous_galaxy_size = game::current_state.rules.galaxy_size;
     MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_SMALL] = 4;
     MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_MEDIUM] = 8;
     MAPGEN::star_count_by_galaxy_size[GALAXY_SIZE_LARGE] = 16;
@@ -73,21 +74,21 @@ DOCTEST_TEST_CASE("galaxy size classification uses configured classic star count
         {72, GALAXY_SIZE_HUGE},
     };
     for (const s_classification_case& test_case : cases) {
-        MOX::NUM_STARS = test_case.star_count;
+        test_stars::Resize(test_case.star_count);
         DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars() == test_case.expected_size);
     }
 
-    MOX::NUM_STARS = 73;
-    MOX::settings.galaxy_size = GALAXY_SIZE_MAXIMUM;
+    test_stars::Resize(73);
+    game::current_state.rules.galaxy_size = GALAXY_SIZE_MAXIMUM;
     DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars() == GALAXY_SIZE_MAXIMUM);
-    MOX::settings.galaxy_size = GALAXY_SIZE_CLUSTER;
+    game::current_state.rules.galaxy_size = GALAXY_SIZE_CLUSTER;
     DOCTEST_CHECK(HAROLD::Galaxy_Size_From_N_Stars() == GALAXY_SIZE_CLUSTER);
 
     for (int size = 0; size < GALAXY_SIZE_COUNT; ++size) {
         MAPGEN::star_count_by_galaxy_size[size] = previous_star_count[size];
     }
-    MOX::NUM_STARS = previous_num_stars;
-    MOX::settings.galaxy_size = previous_galaxy_size;
+    test_stars::Resize(previous_num_stars);
+    game::current_state.rules.galaxy_size = previous_galaxy_size;
 }
 
 DOCTEST_TEST_CASE("maximum zoom halves each visible map dimension by default") {
@@ -122,13 +123,17 @@ DOCTEST_TEST_CASE("maximum zoom can preserve the three wider classic zoom scales
 }
 
 DOCTEST_TEST_CASE("extended zoom changes star coordinates without shrinking the classic artwork") {
-    s_star_data test_star = {};
+    auto& world = game::current_state;
+    auto previous_stars = std::exchange(world.stars, {});
+    auto previous_order = std::exchange(world.star_order, {});
+    const auto previous_next_id = std::exchange(world.next_star_id, 0);
+    const auto previous_sorted = std::exchange(world.star_order_sorted, true);
+    test_stars::Resize(99);
+    auto& test_star = test_stars::Record(0);
     test_star.x = 360;
     test_star.y = 180;
     uint16_t dimensions[] = {33, 29, 25, 23, 21, 17};
     std::swap(dimensions, MOX::star_fields_dim);
-    s_star_data* previous_stars = std::exchange(MOX::star, &test_star);
-    const int16_t previous_star_count = std::exchange(MOX::NUM_STARS, 99);
     const int16_t previous_map_x = std::exchange(MOX::cur_map_x, 60);
     const int16_t previous_map_y = std::exchange(MOX::cur_map_y, 30);
     const int16_t previous_zoom_count = std::exchange(MOX::max_zoom_count, 3);
@@ -168,8 +173,10 @@ DOCTEST_TEST_CASE("extended zoom changes star coordinates without shrinking the 
     MOX::max_zoom_count = previous_zoom_count;
     MOX::cur_map_y = previous_map_y;
     MOX::cur_map_x = previous_map_x;
-    MOX::NUM_STARS = previous_star_count;
-    MOX::star = previous_stars;
+    world.stars = std::move(previous_stars);
+    world.star_order = std::move(previous_order);
+    world.next_star_id = previous_next_id;
+    world.star_order_sorted = previous_sorted;
     std::swap(dimensions, MOX::star_fields_dim);
 }
 

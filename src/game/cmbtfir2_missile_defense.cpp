@@ -11,29 +11,48 @@ namespace CMBTFIR2 {
         has_artemis_random_seed = true;
     }
 
+    bool Apply_Strategic_Artemis_Net(game::s_game_state& world, game::s_combat_context& battle) {
+        bool destroyed_all = true;
+        for (int16_t i = 1; i < battle.combat_total_ship_count; ++i) {
+            auto& ship = battle.qcombat_data[i];
+            if (artemis_system_net.trigger_chance[ship.size] < game_random::Random(world, 100)) {
+                destroyed_all = false;
+                continue;
+            }
+            const auto damage = static_cast<int16_t>(game_random::Random(world, 201) + 74);
+            const auto shield = ship.shield_id;
+            ship.shield_id = SHIELD_NO_SHIELD;
+            COMBAT::Apply_Damage_To_Qship(ship, damage);
+            ship.shield_id = shield;
+            if (ship.status != 1) {
+                destroyed_all = false;
+            } else {
+                ship.status = 2;
+                --battle.combat_attacker_count;
+            }
+        }
+        return destroyed_all;
+    }
+
     bool __cdecl Apply_Combat_Artemis_Net(char strategic) {
         if (has_artemis_random_seed && (MOX::game_type == 2 || MOX::game_type == 3)) {
             game_random::Set_Random_Seed(artemis_random_seed);
         }
+        if (strategic != 0) return Apply_Strategic_Artemis_Net(game::current_state, game::current_combat);
 
         int16_t ship_idx = 1;
         bool is_active = true;
 
         if (ship_idx < MOX::combat_total_ship_count) {
             do {
-                int16_t size_class;
-                if (strategic == 0) {
-                    size_class = MOX::combat_data[ship_idx].size_class;
-                } else {
-                    size_class = MOX::qcombat_data[ship_idx].size;
-                }
+                const auto size_class = MOX::combat_data[ship_idx].size_class;
 
                 int16_t chance = artemis_system_net.trigger_chance[size_class];
                 int32_t roll = game_random::Random(100);
 
                 if (chance < roll) {
                     is_active = false;
-                } else if (strategic == 0) {
+                } else {
                     // Tactical combat
                     for (int i = 0; i < 4; ++i) {
                         MOX::combat_data[ship_idx].shield_arc_current[i] = 0;
@@ -59,21 +78,6 @@ namespace CMBTFIR2 {
                         }
                     } else {
                         MOX::combat_data[ship_idx].unit_status = 5; // Destroyed
-                    }
-                } else {
-                    // Strategic combat
-                    int16_t shield_id = MOX::qcombat_data[ship_idx].shield_id;
-                    int16_t damage = (int16_t)(game_random::Random(0xC9) + 0x4A); // Random(201) + 74
-
-                    MOX::qcombat_data[ship_idx].shield_id = SHIELD_NO_SHIELD;
-                    COMBAT::Apply_Damage_To_Qship(ship_idx, damage);
-                    MOX::qcombat_data[ship_idx].shield_id = shield_id;
-
-                    if (MOX::qcombat_data[ship_idx].status != 1) { // 1 = Destroyed?
-                        is_active = false;
-                    } else {
-                        MOX::qcombat_data[ship_idx].status = 2; // Inactive?
-                        MOX::combat_attacker_count--;
                     }
                 }
                 ship_idx++;

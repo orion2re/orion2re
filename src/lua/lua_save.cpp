@@ -1,4 +1,5 @@
 #include "lua/lua_save.h"
+#include "game/game_runtime.h"
 
 #include <algorithm>
 #include <limits>
@@ -6,10 +7,13 @@
 
 #include "config/semantic_version.h"
 #include "game/consts.h"
+#include "game/game_state.h"
 #include "game/serialization.h"
 #include "lua/lua_game_ship_identity.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_game_traits.h"
+
+using game::current_state;
 
 namespace orion2re::lua {
     namespace {
@@ -61,7 +65,7 @@ namespace orion2re::lua {
         bool Trait_Assignment_Less(
             const s_lua_saved_trait_assignment& left,
             const s_lua_saved_trait_assignment& right) {
-            return left.player_id < right.player_id ||
+            return left.player_id.id < right.player_id.id ||
                 (left.player_id == right.player_id &&
                     left.trait_id < right.trait_id);
         }
@@ -470,11 +474,21 @@ namespace orion2re::lua {
 
     bool Capture_Lua_Save_Snapshot(s_lua_save_snapshot* snapshot,
         std::string* diagnostic) {
+        return Capture_Lua_Save_Snapshot(::game::current_game, snapshot, diagnostic);
+    }
+
+    bool Capture_Lua_Save_Snapshot(const ::game::s_game& game,
+        s_lua_save_snapshot* snapshot, std::string* diagnostic) {
         if (snapshot == nullptr || diagnostic == nullptr) return false;
         *snapshot = {};
         diagnostic->clear();
-        snapshot->registry = *Get_Active_Registry();
-        const s_lua_game_traits* traits = Get_Active_Game_Traits();
+        if (!game.runtime || !game.runtime->lua.mods) {
+            *diagnostic = "world has no bound Lua runtime";
+            return false;
+        }
+        auto* runtimes = game.runtime->lua.mods.get();
+        snapshot->registry = game.runtime->lua.registry;
+        const s_lua_game_traits* traits = Get_Game_Traits(runtimes);
         const size_t assignment_count =
             Get_Player_Race_Trait_Assignment_Count(traits);
         if (assignment_count > LUA_SAVE_MAX_RECORD_COUNT) {
@@ -495,17 +509,14 @@ namespace orion2re::lua {
         std::sort(snapshot->trait_assignments.begin(),
             snapshot->trait_assignments.end(),
             Trait_Assignment_Less);
-        size_t generation_count = 0;
-        if (!game::Capture_Ship_Generations(
-                snapshot->ship_generations,
-                MAX_SHIPS,
-                &generation_count)) {
+        const auto generation_count = game.world.ship_slots.size();
+        if (generation_count > MAX_SHIPS) {
             *diagnostic = "unable to capture Lua ship generations";
             return false;
         }
         snapshot->ship_generation_count =
             static_cast<uint32_t>(generation_count);
-        const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
+        std::copy_n(game.world.ship_generations.begin(), generation_count, snapshot->ship_generations);
         const size_t count = Get_Mod_Runtime_Count(runtimes);
         if (count != snapshot->registry.runtime_packages.size()) {
             *diagnostic = "active Lua runtime and identity package counts differ";
@@ -573,7 +584,7 @@ namespace orion2re::lua {
             static_cast<uint32_t>(snapshot->trait_assignments.size()));
         for (const s_lua_saved_trait_assignment& assignment :
             snapshot->trait_assignments) {
-            writer->Write_Int16(assignment.player_id);
+            writer->Write_Int16(static_cast<int16_t>(assignment.player_id.id));
             Write_String(writer, assignment.trait_id);
         }
         writer->Write_Uint32(snapshot->ship_generation_count);
@@ -629,9 +640,10 @@ namespace orion2re::lua {
                  ++index) {
                 s_lua_saved_trait_assignment& assignment =
                     snapshot->trait_assignments[index];
-                if (!Read_I16(&section, &assignment.player_id) ||
-                    assignment.player_id < 0 ||
-                    assignment.player_id >= MAX_PLAYERS ||
+                int16_t slot = -1;
+                const bool has_slot = Read_I16(&section, &slot);
+                assignment.player_id = ::game::id_player{static_cast<uint32_t>(slot)};
+                if (!has_slot || assignment.player_id.id >= MAX_PLAYERS ||
                     !Read_String(&section, &assignment.trait_id) ||
                     (index != 0 &&
                         !Trait_Assignment_Less(
@@ -647,7 +659,7 @@ namespace orion2re::lua {
             if (!Read_U32(&section, &snapshot->ship_generation_count) ||
                 snapshot->ship_generation_count > MAX_SHIPS ||
                 snapshot->ship_generation_count !=
-                    static_cast<uint32_t>(MOX::NUM_SHIPS) ||
+                    static_cast<uint32_t>(static_cast<int16_t>(current_state.ship_slots.size())) ||
                 section.Remaining() <
                     snapshot->ship_generation_count * sizeof(uint64_t)) {
                 *diagnostic = "invalid Lua ship generation count";

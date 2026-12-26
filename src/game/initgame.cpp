@@ -1,7 +1,10 @@
 #include "pch.h"
 #include "game/game_origin.h"
+#include "ship_slots.h"
 
-#include "legacy_world.h"
+#include "leader_serialization.h"
+#include "legacy_ids.h"
+#include "ship_ids.h"
 #include "string_overrides.h"
 
 #include "lua/lua_game.h"
@@ -9,25 +12,14 @@
 
 namespace INITGAME {
 
-    /**
-     * Initializes the ship data array. 
-     * Zeroes out the entire ship array, then sets default status,
-     * location, and officer values for each.
-     */
     void Init_Ships_Array() {
         orion2re::lua::game::Reset_Ship_Generations();
-        memset(MOX::ship, 0, MAX_SHIPS * sizeof(s_ship_data));
-
-        for (MOX::NUM_SHIPS = 0; MOX::NUM_SHIPS < MAX_SHIPS; ++MOX::NUM_SHIPS) {
-            s_ship_data& ship = MOX::ship[MOX::NUM_SHIPS];
-            ship.status = 5;
-            ship.location = -1;
-            ship.officer_index = -1;
-        }
-
-        // Reset ship count to 0 and perform slot allocation logic
-        MOX::NUM_SHIPS = 0;
-        SHIPMOVE::Allocate_New_Ship_Slots();
+        game::current_state.ships.clear();
+        game::current_state.ship_slots.clear();
+        game::current_state.spare_ship_owners.fill({});
+        game::current_state.creation_budget = {};
+        // Setup is host-only. Issue multiplayer allowances after the initial galaxy exists.
+        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
     }
 
     /**
@@ -35,17 +27,7 @@ namespace INITGAME {
      * Clears the entire array and sets initial sentinel values for owner, planet, and officer.
      */
     void Init_Colonies_Array() {
-        memset(MOX::colony, 0, MAX_COLONIES * sizeof(s_colony));
-
-        for (MOX::NUM_COLONIES = 0; MOX::NUM_COLONIES < MAX_COLONIES; ++MOX::NUM_COLONIES) {
-            s_colony& colony = MOX::colony[MOX::NUM_COLONIES];
-
-            colony.planet = -1;
-            colony.owner = -1;
-            colony.officer = -1;
-        }
-
-        MOX::NUM_COLONIES = 0;
+        game::Reset_Colonies(game::current_state);
     }
 
     /**
@@ -137,11 +119,10 @@ namespace INITGAME {
             return false;
         }
         AIDATA::Reset(&AIDATA::state);
-        game::current = legacy_world::World();
         orion2re::lua::game::Reset_Semantic_State();
         const bool random_player_count =
             num_players == NEW_GAME_RANDOM_PLAYER_COUNT;
-        num_players = Resolve_New_Game_Player_Count(num_players, MOX::player);
+        num_players = Resolve_New_Game_Player_Count(num_players, game::current_state.players.data());
         if (random_player_count) {
             MOX::settings.number_of_players = NEW_GAME_RANDOM_PLAYER_COUNT;
         }
@@ -150,10 +131,12 @@ namespace INITGAME {
         int16_t map_index = 0;
         int16_t generation_success;
 
-        MOX::settings.start_of_game_seed = game_random::Get_Random_Seed();
+        auto& rules = game::current_state.rules;
+        rules = MOX::Read_Rules(MOX::settings);
+        rules.start_of_game_seed = game_random::Get_Random_Seed();
         MOX2::Set_Game_Seed();
-        MOX::stardate = 35000;
-        MOX::NUM_PLAYERS = num_players;
+        game::current_state.stardate = 35000;
+        game::current_state.player_count = num_players;
 
         Init_Ships_Array();
         RUSS::Mox_Update();
@@ -161,15 +144,14 @@ namespace INITGAME {
         RUSS::Mox_Update();
 
         // Clear antaran invasion data (66 bytes)
-        memset(&MOX::antarans, 0, sizeof(MOX::antarans));
-        antarans::Reset_Fleet_Runtime();
+        game::current_state.antarans = {};
         RUSS::Mox_Update();
 
         if (MOX::game_type != 2) {
-            MOX::PLAYER_NUM = 0;
+            MOX::local_player = game::id_player{0};
         }
 
-        Init_Leaders();
+        Init_Leaders(game::current_state);
         RUSS::Mox_Update();
         Init_Players();
         RUSS::Mox_Update();
@@ -178,26 +160,30 @@ namespace INITGAME {
         MSG_::Allocate_Msg_Slots();
 
         MOX2::Set_Game_Seed();
-        MOX::settings.start_of_game_seed = game_random::Get_Random_Seed();
+        rules.start_of_game_seed = game_random::Get_Random_Seed();
 
+        int16_t food_worlds[MAX_PLAYERS];
+        const auto generation = std::make_unique<MAPGEN::s_map_generation>();
+        const MAPGEN::s_map_generation_scope generation_binding(*generation);
         do {
-            MAPGEN::Universe_Generation((uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
+            MAPGEN::Universe_Generation(*generation, (uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
             RUSS::Mox_Update();
 
-            generation_success = HOMEGEN::Generate_Home_Worlds();
+            generation_success = HOMEGEN::Generate_Home_Worlds(food_worlds);
             RUSS::Mox_Update();
 
             if (generation_success != 0) {
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
                 platform::Toggle_Pages_Stub();
-                MAPGEN::Enforce_Configured_Planet_Max();
+                MAPGEN::Enforce_Configured_Planet_Max(food_worlds);
                 MAPGEN::Set_Black_Hole_Visited_Flags();
                 HAROLD::Confirm_Planet_And_Star_Index_Link(HAROLD::s_after_home_world_gen);
 
-                if (MOX::settings.starting_civilization_level ==
+                if (rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED) {
-                    ADVCIV::Advanced_Civilization_Colonies();
+                    ADVCIV::Advanced_Civilization_Colonies(game::current_state, generation->rolls,
+                        MOX2::user_wants_n_space_monsters != 0);
                     ADVCIV::Assign_Advanced_Civilization_Starting_Ships();
                 }
             }
@@ -221,7 +207,7 @@ namespace INITGAME {
                 map_index++;
                 RUSS::PFMT(0, 0x17, RUSS::s_Map_d, map_no);
 
-                RUSS::PFMT(0, 0x18, RUSS::s_Seed_ld, MOX::settings.start_of_game_seed);
+                RUSS::PFMT(0, 0x18, RUSS::s_Seed_ld, rules.start_of_game_seed);
                 capture::Screen_Flic_Capture();
             }
         } while (generation_success == 0);
@@ -230,23 +216,8 @@ namespace INITGAME {
             exitm::Exit_With_Message("done");
         }
 
-        RUSS::Mox_Update();
-        HOMEGEN::Make_System_Monsters();
-        RUSS::Mox_Update();
-        Make_System_Monsters_Into_Ships();
-        RUSS::Mox_Update();
-        MAPGEN::Generate_Wormhole_Links();
-        RUSS::Mox_Update();
-
-        if (MOX::settings.starting_civilization_level ==
-            STARTING_CIVILIZATION_LEVEL_ADVANCED) {
-            OFFICER::Allocate_Adv_Civ_Game_Officers();
-            RUSS::Mox_Update();
-        }
-
-        MAPGEN::Assign_Marooned_Heroes();
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        Seed_Galaxy_Encounters(game::current_state, food_worlds, generation->rolls,
+            MOX2::user_wants_n_space_monsters, MOX::cur_map_scale, SHIPS::Live_Nonplayer_Placement());
 
         std::string galaxy_diagnostic;
         if (!MAPGEN::Apply_Lua_Galaxy_Generator(&galaxy_diagnostic)) {
@@ -255,49 +226,17 @@ namespace INITGAME {
             exitm::Exit_With_Message(message.c_str());
         }
 
-        GEO::Initialize_Black_Hole_Blocks(45);
-        RUSS::Mox_Update();
-        GEO::Initialize_Star_In_Nebula_Info();
-        RUSS::Mox_Update();
-
-        MOX2::Init_Map_Defaults();
-        KEN::Ken_Init();
-        HAROLD::Harold_Init();
-        ERIC::Eric_Init();
-        BILL::Bill_Init();
-        MAINSCR::Update_Star_Owners();
-        RUSS::Mox_Update();
-
-        COLONIZE::Allocate_New_Colony_Slots();
-        RUSS::Mox_Update();
-        COLCALC::Twiddle_Initial_Homeworlds();
-        RUSS::Mox_Update();
-        SHIPMOVE::Allocate_New_Ship_Slots();
-        RUSS::Mox_Update();
-        COLCALC::Compute_All_Star_Colony_Stuff();
-        RUSS::Mox_Update();
-        TRADE::Process_Trade_And_Research_Agreements();
-        RUSS::Mox_Update();
-
-        if (MOX::settings.auto_select_colony != 0) {
-            Set_Initial_Colony_Auto_Selects();
-        }
-        RUSS::Mox_Update();
-        REPORT::Initialize_Reports();
-        RUSS::Mox_Update();
-        COLCALC::Init_Surrenders();
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        Bootstrap_Generated_World(game::current_state, MOX::local_player);
 
         FILEDEF::Save_Game_Settings();
         RUSS::Mox_Update();
         MOX2::Init_Map_Pictures_Default_();
 
         if (MOX::game_type == 0) {
-            FILEDEF::Save_Moo_Custom_Player_Data(MOX::player);
+            FILEDEF::Save_Moo_Custom_Player_Data(game::current_state.players.data());
         }
 
-        if (MOX::settings.starting_civilization_level ==
+        if (rules.starting_civilization_level ==
             STARTING_CIVILIZATION_LEVEL_POST_WARP) {
             TECHINIT::Grant_Postwarp_Technologies();
         }
@@ -309,71 +248,195 @@ namespace INITGAME {
             MAINSCR::Update_Star_Owners();
         }
         if (!finalization_succeeded) return false;
-        game_origin::state = game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());
+        if (MOX::game_type == 2 || MOX::game_type == 3) {
+            game::current_state.creation_budget.enabled = true;
+            game::current_state.creation_budget.peer = MOX::local_player;
+            COLONIZE::Allocate_New_Colony_Slots();
+            SHIPMOVE::Allocate_New_Ship_Slots();
+        }
+        game_origin::state = game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, game_origin::Local_Date());
         FILEDEF::Save_Game(9);
         RUSS::Mox_Update();
 
-        game_random::Set_Random_Seed(MOX::settings.start_of_game_seed);
+        game_random::Set_Random_Seed(rules.start_of_game_seed);
         return true;
     }
 
-    void __cdecl Init_Colony(int16_t colony_idx, int16_t planet_idx, uint8_t player_num) {
-        s_colony* colony = &MOX::colony[colony_idx];
+    bool Generate_Native_Campaign(game::s_game_state& state, const s_native_campaign_setup& setup) {
+        const auto& rules = state.rules;
+        if (&state == &game::current_state || state.player_count < 2 || state.player_count > MAX_PLAYERS ||
+            !state.stars.empty() || !state.planets.empty() || !state.colonies.empty() || !state.ships.empty() ||
+            rules.strategic_combat_flag != 1 || rules.starting_civilization_level < 0 ||
+            rules.starting_civilization_level >= STARTING_CIVILIZATION_LEVEL_COUNT ||
+            rules.galaxy_size < 0 || rules.galaxy_size >= GALAXY_SIZE_COUNT ||
+            setup.layout.star_count <= state.player_count || setup.max_attempts == 0 ||
+            setup.placement.map_scale <= 0 || setup.placement.star_width <= 0 || setup.placement.star_height <= 0 ||
+            (setup.viewer != game::NO_PLAYER && setup.viewer.id >= state.player_count)) return false;
 
-        // Zero-initialize the entire colony structure
-        memset(colony, 0, sizeof(s_colony));
+        auto initial = std::make_unique<game::s_game_state>();
+        initial->rules = rules;
+        initial->geometry = state.geometry;
+        initial->player_count = state.player_count;
+        initial->players = state.players;
+        initial->leaders = state.leaders;
+        initial->stardate = 35000;
+        initial->random_seed = rules.start_of_game_seed;
+        if (!Init_Players(*initial, setup.player_names)) return false;
+        MSG_::Allocate_Msg_Slots(*initial);
 
-        s_planet_data* planet = &MOX::planet[planet_idx];
-        planet->colony_index = colony_idx;
+        auto generation = std::make_unique<MAPGEN::s_map_generation>(setup.star_names);
+        auto layout = setup.layout;
+        layout.allow_monster_specials &= setup.requested_monsters != 0;
+        auto draft = std::make_unique<game::s_game_state>();
+        auto& world = *draft;
+        // Match the setup phase boundary: player rolls do not consume the layout stream.
+        auto layout_seed = rules.start_of_game_seed;
+        for (int attempt = 0; attempt < setup.max_attempts; ++attempt) {
+            world = *initial;
+            world.random_seed = layout_seed;
+            std::array<int16_t, MAX_PLAYERS> food_worlds;
+            if (!MAPGEN::Generate_Galaxy_Layout(world, *generation, layout) ||
+                !HOMEGEN::Generate_Home_Worlds(world, layout.scale, food_worlds)) {
+                layout_seed = world.random_seed;
+                continue;
+            }
 
-        colony->planet = planet_idx;
-        colony->owner = player_num;
-        colony->officer = -1;
+            const auto players = std::span(world.players).first(world.player_count);
+            if (!std::ranges::all_of(players, [&](const s_player& player) {
+                const auto home = world.planets.find(player.home_planet_id);
+                if (home == world.planets.end()) return false;
+                const auto colony = world.colonies.find(home->second.colony_id);
+                return colony != world.colonies.end() && colony->second.owner == player.id;
+            })) return false;
 
-        int16_t star_idx = planet->star_index;
-        // Mark the star system as visited/seen by the player
-        uint8_t visited_player_mask = (uint8_t)(1u << (player_num & 0x1f));
-        MOX::star[star_idx].visited |= visited_player_mask;
-
-        for (int32_t producing_idx = 0; producing_idx < (int32_t)(sizeof(colony->producing) / sizeof(colony->producing[0])); ++producing_idx) {
-            colony->producing[producing_idx] = COLONY_PRODUCTION_NONE;
+            MAPGEN::Enforce_Configured_Planet_Max(world, food_worlds);
+            MAPGEN::Set_Black_Hole_Visited_Flags(world);
+            if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
+                ADVCIV::Advanced_Civilization_Colonies(world, generation->rolls, layout.allow_monster_specials);
+            }
+            Seed_Galaxy_Encounters(world, food_worlds, generation->rolls, setup.requested_monsters,
+                layout.scale, setup.placement);
+            Bootstrap_Generated_World(world, setup.viewer);
+            if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_POST_WARP) {
+                const game::s_tech_grant_context context{rules.game_difficulty, rules.strategic_combat_flag,
+                    world.stardate, 0, rules.xenons_exist != 0};
+                TECHINIT::Grant_Postwarp_Technologies(world, context);
+            }
+            if (MAPGEN::Finalize_Native_Galaxy(world)) {
+                COLCALC::Compute_All_Star_Colony_Stuff(world);
+                COLCALC::Refresh_Colony_Economy(world);
+            }
+            world.random_seed = rules.start_of_game_seed;
+            state = std::move(world);
+            return true;
         }
-
-        colony->occupation_policy = 4;
-        colony->just_produced = COLONY_PRODUCTION_NONE;
+        return false;
     }
 
-    void __cdecl Init_Leaders() {
+    void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player) {
+        const bool live = &state == &game::current_state;
+        const auto service = [&] { if (live) RUSS::Mox_Update(); };
+        const auto reserve_locally = [&] { return !live || (MOX::game_type != 2 && MOX::game_type != 3); };
+
+        GEO::Initialize_Black_Hole_Blocks(state, 45);
+        service();
+        if (live) GEO::Initialize_Star_In_Nebula_Info();
+        else GEO::Initialize_Star_In_Nebula_Info(state);
+        service();
+
+        if (live) {
+            MOX2::Init_Map_Defaults();
+            KEN::Ken_Init();
+            HAROLD::Harold_Init();
+            ERIC::Eric_Init();
+        }
+        BILL::Bill_Init(state);
+        if (live) MAINSCR::Update_Star_Owners();
+        else for (auto& [key, star] : state.stars) star.owner = factions::From_Player(HAROLD::Star_Owner(state, key, local_player));
+        service();
+        if (reserve_locally()) COLONIZE::Allocate_New_Colony_Slots(state);
+        service();
+        COLCALC::Twiddle_Initial_Homeworlds(state);
+        service();
+        if (reserve_locally()) {
+            if (live) SHIPMOVE::Allocate_New_Ship_Slots();
+            else ship_slots::Allocate_Reservations(state, local_player, 0, state.stardate);
+        }
+        service();
+        COLCALC::Compute_All_Star_Colony_Stuff(state);
+        service();
+        TRADE::Process_Trade_And_Research_Agreements(state);
+        service();
+        if (live && MOX::settings.auto_select_colony != 0) Set_Initial_Colony_Auto_Selects();
+        service();
+        REPORT::Initialize_Reports(state);
+        service();
+        COLCALC::Init_Surrenders(state);
+        service();
+        service();
+    }
+
+    game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner) {
+        if (owner.id >= MAX_PLAYERS) return game::NO_COLONY;
+        auto& planet = state.planets.at(planet_id);
+        s_colony colony{.owner = owner, .planet_id = planet_id};
+        std::ranges::fill(colony.producing, COLONY_PRODUCTION_NONE);
+        colony.occupation_policy = 4;
+        colony.just_produced = COLONY_PRODUCTION_NONE;
+        if (colony_id == game::NO_COLONY) {
+            if (state.colonies.size() >= MAX_COLONIES) return game::NO_COLONY;
+            // Unscheduled creation must not claim an ID held by the round's reservation order.
+            for (const auto& ids : state.colony_reservations) {
+                if (!ids.empty()) state.next_colony_id = std::max(state.next_colony_id, ids.back().id + 1);
+            }
+            const auto created = game::Create_Colony(state, colony);
+            if (!created) return game::NO_COLONY;
+            colony_id = *created;
+        } else {
+            const auto existing = state.colonies.find(colony_id);
+            if (state.creation_budget.enabled && existing == state.colonies.end()) return game::NO_COLONY;
+            if (existing != state.colonies.end() && existing->second.planet_id != planet_id) return game::NO_COLONY;
+            if (!state.colonies.contains(colony_id) && state.colonies.size() >= MAX_COLONIES) return game::NO_COLONY;
+            colony.id = colony_id;
+            const auto [record, inserted] = state.colonies.insert_or_assign(colony.id, colony);
+            if (inserted) Place_New_Colony_In_Slot(state, colony.id);
+            state.next_colony_id = std::max(state.next_colony_id, colony_id.id + 1);
+        }
+        planet.colony_id = colony_id;
+
+        // Mark the star system as visited/seen by the player
+        state.stars.at(planet.star_id).visited.set(owner);
+
+        return colony_id;
+    }
+
+    void __cdecl Init_Leaders(game::s_game_state& state) {
         char lbx_filename[20];
         HAROLD::Get_Officer_Data_LBX_Name(lbx_filename);
 
-        void* leader_records = farload::Far_Reload_Data(lbx_filename, 0, MOX::screen_seg, 0, MAX_LEADERS, sizeof(s_leader_data));
-
-        memcpy(MOX::leaders, leader_records, MAX_LEADERS * sizeof(s_leader_data));
+        constexpr auto size = MAX_LEADERS * SERIAL::LEGACY_LEADER_BYTES;
+        const void* leader_records = farload::Far_Reload_Data(lbx_filename, 0, MOX::screen_seg, 0, MAX_LEADERS, SERIAL::LEGACY_LEADER_BYTES);
+        SERIAL::Reader_ reader(leader_records, size, "invalid leader resource");
+        if (!SERIAL::Read_Leader_State(state, reader, 7)) {
+            exitm::Exit_With_Message("invalid leader resource");
+        }
 
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            // Skill masks are misaligned in the packed leader record, so
-            // generate them in locals and store them afterward.
-            uint32_t special_skills;
-            uint32_t general_skills;
+            auto& leader = state.leaders.at(i);
             if (i == OFFICER::progression.special_leaders.random_skills_colony_leader_id) {
                 // Special handling for leader at index 41
-                OFFICER::Get_Random_Skills(&special_skills, &general_skills, 2, 5, 1);
-                MOX::leaders[i].special_skills = special_skills;
-                MOX::leaders[i].general_skills = general_skills;
+                OFFICER::Get_Random_Skills(&leader.special_skills, &leader.general_skills, 2, 5, 1);
             } else if (i == OFFICER::progression.special_leaders.random_skills_ship_officer_id) {
                 // Special handling for leader at index 52
-                OFFICER::Get_Random_Skills(&special_skills, &general_skills, 1, 5, 1);
-                MOX::leaders[i].special_skills = special_skills;
-                MOX::leaders[i].general_skills = general_skills;
+                OFFICER::Get_Random_Skills(&leader.special_skills, &leader.general_skills, 1, 5, 1);
             } else if (i == 65) {
                 // Special randomized tech application for leader at index 65
-                MOX::leaders[i].tech_application[0] = (uint8_t)game_random::Random(101);
-                MOX::leaders[i].tech_application[1] = (uint8_t)game_random::Random(102) + 101;
+                leader.tech_application[0] = (uint8_t)game_random::Random(101);
+                leader.tech_application[1] = (uint8_t)game_random::Random(102) + 101;
             }
 
             // Calculate and set the skill value for this leader.
-            MOX::leaders[i].skill_value = OFFICER::Officer_Skill_Value(i);
+            leader.skill_value = OFFICER::Officer_Skill_Value(leader);
 
             // Refresh systems after each leader update.
             RUSS::Mox_Update();
@@ -381,58 +444,86 @@ namespace INITGAME {
     }
 
     void Set_Initial_Colony_Auto_Selects() {
-        if (MOX::NUM_STARS <= 0) {
+        if (std::ssize(game::current_state.stars) <= 0) {
             return;
         }
 
-        for (int16_t star_idx = 0; star_idx < MOX::NUM_STARS; ++star_idx) {
+        for (int16_t star_idx = 0; star_idx < std::ssize(game::current_state.star_order); ++star_idx) {
+            const auto star_id = game::current_state.star_order[star_idx];
             // Initialize selection history to none (-1) for all planets in this system
             for (int planet_idx = 0; planet_idx < 8; ++planet_idx) {
-                MOX::star[star_idx].last_planet_selected[planet_idx] = -1;
+                game::current_state.stars.at(star_id).last_planet_selected[planet_idx] = -1;
             }
 
             // Determine and set the default auto-selection logic for this star
-            int16_t selected_planet_idx;
-            HACCESS::Set_Colony_Auto_Select_For_Star(star_idx, MOX::PLAYER_NUM, &selected_planet_idx);
+            game::id_planet selected_planet_idx;
+            HACCESS::Set_Colony_Auto_Select_For_Star(star_idx, MOX::local_player, &selected_planet_idx);
+        }
+    }
+
+    static void Make_System_Monsters_Into_Ships(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,
+        bool allow_monsters, const SHIPS::s_nonplayer_placement& placement) {
+        const auto spawn = [&](int16_t type, game::id_star id) {
+            if (state.ship_slots.size() < MAX_SHIPS) {
+                ship_slots::Reserve(state, state.ship_slots.size(), game::owner_slot{MAX_PLAYERS});
+            }
+            SHIPS::Build_Nonplayer_Ship(state, type, game::Destination_At_Row(state, game::Star_Row(state, id)), 0, placement);
+        };
+        // Process standard Space Monsters
+        for (const auto id : state.star_order) {
+            auto& star = state.stars.at(id);
+            if (star.system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
+                const auto type = static_cast<int16_t>(game_random::Random(state, 5) + 9);
+                const auto planet = HOMEGEN::Random_Planet(state, id);
+                if (planet != game::NO_PLANET) spawn(type, id);
+
+                // Restore previous special status from backup field and clear backup
+                star.system_special = star.twinkling1;
+                star.twinkling1 = 0;
+
+                if (planet != game::NO_PLANET) {
+                    HOMEGEN::Upgrade_Planet_Guarded_By_Monster(state, state.planets.at(planet), type, rolls, allow_monsters);
+                }
+            }
+        }
+
+        for (const auto id : state.star_order) {
+            if (state.stars.at(id).system_special == SYSTEM_SPECIAL_ORION_STAR) {
+                spawn(NONPLAYER_SHIP_TYPE_GUARDIAN, id);
+                break;
+            }
         }
     }
 
     void __cdecl Make_System_Monsters_Into_Ships() {
-        int16_t total_stars = MOX::NUM_STARS;
-        s_star_data* star_ptr = MOX::star;
-        s_star_data* end_ptr = &MOX::star[total_stars];
+        auto* generation = MAPGEN::s_map_generation_scope::Get();
+        MAPGEN::s_generation_rolls local;
+        Make_System_Monsters_Into_Ships(game::current_state, generation ? generation->rolls : local,
+            MOX2::user_wants_n_space_monsters != 0, SHIPS::Live_Nonplayer_Placement());
+    }
 
-        // Process standard Space Monsters
-        while (star_ptr < end_ptr) {
-            if (star_ptr->system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
-                int32_t ship_type = game_random::Random(5) + 9;
-                int16_t star_idx = (int16_t)(star_ptr - MOX::star);
-                int16_t planet_idx = HOMEGEN::Random_Planet(star_idx);
-
-                // Initialize monster ship owner to Neutral/Orion
-                MOX::ship[MOX::NUM_SHIPS].owner = 8;
-                SHIPS::Build_Nonplayer_Ship(ship_type, star_idx, 0);
-
-                // Restore previous special status from backup field and clear backup
-                star_ptr->system_special = star_ptr->twinkling1;
-                star_ptr->twinkling1 = 0;
-
-                HOMEGEN::Upgrade_Planet_Guarded_By_Monster(&MOX::planet[planet_idx], (int16_t)ship_type);
-            }
-            star_ptr++;
+    void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
+        MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
+        const SHIPS::s_nonplayer_placement& placement) {
+        const bool live = &state == &game::current_state;
+        const auto service = [&] { if (live) RUSS::Mox_Update(); };
+        service();
+        const auto requested = HOMEGEN::Make_System_Monsters(state, food_worlds, rolls.space_monsters,
+            live ? MOX2::user_wants_n_space_monsters : requested_monsters, live ? MOX::cur_map_scale : map_scale);
+        if (live) MOX2::user_wants_n_space_monsters = requested;
+        service();
+        Make_System_Monsters_Into_Ships(state, rolls, (live ? MOX2::user_wants_n_space_monsters : requested) != 0,
+            live ? SHIPS::Live_Nonplayer_Placement() : placement);
+        service();
+        MAPGEN::Generate_Wormhole_Links(state, rolls.wormholes);
+        service();
+        if (state.rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
+            OFFICER::Allocate_Adv_Civ_Game_Officers(state);
+            service();
         }
-
-        // Process Orion Star Guardian (Limit to one)
-        bool orion_spawned = false;
-        for (int16_t i = 0; i < total_stars; ++i) {
-            if (orion_spawned) break;
-
-            if (MOX::star[i].system_special == SYSTEM_SPECIAL_ORION_STAR) {
-                orion_spawned = true;
-                MOX::ship[MOX::NUM_SHIPS].owner = 8;
-                SHIPS::Build_Nonplayer_Ship(NONPLAYER_SHIP_TYPE_GUARDIAN, i, 0);
-            }
-        }
+        MAPGEN::Assign_Marooned_Heroes(state);
+        service();
+        service();
     }
 
 } // namespace INITGAME

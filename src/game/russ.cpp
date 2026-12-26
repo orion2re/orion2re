@@ -10,12 +10,7 @@ namespace RUSS {
     void __cdecl Assert_Settings() {
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count) {
-        auto choice = Choose_Weighted_Index_U8(weights, count > 0 ? (uint32_t)count : 0);
-        return choice ? (int16_t)*choice : -1;
-    }
-
-    std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count) {
+    std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count) {
         uint32_t total_weight = 0;
         for (uint32_t i = 0; i < count; ++i) {
             total_weight += weights[i];
@@ -25,7 +20,7 @@ namespace RUSS {
             return std::nullopt;
         }
 
-        uint16_t r = (uint16_t)game_random::Random(total_weight);
+        uint16_t r = (uint16_t)game_random::Random(state, total_weight);
         uint32_t index = 0;
 
         if (weights[index] < r) {
@@ -38,12 +33,29 @@ namespace RUSS {
         return index;
     }
 
+    std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count) {
+        return Choose_Weighted_Index_U8(game::current_state, weights, count);
+    }
+
+    int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count) {
+        auto choice = Choose_Weighted_Index_U8(state, weights, count > 0 ? (uint32_t)count : 0);
+        return choice ? (int16_t)*choice : -1;
+    }
+
+    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count) {
+        return Get_Weighted_Choice_Char(game::current_state, weights, count);
+    }
+
     int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count) {
         auto choice = Choose_Weighted_Index_U16(weights, count > 0 ? (uint32_t)count : 0);
         return choice ? (int16_t)*choice : -1;
     }
 
     std::optional<uint32_t> Choose_Weighted_Index_U16(const uint16_t* weights, uint32_t count) {
+        return Choose_Weighted_Index_U16(game::current_state, weights, count);
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& state, const uint16_t* weights, uint32_t count) {
         const uint8_t* bytes = (const uint8_t*)weights;
         uint32_t total_weight = 0;
 
@@ -57,7 +69,7 @@ namespace RUSS {
             return std::nullopt;
         }
 
-        uint32_t random_val = game_random::Random((int32_t)total_weight);
+        uint32_t random_val = game_random::Random(state, total_weight);
         uint32_t index = 0;
 
         if (unaligned::Load<uint16_t>(bytes + index * sizeof(uint16_t)) < random_val) {
@@ -72,11 +84,10 @@ namespace RUSS {
     }
 
     int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count) {
-        auto choice = Choose_Weighted_Index_U32(weights, count > 0 ? (uint32_t)count : 0);
-        return choice ? (int16_t)*choice : -1;
+        return Get_Weighted_Choice_Int(game::current_state, weights, count);
     }
 
-    std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count) {
+    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count) {
         const uint8_t* bytes = (const uint8_t*)weights;
         uint32_t total_weight = 0;
         for (uint32_t i = 0; i < count; ++i) {
@@ -87,7 +98,7 @@ namespace RUSS {
             return std::nullopt;
         }
 
-        uint32_t roll = game_random::Random((int32_t)total_weight);
+        uint32_t roll = game_random::Random(state, total_weight);
         uint32_t selected_index = 0;
 
         if (unaligned::Load<uint32_t>(bytes) < roll) {
@@ -98,6 +109,15 @@ namespace RUSS {
         }
 
         return selected_index;
+    }
+
+    std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count) {
+        return Choose_Weighted_Index_U32(game::current_state, weights, count);
+    }
+
+    int16_t Get_Weighted_Choice_Int(game::s_game_state& state, const uint32_t* weights, int16_t count) {
+        auto choice = Choose_Weighted_Index_U32(state, weights, count > 0 ? (uint32_t)count : 0);
+        return choice ? (int16_t)*choice : -1;
     }
 
     void __cdecl Release_All_Blocks(void* segment) {
@@ -130,8 +150,8 @@ namespace RUSS {
         if (MOX::game_type == 0) {
             RUSS::all_ai_game = 1;
 
-            if (MOX::player[MOX::PLAYER_NUM].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                Make_Player_Into_AI((int32_t)MOX::PLAYER_NUM);
+            if (game::current_state.players.at(MOX::local_player.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
+                Make_Player_Into_AI(MOX::local_player);
             }
 
             NETMOX::net.all_ai_game_sync_flag = 1;
@@ -177,13 +197,17 @@ namespace RUSS {
     }
 
     void __cdecl Shuffle_Sint(int16_t* data, int16_t count) {
+        Shuffle_Sint(game::current_state, data, count);
+    }
+
+    void Shuffle_Sint(game::s_game_state& state, int16_t* data, int16_t count) {
         if (count <= 0) {
             return;
         }
 
         uint8_t* bytes = (uint8_t*)data;
         for (int16_t i = 0; i < count; ++i) {
-            int32_t random_offset = game_random::Random((int32_t)count - i);
+            int32_t random_offset = game_random::Random(state, (int32_t)count - i);
 
             int16_t target_idx = (int16_t)(i + random_offset - 1);
 
@@ -200,8 +224,8 @@ namespace RUSS {
     }
 
     char* __cdecl Star_Name(int16_t star_index) {
-        if (star_index < MOX::NUM_STARS) {
-            return MOX::star[star_index].name;
+        if (star_index < std::ssize(game::current_state.stars)) {
+            return game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index)).name;
         }
         return (char*)"Antares";
     }
@@ -222,10 +246,14 @@ namespace RUSS {
             return;
         }
 
+        Shuffle(game::current_state, buffer, element_size, num_elements);
+    }
+
+    void Shuffle(game::s_game_state& state, void* buffer, int16_t element_size, int16_t num_elements) {
         if (num_elements > 0) {
             uint8_t swap_buffer[128];
             for (int16_t i = 0; i < num_elements; ++i) {
-                int32_t random_offset = game_random::Random((int32_t)num_elements - i);
+                int32_t random_offset = game_random::Random(state, (int32_t)num_elements - i);
                 int16_t j = i + (int16_t)random_offset - 1;
 
                 if (j != i) {
@@ -251,18 +279,19 @@ namespace RUSS {
         platform::Toggle_Pages_Stub();
     }
 
-    void __cdecl Make_Player_Into_AI(int32_t player_idx) {
-        MOX::player[player_idx].objectives = (uint8_t)game_random::Random(5);
+    void __cdecl Make_Player_Into_AI(game::id_player player) {
+        if (player.id >= MAX_PLAYERS) return;
+        game::current_state.players[player.id].objectives = (uint8_t)game_random::Random(5);
 
-        INITSHIP::Update_Player_Ship_Designs((int16_t)player_idx);
+        INITSHIP::Update_Player_Ship_Designs(player);
 
-        for (int16_t i = 0; i < MOX::NUM_COLONIES; ++i) {
-            if (MOX::colony[i].owner == player_idx) {
-                COLBLDG::Clear_Colony_Queue(i);
+        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+            if (roster_colony.owner == player) {
+                COLBLDG::Clear_Colony_Queue(game::current_state, roster_id);
             }
         }
 
-        COLCALC::Do_Player_Colony_Calculations((int16_t)player_idx);
+        COLCALC::Do_Player_Colony_Calculations(player);
     }
 
     int32_t __cdecl Compare_Ratios(uint32_t first_numerator, uint32_t first_denominator, uint32_t second_numerator, uint32_t second_denominator) {

@@ -1,7 +1,13 @@
 #pragma once
 
 #include <cstddef>
+#include <set>
 #include <vector>
+
+#include "game_state.h"
+#include "combat_context.h"
+#include "session_state.h"
+#include "tech_grant_context.h"
 
 typedef struct s_skill_data s_skill_data, *Ps_skill_data;
 
@@ -38,9 +44,7 @@ namespace MOX {
     extern int8_t big_icon_display_max_icons;
     extern int16_t big_icon_x_offset;
     extern int16_t big_icon_y_offset;
-    extern int16_t offpop_big_icon_selected;
     extern uint8_t drawing_officer_popup;
-    extern int16_t* fltscrn_ship_icon_selection_list;
     extern uint8_t look_at_colonies;
     extern s_big_icon* fltscrn_big_icon;
     extern uint8_t add_help_fields;
@@ -49,7 +53,7 @@ namespace MOX {
     extern uint8_t draw_expanding_box;
     extern uint8_t mainscr_palette;
     extern s_scroll_bar* scroll_bar;
-    extern int16_t fltscrn_stack_owner;
+    extern game::owner_slot fltscrn_stack_owner;
     extern uint8_t add_scrap_button;
     extern uint8_t skip_draw_ships;
     extern uint8_t fix_palette;
@@ -60,7 +64,7 @@ namespace MOX {
     extern uint8_t add_all_button;
     extern s_animation_header* fleet_all_button_seg;
     extern s_animation_header* fleet_return_button_seg;
-    extern int16_t old_fltscrn_stack_owner;
+    extern game::owner_slot old_fltscrn_stack_owner;
     extern s_animation_header* up_scroll_button_seg;
     extern s_animation_header* down_scroll_button_seg;
     extern s_animation_header* prev_fleet_button_seg;
@@ -71,9 +75,9 @@ namespace MOX {
     extern int16_t fltscrn_support_button_status;
     extern int16_t fltscrn_combat_button_status;
     extern s_mp_screen* mp_screen;
-    extern int8_t player_mode[15];
-    extern int16_t cur_ship;
-    extern int16_t net_destination;
+    inline auto& player_mode = game::current_combat.player_mode;
+    inline auto& cur_ship = game::current_combat.cur_ship;
+    extern game::id_player net_destination;
     extern int16_t done_button;
     extern int16_t msl_impact_warning_button;
     extern int16_t draw_legal_boxes_button;
@@ -81,14 +85,14 @@ namespace MOX {
     extern int16_t wait_button;
     extern int16_t scan_button;
     extern int16_t missile_field[MAX_COMBAT_FLYERS];
-    extern int16_t combat_grid_width;
-    extern int16_t combat_grid_height;
-    extern int16_t combat_grid[MAX_COMBAT_GRID_WIDTH][MAX_COMBAT_GRID_HEIGHT];
+    inline auto& combat_grid_width = game::current_combat.combat_grid_width;
+    inline auto& combat_grid_height = game::current_combat.combat_grid_height;
+    inline auto& combat_grid = game::current_combat.combat_grid;
     extern int16_t weapon_mod_field_status[WEAPON_MOD_COUNT];
     extern int16_t weapon_button[8];
-    extern int16_t ship_turn_order[MAX_COMBAT_SHIPS];
+    inline auto& ship_turn_order = game::current_combat.ship_turn_order;
     extern int16_t repl_fields[10];
-    extern int16_t side_end_of_turn[15];
+    inline auto& side_end_of_turn = game::current_combat.side_end_of_turn;
     extern int16_t unused_ship_turn_order_marker;
     extern int16_t design_choice_items[40];
     extern int16_t weapon_mod_fields[WEAPON_MOD_COUNT];
@@ -158,7 +162,6 @@ namespace MOX {
     extern int8_t n_weapons_loaded;
     extern uint8_t n_special_systems;
 
-    extern int8_t* fltscrn_icon_selection_status;
 
     // References
     extern uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT];
@@ -166,11 +169,10 @@ namespace MOX {
     extern int16_t ranged_to_hit_penalty[9];
     extern int16_t ranged_damage_penalty[9];
     extern int16_t cur_missile_count;
-    extern int16_t NUM_STARS;
     extern s_scroll_bar fltpop_scroll_bar;
-    extern int16_t cur_map_scale;
-    extern int16_t cur_map_x;
-    extern int16_t cur_map_y;
+    inline auto& cur_map_scale = game::current_session.map.cur_map_scale;
+    inline auto& cur_map_x = game::current_session.map.cur_map_x;
+    inline auto& cur_map_y = game::current_session.map.cur_map_y;
     extern uint16_t global_esc;
     extern int16_t return_screen;
     extern char* save_game_dates;
@@ -199,8 +201,7 @@ namespace MOX {
     extern uint8_t given_chance_to_rename_home_star[MAX_PLAYERS];
     extern uint8_t player_has_ship_in_system;
     extern s_animation_header* moveable_box_pict[25];
-    extern int8_t game_type;
-    extern s_antaran antarans;
+    inline auto& game_type = game::current_session.game_type;
     extern int8_t maps_to_generate;
     extern uint8_t auto_turn_exit;
     extern int16_t special_scroll_up_button[2];
@@ -222,8 +223,11 @@ namespace MOX {
     extern char temp_string_buf[64];
     extern int16_t take_control_button;
     extern int16_t auto_cmbt_button_value;
-    extern int16_t PLAYER_NUM;
-    extern uint8_t active_player[9];
+    inline auto& local_player = game::current_session.local_player;
+
+    // Projection for legacy numeric interfaces. New runtime code uses local_player.
+    inline int Legacy_Local_Player_Slot() { return legacy_world::Encode_Player_Slot(game::current_session.local_player); }
+    extern game::id_player active_player[9];
     extern int16_t active_count;
     extern int16_t ai_retreat_flag;
     extern int16_t bio_weapon_flag;
@@ -252,16 +256,12 @@ namespace MOX {
     extern int16_t design_cancel_button;
     extern int16_t design_clear_button;
     extern int16_t design_build_button;
-    extern s_player* player;
-    extern s_player* cur_plyr_ptr;
     extern char* personality_labels[7];
     extern char* objective_labels[6];
     extern char* treaty_labels[7];
     extern char* help_category_labels[17];
-    extern int16_t old_system_index;
     extern int8_t selected_star_color_mod;
     extern int8_t selected_star_color_offset;
-    extern int32_t stardate;
     extern s_settings settings;
     extern char* hyper_field_title;
     extern const char s_Harbinger[12];
@@ -301,26 +301,24 @@ namespace MOX {
     extern int8_t red_color_pulse_incr;
     extern int16_t fleet_ship_scanned;
     extern int16_t fleet_movement_all_button;
-    extern int16_t galaxy_map_scanned_star;
+    extern game::id_star galaxy_map_scanned_star;
     extern int8_t draw_system_display_without_button;
     extern uint8_t need_to_restore_help_list;
-    extern int16_t ship_icon_player_id;
     extern int8_t at_least_one_report;
     extern uint8_t previous_report;
     extern int16_t first_node_ptr_in_stack_;
     extern int16_t system_display_ring_radius[5];
     extern uint8_t rot_plan_dim[PLANET_SIZE_COUNT];
-    extern int16_t system_star_id;
-    extern int16_t system_star_id_for_auto_select;
+    extern game::id_star system_star_id;
+    extern game::id_star system_star_id_for_auto_select;
     extern uint8_t draw_fleet_screen_to_back;
     extern s_mouse_xy mouse_XY;
     extern int16_t system_display_ship_scanned;
     extern int16_t system_icon_scanned;
     extern uint16_t global_exit_field;
-    extern int16_t eta_star_id;
+    extern game::id_star eta_star_id;
     extern int16_t stencil_box_id;
     extern int16_t draw_main_screen_stencilled;
-    extern int16_t animated_star;
     extern s_mouse_list mouse_list_zoom_mode[5];
     extern int8_t just_moved_stack;
     extern int16_t first_fleet_movement_icon;
@@ -370,18 +368,13 @@ namespace MOX {
 
     extern void* global_data_seg;
 
-    extern s_nebula* nebula;
 
-    extern uint8_t NUM_NEBULAS;
 
-    extern int16_t NUM_COLONIES;
 
-    extern int16_t planet_count;
 
     // Suggested name: MOX::climate_modifier_table
     extern int8_t climate_modifier_table[MINERAL_RESOURCE_COUNT];
 
-    extern s_planet_data* planet;
 
     extern const char* roman_literals[21];
 
@@ -398,18 +391,17 @@ namespace MOX {
 
     extern char* planet_gravity_string[PLANET_GRAVITY_COUNT];
 
-    extern int16_t NUM_SHIPS;
     extern void* global_bitmap_seg;
     extern uint8_t first_time_drawn;
     extern uint8_t draw_main_screen_to_back;
     extern uint8_t dont_draw_main_screen_to_back;
     extern int16_t zoom_count;
-    extern int16_t max_zoom_count;
-    extern uint8_t star_bg_index;
+    inline auto& max_zoom_count = game::current_session.map.max_zoom_count;
+    inline auto& star_bg_index = game::current_session.map.star_bg_index;
     extern s_animation_header* star_bg_seg;
     extern void* scan_ship_seg;
     extern s_animation_header* detail_fleet_icon_seg;
-    extern uint16_t fleet_icon_button_count;
+    inline auto& fleet_icon_button_count = game::current_session.map.fleet_icon_button_count;
     extern int16_t weapons_count_plus_button[8];
     extern int16_t weapons_count_minus_button[8];
     extern int16_t design_ship_size_field[6];
@@ -470,7 +462,7 @@ namespace MOX {
 
     extern s_animation_header* mid_star_seg;
     extern s_animation_header* far_star_seg;
-    extern uint8_t fleet_icon_selection_status[BITMAP(MAX_SHIPS)];
+    extern std::set<game::id_ship> fleet_selected_ships;
 
     // Suggested name: MOX::star_seg
     extern s_animation_header* star_seg[40];
@@ -501,7 +493,6 @@ namespace MOX {
     extern int16_t main_screen_grid_x;
     extern int16_t main_screen_grid_y;
 
-    extern int16_t NUM_PLAYERS;
     extern uint8_t red_color1;
     extern char* government_labels[GOVERNMENT_COUNT];
     extern char* special_ability_names[32];
@@ -558,8 +549,8 @@ namespace MOX {
     extern s_animation_header* shield_mask_bitmap[16];
     extern int16_t fighter_beam_type[9];
     extern int16_t fighter_bomb_type[9];
-    extern s_combat_data* combat_data;
-    extern s_missile* missile;
+    inline auto& combat_data = game::current_combat.combat_data;
+    inline auto& missile = game::current_combat.missile;
     extern int16_t missile_hit_radius[6];
     extern s_net_tactical_combat_message new_message;
     extern int16_t gate_icon_field[4];
@@ -574,33 +565,30 @@ namespace MOX {
     extern int8_t class_to_num_satellites[10][6];
     extern uint16_t star_fields_dim[6];
 
-    extern s_ship_data* ship;
 
-    extern int16_t combat_defender_count;
-    extern int16_t combat_attacker_count;
-    extern s_qship* qcombat_data;
-    extern int16_t combat_total_ship_count;
-    extern uint8_t combat_done_waiting;
+    inline auto& combat_defender_count = game::current_combat.combat_defender_count;
+    inline auto& combat_attacker_count = game::current_combat.combat_attacker_count;
+    inline auto& qcombat_data = game::current_combat.qcombat_data;
+    inline auto& combat_total_ship_count = game::current_combat.combat_total_ship_count;
+    inline auto& combat_done_waiting = game::current_combat.combat_done_waiting;
     extern s_colors combat_green;
-    extern int16_t combat_attacker_player;
-    extern int16_t combat_turn;
-    extern uint8_t colony_defense_flags;
-    extern int16_t cmbt_colony_id;
-    extern int16_t combat_defender_player;
+    inline auto& attacking_faction = game::current_combat.attacking_faction;
+    inline auto& combat_turn = game::current_combat.combat_turn;
+    inline auto& colony_defense_flags = game::current_combat.colony_defense_flags;
+    inline auto& cmbt_colony_id = game::current_combat.cmbt_colony_id;
+    inline auto& defending_faction = game::current_combat.defending_faction;
     extern s_combat_bomb_result combat_bomb_result;
 
     extern s_combat_data global_combat_data;
 
-    extern int16_t* officers_original_star_id;
+    inline std::array<game::id_star, MAX_LEADERS> officers_original_star_id;
 
-    extern int16_t* officers_original_ship_id;
 
     extern void* dimmed_all_button_seg;
     extern void* dimmed_relocate_button_seg;
     extern void* dimmed_scrap_button_seg;
     extern void* dimmed_officers_button_seg;
 
-    extern s_leader_data* leaders;
 
     extern char* officer_level_names[6];
 
@@ -608,7 +596,6 @@ namespace MOX {
 
     extern s_skill_data skill_data[54];
 
-    extern s_colony* colony;
 
     extern s_animation_header* darkened_turn_button_seg;
 
@@ -621,7 +608,6 @@ namespace MOX {
     extern uint8_t ship_icon_height[4];
     extern s_ship_move_info g_ship_move_info;
 
-    extern s_star_data* star;
 
     // Suggested name: MOX::orbit_to_satellite_type
     extern uint8_t orbit_to_satellite_type[10][5];
@@ -633,7 +619,7 @@ namespace MOX {
 
     extern int16_t ship_stack_start[MAX_SHIPS];
 
-    extern uint8_t fleet_box_ship_ids[BITMAP(MAX_SHIPS)];
+    extern std::set<game::id_ship> fleet_box_ship_ids;
 
     extern void* other_ships_screen_seg;
 
@@ -651,15 +637,9 @@ namespace MOX {
 
     extern int8_t black_hole_anim_count[MAX_STARS];
 
-    extern int16_t bill_savegame[6];
-    extern uint16_t antaran_resource_level;
     extern s_crew_data crew_data[CREW_QUALITY_COUNT];
-    extern uint16_t chance_for_antaran_invasion;
-    extern uint16_t disallow_saves_code;
 
-    extern int16_t max_map_scale;
-    extern int16_t MAP_MAX_X;
-    extern int16_t MAP_MAX_Y;
+    inline auto& max_map_scale = game::current_session.map.max_map_scale;
     extern uint8_t g_galaxy_size;
 
     extern void* nebula_screen_seg;
@@ -683,7 +663,7 @@ namespace MOX {
     extern uint8_t old_gal_climate_roll_table[PLANET_CLIMATE_COUNT][PLANET_GROUP_COUNT];
 
     // Array of movable box structures.
-    extern s_movable_box moveable_box[5];
+    inline auto& moveable_box = game::current_session.map.moveable_box;
 
     extern uint8_t fleet_movement_icons_on;
 
@@ -736,8 +716,10 @@ namespace MOX {
     extern int16_t popup_base_x;
     extern int16_t popup_base_y;
     extern int16_t screen_data;
+    inline game::id_star screen_star_id = game::NO_STAR;
     extern int16_t screen_mouse_list_type;
     extern int16_t temp_star_handle;
+    inline game::id_star screen_handoff_star = game::NO_STAR;
 
     // Suggested name: MOX::gate_icon_seg
     extern s_animation_header* gate_icon_seg[16];
@@ -746,7 +728,7 @@ namespace MOX {
     extern int16_t moveable_box_reorder_fallback;
 
     // Suggested name: MOX::moveable_box_display_order
-    extern int16_t moveable_box_order[5];
+    inline auto& moveable_box_order = game::current_session.map.moveable_box_order;
 
     // Suggested name: MOX::box_visibility_flags
     extern int16_t box_off_flag[5];
@@ -775,4 +757,30 @@ namespace MOX {
      * @param settings Source settings record loaded from save data.
      */
     void __cdecl Apply_Save_Settings(s_settings* settings);
+    inline game::s_game_rules Read_Rules(const s_settings& source) {
+        return {source.random_events, source.xenons_exist, source.game_difficulty,
+            source.strategic_combat_flag, source.galaxy_size, source.galaxy_age,
+            source.starting_civilization_level, source.number_of_players, source.start_of_game_seed};
+    }
+
+    inline void Write_Rules(s_settings& target, const game::s_game_rules& rules) {
+        target.random_events = rules.random_events;
+        target.xenons_exist = rules.xenons_exist;
+        target.game_difficulty = rules.game_difficulty;
+        target.strategic_combat_flag = rules.strategic_combat_flag;
+        target.galaxy_size = rules.galaxy_size;
+        target.galaxy_age = rules.galaxy_age;
+        target.starting_civilization_level = rules.starting_civilization_level;
+        target.number_of_players = rules.number_of_players;
+        target.start_of_game_seed = rules.start_of_game_seed;
+    }
+
+    // Behavior-affecting local preferences; neither is applied from a save.
+    inline uint8_t Ship_Initiative_Preference() { return settings.ship_initiative; }
+    inline bool Auto_Delete_TG_Housing_Preference() { return settings.auto_delete_tg_housing != 0; }
+
+    inline game::s_tech_grant_context Tech_Grant_Context() {
+        const auto& world = game::current_state;
+        return {world.rules.game_difficulty, world.rules.strategic_combat_flag, world.stardate, cur_combat_x, world.rules.xenons_exist != 0};
+    }
 } // namespace MOX
