@@ -2121,6 +2121,111 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
+DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to the supplied world") {
+    test::s_game_state fixture;
+    test::s_saved_value limit{SETTLER::max_pop_freighted};
+    SETTLER::max_pop_freighted = 2;
+    auto initial = std::make_unique<game::s_game_state>();
+    initial->player_count = 2;
+    initial->stardate = 35000;
+    initial->random_seed = 141;
+    initial->next_star_id = 70000;
+    initial->next_planet_id = 71000;
+    initial->next_colony_id = 72000;
+    constexpr game::id_player owner{0};
+    auto& player = initial->players[owner.id];
+    player.ship_speed = 3;
+    player.n_freighters = 10;
+    const auto home = game::Create_Star(*initial);
+    const auto remote = game::Create_Star(*initial);
+    DOCTEST_REQUIRE((home && remote));
+    initial->stars.at(*remote).x = 300;
+    const auto add_colony = [&](game::id_star star, int8_t orbit) {
+        const auto planet = game::Create_Planet(*initial, {.star_id = star, .size = PLANET_SIZE_HUGE,
+            .climate = PLANET_CLIMATE_TERRAN, .planet_type = PLANET_TYPE_PLANET});
+        DOCTEST_REQUIRE(planet);
+        initial->stars.at(star).orbit_planet_ids[orbit] = *planet;
+        initial->planets.at(*planet).orbit = orbit;
+        const auto id = INITGAME::Init_Colony(*initial, game::NO_COLONY, *planet, owner);
+        DOCTEST_REQUIRE(id != game::NO_COLONY);
+        auto& record = initial->colonies.at(id);
+        record.climate = PLANET_CLIMATE_TERRAN;
+        record.n_pops = 1;
+        record.pop[0] = {.profession = POP::PROF_WORKER, .assigned = true};
+        return id;
+    };
+    const auto source = add_colony(*home, 0);
+    const auto neighbor = add_colony(*home, 1);
+    const auto destination = add_colony(*remote, 0);
+    auto& residents = initial->colonies.at(source);
+    residents.n_pops = 3;
+    residents.max_farms = 1;
+    residents.pop[1] = {.profession = POP::PROF_FARMER, .assigned = true};
+    residents.pop[2] = {.group = 1, .profession = POP::PROF_SCIENTIST, .assigned = true};
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    using stop = COLMOVE::e_population_order_stop;
+    s_settler_settle_result route{};
+
+    DOCTEST_SUBCASE("reassignment uses colony farm capacity, while local settlement bypasses the source cap") {
+        constexpr std::array<int16_t, 1> pick{0};
+        const auto blocked = COLMOVE::Apply_Population_Order(*initial, source, source, pick, ECON_FOOD, route);
+        DOCTEST_CHECK(blocked.stop == stop::job_full);
+        DOCTEST_CHECK(residents.pop[0].profession == POP::PROF_WORKER);
+        DOCTEST_REQUIRE(COLMOVE::Apply_Population_Order(*initial, source, source, pick, ECON_RESEARCH, route).processed == 1);
+        DOCTEST_CHECK(residents.pop[0].profession == POP::PROF_SCIENTIST);
+        initial->colonies.at(neighbor).max_farms = 2;
+        const auto moved = COLMOVE::Apply_Population_Order(*initial, source, neighbor, pick, ECON_FOOD, route);
+        DOCTEST_REQUIRE(moved.processed == 1);
+        DOCTEST_CHECK(residents.n_pops == 2);
+        DOCTEST_CHECK(initial->colonies.at(neighbor).pop[1].profession == POP::PROF_FARMER);
+        DOCTEST_CHECK(player.settlers_freighted == 0);
+    }
+
+    DOCTEST_SUBCASE("freight is charged in row order after compaction and can stop partway through") {
+        auto limited = std::make_unique<game::s_game_state>(*initial);
+        limited->players[owner.id].n_freighters = 5;
+        constexpr std::array<int16_t, 3> pick{2, 0, 2};
+        const auto approve = [](const s_settler_settle_result& result, int16_t, int16_t, void*) { return result.eta_turns > 0; };
+        const auto partial = COLMOVE::Apply_Population_Order(*limited, source, destination, pick, ECON_FOOD, route, approve);
+        DOCTEST_CHECK(partial.stop == stop::transfer_blocked);
+        DOCTEST_CHECK(partial.processed == 1);
+        DOCTEST_CHECK(route.insufficient_freighters);
+        DOCTEST_CHECK(limited->colonies.at(source).pop[0].group == 1);
+        DOCTEST_REQUIRE(limited->players[owner.id].settlers_freighted == 1);
+        DOCTEST_CHECK(limited->players[owner.id].settlers[0].race == 0);
+        DOCTEST_CHECK(residents.n_pops == 3);
+
+        const auto complete = COLMOVE::Apply_Population_Order(*initial, source, destination, pick, ECON_FOOD, route, approve);
+        DOCTEST_CHECK(complete.stop == stop::complete);
+        DOCTEST_REQUIRE(complete.processed == 2);
+        DOCTEST_CHECK(residents.n_pops == 1);
+        DOCTEST_CHECK(residents.pop[0].profession == POP::PROF_FARMER);
+        DOCTEST_REQUIRE(player.settlers_freighted == 2);
+        DOCTEST_CHECK(player.settlers[0].race == 0);
+        DOCTEST_CHECK(player.settlers[1].race == 1);
+        for (const auto& settler : std::span(player.settlers).first(2)) {
+            DOCTEST_CHECK(settler.source_colony == source);
+            DOCTEST_CHECK(settler.destination == initial->colonies.at(destination).planet_id);
+            DOCTEST_CHECK(settler.profession == POP::PROF_FARMER);
+            DOCTEST_CHECK(settler.eta > 0);
+        }
+    }
+
+    DOCTEST_SUBCASE("an unapproved order or a changed world cannot commit the pending transfer") {
+        constexpr std::array<int16_t, 1> pick{0};
+        DOCTEST_CHECK(COLMOVE::Apply_Population_Order(*initial, source, destination, pick, -1, route).stop == stop::declined);
+        const auto advance_date = [](const s_settler_settle_result&, int16_t, int16_t, void* arg) {
+            ++static_cast<game::s_game_state*>(arg)->stardate;
+            return true;
+        };
+        DOCTEST_CHECK(COLMOVE::Apply_Population_Order(*initial, source, destination, pick, -1, route, advance_date, initial.get()).stop == stop::changed);
+        DOCTEST_CHECK(residents.n_pops == 3);
+        DOCTEST_CHECK(player.settlers_freighted == 0);
+    }
+    DOCTEST_CHECK(initial->random_seed == 141);
+    DOCTEST_CHECK(game::current_state == *live_before);
+}
+
 DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied world") {
     test::s_game_state fixture;
     test::s_saved_value cap{COMBINIT::max_ships_per_side};

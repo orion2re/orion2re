@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include <bitset>
+
 namespace COLMOVE {
     game::id_colony cluster_colony_n = game::NO_COLONY;
     uint8_t g_hacky_dont_draw_cluster_flag;
@@ -93,436 +95,255 @@ namespace COLMOVE {
         return true;
     }
 
-    void __cdecl Send_Cluster(game::id_colony colony_idx, int16_t requested_job) {
-        int16_t warning_state = 0;
-        bool extra_success_notice = false;
-        int16_t moved_count = 0;
-        s_settler_settle_result settle_result;
-        char source_planet_name[20];
-        char destination_planet_name[20];
-        char pop_string[52];
-        char message[1000];
+    namespace {
+        using e_stop = e_population_order_stop;
 
-        if (colony_idx == game::NO_COLONY) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x210 /* ESTR_THIS_IS_NOT_A_VALID_COLONY */));
-            return;
+        e_stop Assign_Job(s_colony& colony, int16_t row, int16_t job, bool transfer) {
+            auto& pop = colony.pop[row];
+            if (POP::Is_Native(pop) && (job == ECON_RESEARCH || job == ECON_INDUSTRY)) return e_stop::native_job;
+            if (pop.group == POP::RACE_ANDROID && pop.profession != job) return e_stop::android_job;
+            const auto assigned = std::ranges::count_if(std::span(colony.pop).first(colony.n_pops),
+                [job](const s_colony_pop& other) { return other.assigned && other.profession == job; });
+            if (assigned >= MAX_COLONY_POPULATION || (!transfer && job == ECON_FOOD && assigned >= colony.max_farms)) {
+                return e_stop::job_full;
+            }
+            pop.profession = static_cast<POP::e_prof>(job);
+            pop.assigned = true;
+            return e_stop::complete;
         }
 
-        int16_t unemployed_pop_idx = COLMOVE::Get_First_Unemployed(COLMOVE::cluster_colony_n);
-        if (unemployed_pop_idx == -1) {
-            COLONY::Col_Calc_Wrapper(COLMOVE::cluster_colony_n);
-            if (colony_idx != COLMOVE::cluster_colony_n) {
-                COLONY::Col_Calc_Wrapper(colony_idx);
+        void Show_Job_Error(e_stop error) {
+            switch (error) {
+                case e_stop::native_locked:
+                    GENDRAW::Help(ESTRINGS::E_Strings(0x17e)); break;
+                case e_stop::native_job:
+                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_A_NATIVE_NATIVES_CAN_ONLY_FARM_OR_MINE)); break;
+                case e_stop::android_job:
+                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_AN_ANDROID_AND_CANNOT_BE_RECONFIGURED_FOR_ANOTHER_JOB)); break;
+                case e_stop::job_full:
+                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_NO_ROOM_FOR_ANOTHER_COLONIST_IN_THIS_JOB_FIELD)); break;
+                default: break;
             }
-
-            if (COLMOVE::Get_First_Unemployed(COLMOVE::cluster_colony_n) == -1) {
-                COLONY::Reset_Mouse_Picture();
-                COLONY::Reset_Field_Mode();
-                COLMOVE::cluster_colony_n = game::NO_COLONY;
-            }
-            return;
-        }
-
-        COLMOVE::Colony_Pop_String(COLMOVE::cluster_colony_n, unemployed_pop_idx, pop_string, sizeof(pop_string));
-
-        while (unemployed_pop_idx != -1) {
-            if (colony_idx == COLMOVE::cluster_colony_n) {
-                s_colony_pop* pop_flags = &game::current_state.colonies.at(COLMOVE::cluster_colony_n).pop[unemployed_pop_idx];
-                const int32_t current_job = pop_flags->profession;
-
-                if (requested_job == -1 || current_job == requested_job) {
-                    pop_flags->assigned = true;
-                } else {
-                    if (COLMOVE::Give_Colonist_New_Job(
-                            COLMOVE::cluster_colony_n,
-                            unemployed_pop_idx,
-                            requested_job,
-                            false) == 0) {
-                        return;
-                    }
-                }
-            } else {
-                s_colony* const source_colony = &game::current_state.colonies.at(COLMOVE::cluster_colony_n);
-                const auto source_id = COLMOVE::cluster_colony_n;
-                const auto destination_id = colony_idx;
-
-                SETTLER::Pop_Tries_To_Settle(
-                    game::current_state,
-                    source_id,
-                    unemployed_pop_idx,
-                    destination_id,
-                    &settle_result);
-
-                if (settle_result.can_settle != 0) {
-                    if (settle_result.eta_turns != 0 || settle_result.no_room_at_destination != 0) {
-                        bool show_confirmation = false;
-
-                        if (settle_result.eta_turns != 0) {
-                            if (settle_result.no_room_at_destination == 0) {
-                                if (warning_state != 1) {
-                                    snprintf(
-                                        message,
-                                        sizeof(message),
-                                        ESTRINGS::E_Strings(0x209),
-                                        (uint32_t)settle_result.eta_turns);
-                                    warning_state = 1;
-                                    COLONY::Reset_Mouse_Picture();
-                                    show_confirmation = true;
-                                }
-                            } else if (warning_state != 3) {
-                                const int16_t unemployed_count =
-                                    COLMOVE::Get_Num_Unemployed(COLMOVE::cluster_colony_n);
-
-                                if (moved_count == 0) {
-                                    snprintf(
-                                        message,
-                                        sizeof(message),
-                                        ESTRINGS::E_Strings(0x206),
-                                        (uint32_t)settle_result.eta_turns);
-                                } else {
-                                    snprintf(
-                                        message,
-                                        sizeof(message),
-                                        ESTRINGS::E_Strings(0x204),
-                                        (int32_t)moved_count,
-                                        (int32_t)unemployed_count,
-                                        (uint32_t)settle_result.eta_turns);
-                                }
-
-                                warning_state = 3;
-                                COLONY::Reset_Mouse_Picture();
-                                show_confirmation = true;
-                            }
-                        } else if (settle_result.no_room_at_destination != 0 && warning_state != 2) {
-                            const int16_t unemployed_count =
-                                COLMOVE::Get_Num_Unemployed(COLMOVE::cluster_colony_n);
-
-                            if (moved_count == 0) {
-                                strlcpy(message, ESTRINGS::E_Strings(0x205), sizeof(message));
-                            } else {
-                                snprintf(
-                                    message,
-                                    sizeof(message),
-                                    ESTRINGS::E_Strings(0x203),
-                                    (int32_t)moved_count,
-                                    (int32_t)unemployed_count);
-                            }
-
-                            warning_state = 2;
-                            COLONY::Reset_Mouse_Picture();
-                            show_confirmation = true;
-                        }
-
-                        if (show_confirmation) {
-                            settle_result.can_settle = (uint8_t)GENDRAW::Do_Confirmation_Box(message);
-                            COLONY::full_draw = 1;
-                            COLONY::Clear_Mouse_Picture();
-                        }
-                    }
-
-                    if (settle_result.can_settle != 0) {
-                        if (settle_result.field10_0xa != 0) {
-                            extra_success_notice = true;
-                        }
-
-                        s_colony_pop* pop_flags = &source_colony->pop[unemployed_pop_idx];
-                        const int32_t current_job = pop_flags->profession;
-
-                        if (requested_job != -1 && current_job != requested_job) {
-                            if (COLMOVE::Give_Colonist_New_Job(
-                                    COLMOVE::cluster_colony_n,
-                                    unemployed_pop_idx,
-                                    requested_job,
-                                    true) == 0) {
-                                return;
-                            }
-
-                            extra_success_notice = true;
-                            pop_flags->assigned = false;
-                        }
-
-                        SETTLER::Settle_Pop(source_id, unemployed_pop_idx, destination_id);
-                        ++moved_count;
-                    } else {
-                        int16_t line_count = 0;
-                        unemployed_pop_idx = -1;
-
-                        if (settle_result.eta_turns != 0) {
-                            if (settle_result.no_room_at_destination == 0) {
-                                ERIC::String_Builder2(
-                                    message,
-                                    sizeof(message),
-                                    0,
-                                    ESTRINGS::E_Strings(0xFE),
-                                    (uint32_t)settle_result.eta_turns);
-                                line_count = 1;
-                            } else {
-                                ERIC::String_Builder2(
-                                    message,
-                                    sizeof(message),
-                                    0,
-                                    ESTRINGS::E_Strings(0xFC),
-                                    (uint32_t)settle_result.eta_turns);
-                                line_count = 1;
-                            }
-                        } else if (settle_result.no_room_at_destination != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), 0, ESTRINGS::E_Strings(0xFD));
-                            line_count = 1;
-                        }
-
-                        if (settle_result.dest_is_outpost != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x1FD));
-                            ++line_count;
-                        }
-
-                        if (settle_result.only_one_pop_left != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x241));
-                            ++line_count;
-                        }
-
-                        if (settle_result.max_settlers_in_transit != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x24D));
-                            ++line_count;
-                        }
-
-                        if (settle_result.source_blockaded != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x207));
-                            ++line_count;
-                        }
-
-                        if (settle_result.insufficient_freighters != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x184));
-                            ++line_count;
-                        }
-
-                        if (settle_result.dest_owner_mismatch != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x211));
-                            ++line_count;
-                        }
-
-                        if (settle_result.field10_0xa != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x20F));
-                            ++line_count;
-                        }
-
-                        if (settle_result.selected_pop_conquered != 0) {
-                            ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x20E));
-                            ++line_count;
-                        }
-
-                        if (line_count > 0) {
-                            if (moved_count > 0) {
-                                ERIC::String_Builder2(
-                                    message,
-                                    sizeof(message),
-                                    line_count,
-                                    ESTRINGS::E_Strings(0x80),
-                                    (int32_t)moved_count);
-                            }
-
-                            COLONY::Reset_Mouse_Picture();
-                            COLONY::full_draw = 1;
-                            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D6), message);
-                            COLONY::Clear_Mouse_Picture();
-                        } else {
-                            COLONY::Reset_Mouse_Picture();
-                            COLONY::full_draw = 1;
-                            GENDRAW::Help(ESTRINGS::E_Strings(0xE4));
-                            COLONY::Clear_Mouse_Picture();
-                        }
-                    }
-                } else {
-                    int16_t line_count = 0;
-                    unemployed_pop_idx = -1;
-
-                    if (settle_result.eta_turns != 0) {
-                        if (settle_result.no_room_at_destination == 0) {
-                            ERIC::String_Builder2(
-                                message,
-                                sizeof(message),
-                                0,
-                                ESTRINGS::E_Strings(0xFE),
-                                (uint32_t)settle_result.eta_turns);
-                            line_count = 1;
-                        } else {
-                            ERIC::String_Builder2(
-                                message,
-                                sizeof(message),
-                                0,
-                                ESTRINGS::E_Strings(0xFC),
-                                (uint32_t)settle_result.eta_turns);
-                            line_count = 1;
-                        }
-                    } else if (settle_result.no_room_at_destination != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), 0, ESTRINGS::E_Strings(0xFD));
-                        line_count = 1;
-                    }
-
-                    if (settle_result.dest_is_outpost != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x1FD));
-                        ++line_count;
-                    }
-
-                    if (settle_result.only_one_pop_left != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x241));
-                        ++line_count;
-                    }
-
-                    if (settle_result.max_settlers_in_transit != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x24D));
-                        ++line_count;
-                    }
-
-                    if (settle_result.source_blockaded != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x207));
-                        ++line_count;
-                    }
-
-                    if (settle_result.insufficient_freighters != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x184));
-                        ++line_count;
-                    }
-
-                    if (settle_result.dest_owner_mismatch != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x211));
-                        ++line_count;
-                    }
-
-                    if (settle_result.field10_0xa != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x20F));
-                        ++line_count;
-                    }
-
-                    if (settle_result.selected_pop_conquered != 0) {
-                        ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x20E));
-                        ++line_count;
-                    }
-
-                    if (line_count > 0) {
-                        if (moved_count > 0) {
-                            ERIC::String_Builder2(
-                                message,
-                                sizeof(message),
-                                line_count,
-                                ESTRINGS::E_Strings(0x80),
-                                (int32_t)moved_count);
-                        }
-
-                        COLONY::Reset_Mouse_Picture();
-                        COLONY::full_draw = 1;
-                        TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D6), message);
-                        COLONY::Clear_Mouse_Picture();
-                    } else {
-                        COLONY::Reset_Mouse_Picture();
-                        COLONY::full_draw = 1;
-                        GENDRAW::Help(ESTRINGS::E_Strings(0xE4));
-                        COLONY::Clear_Mouse_Picture();
-                    }
-                }
-            }
-
-            if (unemployed_pop_idx == -1) {
-                break;
-            }
-
-            unemployed_pop_idx = COLMOVE::Get_First_Unemployed(COLMOVE::cluster_colony_n);
-        }
-
-        COLONY::Col_Calc_Wrapper(COLMOVE::cluster_colony_n);
-        if (colony_idx != COLMOVE::cluster_colony_n) {
-            COLONY::Col_Calc_Wrapper(colony_idx);
-        }
-
-        if (moved_count > 0) {
-            strlcpy(
-                source_planet_name,
-                HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(COLMOVE::cluster_colony_n).planet_id),
-                sizeof(source_planet_name));
-            strlcpy(
-                destination_planet_name,
-                HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(colony_idx).planet_id),
-                sizeof(destination_planet_name));
-
-            ERIC::String_Builder2(
-                message,
-                sizeof(message),
-                0,
-                ESTRINGS::E_Strings(0x1D1),
-                (int32_t)moved_count,
-                pop_string,
-                source_planet_name,
-                destination_planet_name,
-                (uint32_t)settle_result.eta_turns);
-
-            int16_t line_count = 1;
-
-            if (settle_result.dest_blockaded != 0) {
-                ERIC::String_Builder2(message, sizeof(message), 1, ESTRINGS::E_Strings(0x84));
-                line_count = 2;
-            }
-
-            if (settle_result.field10_0xa != 0) {
-                ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x85));
-                ++line_count;
-            }
-
-            if (extra_success_notice) {
-                ERIC::String_Builder2(message, sizeof(message), line_count, ESTRINGS::E_Strings(0x83));
-            }
-
-            COLONY::Reset_Mouse_Picture();
-            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D5), message);
-            COLONY::Clear_Mouse_Picture();
-
-            COLCALC::Colony_Calculation(COLMOVE::cluster_colony_n);
-            COLCALC::Colony_Calculation(colony_idx);
-        }
-
-        if (COLMOVE::Get_First_Unemployed(COLMOVE::cluster_colony_n) == -1) {
-            COLONY::Reset_Mouse_Picture();
-            COLONY::Reset_Field_Mode();
-            COLMOVE::cluster_colony_n = game::NO_COLONY;
         }
     }
 
-    uint8_t __cdecl Give_Colonist_New_Job(
-        game::id_colony colony_idx,
-        int16_t pop_idx,
-        int16_t new_job,
-        bool inter_colony_transfer) {
-        int16_t pop_state = COLONY::Pop_To_Pop_State(game::current_state.colonies.at(colony_idx).pop[pop_idx]);
+    s_population_order_result Apply_Population_Order(game::s_game_state& world,
+        game::id_colony source, game::id_colony destination, std::span<const int16_t> rows,
+        int16_t requested_job, s_settler_settle_result& last_transfer, t_confirm_transfer confirm, void* context) {
+        last_transfer = {};
+        auto from = world.colonies.find(source);
+        auto to = world.colonies.find(destination);
+        if (from == world.colonies.end() || to == world.colonies.end() ||
+            from->second.n_pops > MAX_COLONY_POPULATION || to->second.n_pops > MAX_COLONY_POPULATION ||
+            requested_job < -1 || requested_job > ECON_RESEARCH) return {.stop = e_stop::invalid};
 
-        if ((pop_state == 3 || pop_state == 6) && (new_job == ECON_RESEARCH || new_job == ECON_INDUSTRY)) {
-            GENDRAW::Help(ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_A_NATIVE_NATIVES_CAN_ONLY_FARM_OR_MINE));
-            return 0;
+        std::bitset<MAX_COLONY_POPULATION> pending;
+        for (const auto row : rows) {
+            if (row < 0 || row >= from->second.n_pops) return {.stop = e_stop::invalid};
+            pending.set(row);
         }
 
-        if (pop_state == 4) {
-            int16_t current_job = game::current_state.colonies.at(colony_idx).pop[pop_idx].profession;
-            if (current_job != new_job) {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_AN_ANDROID_AND_CANNOT_BE_RECONFIGURED_FOR_ANOTHER_JOB));
-                return 0;
+        const bool transfer = source != destination;
+        s_population_order_result result;
+        for (int16_t row = 0; pending.any(); ) {
+            if (!pending.test(row)) { ++row; continue; }
+            auto& colony = from->second;
+            if (!native_population_transfer && POP::Is_Native(colony.pop[row])) {
+                result.stop = e_stop::native_locked;
+                break;
+            }
+            if (transfer) {
+                SETTLER::Pop_Tries_To_Settle(world, source, row, destination, &last_transfer);
+                if (!last_transfer.can_settle) { result.stop = e_stop::transfer_blocked; break; }
+                if (last_transfer.eta_turns || last_transfer.no_room_at_destination) {
+                    if (!confirm) { result.stop = e_stop::declined; break; }
+                    const auto source_before = colony;
+                    const auto destination_before = to->second;
+                    const auto date = world.stardate;
+                    if (!confirm(last_transfer, result.processed, static_cast<int16_t>(pending.count()), context)) {
+                        last_transfer.can_settle = 0;
+                        result.stop = e_stop::declined;
+                        break;
+                    }
+                    // The live confirmation can pump updates; discard the pre-prompt iterators.
+                    from = world.colonies.find(source);
+                    to = world.colonies.find(destination);
+                    if (world.stardate != date || from == world.colonies.end() || to == world.colonies.end() ||
+                        from->second != source_before || to->second != destination_before) {
+                        result.stop = e_stop::changed;
+                        break;
+                    }
+                    s_settler_settle_result refreshed{};
+                    SETTLER::Pop_Tries_To_Settle(world, source, row, destination, &refreshed);
+                    if (memcmp(&last_transfer, &refreshed, sizeof(refreshed)) != 0) {
+                        result.stop = e_stop::changed;
+                        break;
+                    }
+                }
+            }
+
+            auto& current = from->second;
+            auto& pop = current.pop[row];
+            const bool change_job = requested_job != -1 && requested_job != pop.profession;
+            if (change_job) {
+                result.stop = Assign_Job(current, row, requested_job, transfer);
+                if (result.stop != e_stop::complete) break;
+                result.job_changed = true;
+                if (transfer) pop.assigned = false;
+            }
+            if (transfer) {
+                // Settlement fills the vacated row with the last resident. Carry its selection with it.
+                const auto tail = current.n_pops - 1;
+                pending.set(row, pending.test(tail));
+                pending.reset(tail);
+                SETTLER::Settle_Pop(world, source, row, destination);
+            } else {
+                pop.assigned = true;
+                pending.reset(row);
+            }
+            ++result.processed;
+        }
+        return result;
+    }
+
+    namespace {
+        struct s_live_transfer_confirmation {
+            int warning = 0;
+        };
+
+        bool Confirm_Transfer(const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, void* context) {
+            auto& last_warning = static_cast<s_live_transfer_confirmation*>(context)->warning;
+            const int warning = transfer.eta_turns ? (transfer.no_room_at_destination ? 3 : 1) : 2;
+            if (last_warning == warning) return true;
+            last_warning = warning;
+
+            char message[1000];
+            if (warning == 1) {
+                snprintf(message, sizeof(message), ESTRINGS::E_Strings(0x209), (uint32_t)transfer.eta_turns);
+            } else if (warning == 3) {
+                if (moved == 0) snprintf(message, sizeof(message), ESTRINGS::E_Strings(0x206), (uint32_t)transfer.eta_turns);
+                else snprintf(message, sizeof(message), ESTRINGS::E_Strings(0x204), (int32_t)moved, (int32_t)remaining, (uint32_t)transfer.eta_turns);
+            } else if (moved == 0) {
+                strlcpy(message, ESTRINGS::E_Strings(0x205), sizeof(message));
+            } else {
+                snprintf(message, sizeof(message), ESTRINGS::E_Strings(0x203), (int32_t)moved, (int32_t)remaining);
+            }
+
+            COLONY::Reset_Mouse_Picture();
+            const bool confirmed = GENDRAW::Do_Confirmation_Box(message) != 0;
+            COLONY::full_draw = 1;
+            COLONY::Clear_Mouse_Picture();
+            return confirmed;
+        }
+
+        void Show_Transfer_Failure(const s_settler_settle_result& transfer, int16_t moved) {
+            char message[1000];
+            int16_t lines = 0;
+            if (transfer.eta_turns) {
+                ERIC::String_Builder2(message, sizeof(message), lines++,
+                    ESTRINGS::E_Strings(transfer.no_room_at_destination ? 0xFC : 0xFE), (uint32_t)transfer.eta_turns);
+            } else if (transfer.no_room_at_destination) {
+                ERIC::String_Builder2(message, sizeof(message), lines++, ESTRINGS::E_Strings(0xFD));
+            }
+            const auto append = [&](bool flag, int16_t text) {
+                if (flag) ERIC::String_Builder2(message, sizeof(message), lines++, ESTRINGS::E_Strings(text));
+            };
+            append(transfer.dest_is_outpost, 0x1FD);
+            append(transfer.only_one_pop_left, 0x241);
+            append(transfer.max_settlers_in_transit, 0x24D);
+            append(transfer.source_blockaded, 0x207);
+            append(transfer.insufficient_freighters, 0x184);
+            append(transfer.dest_owner_mismatch, 0x211);
+            append(transfer.field10_0xa, 0x20F);
+            append(transfer.selected_pop_conquered, 0x20E);
+            COLONY::Reset_Mouse_Picture();
+            COLONY::full_draw = 1;
+            if (lines) {
+                if (moved) ERIC::String_Builder2(message, sizeof(message), lines, ESTRINGS::E_Strings(0x80), (int32_t)moved);
+                TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D6), message);
+            } else {
+                GENDRAW::Help(ESTRINGS::E_Strings(0xE4));
+            }
+            COLONY::Clear_Mouse_Picture();
+        }
+
+        void Show_Transfer_Success(const game::s_game_state& world, game::id_colony source, game::id_colony destination,
+            const s_population_order_result& result, const s_settler_settle_result& transfer, const char* pop_string) {
+            char source_name[20], destination_name[20], message[1000];
+            strlcpy(source_name, HACCESS::Get_Planet_Name(world, world.colonies.at(source).planet_id), sizeof(source_name));
+            strlcpy(destination_name, HACCESS::Get_Planet_Name(world, world.colonies.at(destination).planet_id), sizeof(destination_name));
+            ERIC::String_Builder2(message, sizeof(message), 0, ESTRINGS::E_Strings(0x1D1),
+                (int32_t)result.processed, pop_string, source_name, destination_name, (uint32_t)transfer.eta_turns);
+            int16_t lines = 1;
+            if (transfer.dest_blockaded) ERIC::String_Builder2(message, sizeof(message), lines++, ESTRINGS::E_Strings(0x84));
+            if (transfer.field10_0xa) ERIC::String_Builder2(message, sizeof(message), lines++, ESTRINGS::E_Strings(0x85));
+            if (result.job_changed || transfer.field10_0xa) ERIC::String_Builder2(message, sizeof(message), lines, ESTRINGS::E_Strings(0x83));
+            COLONY::Reset_Mouse_Picture();
+            TEXTBOX::Text_Box(ESTRINGS::E_Strings(0x1D5), message);
+            COLONY::Clear_Mouse_Picture();
+        }
+    }
+
+    void __cdecl Send_Cluster(game::id_colony colony_idx, int16_t requested_job) {
+        auto& world = game::current_state;
+        const auto source = cluster_colony_n;
+        if (!world.colonies.contains(colony_idx)) {
+            GENDRAW::Help(ESTRINGS::E_Strings(0x210));
+            return;
+        }
+        const auto entry = world.colonies.find(source);
+        if (entry == world.colonies.end()) return;
+        const auto& colony = entry->second;
+        if (colony.n_pops > MAX_COLONY_POPULATION) return;
+        std::array<int16_t, MAX_COLONY_POPULATION> rows;
+        size_t count = 0;
+        for (int16_t i = 0; i < colony.n_pops; ++i) {
+            if (!colony.pop[i].assigned) rows[count++] = i;
+        }
+
+        s_live_transfer_confirmation confirmation;
+        s_settler_settle_result transfer{};
+        char pop_string[52]{};
+        if (count) Colony_Pop_String(source, rows.front(), pop_string, sizeof(pop_string));
+        const auto result = Apply_Population_Order(world, source, colony_idx, std::span(rows).first(count),
+            requested_job, transfer, Confirm_Transfer, &confirmation);
+        switch (result.stop) {
+            case e_stop::complete: break;
+            case e_stop::transfer_blocked:
+            case e_stop::declined: Show_Transfer_Failure(transfer, result.processed); break;
+            case e_stop::changed:
+                COLONY::full_draw = 1;
+                return;
+            default:
+                Show_Job_Error(result.stop);
+                return;
+        }
+
+        if (cluster_colony_n != source || !world.colonies.contains(source) || !world.colonies.contains(colony_idx)) return;
+        COLONY::Col_Calc_Wrapper(source);
+        if (colony_idx != source) {
+            COLONY::Col_Calc_Wrapper(colony_idx);
+            if (result.processed) {
+                Show_Transfer_Success(world, source, colony_idx, result, transfer, pop_string);
+                if (world.colonies.contains(source)) COLCALC::Colony_Calculation(source);
+                if (world.colonies.contains(colony_idx)) COLCALC::Colony_Calculation(colony_idx);
             }
         }
 
-        int16_t sum_colonists = COLONY::Sum_Colonists(colony_idx, new_job, -1, -1, 0, -1);
-        if (sum_colonists >= 42) {
-            GENDRAW::Help(ESTRINGS::E_Strings(ESTR_NO_ROOM_FOR_ANOTHER_COLONIST_IN_THIS_JOB_FIELD));
-            return 0;
+        if (cluster_colony_n == source && world.colonies.contains(source) && Get_First_Unemployed(source) == -1) {
+            COLONY::Reset_Mouse_Picture();
+            COLONY::Reset_Field_Mode();
+            cluster_colony_n = game::NO_COLONY;
         }
+    }
 
-        uint8_t max_farms = game::current_state.colonies.at(colony_idx).max_farms;
-        int16_t sum_colonists_again = COLONY::Sum_Colonists(colony_idx, new_job, -1, -1, 0, -1);
-
-        if (inter_colony_transfer || max_farms > sum_colonists_again || new_job != ECON_FOOD) {
-            s_colony_pop* pop = &game::current_state.colonies.at(colony_idx).pop[pop_idx];
-            pop->profession = static_cast<POP::e_prof>(new_job);
-            pop->assigned = true;
-
-            return 1;
-        }
-
-        GENDRAW::Help(ESTRINGS::E_Strings(ESTR_NO_ROOM_FOR_ANOTHER_COLONIST_IN_THIS_JOB_FIELD));
+    uint8_t __cdecl Give_Colonist_New_Job(game::id_colony colony_idx, int16_t pop_idx, int16_t new_job, bool inter_colony_transfer) {
+        auto& colony = game::current_state.colonies.at(colony_idx);
+        if (pop_idx < 0 || pop_idx >= colony.n_pops || colony.n_pops > MAX_COLONY_POPULATION ||
+            new_job < ECON_FOOD || new_job > ECON_RESEARCH) return 0;
+        const auto result = Assign_Job(colony, pop_idx, new_job, inter_colony_transfer);
+        if (result == e_stop::complete) return 1;
+        Show_Job_Error(result);
         return 0;
     }
 

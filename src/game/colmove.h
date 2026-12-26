@@ -1,5 +1,8 @@
 #pragma once
 #include <cstdint>
+#include <span>
+
+struct s_settler_settle_result;
 
 namespace COLMOVE {
     extern game::id_colony cluster_colony_n;
@@ -38,6 +41,25 @@ namespace COLMOVE {
     // @param colony_idx Destination colony index, or the source colony for job reassignment.
     // @param requested_job Target job id, or -1 to preserve the current job.
     void __cdecl Send_Cluster(game::id_colony colony_idx, int16_t requested_job);
+
+    enum class e_population_order_stop { complete, invalid, native_locked, native_job, android_job,
+        job_full, transfer_blocked, declined, changed };
+
+    struct s_population_order_result {
+        e_population_order_stop stop = e_population_order_stop::complete;
+        int16_t processed = 0;
+        bool job_changed = false;
+    };
+
+    using t_confirm_transfer = bool (*)(const s_settler_settle_result&, int16_t processed, int16_t remaining, void*);
+
+    // Process selected source rows (duplicates ignored) in colony order. A failed or declined
+    // step leaves previous steps committed. Delayed/over-capacity transfers need explicit approval.
+    // The caller owns view refresh and any subsequent economy recalculation.
+    s_population_order_result Apply_Population_Order(game::s_game_state& world,
+        game::id_colony source, game::id_colony destination, std::span<const int16_t> rows,
+        int16_t requested_job, s_settler_settle_result& last_transfer,
+        t_confirm_transfer confirm = nullptr, void* context = nullptr);
 
     // Builds a localized description string for a colony pop.
     // @param colony_idx Colony index containing the pop.

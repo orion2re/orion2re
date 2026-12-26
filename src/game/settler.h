@@ -79,7 +79,9 @@ namespace SETTLER {
      * @param pop_index Pop index to move from the source colony.
      * @param destination_id Destination colony receiving the pop.
      */
-    // Updates the active game, including its legacy player freight storage.
+    // Apply a previously approved settlement to the supplied world.
+    void Settle_Pop(game::s_game_state& state, game::id_colony source_id,
+        int16_t pop_index, game::id_colony destination_id);
     void __cdecl Settle_Pop(game::id_colony source_id,
         int16_t pop_index, game::id_colony destination_id);
 } // namespace SETTLER

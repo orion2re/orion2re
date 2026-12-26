@@ -138,18 +138,15 @@ namespace SETTLER {
         result->can_settle = 1;
     }
 
-    void __cdecl Settle_Pop(game::id_colony source_id,
+    void Settle_Pop(game::s_game_state& world, game::id_colony source_id,
         int16_t pop_idx, game::id_colony destination_id) {
-        auto* source_colony = &test_colonies::Record(source_id.id);
-        auto* destination_colony = &test_colonies::Record(destination_id.id);
+        auto* source_colony = &world.colonies.at(source_id);
+        auto* destination_colony = &world.colonies.at(destination_id);
         destination_colony->pop[destination_colony->n_pops] = source_colony->pop[pop_idx];
+        destination_colony->pop[destination_colony->n_pops].assigned = true;
         ++destination_colony->n_pops;
-
-        for (int16_t i = pop_idx; i + 1 < source_colony->n_pops; ++i) {
-            source_colony->pop[i] = source_colony->pop[i + 1];
-        }
-
         --source_colony->n_pops;
+        source_colony->pop[pop_idx] = source_colony->pop[source_colony->n_pops];
         ++TEST_COLMOVE::settle_call_count;
     }
 }

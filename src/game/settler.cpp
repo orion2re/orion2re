@@ -353,11 +353,15 @@ namespace SETTLER {
 
     void __cdecl Settle_Pop(game::id_colony source_id,
         int16_t pop_index, game::id_colony destination_id) {
+        Settle_Pop(game::current_state, source_id, pop_index, destination_id);
+    }
+
+    void Settle_Pop(game::s_game_state& state, game::id_colony source_id,
+        int16_t pop_index, game::id_colony destination_id) {
         if (source_id != destination_id) {
-            auto& state = game::current_state;
             auto* source_colony = &state.colonies.at(source_id);
             auto* dest_colony = &state.colonies.at(destination_id);
-            s_player* owner_player = &game::current_state.players.at(source_colony->owner.id);
+            s_player* owner_player = &state.players.at(source_colony->owner.id);
             const auto dest_id = dest_colony->planet_id;
             const auto& planets = state.planets;
             const auto source_star = planets.at(source_colony->planet_id).star_id;
@@ -370,7 +374,7 @@ namespace SETTLER {
             };
 
             if (dest_star == source_star) {
-                Add_Settler_To_Colony(settler, dest_colony);
+                Add_Settler_To_Colony(state, settler, dest_colony);
             } else {
                 settler.eta = static_cast<uint8_t>(Settler_ETA(*owner_player, state.stars.at(source_star), state.stars.at(dest_star)));
                 settler.source_colony = source_id;
