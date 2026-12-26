@@ -1411,7 +1411,9 @@ namespace aidesign {
         DESIGN::Get_Ship_Design_Name(player_race, hull_idx, (int16_t)(design->picture_num % 8), design->name, sizeof(design->name));
 
         if (ship_class == 7) {
-            KEN::Ken_Get_Text_Message(0x54, temp_name, 0xf);
+            if (world == &game::current_state) KEN::Ken_Get_Text_Message(0x54, temp_name, 0xf);
+            // Native detached design has no UI language preference; use the base language entry.
+            else JIM::Read_Text_Message("KENTEXT1.LBX", 0x54 - 0x50, temp_name, 0xf, 0);
             strlcpy(design->name, temp_name, sizeof(design->name));
         }
 

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "production_orders.h"
 
 namespace COLONY {
     int32_t building_cr[170] = {
@@ -1472,29 +1473,27 @@ namespace COLONY {
         for (int16_t i = 0; i < 10; ++i) {
             if (colony_satellite_fields[i] == *input_field) {
                 int16_t building_idx = colony_satellites[i];
+                auto& world = game::current_state;
+                const auto colony = colony_handle;
+                const auto player = MOX::local_player;
+                const auto quote = production::Quote_Building_Scrap(world, colony, player, building_idx, production::e_scrap::satellite);
 
-                if (!Can_Scrap_Building(game::current_state.colonies.at(colony_handle), (uint16_t)game::current_state.stardate)) {
+                if (!quote) {
                     char* help_text = ESTRINGS::E_Strings(0x243);
                     GENDRAW::Help(help_text);
                     Restore_Control();
                     Restore_Control();
                 } else {
-                    int32_t scrap_value = TECHDATA::buildings[building_idx].cost / 2;
                     char* bld_name = Real_Building_Name2(building_idx);
                     char* fmt = ESTRINGS::E_Strings(0x107);
 
-                    snprintf(local_buffer, sizeof(local_buffer), fmt, bld_name, scrap_value);
+                    snprintf(local_buffer, sizeof(local_buffer), fmt, bld_name, quote->refund);
 
-                    if (GENDRAW::Do_Confirmation_Box(local_buffer) != 0) {
-                        Record_Building_Scrap(&game::current_state.colonies.at(colony_handle), (uint16_t)game::current_state.stardate);
-                        ERICNET::Remove_Building(game::current_state, colony_handle, building_idx);
+                    if (GENDRAW::Do_Confirmation_Box(local_buffer) != 0 && colony_handle == colony && MOX::local_player == player &&
+                        production::Apply_Building_Scrap(world, *quote)) {
                         Remove_Satellite_From_Array(building_idx);
-                        COLCALC::Colony_Calculation(colony_handle);
-                        game::current_state.players.at(MOX::local_player.id).bc += scrap_value;
-                        Restore_Control();
-                    } else {
-                        Restore_Control();
                     }
+                    Restore_Control();
                 }
             } else if (colony_satellite_fields[i] + *input_field == 0) {
                 int16_t building_idx = colony_satellites[i];
@@ -1836,22 +1835,20 @@ namespace COLONY {
                         return;
                     }
 
-                    s_colony& col_ref = game::current_state.colonies.at(colony_handle);
-                    if (!Can_Scrap_Building(col_ref, (uint16_t)game::current_state.stardate)) {
+                    auto& world = game::current_state;
+                    const auto colony = colony_handle;
+                    const auto player = MOX::local_player;
+                    const auto quote = production::Quote_Building_Scrap(world, colony, player, static_cast<int16_t>(bldg_id), production::e_scrap::surface);
+                    if (!quote) {
                         GENDRAW::Help(ESTRINGS::E_Strings(0x243));
                         Show_Colony_Screen();
                         return;
                     }
 
-                    int32_t refund_val = TECHDATA::buildings[bldg_id].cost / 2;
-
-                    snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x107), CR_Building_Name((int16_t)bldg_id), refund_val);
-                    if (GENDRAW::Confirmation_Box(buffer)) {
-                        Record_Building_Scrap(&col_ref, (uint16_t)game::current_state.stardate);
+                    snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x107), CR_Building_Name((int16_t)bldg_id), quote->refund);
+                    if (GENDRAW::Confirmation_Box(buffer) && colony_handle == colony && MOX::local_player == player &&
+                        production::Apply_Building_Scrap(world, *quote)) {
                         Turn_To_Rubble_CR_Bldg((int16_t)bldg_id);
-                        ERICNET::Remove_Building(game::current_state, colony_handle, (int16_t)bldg_id);
-                        COLCALC::Colony_Calculation(colony_handle);
-                        game::current_state.players.at(MOX::local_player.id).bc += refund_val;
                     }
 
                     Show_Colony_Screen();

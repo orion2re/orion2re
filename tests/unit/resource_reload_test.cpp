@@ -318,6 +318,43 @@ DOCTEST_TEST_CASE("text boxes and help work with a full screen arena without a s
     DOCTEST_CHECK_FALSE(fs::exists("cache"));
 }
 
+DOCTEST_TEST_CASE("detached NPC technology refresh uses mounted ship names without a live allocator") {
+    Fixture fixture;
+    std::string names(SHIP_SIZE_COUNT * 8 * 16, '\0');
+    for (int i = 0; i < SHIP_SIZE_COUNT * 8; ++i) {
+        snprintf(names.data() + i * 16, 16, "Hull %d", i);
+    }
+    fixture.Write("data/SHIPNAME.LBX/000", Fixture::Record(names, SHIP_SIZE_COUNT * 8, 16));
+    std::string special(100, '\0');
+    memcpy(special.data(), "Special hull", 12);
+    fixture.Write("data/KENTEXT1.LBX/024", Fixture::Record(special));
+    fixture.Mount(false);
+
+    test::s_saved_value arena{MOX::global_data_seg};
+    test::s_saved_value design{MOX::design};
+    MOX::global_data_seg = nullptr;
+    MOX::design = nullptr;
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+    auto world = std::make_unique<game::s_game_state>();
+    constexpr game::id_player npc{0};
+    world->player_count = 1;
+    world->stardate = 35001;
+    world->random_seed = 141;
+    auto& player = world->players[npc.id];
+    player.objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
+    player.race = 0;
+    const game::s_tech_grant_context context{GAME_DIFFICULTY_AVERAGE, 0, world->stardate, -1000, false};
+    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_LASER_CANNON, context);
+    DOCTEST_CHECK(player.tech_applications[TECH_APP_LASER_CANNON] == TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name) == "Special hull");
+    INITSHIP::Update_Player_Ship_Designs(*world, npc, {GAME_DIFFICULTY_AVERAGE, 0, world->stardate, 0, false});
+    DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name).starts_with("Hull "));
+    DOCTEST_CHECK(world->random_seed != 141);
+    DOCTEST_CHECK(game::current_state == *live);
+    DOCTEST_CHECK(MOX::global_data_seg == nullptr);
+    DOCTEST_CHECK(MOX::design == nullptr);
+}
+
 DOCTEST_TEST_CASE("imported setup preferences recover without changing the loaded player count") {
     Fixture fixture;
     const uint32_t prior_seed = game_random::Get_Random_Seed();

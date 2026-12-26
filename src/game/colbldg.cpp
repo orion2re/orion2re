@@ -4,6 +4,7 @@
 #include "build_queue.h"
 #include "config/config_dump.h"
 #include "legacy_ids.h"
+#include "production_orders.h"
 #include "refit_order.h"
 #include "ship_ids.h"
 #include "config/config_loader.h"
@@ -1444,13 +1445,11 @@ namespace COLBLDG {
     }
 
     game::id_ship Colbldg_Create_Ship(int16_t design_slot) {
-        const auto key = Create_Ship(
-            game::current_state.colonies.at(COLONY::colony_handle).owner,
-            design_slot,
-            COLONY::colony_handle);
-
-        if (auto* ship = [&] { const auto entry = game::current_state.ships.find(key); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }()) ship->status = 6;
-        return key;
+        auto& world = game::current_state;
+        const auto colony = COLONY::colony_handle;
+        const auto owner = world.colonies.at(colony).owner;
+        if (owner.id >= MAX_PLAYERS) return game::NO_SHIP;
+        return production::Stage_Hull(world, colony, owner, world.players.at(owner.id).ship_designs[design_slot]);
     }
 
     int16_t __cdecl First_Prod_Queue_Slot(game::colony_product prod_idx) {
@@ -2198,18 +2197,7 @@ namespace COLBLDG {
     }
 
     void __cdecl Do_Exit_Screen_Cleanup() {
-        s_colony* colony = &game::current_state.colonies.at(COLONY::colony_handle);
-        game::colony_product original_front_item = colony->producing[0];
-
-        Remove_Ships(1);
-
-        for (int16_t i = 0; i < 7; ++i) {
-            colony->producing[i] = current_item[i];
-        }
-
-        if (original_front_item != colony->producing[0]) {
-            colony->bought_outright = 0;
-        }
+        production::Publish_Queue(game::current_state, COLONY::colony_handle, MOX::local_player, current_item);
     }
 
     int8_t __cdecl Add_To_Queue(game::colony_product product_id) {
@@ -2298,8 +2286,7 @@ namespace COLBLDG {
 
             game::id_ship created_ship;
             if (design != nullptr) {
-                created_ship = Create_Ship_From_Design(owner, design, COLONY::colony_handle);
-                if (auto* ship = [&] { const auto entry = game::current_state.ships.find(created_ship); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }()) ship->status = 6;
+                created_ship = production::Stage_Hull(game::current_state, COLONY::colony_handle, owner, *design);
             } else {
                 created_ship = COLBLDG::Colbldg_Create_Ship(design_slot);
             }
@@ -2385,21 +2372,28 @@ namespace COLBLDG {
             if (initial_colony == state.colonies.end()) return false;
             if (ship && ship->status == 4 && game::Can_Complete_Queued_Hull(state, initial_colony->second, *ship)) {
                 const auto before = *ship;
+                const auto owner = initial_colony->second.owner;
+                const auto planet = initial_colony->second.planet_id;
+                const auto date = state.stardate;
                 if (GENDRAW::Do_Confirmation_Box(ESTRINGS::E_Strings(0x213 /* Cancel ship building? */)) == 0) {
                     Do_Draw_Build_Queue();
                     return false;
                 }
                 if (COLONY::colony_handle != colony_id || current_item[slot_idx] != item ||
-                    current_item[target_slot] != product) return false;
+                    current_item[target_slot] != product || state.stardate != date) return false;
+                const auto refreshed = state.colonies.find(colony_id);
+                if (refreshed == state.colonies.end() || refreshed->second.owner != owner || refreshed->second.planet_id != planet) return false;
                 ship = game::Find_Queued_Ship(state, product);
                 if (ship && *ship != before) return false;
             }
 
             const auto colony = state.colonies.find(colony_id);
             if (colony == state.colonies.end()) return false;
-            if (ship && game::Can_Complete_Queued_Hull(state, colony->second, *ship) &&
-                std::ranges::find(colony->second.producing, product) == std::end(colony->second.producing)) {
-                Delete_Ship(state, *ship);
+            if (std::ranges::count(current_item, product) == 1) {
+                std::array<game::colony_product, production::QUEUE_SLOTS> removed;
+                removed.fill(COLONY_PRODUCTION_NONE);
+                removed.front() = product;
+                production::Retire_Removed_Hulls(state, colony_id, removed, colony->second.producing);
             }
             Do_Draw_Build_Queue();
             return true;
@@ -2472,16 +2466,8 @@ namespace COLBLDG {
         const auto colony = COLONY::colony_handle;
         const auto record = state.colonies.find(colony);
         if (record == state.colonies.end()) return;
-        for (int16_t i = 0; i < 7; ++i) {
-            const auto prod = flag == 0 ? current_item[i] : record->second.producing[i];
-            if (!Colony_Production_Is_Queued_Ship(prod)) continue;
-            const auto keep_slot = flag == 0 ? First_Prod_Colony_Queue_Slot(state, colony, prod) : First_Prod_Queue_Slot(prod);
-            if (keep_slot != -1) continue;
-            if (auto* ship = game::Find_Queued_Ship(state, prod);
-                ship && game::Can_Complete_Queued_Hull(state, record->second, *ship)) {
-                Delete_Ship(state, *ship);
-            }
-        }
+        if (flag == 0) production::Retire_Removed_Hulls(state, colony, current_item, record->second.producing);
+        else production::Retire_Removed_Hulls(state, colony, record->second.producing, current_item);
     }
 
     void __cdecl Build_Weapon_String(s_ship_weapons* weapon, char* dest, uint32_t dest_size, uint8_t include_postfix_modifiers, uint8_t weapon_count) {

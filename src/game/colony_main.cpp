@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "build_queue.h"
+#include "production_orders.h"
 
 namespace COLMOVE {
     void __cdecl Draw_Cluster(int16_t x, int16_t y) {
@@ -734,32 +735,34 @@ namespace COLONY {
     }
 
     void __cdecl Tested_Colony_Buys_Outright(game::id_colony colony_idx) {
-        s_colony* col = &game::current_state.colonies.at(colony_idx);
+        auto& world = game::current_state;
+        const auto player = MOX::local_player;
+        const auto quote = production::Quote_Purchase(world, colony_idx, player);
+        using purchase = production::e_purchase;
         char buf[500];
 
-        if (col->bought_outright != 0) {
-            if (!BUILD_QUEUE::Unbuy_Product(col)) {
+        if (quote.status == purchase::already_bought) {
+            if (!production::Refund_Purchase(world, colony_idx, player)) {
                 GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_HAVE_ALREADY_BOUGHT_THIS_PRODUCT));
                 COLONY::Show_Colony_Screen();
             }
             return;
         }
 
-        if (game::current_state.stars.at(game::current_state.planets.at(col->planet_id).star_id).blockaded.test_slot(MOX::Legacy_Local_Player_Slot() & 0x1f)) {
+        if (quote.status == purchase::blockaded) {
             GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_WHILE_THIS_STAR_IS_BLOCKADED));
             COLONY::Show_Colony_Screen();
             return;
         }
 
-        if (col->producing[0] == COLONY_PRODUCTION_HOUSING || col->producing[0] == COLONY_PRODUCTION_TRADE_GOODS) {
+        if (quote.status == purchase::continuous) {
             GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_HOUSING_OR_TRADE_GOODS_AS_THEY_ARE_SETTINGS_NOT_SPECIFIC_ITEMS));
             COLONY::Show_Colony_Screen();
             return;
         }
 
-        int buy_cost = COLCALC::Colony_Cost_To_Buy_Producing_Product(col);
-        if (buy_cost <= 0) {
-            if (col->producing[0] != COLONY_PRODUCTION_NONE) {
+        if (quote.status == purchase::no_product || quote.status == purchase::no_gain) {
+            if (quote.status == purchase::no_gain) {
                 GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_SPEND_BCS_TO_GET_THIS_FASTER_THAN_IN_A_SINGLE_TURN));
             } else {
                 GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_HAVE_NO_PRODUCT_SELECTED_TO_BUY));
@@ -768,26 +771,21 @@ namespace COLONY {
             return;
         }
 
-        if (COLCALC::Colony_Can_Afford_To_Buy_Product(colony_idx)) {
-            if (COLONY::Colony_Can_Buy_Product_0(colony_idx)) {
-                int prod_remaining = (int)(int16_t)COLCALC::Colony_Producing_Product_Cost(col) - (int)col->production_spent;
-                int actual_buy_cost = COLCALC::Colony_Cost_To_Buy_Producing_Product(col);
-
-                snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_DO_YOU_WANT_TO_SPEND_D_BC_TO_BUY_D_PRODUCTION), actual_buy_cost, prod_remaining);
-
-                if (GENDRAW::Do_Confirmation_Box(buf) != 0) {
-                    COLCALC::Colony_Buy_Outright(colony_idx);
-                }
-                COLONY::Col_Calc_Wrapper(colony_idx);
+        if (quote.status == purchase::ready) {
+            snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_DO_YOU_WANT_TO_SPEND_D_BC_TO_BUY_D_PRODUCTION), quote.cost, quote.remaining);
+            const bool approved = GENDRAW::Do_Confirmation_Box(buf) != 0;
+            if (MOX::local_player != player || !world.colonies.contains(colony_idx) ||
+                world.colonies.at(colony_idx).owner != player) return;
+            if (approved) production::Apply_Purchase(world, quote);
+            COLONY::Col_Calc_Wrapper(colony_idx);
+        } else {
+            if (quote.status == purchase::unaffordable) {
+                const auto short_by = static_cast<int16_t>(uint16_t(quote.cost) - uint16_t(world.players.at(player.id).bc));
+                snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_YOU_CANNOT_AFFORD_THIS_INCREASE_IN_PRODUCTION_YOU_ARE_SHORT_BY_D_BC), short_by);
+                GENDRAW::Help(buf);
             } else {
                 GENDRAW::Help(ESTRINGS::E_Strings(ESTR_PURCHASING_FAILED_UNEXPECTEDLY_PLEASE_TELL_ERIC));
-                COLONY::Show_Colony_Screen();
             }
-        } else {
-            int16_t short_by = (int16_t)((uint16_t)COLCALC::Colony_Cost_To_Buy_Producing_Product(col) -
-                (uint16_t)game::current_state.players.at(col->owner.id).bc);
-            snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_YOU_CANNOT_AFFORD_THIS_INCREASE_IN_PRODUCTION_YOU_ARE_SHORT_BY_D_BC), short_by);
-            GENDRAW::Help(buf);
             COLONY::Show_Colony_Screen();
         }
     }

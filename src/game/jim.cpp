@@ -330,20 +330,16 @@ namespace JIM {
         }
     }
 
-    void __cdecl Get_Text_Message(const char* filename, int16_t message_index, char* dest, int16_t max_len) {
+    static void Read_Localized_Message(const char* filename, int16_t message_index, char* dest, int16_t max_len,
+        uint8_t language, bool live) {
         char buffer[100];
-
-        uint16_t lang = (uint8_t)MOX::settings.language;
-        if (lang > 5) {
-            lang = 0;
-        }
-
-        RUSS::Mox_Update();
+        const auto lang = language <= 5 ? language : 0;
+        if (live) RUSS::Mox_Update();
 
         string_overrides::Load_Message(filename, (int16_t)(message_index * 6 + lang), 0,
             sizeof(buffer), size_t(message_index) + 1, buffer, sizeof(buffer));
 
-        RUSS::Mox_Update();
+        if (live) RUSS::Mox_Update();
 
         int16_t message_len = (int16_t)strlen(buffer);
 
@@ -354,6 +350,14 @@ namespace JIM {
         }
 
         strlcpy(dest, buffer, max_len);
+    }
+
+    void __cdecl Get_Text_Message(const char* filename, int16_t message_index, char* dest, int16_t max_len) {
+        Read_Localized_Message(filename, message_index, dest, max_len, static_cast<uint8_t>(MOX::settings.language), true);
+    }
+
+    void Read_Text_Message(const char* filename, int16_t message_index, char* dest, int16_t max_len, uint8_t language) {
+        Read_Localized_Message(filename, message_index, dest, max_len, language, false);
     }
 
     void __cdecl Bill_Picture_To_Mouse(s_animation_header* anim) {

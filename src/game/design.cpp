@@ -1218,22 +1218,14 @@ namespace DESIGN {
             return;
         }
 
-        allocate::Push_Block(MOX::global_data_seg);
-
         // shipname.lbx entry: variant_idx + ((race_idx * 6 + design_idx) * 8)
         // original code performs this through 16-bit arithmetic before sign-extension
         int16_t entry_idx = (int16_t)(variant_idx + (int16_t)((int16_t)(race_idx * SHIP_SIZE_COUNT) + design_idx) * 8);
 
-        char* loaded_name = (char*)farload::Far_Reload_Next_Data(
-            "shipname.lbx",
-            0,
-            MOX::global_data_seg,
-            (int32_t)entry_idx,
-            1,
-            sizeof(MOX::design->name));
-
-        string_overrides::Apply_String("shipname.lbx", entry_idx + 1, loaded_name, sizeof(MOX::design->name));
-        allocate::Pop_Block(MOX::global_data_seg);
+        constexpr auto name_bytes = sizeof(s_ship_design::name);
+        char loaded_name[name_bytes + 1]{};
+        farload::Farload_Data_Static("shipname.lbx", 0, loaded_name, entry_idx, 1, name_bytes);
+        string_overrides::Apply_String("shipname.lbx", entry_idx + 1, loaded_name, name_bytes);
 
         strlcpy(out_name, loaded_name, (size_t)out_name_size);
     }

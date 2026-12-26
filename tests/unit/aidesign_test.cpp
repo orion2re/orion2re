@@ -1,5 +1,9 @@
 #include "pch.h"
 
+namespace JIM {
+    void Read_Text_Message(const char*, int16_t, char* buffer, int16_t, uint8_t) { buffer[0] = '\0'; }
+}
+
 #include "doctest/doctest.h"
 #include "game/aidesign.h"
 #include "game/desbox.h"

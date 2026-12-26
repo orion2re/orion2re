@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <memory>
 #include "../fixtures/ship_rows.h"
 #include "../fixtures/colony_roster.h"
 
@@ -476,6 +477,39 @@ DOCTEST_TEST_CASE("empire application skips outposts and other players") {
     DOCTEST_CHECK((test_colonies::Record(2).producing[0] == COLONY_PRODUCTION_NONE));
     DOCTEST_CHECK((test_colonies::Record(3).producing[0] == COLONY_PRODUCTION_HOUSING));
     DOCTEST_CHECK(TEST_BUILD_QUEUE::player_calculations == 1);
+}
+
+DOCTEST_TEST_CASE("supplied-world autobuild retires a keyed refit and buys a new hull without changing live") {
+    TEST_BUILD_QUEUE::Reset_();
+    constexpr game::id_ship refit{93000};
+    constexpr game::id_colony yard{0};
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    world->next_ship_id = 94000;
+    auto& colony = world->colonies.at(yard);
+    ship_slots::Resize(*world, 3);
+    s_ship_data hull{.owner = game::owner_slot{0}, .status = 4, .id = refit};
+    hull.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    test_ships::Rows(*world).Replace_Row(2, hull);
+    colony.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    colony.producing[1] = game::Queued_Ship_Product(refit);
+    colony.bought_outright = 40;
+    colony.auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(0);
+    BUILD_QUEUE::autobuild_settings.enabled = 1;
+    Set_List_(0, {BUILD_QUEUE::INSTRUCTION_CLEAR_REFITS, BUILD_QUEUE::INSTRUCTION_DESIGN1});
+    const auto before = std::make_unique<game::s_game_state>(game::current_state);
+    BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(*world, game::id_player{0});
+    DOCTEST_CHECK(colony.producing[0] == BUILDING_AUTOMATED_FACTORY);
+    DOCTEST_CHECK(colony.bought_outright == 40);
+    DOCTEST_CHECK(colony.producing[1] == game::Queued_Ship_Product(game::id_ship{94000}));
+    DOCTEST_CHECK(world->ships.at(refit).status == 5);
+    DOCTEST_CHECK(world->ships.at(game::id_ship{94000}).status == 6);
+    DOCTEST_CHECK(TEST_BUILD_QUEUE::colony_calculations == 0);
+    colony.bought_outright = 0;
+    Set_List_(0, {BUILD_QUEUE::INSTRUCTION_BUY});
+    DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(*world, yard, 0));
+    DOCTEST_CHECK(world->players[0].bc == 9900);
+    DOCTEST_CHECK(colony.bought_outright == 100);
+    DOCTEST_CHECK(game::current_state == *before);
 }
 
 }

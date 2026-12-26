@@ -9,8 +9,90 @@
 #include "game/colbldg.h"
 #include "game/coldraw.h"
 #include "game/colrefit.h"
+#include "game/production_orders.h"
 #include "lua/lua_game_ship_identity.h"
 #include "../fixtures/game_state.h"
+
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "player production orders validate and commit on the supplied world") {
+    auto world = std::make_unique<game::s_game_state>();
+    constexpr game::id_player owner{0};
+    world->player_count = 1;
+    world->stardate = 35000;
+    world->next_ship_id = 90000;
+    world->next_colony_id = 72000;
+    world->players[0].bc = 1000;
+    const auto star = game::Create_Star(*world);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(*world, {.star_id = *star, .climate = PLANET_CLIMATE_TERRAN, .planet_type = PLANET_TYPE_PLANET});
+    DOCTEST_REQUIRE(planet);
+    world->stars.at(*star).orbit_planet_ids[0] = *planet;
+    const auto colony = INITGAME::Init_Colony(*world, game::NO_COLONY, *planet, owner);
+    DOCTEST_REQUIRE(colony != game::NO_COLONY);
+    auto& yard = world->colonies.at(colony);
+    yard.n_pops = 1;
+    std::ranges::fill(yard.producing, COLONY_PRODUCTION_NONE);
+    yard.producing[0] = BUILDING_AUTOMATED_FACTORY;
+    yard.production_spent = 10;
+    const auto live = std::make_unique<game::s_game_state>(game::current_state);
+
+    DOCTEST_SUBCASE("queue publication retains repeated hulls and retires only removed orders") {
+        ship_slots::Reserve(*world, 0, factions::From_Player(owner));
+        ship_slots::Reserve(*world, 1, factions::From_Player(owner));
+        s_ship_design design{};
+        const auto kept = production::Stage_Hull(*world, colony, owner, design);
+        const auto removed = production::Stage_Hull(*world, colony, owner, design);
+        DOCTEST_REQUIRE((kept != game::NO_SHIP && removed != game::NO_SHIP));
+        yard.producing[1] = game::Queued_Ship_Product(removed);
+        yard.producing[2] = game::Queued_Ship_Product(kept);
+        yard.bought_outright = 25;
+        auto queue = std::to_array(yard.producing);
+        queue[1] = game::Queued_Ship_Product(game::id_ship{99000});
+        const auto before = std::make_unique<game::s_game_state>(*world);
+        DOCTEST_CHECK_FALSE(production::Publish_Queue(*world, colony, owner, queue));
+        DOCTEST_CHECK(*world == *before);
+        queue[1] = game::Queued_Ship_Product(kept);
+        queue[2] = COLONY_PRODUCTION_REPEAT;
+        DOCTEST_REQUIRE(production::Publish_Queue(*world, colony, owner, queue));
+        DOCTEST_CHECK(yard.bought_outright == 25);
+        DOCTEST_CHECK(yard.producing[2] == COLONY_PRODUCTION_REPEAT);
+        DOCTEST_CHECK(world->ships.at(kept).status == 6);
+        DOCTEST_CHECK(world->ships.at(removed).status == 5);
+    }
+    DOCTEST_SUBCASE("a stale purchase cannot debit the replacement head") {
+        const auto quote = production::Quote_Purchase(*world, colony, owner);
+        DOCTEST_REQUIRE(quote.status == production::e_purchase::ready);
+        yard.producing[0] = BUILDING_RESEARCH_LAB;
+        DOCTEST_CHECK_FALSE(production::Apply_Purchase(*world, quote));
+        DOCTEST_CHECK(world->players[0].bc == 1000);
+        yard.producing[0] = quote.product;
+        DOCTEST_REQUIRE(production::Apply_Purchase(*world, quote));
+        DOCTEST_CHECK(yard.bought_outright == quote.remaining);
+        DOCTEST_CHECK(world->players[0].bc == 1000 - quote.cost);
+        DOCTEST_REQUIRE(production::Refund_Purchase(*world, colony, owner));
+        DOCTEST_CHECK(world->players[0].bc == 1000);
+    }
+    DOCTEST_SUBCASE("surface and orbital demolition share a per-turn limit") {
+        test::s_saved_value cap{COLONY::max_buildings_scrapped_per_turn};
+        COLONY::max_buildings_scrapped_per_turn = 1;
+        yard.buildings[BUILDING_BIOSPHERES] = 1;
+        yard.buildings[BUILDING_STAR_BASE] = 1;
+        const auto surface = production::Quote_Building_Scrap(*world, colony, owner, BUILDING_BIOSPHERES, production::e_scrap::surface);
+        const auto orbital = production::Quote_Building_Scrap(*world, colony, owner, BUILDING_STAR_BASE, production::e_scrap::satellite);
+        DOCTEST_REQUIRE((surface && orbital));
+        DOCTEST_REQUIRE(production::Apply_Building_Scrap(*world, *surface));
+        DOCTEST_CHECK(yard.buildings[BUILDING_BIOSPHERES] == 0);
+        DOCTEST_CHECK(world->players[0].bc == 1000 + surface->refund);
+        DOCTEST_CHECK_FALSE(production::Apply_Building_Scrap(*world, *orbital));
+        DOCTEST_CHECK(yard.buildings[BUILDING_STAR_BASE] == 1);
+        ++world->stardate;
+        const auto refreshed = production::Quote_Building_Scrap(*world, colony, owner, BUILDING_STAR_BASE, production::e_scrap::satellite);
+        DOCTEST_REQUIRE(refreshed);
+        DOCTEST_REQUIRE(production::Apply_Building_Scrap(*world, *refreshed));
+        DOCTEST_CHECK(yard.buildings[BUILDING_STAR_BASE] == 0);
+        DOCTEST_CHECK(yard.buildings_scrapped_this_turn == 1);
+    }
+    DOCTEST_CHECK(game::current_state == *live);
+}
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assigned residents by conquest status") {
     constexpr game::id_colony id{0};

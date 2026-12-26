@@ -63,23 +63,23 @@ namespace MOX {
 }
 
 namespace COLBLDG {
-    game::id_ship Create_Ship_From_Design(game::id_player player, const s_ship_design* design, game::id_colony colony_idx) {
+    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool) {
         if (TEST_BUILD_QUEUE::next_ship < 0 || TEST_BUILD_QUEUE::next_ship >= 16) {
             return game::NO_SHIP;
         }
         const int16_t ship_idx = TEST_BUILD_QUEUE::next_ship++;
-        test_ships::Rows(game::current_state)[ship_idx].owner = factions::From_Player(player);
-        test_ships::Rows(game::current_state)[ship_idx].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, game::current_state.planets.at(test_colonies::Record(colony_idx.id).planet_id).star_id.id, -1));
-        test_ships::Rows(game::current_state)[ship_idx].d = *design;
-        ship_slots::Resize(game::current_state, std::max<int16_t>(static_cast<int16_t>(game::current_state.ship_slots.size()), ship_idx + 1));
-        const game::id_ship key{game::current_state.next_ship_id++};
-        test_ships::Rows(game::current_state).Set_Key_At_Row(ship_idx, key);
+        s_ship_data ship{.d = *design, .owner = factions::From_Player(player)};
+        ship.position.Set({game::e_ship_location::at_star, world.planets.at(world.colonies.at(colony_idx).planet_id).star_id});
+        ship_slots::Resize(world, std::max<int16_t>(static_cast<int16_t>(world.ship_slots.size()), ship_idx + 1));
+        const game::id_ship key{world.next_ship_id++};
+        ship.id = key;
+        test_ships::Rows(world).Replace_Row(ship_idx, ship);
         return key;
     }
 
-    game::id_ship Create_Ship(game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
+    game::id_ship Create_Ship(game::s_game_state& world, game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
         return Create_Ship_From_Design(
-            player, &game::current_state.players.at(player.id).ship_designs[design_idx], colony_idx);
+            world, player, &world.players.at(player.id).ship_designs[design_idx], colony_idx, false);
     }
 
     void Delete_Ship(game::s_game_state&, s_ship_data& ship) {
@@ -109,11 +109,11 @@ namespace COLCALC {
         return cost + (tenth_cost - production_spent) * 10;
     }
 
-    uint8_t __cdecl Colony_Can_Build_Product(s_colony*, game::colony_product product) {
+    uint8_t Colony_Can_Build_Product(const game::s_game_state&, s_colony*, game::colony_product product) {
         return product == TEST_BUILD_QUEUE::rejected_product ? 0 : 1;
     }
 
-    int32_t __cdecl Colony_Product_Cost(s_colony*, game::colony_product) {
+    int32_t Colony_Product_Cost(const game::s_game_state&, s_colony*, game::colony_product) {
         return 100;
     }
 
@@ -122,41 +122,41 @@ namespace COLCALC {
         return std::max<int32_t>(0, 100 - production_spent);
     }
 
-    int32_t __cdecl Colony_Cost_To_Buy_Producing_Product(s_colony* colony) {
+    int32_t Colony_Cost_To_Buy_Producing_Product(const game::s_game_state&, s_colony* colony) {
         return Colony_Cost_To_Buy_Given_Product(
             colony, colony->producing[0], colony->production_spent);
     }
 
-    void __cdecl Colony_Buy_Outright(game::id_colony colony_idx) {
-        s_colony& colony = test_colonies::Record(colony_idx.id);
-        const int32_t cost = Colony_Cost_To_Buy_Producing_Product(&colony);
-        game::current_state.players[legacy_world::Encode_Player_Slot(colony.owner)].bc -= cost;
+    void Colony_Buy_Outright(game::s_game_state& world, game::id_colony colony_idx) {
+        s_colony& colony = world.colonies.at(colony_idx);
+        const int32_t cost = Colony_Cost_To_Buy_Producing_Product(world, &colony);
+        world.players.at(colony.owner.id).bc -= cost;
         colony.bought_outright = static_cast<int16_t>(100 - colony.production_spent);
     }
 
-    bool __cdecl Colony_Is_Blockaded(s_colony*) {
+    bool Colony_Is_Blockaded(const game::s_game_state&, const s_colony*) {
         return false;
     }
 
-    void __cdecl Colony_Calculation(game::id_colony) {
+    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
         ++TEST_BUILD_QUEUE::colony_calculations;
     }
 
-    void __cdecl Do_Player_Colony_Calculations(game::id_player) {
+    void Do_Player_Colony_Calculations(game::s_game_state&, game::id_player) {
         ++TEST_BUILD_QUEUE::player_calculations;
     }
 }
 
 namespace INITSHIP {
-    void __cdecl Load_Colony_Ship_Design(game::id_player, s_ship_design* design) {
+    void Load_Colony_Ship_Design(const game::s_game_state&, game::id_player, s_ship_design* design) {
         design->ship_type = SHIP_TYPE_COLONY;
     }
 
-    void __cdecl Load_Outpost_Ship_Design(game::id_player, s_ship_design* design) {
+    void Load_Outpost_Ship_Design(const game::s_game_state&, game::id_player, s_ship_design* design) {
         design->ship_type = SHIP_TYPE_OUTPOST;
     }
 
-    void __cdecl Load_Transport_Ship_Design(game::id_player, s_ship_design* design) {
+    void Load_Transport_Ship_Design(const game::s_game_state&, game::id_player, s_ship_design* design) {
         design->ship_type = SHIP_TYPE_TRANSPORT;
     }
 }

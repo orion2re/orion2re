@@ -1,8 +1,238 @@
 # Game-state refactor cleanup
 
-The record-cleanup pass below keeps `game::current_state` and the other existing
-singletons. The remaining world-state ownership categories at the end track the
-follow-up work that moves global ownership and threads state through callers.
+Use the **outstanding work queue** below to choose the next patch. The later
+record-by-record checklist preserves migration history and compatibility notes;
+its broad follow-ups are not additional work on top of this queue.
+
+## Outstanding state/world propagation work queue
+
+Audit basis: `0233758d` plus the tested, unstaged captain/governor assignment
+patch. Scanned tracked C/C++ sources and headers across `src/game`, `src/lua`,
+`src/config`, `src/network`, startup, tools, and test support, then followed
+gameplay call chains, including calls that reach live resources indirectly.
+This is a source inventory, not a proof that every path is detached-safe. A
+`current_state` match alone is not a defect: it may be the intended live entry
+point, an identity check gating live effects, or a read used only to draw UI.
+
+**Finish line for the current scope:** native main-world operations can read and
+mutate the supplied `game::s_game_state` under the same installed native rules
+and resources. Keep live adapters for presentation, player decisions, network
+coordination, and save/load publication. Use `&` for a required mutable world,
+`const &` for a read-only query, and IDs/tagged destinations for retained
+identity. Keep deliberate slot traversal, local scratch rows and arena indexes,
+historical codecs, RNG draw order, and live phase boundaries. Do not move UI
+scratch into the world or require independent mods/tactical battles to close
+this scope.
+
+### Main-world patches, in suggested order
+
+- [x] **W01 — Production presets and custom autobuild.** Thread the
+      world through the whole [`BUILD_QUEUE::Apply` interpreter](src/game/build_queue.cpp#L361):
+      orbital/buildability checks, template allocation, merge/repeat handling,
+      clear/refit retirement, buy/unbuy, and final recalculation. Route the
+      colony, empire, and custom-autobuild entry points through it. Preserve
+      [`Prompt_For_Autobuild_Queue`](src/game/colony_main.cpp#L44) and the live
+      [turn-start checkpoint](src/game/mainscr.cpp#L2657); do not move preset
+      application into ordinary production just because it can take a world.
+      Extend [`build_queue_test.cpp`](tests/unit/build_queue_test.cpp) with
+      sparse keys, bought heads, failed replacement, and a two-world preset
+      run. Reuse supplied-world hull creation,
+      [`Colony_Buy_Outright`](src/game/colcalc.cpp#L1777), and
+      [`Unbuy_Product`](src/game/build_queue.cpp#L509).
+- [x] **W02 — AI ship design and tech-grant resource inputs.** The world-taking
+      [`Auto_Design_Ship`](src/game/aidesign.cpp#L1377) still calls
+      [`Get_Ship_Design_Name`](src/game/design.cpp#L1216), which uses the live
+      LBX allocator, and has a special-design name from `KEN`. Supply prepared
+      naming data or a resource query at the design boundary. Follow through
+      [`Init_Ship_Designs` / `Update_Player_Ship_Designs`](src/game/initship.cpp#L303),
+      Doom Star creation/refits, and [`Player_Gets_Tech_App`](src/game/colcalc_main.cpp#L589).
+      Check native tactical design refresh as well as strategic designs, and
+      test the NPC tech-grant path without live screen allocations. Preserve
+      names, variant RNG, build pricing, and template selection in live play.
+      Do not redo AI refit installation, which already uses [`refit_order`](src/game/refit_order.cpp).
+- [x] **W03 — Player queue edits, purchases, and building disposal.** Extract
+      the durable commits from [`colbldg.cpp`](src/game/colbldg.cpp#L2201) and
+      [`Tested_Colony_Buys_Outright`](src/game/colony_main.cpp#L736): enqueue or
+      cancel keyed hulls, publish edited order, and change treasury/paid progress
+      only after approval. Include building scrap and its per-turn limit in
+      [`colony_policy.cpp`](src/game/colony_policy.cpp#L4) and the screen caller.
+      Reuse [`colony_queue.h`](src/game/colony_queue.h) and supplied refund,
+      creation, and removal operations. Keep `current_item`, drag/repeat edits,
+      confirmation, and redraw live; test queue-head changes, retained/repeated
+      hulls, stale prompts, and cancellation in `colbldg_test` / `colony_queue`.
+- [ ] **W04 — Officer hire, release, and offer decisions (next).** Complete the
+      lifecycle around [`Hire_Officer`, `Dismiss_Officer`, and `Move_Officer_To_Limbo`](src/game/officer.cpp#L1458)
+      and [`Has_Officer_For_Hire`](src/game/report.cpp#L549). Reuse the existing
+      world-taking pricing, `Set_Officer_To_Player`, `Deassign_Officer`, and
+      route warning helpers. Commit cost, offer/timer, XP/status, reciprocal
+      links, and any necessary fleet/colony refresh to the requested world;
+      retain live notification and refresh order. Audit callers of
+      [`Move_Officer_To_Pool`](src/game/officer.cpp#L2643), which clears links
+      on either world but only refreshes fleets/economy immediately on live.
+      Decide refresh timing at each caller rather than adding a blanket
+      refresh (AI refits and retirements can have their own phase). Check
+      rejected/stale offers, relocation with a navigator, and governor release.
+      Captain/governor assignment itself is already in the unstaged
+      [`officer_orders.h`](src/game/officer_orders.h) patch, not a new task.
+- [ ] **W05 — Player colony founding, base orders, and report decisions.**
+      Separate [`REPORT::Colonization`](src/game/report.cpp#L205) and the
+      planet/system selection adapters from the accepted action: issue or
+      cancel a keyed settlement order, found/upgrade a colony or outpost,
+      consume a ship/base, or scrap a colony base. Reuse the supplied-world
+      [`COLONIZE` primitives](src/game/colonize.cpp#L188) rather than replacing
+      the founding rules. Specify which report-progress bits change on accept,
+      decline, or already-consumed target. Test stale keys after a prompt,
+      home-system vs distant founding, and the base/ship alternatives in
+      [`report_test.cpp`](tests/unit/report_test.cpp) and
+      [`colonize_test.cpp`](tests/unit/colonize_test.cpp).
+- [ ] **W06 — Other durable player decisions.** Group the remaining commands
+      by domain, not screen: proposal response/gifts/tribute and spy orders
+      ([`dip_scrn_main.cpp`](src/game/dip_scrn_main.cpp#L369),
+      [`spy_actions.cpp`](src/game/spy_actions.cpp)); research selection,
+      breakthrough acknowledgment, and evolutionary picks
+      ([`tech.cpp`](src/game/tech.cpp), [`report.cpp`](src/game/report.cpp#L580));
+      tax/occupation policy and persistent renames
+      ([`mainpups.cpp`](src/game/mainpups.cpp#L242),
+      [`colony_policy.cpp`](src/game/colony_policy.cpp), [`namestar.cpp`](src/game/namestar.cpp#L232)).
+      Extract only remaining world writes and action validation; reuse
+      `diplomac`, `newtech`, and existing spy actions that already take state.
+      Keep discovery/notice display, the prompt queue, and local map/edit
+      buffers outside the world. Check accepted, declined, stale, and
+      wrong-owner actions. Split into domain-sized patches as needed.
+- [ ] **W07 — Live encounter decisions and post-battle commit.**
+      [`combfind.cpp`](src/game/combfind.cpp) already has a world-taking search,
+      strategic resolver, retreat/discovery pass, and automated colony victory.
+      Finish the residual host/local committed choices: target and colony
+      outcome selection, human bombardment/invasion results, Dragon bribe,
+      relation/notice updates, and the transition from result to persistent
+      settlement. Reuse the existing resolvers where outcomes match. Keep
+      prompts, presentation, network checkpoints, and human/tactical resolver
+      policy outside; do not re-run encounters or rescan the fleet census
+      after retreats. Extend [`event_notices_test.cpp`](tests/unit/event_notices_test.cpp)
+      with representative chosen outcomes and canceled/stale plans.
+- [ ] **W08 — Event/report completion at the session edge.**
+      [`events.cpp`](src/game/events.cpp#L2065) uses a live deferred-monster
+      slot and clears durable event targets during display; the live turn
+      [`Run_Turn`](src/game/nextturn.cpp#L25) clears the deferred target at
+      its existing checkpoint. Separate report payload preparation from the
+      world writes that acknowledge a notice or clear its target. Audit
+      single-player/hotseat ordering and keep multiplayer notification policy
+      in the live adapter. Test viewing vs acknowledgment, the hotseat
+      deferral, and save/load at the affected checkpoint. Do not redo event
+      scheduling, `Event_Twiddle`, or notice generation already on the world.
+- [ ] **W09 — Retained identity and compatibility edges.** Finish the
+      `Ship_Row` / `Ship_Key_At_Row` caller pass in
+      [`ship_ids.h`](src/game/ship_ids.h), AI assessment and movement, combat
+      sync, Lua, and the UI retained-selection adapters. Use explicit slot
+      APIs for *actual* traversal/layout; replace row identity in delayed
+      work and cross-boundary references. In [`combfind.h`](src/game/combfind.h)
+      and its callers, distinguish retained star/destination/colony IDs from
+      search rows and the Antares sentinel. Retire legacy lookup paths only
+      after proving imports and old notices no longer rely on them. Require
+      sparse-key, reorder/retirement, and cross-save-version coverage; leave
+      released codecs alone. Treat the record alignment and domain namespace
+      follow-ups as cleanup when touching these records, not a mass rename.
+- [ ] **W10 — Native setup integration and end-to-end closure.** The preset,
+      layout, homeworld, encounter, bootstrap, and finalization stages already
+      exist on supplied state. Keep the contract of
+      [`Prepare_Native_Galaxy`](src/game/mapgen_layout.cpp#L577) and
+      [`Generate_Native_Campaign`](src/game/initgame.cpp#L265) explicit: supply
+      names/leader records, geometry or preset inputs, and supported asset
+      data. Close any remaining resource/rule calls in supported native
+      modes, starting with W02; do not merge the live bootstrap shell into
+      detached generation. Run a prepared start through multiple native
+      turns with distinct inputs in two worlds, including AI technology/design,
+      production, scheduled combat, event and Council checkpoints. Extend the
+      existing campaign and turn tests; compare state, RNG, reports and live
+      isolation rather than only date advancement. Add failures discovered by
+      that pass to this queue with their actual dependency chain. The
+      [`turn_benchmark`](tools/turn_benchmark.cpp) is a live harness; audit its
+      phase calls against the shared driver before using it as detached evidence.
+
+### Separate follow-ups when broader isolation is required
+
+- [ ] **X01 — Tactical execution.** Tactical fleet, ground/orbital/Antares
+      loadouts and [settlement](src/game/combat_lifecycle.cpp#L723) already take
+      supplied world data. A detached tactical encounter still needs an owned
+      [`s_combat_context`](src/game/combat_context.h), explicit fleet/colony and
+      rules inputs, and a driver for round ordering, movement, AI, damage,
+      boarding/capture, Artemis interception, and result publication. Start
+      with [`Tactical_Combat`](src/game/combinit.cpp) and
+      [`Tactical_Bombardment`](src/game/combat_attacks.cpp#L300); trace helpers
+      such as `cmbtfir2_boarding.cpp` that write persistent ship/officer state
+      mid-battle. Keep tactical unit indices, drawing, audio, control input,
+      and network waits separate. Only close this with native tactical
+      regressions; a strategic replay or a detached loader is not sufficient.
+- [ ] **X02 — Independent native rules and resources.**
+      [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
+      metadata. It does not remove shared bindings to mutable `*_config.cpp`,
+      `TECHDATA`, or assets. Extend the explicit research context pattern to
+      consumers that need different rules: design and cost/buildability,
+      economy/production, AI weights, movement, events/progression, combat,
+      and generation. Supply resources at the actual consumer, not by swapping
+      the active game during simulation. Validate two different rulesets and
+      resource selections without mutating the live bindings. W02 is needed
+      for the existing native path; a full per-world ruleset is not required
+      to finish that path under one installed ruleset.
+- [ ] **X03 — Lua owner, dispatch, and staged topology.** Bind registry/handles,
+      dispatch and semantic state to the supplied owner/candidate rather than
+      `current_state` in [`src/lua`](src/lua). Start with the generation swaps
+      (`s_generated_map_scope`, `s_galaxy_candidate_scope` in
+      [`mapgen.cpp`](src/game/mapgen.cpp#L861)), then population, tactical/beam,
+      research and other live gameplay hooks. Audit entity lifetime over
+      candidate rejection, publication, callback reentry and reload; keep
+      topology and ship generation updates paired with the commit. Include the
+      expired legacy ship-token re-save/reload case and sparse planet/star
+      references. Do not invoke the live Lua runtime from detached native
+      worlds as a shortcut. Reuse `lua_game_runtime_test`, `lua_mod_runtime_test`,
+      and `new_game_postprocess_test` as regression starting points.
+- [ ] **X04 — Save/network ownership verification.** [`Write_Game`](src/game/savegame.cpp#L1067)
+      and supplied snapshot capture already have detached-owner tests.
+      [`Read_Game`](src/game/savegame.cpp) and [`netmox.cpp`](src/game/netmox.cpp)
+      still install/roll back the active world and session; keep those adapters
+      live unless a detached receive/load API is explicitly needed. For each
+      ownership change verify world/rules/seed/origin/CONF/LUA/session inputs
+      come from the intended owner and late failure leaves the old owner,
+      handles, caches, and allocation budgets intact. Extend `savegame_test`,
+      `netmox_test`, and `config_lifecycle_test` rather than replacing working
+      transaction code. Keep released saves v0–v8 readable, current keyed v9,
+      and handshake `orion2re-keyed/1`.
+- [ ] **X05 — Presentation, tooling, and preferences.** Keep viewport picking
+      (see the [Stars checklist](#stars)), retained map coordinates/row adapters,
+      debugger/cheat editors, session flags, startup, and the [settings-format
+      proposal](#settings-model-and-file-format-proposal) separate from native
+      turn ownership. Where they issue a durable action, use the keyed world
+      commit (W03–W08); do not propagate the world through renderer/input-only
+      paths. The transport/router and platform/startup layers were included in
+      the scan, but are not owners of native campaign records.
+
+### Closeout checks
+
+W01–W03 are implemented in the working tree. The preset interpreter uses the
+supplied world; ship design names use caller-owned storage and the shared
+mounted resources (base-language special names for detached design); and the
+player queue, purchase, and building-scrap adapters use `production_orders`.
+Focused build-queue, design/resource, and player-production tests passed.
+The macOS ASan/UBSan suite passed 135/135, and all ten pinned histories
+matched 1,000 turns without changes to reference digests. Receipts:
+`out/oracle-validation/w01-w03-a8sef85h/`.
+
+- [ ] **V01 — Regression gates.** For each patch, check both the live adapter
+      and the supplied-world path with dummy audio/video; use distinct worlds
+      and a second RNG/roster where relevant. Run focused and full sanitizer
+      tests and replay all ten pinned 100-turn histories from `c8ed2e2d`, seeds
+      141–150, without changing reference files or comparisons. For new-game
+      paths also compare fresh starts, because replay loads turn zero. Preserve
+      historical save fixtures, snapshot validation/rollback, and negative
+      oracle coverage. The latest macOS verification is 135 tests and 1,000
+      matched strategic replay turns; that does not cover every detached
+      branch or substitute for the historical checks below.
+- [ ] **V02 — Platform and session gates.** Run the native Linux GCC build
+      and tests, and the live two-peer `/4` exercise in
+      [Ships: remaining work](#ships-remaining-work). Include guest join,
+      different local slot projections of the same keys, combat and an
+      off-battle refit, then compare the next-turn snapshot. Packet/unit tests
+      alone do not close the live session check.
 
 ## Save-format compatibility after rebasing main
 
@@ -14,9 +244,10 @@ origin extension, and use the keyed codecs only from v9 onward. Do not infer the
 two layouts from a shared version number or silently accept the old branch v8
 layout as a released save.
 
-The current oracle suite uses ten positional-v8 histories recorded by main with
-seeds 1-10, 100 turns each. Compare these with keyed v9 using representation-only
-projection. Do not accept old v7 fingerprint substitutions or strip origin
+The active parity suite uses ten positional-v8 histories recorded from main
+`c8ed2e2d`, seeds 141–150, 100 turns each. Earlier pinned sets (including
+seeds 1–10) are separate historical baselines. Compare with keyed v9 using
+representation-only projection. Do not accept old v7 fingerprint substitutions or strip origin
 metadata: origin, gameplay, RNG, configuration, and Lua-source differences remain
 visible. Empty keyed rows have no redirect history; project only their validated
 `NO_STAR`/zero payload to the positional format's zero-filled metadata.
@@ -39,8 +270,9 @@ the original slot order.
 - [x] Use the supplied world for AI leader pricing, hiring, and rescue, and
       for colony destruction and queue refunds. Detached operations do not
       emit live-session notifications or invoke live-world refresh routines.
-- [ ] Pass state through `Assign_Empire_Building`'s remaining singleton calls,
-      including officer pooling during refits.
+- [x] Use the supplied world for officer pooling during AI refits.
+      `Assign_Empire_Building` now quotes and installs refits via `refit_order`;
+      W02 covers the separate indirect resource calls during AI design.
 - [x] Store ship captains, star administrators, hiring offers, and combat
       officers as `id_leader`. Use `NO_LEADER` for absence and keep the
       original slot widths in the explicit save and multiplayer codecs.
@@ -256,9 +488,10 @@ legacy stagepoint and diplomacy field encodings are unchanged.
 - [x] Remove `ai_compat` and the `legacy_world.h` convenience bundle. Fleet
       evaluation and orders take the supplied state and a typed destination;
       stopping transit no longer converts a star key to a positional row.
-- [ ] Continue replacing indirect singleton calls within AI, notably colony
-      recalculation and NPC ship creation. A direct AI entry
-      point does not yet make the whole AI turn safe on a detached state.
+- [ ] Finish the indirect call-chain audit for AI (W02/W10). Empire production
+      now calls supplied-world colony recalculation and hull creation, and
+      native nonplayer creation has a supplied-world path. A typed entry point
+      is not evidence that every downstream resource/rule binding is detached.
 - [ ] Run the Linux GCC build and tests. The designated-initializer order in
       `tests/unit/shipmove_test.cpp` was corrected and checked locally with
       Clang; Linux GCC was not rerun.
