@@ -19,7 +19,7 @@ Packages set up from lowest to highest package priority. Callbacks dispatch in t
 
 | Event | Immutable payload | Mutation and execution |
 | --- | --- | --- |
-| `game.initialized` | Empty | May initialize `storage` and use permitted live game operations. Runs once after new-game setup. |
+| `game.initialized` | Empty | May initialize `storage` and use permitted live game operations. Currently dispatched during network setup only, not for a new single-player game. |
 | `game.loaded` | Empty | Read-only. Rebuild transient Lua caches; do not change game state, storage, prototypes, registrations, services, or exports. |
 | `game.configuration_changed` | `reason`, `changes`, `changed_groups` | Storage migration/configuration lifecycle. See [persistence](persistence.md). |
 | `new_game.technology_setup` | `setup_sequence` | May change supported global technology source state before player technology assignment. Not run when loading a save. |

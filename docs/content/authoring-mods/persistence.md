@@ -20,7 +20,7 @@ Do not copy a save-backed engine table into `storage` merely to preserve it. Do 
 Each Lua package receives a distinct `storage` root after setup:
 
 ```lua
-events.on("game.initialized", function(event)
+events.on("new_game.postprocess", function()
     storage.encounters = {}
     storage.total_rewards = 0
 end)
@@ -56,7 +56,7 @@ load exact package source
 -> execute main.lua and seal setup
 -> attach empty storage
 -> run new-game services and setup events
--> dispatch game.initialized
+-> dispatch game.initialized (network setup only)
 -> begin simulation
 ```
 
@@ -71,7 +71,7 @@ load exact package source
 -> continue simulation
 ```
 
-Use `game.loaded` only to rebuild transient Lua data:
+Use `game.loaded` to inspect the loaded game or rebuild transient Lua data, not to change saved state:
 
 ```lua
 local cached_total
