@@ -15,13 +15,14 @@ namespace COMBAT1 {
         return player && player->objectives == PLAYER_OBJECTIVE_HUMAN;
     }
 
-    static int Compare_Combat_Ships(int16_t ship1_idx, int16_t ship2_idx) {
+    int Compare_Combat_Ships(const game::s_game_state& state, const game::s_combat_context& combat,
+        int16_t ship1_idx, int16_t ship2_idx, const game::s_combat_ship_order* order) {
         if (ship1_idx < 0 || ship2_idx < 0) {
             return ship1_idx - ship2_idx;
         }
 
-        const s_combat_data* ship1 = &MOX::combat_data[ship1_idx];
-        const s_combat_data* ship2 = &MOX::combat_data[ship2_idx];
+        const s_combat_data* ship1 = &combat.combat_data[ship1_idx];
+        const s_combat_data* ship2 = &combat.combat_data[ship2_idx];
         const int initiative1 = ship1->tac_val_attack + ship1->current_speed * 10;
         const int initiative2 = ship2->tac_val_attack + ship2->current_speed * 10;
         if (initiative1 != initiative2) {
@@ -37,7 +38,6 @@ namespace COMBAT1 {
             return ship2->crew_quality - ship1->crew_quality;
         }
 
-        auto& state = game::current_state;
         const auto key1 = ship1->ship_id;
         const auto key2 = ship2->ship_id;
         const auto backing1_entry = state.ships.find(key1);
@@ -58,7 +58,6 @@ namespace COMBAT1 {
         if (experience1 != experience2) {
             return experience2 - experience1;
         }
-        const auto* order = game::received_combat_order ? &*game::received_combat_order : nullptr;
         return game::Initiative_Roster_Rank(state, key1, order) - game::Initiative_Roster_Rank(state, key2, order);
     }
 
@@ -77,7 +76,21 @@ namespace COMBAT1 {
     int __cdecl qsort_ship_initiative(const void* p1, const void* p2) {
         const int16_t* ship1_ptr = (const int16_t*)p1;
         const int16_t* ship2_ptr = (const int16_t*)p2;
-        return Compare_Combat_Ships(*ship1_ptr, *ship2_ptr);
+        const auto* order = game::received_combat_order ? &*game::received_combat_order : nullptr;
+        return Compare_Combat_Ships(game::current_state, game::current_combat, *ship1_ptr, *ship2_ptr, order);
+    }
+
+    int16_t Collect_Combat_Turn_Order(game::s_combat_context& combat, game::owner_slot active_owner,
+        bool initiative, bool time_warp_only) {
+        int16_t count = 0;
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto& ship = combat.combat_data[i];
+            if (ship.unit_status != 0 || ship.is_captured != 0) continue;
+            if (!initiative && (ship.owner != active_owner || ship.stasis_source_idx != COMBAT_SHIP_NONE)) continue;
+            if (time_warp_only && !COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_TIME_WARP_FACILITATOR)) continue;
+            combat.ship_turn_order[count++] = i;
+        }
+        return count;
     }
 
     static bool Should_End_Combat() {
@@ -131,42 +144,25 @@ namespace COMBAT1 {
         return true;
     }
 
+    s_combat_outcome Evaluate_Combat_Outcome(const game::s_combat_context& combat,
+        bool planet_has_defenses, int16_t round_limit) {
+        s_combat_outcome result{};
+        if (combat.combat_data[0].unit_status != 5 && planet_has_defenses) ++result.defenders;
+        for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
+            const auto& unit = combat.combat_data[i];
+            if (unit.unit_status == 5 || unit.is_captured != 0) continue;
+            if (unit.owner == combat.attacking_faction) ++result.attackers;
+            else ++result.defenders;
+        }
+        if (result.defenders == 0) result.winner = result.attackers == 0 ? 666 : 1;
+        else if (result.attackers == 0 || combat.combat_turn > round_limit) result.winner = -1;
+        return result;
+    }
+
     int16_t __cdecl Check_For_Winner() {
-        int16_t attacker_count = 0;
-        int16_t defender_count = 0;
-        int16_t winner = 0;
-
-        if (MOX::combat_data[0].unit_status != 5) {
-            if (CMBTFIRE::Does_Combat_Planet_Have_Defenses()) {
-                defender_count = 1;
-            }
-        }
-
-        for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-            if (MOX::combat_data[i].unit_status != 5 && MOX::combat_data[i].is_captured == 0) {
-                if (factions::Legacy_Code(MOX::combat_data[i].owner) == MOX::attacking_faction.code) {
-                    attacker_count++;
-                } else {
-                    defender_count++;
-                }
-            }
-        }
-
-        if (MOX::combat_turn > max_combat_turns) {
-            winner = -1;
-            if (defender_count <= 0) {
-                winner = 666;
-            }
-        }
-
-        if (attacker_count <= 0) {
-            winner = -1;
-            if (defender_count <= 0) {
-                winner = 666;
-            }
-        } else if (defender_count <= 0) {
-            winner = 1;
-        }
+        const auto& combat = game::current_combat;
+        const bool defended = combat.combat_data[0].unit_status != 5 && CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0;
+        const auto [attacker_count, defender_count, winner] = Evaluate_Combat_Outcome(combat, defended, max_combat_turns);
 
         if (winner != 0 && MOX::net_flag != 0) {
             NETMOX::Net_Debug_Log(
@@ -346,8 +342,7 @@ namespace COMBAT1 {
                 continue;
             }
 
-            const int comparison = Compare_Combat_Ships(
-                ship_idx, MOX::ship_turn_order[best_idx]);
+            const int comparison = qsort_ship_initiative(&ship_idx, &MOX::ship_turn_order[best_idx]);
             if ((!strict_wait_stage && comparison < 0) ||
                 (strict_wait_stage && comparison >= 0)) {
                 best_idx = i;

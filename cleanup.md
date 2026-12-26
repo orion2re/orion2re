@@ -149,6 +149,13 @@ this scope.
 
 ### Separate follow-ups when broader isolation is required
 
+W01–W10 close the native strategic main-world scope under one installed
+ruleset and asset set. The categories below are separate projects, not
+unfinished W-items. The Linux GCC and live two-peer `/4` runs are
+[validation gates](#closeout-checks), not conversion work. Close those gates
+before expanding scope. If deeper isolation is the next goal, start with
+Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
+
 - [ ] **X01 — Tactical execution.** Tactical fleet, ground/orbital/Antares
       loadouts and [settlement](src/game/combat_lifecycle.cpp#L723) already take
       supplied world data. A detached tactical encounter still needs an owned
@@ -161,6 +168,28 @@ this scope.
       mid-battle. Keep tactical unit indices, drawing, audio, control input,
       and network waits separate. Only close this with native tactical
       regressions; a strategic replay or a detached loader is not sufficient.
+    - [x] Share the live [round driver](src/game/tactical_round.h), including
+          side ordering, initiative and Time Warp passes, winner checkpoints,
+          and end-of-round maintenance timing. Initiative comparison and
+          outcome evaluation take explicit inputs; pass eligibility, missile
+          reactivation, shield recharge, and black-hole collapse scheduling
+          use the supplied combat context. The live adapter still executes
+          actions and presentation at the original checkpoints.
+    - [ ] Move the unit action path off the live arena: turn preparation and
+          movement/retreat, then firing, missile/fighter resolution, damage,
+          boarding, and AI decisions. Use the same rules for live and detached
+          execution and keep RNG with the supplied world. Move the remaining
+          stat refresh, repair, and special-state updates used by those paths.
+    - [ ] Compose a caller-owned deployment and interception setup, actual
+          action execution, and persistent aftermath. Validate an encounter
+          that exercises real actions across separate worlds and arenas down
+          to ship/officer/colony effects; test tactical bombardment and the
+          remaining live network integration separately. A scripted round
+          trace tests ordering, not combat resolution.
+      Round-driver checkpoint: nine focused targets and all 135 macOS
+      ASan/UBSan targets passed. All 1,000 pinned strategic turns matched;
+      this is not end-to-end tactical parity. Receipts:
+      `out/oracle-validation/tactical-round-8k8_yx_q/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,
@@ -172,7 +201,7 @@ this scope.
       resource selections without mutating the live bindings. W02 is needed
       for the existing native path; a full per-world ruleset is not required
       to finish that path under one installed ruleset.
-- [ ] **X03 — Lua owner, dispatch, and staged topology.** Bind registry/handles,
+- [ ] **X03 — Lua execution and world ownership.** Bind registry/handles,
       dispatch and semantic state to the supplied owner/candidate rather than
       `current_state` in [`src/lua`](src/lua). Start with the generation swaps
       (`s_generated_map_scope`, `s_galaxy_candidate_scope` in
@@ -184,12 +213,13 @@ this scope.
       references. Do not invoke the live Lua runtime from detached native
       worlds as a shortcut. Reuse `lua_game_runtime_test`, `lua_mod_runtime_test`,
       and `new_game_postprocess_test` as regression starting points.
-- [ ] **X04 — Save/network ownership verification.** [`Write_Game`](src/game/savegame.cpp#L1067)
+- [ ] **X04 — Save/load and snapshot receive.** [`Write_Game`](src/game/savegame.cpp#L1067)
       and supplied snapshot capture already have detached-owner tests.
-      [`Read_Game`](src/game/savegame.cpp) and [`netmox.cpp`](src/game/netmox.cpp)
-      still install/roll back the active world and session; keep those adapters
-      live unless a detached receive/load API is explicitly needed. For each
-      ownership change verify world/rules/seed/origin/CONF/LUA/session inputs
+      [`Read_Game`](src/game/savegame.cpp#L1174) and full/differential
+      [snapshot receive](src/game/netmox.cpp#L1059) still install or roll back
+      the active world and session. Keep those adapters live unless a detached
+      receive/load API is explicitly needed. The remaining work is mainly
+      verification: check that world/rules/seed/origin/CONF/LUA/session inputs
       come from the intended owner and late failure leaves the old owner,
       handles, caches, and allocation budgets intact. Extend `savegame_test`,
       `netmox_test`, and `config_lifecycle_test` rather than replacing working
@@ -201,13 +231,15 @@ this scope.
       The round-trip test covers different sender/receiver slots for the same
       ship key and verifies that rejection and preflight do not mutate either
       world. This is packet-level coverage, not the live two-peer gate.
-- [ ] **X05 — Presentation, tooling, and preferences.** Keep viewport picking
+- [ ] **X05 — UI, legacy adapters, and preferences.** Keep viewport picking
       (see the [Stars checklist](#stars)), retained map coordinates/row adapters,
       debugger/cheat editors, session flags, startup, and the [settings-format
       proposal](#settings-model-and-file-format-proposal) separate from native
       turn ownership. Where they issue a durable action, use the keyed world
       commit (W03–W08); do not propagate the world through renderer/input-only
-      paths. The transport/router and platform/startup layers were included in
+      paths. Use keys for retained identities, but keep real slot traversal,
+      tactical indices, and positional historical codecs where required.
+      The transport/router and platform/startup layers were included in
       the scan, but are not owners of native campaign records.
 
 ### Closeout checks
@@ -504,9 +536,8 @@ legacy stagepoint and diplomacy field encodings are unchanged.
 
 ### Ships: remaining work
 
-- [ ] Remove deprecated `Ship_Row` and `Ship_Key_At_Row` as callers migrate
-      to keys and records. Keep explicit position translation only at
-      boundaries that need it.
+- [x] Remove deprecated `Ship_Row` and `Ship_Key_At_Row` aliases (W09).
+      Keep explicit slot projection only at boundaries that need it.
 - [x] Store ships in a plain ID-to-record map and use a separate ID vector
       with `NO_SHIP` gaps for legacy slot order. The vector length replaces
       `ship_count`; there is no reverse index. Use direct map lookups instead

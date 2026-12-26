@@ -11,6 +11,99 @@
 #include "game/combat1.h"
 #include "game/combat1_turn_order.h"
 #include "game/combinit.h"
+#include "game/tactical_round.h"
+
+DOCTEST_TEST_CASE("tactical round preserves legacy pass ordering and completion checkpoints") {
+    struct s_actions {
+        bool initiative = false;
+        int16_t winner = 0;
+        bool finish_on_first_pass = false;
+        std::vector<std::string> trace;
+
+        bool Initiative() const { return initiative; }
+        void Refresh(bool warp) { trace.push_back(warp ? "refresh warp" : "refresh"); }
+        void Service() { trace.push_back("service"); }
+        void Reactivate(bool warp) { trace.push_back(warp ? "missiles warp" : "missiles"); }
+        void Reset_Target() { trace.push_back("reset target"); }
+        void Pass(game::owner_slot owner, bool warp) {
+            trace.push_back(std::string(warp ? "pass warp " : "pass ") + std::to_string(owner.code));
+            if (finish_on_first_pass) winner = 1;
+        }
+        int16_t Winner() { trace.push_back("winner"); return winner; }
+        void Plasma(game::owner_slot owner, bool warp) {
+            trace.push_back(std::string(warp ? "plasma warp " : "plasma ") + std::to_string(owner.code));
+        }
+        void Black_Holes(game::owner_slot owner, bool warp) {
+            trace.push_back(std::string(warp ? "collapse warp " : "collapse ") + std::to_string(owner.code));
+        }
+        void Show() { trace.push_back("show"); }
+        void Maintenance(bool warp) { trace.push_back(warp ? "maintain warp" : "maintain"); }
+        void Finish_Round() { trace.push_back("finish"); }
+    } actions;
+    auto context = std::make_unique<game::s_combat_context>();
+    context->attacking_faction = game::owner_slot{1};
+    context->defending_faction = game::owner_slot{MAX_PLAYERS};
+    const auto live_turn = game::current_combat.combat_turn;
+    const auto antaran = std::to_string(MAX_PLAYERS);
+
+    DOCTEST_SUBCASE("the Antaran defender goes first in side-based rounds") {
+        DOCTEST_CHECK(COMBINIT::Run_Tactical_Round(*context, actions) == 0);
+        const std::vector<std::string> expected{
+            "refresh", "service", "missiles", "service", "reset target",
+            "pass " + antaran, "winner", "plasma 1", "show", "winner",
+            "reset target", "pass 1", "winner", "plasma " + antaran, "show", "winner",
+            "reset target", "pass warp " + antaran, "winner", "collapse warp " + antaran, "show", "winner",
+            "reset target", "pass warp 1", "winner", "collapse warp 1", "show", "winner", "finish"};
+        DOCTEST_CHECK(actions.trace == expected);
+    }
+    DOCTEST_SUBCASE("ongoing initiative rounds do Time Warp maintenance before the second pass") {
+        actions.initiative = true;
+        DOCTEST_CHECK(COMBINIT::Run_Tactical_Round(*context, actions) == 0);
+        const auto all = std::to_string(game::NO_OWNER.code);
+        const std::vector<std::string> expected{
+            "refresh", "service", "missiles", "service", "reset target", "pass 0",
+            "collapse 0", "plasma " + all, "winner", "maintain warp", "refresh warp",
+            "missiles warp", "service", "pass warp 0", "collapse warp 0", "plasma warp " + all,
+            "winner", "show", "finish"};
+        DOCTEST_CHECK(actions.trace == expected);
+    }
+    DOCTEST_SUBCASE("a winner skips later passes but keeps finish bookkeeping") {
+        actions.initiative = true;
+        actions.finish_on_first_pass = true;
+        DOCTEST_CHECK(COMBINIT::Run_Tactical_Round(*context, actions) == 1);
+        DOCTEST_CHECK(std::ranges::find(actions.trace, "maintain warp") == actions.trace.end());
+        DOCTEST_REQUIRE(!actions.trace.empty());
+        DOCTEST_CHECK(actions.trace.back() == "finish");
+    }
+    DOCTEST_CHECK(context->combat_turn == 1);
+    DOCTEST_CHECK(game::current_combat.combat_turn == live_turn);
+}
+
+DOCTEST_TEST_CASE("tactical pass eligibility and victory read the supplied arena") {
+    std::array<s_combat_data, 4> units{};
+    auto context = std::make_unique<game::s_combat_context>();
+    context->combat_data = units.data();
+    context->combat_total_ship_count = units.size();
+    context->attacking_faction = game::owner_slot{1};
+    units[0].unit_status = 5;
+    units[1].owner = units[3].owner = context->attacking_faction;
+    units[2].owner = game::owner_slot{2};
+    units[1].stasis_source_idx = COMBAT_SHIP_NONE;
+    units[2].stasis_source_idx = 1;
+    units[3].is_captured = 1;
+    struct_::Set_Bit_Field(units[2].special_device_flags, SPECIAL_TIME_WARP_FACILITATOR);
+
+    DOCTEST_CHECK(COMBAT1::Collect_Combat_Turn_Order(*context, context->attacking_faction, false, false) == 1);
+    DOCTEST_CHECK(context->ship_turn_order[0] == 1);
+    // Initiative includes stasis ships in the order for its later eligibility check.
+    DOCTEST_CHECK(COMBAT1::Collect_Combat_Turn_Order(*context, context->attacking_faction, true, true) == 1);
+    DOCTEST_CHECK(context->ship_turn_order[0] == 2);
+    DOCTEST_CHECK(COMBAT1::Evaluate_Combat_Outcome(*context, true, 50).winner == 0);
+    context->combat_turn = 51;
+    DOCTEST_CHECK(COMBAT1::Evaluate_Combat_Outcome(*context, false, 50).winner == -1);
+    units[2].unit_status = 5;
+    DOCTEST_CHECK(COMBAT1::Evaluate_Combat_Outcome(*context, true, 50).winner == 1);
+}
 
 namespace {
     s_combat_data combat_data[MAX_COMBAT_SHIPS];
@@ -321,6 +414,11 @@ namespace COMBINIT {
     }
     int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
         return 0;
+    }
+
+    bool Has_Operational_Combat_Special(const s_combat_data& unit, int16_t special_id) {
+        return struct_::Read_Bit_Field(unit.special_device_flags, special_id) &&
+            !struct_::Read_Bit_Field(unit.special_device_damage_flags, special_id);
     }
 
     int16_t __cdecl Does_Combat_Ship_Have_Special(

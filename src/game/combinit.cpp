@@ -4,6 +4,7 @@
 #include "player_roster.h"
 #include "ship_location_queries.h"
 #include "string_overrides.h"
+#include "tactical_round.h"
 
 namespace {
     constexpr int kPlayerRemapPaletteStart = 144;
@@ -28,6 +29,25 @@ namespace {
             MOX::combat_data[i].tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(i, 1);
         }
     }
+
+    struct s_live_tactical_actions {
+        bool Initiative() { return MOX::combat_init != 0; }
+        void Refresh(bool time_warp) { Refresh_Combat_Stats(time_warp); }
+        void Service() { RUSS::Mox_Update(); }
+        void Reactivate(bool time_warp) { COMBINIT::Reactivate_Combat_Missiles_For_Pass(time_warp); }
+        void Reset_Target() { CMBTAI::fleet_target = -1; }
+        void Pass(game::owner_slot owner, bool time_warp) { COMBAT1::Do_Combat_Turn(owner, time_warp); }
+        int16_t Winner() { return COMBAT1::Check_For_Winner(); }
+        void Plasma(game::owner_slot owner, bool time_warp) { COMBINIT::Plasma_Web_Damage(owner, time_warp); }
+        void Black_Holes(game::owner_slot owner, bool time_warp) { COMBINIT::Increment_Bhg(owner, time_warp); }
+        void Show() { if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen(); }
+        void Maintenance(bool time_warp) {
+            COMBAT1::Update_Phasing_Cloak_Timers(time_warp);
+            COMBINIT::Recharge_Shields(time_warp);
+            COMBINIT::Repair_All_Combat_Ships(time_warp);
+        }
+        void Finish_Round() { COMBINIT::End_Of_Turn_Bookeeping(); }
+    };
 
     bool Install_Satellite_Special(
         s_combat_data* satellite,
@@ -877,13 +897,6 @@ namespace COMBINIT {
             fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 1);
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
-            auto turn_plr1 = MOX::attacking_faction;
-            auto turn_plr2 = MOX::defending_faction;
-            if (MOX::defending_faction.code == MAX_PLAYERS) {
-                turn_plr1 = game::owner_slot{MAX_PLAYERS};
-                turn_plr2 = MOX::attacking_faction;
-            }
-
             if (MOX::net_flag != 0) {
                 struct_::Clear_Structure(&MOX::new_message, sizeof(MOX::new_message));
                 int16_t net_plr = MOX::attacking_faction.code;
@@ -908,73 +921,9 @@ namespace COMBINIT {
                     (int)combat_winner);
             }
 
+            s_live_tactical_actions actions;
             while (combat_winner == 0) {
-                Refresh_Combat_Stats(false);
-                RUSS::Mox_Update();
-
-                Reactivate_Combat_Missiles_For_Pass(false);
-                RUSS::Mox_Update();
-
-                CMBTAI::fleet_target = -1;
-
-                if (MOX::combat_init == 0) {
-                    COMBAT1::Do_Combat_Turn(turn_plr1, 0);
-                    COMBAT1::Check_For_Winner();
-                    Plasma_Web_Damage(turn_plr2);
-                    if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen();
-
-                    combat_winner = COMBAT1::Check_For_Winner();
-                    if (combat_winner == 0) {
-                        CMBTAI::fleet_target = -1;
-                        COMBAT1::Do_Combat_Turn(turn_plr2, 0);
-                        COMBAT1::Check_For_Winner();
-                    }
-
-                    Plasma_Web_Damage(turn_plr1);
-                    if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen();
-
-                    combat_winner = COMBAT1::Check_For_Winner();
-                    if (combat_winner == 0) {
-                        CMBTAI::fleet_target = -1;
-                        COMBAT1::Do_Combat_Turn(turn_plr1, 1);
-                        COMBAT1::Check_For_Winner();
-                        Increment_Bhg(turn_plr1, true);
-                    }
-
-                    if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen();
-
-                    combat_winner = COMBAT1::Check_For_Winner();
-                    if (combat_winner == 0) {
-                        CMBTAI::fleet_target = -1;
-                        COMBAT1::Do_Combat_Turn(turn_plr2, 1);
-                        COMBAT1::Check_For_Winner();
-                        Increment_Bhg(turn_plr2, true);
-                    }
-
-                    if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen();
-                    combat_winner = COMBAT1::Check_For_Winner();
-                } else {
-                    COMBAT1::Do_Combat_Turn(game::owner_slot{0}, 0);
-                    Increment_Bhg(game::owner_slot{0});
-                    Plasma_Web_Damage(game::NO_OWNER);
-                    combat_winner = COMBAT1::Check_For_Winner();
-                    if (combat_winner == 0) {
-                        COMBAT1::Update_Phasing_Cloak_Timers(true);
-                        Recharge_Shields(true);
-                        Repair_All_Combat_Ships(true);
-                        Refresh_Combat_Stats(true);
-                        Reactivate_Combat_Missiles_For_Pass(true);
-                        RUSS::Mox_Update();
-                        COMBAT1::Do_Combat_Turn(game::owner_slot{0}, 1);
-                        Increment_Bhg(game::owner_slot{0}, true);
-                        Plasma_Web_Damage(game::NO_OWNER, true);
-                        combat_winner = COMBAT1::Check_For_Winner();
-                    }
-                    if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen();
-                }
-
-                MOX::combat_turn++;
-                End_Of_Turn_Bookeeping();
+                combat_winner = Run_Tactical_Round(combat, actions);
             }
 
             if (MOX::net_flag != 0) {

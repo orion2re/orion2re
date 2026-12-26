@@ -6,24 +6,22 @@ using game::current_state;
 namespace {
     COMBINIT::s_satellite_capture_state satellite_capture_state;
 
-    void Reactivate_Combat_Missiles() {
-        for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            if (MOX::missile[i].type > 0) {
-                if (MOX::missile[i].travel_dist == 0) {
-                    MOX::missile[i].travel_dist = MOX::missile[i].speed * 20;
-                }
-                MOX::missile[i].is_active = 1;
-            }
-        }
-    }
 } // namespace
 
 namespace COMBINIT {
     uint8_t real_attack_flag;
 
     void Reactivate_Combat_Missiles_For_Pass(bool time_warp_only) {
-        if (!time_warp_only) {
-            Reactivate_Combat_Missiles();
+        Reactivate_Combat_Missiles_For_Pass(game::current_combat, time_warp_only);
+    }
+
+    void Reactivate_Combat_Missiles_For_Pass(game::s_combat_context& combat, bool time_warp_only) {
+        if (time_warp_only || !combat.missile) return;
+        for (auto& missile : std::span(combat.missile, MAX_COMBAT_FLYERS)) {
+            if (missile.type > 0) {
+                if (missile.travel_dist == 0) missile.travel_dist = missile.speed * 20;
+                missile.is_active = 1;
+            }
         }
     }
 
@@ -270,22 +268,26 @@ namespace COMBINIT {
             !struct_::Read_Bit_Field(unit.special_device_damage_flags, special_id);
     }
     void __cdecl Recharge_Shields(bool time_warp_only) {
-        if (MOX::combat_total_ship_count <= 1) {
+        Recharge_Shields(game::current_combat, time_warp_only);
+    }
+
+    void Recharge_Shields(game::s_combat_context& combat, bool time_warp_only) {
+        if (combat.combat_total_ship_count <= 1) {
             return;
         }
 
-        for (int16_t ship_idx = 1; ship_idx < MOX::combat_total_ship_count; ++ship_idx) {
-            s_combat_data* ship = &MOX::combat_data[ship_idx];
+        for (int16_t ship_idx = 1; ship_idx < combat.combat_total_ship_count; ++ship_idx) {
+            auto* ship = &combat.combat_data[ship_idx];
 
-            if (time_warp_only && Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_TIME_WARP_FACILITATOR) == 0) {
+            if (time_warp_only && !Has_Operational_Combat_Special(*ship, SPECIAL_TIME_WARP_FACILITATOR)) {
                 continue;
             }
 
             if (ship->shield_type > 0 &&
-                CMBTMOV1::Ship_Is_In_Stasis(ship_idx) == 0 &&
+                ship->stasis_source_idx == COMBAT_SHIP_NONE &&
                 ship->shield_current_hits > 0) {
                 uint32_t recharge_rate = shield_recharge_rate.standard;
-                if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_SHIELD_CAPACITOR) != 0) {
+                if (Has_Operational_Combat_Special(*ship, SPECIAL_SHIELD_CAPACITOR)) {
                     recharge_rate = shield_recharge_rate.capacitor;
                 }
 
@@ -312,21 +314,29 @@ namespace COMBINIT {
     }
 
     void __cdecl Increment_Bhg(game::owner_slot owner, bool time_warp_only) {
+        const auto destroy = +[](game::s_combat_context& combat, int16_t i) {
+            auto& ship = combat.combat_data[i];
+            CMBTFIRE::Destroy_Ship(i, ship.x * 20, ship.y * 20, 1);
+        };
+        Increment_Bhg(game::current_combat, owner, MOX::combat_init != 0, time_warp_only, *destroy);
+    }
+
+    void Increment_Bhg(game::s_combat_context& combat, game::owner_slot owner, bool initiative,
+        bool time_warp_only, void (&destroy)(game::s_combat_context&, int16_t)) {
         bool collapse[MAX_COMBAT_SHIPS] = {};
         uint8_t collapse_count[MAX_COMBAT_SHIPS] = {};
         uint16_t collapse_source[MAX_COMBAT_SHIPS] = {};
 
-        if (MOX::combat_total_ship_count > 1) {
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                s_combat_data& ship = MOX::combat_data[i];
+        if (combat.combat_total_ship_count > 1) {
+            for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
+                s_combat_data& ship = combat.combat_data[i];
 
                 if (ship.unit_status == 0 &&
-                    (MOX::combat_init != 0 || ship.owner == owner) &&
+                    (initiative || ship.owner == owner) &&
                     (!time_warp_only ||
-                        MOX::combat_init == 0 ||
-                        Does_Combat_Ship_Have_Special(
-                            i, SPECIAL_TIME_WARP_FACILITATOR) != 0)) {
-                    if (CMBTMOV1::Ship_Is_In_Stasis(i) == 0 && CMBTMOV1::Ship_In_Black_Hole(i)) {
+                        !initiative ||
+                        Has_Operational_Combat_Special(ship, SPECIAL_TIME_WARP_FACILITATOR))) {
+                    if (ship.stasis_source_idx == COMBAT_SHIP_NONE && ship.black_hole_source_idx != COMBAT_SHIP_NONE) {
                         ship.black_hole_flag++;
 
                         if (ship.black_hole_flag == 3) {
@@ -338,31 +348,28 @@ namespace COMBINIT {
                 }
             }
 
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+            for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
                 if (collapse[i]) {
                     for (int16_t pending = 1;
-                         pending < MOX::combat_total_ship_count;
+                         pending < combat.combat_total_ship_count;
                          ++pending) {
                         if (collapse[pending]) {
-                            MOX::combat_data[pending].black_hole_flag =
+                            combat.combat_data[pending].black_hole_flag =
                                 collapse_count[pending];
-                            MOX::combat_data[pending].black_hole_source_idx =
+                            combat.combat_data[pending].black_hole_source_idx =
                                 collapse_source[pending];
                         }
                     }
 
-                    s_combat_data& ship = MOX::combat_data[i];
-                    int16_t x_pos = (int16_t)ship.x * 20;
-                    int16_t y_pos = (int16_t)ship.y * 20;
-                    MOX::cur_ship = i;
-                    CMBTFIRE::Destroy_Ship(i, x_pos, y_pos, 1);
+                    combat.cur_ship = i;
+                    destroy(combat, i);
                 }
             }
 
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
+            for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
                 if (collapse[i]) {
-                    MOX::combat_data[i].black_hole_flag = 0;
-                    MOX::combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
+                    combat.combat_data[i].black_hole_flag = 0;
+                    combat.combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
                 }
             }
         }

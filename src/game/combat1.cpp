@@ -297,18 +297,8 @@ namespace COMBAT1 {
         Process_Retreating_Ships(active_player_id, time_warp_only);
         RUSS::Mox_Update();
 
-        int16_t order_idx = 0;
-        if (MOX::combat_total_ship_count > 0) {
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                if (Combat_Ship_Participates_In_Turn_Order(
-                        i, time_warp_only != 0)) {
-                    if (MOX::combat_init != 0 || factions::Legacy_Code(MOX::combat_data[i].owner) == active_player_id) {
-                        MOX::ship_turn_order[order_idx] = i;
-                        ++order_idx;
-                    }
-                }
-            }
-        }
+        int16_t order_idx = Collect_Combat_Turn_Order(game::current_combat, active_owner,
+            MOX::combat_init != 0, time_warp_only != 0);
 
         if (order_idx == 0) {
             time_warp_phase_active = false;

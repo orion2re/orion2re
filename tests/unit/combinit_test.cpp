@@ -414,6 +414,46 @@ DOCTEST_TEST_CASE("intermediate Time Warp pass does not reactivate ordinary miss
     DOCTEST_CHECK(TEST_COMBINIT::Missile_Is_Active_() == 1);
 }
 
+DOCTEST_TEST_CASE("round mechanics change only their supplied tactical arena") {
+    TEST_COMBINIT::Reset_();
+    TEST_COMBINIT::Set_Maintenance_Ship_(1, true);
+    TEST_COMBINIT::Set_Maintenance_Ship_(2, false);
+    TEST_COMBINIT::Set_Exhausted_Missile_();
+    std::array<s_combat_data, 3> units{MOX::combat_data[0], MOX::combat_data[1], MOX::combat_data[2]};
+    auto missiles = std::make_unique<s_missile[]>(MAX_COMBAT_FLYERS);
+    missiles[0] = MOX::missile[0];
+    auto context = std::make_unique<game::s_combat_context>();
+    context->combat_data = units.data();
+    context->missile = missiles.get();
+    context->combat_total_ship_count = units.size();
+
+    COMBINIT::Recharge_Shields(*context, true);
+    DOCTEST_CHECK(units[1].shield_arc_current[0] > 0);
+    DOCTEST_CHECK(units[2].shield_arc_current[0] == 0);
+    DOCTEST_CHECK(TEST_COMBINIT::Shield_Arc_Total_(1) == 0);
+    COMBINIT::Reactivate_Combat_Missiles_For_Pass(*context, false);
+    DOCTEST_CHECK((missiles[0].travel_dist == 120));
+    DOCTEST_CHECK(TEST_COMBINIT::Missile_Travel_Distance_() == 0);
+
+    units[1].black_hole_flag = units[2].black_hole_flag = 2;
+    units[1].black_hole_source_idx = 2;
+    units[2].black_hole_source_idx = 1;
+    const auto destroy = +[](game::s_combat_context& arena, int16_t unit) {
+        DOCTEST_CHECK(arena.combat_data[unit].black_hole_flag == 3);
+        DOCTEST_CHECK(arena.cur_ship == unit);
+        arena.combat_data[unit].unit_status = 5;
+        // Destruction of the source clears the second ship's link. The
+        // collapse scheduler must restore it before resolving the second.
+        if (unit == 1) arena.combat_data[2].black_hole_flag = 0;
+    };
+    COMBINIT::Increment_Bhg(*context, game::owner_slot{0}, true, false, *destroy);
+    DOCTEST_CHECK(units[1].unit_status == 5);
+    DOCTEST_CHECK(units[2].unit_status == 5);
+    DOCTEST_CHECK((units[2].black_hole_source_idx == COMBAT_SHIP_NONE));
+    DOCTEST_CHECK_FALSE(TEST_COMBINIT::Destroyed_(1));
+    DOCTEST_CHECK_FALSE(TEST_COMBINIT::Destroyed_(2));
+}
+
 DOCTEST_TEST_CASE("fighter garrison replacement restores fixed ammunition") {
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Depleted_Fighter_Garrison_();
