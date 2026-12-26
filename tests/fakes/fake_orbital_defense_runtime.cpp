@@ -50,6 +50,12 @@ namespace AIBUILD {
     }
 } // namespace AIBUILD
 
+namespace DESIGN {
+    int16_t Calculate_Design(const game::s_game_state&, game::id_player, s_ship_design* design, uint8_t*) {
+        return design->cost;
+    }
+}
+
 namespace TEST_ORBITAL_DEFENSE {
     game::s_game_state* World_() {
         return &game::current_state;

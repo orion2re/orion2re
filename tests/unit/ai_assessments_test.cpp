@@ -16,6 +16,7 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "game/ship_ids.h"
 #include "game/ship_location_queries.h"
 #include "game/nextturn.h"
+#include "game/refit_order.h"
 #include "../fixtures/game_state.h"
 #include "../fixtures/planet_roster.h"
 
@@ -2119,6 +2120,95 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     }
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
+DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull in the supplied world") {
+    test::s_game_state fixture;
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    constexpr game::id_player owner{0};
+    constexpr game::id_ship key{90000};
+    constexpr game::id_leader captain{0};
+    world.player_count = 2;
+    world.stardate = 35000;
+    world.next_ship_id = 90001;
+    world.players[owner.id].ship_range = 4;
+    world.players[owner.id].ship_speed = 2;
+    const auto star = game::Create_Star(world);
+    const auto remote = game::Create_Star(world);
+    DOCTEST_REQUIRE((star && remote));
+    const auto planet = game::Create_Planet(world, {.star_id = *star, .planet_type = PLANET_TYPE_PLANET});
+    DOCTEST_REQUIRE(planet);
+    world.stars.at(*star).orbit_planet_ids[0] = *planet;
+    const auto colony = INITGAME::Init_Colony(world, game::NO_COLONY, *planet, owner);
+    DOCTEST_REQUIRE(colony != game::NO_COLONY);
+
+    ship_slots::Resize(world, 1);
+    s_ship_data initial{.id = key};
+    initial.owner = initial.d.previous_owner = factions::From_Player(owner);
+    initial.position.Set({game::e_ship_location::at_star, *star});
+    initial.d.size = SHIP_SIZE_SMALL;
+    initial.d.ship_type = SHIP_TYPE_COMBAT;
+    initial.d.cost = 20;
+    initial.d.ftl_type = DRIVE_NUCLEAR_DRIVE;
+    initial.officer_id = captain;
+    initial.crew_experience = 19;
+    ship_slots::Put(world, 0, initial);
+    auto& officer = world.leaders.at(captain.id);
+    officer.type = LEADER_TYPE_SHIP;
+    officer.employer = owner;
+    officer.status = 1;
+    game::Set_Leader_Ship(officer, world.ships.at(key), 0);
+
+    auto replacement = initial.d;
+    strlcpy(replacement.name, "Refitted hull", sizeof(replacement.name));
+    replacement.ship_weapon[0].type = WEAPON_LASER_CANNON;
+    replacement.ship_weapon[0].count = 2;
+    auto& yard = world.colonies.at(colony);
+    std::ranges::fill(yard.producing, COLONY_PRODUCTION_NONE);
+    yard.producing[0] = BUILDING_BIOSPHERES;
+    yard.bought_outright = 1;
+    game::current_state = world;
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto original = world.ships.at(key);
+    using refit_order::e_captain;
+    using refit_order::e_enqueue;
+
+    const auto quote = refit_order::Quote(world, colony, key, replacement, refit_order::e_source::player);
+    DOCTEST_REQUIRE(quote);
+    DOCTEST_CHECK(world == *live_before);
+    DOCTEST_CHECK(quote->cost == AIBUILD::Refit_Cost(&world.players[owner.id], &original.d, &quote->replacement));
+
+    DOCTEST_SUBCASE("the detached order appends without replacing the bought head") {
+        DOCTEST_REQUIRE(refit_order::Enqueue(world, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queued);
+        DOCTEST_CHECK(yard.producing[0] == BUILDING_BIOSPHERES);
+        DOCTEST_CHECK(yard.bought_outright == 1);
+        DOCTEST_CHECK(yard.producing[1] == game::Queued_Ship_Product(key));
+        const auto& ship = world.ships.at(key);
+        DOCTEST_CHECK(ship.status == 4);
+        DOCTEST_CHECK(ship.d.cost == quote->cost);
+        DOCTEST_CHECK(ship.crew_experience == 19);
+        DOCTEST_CHECK(ship.officer_id == game::NO_LEADER);
+        DOCTEST_CHECK(officer.ship_location == game::NO_SHIP);
+        DOCTEST_CHECK(officer.status == 0);
+        DOCTEST_CHECK(refit_order::Enqueue(world, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
+        COLBLDG::Delete_From_Colony_Queue(world, colony, 1);
+        DOCTEST_CHECK(ship.status == 5);
+        DOCTEST_CHECK(yard.producing[1] == COLONY_PRODUCTION_NONE);
+        DOCTEST_CHECK(yard.producing[0] == BUILDING_BIOSPHERES);
+    }
+    DOCTEST_SUBCASE("full queues and stale ship locations don't modify the hull or captain") {
+        std::ranges::fill(yard.producing, BUILDING_BIOSPHERES);
+        const auto before = std::make_unique<game::s_game_state>(world);
+        DOCTEST_CHECK(refit_order::Enqueue(world, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queue_full);
+        DOCTEST_CHECK(world == *before);
+        world.ships.at(key).position.Set({game::e_ship_location::at_star, *remote});
+        DOCTEST_CHECK_FALSE(refit_order::Install(world, *quote, e_captain::return_to_pool));
+        DOCTEST_CHECK(world.ships.at(key).d == original.d);
+        DOCTEST_CHECK(officer.ship_location == key);
+        DOCTEST_CHECK(refit_order::Enqueue(world, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
+    }
+    DOCTEST_CHECK(game::current_state == *live_before);
 }
 
 DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to the supplied world") {

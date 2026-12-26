@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "refit_order.h"
 
 #include "legacy_sort.h"
 #include "legacy_ids.h"
@@ -517,16 +518,13 @@ namespace aidudes {
                         choice_weights[AIBUILD::ALLOCATION_FREIGHTERS] = 0;
                         break;
                     case AIBUILD::ALLOCATION_REFITS: {
-                        const auto refit_star = world->planets.at(temp_colony->planet_id).star_id;
                         int n_entries = (int)refits.size() - 1;
                         bool refitted = false;
                         for (int j = n_entries; j >= 0; j--) {
                             const auto key = refits[j].ship_id;
                             const auto s_entry = world->ships.find(key);
                             auto* s = s_entry == world->ships.end() ? nullptr : &s_entry->second;
-                            if (!s || s->status == 5) continue;
-                            if (ships::Orbit_Star(s->position) == refit_star &&
-                                (s->d.size < SHIP_SIZE_LARGE || COLCALC::Colony_Can_Build_Large_Ships(temp_colony))) {
+                            if (s && refit_order::Can_Start(*world, *temp_colony, *s, refit_order::e_source::empire_ai)) {
                                 s_ship_design* refit_design;
                                 if (s->d.size == SHIP_SIZE_DOOM_STAR) {
                                     if (ship_design.cost == 0) {
@@ -538,17 +536,11 @@ namespace aidudes {
                                     refit_design = &p->ship_designs[s->d.size];
                                 }
 
-                                int16_t cost = AIBUILD::Refit_Cost(p, &s->d, refit_design);
-                                if (cost <= refit_design->cost &&
-                                    cost <= AIBUILD::Industry_Worth(*temp_colony) * (war_level + 10)) {
-                                    if (s->officer_id != game::NO_LEADER) {
-                                        OFFICER::Move_Officer_To_Pool(*world, s->officer_id);
-                                        s->officer_id = game::NO_LEADER;
-                                    }
-
-                                    s->d = *refit_design;
-                                    s->d.cost = cost;
-                                    s->status = 4;
+                                const auto quote = refit_order::Quote(*world, colony_queue[i], key, *refit_design,
+                                    refit_order::e_source::empire_ai);
+                                if (quote && quote->cost <= refit_design->cost &&
+                                    quote->cost <= AIBUILD::Industry_Worth(*temp_colony) * (war_level + 10) &&
+                                    refit_order::Install(*world, *quote, refit_order::e_captain::return_to_pool)) {
                                     AIBUILD::Force_Produce(world, colony_queue, i, &colony_queue_count, game::Queued_Ship_Product(key));
 
                                     refits.erase(refits.begin() + j);

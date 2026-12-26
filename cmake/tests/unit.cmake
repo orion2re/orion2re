@@ -724,6 +724,7 @@ orion2re_add_unit_test(test_orbital_defense
         tests/unit/orbital_defense_test.cpp
     PRODUCTION_SOURCES
         src/game/ai_empire_production.cpp
+        src/game/refit_order.cpp
         src/game/colcalc_config.cpp
         src/game/legacy_sort.cpp
         src/game/ericnet.cpp

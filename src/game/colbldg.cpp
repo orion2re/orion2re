@@ -4,6 +4,7 @@
 #include "build_queue.h"
 #include "config/config_dump.h"
 #include "legacy_ids.h"
+#include "refit_order.h"
 #include "ship_ids.h"
 #include "config/config_loader.h"
 #include "lua/lua_game_ship_identity.h"
@@ -2129,16 +2130,21 @@ namespace COLBLDG {
 
     void __cdecl Add_Refited_Ship_To_Queue() {
         MOX::refit_ship = 0;
-        const auto product = game::Queued_Ship_Product(refitting_ship);
-        const auto ship_entry = game::current_state.ships.find(refitting_ship);
-        auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-        s_ship_design* pending_design = Pending_Refit_Design();
-        if (pending_design == nullptr || !ship || ship->status == 5) {
+        auto& world = game::current_state;
+        const auto colony = COLONY::colony_handle;
+        const auto ship = refitting_ship;
+        const auto* pending_design = Pending_Refit_Design();
+        const auto quote = pending_design
+            ? refit_order::Quote(world, colony, ship, *pending_design, refit_order::e_source::player)
+            : std::nullopt;
+        if (!quote) {
             Clear_Pending_Refit_Design();
             return;
         }
 
-        if (!Add_To_Queue(product)) {
+        // The popup owns insertion, repeats and pending queue edits until it commits them.
+        const auto queue_before = std::to_array(current_item);
+        if (!Add_To_Queue(game::Queued_Ship_Product(ship))) {
             GENDRAW::Help(ESTRINGS::E_Strings(ESTR_NO_ROOM_IN_QUEUE_SHIP_NOT_REFITTED));
             Clear_Pending_Refit_Design();
             Do_Draw_Build_Queue();
@@ -2146,15 +2152,10 @@ namespace COLBLDG {
             return;
         }
 
-        const auto owner = game::current_state.colonies.at(COLONY::colony_handle).owner;
-        s_ship_design old_design = ship->d;
-        s_ship_design new_design = *pending_design;
-        new_design.cost = DESIGN::Cost_Of_Design(owner, &new_design);
-        int16_t refit_cost = AIBUILD::Refit_Cost(&game::current_state.players.at(owner.id), &old_design, &new_design);
-
-        ship->d = new_design;
-        ship->status = 4;
-        ship->d.cost = refit_cost;
+        // Officer placement was already chosen in the refit selection popup.
+        if (COLONY::colony_handle != colony || !refit_order::Install(world, *quote, refit_order::e_captain::keep)) {
+            if (COLONY::colony_handle == colony) std::ranges::copy(queue_before, current_item);
+        }
         Clear_Pending_Refit_Design();
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
     }

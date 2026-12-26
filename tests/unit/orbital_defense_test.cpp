@@ -88,11 +88,13 @@ DOCTEST_TEST_CASE("system summary display records sort by vertical position") {
 DOCTEST_TEST_CASE("AI refits pool the captain in the supplied world") {
     TEST_ORBITAL_DEFENSE::Reset_(7, false);
     auto& live = game::current_state;
+    live.player_count = 2;
     test_ships::Rows(live).resize(0);
     test_ships::Rows(live).Set_Key_At_Row(0, game::id_ship{70000});
     const auto ship = live.ship_slots.front();
     constexpr game::id_leader captain{0};
     auto& hull = live.ships.at(ship);
+    hull.owner = factions::From_Player(game::id_player{0});
     hull.d.size = SHIP_SIZE_SMALL;
     hull.position.Set({game::e_ship_location::at_star, live.star_order.front()});
     hull.officer_id = captain;
