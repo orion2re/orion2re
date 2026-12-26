@@ -834,6 +834,26 @@ DOCTEST_TEST_CASE("leader XP advancement does not narrow unreachable thresholds"
     OFFICER::progression = saved_progression;
 }
 
+DOCTEST_TEST_CASE("forced leader XP advancement uses the configured ceiling") {
+    const auto saved_progression = OFFICER::progression;
+    const int16_t saved_xp_cap = OFFICER::xp_cap;
+    test_ground_commando_runtime::Reset_();
+    s_leader_data* leader = test_ground_commando_runtime::Leader_(0);
+    OFFICER::progression.experience_thresholds[0] = 30001;
+    leader->xp = 0;
+
+    OFFICER::xp_cap = 30000;
+    OFFICER::Increase_Officer_Level_By_One(0);
+    DOCTEST_CHECK(leader->xp == 0);
+
+    OFFICER::xp_cap = 30001;
+    OFFICER::Increase_Officer_Level_By_One(0);
+    DOCTEST_CHECK(leader->xp == 30001);
+
+    OFFICER::progression = saved_progression;
+    OFFICER::xp_cap = saved_xp_cap;
+}
+
 DOCTEST_TEST_CASE("unlimited leaders lifts the classic total recruitment cap") {
     test_ground_commando_runtime::Reset_();
     for (int i = 0; i < 8; ++i) {

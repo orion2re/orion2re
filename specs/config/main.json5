@@ -6390,6 +6390,17 @@
       bind_root: { header: "game/mox.h", symbol: "MOX::crew_data" },
       default_source: "native",
     },
+    crew_xp_cap: {
+      title: "Ship crew experience ceiling",
+      description: "Caps stored experience for player-owned ships independently of the Elite rank threshold.",
+      remarks: "The default of 0 preserves the classic end-of-turn cap at the configured Elite threshold. An explicit ceiling must be at least the Elite threshold. Extra experience can distinguish ships in fleet lists without unlocking additional crew ranks or changing leader experience.",
+      examples: ["combat crew_xp_cap = 2000;"],
+      group: "gameplay",
+      namespace: "combat",
+      type: "uint16",
+      default: 0,
+      bind_root: { header: "game/ericnet.h", symbol: "ERICNET::crew_xp_cap" },
+    },
     crew_gains_turn_xp: {
       title: "Crew gains experience each turn",
       description: "Awards each eligible ship one automatic crew experience point every turn.",
@@ -8312,6 +8323,19 @@
         header: "game/invasion.h",
         symbol: "invasion::ground_commando_attacker_x2",
       },
+    },
+
+    xp_cap: {
+      title: "Leader experience ceiling",
+      description: "Caps experience earned by colony leaders and ship officers independently of their maximum level.",
+      remarks: "The default is 30000 XP. The ceiling accepts 0 through 32767. A ceiling below a level's experience threshold prevents leaders from earning enough XP for that level. Crew experience is controlled separately.",
+      examples: ["leaders xp_cap = 32767;"],
+      group: "gameplay",
+      namespace: "leaders",
+      type: "int16",
+      constraints: { min: 0 },
+      default: 30000,
+      bind_root: { header: "game/officer.h", symbol: "OFFICER::xp_cap" },
     },
 
     instructor_xp_ratio: {

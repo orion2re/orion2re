@@ -263,10 +263,13 @@ namespace ERICNET {
 
     void __cdecl Calc_Ship_Level(int16_t ship_idx) {
         s_ship_data* ship = &MOX::ship[ship_idx];
+        const uint16_t elite_xp = MOX::crew_data[CREW_QUALITY_ELITE].experience;
+        const uint16_t stored_xp = ship->crew_experience;
+        const uint16_t rank_xp = crew_xp_cap != 0 ? std::min(stored_xp, elite_xp) : stored_xp;
         int16_t level = 0;
 
         for (int i = 0; i < CREW_QUALITY_ULTRA_ELITE; ++i) {
-            if (ship->crew_experience >= MOX::crew_data[level + 1].experience) {
+            if (rank_xp >= MOX::crew_data[level + 1].experience) {
                 level++;
             }
         }
@@ -283,43 +286,37 @@ namespace ERICNET {
         ship->crew_quality = (int8_t)level;
     }
 
-    void __cdecl Do_XP_For_Ship(int16_t ship_index, int16_t xp_gain) {
-        Do_Academy_At_Location_Check(ship_index);
-
-        int32_t total_xp = MOX::ship[ship_index].crew_experience +
-            xp_gain + crew_gains_turn_xp;
-        const int32_t max_xp = MOX::crew_data[CREW_QUALITY_ELITE].experience;
-
-        if (total_xp > max_xp) {
-            total_xp = max_xp;
+    static int16_t Academy_XP_At_Location(const s_ship_data* ship) {
+        if (ship->status != 0) {
+            return 0;
         }
 
-        MOX::ship[ship_index].crew_experience = total_xp;
-        Calc_Ship_Level(ship_index);
-    }
-
-    void __cdecl Do_Academy_At_Location_Check(int16_t ship_index) {
-        s_ship_data& ship = MOX::ship[ship_index];
-
-        // Only active ships gain experience
-        if (ship.status == 0) {
-            int16_t star_idx = ship.location;
-            int8_t ship_owner = ship.owner;
-
-            for (int i = 0; i < 5; ++i) {
-                int16_t planet_idx = MOX::star[star_idx].planet_index[i];
-                if (planet_idx > -1) {
-                    int16_t colony_idx = MOX::planet[planet_idx].colony_index;
-                    if (colony_idx > -1) {
-                        s_colony& colony = MOX::colony[colony_idx];
-                        // If colony is owned by the same player and has a Space Academy
-                        if (colony.owner == ship_owner && colony.buildings[BUILDING_SPACE_ACADEMY] != 0) {
-                            ++ship.crew_experience;
-                        }
-                    }
+        int16_t xp = 0;
+        for (int i = 0; i < 5; ++i) {
+            const int16_t planet_idx = MOX::star[ship->location].planet_index[i];
+            if (planet_idx < 0) {
+                continue;
+            }
+            const int16_t colony_idx = MOX::planet[planet_idx].colony_index;
+            if (colony_idx >= 0) {
+                const s_colony& colony = MOX::colony[colony_idx];
+                if (colony.owner == ship->owner && colony.buildings[BUILDING_SPACE_ACADEMY] != 0) {
+                    ++xp;
                 }
             }
         }
+        return xp;
+    }
+
+    void __cdecl Do_XP_For_Ship(int16_t ship_index, int16_t xp_gain) {
+        s_ship_data& ship = MOX::ship[ship_index];
+        const int32_t total_xp = ship.crew_experience +
+            Academy_XP_At_Location(&ship) + xp_gain + crew_gains_turn_xp;
+        const int32_t max_xp = crew_xp_cap != 0
+            ? crew_xp_cap : MOX::crew_data[CREW_QUALITY_ELITE].experience;
+
+        ship.crew_experience = (uint16_t)std::clamp(total_xp, 0, max_xp);
+        Calc_Ship_Level(ship_index);
     }
 
     void __cdecl Add_Building(int16_t colony_idx, int16_t building_idx) {

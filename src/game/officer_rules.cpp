@@ -168,7 +168,7 @@ namespace OFFICER {
         const int16_t max_level = progression.max_level == CLASSIC_LEADER_MAX_LEVEL
             ? MAX_LEADER_LEVEL : progression.max_level;
         if (current_level < max_level - 1 &&
-            progression.experience_thresholds[current_level] <= 30000) {
+            progression.experience_thresholds[current_level] <= xp_cap) {
             leader.xp = (int16_t)progression.experience_thresholds[current_level];
         }
     }

@@ -61,6 +61,7 @@
 #include "game/settler.h"
 #include "game/tech.h"
 #include "game/techinit.h"
+#include "../fixtures/game_state.h"
 
 namespace {
     bool Append_Decoded_(const char* source, config::s_config_write_set* write_set, config::s_cfg_diagnostic* diagnostic) {
@@ -3507,6 +3508,45 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     configure_ratio("leaders instructor_xp_ratio = 0/1;");
 }
 
+DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level limits") {
+    test::s_game_state world;
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::xp_cap == 30000);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_CHECK_FALSE(Append_Decoded_("leaders xp_cap = -1;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_("leaders xp_cap = 32768;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_REQUIRE(Append_Decoded_("leaders xp_cap = 32767;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::xp_cap == 32767);
+
+    auto& leader = world.leaders[0];
+    leader.player_index = 0;
+    leader.type = LEADER_TYPE_SHIP;
+    leader.status = 1;
+    leader.xp = 30000;
+    OFFICER::Check_For_Officer_Level();
+    DOCTEST_CHECK((leader.xp == 30001));
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4); // Level 5.
+    DOCTEST_CHECK(leader.display_level_popup == 0);
+
+    MOX::player[0].traits[TRAIT_WARLORD] = 1;
+    OFFICER::Give_Officer_XP(0, 0, 4000);
+    DOCTEST_CHECK((leader.xp == 32767));
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5); // Level 6.
+    DOCTEST_CHECK(leader.display_level_popup == 0);
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(OFFICER::xp_cap == 30000);
+}
+
 DOCTEST_TEST_CASE("leader Warlord setting preserves the classic default") {
     config::s_config_state state;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
@@ -6681,6 +6721,32 @@ DOCTEST_TEST_CASE("crew quality data preserves native defaults and binds signed 
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(std::memcmp(MOX::crew_data, defaults, sizeof(defaults)) == 0);
+}
+
+DOCTEST_TEST_CASE("crew XP ceiling binds independently of the Elite threshold") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(ERICNET::crew_xp_cap == 0);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_("combat crew_xp_cap = 65535;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(ERICNET::crew_xp_cap == 65535);
+    DOCTEST_CHECK(MOX::crew_data[CREW_QUALITY_ELITE].experience == 500);
+
+    writes.writes.clear();
+    DOCTEST_CHECK_FALSE(Append_Decoded_("combat crew_xp_cap = 65536;", &writes, &diagnostic));
+    writes.writes.clear();
+    DOCTEST_REQUIRE(Append_Decoded_("combat crew_xp_cap = 499;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_CHECK_FALSE(config::Commit_State(&state));
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(ERICNET::crew_xp_cap == 0);
 }
 
 DOCTEST_TEST_CASE("ship-design rebuild policy binds by technology field") {

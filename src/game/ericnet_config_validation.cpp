@@ -5,7 +5,7 @@
 namespace ERICNET {
     namespace {
         bool Validate_Crew_Experience_(const config::s_config_state* state,
-            config::s_state_validation_error*) {
+            config::s_state_validation_error* error) {
             char elite_path[48];
             char ultra_elite_path[48];
             snprintf(elite_path, sizeof(elite_path), "combat.crew.%d.experience", CREW_QUALITY_ELITE);
@@ -23,8 +23,26 @@ namespace ERICNET {
                 ultra_elite_id >= state->values.size()) {
                 return false;
             }
-            return state->values[ultra_elite_id].integer_value >
-                state->values[elite_id].integer_value;
+            const auto elite_xp = state->values[elite_id].integer_value;
+            if (state->values[ultra_elite_id].integer_value <= elite_xp) {
+                return false;
+            }
+
+            config::t_variable_id cap_id = config::CONFIG_NO_VARIABLE;
+            if (!config::Find_Variable("combat.crew_xp_cap", sizeof("combat.crew_xp_cap") - 1, &cap_id) ||
+                cap_id >= state->values.size()) {
+                return false;
+            }
+            const auto cap = state->values[cap_id].integer_value;
+            if (cap != 0 && cap < elite_xp) {
+                if (error != nullptr) {
+                    error->message = "crew_xp_cap must be 0 or at least the Elite crew experience threshold";
+                    error->fields[0] = cap_id;
+                    error->fields[1] = elite_id;
+                }
+                return false;
+            }
+            return true;
         }
 
         const bool crew_experience_validator_registered = [] {

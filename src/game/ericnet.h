@@ -8,6 +8,7 @@ namespace ERICNET {
     extern uint8_t starting_outpost_ship;
     extern uint8_t starting_ships;
     extern uint8_t crew_gains_turn_xp;
+    extern uint16_t crew_xp_cap;
     extern int8_t start_civ_level[3];
     extern int16_t buildlist[INITIAL_BUILDING_CAPACITY];
     extern uint8_t combat_reengage_buildings[COMBAT_REENGAGE_BUILDING_CAPACITY];
@@ -51,12 +52,6 @@ namespace ERICNET {
      * Applies periodic experience gains to all eligible ships.
      */
     void __cdecl Do_All_Ships_XP_Check();
-
-    /**
-     * Grants academy-based experience for a ship at its current location.
-     * @param ship_index Ship to evaluate.
-     */
-    void __cdecl Do_Academy_At_Location_Check(int16_t ship_index);
 
     /**
      * Recomputes a ship's crew quality from its experience total.
