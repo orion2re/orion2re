@@ -17,6 +17,7 @@ static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "game/ship_location_queries.h"
 #include "game/nextturn.h"
 #include "game/refit_order.h"
+#include "game/ship_scrap.h"
 #include "../fixtures/game_state.h"
 #include "../fixtures/planet_roster.h"
 
@@ -2118,6 +2119,92 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
         DOCTEST_CHECK(units[0].weapons[3].weapon_id == WEAPON_STELLAR_CONVERTER);
         DOCTEST_CHECK(units[0].weapons[4].weapon_id == WEAPON_NUCLEAR_MISSILE);
     }
+    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
+}
+
+DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hulls in the supplied world") {
+    test::s_game_state fixture;
+    test::s_saved_value percent{maintain::ship_scrap_refund_percent};
+    maintain::ship_scrap_refund_percent = 25;
+    auto draft = std::make_unique<game::s_game_state>();
+    auto& world = *draft;
+    constexpr game::id_player owner{0};
+    constexpr game::id_ship captured{90000}, ordinary{90001}, spared{90002};
+    constexpr game::id_leader captain{0};
+    world.player_count = 2;
+    world.stardate = 35000;
+    world.random_seed = 141;
+    world.next_ship_id = 90003;
+    const auto star = game::Create_Star(world);
+    DOCTEST_REQUIRE(star);
+    world.stars.at(*star).has_colony.set(owner);
+    ship_slots::Resize(world, 3);
+    auto& player = world.players[owner.id];
+    player.objectives = PLAYER_OBJECTIVE_HUMAN;
+    player.bc = 12;
+    const auto fuel = INITSHIP::Best_Ship_Fuel(world, factions::From_Player(owner));
+    player.tech_applications[TECHDATA::fuel[fuel].tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
+    for (const auto key : {captured, ordinary, spared}) {
+        s_ship_data ship{.id = key};
+        ship.owner = ship.d.previous_owner = factions::From_Player(owner);
+        ship.d.cost = 60;
+        ship.position.Set({game::e_ship_location::at_star, *star});
+        ship_slots::Put(world, int(key.id - captured.id), ship);
+    }
+    auto& hull = world.ships.at(captured);
+    hull.d.previous_owner = factions::From_Player(game::id_player{1});
+    hull.d.ship_weapon[0].type = WEAPON_LASER_CANNON;
+    hull.officer_id = captain;
+    strlcpy(hull.d.name, "Captured hull", sizeof(hull.d.name));
+    auto& leader = world.leaders.at(captain.id);
+    leader.type = LEADER_TYPE_SHIP;
+    leader.employer = owner;
+    leader.status = 1;
+    game::Set_Leader_Ship(leader, hull, 0);
+    const auto tech = TECHDATA::weapons[WEAPON_LASER_CANNON].tech_app_id;
+    DOCTEST_REQUIRE((tech > 0 && tech < TECH_APP_COUNT));
+    const auto passed_context = game::s_tech_grant_context{GAME_DIFFICULTY_AVERAGE, 0, world.stardate, 0, false};
+
+    game::current_state = world;
+    game_random::Set_Random_Seed(17);
+    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto before = std::make_unique<game::s_game_state>(world);
+    DOCTEST_CHECK_FALSE(ship_scrap::Prepare(world, owner, std::array{captured, captured}));
+    const auto plan = ship_scrap::Prepare(world, owner, std::array{captured, ordinary});
+    DOCTEST_REQUIRE(plan);
+    DOCTEST_CHECK(plan->quoted_refund == 30);
+    DOCTEST_CHECK(world == *before);
+
+    // A changed refund invalidates the approval even if the hull records are unchanged.
+    maintain::ship_scrap_refund_percent = 40;
+    DOCTEST_CHECK_FALSE(ship_scrap::Apply(world, *plan, ship_scrap::e_recovery::refund_and_salvage, passed_context));
+    DOCTEST_CHECK(world == *before);
+    maintain::ship_scrap_refund_percent = 25;
+    auto no_recovery = std::make_unique<game::s_game_state>(world);
+    const auto retired = ship_scrap::Apply(*no_recovery, *plan, ship_scrap::e_recovery::none, passed_context);
+    DOCTEST_REQUIRE(retired);
+    DOCTEST_CHECK(retired->refund == 0);
+    DOCTEST_CHECK(retired->salvaged.empty());
+    DOCTEST_CHECK(no_recovery->random_seed == 141);
+    DOCTEST_CHECK(no_recovery->ships.at(captured).status == 5);
+
+    const auto result = ship_scrap::Apply(world, *plan, ship_scrap::e_recovery::refund_and_salvage, passed_context);
+    DOCTEST_REQUIRE(result);
+    DOCTEST_CHECK(result->refund == 30);
+    DOCTEST_CHECK(player.bc == 42);
+    DOCTEST_REQUIRE(result->salvaged.size() == 1);
+    DOCTEST_CHECK(result->salvaged[0].hull_name == "Captured hull");
+    DOCTEST_CHECK((result->salvaged[0].applications == std::vector<int16_t>{static_cast<int16_t>(tech)}));
+    DOCTEST_CHECK(player.tech_applications[tech] == TECH_RESEARCH_STATUS_RESEARCHED);
+    uint32_t expected_seed = 141;
+    game_random::Random_From_Seed(expected_seed, 1);
+    DOCTEST_CHECK(world.random_seed == expected_seed);
+    DOCTEST_CHECK(world.ships.at(captured).status == 5);
+    DOCTEST_CHECK(world.ships.at(ordinary).status == 5);
+    DOCTEST_CHECK(world.ships.at(spared).status == 0);
+    DOCTEST_CHECK(leader.status == 0);
+    DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }

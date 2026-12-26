@@ -28,6 +28,7 @@ namespace MOX {
 
     char temp_string[512];
     uint8_t draw_fleet_screen_to_back;
+    int16_t cur_combat_x;
 }
 
 namespace TECHDATA {
@@ -121,14 +122,8 @@ namespace TEST_FLEET_SUMMARY {
 }
 
 namespace INITSHIP {
-    int16_t __cdecl Best_Ship_Fuel(game::owner_slot) {
+    int16_t Best_Ship_Fuel(const game::s_game_state&, game::owner_slot) {
         return s_best_fuel;
-    }
-}
-
-namespace HACCESS {
-    bool __cdecl Player_Has_Tech(int16_t, game::id_player) {
-        return false;
     }
 }
 
@@ -160,9 +155,9 @@ namespace MISC {
 }
 
 namespace COLCALC {
-    void __cdecl Do_Player_Colony_Calculations(game::id_player) {}
+    void Do_Player_Colony_Calculations(game::s_game_state&, game::id_player, int16_t) {}
 
-    void __cdecl Player_Gets_Tech_App(s_player*, int16_t tech_app_id) {
+    void Player_Gets_Tech_App(game::s_game_state&, s_player*, int16_t tech_app_id, const game::s_tech_grant_context&) {
         s_granted_techs[s_grant_count++] = tech_app_id;
     }
 }
@@ -189,7 +184,7 @@ namespace OFFICER {
 
 namespace SHIPMOVE {
     bool Confirm_Officer_Change(game::id_leader, s_ship_data*, int8_t) { return true; }
-    void __cdecl Recalculate_All_Moving_Fleets() {}
+    void Recalculate_All_Moving_Fleets(game::s_game_state&) {}
 }
 
 namespace maintain {
@@ -197,12 +192,8 @@ namespace maintain {
 }
 
 namespace SHIPS {
-    bool Kill_Ship(game::id_ship key) {
-        const auto ship_entry = game::current_state.ships.find(key);
-        auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
-        if (!ship || ship->status == 5) return false;
-        ship->status = 5;
-        return true;
+    void Kill_Ship(game::s_game_state&, s_ship_data& ship) {
+        ship.status = 5;
     }
 }
 

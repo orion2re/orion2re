@@ -1005,6 +1005,7 @@ orion2re_add_unit_test(test_fleet_summary
         tests/unit/flt1_test.cpp
     PRODUCTION_SOURCES
         src/game/fleet_summary.cpp
+        src/game/ship_scrap.cpp
     FAKE_SOURCES
         tests/fakes/fake_fleet_summary_runtime.cpp
         tests/fakes/fake_sdl_string.cpp
