@@ -14,7 +14,7 @@ namespace HOMEGEN {
     };
 
     static void Set_Up_Home_Gen_Msg(s_home_generation_work& work);
-    static void Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds);
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds);
     static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds);
     static int16_t Generate_Orion(game::s_game_state& state, int16_t scale, std::span<const int16_t> food_worlds);
 
@@ -241,9 +241,9 @@ namespace HOMEGEN {
             }
 
             const int scale = live ? MOX::cur_map_scale : map_scale;
-            int32_t dx = (state.geometry.max_x * scale) / (adj_players * 10);
-            int32_t dy = (state.geometry.max_y * scale) / (adj_players * 10);
-            int32_t min_dist_sq = dx * dx + dy * dy;
+            const int64_t dx = (int64_t(state.geometry.max_x) * scale) / (adj_players * 10);
+            const int64_t dy = (int64_t(state.geometry.max_y) * scale) / (adj_players * 10);
+            int32_t min_dist_sq = static_cast<int32_t>(std::min<int64_t>(dx * dx + dy * dy, INT32_MAX));
 
             if (min_dist_sq < 15000) {
                 min_dist_sq = 15000;
@@ -287,7 +287,7 @@ namespace HOMEGEN {
             state.stars.at(game::Star_Key_At_Row(state, home_star_ids[i])).owner = factions::From_Legacy((char)i);
         }
 
-        Modify_Home_Worlds(state, food_worlds);
+        if (!Modify_Home_Worlds(state, food_worlds)) return 0;
 
         if (live) {
             fonts::Set_Font_Style(4, &local_color1);
@@ -566,7 +566,7 @@ namespace HOMEGEN {
     static void Enforce_Gravity(game::s_game_state& state, s_planet_data& planet, s_planet_data& mineral_target,
         int8_t gravity_class, bool heavy_gravity_trait);
 
-    static void Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds) {
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds) {
         int16_t home_star_ids[MAX_PLAYERS + 1];
         int16_t home_star_count = 0;
 
@@ -605,6 +605,7 @@ namespace HOMEGEN {
                 }
 
                 const auto home_planet_id = Enforce_Climate(state, star_id, climate_threshold);
+                if (home_planet_id == game::NO_PLANET) return false;
                 Remove_Specials(state, star_record);
 
                 player->home_planet_id = home_planet_id;
@@ -654,6 +655,7 @@ namespace HOMEGEN {
 
         if (&state == &game::current_state) Assign_Home_Star_Names();
         Ensure_At_Least_1_Food_Planet(state, food_worlds);
+        return true;
     }
 
     game::id_planet Enforce_Climate(game::s_game_state& state, game::id_star star_id, int16_t climate_id) {
@@ -673,13 +675,14 @@ namespace HOMEGEN {
         }
 
         if (candidate_count == 0) {
+            if (&state != &game::current_state) return game::NO_PLANET;
             char error_msg[128];
             snprintf(error_msg, sizeof(error_msg), "Found no satellites after 3_MIN enforcement: Star key: %u", star_id.id);
             exitm::Exit_With_Message(error_msg);
         }
 
         // If no planet has the requested climate, we force one.
-        while (true) {
+        for (int attempt = 0; &state == &game::current_state || attempt < 200; ++attempt) {
             int16_t valid_groups[PLANET_GROUP_COUNT];
             int16_t valid_group_count = 0;
 
@@ -721,6 +724,7 @@ namespace HOMEGEN {
                 star.spectral_class = MAPGEN::Generate_Spectral_Class(state, state.rules.galaxy_age);
             }
         }
+        return game::NO_PLANET;
     }
 
     void __cdecl Remove_Specials(int16_t star_idx) {

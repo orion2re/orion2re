@@ -32,23 +32,35 @@ namespace TECHINIT {
         }
     } // namespace
 
-    void __cdecl Grant_Postwarp_Technologies() {
+    template<class Grant>
+    static void Grant_Postwarp_Applications(game::s_game_state& state, Grant grant) {
         const int16_t first_tech_idx =
-            game::current_state.rules.strategic_combat_flag == 1
+            state.rules.strategic_combat_flag == 1
             ? POSTWARP_TACTICAL_ONLY_TECH_COUNT
             : 0;
 
-        for (int16_t player_idx = 0; player_idx < game::current_state.player_count; ++player_idx) {
+        for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
             for (int16_t tech_idx = first_tech_idx;
                  tech_idx < POSTWARP_TECH_COUNT;
                  ++tech_idx) {
                 const int16_t tech_app_id = postwarp_tech[tech_idx];
                 if (tech_app_id >= 0 && tech_app_id < TECH_APP_COUNT) {
-                    COLCALC::Player_Gets_Tech_App(
-                        &game::current_state.players[player_idx], tech_app_id);
+                    grant(state.players[player_idx], tech_app_id);
                 }
             }
         }
+    }
+
+    void __cdecl Grant_Postwarp_Technologies() {
+        Grant_Postwarp_Applications(game::current_state, [](s_player& player, int16_t app) {
+            COLCALC::Player_Gets_Tech_App(&player, app);
+        });
+    }
+
+    void Grant_Postwarp_Technologies(game::s_game_state& state, const game::s_tech_grant_context& context) {
+        Grant_Postwarp_Applications(state, [&](s_player& player, int16_t app) {
+            COLCALC::Player_Gets_Tech_App(state, &player, app, context);
+        });
     }
 
     void __cdecl Load_Tech_Names() {

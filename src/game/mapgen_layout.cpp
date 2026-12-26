@@ -226,7 +226,11 @@ namespace MAPGEN {
     }
 
     void __cdecl Set_Black_Hole_Visited_Flags() {
-        for (auto& [key, star_record] : current_state.stars) {
+        Set_Black_Hole_Visited_Flags(current_state);
+    }
+
+    void Set_Black_Hole_Visited_Flags(game::s_game_state& state) {
+        for (auto& [key, star_record] : state.stars) {
             if (star_record.spectral_class == STAR_CLASS_BLACK_HOLE) {
                 star_record.visited = game::player_bitmap::All();
             }

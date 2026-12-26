@@ -2,7 +2,7 @@
 #include <span>
 #include <string_view>
 
-namespace MAPGEN { struct s_generation_rolls; }
+namespace MAPGEN { struct s_generation_rolls; struct s_layout_parameters; struct s_map_generation; }
 namespace SHIPS { struct s_nonplayer_placement; }
 
 namespace INITGAME {
@@ -42,6 +42,21 @@ namespace INITGAME {
 
     // Initialize a detached roster using the currently configured native rule tables.
     bool Init_Players(game::s_game_state& state, const s_starting_player_names& names);
+
+    struct s_native_campaign_setup {
+        const s_starting_player_names& player_names;
+        const MAPGEN::s_map_generation& star_names;
+        const MAPGEN::s_layout_parameters& layout;
+        const SHIPS::s_nonplayer_placement& placement;
+        game::id_player viewer = game::NO_PLAYER;
+        uint8_t requested_monsters = 255;
+        uint8_t max_attempts = 8;
+    };
+
+    // Start a detached strategic campaign from rules, geometry, player choices and a prepared leader catalog.
+    // Uses installed native rule tables and resources, but does not run Lua setup or write files.
+    // The supplied world is replaced only on success.
+    bool Generate_Native_Campaign(game::s_game_state& state, const s_native_campaign_setup& setup);
 
     /** Repairs setup preferences without rolling Random; fallback counts must be fixed. */
     int16_t Normalize_New_Game_Player_Count(

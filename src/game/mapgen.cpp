@@ -1145,19 +1145,20 @@ namespace MAPGEN {
             return true;
         }
 
-        void Refresh_Configured_Planet(s_planet_data& planet) {
-            planet.food_per_farmer = MAPGEN::Generate_Food_Per_Farmer(planet, game::Star_Row(current_state, planet.star_id));
+        void Refresh_Configured_Planet(const game::s_game_state& state, s_planet_data& planet) {
+            const auto& star = state.stars.at(planet.star_id);
+            planet.food_per_farmer = MAPGEN::Generate_Food_Per_Farmer(planet, star);
             if ((planet.environmental_alterations & 0x2) != 0) {
                 planet.food_per_farmer += COLCALC::food_farmer_bonus.soil_enrichment;
             }
-            planet.max_farms = MAPGEN::Generate_Max_Farms(planet, game::Star_Row(current_state, planet.star_id));
+            planet.max_farms = MAPGEN::Generate_Max_Farms(planet, star);
         }
 
         bool Transform_Generated_Planets(game::s_game_state& state) {
             bool colony_state_changed = false;
             for (const auto id : state.planet_order) {
                 auto* planet = &state.planets.at(id);
-                s_star_data* star = &game::current_state.stars.at(planet->star_id);
+                auto& star = state.stars.at(planet->star_id);
                 const int8_t original_climate = planet->climate;
                 const int8_t original_mineral_class = planet->mineral_class;
                 const int8_t original_gravity_class = planet->gravity_class;
@@ -1187,7 +1188,7 @@ namespace MAPGEN {
                     if (MAPGEN::planet_generation_config.upgrade_small_planets) {
                         planet->size = PLANET_SIZE_MEDIUM;
                     } else {
-                        planet->size = (int8_t)game_random::Random(PLANET_SIZE_LARGE);
+                        planet->size = (int8_t)game_random::Random(state, PLANET_SIZE_LARGE);
                         if (planet->size == PLANET_SIZE_LARGE &&
                             planet->mineral_class == MINERAL_RESOURCE_RICH) {
                             planet->size = PLANET_SIZE_MEDIUM;
@@ -1201,19 +1202,19 @@ namespace MAPGEN {
                 if (MAPGEN::special_generation_config.replace_splinter_colonies_with_gems &&
                     planet->planet_special == SYSTEM_SPECIAL_SPLINTER_COLONY) {
                     planet->planet_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
-                    star->system_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
+                    star.system_special = SYSTEM_SPECIAL_GEM_DEPOSITS;
                 }
                 if (MAPGEN::special_generation_config.replace_natives_with_gold &&
                     planet->planet_special == SYSTEM_SPECIAL_NATIVES) {
                     planet->planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-                    star->system_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
+                    star.system_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
                 }
                 const bool planet_state_changed = planet->climate != original_climate ||
                     planet->mineral_class != original_mineral_class ||
                     planet->gravity_class != original_gravity_class ||
                     planet->size != original_size;
                 if (planet_state_changed) {
-                    Refresh_Configured_Planet(*planet);
+                    Refresh_Configured_Planet(state, *planet);
                 }
                 colony_state_changed |= planet->colony_id != game::NO_COLONY &&
                     (planet_state_changed || planet->planet_special != original_special);
@@ -1221,9 +1222,9 @@ namespace MAPGEN {
             return colony_state_changed;
         }
 
-        void Transform_Marooned_Heroes() {
+        void Transform_Marooned_Heroes(game::s_game_state& state) {
             if (MAPGEN::special_generation_config.highlight_marooned_heroes) {
-                for (auto& [key, star] : current_state.stars) {
+                for (auto& [key, star] : state.stars) {
                     if (star.system_special == SYSTEM_SPECIAL_MAROONED_HERO) {
                         star.spectral_class = STAR_CLASS_DWARF;
                     } else if (star.spectral_class == STAR_CLASS_DWARF) {
@@ -1233,9 +1234,9 @@ namespace MAPGEN {
             }
 
             if (MAPGEN::special_generation_config.remove_marooned_heroes) {
-                for (auto& leader : current_state.leaders) {
-                    const auto star = current_state.stars.find(leader.star_location);
-                    if (leader.status == 5 && star != current_state.stars.end()) {
+                for (auto& leader : state.leaders) {
+                    const auto star = state.stars.find(leader.star_location);
+                    if (leader.status == 5 && star != state.stars.end()) {
                         star->second.system_special = SYSTEM_SPECIAL_PIRATE_CACHE;
                         leader.Clear_Location();
                         leader.status = -1;
@@ -1246,16 +1247,16 @@ namespace MAPGEN {
 
         bool Transform_Monster_Guarded_Planets(game::s_game_state& state) {
             bool colony_state_changed = false;
-            for (int16_t ship_idx = 0; ship_idx < static_cast<int16_t>(game::current_state.ship_slots.size()); ++ship_idx) {
-                if (game::current_state.ship_slots[ship_idx] == ::game::NO_SHIP) continue;
-                const s_ship_data* ship = &ship_slots::At(game::current_state, ship_idx);
-                const auto orbit = game::Ship_Orbit_Row(current_state, ship->position);
+            for (const auto key : state.ship_slots) {
+                if (key == game::NO_SHIP) continue;
+                const auto* ship = &state.ships.at(key);
+                const auto orbit = game::Ship_Orbit_Row(state, ship->position);
                 if (factions::Legacy_Code(ship->owner) < NONPLAYER_SHIP_TYPE_AMOEBA ||
                     factions::Legacy_Code(ship->owner) > NONPLAYER_SHIP_TYPE_HYDRA ||
-                    orbit < 0 || orbit >= std::ssize(current_state.stars)) {
+                    orbit < 0 || orbit >= std::ssize(state.stars)) {
                     continue;
                 }
-                const auto* star = &game::current_state.stars.at(ship->position.star_id);
+                const auto* star = &state.stars.at(ship->position.star_id);
                 for (int orbit = 0; orbit < 5; ++orbit) {
                     const auto it = state.planets.find(star->orbit_planet_ids[orbit]);
                     if (it == state.planets.end()) continue;
@@ -1292,7 +1293,7 @@ namespace MAPGEN {
                         planet->gravity_class != original_gravity_class ||
                         planet->size != original_size;
                     if (planet_state_changed) {
-                        Refresh_Configured_Planet(*planet);
+                        Refresh_Configured_Planet(state, *planet);
                     }
                     colony_state_changed |= planet->colony_id != game::NO_COLONY && planet_state_changed;
                 }
@@ -1306,7 +1307,7 @@ namespace MAPGEN {
             for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
                 s_player* player = &state.players[player_idx];
                 const auto* home = &state.planets.at(player->home_planet_id);
-                s_star_data* star = &game::current_state.stars.at(home->star_id);
+                const auto* star = &state.stars.at(home->star_id);
                 int unoccupied_index = 0;
                 for (int orbit = 0; orbit < 5; ++orbit) {
                     const auto it = state.planets.find(star->orbit_planet_ids[orbit]);
@@ -1399,7 +1400,7 @@ namespace MAPGEN {
                         planet->gravity_class != original_gravity_class ||
                         planet->size != original_size;
                     if (planet_state_changed) {
-                        Refresh_Configured_Planet(*planet);
+                        Refresh_Configured_Planet(state, *planet);
                     }
                     ++unoccupied_index;
                 }
@@ -1450,13 +1451,21 @@ namespace MAPGEN {
                         planet.planet_special != original.planet_special ||
                         game::current_state.stars.at(planet.star_id).system_special !=
                             staged.stars.at(planet.star_id).system_special;
-                    Refresh_Configured_Planet(planet);
+                    Refresh_Configured_Planet(current_state, planet);
                     colony_state_changed |= planet.colony_id != game::NO_COLONY &&
                         economy_changed;
                 }
             }
             state = std::move(staged);
             *succeeded = true;
+            return colony_state_changed;
+        }
+
+        bool Transform_Native_Galaxy(game::s_game_state& state) {
+            bool colony_state_changed = Transform_Generated_Planets(state);
+            Transform_Marooned_Heroes(state);
+            colony_state_changed |= Transform_Monster_Guarded_Planets(state);
+            Transform_Home_Systems(state);
             return colony_state_changed;
         }
 
@@ -1480,6 +1489,12 @@ namespace MAPGEN {
 
     } // namespace
 
+    bool Finalize_Native_Galaxy(game::s_game_state& state) {
+        const bool colony_state_changed = Transform_Native_Galaxy(state);
+        Reveal_Starting_Area(state);
+        return colony_state_changed;
+    }
+
     bool __cdecl Finalize_Configured_New_Game(bool* succeeded) {
         bool local_succeeded = false;
         if (succeeded == nullptr) succeeded = &local_succeeded;
@@ -1489,10 +1504,7 @@ namespace MAPGEN {
         bool colony_state_changed = false;
         {
             s_galaxy_candidate_scope scope(staged);
-            colony_state_changed = Transform_Generated_Planets(current_state);
-            Transform_Marooned_Heroes();
-            colony_state_changed |= Transform_Monster_Guarded_Planets(current_state);
-            Transform_Home_Systems(current_state);
+            colony_state_changed = Transform_Native_Galaxy(current_state);
             bool lua_succeeded = false;
             colony_state_changed |= Transform_Lua_Home_Systems(current_state, &lua_succeeded);
             if (!lua_succeeded) return false;
@@ -1554,7 +1566,7 @@ namespace MAPGEN {
             if (!succeeded) return false;
             valid = *invoked && Compact_Galaxy_Candidate(current_state) && Valid_Galaxy_Candidate(current_state);
             if (valid) {
-                for (auto& [id, planet] : current_state.planets) Refresh_Configured_Planet(planet);
+                for (auto& [id, planet] : current_state.planets) Refresh_Configured_Planet(current_state, planet);
                 GEO::Initialize_Star_In_Nebula_Info();
             }
         }

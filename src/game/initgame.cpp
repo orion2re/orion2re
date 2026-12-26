@@ -262,6 +262,77 @@ namespace INITGAME {
         return true;
     }
 
+    bool Generate_Native_Campaign(game::s_game_state& state, const s_native_campaign_setup& setup) {
+        const auto& rules = state.rules;
+        if (&state == &game::current_state || state.player_count < 2 || state.player_count > MAX_PLAYERS ||
+            !state.stars.empty() || !state.planets.empty() || !state.colonies.empty() || !state.ships.empty() ||
+            rules.strategic_combat_flag != 1 || rules.starting_civilization_level < 0 ||
+            rules.starting_civilization_level >= STARTING_CIVILIZATION_LEVEL_COUNT ||
+            rules.galaxy_size < 0 || rules.galaxy_size >= GALAXY_SIZE_COUNT ||
+            setup.layout.star_count <= state.player_count || setup.max_attempts == 0 ||
+            setup.placement.map_scale <= 0 || setup.placement.star_width <= 0 || setup.placement.star_height <= 0 ||
+            (setup.viewer != game::NO_PLAYER && setup.viewer.id >= state.player_count)) return false;
+
+        auto initial = std::make_unique<game::s_game_state>();
+        initial->rules = rules;
+        initial->geometry = state.geometry;
+        initial->player_count = state.player_count;
+        initial->players = state.players;
+        initial->leaders = state.leaders;
+        initial->stardate = 35000;
+        initial->random_seed = rules.start_of_game_seed;
+        if (!Init_Players(*initial, setup.player_names)) return false;
+        MSG_::Allocate_Msg_Slots(*initial);
+
+        auto generation = std::make_unique<MAPGEN::s_map_generation>(setup.star_names);
+        auto layout = setup.layout;
+        layout.allow_monster_specials &= setup.requested_monsters != 0;
+        auto draft = std::make_unique<game::s_game_state>();
+        auto& world = *draft;
+        // Match the setup phase boundary: player rolls do not consume the layout stream.
+        auto layout_seed = rules.start_of_game_seed;
+        for (int attempt = 0; attempt < setup.max_attempts; ++attempt) {
+            world = *initial;
+            world.random_seed = layout_seed;
+            std::array<int16_t, MAX_PLAYERS> food_worlds;
+            if (!MAPGEN::Generate_Galaxy_Layout(world, *generation, layout) ||
+                !HOMEGEN::Generate_Home_Worlds(world, layout.scale, food_worlds)) {
+                layout_seed = world.random_seed;
+                continue;
+            }
+
+            const auto players = std::span(world.players).first(world.player_count);
+            if (!std::ranges::all_of(players, [&](const s_player& player) {
+                const auto home = world.planets.find(player.home_planet_id);
+                if (home == world.planets.end()) return false;
+                const auto colony = world.colonies.find(home->second.colony_id);
+                return colony != world.colonies.end() && colony->second.owner == player.id;
+            })) return false;
+
+            MAPGEN::Enforce_Configured_Planet_Max(world, food_worlds);
+            MAPGEN::Set_Black_Hole_Visited_Flags(world);
+            if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
+                ADVCIV::Advanced_Civilization_Colonies(world, generation->rolls, layout.allow_monster_specials);
+            }
+            Seed_Galaxy_Encounters(world, food_worlds, generation->rolls, setup.requested_monsters,
+                layout.scale, setup.placement);
+            Bootstrap_Generated_World(world, setup.viewer);
+            if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_POST_WARP) {
+                const game::s_tech_grant_context context{rules.game_difficulty, rules.strategic_combat_flag,
+                    world.stardate, 0, rules.xenons_exist != 0};
+                TECHINIT::Grant_Postwarp_Technologies(world, context);
+            }
+            if (MAPGEN::Finalize_Native_Galaxy(world)) {
+                COLCALC::Compute_All_Star_Colony_Stuff(world);
+                COLCALC::Refresh_Colony_Economy(world);
+            }
+            world.random_seed = rules.start_of_game_seed;
+            state = std::move(world);
+            return true;
+        }
+        return false;
+    }
+
     void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player) {
         const bool live = &state == &game::current_state;
         const auto service = [&] { if (live) RUSS::Mox_Update(); };
