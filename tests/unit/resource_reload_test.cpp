@@ -663,6 +663,9 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     CONFIG_REFRESH::Resources_Loaded();
     CONFIG_REFRESH::Request_Resource_Reload();
     CONFIG_REFRESH::Reload_Resources_Between_Screens();
+    constexpr int8_t saved_history_btns = 0x05; // History tab, with two graphs selected.
+    MOX::player[0].history_btns = saved_history_btns;
+    MOX::settings.game_difficulty = GAME_DIFFICULTY_HARD;
     std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
     SERIAL::Writer_ writer(bytes.data(), (uint32_t)bytes.size(), "test save overflow");
     std::string error;
@@ -679,6 +682,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         }
     } restore{prior};
     fs::current_path(fixture.root);
+    MOX::settings.game_difficulty = GAME_DIFFICULTY_EASY;
     std::string warning = "stale warning";
     if (from_popup) {
         MOX::current_screen = SCREEN_MAIN_MENU;
@@ -693,6 +697,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     } else {
         DOCTEST_REQUIRE(FILEDEF::Load_Game(0, &warning) == 1);
     }
+    DOCTEST_CHECK(MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD);
+    DOCTEST_CHECK(MOX::player[0].history_btns == saved_history_btns);
     DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
     DOCTEST_CHECK(memcmp(&saved_ship, &MOX::ship[0], sizeof(saved_ship)) == 0);
     DOCTEST_CHECK(memcmp(saved_queue, colonies[0].producing, sizeof(saved_queue)) == 0);
