@@ -7,10 +7,19 @@ on:
   release:
     types: [published]
 
+# Only PRs and non-main pushes share groups. Give main and release runs
+# unique groups so even pending runs keep their own packages.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'pull_request' ||
+         (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+        format('{0}-{1}-{2}', github.workflow, github.event_name, github.ref) ||
+        format('{0}-run-{1}-{2}', github.workflow, github.run_id, github.run_attempt) }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
-# No concurrency cancellation: each main push keeps its own packages.
 jobs:
   tests:
     name: Tests (${{ matrix.platform }}, ${{ matrix.sanitizers }})
