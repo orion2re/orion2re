@@ -10,6 +10,7 @@
 
 #include "doctest/doctest.h"
 #include "game/fleet_movement.h"
+#include "game/ship_location_queries.h"
 #include "game/shipmove.h"
 #include "lua/lua_game_ship_identity.h"
 
@@ -971,6 +972,105 @@ DOCTEST_TEST_CASE("communications relay ranges use configured parsec limits") {
     DOCTEST_CHECK_FALSE(SHIPMOVE::Can_Order_Ship(game::current_state, test_ships::Rows(game::current_state)[0]));
 
     SHIPMOVE::ship_communication_range = {3, 6};
+}
+
+DOCTEST_TEST_CASE("supplied-world fleet orders preview and commit a split and merge together") {
+    TEST_SHIPMOVE::Reset_();
+    auto& live = game::current_state;
+    ship_slots::Resize(live, 4);
+    test_stars::Resize(3);
+    test_stars::Record(2).x = 180;
+    const auto original = Destination(1);
+    const auto destination = Destination(2);
+    const auto selected = Bind_Test_Ship(0);
+    const auto remaining = Bind_Test_Ship(1);
+    const auto joined = Bind_Test_Ship(2);
+    const auto outsider = Bind_Test_Ship(3);
+    auto draft = std::make_unique<game::s_game_state>(live);
+    for (const auto id : {selected, remaining, joined, outsider}) {
+        auto& ship = draft->ships.at(id);
+        ship.owner = factions::From_Player(game::id_player{0});
+        ship.x = id == outsider ? 60 : 30;
+        ship.status = 1;
+        ship.travelling_speed = 4;
+        ship.turns_left = 0; // Both existing fleets will get a delay warning.
+        ship.officer_id = game::NO_LEADER;
+        ship.position.Set({game::e_ship_location::in_flight, (id == selected || id == remaining)
+            ? original.star_id.get() : destination.star_id.get()});
+    }
+
+    using side = SHIPMOVE::e_fleet_order_side;
+    using result = SHIPMOVE::e_fleet_order_result;
+    using warning = SHIPMOVE::e_fleet_warning;
+    struct s_approval {
+        game::s_game_state& world;
+        game::id_ship outsider;
+        game::id_star target;
+        std::vector<side> prompts;
+        bool decline_remainder = false;
+        bool join_during_prompt = false;
+        bool move_destination = false;
+    };
+    const auto confirm = [](side fleet, SHIPMOVE::s_fleet_warning advice, void* data) {
+        auto& approval = *static_cast<s_approval*>(data);
+        approval.prompts.push_back(fleet);
+        DOCTEST_CHECK(advice.reason == warning::delayed);
+        DOCTEST_CHECK(advice.delay > 0);
+        if (fleet == side::destination) {
+            if (approval.join_during_prompt) approval.world.ships.at(approval.outsider).x = 30;
+            if (approval.move_destination) approval.world.stars.at(approval.target).x = 300;
+        }
+        return fleet != side::remainder || !approval.decline_remainder;
+    };
+
+    const auto before = std::make_unique<game::s_game_state>(*draft);
+    const auto live_before = std::make_unique<game::s_game_state>(live);
+    const std::array keys{selected, selected};
+    s_ship_move_info forecast{};
+    SHIPMOVE::s_player_movement_effects effects;
+    DOCTEST_REQUIRE(SHIPMOVE::Preview_Player_Movement_Order(*draft, keys, destination, forecast, effects) == SHIPMOVE::e_fleet_evaluation::can_move);
+    DOCTEST_CHECK(effects.destination_count == 2);
+    DOCTEST_CHECK(effects.remainder_count == 1);
+    DOCTEST_CHECK(effects.destination_warning.reason == warning::delayed);
+    DOCTEST_CHECK(effects.remainder_warning.reason == warning::delayed);
+    DOCTEST_CHECK(*draft == *before);
+
+    s_approval approval{*draft, outsider, destination.star_id.get(), {}};
+    s_ship_move_info route{};
+    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, destination, route) == result::declined);
+    DOCTEST_CHECK(*draft == *before);
+
+    DOCTEST_SUBCASE("approval commits both routes and leaves other fleets alone") {
+        DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, destination, route, confirm, &approval) == result::applied);
+        DOCTEST_CHECK(route == forecast);
+        DOCTEST_CHECK(ships::Destination(draft->ships.at(selected).position) == destination);
+        DOCTEST_CHECK(draft->ships.at(selected).turns_left == draft->ships.at(joined).turns_left);
+        DOCTEST_CHECK(ships::Destination(draft->ships.at(remaining).position) == original);
+        DOCTEST_CHECK(draft->ships.at(remaining).turns_left > 0);
+        DOCTEST_CHECK(draft->ships.at(outsider) == before->ships.at(outsider));
+    }
+    DOCTEST_SUBCASE("declining the second warning applies neither route") {
+        approval.decline_remainder = true;
+        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, destination, route, confirm, &approval) == result::declined);
+        DOCTEST_CHECK(*draft == *before);
+        DOCTEST_CHECK_FALSE(route.moving);
+    }
+    DOCTEST_SUBCASE("a previously uninvolved ship can invalidate a merge") {
+        approval.join_during_prompt = true;
+        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, destination, route, confirm, &approval) == result::changed);
+        DOCTEST_CHECK(draft->ships.at(outsider).x == 30);
+        DOCTEST_CHECK(draft->ships.at(selected) == before->ships.at(selected));
+        DOCTEST_CHECK(draft->ships.at(remaining) == before->ships.at(remaining));
+        DOCTEST_CHECK(draft->ships.at(joined) == before->ships.at(joined));
+    }
+    DOCTEST_SUBCASE("changed route geometry invalidates the old approval") {
+        approval.move_destination = true;
+        DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, destination, route, confirm, &approval) == result::changed);
+        DOCTEST_CHECK(draft->ships == before->ships);
+        DOCTEST_CHECK_FALSE(route.moving);
+    }
+    DOCTEST_CHECK((approval.prompts == std::vector{side::destination, side::remainder}));
+    DOCTEST_CHECK(live == *live_before);
 }
 
 DOCTEST_TEST_CASE("splitting an in-flight fleet recalculates the remaining ships") {

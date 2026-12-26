@@ -2116,6 +2116,8 @@ struct s_ship_move_info {
     int8_t has_jumpgate_route;
     int8_t has_stargate_route;
     int8_t hyperspace_flux;
+
+    bool operator==(const s_ship_move_info&) const = default;
 };
 
 typedef struct s_ship_node s_ship_node, *Ps_ship_node;

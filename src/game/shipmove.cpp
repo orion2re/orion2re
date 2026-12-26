@@ -6,6 +6,7 @@
 #include "ship_ids.h"
 
 #include <unordered_set>
+#include <type_traits>
 
 using game::current_state;
 #include "ship_location_queries.h"
@@ -26,6 +27,7 @@ namespace SHIPMOVE {
 
     namespace {
         using t_fleet = std::span<s_ship_data* const>;
+        using t_fleet_view = std::span<const s_ship_data* const>;
 
         const s_star_data* Find_Destination(const game::s_game_state& state, const game::s_star_destination& destination) {
             if (destination.kind == game::e_star_destination::antares && destination.star_id.get() == game::NO_STAR) {
@@ -36,14 +38,16 @@ namespace SHIPMOVE {
             return entry == state.stars.end() ? nullptr : &entry->second;
         }
 
-        std::vector<s_ship_data*> Resolve_Fleet(game::s_game_state& state, std::span<const game::id_ship> keys) {
-            if (keys.size() > MAX_SHIPS) return {};
-            std::vector<s_ship_data*> ships;
+        template<class World>
+        auto Resolve_Fleet(World& state, std::span<const game::id_ship> keys) {
+            using t_ship = std::conditional_t<std::is_const_v<World>, const s_ship_data, s_ship_data>;
+            std::vector<t_ship*> ships;
+            if (keys.size() > MAX_SHIPS) return ships;
             ships.reserve(keys.size());
             for (const auto key : keys) {
                 const auto ship_entry = state.ships.find(key);
                 auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
-                if (!ship || ship->status == 5) return {};
+                if (!ship || ship->status == 5) return decltype(ships){};
                 ships.push_back(ship);
             }
             return ships;
@@ -117,7 +121,7 @@ namespace SHIPMOVE {
                 position->location == first_position->location && position->x == first_position->x && position->y == first_position->y;
         }
 
-        bool Moving_Fleet_List_Is_Complete(const game::s_game_state& state, t_fleet ships, const s_move_origin* origin = nullptr) {
+        bool Moving_Fleet_List_Is_Complete(const game::s_game_state& state, t_fleet_view ships, const s_move_origin* origin = nullptr) {
             if (ships.empty()) return false;
             const auto* first = ships.front();
             const auto first_position = Movement_Position(*first, origin);
@@ -134,7 +138,7 @@ namespace SHIPMOVE {
             });
         }
 
-        bool Fleet_Uses_Jump_Gate(const game::s_game_state& state, t_fleet ships, const game::s_star_destination& destination, const s_move_origin* origin) {
+        bool Fleet_Uses_Jump_Gate(const game::s_game_state& state, t_fleet_view ships, const game::s_star_destination& destination, const s_move_origin* origin) {
             bool uses_prior_destination = false;
             for (const auto* ship : ships) {
                 const auto position = Movement_Position(*ship, origin);
@@ -154,24 +158,23 @@ namespace SHIPMOVE {
             return !ships.empty() && (!uses_prior_destination || Moving_Fleet_List_Is_Complete(state, ships, origin));
         }
 
-        int Fleet_Delay(const s_ship_data& ship, const s_ship_move_info& move_info) {
-            return static_cast<uint8_t>(move_info.turns_left) - static_cast<uint8_t>(ship.turns_left);
+        s_fleet_warning Fleet_Route_Warning(const s_ship_data* ship, const s_ship_move_info& route) {
+            if (!ship || !Ship_Is_Moving(ship)) return {};
+            if (!route.moving) return {e_fleet_warning::black_hole};
+            const auto delay = static_cast<int16_t>(int(route.turns_left) - uint8_t(ship->turns_left));
+            return delay > 0 ? s_fleet_warning{e_fleet_warning::delayed, delay} : s_fleet_warning{};
         }
 
-        bool Needs_Fleet_Confirmation(const s_ship_data* ship, const s_ship_move_info& move_info) {
-            return ship && SHIPMOVE::Ship_Is_Moving(ship) && (!move_info.moving || Fleet_Delay(*ship, move_info) > 0);
-        }
+        bool Confirm_Fleet_Warning(e_fleet_order_side, s_fleet_warning warning, void*) {
+            if (warning.reason == e_fleet_warning::none) return true;
 
-        bool Confirm_Fleet_Change(const s_ship_data* ship, const s_ship_move_info* move_info) {
-            if (!Needs_Fleet_Confirmation(ship, *move_info)) return true;
-
-            if (move_info->moving == 0) {
+            if (warning.reason == e_fleet_warning::black_hole) {
                 return GENDRAW::Confirmation_Box(
                            "The fleet on course to pass the black hole will have no navigator. "
                            "If this is not remedied the fleet will be lost at the end of the turn. Continue?") != 0;
             }
 
-            const int delay = Fleet_Delay(*ship, *move_info);
+            const int delay = warning.delay;
             char message[200];
             snprintf(
                 message,
@@ -182,7 +185,11 @@ namespace SHIPMOVE {
             return GENDRAW::Confirmation_Box(message) != 0;
         }
 
-        std::vector<s_ship_data> Capture_Fleet(t_fleet ships) {
+        bool Confirm_Fleet_Change(const s_ship_data* ship, const s_ship_move_info* move_info) {
+            return Confirm_Fleet_Warning(e_fleet_order_side::remainder, Fleet_Route_Warning(ship, *move_info), nullptr);
+        }
+
+        std::vector<s_ship_data> Capture_Fleet(t_fleet_view ships) {
             std::vector<s_ship_data> records;
             records.reserve(ships.size());
             for (const auto* ship : ships) {
@@ -191,15 +198,15 @@ namespace SHIPMOVE {
             return records;
         }
 
-        bool Rebind_Fleet(std::span<const s_ship_data> records, std::vector<s_ship_data*>& ships) {
-            ships.clear();
-            for (const auto& record : records) {
-                const auto ship_entry = current_state.ships.find(record.id);
-                auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
-                if (!ship || *ship != record) return false;
-                ships.push_back(ship);
-            }
-            return true;
+        bool Fleet_Matches(t_fleet_view ships, std::span<const s_ship_data> records) {
+            return std::ranges::equal(ships, records, {}, [](const s_ship_data* ship) -> const s_ship_data& { return *ship; });
+        }
+
+        std::vector<s_ship_data*> Resolve_For_Commit(game::s_game_state& world, t_fleet_view ships) {
+            std::vector<s_ship_data*> result;
+            result.reserve(ships.size());
+            for (const auto* ship : ships) result.push_back(&world.ships.at(ship->id));
+            return result;
         }
 
     } // namespace
@@ -414,14 +421,14 @@ namespace SHIPMOVE {
      * Returns the ship's travel range, including the extended-range special when present.
      * @param ship Ship record to inspect.
      */
-    int16_t Ship_Range(const game::s_game_state& state, s_ship_data* ship) {
+    int16_t Ship_Range(const game::s_game_state& state, const s_ship_data* ship) {
         if (factions::Legacy_Code(ship->owner) >= MAX_PLAYERS) {
             return 0xFF;
         }
 
         int16_t range = state.players.at(factions::Player(ship->owner).id).ship_range;
 
-        if (struct_::Test_Bit_Field(ship->d.special_device_flags, SPECIAL_EXTENDED_FUEL_TANKS)) {
+        if (struct_::Read_Bit_Field(ship->d.special_device_flags, SPECIAL_EXTENDED_FUEL_TANKS)) {
             range = (range * 3 + 1) / 2;
         }
 
@@ -621,87 +628,134 @@ namespace SHIPMOVE {
         else for (auto* ship : ships) ship->status = 8;
     }
 
-    static e_fleet_evaluation Evaluate_Ship_Movement(const game::s_game_state& state, t_fleet ships, game::s_star_destination destination,
+    static e_fleet_evaluation Evaluate_Ship_Movement(const game::s_game_state& state, t_fleet_view ships, game::s_star_destination destination,
         s_ship_move_info* move_info, const s_move_origin* origin, const game::s_planning_context& context);
 
-    static e_fleet_evaluation Evaluate_Ship_Movement(const game::s_game_state& state, t_fleet ships, game::s_star_destination destination,
+    static e_fleet_evaluation Evaluate_Ship_Movement(const game::s_game_state& state, t_fleet_view ships, game::s_star_destination destination,
         s_ship_move_info* move_info, const s_move_origin* origin) {
         return Evaluate_Ship_Movement(state, ships, destination, move_info, origin, EVENTS::Planning_Context_For(state));
     }
 
-    static bool Apply_Resolved_Player_Order(t_fleet selected, game::s_star_destination destination, s_ship_move_info* move_info) {
-        if (selected.empty() || !move_info || !Find_Destination(current_state, destination)) return false;
+    struct s_player_movement_plan {
+        std::vector<const s_ship_data*> target;
+        std::vector<const s_ship_data*> remainder;
+        game::s_star_destination remainder_destination;
+        s_ship_move_info target_route{};
+        s_ship_move_info remainder_route{};
+        s_player_movement_effects effects;
+    };
 
-        const auto first_before = *selected.front();
-        // Retain the old extent limit and the selection's first-occurrence order.
-        constexpr size_t capacity = MAX_SHIPS - 1;
-        std::vector<s_ship_data*> target_list;
-        std::unordered_set<const s_ship_data*> target_members;
-        for (auto* ship : selected.first(std::min(selected.size(), capacity))) {
-            if (target_members.insert(ship).second) target_list.push_back(ship);
+    static e_fleet_evaluation Plan_Player_Movement_Order(const game::s_game_state& world,
+        std::span<const game::id_ship> keys, game::s_star_destination destination, s_player_movement_plan& plan) {
+        const auto selected = Resolve_Fleet(world, keys);
+        if (selected.empty() || world.ship_slots.size() > MAX_SHIPS || !Find_Destination(world, destination)) {
+            return e_fleet_evaluation::invalid_input;
         }
 
-        std::vector<s_ship_data*> source_list;
-        if (Ship_Is_Moving(&first_before)) {
-            for (int row = 0; row < static_cast<int16_t>(current_state.ship_slots.size()) && source_list.size() < capacity; ++row) {
-                if (current_state.ship_slots[row] == game::NO_SHIP) continue;
-                auto* ship = &ship_slots::At(current_state, row);
-                if (ship->id != game::NO_SHIP && Ship_Is_In_Same_Moving_Fleet(&first_before, ship) && !target_members.contains(ship)) {
-                    source_list.push_back(ship);
+        const auto& first = *selected.front();
+        // Retain the old extent limit and the selection's first-occurrence order.
+        constexpr size_t capacity = MAX_SHIPS - 1;
+        std::unordered_set<const s_ship_data*> target_members;
+        for (const auto* ship : std::span(selected).first(std::min(selected.size(), capacity))) {
+            if (target_members.insert(ship).second) plan.target.push_back(ship);
+        }
+
+        if (Ship_Is_Moving(&first)) {
+            for (int row = 0; row < std::ssize(world.ship_slots) && plan.remainder.size() < capacity; ++row) {
+                if (world.ship_slots[row] == game::NO_SHIP) continue;
+                const auto* ship = &ship_slots::At(world, row);
+                if (ship->id != game::NO_SHIP && Ship_Is_In_Same_Moving_Fleet(&first, ship) && !target_members.contains(ship)) {
+                    plan.remainder.push_back(ship);
                 }
             }
         }
 
         const s_ship_data* target_baseline = nullptr;
-        for (int row = 0; row < static_cast<int16_t>(current_state.ship_slots.size()) && target_list.size() < capacity; ++row) {
-            if (current_state.ship_slots[row] == game::NO_SHIP) continue;
-            auto* ship = &ship_slots::At(current_state, row);
+        for (int row = 0; row < std::ssize(world.ship_slots) && plan.target.size() < capacity; ++row) {
+            if (world.ship_slots[row] == game::NO_SHIP) continue;
+            const auto* ship = &ship_slots::At(world, row);
             if (ship->id != game::NO_SHIP && !target_members.contains(ship) &&
                 Ship_Is_Moving(ship) &&
-                ship->owner == first_before.owner &&
-                ship->status == first_before.status &&
-                ship->x == first_before.x &&
-                ship->y == first_before.y &&
+                ship->owner == first.owner &&
+                ship->status == first.status &&
+                ship->x == first.x &&
+                ship->y == first.y &&
                 ships::Destination(Movement_Location(*ship)) == destination) {
                 if (!target_baseline) target_baseline = ship;
                 target_members.insert(ship);
-                target_list.push_back(ship);
+                plan.target.push_back(ship);
             }
         }
-        std::erase_if(source_list, [&](auto* ship) { return target_members.contains(ship); });
+        std::erase_if(plan.remainder, [&](const auto* ship) { return target_members.contains(ship); });
 
-        s_ship_move_info target_info{};
-        if (Evaluate_Ship_Movement(current_state, target_list, destination, &target_info, nullptr) != e_fleet_evaluation::can_move) return false;
+        plan.effects.destination_count = static_cast<uint16_t>(plan.target.size());
+        plan.effects.remainder_count = static_cast<uint16_t>(plan.remainder.size());
+        const auto evaluation = Evaluate_Ship_Movement(world, plan.target, destination, &plan.target_route, nullptr);
+        if (evaluation != e_fleet_evaluation::can_move) return evaluation;
 
-        s_ship_move_info source_info{};
-        game::s_star_destination source_destination;
-        if (!source_list.empty()) {
-            source_destination = ships::Destination(Movement_Location(*source_list.front()));
-            Evaluate_Ship_Movement(current_state, source_list, source_destination, &source_info, nullptr);
+        if (!plan.remainder.empty()) {
+            const auto* baseline = plan.remainder.front();
+            plan.remainder_destination = ships::Destination(Movement_Location(*baseline));
+            Evaluate_Ship_Movement(world, plan.remainder, plan.remainder_destination, &plan.remainder_route, nullptr);
+            plan.effects.remainder_warning = Fleet_Route_Warning(baseline, plan.remainder_route);
+        }
+        plan.effects.destination_warning = Fleet_Route_Warning(target_baseline, plan.target_route);
+        return evaluation;
+    }
+
+    e_fleet_evaluation Preview_Player_Movement_Order(const game::s_game_state& world,
+        std::span<const game::id_ship> keys, game::s_star_destination destination,
+        s_ship_move_info& route, s_player_movement_effects& effects) {
+        s_player_movement_plan plan;
+        const auto evaluation = Plan_Player_Movement_Order(world, keys, destination, plan);
+        route = plan.target_route;
+        effects = plan.effects;
+        return evaluation;
+    }
+
+    e_fleet_order_result Apply_Player_Movement_Order(game::s_game_state& world, std::span<const game::id_ship> keys,
+        game::s_star_destination destination, s_ship_move_info& route, t_confirm_fleet_order confirm, void* context) {
+        using result = e_fleet_order_result;
+        s_player_movement_plan plan;
+        const auto evaluation = Plan_Player_Movement_Order(world, keys, destination, plan);
+        if (evaluation == e_fleet_evaluation::invalid_input) return result::invalid_input;
+        if (evaluation == e_fleet_evaluation::blocked) return result::blocked;
+
+        const auto target_warning = plan.effects.destination_warning;
+        const auto remainder_warning = plan.effects.remainder_warning;
+        if (target_warning.reason != e_fleet_warning::none || remainder_warning.reason != e_fleet_warning::none) {
+            if (!confirm) return result::declined;
+            const std::vector<game::id_ship> selection(keys.begin(), keys.end());
+            const auto target_before = Capture_Fleet(plan.target);
+            const auto remainder_before = Capture_Fleet(plan.remainder);
+            const auto date = world.stardate;
+            if ((target_warning.reason != e_fleet_warning::none && !confirm(e_fleet_order_side::destination, target_warning, context)) ||
+                (remainder_warning.reason != e_fleet_warning::none && !confirm(e_fleet_order_side::remainder, remainder_warning, context))) {
+                return result::declined;
+            }
+
+            // A modal callback can pump updates. Rebuild membership and routes without using old pointers.
+            s_player_movement_plan refreshed;
+            if (world.stardate != date || Plan_Player_Movement_Order(world, selection, destination, refreshed) != e_fleet_evaluation::can_move ||
+                refreshed.target_route != plan.target_route || refreshed.remainder_route != plan.remainder_route ||
+                refreshed.remainder_destination != plan.remainder_destination || refreshed.effects != plan.effects ||
+                !Fleet_Matches(refreshed.target, target_before) || !Fleet_Matches(refreshed.remainder, remainder_before)) {
+                return result::changed;
+            }
+            plan = std::move(refreshed);
         }
 
-        const auto* source_baseline = source_list.empty() ? nullptr : source_list.front();
-        if (Needs_Fleet_Confirmation(target_baseline, target_info) || Needs_Fleet_Confirmation(source_baseline, source_info)) {
-            // Confirmation pumps network updates. Don't use the resolved pointers afterward.
-            const auto target_before = Capture_Fleet(target_list);
-            const auto source_before = Capture_Fleet(source_list);
-            const auto date = current_state.stardate;
-            const auto source_copy = source_baseline ? std::optional<s_ship_data>{*source_baseline} : std::nullopt;
-            if (!Confirm_Fleet_Change(target_baseline, &target_info) ||
-                !Confirm_Fleet_Change(source_copy ? &*source_copy : nullptr, &source_info) ||
-                current_state.stardate != date || !Find_Destination(current_state, destination) ||
-                (source_info.moving && !Find_Destination(current_state, source_destination)) ||
-                !Rebind_Fleet(target_before, target_list) || !Rebind_Fleet(source_before, source_list)) return false;
-        }
-
-        Apply_Resolved_Move(current_state, target_list, destination, &target_info);
-        Apply_Movement_Result(current_state, source_list, source_destination, source_info);
-        *move_info = target_info;
-        return true;
+        const auto target = Resolve_For_Commit(world, plan.target);
+        const auto remainder = Resolve_For_Commit(world, plan.remainder);
+        if (!Apply_Resolved_Move(world, target, destination, &plan.target_route)) return result::invalid_input;
+        Apply_Movement_Result(world, remainder, plan.remainder_destination, plan.remainder_route);
+        route = plan.target_route;
+        return result::applied;
     }
 
     bool Apply_Player_Movement_Order(std::span<const game::id_ship> keys, game::s_star_destination destination, s_ship_move_info* result) {
-        return Apply_Resolved_Player_Order(Resolve_Fleet(current_state, keys), destination, result);
+        auto& world = current_state;
+        return result && Apply_Player_Movement_Order(world, keys, destination, *result, Confirm_Fleet_Warning) == e_fleet_order_result::applied;
     }
 
     /**
@@ -808,7 +862,7 @@ namespace SHIPMOVE {
      * @param target_star_idx Destination star index.
      * @param move_info Output movement analysis record.
      */
-    static e_fleet_evaluation Evaluate_Ship_Movement(const game::s_game_state& state, t_fleet ships, game::s_star_destination destination,
+    static e_fleet_evaluation Evaluate_Ship_Movement(const game::s_game_state& state, t_fleet_view ships, game::s_star_destination destination,
         s_ship_move_info* move_info, const s_move_origin* origin, const game::s_planning_context& context) {
         if (!move_info) return e_fleet_evaluation::invalid_input;
         *move_info = {};
@@ -859,7 +913,7 @@ namespace SHIPMOVE {
 
         for (auto* ship : ships) {
             int16_t range = SHIPMOVE::Ship_Range(state, ship);
-            bool has_phase_shifter = struct_::Test_Bit_Field(ship->d.special_device_flags, SPECIAL_PHASE_SHIFTER) != 0;
+            bool has_phase_shifter = struct_::Read_Bit_Field(ship->d.special_device_flags, SPECIAL_PHASE_SHIFTER) != 0;
             any_phase_shifter |= has_phase_shifter;
             all_phase_shifters &= has_phase_shifter;
 
