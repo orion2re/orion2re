@@ -31,9 +31,10 @@ namespace COLREFIT {
             return ship && Can_List_Ship(*ship) ? ship : nullptr;
         }
 
-        game::id_ship Choice_At(int slot) {
-            return slot >= 0 && slot < std::ssize(refit_choices) ? refit_choices[slot] : game::NO_SHIP;
-        }
+    }
+
+    game::id_ship Choice_At(int slot) {
+        return slot >= 0 && slot < std::ssize(refit_choices) ? refit_choices[slot] : game::NO_SHIP;
     }
 
     void __cdecl Update_First_Ship(int16_t* first_ship_ptr, int16_t* slider_pos_ptr) {

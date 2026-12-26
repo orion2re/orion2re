@@ -121,6 +121,7 @@ namespace HAROLD {
 
     /** Returns the visible owner with the most colonies in the system for the viewing player. */
     game::id_player __cdecl Star_Owner(int16_t star_idx, game::id_player viewer);
+    game::id_player Star_Owner(const game::s_game_state& state, game::id_star star, game::id_player preferred);
 
 
 

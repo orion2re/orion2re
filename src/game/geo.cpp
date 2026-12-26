@@ -71,6 +71,13 @@ namespace GEO {
         }
     }
 
+    void Initialize_Star_In_Nebula_Info(game::s_game_state& state) {
+        const auto nebulas = Session_Nebulas_For(state);
+        for (auto& [id, star] : state.stars) {
+            star.in_nebula = Point_Is_In_Some_Nebula(star.x, star.y, nebulas);
+        }
+    }
+
     /**
      * Calculates the distance in parsecs between two stars in the galaxy map.
      */

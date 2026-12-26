@@ -40,6 +40,7 @@ namespace COLREFIT {
 
     /** Builds the list of refittable orbiting ships for the current colony. */
     void __cdecl Build_Ship_List();
+    game::id_ship Choice_At(int slot);
 
     /** Loads the first-stage refit popup animations into the screen segment. */
     void __cdecl Load_Refit_Ship_Anims();

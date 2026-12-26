@@ -425,7 +425,9 @@ namespace COLCALC {
     bool __cdecl Biomorphic_Fungi_Applies(int16_t food2_per_farmer);
 
     void __cdecl Twiddle_Initial_Homeworlds();
+    void Twiddle_Initial_Homeworlds(game::s_game_state& state);
     void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony* colony);
+    void Twiddle_Initial_Homeworld(game::s_game_state& state, game::id_colony colony_id, s_colony& colony);
 
     /**
      * Recomputes a colony's local production and maintenance state before empire-wide import distribution.
@@ -441,6 +443,7 @@ namespace COLCALC {
     void __cdecl Pass_Out_Imports(game::id_player player_idx, game::id_colony colony_id);
 
     void __cdecl Recalculate_Colony(game::id_colony colony_id, s_colony* colony);
+    void Recalculate_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony);
 
     bool __cdecl Colony_Can_Build_Large_Ships(s_colony* colony);
 
@@ -448,12 +451,14 @@ namespace COLCALC {
      * Recomputes colony-derived control and infrastructure flags for every star system.
      */
     void __cdecl Compute_All_Star_Colony_Stuff();
+    void Compute_All_Star_Colony_Stuff(game::s_game_state& state);
     void __cdecl Compute_Star_Colony_Stuff(s_star_data* star);
 
     void __cdecl Star_Colony_Calculation(int16_t star_idx, game::id_player player_idx);
     void Star_Colony_Calculation(game::s_game_state& state, game::id_star star, game::id_player player);
 
     void __cdecl Init_Surrenders();
+    void Init_Surrenders(game::s_game_state& state);
 
     void Surrender_Empire(game::s_game_state& state, game::id_player player, game::id_player target);
 

@@ -226,39 +226,7 @@ namespace INITGAME {
             exitm::Exit_With_Message(message.c_str());
         }
 
-        GEO::Initialize_Black_Hole_Blocks(45);
-        RUSS::Mox_Update();
-        GEO::Initialize_Star_In_Nebula_Info();
-        RUSS::Mox_Update();
-
-        MOX2::Init_Map_Defaults();
-        KEN::Ken_Init();
-        HAROLD::Harold_Init();
-        ERIC::Eric_Init();
-        BILL::Bill_Init(game::current_state);
-        MAINSCR::Update_Star_Owners();
-        RUSS::Mox_Update();
-
-        if (MOX::game_type != 2 && MOX::game_type != 3) COLONIZE::Allocate_New_Colony_Slots();
-        RUSS::Mox_Update();
-        COLCALC::Twiddle_Initial_Homeworlds();
-        RUSS::Mox_Update();
-        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
-        RUSS::Mox_Update();
-        COLCALC::Compute_All_Star_Colony_Stuff();
-        RUSS::Mox_Update();
-        TRADE::Process_Trade_And_Research_Agreements();
-        RUSS::Mox_Update();
-
-        if (MOX::settings.auto_select_colony != 0) {
-            Set_Initial_Colony_Auto_Selects();
-        }
-        RUSS::Mox_Update();
-        REPORT::Initialize_Reports();
-        RUSS::Mox_Update();
-        COLCALC::Init_Surrenders();
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        Bootstrap_Generated_World(game::current_state, MOX::local_player);
 
         FILEDEF::Save_Game_Settings();
         RUSS::Mox_Update();
@@ -292,6 +260,49 @@ namespace INITGAME {
 
         game_random::Set_Random_Seed(rules.start_of_game_seed);
         return true;
+    }
+
+    void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player) {
+        const bool live = &state == &game::current_state;
+        const auto service = [&] { if (live) RUSS::Mox_Update(); };
+        const auto reserve_locally = [&] { return !live || (MOX::game_type != 2 && MOX::game_type != 3); };
+
+        GEO::Initialize_Black_Hole_Blocks(state, 45);
+        service();
+        if (live) GEO::Initialize_Star_In_Nebula_Info();
+        else GEO::Initialize_Star_In_Nebula_Info(state);
+        service();
+
+        if (live) {
+            MOX2::Init_Map_Defaults();
+            KEN::Ken_Init();
+            HAROLD::Harold_Init();
+            ERIC::Eric_Init();
+        }
+        BILL::Bill_Init(state);
+        if (live) MAINSCR::Update_Star_Owners();
+        else for (auto& [key, star] : state.stars) star.owner = factions::From_Player(HAROLD::Star_Owner(state, key, local_player));
+        service();
+        if (reserve_locally()) COLONIZE::Allocate_New_Colony_Slots(state);
+        service();
+        COLCALC::Twiddle_Initial_Homeworlds(state);
+        service();
+        if (reserve_locally()) {
+            if (live) SHIPMOVE::Allocate_New_Ship_Slots();
+            else ship_slots::Allocate_Reservations(state, local_player, 0, state.stardate);
+        }
+        service();
+        COLCALC::Compute_All_Star_Colony_Stuff(state);
+        service();
+        TRADE::Process_Trade_And_Research_Agreements(state);
+        service();
+        if (live && MOX::settings.auto_select_colony != 0) Set_Initial_Colony_Auto_Selects();
+        service();
+        REPORT::Initialize_Reports(state);
+        service();
+        COLCALC::Init_Surrenders(state);
+        service();
+        service();
     }
 
     game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner) {

@@ -1496,7 +1496,6 @@ namespace MAPGEN {
             bool lua_succeeded = false;
             colony_state_changed |= Transform_Lua_Home_Systems(current_state, &lua_succeeded);
             if (!lua_succeeded) return false;
-            Reveal_Starting_Area(current_state);
         }
         current_state = std::move(staged);
         bool invoked = false;
