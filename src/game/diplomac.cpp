@@ -2986,28 +2986,28 @@ namespace diplomac {
         if (demands_tech == 1) {
             npcdiplo::Get_Differential_Tech_List(player_idx, target_idx, 0, 0xc343cb00, diff_tech_list, diff_tech_categories, &num_techs, 1);
 
-            uint32_t target_max_ai_group = 1;
-            uint32_t player_max_ai_group = 1;
+            uint32_t demander_max_tier = 1;
+            uint32_t payer_max_tier = 1;
 
             for (int i = 0; i < 204; ++i) {
                 if (MOX::player[player_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
                     uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
-                    if (target_max_ai_group < ai_group) {
-                        target_max_ai_group = ai_group;
+                    if (demander_max_tier < ai_group) {
+                        demander_max_tier = ai_group;
                     }
                 }
                 if (MOX::player[target_idx].tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     int16_t tech_field_id = TECHDATA::technology_applications[i].tech_field_id;
                     uint8_t ai_group = TECHDATA::technology_fields[tech_field_id].ai_tier;
-                    if (player_max_ai_group < ai_group) {
-                        player_max_ai_group = ai_group;
+                    if (payer_max_tier < ai_group) {
+                        payer_max_tier = ai_group;
                     }
                 }
             }
 
-            if (player_max_ai_group < target_max_ai_group) {
-                tech_severity_limit = (int16_t)((player_max_ai_group * 10) / target_max_ai_group);
+            if (payer_max_tier < demander_max_tier) {
+                tech_severity_limit = (int16_t)((payer_max_tier * 10) / demander_max_tier);
             } else {
                 tech_severity_limit = 10;
             }
