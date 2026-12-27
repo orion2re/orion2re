@@ -41,6 +41,7 @@ namespace TEST_STASIS {
         game::current_combat.combat_data = ::combat_data;
         game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
+        for (auto& ship : combat_data) ship.stasis_source_idx = COMBAT_SHIP_NONE;
         memset(missiles, 0, sizeof(missiles));
         memset(cleanup_sources, 0xff, sizeof(cleanup_sources));
         cleanup_count = 0;

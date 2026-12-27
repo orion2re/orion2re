@@ -142,6 +142,16 @@ namespace CMBTFIRE {
         int16_t source, int16_t slot, int16_t target, s_unit_beam_geometry geometry,
         const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment);
 
+    struct s_firing_action_result {
+        int16_t shots_fired = 0;
+        int16_t target_death = 0;
+        bool last_slot_fired = false;
+    };
+    // Fires the eligible beam slots between two non-planet units; does not destroy or retire units.
+    s_firing_action_result Fire_Unit_Beams(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment);
+
     /** Computes beam hit and damage modifiers for the given range and special flags. */
     void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
 
@@ -168,6 +178,8 @@ namespace CMBTFIRE {
 
     /** Returns whether the specified weapon may legally attack the selected target. */
     int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type);
+    bool Unit_Is_Legal_For_Weapon(const s_combat_data& target, bool planet, int16_t weapon_id);
+    bool Weapon_Within_Range(const s_combat_data& source, bool planet, int16_t weapon_id, uint16_t specials, int16_t range);
 
     /** Maps a relative bearing angle to the shield-facing index used for damage application. */
     int16_t __cdecl Facing_Shield(int16_t angle);

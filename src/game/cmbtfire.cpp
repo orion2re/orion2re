@@ -469,11 +469,16 @@ namespace CMBTFIRE {
             return is_legal;
         }
 
-        if (CMBTMOV1::Ship_Is_In_Stasis(target_idx)) {
+        return Unit_Is_Legal_For_Weapon(MOX::combat_data[target_idx], target_idx == 0, weapon_id);
+    }
+
+    bool Unit_Is_Legal_For_Weapon(const s_combat_data& target, bool planet, int16_t weapon_id) {
+        bool is_legal = true;
+        if (target.stasis_source_idx != COMBAT_SHIP_NONE) {
             is_legal = 0;
         } else {
             if ((TECHDATA::weapons[weapon_id].natural_mods & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) != 0) {
-                uint8_t prev_owner = factions::Legacy_Code(MOX::combat_data[target_idx].previous_owner);
+                uint8_t prev_owner = factions::Legacy_Code(target.previous_owner);
                 if (prev_owner >= MAX_PLAYERS &&
                     prev_owner != NONPLAYER_SHIP_TYPE_GUARDIAN &&
                     (prev_owner != NONPLAYER_SHIP_TYPE_ANTARAN ||
@@ -484,11 +489,11 @@ namespace CMBTFIRE {
 
             if (is_legal != 0) {
                 int8_t weapon_type_class = TECHDATA::weapons[weapon_id].type;
-                if (weapon_type_class == WEAPON_TYPE_BOMB && target_idx != 0) {
+                if (weapon_type_class == WEAPON_TYPE_BOMB && !planet) {
                     is_legal = 0;
                 } else if (weapon_id == WEAPON_ANTI_MISSILE_ROCKET) {
                     is_legal = 0;
-                } else if (target_idx == 0) {
+                } else if (planet) {
                     if (weapon_id == WEAPON_ASSAULT_SHUTTLE) {
                         is_legal = 0;
                     }
@@ -510,14 +515,14 @@ namespace CMBTFIRE {
                         }
                     }
                 } else if (weapon_id == WEAPON_ASSAULT_SHUTTLE) {
-                    if (factions::Legacy_Code(MOX::combat_data[target_idx].owner) > MAX_PLAYERS) {
+                    if (factions::Legacy_Code(target.owner) > MAX_PLAYERS) {
                         is_legal = 0;
                     }
                 }
             }
         }
 
-        if (MOX::combat_data[target_idx].black_hole_flag != 0 && weapon_id == WEAPON_BLACK_HOLE_GENERATOR) {
+        if (target.black_hole_flag != 0 && weapon_id == WEAPON_BLACK_HOLE_GENERATOR) {
             is_legal = 0;
         }
 
@@ -543,7 +548,6 @@ namespace CMBTFIRE {
     int16_t __cdecl Weapon_In_Range(int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range) {
         uint16_t specials;
         int16_t weapon_id;
-        int16_t in_range;
 
         specials = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].specials;
         weapon_id = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].weapon_id;
@@ -590,8 +594,11 @@ namespace CMBTFIRE {
             }
         }
 
-        const s_combat_data* source = &MOX::combat_data[ship_idx];
-        if (ship_idx == 0 || COMBINIT::Is_Combat_Satellite(source)) {
+        return Weapon_Within_Range(MOX::combat_data[ship_idx], ship_idx == 0, weapon_id, specials, range);
+    }
+
+    bool Weapon_Within_Range(const s_combat_data& source, bool planet, int16_t weapon_id, uint16_t specials, int16_t range) {
+        if (planet || COMBINIT::Is_Combat_Satellite(&source)) {
             range -= defensive_range_bonus;
             if (range < 0) {
                 range = 0;
@@ -608,8 +615,7 @@ namespace CMBTFIRE {
             range /= 2;
         }
 
-        in_range = 0;
-        switch (weapon_type) {
+        switch (TECHDATA::weapons[weapon_id].type) {
             case 0: // Standard Beam / Direct fire
                 if (range <= 8) {
                     return 1;
@@ -619,7 +625,6 @@ namespace CMBTFIRE {
             case 1:
             case 2:
             case 4: // Missiles and Torpedoes
-                in_range = 1;
                 if (weapon_id == WEAPON_PROTON_TORPEDO &&
                     range > weapon_range.proton_torpedo) {
                     return 0;
@@ -628,7 +633,7 @@ namespace CMBTFIRE {
                     range > weapon_range.dragon_breath) {
                     return 0;
                 }
-                break;
+                return true;
 
             case 5: // Specials
                 if (weapon_id == WEAPON_TRACTOR_BEAM && range <= weapon_range.tractor_beam) return 1;
@@ -648,7 +653,7 @@ namespace CMBTFIRE {
                 break;
         }
 
-        return in_range;
+        return false;
     }
 
     int16_t __cdecl Weapon_Can_Fire_At_Missiles(int16_t weapon_idx, uint16_t flags) {

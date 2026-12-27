@@ -431,6 +431,80 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live envel
     DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action matches live slot gating, refill and decloak") {
+    for (int slot = 0; slot < 6; ++slot) Set_Beam(slot, 1);
+    auto& source = combat[1];
+    auto& target = combat[2];
+    target.x = 25;
+    source.special_status_flag = 1;
+    source.weapons[0].active = 0;
+    source.weapons[1].arc = WEAPON_FIRING_ARC_NONE;
+    source.weapons[2].ammo = 0;
+    source.weapons[3].specials = WEAPON_MOD_FLAG_POINT_DEFENSE;
+    source.weapons[4].status = 1;
+    source.weapons[4].shots_left = 0;
+    source.weapons[4].count = 2;
+    source.weapons[5].status = 2;
+
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], source, target};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    const auto bearing = CMBTDRW1::Relative_Bearing(1, 2);
+    const CMBTFIRE::s_unit_beam_geometry geometry{
+        CMBTAI::Range_To_Ship(1, 2), CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)),
+        CMBTFIRE::Facing_Shield(bearing),
+    };
+    DOCTEST_REQUIRE(geometry.range == 5);
+    const auto seed = game_random::Get_Random_Seed();
+    const auto result = CMBTFIRE::Fire_Unit_Beams(*world, *arena, 1, 2, CMBTDRW1::Get_Weapon_Arc(bearing),
+        geometry, MOX::ordnance_bonus, {});
+    DOCTEST_CHECK(result.shots_fired == 3);
+    DOCTEST_CHECK(result.target_death == 0);
+    DOCTEST_CHECK(result.last_slot_fired);
+    for (int slot = 0; slot < 4; ++slot) DOCTEST_CHECK(units[1].weapons[slot].shots_left == 1);
+    for (int slot = 4; slot < 6; ++slot) {
+        DOCTEST_CHECK(units[1].weapons[slot].shots_left == 0);
+        DOCTEST_CHECK(units[1].weapons[slot].status == 0);
+    }
+    DOCTEST_CHECK(units[1].special_status_flag == 2);
+    DOCTEST_CHECK((units[2].armor_remaining < target.armor_remaining));
+    DOCTEST_CHECK(source.special_status_flag == 1);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+
+    DOCTEST_CHECK(CMBTFIRE::Fire_Ship(1, 200, 200, 2, 500, 200, TARGET_TYPE_SHIP) == 1);
+    DOCTEST_CHECK((source.special_status_flag == units[1].special_status_flag));
+    DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private beam action stops at a lethal hit without retiring the target") {
+    Set_Beam(0, 2);
+    Set_Beam(1, 1);
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    auto& target = units[2];
+    target.armor_remaining = 0;
+    target.structure_max = 1;
+    target.drive_current_hits = 0;
+    target.ftl_type = DRIVE_NO_DRIVE;
+    target.marine_count = 0xFF;
+
+    const auto result = CMBTFIRE::Fire_Unit_Beams(*world, *arena, 1, 2, WEAPON_FIRING_ARC_ALL_SECTORS,
+        {2, 0, 0}, MOX::ordnance_bonus, {});
+    DOCTEST_CHECK(result.shots_fired == 1);
+    DOCTEST_CHECK(result.target_death == 1);
+    DOCTEST_CHECK((target.structure_damage == 1));
+    DOCTEST_CHECK(target.unit_status == 0);
+    DOCTEST_CHECK(units[1].weapons[0].shots_left == 1);
+    DOCTEST_CHECK(units[1].weapons[1].shots_left == 1);
+    DOCTEST_CHECK((combat[2].structure_damage == 0));
+}
+
 DOCTEST_TEST_CASE("beam target visuals distinguish projectile slots from ship slots") {
     s_combat_state state;
     state.combat[3].facing_dir = 13;
