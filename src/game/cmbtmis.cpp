@@ -358,6 +358,64 @@ namespace CMBTMIS {
         return {total, shield_hit_dir, CMBTFIRE::Combat_Ship_Death_Type(unit), true};
     }
 
+    static int16_t Weakest_Shield(const s_combat_data& unit);
+
+    static void Finish_Fighter_Sortie(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t index, int16_t type) {
+        auto& flyer = combat.missile[index];
+        if (flyer.fighter_count == 0) {
+            const int16_t source_idx = flyer.source_unit_idx;
+            const auto& source = combat.combat_data[source_idx];
+            if (source.owner == flyer.owner.get() && COMBAT1::Combat_Ship_Participates_In_Pass(source, false) &&
+                type != WEAPON_ASSAULT_SHUTTLE) {
+                flyer.target_unit_idx = source_idx;
+                flyer.target_is_missile = 0;
+                flyer.is_active = 1;
+            } else {
+                Kill_Missile(world, combat, index);
+            }
+        } else if (flyer.target_unit_idx == 0 && flyer.target_is_missile == 0 &&
+            !CMBTFIRE::Combat_Planet_Defenses(world, combat)) {
+            Retarget_Missile(world, combat, index);
+        }
+    }
+
+    s_fighter_impact_result Resolve_Fighter_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects) {
+        auto& fighter = combat.missile[missile_idx];
+        const int16_t type = fighter.type;
+        const int16_t target = fighter.target_unit_idx;
+        const int16_t targets_flyer = fighter.target_is_missile;
+        if (fighter.is_active != 1 || type <= WEAPON_NO_WEAPONS || type == WEAPON_ASSAULT_SHUTTLE ||
+            TECHDATA::weapons[type].type != WEAPON_TYPE_FIGHTER) return {};
+        if (Try_Land_Returning_Flyer(combat, missile_idx, effects.retarget)) return {};
+        if ((targets_flyer == 0 && target == 0) || !Is_Missile_Target_Alive(combat, missile_idx)) return {};
+        const uint16_t specials = fighter.specials;
+
+        int16_t shield = 0;
+        if (targets_flyer == 0) {
+            const auto& unit = combat.combat_data[target];
+            if (COMBINIT::Has_Operational_Combat_Special(unit, SPECIAL_LIGHTNING_FIELD)) {
+                Apply_Impact_Lightning(world, fighter);
+                if (effects.show_lightning) effects.show_lightning(target, missile_idx, site.x, site.y);
+            }
+            if (effects.final_fire) effects.final_fire(world, combat, target, missile_idx, site);
+            shield = Weakest_Shield(unit);
+        }
+        if (fighter.quantity <= 0) {
+            Kill_Missile(world, combat, missile_idx);
+            return {};
+        }
+        if (specials & WEAPON_MOD_FLAG_MIRV) fighter.quantity *= 4;
+        fighter.is_active = 0;
+        const auto damage = CMBTFIRE::Fire_Fighter_Strike(world, combat, missile_idx, type,
+            shield, targets_flyer, loadout, environment);
+        const int16_t death = targets_flyer == 0 ? CMBTFIRE::Combat_Ship_Death_Type(combat.combat_data[target]) : 0;
+        Finish_Fighter_Sortie(world, combat, missile_idx, type);
+        return {damage, death, true};
+    }
+
     int16_t __cdecl Resolve_Missile(
         int16_t missile_idx,
         int16_t x,
@@ -457,34 +515,10 @@ namespace CMBTMIS {
                 CMBTFIR2::Resolve_Capture(missile->source_unit_idx, target_unit_idx, missile->quantity, x, y);
                 missile->fighter_count = 0;
             } else {
-                if (type != WEAPON_BOMBER) {
-                    int16_t dmg_out = 0;
-                    int16_t sys_dmg = 0;
-                    CMBTFIRE::Fire_Fighter_Beam(missile_idx, shield_idx, target_is_missile, &dmg_out, &sys_dmg);
-                    dmg_accum = dmg_out;
-                    sys_dmg_accum = sys_dmg;
-                    if (type == WEAPON_INTERCEPTOR || targets_missile) {
-                        missile->fighter_count--;
-                    }
-                }
-
-                if (missile->fighter_count != 0 &&
-                    type != WEAPON_INTERCEPTOR &&
-                    !targets_missile) {
-                    int16_t dmg_out = 0;
-                    int16_t sys_dmg = 0;
-                    CMBTFIRE::Fire_Fighter_Bomb(missile_idx, shield_idx, &dmg_out, &sys_dmg);
-                    missile->fighter_count--;
-                    dmg_accum += dmg_out;
-                    sys_dmg_accum += sys_dmg;
-                }
-
+                const auto strike = CMBTFIRE::Fire_Live_Fighter_Strike(missile_idx, type, shield_idx, target_is_missile);
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                    Fighter_Combat_SFX(missile_idx, x, y, dmg_accum, sys_dmg_accum);
+                    Fighter_Combat_SFX(missile_idx, x, y, strike.absorbed, strike.internal);
                 }
-
-                dmg_accum = 0;
-                sys_dmg_accum = 0;
             }
         } else {
             const auto damage = Prepare_Ordnance_Damage(game::current_state, *missile, target_unit_idx,
@@ -562,25 +596,7 @@ namespace CMBTMIS {
         }
 
         if (TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER) {
-            if (missile->fighter_count == 0) {
-                int16_t source = missile->source_unit_idx;
-                if (factions::Legacy_Code(MOX::combat_data[source].owner) == Missile_Owner(missile_idx).code &&
-                    COMBAT1::Combat_Ship_Is_Functional(source) &&
-                    type != WEAPON_ASSAULT_SHUTTLE) {
-                    missile->target_unit_idx = source;
-                    missile->target_is_missile = 0;
-                    missile->is_active = 1;
-                    return 0;
-                }
-                Kill_Missile(missile_idx);
-                return 0;
-            }
-
-            if (missile->target_unit_idx == 0 && missile->target_is_missile == 0 &&
-                !CMBTFIRE::Does_Combat_Planet_Have_Defenses()) {
-                CMBTMIS::Retarget_Missile(missile_idx);
-                return 0;
-            }
+            Finish_Fighter_Sortie(game::current_state, game::current_combat, missile_idx, type);
         }
 
         return 0;
@@ -610,35 +626,27 @@ namespace CMBTMIS {
     }
 
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx) {
-        int16_t result = 0;
-        s_missile* missile = &MOX::missile[missile_idx];
+        return Is_Missile_Target_Alive(game::current_combat, missile_idx);
+    }
 
-        if (missile->target_is_missile != 0) {
-            // Anti-missile rocket logic: target is another missile
-            if (MOX::missile[missile->target_unit_idx].quantity > 0) {
-                return 1;
-            }
-        } else {
-            // Standard missile logic: target is a ship
-            if (missile->target_unit_idx == 0) {
-                return 1;
-            }
-
-            if (CMBTFIRE::Is_Combat_Ship_Dead(missile->target_unit_idx) == 0) {
-                result = 1;
-            }
-        }
-
-        return result;
+    bool Is_Missile_Target_Alive(const game::s_combat_context& combat, int16_t missile_idx) {
+        const auto& flyer = combat.missile[missile_idx];
+        const int16_t target = flyer.target_unit_idx;
+        if (flyer.target_is_missile != 0) return combat.missile[target].quantity > 0;
+        return target == 0 || CMBTFIRE::Combat_Ship_Death_Type(combat.combat_data[target]) == 0;
     }
 
     int16_t __cdecl Find_Weakest_Shield(int16_t ship_idx) {
+        return Weakest_Shield(MOX::combat_data[ship_idx]);
+    }
+
+    static int16_t Weakest_Shield(const s_combat_data& unit) {
         int16_t weakest_idx = 0;
         int16_t min_shield = 200;
 
         for (int16_t i = 0; i < 4; ++i) {
-            if (MOX::combat_data[ship_idx].shield_arc_current[i] < min_shield) {
-                min_shield = MOX::combat_data[ship_idx].shield_arc_current[i];
+            if (unit.shield_arc_current[i] < min_shield) {
+                min_shield = unit.shield_arc_current[i];
                 weakest_idx = i;
             }
         }

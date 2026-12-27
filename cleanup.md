@@ -225,8 +225,12 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           and arena. Use its geometry, planetary defenses, guidance tech, and
           chase history. Retiring a flyer also reassigns or retires its
           pursuers in that arena.
+    - [x] Share ordinary fighter beam and bomb strikes against ships and
+          fighter beam strikes against flyers. Resolve those arrivals,
+          return-to-carrier decisions, and bay landings in the supplied
+          arena. Keep final-fire effects and ship destruction at the caller.
     - [ ] Move the remaining action effects off the live arena: final-fire
-          rockets and Spatial Compressor, fighter and flyer-on-flyer impacts,
+          rockets and Spatial Compressor, non-fighter flyer-on-flyer impacts,
           pre-weapon and special-weapon effects,
           destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
@@ -300,6 +304,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       `471ef282` matched. Private-arena tests cover guidance-dependent
       retargeting after retirement and once-per-round chase observations.
       Receipts: `out/oracle-validation/tactical-pursuit-state-d38sh1g5/`.
+      Fighter-strike checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 2,000 pinned strategic turns from
+      `471ef282` matched. Live/private tests cover heavy-fighter strikes
+      against ships and flyers, RNG order, and landing back in the bay.
+      Receipts: `out/oracle-validation/tactical-fighter-strike-kaita5cl/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

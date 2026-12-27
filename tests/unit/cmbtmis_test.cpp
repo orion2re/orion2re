@@ -166,6 +166,8 @@ namespace INITSHIP {
     int16_t Best_Computer(game::owner_slot) {
         return COMPUTER_NO_COMPUTER;
     }
+
+    int16_t Best_Computer(const game::s_game_state&, game::owner_slot owner) { return Best_Computer(owner); }
 }
 
 namespace CMBTFIR2 {
@@ -188,6 +190,10 @@ namespace CMBTFIR2 {
 
     int16_t __cdecl Fleet_Offensive_Bonus(game::owner_slot) {
         return fleet_offensive_bonus;
+    }
+
+    int16_t Fleet_Offensive_Bonus(const game::s_game_state&, const game::s_combat_context&, game::owner_slot owner) {
+        return Fleet_Offensive_Bonus(owner);
     }
 }
 

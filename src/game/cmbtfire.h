@@ -3,6 +3,8 @@
 
 namespace CMBTFIR2 { struct s_tactical_damage_environment; }
 namespace CMBTMIS { struct s_tactical_launch; }
+namespace CMBTMIS { struct s_ordnance_damage; }
+namespace CMBTAI { struct s_flyer_loadout; }
 namespace game { struct s_game_state; struct s_combat_context; }
 struct s_combat_data;
 
@@ -220,6 +222,12 @@ namespace CMBTFIRE {
 
     /** Resolves fighter-bomb attacks launched by the specified missile stack. */
     void __cdecl Fire_Fighter_Bomb(int16_t missile_idx, int16_t damage_modifier, int16_t* total_damage, int16_t* total_internal_damage);
+
+    CMBTMIS::s_ordnance_damage Fire_Fighter_Strike(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, int16_t type, int16_t shield_arc, int16_t targets_flyer,
+        const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment);
+    CMBTMIS::s_ordnance_damage Fire_Live_Fighter_Strike(int16_t missile_idx, int16_t type,
+        int16_t shield_arc, int16_t targets_flyer);
 
     /** Returns whether the indexed combat special is currently active on the ship. */
     bool __cdecl Special_Is_On(int16_t ship_idx, int16_t weapon_idx);

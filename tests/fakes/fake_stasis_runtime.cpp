@@ -364,8 +364,16 @@ namespace CMBTMIS {
         return target->type > 0 && target->quantity > 0;
     }
 
+    bool Is_Missile_Target_Alive(const game::s_combat_context&, int16_t index) {
+        return Is_Missile_Target_Alive(index) != 0;
+    }
+
     int64_t __cdecl Fighter_Ocv(game::owner_slot) {
         return 0;
+    }
+
+    int64_t Fighter_Ocv(const game::s_game_state&, const game::s_combat_context&, game::owner_slot owner) {
+        return Fighter_Ocv(owner);
     }
 
     int64_t __cdecl Missile_Dcv(int16_t, game::owner_slot) {
@@ -383,6 +391,9 @@ namespace CMBTMIS {
 
     void __cdecl Kill_Missile(int16_t) {
     }
+
+    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t index) { Kill_Missile(index); }
+    void Retarget_Missile(const game::s_game_state&, game::s_combat_context&, int16_t index) { Retarget_Missile(index); }
 }
 
 namespace CMBTMOV1 {

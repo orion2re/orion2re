@@ -110,22 +110,26 @@ namespace CMBTMIS {
     }
 
     int64_t __cdecl Fighter_Ocv(game::owner_slot owner) {
+        return Fighter_Ocv(game::current_state, game::current_combat, owner);
+    }
+
+    int64_t Fighter_Ocv(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int64_t ocv;
         int16_t best_computer_idx;
         int16_t pilot_bonus;
 
-        ocv = CMBTFIR2::Fleet_Offensive_Bonus(owner);
-        best_computer_idx = INITSHIP::Best_Computer(owner);
+        ocv = CMBTFIR2::Fleet_Offensive_Bonus(world, combat, owner);
+        best_computer_idx = INITSHIP::Best_Computer(world, owner);
 
         // Add computer offensive bonus
         ocv += TECHDATA::computers[best_computer_idx].bonus;
 
         // Players 0-7 get their racial/trained ship attack trait bonus
         if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
-            ocv += game::current_state.players[player.id].traits[TRAIT_SHIP_ATTACK];
+            ocv += world.players[player.id].traits[TRAIT_SHIP_ATTACK];
         }
 
-        pilot_bonus = CMBTFIR2::Get_Fleet_Pilot_Bonus(owner);
+        pilot_bonus = CMBTFIR2::Get_Fleet_Pilot_Bonus(world, combat, owner);
 
         return ocv + pilot_bonus + flyer_combat_modifier.fighters_offense_bonus;
     }

@@ -3,6 +3,7 @@
 
 namespace game { struct s_combat_context; struct s_game_state; }
 namespace CMBTFIR2 { struct s_tactical_damage_environment; }
+namespace CMBTAI { struct s_flyer_loadout; }
 
 namespace CMBTMIS {
     extern int8_t missile_initiative;
@@ -225,8 +226,19 @@ namespace CMBTMIS {
         int16_t missile_idx, const int16_t (&ordnance)[15], const s_unit_impact_site& site,
         const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects);
 
+    struct s_fighter_impact_result {
+        s_ordnance_damage damage{};
+        int16_t target_death = 0;
+        bool struck = false;
+    };
+    // Resolve an ordinary fighter arrival or landing. Planet strikes and boarding remain live.
+    s_fighter_impact_result Resolve_Fighter_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects);
+
     /** Returns whether the current target for a missile is still valid and alive. */
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx);
+    bool Is_Missile_Target_Alive(const game::s_combat_context& combat, int16_t missile_idx);
 
     /** Returns the shield arc index with the lowest current strength. */
     int16_t __cdecl Find_Weakest_Shield(int16_t ship_idx);
@@ -295,6 +307,7 @@ namespace CMBTMIS {
 
     /** Returns the offensive combat value used for fighter attacks. */
     int64_t __cdecl Fighter_Ocv(game::owner_slot owner);
+    int64_t Fighter_Ocv(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Returns the defensive combat value for a missile or fighter weapon type. */
     int64_t __cdecl Missile_Dcv(int16_t weapon_idx, game::owner_slot owner);

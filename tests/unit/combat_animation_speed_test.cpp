@@ -781,6 +781,75 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter reconsideration records faile
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the live arrival rules in a private arena") {
+    test::s_saved_array<int16_t, 9> beams{MOX::fighter_beam_type};
+    test::s_saved_array<int16_t, 9> bombs{MOX::fighter_bomb_type};
+    test::s_saved_value point_defense{CMBTFIRE::fighters_use_point_defense};
+    test::s_saved_value offense{CMBTMIS::flyer_combat_modifier};
+    CMBTFIRE::fighters_use_point_defense = 0;
+    CMBTMIS::flyer_combat_modifier.fighters_offense_bonus = 500;
+    Set_Target_Stack(4);
+    auto& flyer = missiles[3];
+    flyer.type = WEAPON_HEAVY_FIGHTER;
+    flyer.fighter_count = 1;
+    TECHDATA::weapons[WEAPON_HEAVY_FIGHTER].type = WEAPON_TYPE_FIGHTER;
+    MOX::fighter_beam_type[1] = WEAPON_LASER_CANNON;
+    MOX::fighter_bomb_type[1] = WEAPON_NUCLEAR_BOMB;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 10;
+    TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].min_damage = TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 15;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].natural_mods = TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].natural_mods = 0;
+    combat[1].tac_val_defense = -100;
+    combat[1].marine_count = 0xFF;
+    auto& bay = combat[2].weapons[0];
+    bay.weapon_id = WEAPON_HEAVY_FIGHTER;
+    combat[2].weapon_hits[0] = combat[2].weapon_hits_per_unit[0] = 2;
+
+    bool intercept = false;
+    DOCTEST_SUBCASE("heavy fighter fires beams and bombs before returning") {}
+    DOCTEST_SUBCASE("heavy fighter strikes a flyer and does not bomb") {
+        intercept = true;
+        flyer.target_is_missile = 1;
+        flyer.target_unit_idx = 4;
+        missiles[4].type = WEAPON_NUCLEAR_MISSILE;
+        missiles[4].source_unit_idx = 1;
+        missiles[4].owner = game::owner_slot{0};
+        missiles[4].quantity = 1;
+    }
+    test::s_saved_value hit_points{CMBTMIS::flyer_hit_points};
+    CMBTMIS::flyer_hit_points.nuclear_missile = 1;
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    auto flyers = missiles;
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    arena->attacking_faction = MOX::attacking_faction;
+    arena->defending_faction = MOX::defending_faction;
+    const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
+    const CMBTMIS::s_unit_impact_effects effects{*+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected landing retarget"); }};
+    const auto impact = CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {210, 210, 10, 10}, {}, effects);
+    DOCTEST_CHECK(impact.struck);
+    DOCTEST_CHECK(impact.damage.absorbed == (intercept ? 1 : 100));
+    DOCTEST_CHECK((units[1].armor_remaining == (intercept ? 1000 : 900)));
+    DOCTEST_CHECK((flyers[3].target_unit_idx == 2));
+    DOCTEST_CHECK(flyers[3].is_active == 1);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+    DOCTEST_CHECK((combat[1].armor_remaining == 1000));
+
+    CMBTMIS::Resolve_Missile(3, 210, 210);
+    DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
+    DOCTEST_CHECK(std::memcmp(&flyers[3], &missiles[3], sizeof(s_missile)) == 0);
+    DOCTEST_CHECK((flyers[4].type == missiles[4].type));
+    DOCTEST_CHECK(world->random_seed == game_random::Get_Random_Seed());
+
+    CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {350, 210, 10, 10}, {}, effects);
+    CMBTMIS::Resolve_Missile(3, 350, 210);
+    DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS && missiles[3].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(units[2].weapons[0].count == 1);
+    DOCTEST_CHECK(bay.count == 1);
+}
+
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{};
