@@ -42,6 +42,10 @@ namespace SAVEGAME {
             "freight capacity cannot load classic saves");
         static_assert(offsetof(s_settings, version) == 0xE2, "settings version offset mismatch");
 
+        bool Is_Ship_Slot_Reservation_Owner(int8_t owner) {
+            return owner == -1 || owner == MAX_PLAYERS || (owner >= 0 && owner < MOX::NUM_PLAYERS);
+        }
+
         void Initialize_Unused_Colony(s_colony* colony) {
             memset(colony, 0, sizeof(*colony));
             colony->owner = -1;
@@ -1810,16 +1814,19 @@ namespace SAVEGAME {
             orion2re::lua::Lua_Save_Snapshot_Size(&lua_snapshot);
         const uint32_t config_snapshot_size =
             static_cast<uint32_t>(config_snapshot->bytes.size());
+        const uint32_t ship_slot_reservations_size = MAX_SHIPS - MOX::NUM_SHIPS;
+        const uint64_t total_payload_size = static_cast<uint64_t>(config_snapshot_size) +
+            lua_snapshot_size + game_origin::SERIALIZED_SIZE + ship_slot_reservations_size;
         if (config_snapshot_size == 0 || lua_snapshot_size == 0 ||
-            config_snapshot_size > UINT32_MAX - lua_snapshot_size) {
+            total_payload_size > UINT32_MAX) {
             if (error_text != nullptr) {
                 *error_text = "save extension payload exceeds its size limit";
             }
             return false;
         }
-        const uint32_t payload_size = config_snapshot_size + lua_snapshot_size + game_origin::SERIALIZED_SIZE;
-        if (payload_size < config_snapshot_size + lua_snapshot_size) return false;
-        const uint32_t extension_size = Extension_Size(payload_size, 3);
+        const uint32_t payload_size = static_cast<uint32_t>(total_payload_size);
+        constexpr uint32_t section_count = 4;
+        const uint32_t extension_size = Extension_Size(payload_size, section_count);
         writer->Write_Uint32(VERSIONED_HEADER);
         writer->Write_Bytes(description, sizeof(s_metadata::description));
         writer->Write_Int32(MOX::stardate);
@@ -1833,7 +1840,7 @@ namespace SAVEGAME {
             }
             return false;
         }
-        Write_Extension_Header(writer, payload_size, 3);
+        Write_Extension_Header(writer, payload_size, section_count);
         Write_Section_Header(writer,
             SECTION_TYPE_CONFIG,
             SECTION_FORMAT_VERSION,
@@ -1849,6 +1856,12 @@ namespace SAVEGAME {
         Write_Section_Header(writer, SECTION_TYPE_ORIGIN, SECTION_FORMAT_VERSION,
             SECTION_FLAG_REQUIRED, game_origin::SERIALIZED_SIZE);
         game_origin::Write(writer, &game_origin::state);
+        // Ship records already include owners below NUM_SHIPS, including unused slots.
+        Write_Section_Header(writer, SECTION_TYPE_SHIP_SLOT_RESERVATIONS, SHIP_SLOT_RESERVATIONS_SECTION_VERSION, 0, ship_slot_reservations_size);
+        for (int i = MOX::NUM_SHIPS; i < MAX_SHIPS; ++i) {
+            const int8_t owner = MOX::ship[i].owner;
+            writer->Write_Int8(Is_Ship_Slot_Reservation_Owner(owner) ? owner : -1);
+        }
         return true;
     }
 
@@ -1857,6 +1870,7 @@ namespace SAVEGAME {
         if (error_text != nullptr) error_text->clear();
         if (reader == nullptr || metadata == nullptr || saved_settings == nullptr || random_seed == nullptr) return false;
 
+        metadata->has_ship_slot_reservations = false;
         metadata->header = reader->Read_Uint32();
         if (metadata->header != LEGACY_HEADER && metadata->header != VERSIONED_HEADER) return false;
 
@@ -1879,6 +1893,11 @@ namespace SAVEGAME {
             prior_state, BUFFER_CAPACITY, "native load rollback overflow");
         Write_Game_State(&prior_writer, &MOX::settings, 0);
         const uint32_t prior_state_size = prior_writer.Length();
+        const int prior_ship_count = MOX::NUM_SHIPS;
+        std::array<int8_t, MAX_SHIPS> prior_tail_owners;
+        for (int i = prior_ship_count; i < MAX_SHIPS; ++i) {
+            prior_tail_owners[i] = MOX::ship[i].owner;
+        }
         orion2re::lua::game::s_semantic_state_replacement
             semantic_state_replacement;
         bool queued_network_lua_state = false;
@@ -1890,6 +1909,9 @@ namespace SAVEGAME {
                 CURRENT_VERSION,
                 &ignored_settings,
                 &ignored_seed);
+            for (int i = prior_ship_count; i < MAX_SHIPS; ++i) {
+                MOX::ship[i].owner = prior_tail_owners[i];
+            }
         };
         const auto fail_after_native_read = [&]() {
             if (queued_network_lua_state) {
@@ -1909,6 +1931,7 @@ namespace SAVEGAME {
         bool config_snapshot_applied = false;
         game_origin::s_origin loaded_origin;
         bool found_origin = false;
+        const uint8_t* ship_slot_reservations = nullptr;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot_ptr = nullptr;
@@ -1934,16 +1957,20 @@ namespace SAVEGAME {
                  section_index < section_count;
                  ++section_index) {
                 const s_section_view& section = sections[section_index];
-                if (section.version != SECTION_FORMAT_VERSION) {
+                const uint16_t supported_version = section.type == SECTION_TYPE_SHIP_SLOT_RESERVATIONS
+                    ? SHIP_SLOT_RESERVATIONS_SECTION_VERSION
+                    : SECTION_FORMAT_VERSION;
+                if (section.version != supported_version) {
                     if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                         if (error_text != nullptr) {
                             std::string section_name = "required data";
                             if (section.type == SECTION_TYPE_CONFIG) section_name = "game configuration";
                             if (section.type == SECTION_TYPE_LUA) section_name = "mod data";
                             if (section.type == SECTION_TYPE_ORIGIN) section_name = "game origin";
+                            if (section.type == SECTION_TYPE_SHIP_SLOT_RESERVATIONS) section_name = "ship slot reservations";
                             *error_text = "Cannot load this save: its '" + section_name +
                                 "' section uses an unsupported format.\nSaved format: " + std::to_string(section.version) +
-                                ".\nSupported format: " + std::to_string(SECTION_FORMAT_VERSION) + ".";
+                                ".\nSupported format: " + std::to_string(supported_version) + ".";
                         }
                         return fail_after_native_read();
                     }
@@ -1993,6 +2020,16 @@ namespace SAVEGAME {
                         return fail_after_native_read();
                     }
                     found_origin = true;
+                } else if (section.type == SECTION_TYPE_SHIP_SLOT_RESERVATIONS) {
+                    if (ship_slot_reservations != nullptr || section.flags != 0 ||
+                        section.size != static_cast<uint32_t>(MAX_SHIPS - MOX::NUM_SHIPS) ||
+                        !std::all_of(section.data, section.data + section.size, [](uint8_t owner) {
+                            return Is_Ship_Slot_Reservation_Owner(static_cast<int8_t>(owner));
+                        })) {
+                        if (error_text != nullptr) *error_text = "Cannot load this save: invalid or duplicate ship slot reservations.";
+                        return fail_after_native_read();
+                    }
+                    ship_slot_reservations = section.data;
                 } else if ((section.flags & SECTION_FLAG_REQUIRED) != 0) {
                     if (error_text != nullptr) {
                         *error_text = "Cannot load this save: it contains required data this game does not recognize. Use a compatible game version.";
@@ -2038,6 +2075,11 @@ namespace SAVEGAME {
             }
             snapshot.has_required_mods = true;
         }
+        if (ship_slot_reservations != nullptr) {
+            for (int i = MOX::NUM_SHIPS; i < MAX_SHIPS; ++i) {
+                MOX::ship[i].owner = static_cast<int8_t>(ship_slot_reservations[i - MOX::NUM_SHIPS]);
+            }
+        }
         queued_network_lua_state = lua_snapshot_ptr != nullptr &&
             (MOX::game_type == 2 || MOX::game_type == 3);
         {
@@ -2073,6 +2115,7 @@ namespace SAVEGAME {
             &semantic_state_replacement);
         game_origin::state = found_origin ? loaded_origin :
             game_origin::Capture(MOX::player, MOX::NUM_PLAYERS, game_origin::Local_Date());
+        metadata->has_ship_slot_reservations = ship_slot_reservations != nullptr;
         free(prior_state);
         return true;
     }

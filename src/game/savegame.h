@@ -19,6 +19,7 @@ namespace SAVEGAME {
         char description[37];
         int32_t stardate;
         int8_t game_type;
+        bool has_ship_slot_reservations = false;
     };
 
     bool Write_Game(SERIAL::Writer_* writer, const char* description, uint32_t random_seed, std::string* error_text = nullptr);

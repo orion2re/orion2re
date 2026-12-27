@@ -6,6 +6,7 @@
 #include "game/loader.h"
 #include "config/config_loader.h"
 #include "game/savegame.h"
+#include "game/save_sections.h"
 #include "game/initgame.h"
 #include "game/newgame.h"
 #include "lua/lua_game.h"
@@ -157,6 +158,47 @@ namespace {
         }
     };
 } // namespace
+
+DOCTEST_TEST_CASE("diplomacy statements use the supplied recipient and handle missing betrayal records") {
+    Fixture fixture;
+    constexpr int16_t defender = 0;
+    constexpr int16_t other_human = 1;
+    constexpr int16_t ambassador = 2;
+    constexpr int16_t betrayed_empire = 3;
+    const int16_t saved_player = MOX::PLAYER_NUM;
+    const int16_t saved_player_count = MOX::NUM_PLAYERS;
+    const uint32_t saved_seed = game_random::Get_Random_Seed();
+    const int16_t saved_music = DIP_SCRN::diplomacy_current_music;
+    // One synthetic message variant with the recipient-name and betrayal-name tokens.
+    std::string message(5202, '\0');
+    message[1] = 1;
+    message[2] = static_cast<char>(0x80);
+    message[3] = '/';
+    message[4] = static_cast<char>(0x94);
+    fixture.Write("data/DIPLOMSE.LBX/177", Fixture::Record(message));
+
+    MOX::PLAYER_NUM = other_human;
+    MOX::NUM_PLAYERS = 4;
+    strlcpy(fixture.players[defender].name, "Defender", sizeof(s_player::name));
+    strlcpy(fixture.players[other_human].name, "Other Human", sizeof(s_player::name));
+    strlcpy(fixture.players[betrayed_empire].race_name, "Third Empire", sizeof(s_player::race_name));
+    fixture.players[ambassador].trust_breaker_player[defender] = betrayed_empire;
+    fixture.players[ambassador].trust_breaker_player[other_human] = -1;
+
+    char text[80];
+    DIP_SCRN::Get_Diplomacy_Statement(177, defender, ambassador, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Defender/Third Empire");
+    DIP_SCRN::Get_Diplomacy_Statement(177, other_human, ambassador, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Other Human/?");
+    fixture.players[ambassador].trust_breaker_player[defender] = MAX_PLAYERS;
+    DIP_SCRN::Get_Diplomacy_Statement(177, defender, ambassador, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Defender/?");
+
+    MOX::PLAYER_NUM = saved_player;
+    MOX::NUM_PLAYERS = saved_player_count;
+    game_random::Set_Random_Seed(saved_seed);
+    DIP_SCRN::diplomacy_current_music = saved_music;
+}
 
 DOCTEST_TEST_CASE("text boxes and help work with a full screen arena without a scratch file") {
     Fixture fixture;
@@ -701,7 +743,15 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     MOX::ship[0].officer_index = -1;
     bool expect_warning = false;
     bool from_popup = false;
+    bool near_ship_limit = false;
+    bool unknown_reservation_section = false;
     DOCTEST_SUBCASE("healthy build needs no warning") {}
+    DOCTEST_SUBCASE("last available empire slot stays with its original owner") {
+        near_ship_limit = true;
+    }
+    DOCTEST_SUBCASE("an unrecognized optional section falls back to rebuilding reservations") {
+        unknown_reservation_section = true;
+    }
     DOCTEST_SUBCASE("foreign completed ship warns without repairing") {
         MOX::ship[0].owner = 1;
         MOX::ship[0].status = 0;
@@ -717,6 +767,35 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         expect_warning = true;
         from_popup = true;
     }
+    MOX::stardate = 35000;
+    if (near_ship_limit) {
+        MOX::NUM_SHIPS = MAX_SHIPS - 1;
+        for (int i = 1; i < 3; ++i) {
+            MOX::ship[i].owner = MAX_PLAYERS;
+            MOX::ship[i].status = 5;
+            MOX::ship[i].location = -1;
+            MOX::ship[i].officer_index = -1;
+        }
+        // Fill the table without drawing thousands of fleet icons.
+        for (int i = 3; i < MOX::NUM_SHIPS; ++i) {
+            MOX::ship[i].status = 6;
+            MOX::ship[i].officer_index = -1;
+        }
+        MOX::ship[MAX_SHIPS - 1].owner = 1;
+    } else {
+        SHIPMOVE::Allocate_New_Ship_Slots();
+    }
+    // The turn ends after slot assignment; a rebuild would see a different rotation.
+    ++MOX::stardate;
+    const int16_t saved_ship_count = MOX::NUM_SHIPS;
+    const auto next_slot = [](int16_t player_idx) -> int16_t {
+        for (int16_t i = 0; i < MAX_SHIPS; ++i) {
+            if (MOX::ship[i].owner == player_idx && (i >= MOX::NUM_SHIPS || MOX::ship[i].status == 5)) return i;
+        }
+        return -1;
+    };
+    const int16_t saved_first_slot = next_slot(1);
+    const int16_t saved_second_slot = next_slot(2);
     const s_ship_data saved_ship = MOX::ship[0];
     int16_t saved_queue[7];
     memcpy(saved_queue, colonies[0].producing, sizeof(saved_queue));
@@ -741,6 +820,13 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     const bool written = SAVEGAME::Write_Game(&writer, description, 123, &error);
     DOCTEST_INFO(error);
     DOCTEST_REQUIRE(written);
+    if (unknown_reservation_section) {
+        const uint32_t size = MAX_SHIPS - saved_ship_count;
+        SERIAL::Writer_ header(bytes.data() + writer.Length() - size - SAVEGAME::SECTION_HEADER_SIZE,
+            SAVEGAME::SECTION_HEADER_SIZE,
+            "test section overflow");
+        SAVEGAME::Write_Section_Header(&header, 0, SAVEGAME::SECTION_FORMAT_VERSION, 0, size);
+    }
     fixture.Write("SAVE1.GAM", std::string((char*)bytes.data(), writer.Length()));
     const auto prior = fs::current_path();
     struct Restore_Directory {
@@ -767,7 +853,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     }
     DOCTEST_CHECK(MOX::settings.game_difficulty == GAME_DIFFICULTY_HARD);
     DOCTEST_CHECK(MOX::player[0].history_btns == saved_history_btns);
-    DOCTEST_CHECK((MOX::NUM_SHIPS == 1));
+    DOCTEST_CHECK(MOX::NUM_SHIPS == saved_ship_count);
     DOCTEST_CHECK(memcmp(&saved_ship, &MOX::ship[0], sizeof(saved_ship)) == 0);
     DOCTEST_CHECK(memcmp(saved_queue, colonies[0].producing, sizeof(saved_queue)) == 0);
     DOCTEST_CHECK((colonies[0].producing[0] == COLBLDG::Colony_Production_From_Ship_Index(0)));
@@ -783,14 +869,25 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     const int16_t first_ship = COLBLDG::Create_Ship_From_Design(1, &design, 0);
     DOCTEST_REQUIRE(first_ship >= 1);
     DOCTEST_CHECK((reservations[first_ship].owner == 1));
+    if (unknown_reservation_section) {
+        DOCTEST_CHECK(first_ship != saved_first_slot);
+    } else {
+        DOCTEST_CHECK(first_ship == saved_first_slot);
+    }
+    if (near_ship_limit) DOCTEST_CHECK(first_ship == MAX_SHIPS - 1);
     memcpy(MOX::ship, reservations.data(), reservations.size() * sizeof(s_ship_data));
-    MOX::NUM_SHIPS = 1;
+    MOX::NUM_SHIPS = saved_ship_count;
     const int16_t second_ship = COLBLDG::Create_Ship_From_Design(2, &design, 0);
-    DOCTEST_REQUIRE(second_ship >= 1);
-    DOCTEST_CHECK((reservations[second_ship].owner == 2));
-    DOCTEST_CHECK(first_ship != second_ship);
+    if (near_ship_limit) {
+        DOCTEST_CHECK(second_ship == -1);
+    } else {
+        DOCTEST_REQUIRE(second_ship >= 1);
+        DOCTEST_CHECK((reservations[second_ship].owner == 2));
+        DOCTEST_CHECK(first_ship != second_ship);
+        if (!unknown_reservation_section) DOCTEST_CHECK(second_ship == saved_second_slot);
+    }
     memcpy(MOX::ship, reservations.data(), reservations.size() * sizeof(s_ship_data));
-    MOX::NUM_SHIPS = 1;
+    MOX::NUM_SHIPS = saved_ship_count;
     DOCTEST_CHECK((MOX::NUM_COLONIES == 1));
     DOCTEST_CHECK((planets[1].colony_index == -1));
     DOCTEST_CHECK((colonies[0].allocated_to == -1));

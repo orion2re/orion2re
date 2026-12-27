@@ -3,6 +3,28 @@
 #include "legacy_world.h"
 
 namespace DIP_SCRN {
+    namespace {
+        int16_t sneak_attack_defender = -1;
+
+        // The diplomacy redraw callbacks run during the popup, not on the defender's turn.
+        struct s_sneak_attack_recipient_scope {
+            explicit s_sneak_attack_recipient_scope(int16_t defender_idx)
+                : previous_defender(sneak_attack_defender) {
+                sneak_attack_defender = defender_idx;
+            }
+
+            ~s_sneak_attack_recipient_scope() {
+                sneak_attack_defender = previous_defender;
+            }
+
+            const int16_t previous_defender;
+        };
+
+        int16_t Diplomacy_Recipient() {
+            return sneak_attack_defender == -1 ? MOX::PLAYER_NUM : sneak_attack_defender;
+        }
+    } // namespace
+
     /**
      * @brief Resolves a treaty proposal and determines whether it succeeds.
      *
@@ -676,9 +698,13 @@ namespace DIP_SCRN {
                 case 0x93:
                     replacement = MOX::star[MOX::player[listener_player_id].diplomacy_system[speaker_player_id]].name;
                     break;
-                case 0x94:
-                    replacement = MOX::player[MOX::player[listener_player_id].trust_breaker_player[speaker_player_id]].race_name;
+                case 0x94: {
+                    const int16_t betrayed_idx = MOX::player[listener_player_id].trust_breaker_player[speaker_player_id];
+                    replacement = (betrayed_idx >= 0 && betrayed_idx < MOX::NUM_PLAYERS && betrayed_idx < MAX_PLAYERS)
+                        ? MOX::player[betrayed_idx].race_name
+                        : "?";
                     break;
+                }
             }
 
             if (replacement) {
@@ -1000,6 +1026,7 @@ namespace DIP_SCRN {
     }
 
     void __cdecl Show_Sneak_Attack_Message(int16_t player_idx, int16_t defender_idx) {
+        const s_sneak_attack_recipient_scope recipient_scope(defender_idx);
         Npc_Diplomacy_Screen(player_idx, 1);
     }
 
@@ -1260,6 +1287,7 @@ namespace DIP_SCRN {
             return;
         }
 
+        const int16_t recipient_idx = Diplomacy_Recipient();
         fields::Deactivate_Help_List();
         fields::Enable_Draw_All_Fields();
         graphics::Reset_Window();
@@ -1281,7 +1309,7 @@ namespace DIP_SCRN {
         if (is_sneak_attack == 1) {
             response_message = (uint8_t)MOX::player[current_ambassador].sneak_attack_message;
         } else {
-            response_message = (uint8_t)MOX::player[current_ambassador].diplomacy_message[MOX::PLAYER_NUM];
+            response_message = (uint8_t)MOX::player[current_ambassador].diplomacy_message[recipient_idx];
         }
 
         Diplomacy_Fade_In();
@@ -1294,7 +1322,7 @@ namespace DIP_SCRN {
             response_message == 0x69 || response_message == 0x6a ||
             (response_message >= 0x1c && response_message <= 0x24)) {
             response_message = 0x80;
-            if (MOX::player[MOX::PLAYER_NUM].relations[current_ambassador] < -12) {
+            if (MOX::player[recipient_idx].relations[current_ambassador] < -12) {
                 response_message = 0x81;
             }
             ambassador_option = 2;
@@ -1307,18 +1335,18 @@ namespace DIP_SCRN {
                 case 0x31:
                 case 0x32:
                 case 0x33:
-                    diplomac::Break_Trade(MOX::PLAYER_NUM, current_ambassador);
-                    diplomac::Break_Research(MOX::PLAYER_NUM, current_ambassador);
-                    diplomac::Break_Tribute(MOX::PLAYER_NUM, current_ambassador);
-                    diplomac::Break_Treaties(MOX::PLAYER_NUM, current_ambassador);
+                    diplomac::Break_Trade(recipient_idx, current_ambassador);
+                    diplomac::Break_Research(recipient_idx, current_ambassador);
+                    diplomac::Break_Tribute(recipient_idx, current_ambassador);
+                    diplomac::Break_Treaties(recipient_idx, current_ambassador);
                     break;
                 case 0x39:
                 case 0x3a:
-                    diplomac::Declare_War(MOX::PLAYER_NUM, current_ambassador);
+                    diplomac::Declare_War(recipient_idx, current_ambassador);
                     break;
                 case 0x60:
                 case 0x6b:
-                    Npc_Give_Gift(current_ambassador, MOX::PLAYER_NUM);
+                    Npc_Give_Gift(current_ambassador, recipient_idx);
                     break;
             }
         } else {
@@ -1328,7 +1356,7 @@ namespace DIP_SCRN {
             response_message = original_response;
 
             if (Get_Non_Player_Proposals() == 0) {
-                npcdiplo::NPC_Proposal_Rejection_Accept(current_ambassador, MOX::PLAYER_NUM, 1);
+                npcdiplo::NPC_Proposal_Rejection_Accept(current_ambassador, recipient_idx, 1);
                 switch (response_message) {
                     case 0x1c:
                     case 0x1d:
@@ -1341,58 +1369,58 @@ namespace DIP_SCRN {
                     case 0x24:
                         response_message = 0x26;
                         Diplomacy_Display_Response();
-                        Accepted_Npc_Demand_Resolution(MOX::PLAYER_NUM, current_ambassador);
-                        Npc_Give_Gift(MOX::PLAYER_NUM, current_ambassador);
+                        Accepted_Npc_Demand_Resolution(recipient_idx, current_ambassador);
+                        Npc_Give_Gift(recipient_idx, current_ambassador);
                         break;
                     case 0x53:
-                        diplomac::Declare_Peace(MOX::PLAYER_NUM, current_ambassador);
+                        diplomac::Declare_Peace(recipient_idx, current_ambassador);
                         break;
                     case 0x54:
-                        Npc_Give_Gift(MOX::PLAYER_NUM, current_ambassador);
-                        diplomac::Declare_Peace(MOX::PLAYER_NUM, current_ambassador);
-                        Accepted_Npc_Demand_Resolution(MOX::PLAYER_NUM, current_ambassador);
+                        Npc_Give_Gift(recipient_idx, current_ambassador);
+                        diplomac::Declare_Peace(recipient_idx, current_ambassador);
+                        Accepted_Npc_Demand_Resolution(recipient_idx, current_ambassador);
                         break;
                     case 0x55:
-                        Npc_Give_Gift(current_ambassador, MOX::PLAYER_NUM);
-                        diplomac::Declare_Peace(MOX::PLAYER_NUM, current_ambassador);
+                        Npc_Give_Gift(current_ambassador, recipient_idx);
+                        diplomac::Declare_Peace(recipient_idx, current_ambassador);
                         break;
                     case 0x56:
-                        diplomac::Declare_War(MOX::PLAYER_NUM, MOX::player[current_ambassador].diplomacy_proposal_war_player[MOX::PLAYER_NUM]);
+                        diplomac::Declare_War(recipient_idx, MOX::player[current_ambassador].diplomacy_proposal_war_player[recipient_idx]);
                         response_message = 0x58;
                         Diplomacy_Display_Response();
                         break;
                     case 0x61:
-                        diplomac::Start_Treaty(MOX::PLAYER_NUM, current_ambassador, 1);
+                        diplomac::Start_Treaty(recipient_idx, current_ambassador, 1);
                         break;
                     case 0x62:
-                        diplomac::Start_Treaty(MOX::PLAYER_NUM, current_ambassador, 2);
+                        diplomac::Start_Treaty(recipient_idx, current_ambassador, 2);
                         break;
                     case 0x63:
-                        diplomac::Start_Trade_Treaty(MOX::PLAYER_NUM, current_ambassador);
+                        diplomac::Start_Trade_Treaty(recipient_idx, current_ambassador);
                         break;
                     case 0x64:
-                        diplomac::Start_Research_Treaty(MOX::PLAYER_NUM, current_ambassador);
+                        diplomac::Start_Research_Treaty(recipient_idx, current_ambassador);
                         break;
                     case 0x66:
-                        diplomac::Declare_War(MOX::PLAYER_NUM, MOX::player[current_ambassador].diplomacy_proposal_war_player[MOX::PLAYER_NUM]);
+                        diplomac::Declare_War(recipient_idx, MOX::player[current_ambassador].diplomacy_proposal_war_player[recipient_idx]);
                         break;
                     case 0x67:
-                        Npc_Give_Gift(current_ambassador, MOX::PLAYER_NUM);
-                        diplomac::Declare_War(MOX::PLAYER_NUM, MOX::player[current_ambassador].diplomacy_proposal_war_player[MOX::PLAYER_NUM]);
+                        Npc_Give_Gift(current_ambassador, recipient_idx);
+                        diplomac::Declare_War(recipient_idx, MOX::player[current_ambassador].diplomacy_proposal_war_player[recipient_idx]);
                         break;
                     case 0x68:
-                        diplomac::Break_Treaties(MOX::PLAYER_NUM, MOX::player[current_ambassador].diplomacy_proposal_war_player[MOX::PLAYER_NUM]);
+                        diplomac::Break_Treaties(recipient_idx, MOX::player[current_ambassador].diplomacy_proposal_war_player[recipient_idx]);
                         break;
                     case 0x69:
                     case 0x6a:
                         response_message = 0x26;
                         Diplomacy_Display_Response();
-                        Accepted_Npc_Demand_Resolution(MOX::PLAYER_NUM, current_ambassador);
-                        Npc_Give_Gift(MOX::PLAYER_NUM, current_ambassador);
+                        Accepted_Npc_Demand_Resolution(recipient_idx, current_ambassador);
+                        Npc_Give_Gift(recipient_idx, current_ambassador);
                         break;
                 }
             } else {
-                npcdiplo::NPC_Proposal_Rejection_Accept(current_ambassador, MOX::PLAYER_NUM, 0);
+                npcdiplo::NPC_Proposal_Rejection_Accept(current_ambassador, recipient_idx, 0);
                 switch (response_message) {
                     case 0x1c:
                     case 0x1d:
@@ -1403,34 +1431,34 @@ namespace DIP_SCRN {
                     case 0x22:
                     case 0x23:
                     case 0x24:
-                        diplomac::Break_Trade(MOX::PLAYER_NUM, current_ambassador);
-                        diplomac::Break_Research(MOX::PLAYER_NUM, current_ambassador);
-                        diplomac::Break_Tribute(MOX::PLAYER_NUM, current_ambassador);
-                        diplomac::Break_Treaties(MOX::PLAYER_NUM, current_ambassador);
+                        diplomac::Break_Trade(recipient_idx, current_ambassador);
+                        diplomac::Break_Research(recipient_idx, current_ambassador);
+                        diplomac::Break_Tribute(recipient_idx, current_ambassador);
+                        diplomac::Break_Treaties(recipient_idx, current_ambassador);
                         response_message = 0x25;
                         Diplomacy_Display_Response();
                         break;
                     case 0x56:
-                        diplomac::Break_Treaties(MOX::PLAYER_NUM, current_ambassador);
+                        diplomac::Break_Treaties(recipient_idx, current_ambassador);
                         response_message = 0x57;
                         Diplomacy_Display_Response();
                         break;
                     case 0x68:
-                        diplomac::Break_Treaties(MOX::PLAYER_NUM, current_ambassador);
+                        diplomac::Break_Treaties(recipient_idx, current_ambassador);
                         break;
                     case 0x69:
-                        diplomac::Change_Relations(-0x32, current_ambassador, MOX::PLAYER_NUM, 0, 0, 0);
+                        diplomac::Change_Relations(-0x32, current_ambassador, recipient_idx, 0, 0, 0);
                         response_message = 0x25;
                         Diplomacy_Display_Response();
                         break;
                     case 0x6a:
-                        if (MOX::player[current_ambassador].opportunity_planet_num[MOX::PLAYER_NUM] != -1) {
-                            MOX::player[current_ambassador].sneak_attack_planet = MOX::player[current_ambassador].opportunity_planet_num[MOX::PLAYER_NUM];
-                            MOX::player[current_ambassador].sneak_attack_player = (int8_t)MOX::PLAYER_NUM;
+                        if (MOX::player[current_ambassador].opportunity_planet_num[recipient_idx] != -1) {
+                            MOX::player[current_ambassador].sneak_attack_planet = MOX::player[current_ambassador].opportunity_planet_num[recipient_idx];
+                            MOX::player[current_ambassador].sneak_attack_player = (int8_t)recipient_idx;
                             MOX::player[current_ambassador].sneak_attack_message =
-                                (uint8_t)MOX::player[current_ambassador].diplomacy_demand_rejection_message[MOX::PLAYER_NUM];
+                                (uint8_t)MOX::player[current_ambassador].diplomacy_demand_rejection_message[recipient_idx];
                         } else {
-                            diplomac::Declare_War(current_ambassador, MOX::PLAYER_NUM);
+                            diplomac::Declare_War(current_ambassador, recipient_idx);
                             response_message = 0xb3;
                             Diplomacy_Display_Response();
                         }
@@ -1472,7 +1500,7 @@ namespace DIP_SCRN {
         if (old_response_message != (int16_t)response_message) {
             if (response_message < 1000) {
                 old_response_message = (int16_t)response_message;
-                Get_Diplomacy_Statement(response_message, MOX::PLAYER_NUM, current_ambassador, diplomacy_message, sizeof(diplomacy_message));
+                Get_Diplomacy_Statement(response_message, Diplomacy_Recipient(), current_ambassador, diplomacy_message, sizeof(diplomacy_message));
             } else {
                 response_message = 0;
                 old_response_message = 0;
@@ -1780,14 +1808,15 @@ namespace DIP_SCRN {
         Setup_Full_Screen_Diplomacy_Help(0x2b6);
 
         if (response_message == 0x65) {
+            const int16_t recipient_idx = Diplomacy_Recipient();
             default_retval = -1;
             cancel_sentinel = -1;
 
             npcdiplo::Get_Differential_Tech_List(
-                MOX::PLAYER_NUM,
+                recipient_idx,
                 current_ambassador,
                 0,
-                MOX::player[current_ambassador].diplomacy_proposal_exchange_max_value[MOX::PLAYER_NUM],
+                MOX::player[current_ambassador].diplomacy_proposal_exchange_max_value[recipient_idx],
                 tech_list,
                 aiStack_350,
                 &target_system_id,
@@ -1797,7 +1826,7 @@ namespace DIP_SCRN {
 
             result = Diplomacy_Generic_Exchange_Tech_List(
                 current_ambassador,
-                MOX::PLAYER_NUM,
+                recipient_idx,
                 text_buffer,
                 tech_list,
                 target_system_id,
@@ -1805,11 +1834,11 @@ namespace DIP_SCRN {
 
             if (result != -1) {
                 COLCALC::Player_Gets_Tech_App(
-                    &MOX::player[MOX::PLAYER_NUM],
+                    &MOX::player[recipient_idx],
                     tech_list[result]);
                 COLCALC::Player_Gets_Tech_App(
                     &MOX::player[current_ambassador],
-                    MOX::player[current_ambassador].diplomacy_proposal_exchange_tech[MOX::PLAYER_NUM]);
+                    MOX::player[current_ambassador].diplomacy_proposal_exchange_tech[recipient_idx]);
             }
         } else if (response_message == 0x7d) {
             fields::Clear_Fields();
@@ -1878,7 +1907,7 @@ namespace DIP_SCRN {
 
     void __cdecl Diplomacy_Fade_In() {
         Diplomacy_Mouse_Init(current_ambassador);
-        Get_Diplomacy_Statement(response_message, MOX::PLAYER_NUM, current_ambassador, diplomacy_message, sizeof(diplomacy_message));
+        Get_Diplomacy_Statement(response_message, Diplomacy_Recipient(), current_ambassador, diplomacy_message, sizeof(diplomacy_message));
         Setup_Back_Page();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         if (ambassador_option != 0) {
