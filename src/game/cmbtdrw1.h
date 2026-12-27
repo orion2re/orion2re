@@ -69,6 +69,8 @@ namespace CMBTDRW1 {
     int16_t __cdecl Ship_Completely_On_Screen(int16_t ship_idx);
 
     int16_t __cdecl Relative_Bearing_XY(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t offset_x, int16_t offset_y,
+        int16_t target_x, int16_t target_y);
 
     int16_t __cdecl Relative_Bearing(int16_t ship_a_idx, int16_t ship_b_idx);
 

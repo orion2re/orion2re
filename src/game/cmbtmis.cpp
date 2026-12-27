@@ -220,8 +220,9 @@ namespace CMBTMIS {
             target_y);
     }
 
-    s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects) {
+    template<class Can_Envelop, class Apply_Damage>
+    static s_ordnance_damage Apply_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const s_ordnance_impact& hit, Can_Envelop can_envelop, Apply_Damage apply_damage) {
         auto& flyer = combat.missile[missile_idx];
         const auto& target = combat.combat_data[hit.target];
         s_ordnance_damage total{};
@@ -239,17 +240,122 @@ namespace CMBTMIS {
             const auto apply = [&](int16_t arc) {
                 int16_t absorbed = hit.damage;
                 int16_t internal = 0;
-                effects.apply(world, combat, hit, arc, absorbed, internal);
+                apply_damage(arc, absorbed, internal);
                 total.absorbed += absorbed;
                 total.internal += internal;
             };
-            if ((hit.specials & WEAPON_MOD_FLAG_ENVELOPING) && effects.enveloping_applies(combat, hit.target)) {
+            if ((hit.specials & WEAPON_MOD_FLAG_ENVELOPING) && can_envelop()) {
                 for (int16_t arc = 0; arc < 4; ++arc) apply(arc);
             } else {
                 apply(hit.shield);
             }
         }
         return total;
+    }
+
+    s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects) {
+        return Apply_Ordnance_Volley(world, combat, missile_idx, hit,
+            [&] { return effects.enveloping_applies(combat, hit.target); },
+            [&](int16_t arc, int16_t& damage, int16_t& shield) {
+                effects.apply(world, combat, hit, arc, damage, shield);
+            });
+    }
+
+    static void Apply_Impact_Lightning(game::s_game_state& world, s_missile& missile) {
+        if (lightning_field_mode == LIGHTNING_FIELD_MODE_UNIFORM) {
+            int16_t destroyed = 0;
+            const int16_t count = missile.quantity;
+            for (int16_t i = 0; i < count; ++i) {
+                if (game_random::Random(world, 100) <= lightning_field_ratio) ++destroyed;
+            }
+            missile.quantity -= destroyed;
+        } else {
+            for (int16_t i = 0; i < missile.quantity; ++i) {
+                if (game_random::Random(world, 100) <= lightning_field_ratio) --missile.quantity;
+            }
+        }
+    }
+
+    static int16_t Impact_Evade(const game::s_game_state& world, int16_t owner, int16_t evade,
+        int16_t type, uint16_t specials) {
+        if (owner < MAX_PLAYERS) {
+            const auto& tech = world.players[owner].tech_applications;
+            if (tech[TECH_APP_SENSORS] == TECH_RESEARCH_STATUS_RESEARCHED) evade -= missile_defense.sensors;
+            else if (tech[TECH_APP_NEUTRON_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) evade -= missile_defense.neutron_scanner;
+            else if (tech[TECH_APP_TACHYON_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) evade -= missile_defense.tachyon_scanner;
+        } else {
+            evade -= missile_defense.neutron_scanner;
+        }
+        if (evade < 0 || type == WEAPON_DRAGON_BREATH) return 0;
+        return (specials & WEAPON_MOD_FLAG_ECCM) ? evade / 2 : evade;
+    }
+
+    static int16_t Shield_Hit_Direction(int16_t bearing, const s_combat_data& unit) {
+        return ((bearing * 2 + 22) / 45 + unit.facing_dir) % 16;
+    }
+
+    static int16_t Prepare_Ordnance_Damage(const game::s_game_state& world, s_missile& missile,
+        int16_t target, int16_t type, uint16_t specials, const int16_t (&ordnance)[15]) {
+        int64_t bonus = ordnance[missile.owner.get().code];
+        if (specials & WEAPON_MOD_FLAG_OVERLOADED) bonus += 50;
+        int64_t damage = (int64_t)TECHDATA::weapons[type].max_damage * bonus / 100;
+        if ((type == WEAPON_PLASMA_TORPEDO || type == WEAPON_DRAGON_BREATH) &&
+            !(specials & WEAPON_MOD_FLAG_NO_RANGE_DISSIPATION)) {
+            if (type == WEAPON_PLASMA_TORPEDO) {
+                damage = Plasma_Torpedo_Remaining_Damage(world, &missile, damage, true);
+            } else {
+                const int64_t distance = std::max<int64_t>(0, 9980 - missile.travel_dist);
+                damage -= (distance / 20) * 15;
+            }
+            if (damage <= 0) missile.quantity = 0;
+        }
+        if (target == 0 && TECHDATA::weapons[type].type == WEAPON_TYPE_TORPEDO) damage /= 2;
+        return static_cast<int16_t>(std::min<int64_t>(damage, INT16_MAX));
+    }
+
+    s_unit_impact_result Resolve_Unit_Ordnance_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const int16_t (&ordnance)[15], const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects) {
+        auto& missile = combat.missile[missile_idx];
+        const int16_t target = missile.target_unit_idx;
+        const int16_t type = missile.type;
+        if (missile.is_active != 1 || missile.target_is_missile != 0 || target <= 0 ||
+            target >= combat.combat_total_ship_count || target == missile.source_unit_idx ||
+            type <= WEAPON_NO_WEAPONS || TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER) return {};
+        const auto& unit = combat.combat_data[target];
+        if (CMBTFIRE::Combat_Ship_Death_Type(unit) != 0) return {};
+        const auto owner = missile.owner.get();
+        const uint16_t specials = missile.specials;
+        const uint16_t flags = TECHDATA::weapons[type].natural_mods;
+
+        if (COMBINIT::Has_Operational_Combat_Special(unit, SPECIAL_LIGHTNING_FIELD)) {
+            Apply_Impact_Lightning(world, missile);
+            if (effects.show_lightning) effects.show_lightning(target, missile_idx, site.x, site.y);
+        }
+        if (effects.final_fire) effects.final_fire(world, combat, target, missile_idx, site);
+
+        const auto point = Missile_Approach_Point(combat, missile_idx);
+        const int16_t bearing = CMBTDRW1::Relative_Bearing_From_Center(unit,
+            site.target_offset_x, site.target_offset_y, point.x, point.y);
+        const int16_t shield = CMBTFIRE::Facing_Shield(bearing);
+        const int16_t shield_hit_dir = Shield_Hit_Direction(bearing, unit);
+        const int16_t evade = Impact_Evade(world, owner.code, unit.tac_val_evade, type, specials);
+        if (missile.quantity <= 0) {
+            Kill_Missile(combat, missile_idx, effects.retarget);
+            return {};
+        }
+        if (specials & WEAPON_MOD_FLAG_MIRV) missile.quantity *= 4;
+
+        const int16_t damage = Prepare_Ordnance_Damage(world, missile, target, type, specials, ordnance);
+        const auto total = Apply_Ordnance_Volley(world, combat, missile_idx,
+            {target, shield, damage, evade, specials, flags}, [] { return true; },
+            [&](int16_t arc, int16_t& hull, int16_t& absorbed) {
+                CMBTFIRE::Apply_Unit_Damage(world, combat, target, &hull, &absorbed, arc, specials, flags,
+                    0, 0, specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE, environment);
+            });
+        Kill_Missile(combat, missile_idx, effects.retarget);
+        return {total, shield_hit_dir, CMBTFIRE::Combat_Ship_Death_Type(unit), true};
     }
 
     int16_t __cdecl Resolve_Missile(
@@ -283,25 +389,12 @@ namespace CMBTMIS {
         int16_t evade = 0;
         uint16_t weapon_flags = TECHDATA::weapons[type].natural_mods;
         int16_t shield_hit_dir = 0;
+        const bool is_fighter = TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER;
+        const bool unit_ordnance = !targets_missile && target_unit_idx > 0 && type > WEAPON_NO_WEAPONS && !is_fighter;
 
-        if (target_is_missile == 0) {
+        if (!unit_ordnance && target_is_missile == 0) {
             if (COMBINIT::Does_Combat_Ship_Have_Special(target_unit_idx, SPECIAL_LIGHTNING_FIELD)) {
-                if (lightning_field_mode == LIGHTNING_FIELD_MODE_UNIFORM) {
-                    int16_t destroyed = 0;
-                    int16_t roll_count = missile->quantity;
-                    for (int16_t i = 0; i < roll_count; ++i) {
-                        if (game_random::Random(100) <= lightning_field_ratio) {
-                            destroyed++;
-                        }
-                    }
-                    missile->quantity -= destroyed;
-                } else {
-                    for (int16_t i = 0; i < missile->quantity; ++i) {
-                        if (game_random::Random(100) <= lightning_field_ratio) {
-                            missile->quantity--;
-                        }
-                    }
-                }
+                Apply_Impact_Lightning(game::current_state, *missile);
 
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                     CMBTSPEC::Lightning_Field(target_unit_idx, missile_idx, x, y);
@@ -311,13 +404,10 @@ namespace CMBTMIS {
             CMBTFIR2::Final_Fire(
                 target_unit_idx, x, y, missile_idx, is_seeking);
 
-            const bool is_fighter = TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER;
             int16_t bearing = is_fighter
                 ? CMBTDRW1::Relative_Bearing_XY(target_unit_idx, missile->x, missile->y)
                 : Missile_Shield_Bearing(missile_idx, target_unit_idx);
-            int32_t idx = (bearing * 2 + 22) / 45 + MOX::combat_data[target_unit_idx].facing_dir;
-            int32_t sign = idx >> 31;
-            shield_hit_dir = ((((idx ^ sign) - sign) & 0xF) ^ sign) - sign;
+            shield_hit_dir = Shield_Hit_Direction(bearing, MOX::combat_data[target_unit_idx]);
 
             if (is_fighter) {
                 shield_idx = Find_Weakest_Shield(target_unit_idx);
@@ -327,42 +417,41 @@ namespace CMBTMIS {
                 evade = MOX::combat_data[target_unit_idx].tac_val_evade;
             }
 
-            if (owner < MAX_PLAYERS) {
-                if (game::current_state.players[owner].tech_applications[TECH_APP_SENSORS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    evade -= missile_defense.sensors;
-                } else if (game::current_state.players[owner].tech_applications[TECH_APP_NEUTRON_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    evade -= missile_defense.neutron_scanner;
-                } else if (game::current_state.players[owner].tech_applications[TECH_APP_TACHYON_SCANNER] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                    evade -= missile_defense.tachyon_scanner;
-                }
-            } else {
-                evade -= missile_defense.neutron_scanner;
-            }
-
-            if (evade < 0) {
-                evade = 0;
-            } else if (specials & WEAPON_MOD_FLAG_ECCM) {
-                evade /= 2;
-            }
-
-            if (type == WEAPON_DRAGON_BREATH) {
-                evade = 0;
-            }
+            evade = Impact_Evade(game::current_state, owner, evade, type, specials);
         }
 
-        if (missile->quantity <= 0) {
+        if (!unit_ordnance && missile->quantity <= 0) {
             Kill_Missile(missile_idx);
             return 0;
         }
 
-        if (specials & WEAPON_MOD_FLAG_MIRV) {
+        if (!unit_ordnance && (specials & WEAPON_MOD_FLAG_MIRV)) {
             missile->quantity *= 4;
         }
 
         int16_t dmg_accum = 0;
         int16_t sys_dmg_accum = 0;
 
-        if (TECHDATA::weapons[type].type == WEAPON_TYPE_FIGHTER) {
+        if (unit_ordnance) {
+            s_unit_impact_site site{x, y, 0, 0, is_seeking};
+            COMBINIT::Ship_Center_Offsets(target_unit_idx, &site.target_offset_x, &site.target_offset_y);
+            const s_unit_impact_effects effects{*retarget,
+                [](int16_t target, int16_t index, int16_t x, int16_t y) {
+                    if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
+                        CMBTSPEC::Lightning_Field(target, index, x, y);
+                    }
+                },
+                [](game::s_game_state&, game::s_combat_context&, int16_t target, int16_t index, const s_unit_impact_site& site) {
+                    CMBTFIR2::Final_Fire(target, site.x, site.y, index, site.is_seeking);
+                },
+            };
+            const auto impact = Resolve_Unit_Ordnance_Impact(game::current_state, game::current_combat,
+                missile_idx, MOX::ordnance_bonus, site, CMBTFIR2::Live_Damage_Environment(), effects);
+            if (!impact.reached_volley) return 0;
+            shield_hit_dir = impact.shield_hit_dir;
+            dmg_accum = impact.damage.absorbed;
+            sys_dmg_accum = impact.damage.internal;
+        } else if (is_fighter) {
             missile->is_active = 0;
             if (type == WEAPON_ASSAULT_SHUTTLE) {
                 CMBTFIR2::Resolve_Capture(missile->source_unit_idx, target_unit_idx, missile->quantity, x, y);
@@ -398,33 +487,8 @@ namespace CMBTMIS {
                 sys_dmg_accum = 0;
             }
         } else {
-            int64_t bonus = MOX::ordnance_bonus[Missile_Owner(missile_idx).code];
-            if (specials & WEAPON_MOD_FLAG_OVERLOADED) {
-                bonus += 50;
-            }
-            int64_t damage =
-                (int64_t)TECHDATA::weapons[type].max_damage * bonus / 100;
-
-            if ((type == WEAPON_PLASMA_TORPEDO || type == WEAPON_DRAGON_BREATH) &&
-                !(specials & WEAPON_MOD_FLAG_NO_RANGE_DISSIPATION)) {
-                if (type == WEAPON_PLASMA_TORPEDO) {
-                    damage = Plasma_Torpedo_Remaining_Damage(
-                        missile, damage, true);
-                } else {
-                    int64_t distance = 9980 - missile->travel_dist; // 0x26fc
-                    if (distance < 0) distance = 0;
-                    damage -= (distance / 20) * 15;
-                }
-                if (damage <= 0) {
-                    missile->quantity = 0;
-                }
-            }
-
-            if (target_unit_idx == 0 && TECHDATA::weapons[type].type == WEAPON_TYPE_TORPEDO) {
-                damage /= 2;
-            }
-
-            if (damage > INT16_MAX) damage = INT16_MAX;
+            const auto damage = Prepare_Ordnance_Damage(game::current_state, *missile, target_unit_idx,
+                type, specials, MOX::ordnance_bonus);
             const s_ordnance_impact_effects effects{
                 *+[](const game::s_combat_context&, int16_t target) {
                     return CMBTFIRE::Enveloping_Applies_To_Target(target);
@@ -436,7 +500,7 @@ namespace CMBTMIS {
                 },
             };
             const auto result = Resolve_Ordnance_Volley(game::current_state, game::current_combat, missile_idx,
-                {target_unit_idx, shield_idx, static_cast<int16_t>(damage), evade, specials, weapon_flags}, effects);
+                {target_unit_idx, shield_idx, damage, evade, specials, weapon_flags}, effects);
             dmg_accum = result.absorbed;
             sys_dmg_accum = result.internal;
             Kill_Missile(missile_idx);

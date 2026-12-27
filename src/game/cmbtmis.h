@@ -2,6 +2,7 @@
 #include <cstdint>
 
 namespace game { struct s_combat_context; struct s_game_state; }
+namespace CMBTFIR2 { struct s_tactical_damage_environment; }
 
 namespace CMBTMIS {
     extern int8_t missile_initiative;
@@ -197,6 +198,29 @@ namespace CMBTMIS {
     };
     s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects);
+
+    struct s_unit_impact_site {
+        int16_t x, y;
+        int16_t target_offset_x, target_offset_y;
+        bool is_seeking = false;
+    };
+    struct s_unit_impact_effects {
+        void (&retarget)(game::s_combat_context&, int16_t);
+        void (*show_lightning)(int16_t target, int16_t missile, int16_t x, int16_t y) = nullptr;
+        void (*final_fire)(game::s_game_state&, game::s_combat_context&, int16_t target,
+            int16_t missile, const s_unit_impact_site&) = nullptr;
+    };
+    struct s_unit_impact_result {
+        s_ordnance_damage damage{};
+        int16_t shield_hit_dir = 0;
+        int16_t death_type = 0;
+        bool reached_volley = false;
+    };
+    // Resolve an ordinary missile or torpedo arriving at a non-planet ship.
+    // Destruction remains the caller's responsibility.
+    s_unit_impact_result Resolve_Unit_Ordnance_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const int16_t (&ordnance)[15], const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects);
 
     /** Returns whether the current target for a missile is still valid and alive. */
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx);

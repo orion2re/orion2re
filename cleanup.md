@@ -214,8 +214,13 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           and stack merge with a supplied-arena beam and flyer action. Preserve
           torpedo cooldown and ammo spending even when allocation fails. The
           caller supplies geometry and handles impact and retargeting effects.
-    - [ ] Move the remaining action effects off the live arena: impact setup,
-          interceptor retargeting, pre-weapon and special-weapon effects,
+    - [x] Resolve ordinary missile and torpedo impacts on non-planet ships
+          in the supplied arena: lightning, approach bearing, evasion, volley
+          damage, and flyer retirement. Leave final defensive fire and
+          retargeting as explicit effects and report death to the caller.
+    - [ ] Move the remaining action effects off the live arena: final defensive
+          fire, fighter and flyer-on-flyer impacts, interceptor retargeting,
+          pre-weapon and special-weapon effects,
           destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
           queries and effect handling before treating probes as fully isolated.
@@ -273,6 +278,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       `471ef282` matched. A live/private comparison covers mixed firing,
       opening flight, fighter-stack merging, and spending shots at capacity.
       Receipts: `out/oracle-validation/tactical-launch-q4pryp3l/`.
+      Ordnance-impact checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 2,000 pinned strategic turns from
+      `471ef282` matched. Private-arena tests exercise a real MIRV launch
+      through impact and retirement, and lightning before final fire.
+      Receipts: `out/oracle-validation/tactical-ordnance-impact-8eq8c7de/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

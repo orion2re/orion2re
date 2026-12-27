@@ -1076,6 +1076,92 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     DOCTEST_CHECK(world->random_seed == game_random::Get_Random_Seed());
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a real impact like live firing") {
+    auto& weapon = combat[1].weapons[0];
+    weapon.weapon_id = WEAPON_MERCULITE_MISSILE;
+    weapon.arc = WEAPON_FIRING_ARC_ALL_SECTORS;
+    weapon.active = weapon.ammo = weapon.shots_left = weapon.count = 1;
+    weapon.specials = WEAPON_MOD_FLAG_MIRV;
+    TECHDATA::weapons[weapon.weapon_id].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[weapon.weapon_id].natural_mods = 0;
+    TECHDATA::weapons[weapon.weapon_id].max_damage = 10;
+    auto& target = combat[2];
+    target.x = 11;
+    target.marine_count = 0xFF;
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], target};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    const CMBTMIS::s_tactical_launch launch{{210, 210, 230, 210}, false,
+        {*+[](game::s_game_state& world, game::s_combat_context& arena, int16_t flyer, int16_t x, int16_t y) {
+            const auto retarget = +[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); };
+            const auto result = CMBTMIS::Resolve_Unit_Ordnance_Impact(world, arena, flyer,
+                MOX::ordnance_bonus, {x, y, 10, 10}, {}, {*retarget});
+            DOCTEST_CHECK(result.reached_volley);
+            DOCTEST_CHECK(result.damage.absorbed == 40);
+            DOCTEST_CHECK(result.death_type == 0);
+        }, *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected range expiration"); }},
+        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }};
+    const auto result = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, WEAPON_FIRING_ARC_ALL_SECTORS,
+        {1, 0, 0}, MOX::ordnance_bonus, {}, launch);
+    DOCTEST_CHECK(result.shots_fired == 1);
+    DOCTEST_CHECK((units[2].armor_remaining == 960));
+    DOCTEST_CHECK((flyers[0].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK_FALSE(arena->incoming_valid[0]);
+    DOCTEST_CHECK((target.armor_remaining == 1000));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+    DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(8));
+
+    CMBTFIRE::Fire_Ship(1, 200, 200, 2, 220, 200, TARGET_TYPE_SHIP);
+    DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
+    DOCTEST_CHECK((missiles[0].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private ordnance runs lightning before final fire and retires an empty stack") {
+    test::s_saved_value ratio{CMBTMIS::lightning_field_ratio};
+    test::s_saved_value mode{CMBTMIS::lightning_field_mode};
+    CMBTMIS::lightning_field_ratio = 100;
+    CMBTMIS::lightning_field_mode = CMBTMIS::LIGHTNING_FIELD_MODE_UNIFORM;
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    flyers[0].type = WEAPON_MERCULITE_MISSILE;
+    flyers[0].source_unit_idx = 1;
+    flyers[0].target_unit_idx = 2;
+    flyers[0].is_active = 1;
+    flyers[0].quantity = 2;
+    flyers[0].x = 325;
+    flyers[0].y = 210;
+    TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
+    struct_::Set_Bit_Field(units[2].special_device_flags, SPECIAL_LIGHTNING_FIELD);
+    const CMBTMIS::s_unit_impact_effects effects{
+        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }, nullptr,
+        [](game::s_game_state&, game::s_combat_context& arena, int16_t target, int16_t flyer,
+            const CMBTMIS::s_unit_impact_site& site) {
+            DOCTEST_CHECK(target == 2);
+            DOCTEST_CHECK((arena.missile[flyer].quantity == 0));
+            DOCTEST_CHECK(site.is_seeking);
+            ++arena.combat_turn;
+        },
+    };
+    const auto result = CMBTMIS::Resolve_Unit_Ordnance_Impact(*world, *arena, 0, MOX::ordnance_bonus,
+        {350, 210, 10, 10, true}, {}, effects);
+    DOCTEST_CHECK_FALSE(result.reached_volley);
+    DOCTEST_CHECK(arena->combat_turn == 1);
+    DOCTEST_CHECK((flyers[0].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK((units[2].armor_remaining == 1000));
+    DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(2));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+}
+
 DOCTEST_TEST_CASE("real gyro resolution preserves spin and damage RNG ordering without rendering") {
     s_combat_state state;
     TECHDATA::weapons[WEAPON_GYRO_DESTABILIZER].min_damage = 3;

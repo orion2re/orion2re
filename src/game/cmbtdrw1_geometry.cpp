@@ -38,20 +38,18 @@ namespace CMBTDRW1 {
     int16_t __cdecl Relative_Bearing_XY(int16_t ship_idx, int16_t target_x, int16_t target_y) {
         int16_t off_x;
         int16_t off_y;
-        int16_t result_bearing;
-        s_combat_data* ship;
-
         COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        return Relative_Bearing_From_Center(MOX::combat_data[ship_idx], off_x, off_y, target_x, target_y);
+    }
 
-        ship = &MOX::combat_data[ship_idx];
+    int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t off_x, int16_t off_y,
+        int16_t target_x, int16_t target_y) {
+        off_x += (int16_t)ship.x * 20;
+        off_y += (int16_t)ship.y * 20;
+        int16_t result_bearing = angle::Get_Angle((int32_t)(target_x - off_x), (int32_t)(off_y - target_y));
 
-        off_x += (int16_t)ship->x * 20;
-        off_y += (int16_t)ship->y * 20;
-
-        result_bearing = angle::Get_Angle((int32_t)(target_x - off_x), (int32_t)(off_y - target_y));
-
-        result_bearing -= (int16_t)(ship->facing_dir / 2);
-        result_bearing += (int16_t)(ship->facing_dir * -22);
+        result_bearing -= (int16_t)(ship.facing_dir / 2);
+        result_bearing += (int16_t)(ship.facing_dir * -22);
 
         if (result_bearing < 0) {
             result_bearing += 360;
