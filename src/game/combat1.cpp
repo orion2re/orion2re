@@ -1430,69 +1430,44 @@ namespace COMBAT1 {
     }
 
     void __cdecl Assign_Combat_Grids(int16_t active_ship_idx) {
-        s_combat_data* ship;
-        int16_t dim;
-        int16_t i;
-        int16_t j;
-
-        for (i = 0; i < MOX::combat_grid_width; ++i) {
-            for (j = 0; j < MOX::combat_grid_height; ++j) {
-                MOX::combat_grid[i][j] = -1;
-            }
-        }
-
-        if (MOX::order_info_flag == 1) {
-            for (int16_t ship_idx = 0; ship_idx < MOX::combat_total_ship_count; ++ship_idx) {
-                ship = &MOX::combat_data[ship_idx];
-
-                if (ship->unit_status == 0) {
-                    MOX::combat_grid[ship->x][ship->y] = ship_idx;
-
-                    if (ship_idx != active_ship_idx || MOX::skan_flag == 1 || MOX::board_flag == 1) {
-                        if (ship_idx == 0) {
-                            if (MOX::cmbt_colony_id == game::NO_COLONY) {
-                                dim = 6;
-                            } else {
-                                int8_t planet_size = game::current_state.planets.at(game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id).size;
-                                switch (planet_size) {
-                                    case PLANET_SIZE_TINY: dim = 3; break;
-                                    case PLANET_SIZE_SMALL: dim = 4; break;
-                                    case PLANET_SIZE_MEDIUM: dim = 6; break;
-                                    case PLANET_SIZE_LARGE: dim = 7; break;
-                                    case PLANET_SIZE_HUGE: dim = 8; break;
-                                    default: dim = 6; break;
-                                }
-                            }
-
-                            for (i = 0; i < dim; ++i) {
-                                for (j = 0; j < dim; ++j) {
-                                    MOX::combat_grid[ship->x + i][ship->y + j] = 0;
-                                }
-                            }
-                        } else {
-                            dim = (ship->size_class + 1) / 2;
-                            if (dim == 1) {
-                                for (i = 0; i < 2; ++i) {
-                                    for (j = 0; j < 2; ++j) {
-                                        MOX::combat_grid[ship->x + i][ship->y + j] = ship_idx;
-                                    }
-                                }
-                            } else if (dim > 1 && dim < 4) {
-                                for (i = 0; i < 3; ++i) {
-                                    for (j = 0; j < 3; ++j) {
-                                        MOX::combat_grid[ship->x + i][ship->y + j] = ship_idx;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
+        Rebuild_Combat_Occupancy(game::current_state, game::current_combat, active_ship_idx,
+            MOX::order_info_flag == 1, MOX::skan_flag == 1 || MOX::board_flag == 1);
         if (MOX::cur_ship == active_ship_idx && active_ship_idx >= 0) {
             COMBAT1::Set_Legal_Moves(active_ship_idx, MOX::combat_data[active_ship_idx].movement_left, 1);
             COMBAT1::Assign_Mouse_Images();
+        }
+    }
+
+    void Rebuild_Combat_Occupancy(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t active_ship_idx, bool populate, bool expand_active) {
+        for (int16_t x = 0; x < combat.combat_grid_width; ++x) {
+            std::fill_n(combat.combat_grid[x], combat.combat_grid_height, int16_t{-1});
+        }
+        if (!populate) return;
+
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto& ship = combat.combat_data[i];
+            if (ship.unit_status != 0) continue;
+            int16_t width = 1;
+            if (i != active_ship_idx || expand_active) {
+                if (i == 0) {
+                    const auto size = combat.cmbt_colony_id == game::NO_COLONY ? PLANET_SIZE_MEDIUM :
+                        world.planets.at(world.colonies.at(combat.cmbt_colony_id).planet_id).size;
+                    switch (size) {
+                        case PLANET_SIZE_TINY: width = 3; break;
+                        case PLANET_SIZE_SMALL: width = 4; break;
+                        case PLANET_SIZE_LARGE: width = 7; break;
+                        case PLANET_SIZE_HUGE: width = 8; break;
+                        default: width = 6; break;
+                    }
+                } else {
+                    const auto dim = (ship.size_class + 1) / 2;
+                    width = dim == 1 ? 2 : (dim == 2 || dim == 3 ? 3 : 1);
+                }
+            }
+            for (int16_t x = 0; x < width; ++x) {
+                for (int16_t y = 0; y < width; ++y) combat.combat_grid[ship.x + x][ship.y + y] = i;
+            }
         }
     }
 

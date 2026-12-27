@@ -850,6 +850,98 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     DOCTEST_CHECK(bay.count == 1);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private destruction transfers crystal escorts and clears arena links before notifying") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    arena->attacking_faction = game::owner_slot{0};
+    arena->defending_faction = game::owner_slot{11};
+    units[1].previous_owner = units[1].owner = game::owner_slot{11};
+    units[1].is_retreating = 1;
+    units[1].plasma_web_damage = 12;
+    units[2].owner = game::owner_slot{11};
+    units[2].stasis_source_idx = 1;
+    units[3].x = 20;
+    units[3].black_hole_source_idx = 2;
+    units[3].black_hole_flag = 1;
+    for (int i : {2, 3}) {
+        flyers[i].type = WEAPON_NUCLEAR_MISSILE;
+        flyers[i].target_unit_idx = 1;
+        flyers[i].source_unit_idx = i == 2 ? 1 : 3;
+    }
+    int16_t ordnance[15]{100, 100};
+    const CMBTFIRE::s_ship_destruction_effects effects{
+        *+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
+            DOCTEST_FAIL("ordinary destruction should not run a blast");
+        },
+        [](const game::s_combat_context& combat, int16_t ship, int16_t death, int16_t killer) {
+            DOCTEST_CHECK(ship == 1);
+            DOCTEST_CHECK(death == 1);
+            DOCTEST_CHECK(killer == 3);
+            DOCTEST_CHECK(combat.combat_data[1].unit_status == 5);
+            DOCTEST_CHECK((combat.combat_data[2].stasis_source_idx == COMBAT_SHIP_NONE));
+            DOCTEST_CHECK(combat.combat_data[2].owner == game::owner_slot{0});
+            DOCTEST_CHECK_FALSE(combat.combat_data[3].black_hole_flag);
+            DOCTEST_CHECK((combat.missile[2].type == WEAPON_NO_WEAPONS));
+            DOCTEST_CHECK((combat.missile[3].type == WEAPON_NO_WEAPONS));
+            DOCTEST_CHECK(combat.combat_grid[10][10] == -1);
+            DOCTEST_CHECK(combat.combat_grid[17][10] == 2);
+        },
+    };
+    DOCTEST_CHECK(CMBTFIRE::Destroy_Tactical_Ship(*world, *arena, 1, 1, 3, ordnance, effects));
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Destroy_Tactical_Ship(*world, *arena, 1, 1, 3, ordnance, effects));
+    DOCTEST_CHECK(units[1].is_retreating == 0);
+    DOCTEST_CHECK((units[1].plasma_web_damage == 0));
+    DOCTEST_CHECK(combat[1].unit_status == 0);
+    DOCTEST_CHECK(combat[2].owner == game::owner_slot{1});
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private blast runs before source removal and guards reentrant destruction") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    units[1].combat_status_flags = 1;
+    units[2].stasis_source_idx = 1;
+    int16_t ordnance[15]{100, 100};
+    const CMBTFIRE::s_ship_destruction_effects effects{
+        *+[](game::s_game_state& world, game::s_combat_context& combat, int16_t ship, int16_t type, int16_t damage) {
+            DOCTEST_CHECK(ship == 1);
+            DOCTEST_CHECK(type == 3);
+            DOCTEST_CHECK(damage == CMBTFIR2::Damage_From_Ship_Exploding(combat.combat_data[1]));
+            DOCTEST_CHECK(combat.combat_data[1].unit_status == 0);
+            DOCTEST_CHECK((combat.combat_data[2].stasis_source_idx == COMBAT_SHIP_NONE));
+            int16_t ordnance[15]{100, 100};
+            const CMBTFIRE::s_ship_destruction_effects nested{
+                *+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
+                    DOCTEST_FAIL("unexpected nested blast");
+                }, [](const game::s_combat_context& combat, int16_t ship, int16_t, int16_t) {
+                    DOCTEST_CHECK(ship == 2);
+                    DOCTEST_CHECK(combat.combat_data[1].unit_status == 0);
+                },
+            };
+            DOCTEST_CHECK_FALSE(CMBTFIRE::Destroy_Tactical_Ship(world, combat, 1, 3, 2, ordnance, nested));
+            DOCTEST_CHECK(CMBTFIRE::Destroy_Tactical_Ship(world, combat, 2, 1, 1, ordnance, nested));
+        }, [](const game::s_combat_context& combat, int16_t ship, int16_t, int16_t) {
+            DOCTEST_CHECK(ship == 1);
+            DOCTEST_CHECK(combat.combat_data[1].unit_status == 5);
+            DOCTEST_CHECK(combat.combat_data[2].unit_status == 5);
+        },
+    };
+    DOCTEST_CHECK(CMBTFIRE::Destroy_Tactical_Ship(*world, *arena, 1, 3, 2, ordnance, effects));
+    DOCTEST_CHECK(units[1].combat_status_flags == 1);
+    DOCTEST_CHECK(units[2].combat_status_flags == 0);
+    DOCTEST_CHECK(combat[1].unit_status == 0);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+}
+
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{};

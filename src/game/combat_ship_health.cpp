@@ -263,19 +263,22 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship_idx) {
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
-        int16_t damage = (int16_t)(TECHDATA::hull_data[ship->size_class].drive_hp *
-            ship_explosion.drive_damage_multiplier);
+        const auto& ship = MOX::combat_data[ship_idx];
+        const int16_t damage = Damage_From_Ship_Exploding(ship);
+        if (ship.reflected_damage_pool == INT16_MAX && MOX::apply_damage_to_planet != 0) {
+            palette::Refresh_Palette();
+            GENDRAW::Warning_Box("Absorber Overloaded");
+            CMBTDRW1::Refresh_Combat_Screen_Full();
+        }
+        return damage;
+    }
 
-        if (ship->reflected_damage_pool == INT16_MAX) {
-            if (MOX::apply_damage_to_planet != 0) {
-                palette::Refresh_Palette();
-                GENDRAW::Warning_Box("Absorber Overloaded");
-                CMBTDRW1::Refresh_Combat_Screen_Full();
-            }
+    int16_t Damage_From_Ship_Exploding(const s_combat_data& ship) {
+        int16_t damage = (int16_t)(TECHDATA::hull_data[ship.size_class].drive_hp *
+            ship_explosion.drive_damage_multiplier);
+        if (ship.reflected_damage_pool == INT16_MAX) {
             damage *= 77;
-        } else if (COMBINIT::Does_Combat_Ship_Have_Special(
-                       ship_idx, SPECIAL_QUANTUM_DETONATOR)) {
+        } else if (COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_QUANTUM_DETONATOR)) {
             damage *= ship_explosion.quantum_detonator_damage_multiplier;
         }
 

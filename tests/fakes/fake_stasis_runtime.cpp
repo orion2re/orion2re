@@ -416,6 +416,10 @@ namespace COMBAT1 {
     void __cdecl Assign_Combat_Grids(int16_t) {
         ++grid_assignments;
     }
+
+    void Rebuild_Combat_Occupancy(const game::s_game_state&, game::s_combat_context&, int16_t, bool, bool) {}
+    void Clear_Continuing_Effect_Links(game::s_combat_context&, int16_t) {}
+    void Refresh_After_Continuing_Effect_Removal(const game::s_game_state&, game::s_combat_context&, int16_t (&)[15]) {}
 }
 
 namespace CMBTDRW1 {
@@ -455,6 +459,8 @@ namespace CMBTFIR2 {
         explosion_damage_source = ship_idx;
         return 42;
     }
+
+    int16_t Damage_From_Ship_Exploding(const s_combat_data&) { return 42; }
 
     void Kill_Crew(s_combat_data&, int16_t kill_count) {
         ++crew_kills;

@@ -232,4 +232,5 @@ namespace CMBTFIR2 {
     void __cdecl Clear_Capturing_Flag(int16_t ship_idx);
 
     int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship_idx);
+    int16_t Damage_From_Ship_Exploding(const s_combat_data& ship);
 } // namespace CMBTFIR2

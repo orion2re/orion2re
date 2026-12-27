@@ -166,6 +166,8 @@ namespace COMBAT1 {
     // Rebuilds occupancy and move overlays for the combat grid.
     // active_ship_idx: ship whose movement overlay should be refreshed.
     void __cdecl Assign_Combat_Grids(int16_t active_ship_idx);
+    void Rebuild_Combat_Occupancy(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t active_ship_idx, bool populate, bool expand_active);
 
     // Marks reachable combat-grid cells for the given ship.
     // ship_idx: combat ship index; range: movement range to test; check_cost: nonzero to enforce move-cost limits.

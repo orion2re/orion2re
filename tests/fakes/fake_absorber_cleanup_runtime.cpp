@@ -86,10 +86,13 @@ namespace struct_ {
 namespace COMBINIT {
     int16_t __cdecl Does_Combat_Ship_Have_Special(
         int16_t ship_idx, int16_t special_id) {
+        return Has_Operational_Combat_Special(combat_data[ship_idx], special_id);
+    }
+
+    bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t special_id) {
         uint8_t mask = (uint8_t)(1u << (special_id % 8));
-        s_combat_data* ship = &combat_data[ship_idx];
-        return (ship->special_device_flags[special_id / 8] & mask) != 0 &&
-               (ship->special_device_damage_flags[special_id / 8] & mask) == 0;
+        return (ship.special_device_flags[special_id / 8] & mask) != 0 &&
+               (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
     }
 
     int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
