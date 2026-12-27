@@ -1056,12 +1056,16 @@ namespace CMBTFIRE {
         return retval;
     }
 
-    int16_t __cdecl Get_Beam_Range_To_Hit_Bonus(int16_t ship_idx, int16_t range) {
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_RANGEMASTER_UNIT) == 1) {
+    static int16_t Beam_Range_To_Hit_Bonus(bool rangemaster, int16_t range) {
+        if (rangemaster) {
             range /= 3;
         }
 
         return MOX::ranged_to_hit_penalty[std::clamp<int>(range, 0, std::size(MOX::ranged_to_hit_penalty) - 1)];
+    }
+
+    int16_t __cdecl Get_Beam_Range_To_Hit_Bonus(int16_t ship_idx, int16_t range) {
+        return Beam_Range_To_Hit_Bonus(COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_RANGEMASTER_UNIT) == 1, range);
     }
 
     int16_t __cdecl Fire_Bomb(int16_t ship_idx, int16_t unused_target_idx, int16_t weapon_slot_idx) {
@@ -1228,13 +1232,14 @@ namespace CMBTFIRE {
         return shield_hit_flag;
     }
 
-    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
-        int16_t shield_arc = 0;
-        *hit_x = 0;
-        *damage = 0;
-        *hit_y = 0;
+    static void Beam_Weapon_Modifiers(bool rangemaster, bool focus, int16_t range, uint16_t wpn_modifier_flags,
+        int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
+
+    template<class Displacement, class Impact>
+    static void Roll_Beam_Trigger(game::s_game_state& world, int16_t weapon_id, uint16_t specials,
+        int16_t range, bool rangemaster, bool focus, int64_t hit_chance, int16_t ordnance,
+        Displacement has_displacement, Impact impact) {
         int32_t weapon_dmg_bonus = 0;
-        uint16_t return_flags = 0;
 
         uint16_t weapon_flags_00 = TECHDATA::weapons[weapon_id].natural_mods;
         if (weapon_flags_00 & WEAPON_NATURAL_FLAG_IGNORES_SHIELDS) {
@@ -1250,26 +1255,8 @@ namespace CMBTFIRE {
         int16_t max_damage = TECHDATA::weapons[weapon_id].max_damage;
         int16_t min_damage = TECHDATA::weapons[weapon_id].min_damage;
 
-        int16_t range;
-        if (target_type == TARGET_TYPE_SHIP) {
-            shield_arc = CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(target, source));
-            range = CMBTAI::Range_To_Ship(source, target);
-        } else {
-            range = CMBTAI::Range_To_Missile(source, target);
-        }
-
         int32_t hit_modifier = 0;
-        CMBTFIRE::Get_Beam_Weapon_Modifiers(source, range, specials, weapon_id, &hit_modifier, &weapon_dmg_bonus);
-
-        int64_t hit_chance;
-        if (target_type == TARGET_TYPE_SHIP) {
-            hit_chance = MOX::combat_data[source].tac_val_attack - MOX::combat_data[target].tac_val_defense;
-        } else {
-            int16_t missile_type = MOX::missile[target].type;
-            int16_t missile_owner = factions::Legacy_Code(MOX::combat_data[MOX::missile[target].source_unit_idx].owner);
-            int64_t dcv = CMBTMIS::Missile_Dcv(missile_type, factions::From_Legacy(missile_owner));
-            hit_chance = MOX::combat_data[source].tac_val_attack - dcv;
-        }
+        Beam_Weapon_Modifiers(rangemaster, focus, range, specials, weapon_id, &hit_modifier, &weapon_dmg_bonus);
 
         int16_t total_shots;
         if ((specials & 0x80) == 0) {
@@ -1283,9 +1270,7 @@ namespace CMBTFIRE {
             hit_chance += 25;
         }
 
-        const int32_t dmg_mod =
-            MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source].owner)] +
-            weapon_dmg_bonus - 100;
+        const int32_t dmg_mod = ordnance + weapon_dmg_bonus - 100;
 
         int64_t min_dmg_calc = ((int64_t)min_damage * dmg_mod + 50) / 100;
         if (min_dmg_calc <= 1) {
@@ -1299,7 +1284,6 @@ namespace CMBTFIRE {
         }
         max_damage = Saturate_Int16(max_dmg_calc);
 
-        int16_t continue_firing = 1;
         int16_t damage_variance = max_damage - min_damage;
 
         int32_t range_modifier = hit_threshold_fixed_value;
@@ -1312,12 +1296,8 @@ namespace CMBTFIRE {
             range_modifier = 95;
         }
 
-        int16_t shield_hit_y = 0;
-
         for (int16_t loop_counter = 0; loop_counter < total_shots; ++loop_counter) {
-            if (continue_firing == 0) break;
-
-            int64_t roll = game_random::Random(100);
+            int64_t roll = game_random::Random(world, 100);
             if ((weapon_flags_00 & WEAPON_NATURAL_FLAG_ALWAYS_HITS) != 0) {
                 roll = 100;
             }
@@ -1329,9 +1309,8 @@ namespace CMBTFIRE {
                 if (roll > 100) roll = 100;
             }
 
-            if (target_type == TARGET_TYPE_SHIP &&
-                COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE)) {
-                if (game_random::Random(100) <=
+            if (has_displacement()) {
+                if (game_random::Random(world, 100) <=
                     CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent) {
                     roll = -1000;
                 }
@@ -1350,56 +1329,135 @@ namespace CMBTFIRE {
             if (current_damage_calc > max_damage) {
                 current_damage_calc = max_damage;
             }
-            int16_t current_damage = (int16_t)current_damage_calc;
+            if (!impact(static_cast<int16_t>(current_damage_calc), specials, weapon_flags_00)) break;
+        }
+    }
 
-            if (target_type == TARGET_TYPE_SHIP) {
-                if (target == 0) {
+    struct s_unit_beam_trigger {
+        uint16_t flags = 0;
+        int16_t damage = 0;
+        int16_t shield_damage = 0;
+        int16_t reflected = 0;
+    };
+
+    static s_unit_beam_trigger Resolve_Unit_Beam_Trigger(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, int16_t weapon_id, uint16_t modifiers, int16_t range, int16_t shield_arc,
+        int16_t ordnance, const CMBTFIR2::s_tactical_damage_environment& environment) {
+        const auto& attacker = combat.combat_data[source];
+        const auto& defender = combat.combat_data[target];
+        const auto has_special = COMBINIT::Has_Operational_Combat_Special;
+        s_unit_beam_trigger result;
+        Roll_Beam_Trigger(world, weapon_id, modifiers, range,
+            has_special(attacker, SPECIAL_RANGEMASTER_UNIT), has_special(attacker, SPECIAL_HIGH_ENERGY_FOCUS),
+            attacker.tac_val_attack - defender.tac_val_defense, ordnance,
+            [&] { return has_special(defender, SPECIAL_DISPLACEMENT_DEVICE); },
+            [&](int16_t damage, uint16_t specials, uint16_t flags) {
+                if (has_special(defender, SPECIAL_REFLECTION_FIELD) &&
+                    static_cast<int>(game_random::Random(world, damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > damage) {
+                    result.reflected += damage;
+                    return true;
+                }
+                if (damage <= 0) return true;
+                const auto apply = [&](int16_t arc) {
+                    int16_t hull = damage;
+                    int16_t shield = 0;
+                    result.flags |= Apply_Unit_Damage(world, combat, target, &hull, &shield, arc, specials, flags,
+                        has_special(attacker, SPECIAL_STRUCTURAL_ANALYZER),
+                        has_special(attacker, SPECIAL_ACHILLES_TARGETING_UNIT), 0, environment);
+                    result.damage += hull;
+                    result.shield_damage += shield;
+                };
+                if (specials & WEAPON_MOD_FLAG_ENVELOPING) {
+                    for (int16_t arc = 0; arc < 4; ++arc) apply(arc);
+                } else {
+                    apply(shield_arc);
+                }
+                return true;
+            });
+        return result;
+    }
+
+    int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
+        *hit_x = *hit_y = *damage = 0;
+        uint16_t return_flags = 0;
+        const bool ship_target = target_type == TARGET_TYPE_SHIP;
+        const int16_t shield_arc = ship_target ? Facing_Shield(CMBTDRW1::Relative_Bearing(target, source)) : 0;
+        const int16_t range = ship_target ? CMBTAI::Range_To_Ship(source, target) : CMBTAI::Range_To_Missile(source, target);
+        const auto ordnance = MOX::ordnance_bonus[MOX::combat_data[source].owner.code];
+        if (ship_target && target != 0) {
+            const auto result = Resolve_Unit_Beam_Trigger(game::current_state, game::current_combat, source, target,
+                weapon_id, specials, range, shield_arc, ordnance, CMBTFIR2::Live_Damage_Environment());
+            *hit_x = result.damage;
+            *hit_y = result.shield_damage;
+            *damage = result.reflected;
+            return result.flags;
+        }
+        int64_t defense;
+        if (ship_target) {
+            defense = MOX::combat_data[target].tac_val_defense;
+        } else {
+            const auto& flyer = MOX::missile[target];
+            defense = CMBTMIS::Missile_Dcv(flyer.type, MOX::combat_data[flyer.source_unit_idx].owner);
+        }
+        Roll_Beam_Trigger(game::current_state, weapon_id, specials, range,
+            COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
+            COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0,
+            MOX::combat_data[source].tac_val_attack - defense,
+            ordnance,
+            [&] { return ship_target && COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE); },
+            [&](int16_t current_damage, uint16_t specials, uint16_t weapon_flags_00) {
+                if (ship_target) {
                     current_damage /= 2;
-                }
-
-                if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_REFLECTION_FIELD)) {
-                    if ((int)game_random::Random(
-                            current_damage + CMBTFIR2::combat_bonus.reflection_field_strength) > current_damage) {
+                    if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_REFLECTION_FIELD) &&
+                        static_cast<int>(game_random::Random(
+                            current_damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > current_damage) {
                         *damage += current_damage;
-                        current_damage = 0;
+                        return true;
                     }
-                }
-
-                if (current_damage > 0) {
-                    if ((specials & WEAPON_MOD_FLAG_ENVELOPING) != 0 &&
-                        Enveloping_Applies_To_Target(target)) {
-                        for (int16_t shield_idx = 0; shield_idx < 4; ++shield_idx) {
-                            int16_t dmg_val = current_damage;
-                            int16_t special1 = COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_ACHILLES_TARGETING_UNIT);
-                            int16_t special20 = COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_STRUCTURAL_ANALYZER);
-                            return_flags |= CMBTFIRE::Apply_Ship_Damage(target, &dmg_val, &shield_hit_y, shield_idx, specials, weapon_flags_00, special20, special1, 0);
-                            *hit_x += dmg_val;
-                            *hit_y += shield_hit_y;
+                    if (current_damage > 0) {
+                        const int hits = (specials & WEAPON_MOD_FLAG_ENVELOPING) && Enveloping_Applies_To_Target(target) ? 4 : 1;
+                        for (int i = 0; i < hits; ++i) {
+                            int16_t hull = current_damage;
+                            return_flags |= Apply_Damage_To_Planet(&hull, specials, weapon_flags_00);
+                            *hit_x += hull;
                         }
-                    } else {
-                        int16_t special1 = COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_ACHILLES_TARGETING_UNIT);
-                        int16_t special20 = COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_STRUCTURAL_ANALYZER);
-                        return_flags |= CMBTFIRE::Apply_Ship_Damage(target, &current_damage, &shield_hit_y, shield_arc, specials, weapon_flags_00, special20, special1, 0);
-                        *hit_x += current_damage;
-                        *hit_y += shield_hit_y;
                     }
+                    return true;
                 }
-            } else {
                 return_flags = 2;
+                bool continue_firing = true;
                 int16_t missile_hits =
                     (specials & WEAPON_MOD_FLAG_ENVELOPING) ? 4 : 1;
                 for (int16_t i = 0; i < missile_hits; ++i) {
                     int16_t dmg_val = current_damage;
                     CMBTFIRE::Apply_Damage_To_Missile(target, &dmg_val, specials, weapon_flags_00);
                     if (MOX::missile[target].quantity <= 0 || MOX::missile[target].type == 0) {
-                        continue_firing = 0;
+                        continue_firing = false;
                     }
                     *hit_x += dmg_val;
                 }
-            }
-        }
+                return continue_firing;
+            });
 
         return (int16_t)return_flags;
+    }
+
+    s_unit_beam_result Fire_Unit_Beam_Shot(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t slot, int16_t target, s_unit_beam_geometry geometry,
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& attacker = combat.combat_data[source];
+        auto& weapon = attacker.weapons[slot];
+        const auto trigger = Resolve_Unit_Beam_Trigger(world, combat, source, target, weapon.weapon_id, weapon.specials,
+            geometry.range, geometry.target_arc, ordnance[attacker.owner.code], environment);
+        s_unit_beam_result result{trigger.flags, trigger.damage, trigger.shield_damage, 0, 0};
+        // Reflections return after all sub-shots, before the weapon spends its shot.
+        if (trigger.reflected > 0) {
+            result.source_damage = trigger.reflected;
+            Apply_Unit_Damage(world, combat, source, &result.source_damage, &result.source_shield_damage,
+                geometry.source_arc, 0, TECHDATA::weapons[weapon.weapon_id].natural_mods, 0, 0, 0, environment);
+        }
+        --weapon.shots_left;
+        return result;
     }
 
     void __cdecl Energy_Absorber_Attack(int16_t source_ship_idx, int16_t target_ship_idx) {
@@ -1479,6 +1537,13 @@ namespace CMBTFIRE {
     }
 
     void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out) {
+        Beam_Weapon_Modifiers(COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_RANGEMASTER_UNIT) == 1,
+            COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_HIGH_ENERGY_FOCUS) != 0,
+            range, wpn_modifier_flags, wpn_idx, hit_bonus_out, dmg_mod_out);
+    }
+
+    static void Beam_Weapon_Modifiers(bool rangemaster, bool focus, int16_t range, uint16_t wpn_modifier_flags,
+        int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out) {
         int16_t effective_range;
 
         *dmg_mod_out = 100;
@@ -1495,7 +1560,7 @@ namespace CMBTFIRE {
             effective_range = range;
         }
 
-        *hit_bonus_out = CMBTFIRE::Get_Beam_Range_To_Hit_Bonus(ship_idx, effective_range);
+        *hit_bonus_out = Beam_Range_To_Hit_Bonus(rangemaster, effective_range);
 
         const bool has_double_range_penalty =
             (TECHDATA::weapons[wpn_idx].natural_mods &
@@ -1504,11 +1569,7 @@ namespace CMBTFIRE {
             *hit_bonus_out *= 2;
         }
 
-        const int focus_state =
-            COMBINIT::Does_Combat_Ship_Have_Special(
-                ship_idx, SPECIAL_HIGH_ENERGY_FOCUS)
-            ? HIGH_ENERGY_FOCUS_PRESENT
-            : HIGH_ENERGY_FOCUS_ABSENT;
+        const int focus_state = focus ? HIGH_ENERGY_FOCUS_PRESENT : HIGH_ENERGY_FOCUS_ABSENT;
         const s_mount_damage* mount_damage = &mount_dmg[focus_state];
 
         if (!(wpn_modifier_flags & 0x20) && !(TECHDATA::weapons[wpn_idx].natural_mods & WEAPON_NATURAL_FLAG_NO_RANGE_DISSIPATION)) {

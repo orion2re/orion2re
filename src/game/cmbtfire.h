@@ -125,6 +125,23 @@ namespace CMBTFIRE {
     /** Resolves a beam weapon shot against a ship or missile target. */
     int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
 
+    struct s_unit_beam_geometry {
+        int16_t range;
+        int16_t target_arc;
+        int16_t source_arc;
+    };
+    struct s_unit_beam_result {
+        uint16_t flags;
+        int16_t target_damage;
+        int16_t target_shield_damage;
+        int16_t source_damage;
+        int16_t source_shield_damage;
+    };
+    // Fires one already-validated shot from a ship weapon slot at another non-planet unit.
+    s_unit_beam_result Fire_Unit_Beam_Shot(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t slot, int16_t target, s_unit_beam_geometry geometry,
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment);
+
     /** Computes beam hit and damage modifiers for the given range and special flags. */
     void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
 

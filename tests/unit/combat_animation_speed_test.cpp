@@ -382,6 +382,55 @@ DOCTEST_TEST_CASE("beam attacks accept missile slots beyond the combat ship arra
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live enveloping and reflected autofire") {
+    Set_Beam(0, 1);
+    auto& weapon = combat[1].weapons[0];
+    weapon.specials = WEAPON_MOD_FLAG_AUTO_FIRE | WEAPON_MOD_FLAG_ENVELOPING;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].natural_mods |= WEAPON_NATURAL_FLAG_NO_RANGE_DISSIPATION;
+    test::s_saved_value mount{CMBTFIRE::mount_dmg[CMBTFIRE::HIGH_ENERGY_FOCUS_ABSENT]};
+    CMBTFIRE::mount_dmg[CMBTFIRE::HIGH_ENERGY_FOCUS_ABSENT].nomod = 100;
+    test::s_saved_value bonus{CMBTFIR2::combat_bonus};
+    CMBTFIR2::combat_bonus.reflection_field_strength = 255;
+    test::s_saved_value nebula{MOX::in_nebula_flag};
+    MOX::in_nebula_flag = 0;
+
+    bool reflects = false;
+    DOCTEST_SUBCASE("direct sub-shots hit all four arcs") {}
+    DOCTEST_SUBCASE("reflected sub-shots return as one hit") {
+        struct_::Set_Bit_Field(combat[2].special_device_flags, SPECIAL_REFLECTION_FIELD);
+        reflects = true;
+    }
+
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    const CMBTFIRE::s_unit_beam_geometry geometry{
+        CMBTAI::Range_To_Ship(1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(1, 2)),
+    };
+    const auto seed = game_random::Get_Random_Seed();
+    const auto shot = CMBTFIRE::Fire_Unit_Beam_Shot(*world, *arena, 1, 0, 2, geometry, MOX::ordnance_bonus, {});
+    DOCTEST_CHECK((weapon.shots_left == 1));
+    DOCTEST_CHECK((combat[1].armor_remaining == 1000));
+    DOCTEST_CHECK((combat[2].armor_remaining == 1000));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+    DOCTEST_CHECK((units[1].weapons[0].shots_left == 0));
+    DOCTEST_CHECK(shot.target_damage == (reflects ? 0 : 240));
+    DOCTEST_CHECK(shot.source_damage == (reflects ? 60 : 0));
+    DOCTEST_CHECK((units[1].armor_remaining == (reflects ? 940 : 1000)));
+    DOCTEST_CHECK((units[2].armor_remaining == (reflects ? 1000 : 760)));
+    DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(reflects ? 7 : 15));
+
+    CMBTFIRE::Fire_Ship(1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
+    DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
+    DOCTEST_CHECK((combat[2].armor_remaining == units[2].armor_remaining));
+    DOCTEST_CHECK((weapon.shots_left == 0));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
+}
+
 DOCTEST_TEST_CASE("beam target visuals distinguish projectile slots from ship slots") {
     s_combat_state state;
     state.combat[3].facing_dir = 13;

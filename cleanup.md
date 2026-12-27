@@ -202,8 +202,13 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           after subsystem damage, and refresh the arena and ordnance together
           after continuing effects end. Preserve stasis exclusions and jammer
           de-duplication.
+    - [x] Resolve a validated ship-to-ship beam shot in the supplied world and
+          arena, including autofire rolls, enveloping hits, reflected damage,
+          and spending the slot shot. Live firing supplies range and shield
+          arcs and still owns weapon selection, destruction, and presentation.
     - [ ] Move the remaining action effects off the live arena: impact setup,
-          interceptor retargeting, weapon firing, destruction and capture,
+          interceptor retargeting, the firing loop and other weapon effects,
+          destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
           queries and effect handling before treating probes as fully isolated.
           Convert planetary damage, boarding, and AI decisions, sharing rules
@@ -245,6 +250,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       `471ef282` matched. Private-arena tests cover officer and jammer effects,
       ordnance refresh, and ratings after computer damage. Receipts:
       `out/oracle-validation/tactical-ratings-e3sybbz7/`.
+      Beam-shot checkpoint: 12 focused targets and all 135 macOS ASan/UBSan
+      targets passed; all 2,000 pinned strategic turns from `471ef282`
+      matched. A live/private comparison checks enveloping damage, reflected
+      autofire, shot spending, and RNG order. Receipts:
+      `out/oracle-validation/tactical-beam-kbsadqbz/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

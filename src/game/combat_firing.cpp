@@ -224,18 +224,32 @@ namespace CMBTFIRE {
 
                                     switch (weapon_type_class) {
                                         case WEAPON_TYPE_BEAM: {
-                                            int16_t fire_res = Fire_Beam_Weapon(
-                                                source_ship_idx, target_ship_idx, weapon->weapon_id, weapon->specials, flag, &beam_hit_offset_x, &beam_hit_offset_y, &primary_damage);
-                                            fire_result_flags = fire_res;
-
-                                            if (primary_damage > 0) {
-                                                int16_t bearing = CMBTDRW1::Relative_Bearing(source_ship_idx, target_ship_idx);
-                                                int16_t shield_facing = Facing_Shield(bearing);
-                                                secondary_damage = 0;
-                                                Apply_Ship_Damage(
-                                                    source_ship_idx, &primary_damage, &secondary_damage, shield_facing, 0, TECHDATA::weapons[weapon->weapon_id].natural_mods, 0, 0, 0);
-                                                primary_damage_total += primary_damage;
-                                                secondary_damage_total += secondary_damage;
+                                            const bool unit_shot = flag == TARGET_TYPE_SHIP && source_ship_idx != 0 && target_ship_idx != 0;
+                                            if (unit_shot) {
+                                                const s_unit_beam_geometry geometry{
+                                                    CMBTAI::Range_To_Ship(source_ship_idx, target_ship_idx),
+                                                    Facing_Shield(CMBTDRW1::Relative_Bearing(target_ship_idx, source_ship_idx)),
+                                                    Facing_Shield(CMBTDRW1::Relative_Bearing(source_ship_idx, target_ship_idx)),
+                                                };
+                                                const auto shot = Fire_Unit_Beam_Shot(game::current_state, game::current_combat,
+                                                    source_ship_idx, weapon_slot_idx, target_ship_idx, geometry,
+                                                    MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment());
+                                                fire_result_flags = shot.flags;
+                                                beam_hit_offset_x = shot.target_damage;
+                                                beam_hit_offset_y = shot.target_shield_damage;
+                                                primary_damage_total += shot.source_damage;
+                                                secondary_damage_total += shot.source_shield_damage;
+                                            } else {
+                                                fire_result_flags = Fire_Beam_Weapon(source_ship_idx, target_ship_idx,
+                                                    weapon->weapon_id, weapon->specials, flag, &beam_hit_offset_x, &beam_hit_offset_y, &primary_damage);
+                                                if (primary_damage > 0) {
+                                                    const auto shield_facing = Facing_Shield(CMBTDRW1::Relative_Bearing(source_ship_idx, target_ship_idx));
+                                                    secondary_damage = 0;
+                                                    Apply_Ship_Damage(source_ship_idx, &primary_damage, &secondary_damage, shield_facing,
+                                                        0, TECHDATA::weapons[weapon->weapon_id].natural_mods, 0, 0, 0);
+                                                    primary_damage_total += primary_damage;
+                                                    secondary_damage_total += secondary_damage;
+                                                }
                                             }
 
                                             beam_fx_entries[beam_fx_count].result_flags |= (fire_result_flags & 1);
@@ -256,7 +270,7 @@ namespace CMBTFIRE {
 
                                             beam_fx_entries[beam_fx_count].is_damage_entry = 0;
                                             total_hits_on_target += beam_hit_offset_x;
-                                            weapon->shots_left--;
+                                            if (!unit_shot) weapon->shots_left--;
                                             break;
                                         }
                                         case WEAPON_TYPE_MISSILE:
