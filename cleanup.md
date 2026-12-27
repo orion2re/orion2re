@@ -57,9 +57,11 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       - [x] Share spherical range, flyer damage and per-ship hits through
             explicit world and arena inputs. Keep configured eligibility
             separate from the loaded asset's explosive falloff.
-      - [ ] Complete supplied-arena blast execution. The live caller still
-            captures ship targets before animation, queues indicators, and
-            sweeps deaths before the source is removed.
+      - [x] Share spherical target collection and resolve chained blast
+            deaths in a supplied arena using explicit animation widths.
+            The live caller still captures targets before animation, queues
+            indicators, and sweeps deaths before the source is removed.
+            This is a blast rule, not a complete detached round.
       - [x] Remove `s_live_motion_effects` and `s_defensive_fire_effects`.
             The unconverted work is explicitly live, with the same movement,
             impact and firing calls. Motion hooks only time or draw frames.
@@ -124,6 +126,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       ship damage without modifying the live arena. All 2,000 pinned strategic
       turns matched with unchanged digests. Receipt and exact source diff:
       `out/oracle-validation/spherical-arena-damage-tyjxphz1/`.
+      Supplied blast execution: 12 focused and all 135 macOS ASan/UBSan
+      targets passed. The chained-blast regression verifies mutual shield
+      damage before source removal, the re-entry guard, stasis exclusion,
+      and the supplied RNG sequence. All 2,000 pinned strategic turns
+      matched with unchanged digests. Receipt and exact source diff:
+      `out/oracle-validation/supplied-blast-3o5vzo3h/`.
 
 ## Outstanding state/world propagation work queue
 

@@ -1,4 +1,6 @@
 #pragma once
+
+#include <span>
 #include <cstdint>
 
 namespace CMBTFIR2 { struct s_tactical_damage_environment; }
@@ -115,6 +117,9 @@ namespace CMBTFIRE {
 
     /** Finalizes ship destruction and identifies the live combat ship responsible when known. */
     void __cdecl Destroy_Ship_By(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx);
+    void Destroy_Supplied_Ship(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t death_state, int16_t (&ordnance)[15],
+        std::span<const int16_t, 2> explosion_widths, const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Fires all legal ready weapons from the source ship at the selected target. */
     int16_t __cdecl Fire_Ship(int16_t source_ship_idx, int16_t sx, int16_t sy, int16_t target_ship_idx, int16_t tx, int16_t ty, int16_t flag);

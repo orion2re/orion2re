@@ -909,6 +909,54 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "spherical damage uses supplied range,
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied spherical blasts resolve chained deaths before removing their sources") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
+    auto flyers = missiles;
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    units[2].x = units[3].x = 11;
+    units[3].stasis_source_idx = 0;
+    units[1].combat_status_flags = 1;
+    for (int i : {1, 2}) {
+        units[i].size_class = SHIP_SIZE_SMALL;
+        units[i].drive_current_hits = 0;
+        units[i].shield_type = 1;
+        units[i].shield_current_hits = 1;
+        for (int arc = 0; arc < 4; ++arc) units[i].shield_arc_current[arc] = 100;
+    }
+    test::s_saved_value engines{CMBTFIRE::broken_engine_explodes};
+    test::s_saved_value range{CMBTFIRE::spherical_range_to_ship};
+    test::s_saved_value explosion{CMBTFIR2::ship_explosion};
+    test::s_saved_value drive_hp{TECHDATA::hull_data[SHIP_SIZE_SMALL].drive_hp};
+    test::s_saved_value shield_class{TECHDATA::shields[1].shield_class};
+    CMBTFIRE::broken_engine_explodes = 1;
+    CMBTFIRE::spherical_range_to_ship.drive_explosion = 5;
+    CMBTFIR2::ship_explosion.drive_damage_multiplier = 1;
+    TECHDATA::hull_data[SHIP_SIZE_SMALL].drive_hp = 1;
+    TECHDATA::shields[1].shield_class = 0;
+    int16_t ordnance[15]{100, 100};
+    constexpr int16_t widths[]{120, 180};
+    CMBTFIRE::Destroy_Supplied_Ship(*world, *arena, 1, 3, ordnance, widths, {});
+    DOCTEST_CHECK(units[1].unit_status == 5);
+    DOCTEST_CHECK(units[2].unit_status == 5);
+    for (int i : {1, 2}) {
+        int shield_total = 0;
+        for (int arc = 0; arc < 4; ++arc) shield_total += units[i].shield_arc_current[arc];
+        DOCTEST_CHECK(shield_total == 399);
+        DOCTEST_CHECK((units[i].armor_remaining == 1000));
+    }
+    DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(2));
+    DOCTEST_CHECK(units[1].combat_status_flags == 1);
+    DOCTEST_CHECK(units[2].combat_status_flags == 0);
+    DOCTEST_CHECK(units[3].unit_status == 0);
+    DOCTEST_CHECK((units[3].armor_remaining == 1000));
+    DOCTEST_CHECK(combat[1].unit_status == 0);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+}
+
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{};

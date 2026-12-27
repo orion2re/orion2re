@@ -54,6 +54,7 @@ namespace TEST_CMBTSPEC {
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         memset(&animation, 0, sizeof(animation));
         animation.width = 100;
+        for (auto& ship : combat_data) ship.stasis_source_idx = COMBAT_SHIP_NONE;
         animation.height = 100;
         MOX::draw_ship_bitmap = MOX::ship_bitmap = MOX::combat_bitmap = &animation;
         MOX::small_tractor_seg = &animation;
@@ -400,6 +401,11 @@ namespace CMBTMOV1 {
 }
 
 namespace CMBTFIRE {
+    int16_t Combat_Ship_Death_Type(const s_combat_data&) { return 0; }
+
+    void Destroy_Supplied_Ship(game::s_game_state&, game::s_combat_context&, int16_t, int16_t,
+        int16_t (&)[15], std::span<const int16_t, 2>, const CMBTFIR2::s_tactical_damage_environment&) {}
+
     bool __cdecl Spherical_Effect_In_Range(
         int16_t, int16_t, int16_t, SPHERICAL_EFFECT) {
         return true;

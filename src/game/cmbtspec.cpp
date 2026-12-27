@@ -1670,6 +1670,62 @@ namespace CMBTSPEC {
         }
     }
 
+    struct s_spherical_target {
+        int16_t ship_idx;
+        int16_t tile_distance;
+        int32_t distance_sq;
+    };
+
+    static int16_t Collect_Spherical_Targets(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t source, int16_t center_x, int16_t center_y, int16_t view_x, int16_t view_y,
+        int16_t type, s_spherical_target (&targets)[MAX_COMBAT_SHIPS]) {
+        const auto effect = Spherical_Effect_From_Type(type);
+        int16_t count = 0;
+        for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
+            const auto& ship = combat.combat_data[i];
+            if (i == source || ship.unit_status != 0 || ship.stasis_source_idx != COMBAT_SHIP_NONE || ship.special_status_flag == 4) continue;
+            if (!CMBTFIRE::Spherical_Effect_In_Range(world, combat, source, i, TARGET_TYPE_SHIP, effect)) continue;
+            int16_t x, y;
+            COMBINIT::Ship_Center_Offsets(world, combat, i, &x, &y);
+            x += (ship.x - view_x) * 20;
+            y += (ship.y - view_y) * 20;
+            const int32_t dx = x - center_x, dy = y - center_y;
+            targets[count++] = {i, (int16_t)(std::max(abs(dx), abs(dy)) / 20), dx * dx + dy * dy};
+        }
+        return count;
+    }
+
+    void Resolve_Supplied_Spherical_Effect(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t effect_x, int16_t effect_y, int16_t type, int16_t shot_count,
+        int16_t (&ordnance)[15], std::span<const int16_t, 2> explosion_widths,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
+        if (source < 0 || source >= combat.combat_total_ship_count || type < 0 || type > 4 ||
+            explosion_widths[0] < 2 || explosion_widths[1] < 2) return;
+        int16_t x, y;
+        COMBINIT::Ship_Center_Offsets(world, combat, source, &x, &y);
+        x += effect_x;
+        y += effect_y;
+        const int32_t radius = type >= 3 ? explosion_widths[type - 3] / 2 : 0;
+        const int32_t radius_sq = radius * radius;
+        s_spherical_target targets[MAX_COMBAT_SHIPS];
+        const auto count = Collect_Spherical_Targets(world, combat, source, x, y, 0, 0, type, targets);
+
+        Apply_Spherical_Flyer_Damage(world, combat, source, x, y, type, shot_count, radius_sq, ordnance);
+        for (int16_t i = 0; i < count; ++i) {
+            const auto& target = targets[i];
+            int16_t damage, shield_damage;
+            Apply_Spherical_Ship_Damage(world, combat, source, target.ship_idx, type, shot_count,
+                target.distance_sq, radius_sq, ordnance, environment, damage, shield_damage);
+        }
+        for (int16_t i = 0; i < count; ++i) {
+            const auto idx = targets[i].ship_idx;
+            const auto& ship = combat.combat_data[idx];
+            if (ship.unit_status != 0) continue;
+            const auto death = CMBTFIRE::Combat_Ship_Death_Type(ship);
+            if (death != 0) CMBTFIRE::Destroy_Supplied_Ship(world, combat, idx, death, ordnance, explosion_widths, environment);
+        }
+    }
+
     void __cdecl Do_Spherical_SFX(int16_t source_ship_idx, int16_t effect_x, int16_t effect_y, int16_t effect_type, int16_t shot_count) {
         static const int16_t anim_frames[125] = {
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xd, 0xd, 0x16, 0x2e, 0x3d, 0x3d, 0x56, 0x5f, 0x6b, 0x72, 0x76, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xd, 0x10, 0x19, 0x1e, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0, 0, 0xb, 0x15, 0x2d, 0x40, 0x41, 0x55, 0x61, 0x6c, 0x73, 0x73, 0, 0, 0};
@@ -1690,8 +1746,6 @@ namespace CMBTSPEC {
         COLONY::Load_Ship_Bitm();
 
         int16_t sfx_type = effect_type;
-        const CMBTFIRE::SPHERICAL_EFFECT spherical_effect =
-            Spherical_Effect_From_Type(sfx_type);
         bool draw_ships_collapsing_flag = true;
         void* remap_colors = nullptr;
 
@@ -1745,43 +1799,11 @@ namespace CMBTSPEC {
         int16_t frame_count = animate::Get_Animation_Frame_Count(anim);
         int32_t radius_sq = (width / 2) * (width / 2);
 
-        int16_t ship_indices[MAX_COMBAT_SHIPS];
-        int16_t ship_dist_ratios[MAX_COMBAT_SHIPS];
-        int32_t ship_dist_sq[MAX_COMBAT_SHIPS];
-        int32_t ships_in_range_count = 0;
-
-        if (MOX::combat_total_ship_count > 1) {
-            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                if (MOX::combat_data[i].unit_status == 0 &&
-                    CMBTMOV1::Ship_Is_In_Stasis(i) == 0 &&
-                    i != source_ship_idx &&
-                    MOX::combat_data[i].special_status_flag != 4) {
-                    int16_t cx, cy;
-                    CMBTDRW1::Get_Ship_Center_Draw_XY(i, &cx, &cy);
-                    int32_t dx = (int32_t)cx - center_x;
-                    int32_t dy = (int32_t)cy - center_y;
-                    int32_t dist_sq = dx * dx + dy * dy;
-
-                    if (CMBTFIRE::Spherical_Effect_In_Range(
-                            source_ship_idx, i, TARGET_TYPE_SHIP, spherical_effect)) {
-                        int32_t abs_dy = dy;
-                        if (abs_dy < 0) abs_dy = -abs_dy;
-                        int32_t abs_dx = dx;
-                        if (abs_dx < 0) abs_dx = -abs_dx;
-
-                        int32_t max_d = abs_dy;
-                        if (abs_dx > abs_dy) {
-                            max_d = abs_dx;
-                        }
-
-                        ship_indices[ships_in_range_count] = i;
-                        ship_dist_sq[ships_in_range_count] = dist_sq;
-                        ship_dist_ratios[ships_in_range_count] = (int16_t)(max_d / 20);
-                        ships_in_range_count++;
-                    }
-                }
-            }
-        }
+        auto& world = game::current_state;
+        auto& combat = game::current_combat;
+        s_spherical_target targets[MAX_COMBAT_SHIPS];
+        const auto ships_in_range_count = Collect_Spherical_Targets(world, combat, source_ship_idx, center_x, center_y,
+            MOX::cur_combat_x, MOX::cur_combat_y, sfx_type, targets);
 
         COMBINIT::Ship_Center_Offsets(source_ship_idx, &center_dx_2, &center_dy_2);
 
@@ -1824,11 +1846,11 @@ namespace CMBTSPEC {
                     for (int32_t j = 0; j < ships_in_range_count; ++j) {
                         bool draw_ship = true;
                         if ((sfx_type == 0 || sfx_type == 1 || sfx_type == 2) &&
-                            ((frame < 5 && ship_dist_ratios[j] == 1) ||
-                                (frame > 0 && frame < 7 && ship_dist_ratios[j] == 2) ||
-                                (frame > 4 && frame < 13 && ship_dist_ratios[j] == 3) ||
-                                (frame > 8 && ship_dist_ratios[j] == 4))) {
-                            int16_t ship_idx = ship_indices[j];
+                            ((frame < 5 && targets[j].tile_distance == 1) ||
+                                (frame > 0 && frame < 7 && targets[j].tile_distance == 2) ||
+                                (frame > 4 && frame < 13 && targets[j].tile_distance == 3) ||
+                                (frame > 8 && targets[j].tile_distance == 4))) {
+                            int16_t ship_idx = targets[j].ship_idx;
                             int16_t cx = MOX::combat_data[ship_idx].x - MOX::cur_combat_x;
                             cx = cx * 20 - 3 + (int16_t)game_random::Cosmetic_Random(5);
                             int16_t cy = MOX::combat_data[ship_idx].y - MOX::cur_combat_y;
@@ -1836,13 +1858,13 @@ namespace CMBTSPEC {
                             CMBTDRW1::Draw_Ship(ship_idx, cx, cy);
                             draw_ship = false;
                         } else if (sfx_type != 0 && sfx_type != 1) {
-                            int32_t dist_sq = ship_dist_sq[j];
-                            int32_t size_bonus = (int32_t)MOX::combat_data[ship_indices[j]].size_class * 25;
+                            int32_t dist_sq = targets[j].distance_sq;
+                            int32_t size_bonus = (int32_t)MOX::combat_data[targets[j].ship_idx].size_class * 25;
                             int32_t max_dist = frame_val_sq + size_bonus;
 
                             if (dist_sq <= max_dist) {
                                 if (frame_val < 85 || (frame_val >= 85 && dist_sq <= frame_val_sq - 625)) {
-                                    int16_t ship_idx = ship_indices[j];
+                                    int16_t ship_idx = targets[j].ship_idx;
                                     int16_t cx = MOX::combat_data[ship_idx].x - MOX::cur_combat_x;
                                     cx = cx * 20 - 3 + (int16_t)game_random::Cosmetic_Random(5);
                                     int16_t cy = MOX::combat_data[ship_idx].y - MOX::cur_combat_y;
@@ -1854,7 +1876,7 @@ namespace CMBTSPEC {
                         }
 
                         if (draw_ship) {
-                            int16_t ship_idx = ship_indices[j];
+                            int16_t ship_idx = targets[j].ship_idx;
                             int16_t cx = (MOX::combat_data[ship_idx].x - MOX::cur_combat_x) * 20;
                             int16_t cy = (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20;
                             CMBTDRW1::Draw_Ship(ship_idx, cx, cy);
@@ -1911,17 +1933,15 @@ namespace CMBTSPEC {
             MOX::dont_draw_ship = -1;
         }
 
-        auto& world = game::current_state;
-        auto& combat = game::current_combat;
         Apply_Spherical_Flyer_Damage(world, combat, source_ship_idx,
             center_x + MOX::cur_combat_x * 20, center_y + MOX::cur_combat_y * 20,
             sfx_type, shot_count, radius_sq, MOX::ordnance_bonus);
 
         for (int32_t j = 0; j < ships_in_range_count; ++j) {
             int16_t damage_out, struct_damage;
-            const int16_t ship_idx = ship_indices[j];
+            const int16_t ship_idx = targets[j].ship_idx;
             Apply_Spherical_Ship_Damage(world, combat, source_ship_idx, ship_idx, sfx_type, shot_count,
-                ship_dist_sq[j], radius_sq, MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment(), damage_out, struct_damage);
+                targets[j].distance_sq, radius_sq, MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment(), damage_out, struct_damage);
 
             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                 BEAMS::Add_Damage_Indicator_For_Ship(
@@ -1939,7 +1959,7 @@ namespace CMBTSPEC {
         }
 
         for (int32_t j = 0; j < ships_in_range_count; ++j) {
-            int16_t ship_idx = ship_indices[j];
+            int16_t ship_idx = targets[j].ship_idx;
             if (MOX::combat_data[ship_idx].unit_status == 0) {
                 int16_t dead = CMBTFIRE::Is_Combat_Ship_Dead(ship_idx);
                 if (dead != 0) {

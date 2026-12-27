@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 namespace game { struct s_game_state; struct s_combat_context; }
 namespace CMBTFIR2 { struct s_tactical_damage_environment; }
 #include <cstdint>
@@ -99,6 +101,11 @@ namespace CMBTSPEC {
      * @param shot_count Damage-strength shot count for the effect.
      */
     void __cdecl Do_Spherical_SFX(int16_t source_ship_idx, int16_t effect_x, int16_t effect_y, int16_t effect_type, int16_t shot_count);
+    // Explosion widths are the loaded animation widths for effect types 3 and 4.
+    void Resolve_Supplied_Spherical_Effect(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t effect_x, int16_t effect_y, int16_t type, int16_t shot_count,
+        int16_t (&ordnance)[15], std::span<const int16_t, 2> explosion_widths,
+        const CMBTFIR2::s_tactical_damage_environment& environment);
     void Apply_Spherical_Flyer_Damage(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int32_t center_x, int32_t center_y, int16_t type, int16_t shot_count,
         int32_t radius_sq, const int16_t (&ordnance)[15]);

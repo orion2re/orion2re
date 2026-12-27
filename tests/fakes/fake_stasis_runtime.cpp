@@ -515,6 +515,10 @@ namespace strings {
 }
 
 namespace CMBTSPEC {
+    void Resolve_Supplied_Spherical_Effect(game::s_game_state&, game::s_combat_context&,
+        int16_t, int16_t, int16_t, int16_t, int16_t, int16_t (&)[15], std::span<const int16_t, 2>,
+        const CMBTFIR2::s_tactical_damage_environment&) {}
+
     void __cdecl Destroy_Ship_FX(
         int16_t ship_idx, int16_t, int16_t, int16_t explosion_type) {
         destroy_fx_type = explosion_type;
