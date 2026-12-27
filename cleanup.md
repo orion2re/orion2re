@@ -62,6 +62,11 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             impact and firing calls. Motion hooks only time or draw frames.
       - [x] Remove `clear_trace` and the write-only `ken_trace`; nebula state
             remains an ordinary damage input.
+      - [x] Remove the travel, unit-impact, and ordnance-volley callback
+            bundles. Call live impact and final fire directly; supplied
+            arrivals handle ordinary ship ordnance and fighter sorties with
+            beam point defense. Planet, shuttle, non-fighter flyer-on-flyer,
+            and special final-fire paths still need their live rules.
 - [ ] **C04 — Runtime and publication.** Remove staged Lua world/identity
       rebinding by giving the real consumers explicit ownership; stage snapshot
       receive before publishing. Keep atomicity, stale-handle checks, existing
@@ -95,6 +100,11 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       unchanged digests. Tests use real strategic bombardment and encounter
       resolution. Receipt and exact source diff:
       `out/oracle-validation/direct-colony-rules-evhiymlq/`.
+      Direct projectile rules: 12 focused and all 135 macOS ASan/UBSan
+      targets passed. The tactical tests exercise actual fighter interception,
+      enveloping damage, and live/supplied launch-to-impact parity. All 2,000
+      pinned strategic turns matched with unchanged digests. Receipt and exact
+      source diff: `out/oracle-validation/direct-projectile-rules-0ert65i5/`.
 
 ## Outstanding state/world propagation work queue
 
@@ -303,11 +313,12 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
     - [x] Share flyer slot allocation, launch initialization, opening flight,
           and stack merge with a supplied-arena beam and flyer action. Preserve
           torpedo cooldown and ammo spending even when allocation fails. The
-          caller supplies geometry. The remaining impact injection is C03.
+          caller supplies geometry and loadout; supported arrivals resolve
+          directly.
     - [x] Resolve ordinary missile and torpedo impacts on non-planet ships
           in the supplied arena: lightning, approach bearing, evasion, volley
-          damage, and direct flyer retirement. Final defensive fire still has
-          an injected rule (C03); report ship death to the caller.
+          damage, and direct flyer retirement. Run supplied beam point defense
+          directly and report ship death to the caller.
     - [x] Share final-fire slot selection and beam damage to flyers. Run
           point-defense beams in the supplied arena, preserving temporary
           weapon masks, pending kills, and impact RNG order.

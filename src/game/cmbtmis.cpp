@@ -82,17 +82,26 @@ namespace CMBTMIS {
         return CMBTMIS::On_Combat_Screen(missile->x / 20, missile->y / 20);
     }
 
-    char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist) {
-        const auto resolve = +[](game::s_game_state&, game::s_combat_context&, int16_t index, int16_t x, int16_t y) {
-            Resolve_Missile(index, x, y);
-        };
-        return Move_Missile(game::current_state, game::current_combat, MOX::ordnance_bonus,
-            missile_idx, target_x, target_y, move_dist, {*resolve});
+    static void Resolve_Supplied_Arrival(game::s_game_state& world, game::s_combat_context& combat,
+        const CMBTAI::s_flyer_loadout& loadout, int16_t index, int16_t x, int16_t y,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
+        const auto& flyer = combat.missile[index];
+        if (flyer.type <= WEAPON_NO_WEAPONS) return;
+        s_unit_impact_site site{x, y, 0, 0};
+        if (flyer.target_is_missile == 0 && flyer.target_unit_idx > 0 && flyer.target_unit_idx < combat.combat_total_ship_count) {
+            COMBINIT::Ship_Center_Offsets(world, combat, flyer.target_unit_idx, &site.target_offset_x, &site.target_offset_y);
+        }
+        if (TECHDATA::weapons[flyer.type].type == WEAPON_TYPE_FIGHTER) {
+            Resolve_Fighter_Impact(world, combat, index, loadout, site, environment);
+        } else {
+            Resolve_Unit_Ordnance_Impact(world, combat, index, loadout, site, environment);
+        }
     }
 
-    char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
-        const int16_t (&ordnance)[15], int16_t missile_idx, int16_t target_x, int16_t target_y,
-        int16_t move_dist, const s_missile_travel_effects& effects) {
+    template<bool live>
+    static char Advance_Missile(game::s_game_state& world, game::s_combat_context& combat,
+        const CMBTAI::s_flyer_loadout& loadout, int16_t missile_idx, int16_t target_x, int16_t target_y,
+        int16_t move_dist, const CMBTFIR2::s_tactical_damage_environment& environment) {
         auto* missile = &combat.missile[missile_idx];
         int16_t type = missile->type;
         char hit_flag = 0;
@@ -119,8 +128,9 @@ namespace CMBTMIS {
             for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
                 auto* other = &combat.missile[i];
                 if (other->type > WEAPON_NO_WEAPONS && other->target_is_missile == 1 && other->target_unit_idx == missile_idx) {
-                    if (Move_Missile(world, combat, ordnance, i, missile->x, missile->y, dist, effects)) {
-                        effects.resolve(world, combat, i, missile->x, missile->y);
+                    if (Advance_Missile<live>(world, combat, loadout, i, missile->x, missile->y, dist, environment)) {
+                        if constexpr (live) Resolve_Missile(i, missile->x, missile->y);
+                        else Resolve_Supplied_Arrival(world, combat, loadout, i, missile->x, missile->y, environment);
                     }
                 }
             }
@@ -163,7 +173,7 @@ namespace CMBTMIS {
             hit_flag == 0 &&
             (missile->specials & WEAPON_MOD_FLAG_NO_RANGE_DISSIPATION) == 0) {
             const auto owner = missile->owner.get();
-            int64_t bonus = ordnance[owner.code];
+            int64_t bonus = loadout.ordnance[owner.code];
             if (missile->specials & WEAPON_MOD_FLAG_OVERLOADED) {
                 bonus += 50;
             }
@@ -188,6 +198,18 @@ namespace CMBTMIS {
         }
 
         return hit_flag;
+    }
+
+    char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist) {
+        return Advance_Missile<true>(game::current_state, game::current_combat,
+            {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type},
+            missile_idx, target_x, target_y, move_dist, CMBTFIR2::Live_Damage_Environment());
+    }
+
+    char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
+        const CMBTAI::s_flyer_loadout& loadout, int16_t missile_idx, int16_t target_x, int16_t target_y,
+        int16_t move_dist, const CMBTFIR2::s_tactical_damage_environment& environment) {
+        return Advance_Missile<false>(world, combat, loadout, missile_idx, target_x, target_y, move_dist, environment);
     }
 
     void __cdecl Coord_Movement(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t step, int16_t* out_x, int16_t* out_y) {
@@ -219,9 +241,9 @@ namespace CMBTMIS {
             target_y);
     }
 
-    template<class Can_Envelop, class Apply_Damage>
+    template<bool legacy_target>
     static s_ordnance_damage Apply_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, const s_ordnance_impact& hit, Can_Envelop can_envelop, Apply_Damage apply_damage) {
+        int16_t missile_idx, const s_ordnance_impact& hit, const CMBTFIR2::s_tactical_damage_environment& environment) {
         auto& flyer = combat.missile[missile_idx];
         const auto& target = combat.combat_data[hit.target];
         s_ordnance_damage total{};
@@ -239,11 +261,18 @@ namespace CMBTMIS {
             const auto apply = [&](int16_t arc) {
                 int16_t absorbed = hit.damage;
                 int16_t internal = 0;
-                apply_damage(arc, absorbed, internal);
+                const auto emissions = hit.specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE;
+                if constexpr (legacy_target) {
+                    CMBTFIRE::Apply_Ship_Damage(hit.target, &absorbed, &internal, arc, hit.specials, hit.weapon_flags, 0, 0, emissions);
+                } else {
+                    CMBTFIRE::Apply_Unit_Damage(world, combat, hit.target, &absorbed, &internal, arc,
+                        hit.specials, hit.weapon_flags, 0, 0, emissions, environment);
+                }
                 total.absorbed += absorbed;
                 total.internal += internal;
             };
-            if ((hit.specials & WEAPON_MOD_FLAG_ENVELOPING) && can_envelop()) {
+            if ((hit.specials & WEAPON_MOD_FLAG_ENVELOPING) &&
+                (!legacy_target || CMBTFIRE::Enveloping_Applies_To_Target(hit.target))) {
                 for (int16_t arc = 0; arc < 4; ++arc) apply(arc);
             } else {
                 apply(hit.shield);
@@ -253,12 +282,9 @@ namespace CMBTMIS {
     }
 
     s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects) {
-        return Apply_Ordnance_Volley(world, combat, missile_idx, hit,
-            [&] { return effects.enveloping_applies(combat, hit.target); },
-            [&](int16_t arc, int16_t& damage, int16_t& shield) {
-                effects.apply(world, combat, hit, arc, damage, shield);
-            });
+        int16_t missile_idx, const s_ordnance_impact& hit, const CMBTFIR2::s_tactical_damage_environment& environment) {
+        if (hit.target <= 0 || hit.target >= combat.combat_total_ship_count) return {};
+        return Apply_Ordnance_Volley<false>(world, combat, missile_idx, hit, environment);
     }
 
     static void Apply_Impact_Lightning(game::s_game_state& world, s_missile& missile) {
@@ -313,9 +339,20 @@ namespace CMBTMIS {
         return static_cast<int16_t>(std::min<int64_t>(damage, INT16_MAX));
     }
 
-    s_unit_impact_result Resolve_Unit_Ordnance_Impact(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, const int16_t (&ordnance)[15], const s_unit_impact_site& site,
-        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects) {
+    static void Defend_Supplied_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t target, int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
+        if (COMBINIT::Has_Operational_Combat_Special(combat.combat_data[target], SPECIAL_LIGHTNING_FIELD)) {
+            Apply_Impact_Lightning(world, combat.missile[missile_idx]);
+        }
+        CMBTFIR2::Final_Beam_Fire(world, combat, target, missile_idx, site.target_offset_x, site.target_offset_y,
+            site.is_seeking, environment.in_nebula != 0, loadout);
+    }
+
+    template<bool live>
+    static s_unit_impact_result Resolve_Unit_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
         auto& missile = combat.missile[missile_idx];
         const int16_t target = missile.target_unit_idx;
         const int16_t type = missile.type;
@@ -328,11 +365,17 @@ namespace CMBTMIS {
         const uint16_t specials = missile.specials;
         const uint16_t flags = TECHDATA::weapons[type].natural_mods;
 
-        if (COMBINIT::Has_Operational_Combat_Special(unit, SPECIAL_LIGHTNING_FIELD)) {
-            Apply_Impact_Lightning(world, missile);
-            if (effects.show_lightning) effects.show_lightning(target, missile_idx, site.x, site.y);
+        if constexpr (live) {
+            if (COMBINIT::Has_Operational_Combat_Special(unit, SPECIAL_LIGHTNING_FIELD)) {
+                Apply_Impact_Lightning(world, missile);
+                if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
+                    CMBTSPEC::Lightning_Field(target, missile_idx, site.x, site.y);
+                }
+            }
+            CMBTFIR2::Final_Fire(target, site.x, site.y, missile_idx, site.is_seeking);
+        } else {
+            Defend_Supplied_Impact(world, combat, target, missile_idx, loadout, site, environment);
         }
-        if (effects.final_fire) effects.final_fire(world, combat, target, missile_idx, site);
 
         const auto point = Missile_Approach_Point(combat, missile_idx);
         const int16_t bearing = CMBTDRW1::Relative_Bearing_From_Center(unit,
@@ -346,15 +389,17 @@ namespace CMBTMIS {
         }
         if (specials & WEAPON_MOD_FLAG_MIRV) missile.quantity *= 4;
 
-        const int16_t damage = Prepare_Ordnance_Damage(world, missile, target, type, specials, ordnance);
-        const auto total = Apply_Ordnance_Volley(world, combat, missile_idx,
-            {target, shield, damage, evade, specials, flags}, [] { return true; },
-            [&](int16_t arc, int16_t& hull, int16_t& absorbed) {
-                CMBTFIRE::Apply_Unit_Damage(world, combat, target, &hull, &absorbed, arc, specials, flags,
-                    0, 0, specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE, environment);
-            });
+        const int16_t damage = Prepare_Ordnance_Damage(world, missile, target, type, specials, loadout.ordnance);
+        const auto total = Resolve_Ordnance_Volley(world, combat, missile_idx,
+            {target, shield, damage, evade, specials, flags}, environment);
         Kill_Missile(world, combat, missile_idx);
         return {total, shield_hit_dir, CMBTFIRE::Combat_Ship_Death_Type(unit), true};
+    }
+
+    s_unit_impact_result Resolve_Unit_Ordnance_Impact(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
+        return Resolve_Unit_Impact<false>(world, combat, missile_idx, loadout, site, environment);
     }
 
     static int16_t Weakest_Shield(const s_combat_data& unit);
@@ -381,7 +426,7 @@ namespace CMBTMIS {
 
     s_fighter_impact_result Resolve_Fighter_Impact(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
-        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects) {
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
         auto& fighter = combat.missile[missile_idx];
         const int16_t type = fighter.type;
         const int16_t target = fighter.target_unit_idx;
@@ -395,11 +440,7 @@ namespace CMBTMIS {
         int16_t shield = 0;
         if (targets_flyer == 0) {
             const auto& unit = combat.combat_data[target];
-            if (COMBINIT::Has_Operational_Combat_Special(unit, SPECIAL_LIGHTNING_FIELD)) {
-                Apply_Impact_Lightning(world, fighter);
-                if (effects.show_lightning) effects.show_lightning(target, missile_idx, site.x, site.y);
-            }
-            if (effects.final_fire) effects.final_fire(world, combat, target, missile_idx, site);
+            Defend_Supplied_Impact(world, combat, target, missile_idx, loadout, site, environment);
             shield = Weakest_Shield(unit);
         }
         if (fighter.quantity <= 0) {
@@ -491,18 +532,8 @@ namespace CMBTMIS {
         if (unit_ordnance) {
             s_unit_impact_site site{x, y, 0, 0, is_seeking};
             COMBINIT::Ship_Center_Offsets(target_unit_idx, &site.target_offset_x, &site.target_offset_y);
-            const s_unit_impact_effects effects{
-                [](int16_t target, int16_t index, int16_t x, int16_t y) {
-                    if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                        CMBTSPEC::Lightning_Field(target, index, x, y);
-                    }
-                },
-                [](game::s_game_state&, game::s_combat_context&, int16_t target, int16_t index, const s_unit_impact_site& site) {
-                    CMBTFIR2::Final_Fire(target, site.x, site.y, index, site.is_seeking);
-                },
-            };
-            const auto impact = Resolve_Unit_Ordnance_Impact(game::current_state, game::current_combat,
-                missile_idx, MOX::ordnance_bonus, site, CMBTFIR2::Live_Damage_Environment(), effects);
+            const auto impact = Resolve_Unit_Impact<true>(game::current_state, game::current_combat, missile_idx,
+                {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, site, CMBTFIR2::Live_Damage_Environment());
             if (!impact.reached_volley) return 0;
             shield_hit_dir = impact.shield_hit_dir;
             dmg_accum = impact.damage.absorbed;
@@ -521,18 +552,8 @@ namespace CMBTMIS {
         } else {
             const auto damage = Prepare_Ordnance_Damage(game::current_state, *missile, target_unit_idx,
                 type, specials, MOX::ordnance_bonus);
-            const s_ordnance_impact_effects effects{
-                *+[](const game::s_combat_context&, int16_t target) {
-                    return CMBTFIRE::Enveloping_Applies_To_Target(target);
-                },
-                *+[](game::s_game_state&, game::s_combat_context&, const s_ordnance_impact& hit,
-                    int16_t arc, int16_t& absorbed, int16_t& internal) {
-                    CMBTFIRE::Apply_Ship_Damage(hit.target, &absorbed, &internal, arc,
-                        hit.specials, hit.weapon_flags, 0, 0, hit.specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE);
-                },
-            };
-            const auto result = Resolve_Ordnance_Volley(game::current_state, game::current_combat, missile_idx,
-                {target_unit_idx, shield_idx, damage, evade, specials, weapon_flags}, effects);
+            const auto result = Apply_Ordnance_Volley<true>(game::current_state, game::current_combat, missile_idx,
+                {target_unit_idx, shield_idx, damage, evade, specials, weapon_flags}, CMBTFIR2::Live_Damage_Environment());
             dmg_accum = result.absorbed;
             sys_dmg_accum = result.internal;
             Kill_Missile(missile_idx);
@@ -1136,7 +1157,8 @@ namespace CMBTMIS {
 
     void Launch_Flyer(game::s_game_state& world, game::s_combat_context& combat, int16_t source_idx,
         int16_t target_idx, int16_t weapon_slot, int16_t targets_flyer,
-        const int16_t (&ordnance)[15], const s_tactical_launch& launch) {
+        const CMBTAI::s_flyer_loadout& loadout, const s_tactical_launch& launch,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
         const auto index = Next_Missile_Id(combat, combat.combat_data[source_idx].owner);
         if (index == -1) return;
         auto geometry = launch.geometry;
@@ -1145,9 +1167,9 @@ namespace CMBTMIS {
         const auto limit = Prepare_Launch_Flight(combat.missile[index]);
         Run_Launch_Flight(combat, index, target_idx, targets_flyer, limit,
             [&](int16_t step) {
-                return Move_Missile(world, combat, ordnance, index, geometry.target_x, geometry.target_y, step, launch.travel);
+                return Move_Missile(world, combat, loadout, index, geometry.target_x, geometry.target_y, step, environment);
             }, [](int16_t, bool) {}, [&] { Retarget_Missile(world, combat, index); },
-            [&] { launch.travel.resolve(world, combat, index, geometry.target_x, geometry.target_y); });
+            [&] { Resolve_Supplied_Arrival(world, combat, loadout, index, geometry.target_x, geometry.target_y, environment); });
         Merge_Missile(world, combat, index, true);
     }
 

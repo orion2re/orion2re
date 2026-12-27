@@ -235,36 +235,40 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "rotation presents all moved pursuers 
     DOCTEST_CHECK((missiles[3].type == WEAPON_NO_WEAPONS && missiles[6].type == WEAPON_NO_WEAPONS));
 }
 
-DOCTEST_TEST_CASE("supplied flyer travel resolves interceptors before the parent clamps its approach") {
-    auto world = std::make_unique<game::s_game_state>();
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied flyer travel resolves a real interceptor during the parent's approach") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
     auto arena = std::make_unique<game::s_combat_context>();
-    std::array<s_combat_data, 2> units{};
+    std::array<s_combat_data, 2> units{combat[1], combat[2]};
     std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
     arena->missile = flyers.data();
     units[1].size_class = SHIP_SIZE_SMALL;
     flyers[0].type = WEAPON_NUCLEAR_MISSILE;
+    flyers[0].quantity = 2;
     flyers[0].target_unit_idx = 1;
     flyers[0].travel_dist = 20;
     flyers[5].type = WEAPON_INTERCEPTOR;
+    flyers[5].is_active = 1;
+    flyers[5].quantity = 1;
+    flyers[5].fighter_count = 1;
     flyers[5].target_is_missile = 1;
     flyers[5].target_unit_idx = 0;
     flyers[5].travel_dist = 20;
-    constexpr int16_t ordnance[15]{};
+    constexpr int16_t ordnance[15]{100, 100};
+    constexpr int16_t weapons[9]{WEAPON_LASER_CANNON};
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
+    TECHDATA::weapons[WEAPON_LASER_CANNON].min_damage = TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 10;
+    test::s_saved_value offense{CMBTMIS::flyer_combat_modifier};
+    test::s_saved_value hits{CMBTMIS::flyer_hit_points};
+    CMBTMIS::flyer_combat_modifier.fighters_offense_bonus = 500;
+    CMBTMIS::flyer_hit_points.nuclear_missile = 1;
     const auto live = game::current_combat.missile;
     const auto live_bearing = game::current_combat.incoming_valid[0];
-    const CMBTMIS::s_missile_travel_effects effects{
-        *+[](game::s_game_state&, game::s_combat_context& combat, int16_t index, int16_t x, int16_t y) {
-            DOCTEST_CHECK(index == 5);
-            DOCTEST_CHECK(x == 10);
-            DOCTEST_CHECK(y == 0);
-            DOCTEST_CHECK((combat.missile[0].x == 10));
-            combat.missile[index].type = 0;
-        },
-    };
-    DOCTEST_CHECK(CMBTMIS::Move_Missile(*world, *arena, ordnance, 0, 10, 0, 10, effects) == 1);
-    DOCTEST_CHECK((flyers[5].type == 0));
+    DOCTEST_CHECK(CMBTMIS::Move_Missile(*world, *arena, {ordnance, weapons, weapons}, 0, 10, 0, 10, {}) == 1);
+    DOCTEST_CHECK((flyers[0].quantity == 1));
+    DOCTEST_CHECK(flyers[5].fighter_count == 0);
     DOCTEST_CHECK((flyers[0].x == 7));
     DOCTEST_CHECK((flyers[0].travel_dist == 10));
     const auto [x, y] = CMBTMIS::Missile_Approach_Point(*arena, 0);
@@ -649,19 +653,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live 
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
     arena->missile = flyers.data();
-    const CMBTMIS::s_unit_impact_effects effects{
-        nullptr,
-        [](game::s_game_state& world, game::s_combat_context& combat, int16_t ship, int16_t flyer,
-            const CMBTMIS::s_unit_impact_site& site) {
-            const int16_t ordnance[15]{100, 100};
-            const int16_t no_fighter_loadout[9]{};
-            CMBTFIR2::Final_Beam_Fire(world, combat, ship, flyer, site.target_offset_x, site.target_offset_y,
-                site.is_seeking, false, {ordnance, no_fighter_loadout, no_fighter_loadout});
-        },
-    };
     const int16_t ordnance[15]{100, 100};
+    const int16_t no_fighter_loadout[9]{};
     const auto impact = CMBTMIS::Resolve_Unit_Ordnance_Impact(*world, *arena, 3,
-        ordnance, {210, 210, 10, 10, seeking}, {}, effects);
+        {ordnance, no_fighter_loadout, no_fighter_loadout}, {210, 210, 10, 10, seeking}, {});
     DOCTEST_CHECK(impact.reached_volley == !seeking);
     DOCTEST_CHECK((units[1].armor_remaining == (seeking ? 1000 : 980)));
     DOCTEST_CHECK(units[1].weapons[0].active == 0);
@@ -814,8 +809,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     arena->attacking_faction = MOX::attacking_faction;
     arena->defending_faction = MOX::defending_faction;
     const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
-    const CMBTMIS::s_unit_impact_effects effects{};
-    const auto impact = CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {210, 210, 10, 10}, {}, effects);
+    const auto impact = CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {210, 210, 10, 10}, {});
     DOCTEST_CHECK(impact.struck);
     DOCTEST_CHECK(impact.damage.absorbed == (intercept ? 1 : 100));
     DOCTEST_CHECK((units[1].armor_remaining == (intercept ? 1000 : 900)));
@@ -830,7 +824,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     DOCTEST_CHECK((flyers[4].type == missiles[4].type));
     DOCTEST_CHECK(world->random_seed == game_random::Get_Random_Seed());
 
-    CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {350, 210, 10, 10}, {}, effects);
+    CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {350, 210, 10, 10}, {});
     CMBTMIS::Resolve_Missile(3, 350, 210);
     DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS && missiles[3].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK(units[2].weapons[0].count == 1);
@@ -901,7 +895,7 @@ DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     DOCTEST_CHECK(game::current_combat.missile == live_flyers);
 }
 
-DOCTEST_TEST_CASE("ordnance volley draws from the supplied world and dispatches all envelope arcs in order") {
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "ordnance volley draws from the supplied world and damages all envelope arcs") {
     auto world = std::make_unique<game::s_game_state>();
     world->random_seed = 145;
     auto expected = std::make_unique<game::s_game_state>(*world);
@@ -913,29 +907,24 @@ DOCTEST_TEST_CASE("ordnance volley draws from the supplied world and dispatches 
     std::array<s_combat_data, 2> units{};
     std::array<s_missile, 1> flyers{};
     arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
     arena->missile = flyers.data();
-    flyers[0].quantity = 2;
+    flyers[0].quantity = 1;
     units[1].special_status_flag = 1;
+    units[1].shield_type = 1;
+    units[1].shield_current_hits = 1;
+    for (int i = 0; i < 4; ++i) units[1].shield_arc_current[i] = 100;
+    test::s_saved_value shield_class{TECHDATA::shields[1].shield_class};
+    TECHDATA::shields[1].shield_class = 0;
     struct_::Set_Bit_Field(units[1].special_device_flags, SPECIAL_DISPLACEMENT_DEVICE);
-    const CMBTMIS::s_ordnance_impact_effects effects{
-        *+[](const game::s_combat_context&, int16_t) { return true; },
-        *+[](game::s_game_state&, game::s_combat_context& combat, const CMBTMIS::s_ordnance_impact& hit,
-            int16_t arc, int16_t& absorbed, int16_t& internal) {
-            DOCTEST_CHECK(arc == combat.cur_ship);
-            DOCTEST_CHECK(hit.target == 1);
-            DOCTEST_CHECK(absorbed == 12);
-            ++combat.cur_ship;
-            internal = 3;
-            combat.missile[0].quantity = 0; // Finish this hit, but don't roll for a second missile.
-        },
-    };
     const auto live_seed = game_random::Get_Random_Seed();
     for (int i = 0; i < 3; ++i) game_random::Random(*expected, 100);
     const auto result = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0,
-        {1, 2, 12, 0, WEAPON_MOD_FLAG_ENVELOPING, 0}, effects);
+        {1, 2, 12, 0, WEAPON_MOD_FLAG_ENVELOPING, 0}, {});
     DOCTEST_CHECK(world->random_seed == expected->random_seed);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
-    DOCTEST_CHECK((arena->cur_ship == 4 && result.absorbed == 48 && result.internal == 12));
+    DOCTEST_CHECK((result.absorbed == 0 && result.internal == 48));
+    for (int i = 0; i < 4; ++i) DOCTEST_CHECK((units[1].shield_arc_current[i] == 88));
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage consume the same shield, armor and RNG") {
@@ -956,17 +945,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage con
     std::array<s_missile, 1> flyers{};
     flyers[0].quantity = 1;
     arena->missile = flyers.data();
-    const CMBTMIS::s_ordnance_impact_effects effects{
-        *+[](const game::s_combat_context&, int16_t) { return false; },
-        *+[](game::s_game_state& state, game::s_combat_context& context, const CMBTMIS::s_ordnance_impact& hit,
-            int16_t arc, int16_t& damage, int16_t& shield) {
-            CMBTFIRE::Apply_Unit_Damage(state, context, hit.target, &damage, &shield, arc,
-                hit.specials, hit.weapon_flags, 0, 0, 0, {});
-        },
-    };
     const auto seed = game_random::Get_Random_Seed();
     const auto expected_seed = Seed_After_Rolls(2); // Hit and internal selection; armor absorbs the rest.
-    const auto hit = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0, {2, 2, 14, 0, 0, 0}, effects);
+    const auto hit = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0, {2, 2, 14, 0, 0, 0}, {});
     DOCTEST_CHECK((target.armor_remaining == 1000));
     DOCTEST_CHECK((target.shield_arc_current[2] == 5));
     DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
@@ -1252,15 +1233,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     arena->missile = flyers.data();
     arena->incoming_valid[0] = true;
     arena->fighter_pursuit[0].valid = true;
-    const CMBTMIS::s_tactical_launch launch{{210, 210, 350, 210}, false,
-        {*+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
-            DOCTEST_FAIL("distant launch resolved an impact");
-        }}};
+    const CMBTMIS::s_tactical_launch launch{{210, 210, 350, 210}, false};
+    const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
     const auto bearing = CMBTDRW1::Relative_Bearing(1, 2);
     const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(1, 2),
         CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)), CMBTFIRE::Facing_Shield(bearing)};
     const auto action = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, CMBTDRW1::Get_Weapon_Arc(bearing),
-        geometry, MOX::ordnance_bonus, {}, launch);
+        geometry, loadout, {}, launch);
     DOCTEST_CHECK(action.shots_fired == 5);
     DOCTEST_CHECK((flyers[0].type == WEAPON_MERCULITE_MISSILE && flyers[0].x == 246));
     DOCTEST_CHECK_FALSE(arena->incoming_valid[0]);
@@ -1302,16 +1281,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a rea
     arena->combat_data = units.data();
     arena->combat_total_ship_count = units.size();
     arena->missile = flyers.data();
-    const CMBTMIS::s_tactical_launch launch{{210, 210, 230, 210}, false,
-        {*+[](game::s_game_state& world, game::s_combat_context& arena, int16_t flyer, int16_t x, int16_t y) {
-            const auto result = CMBTMIS::Resolve_Unit_Ordnance_Impact(world, arena, flyer,
-                MOX::ordnance_bonus, {x, y, 10, 10}, {}, {});
-            DOCTEST_CHECK(result.reached_volley);
-            DOCTEST_CHECK(result.damage.absorbed == 40);
-            DOCTEST_CHECK(result.death_type == 0);
-        }}};
+    const CMBTMIS::s_tactical_launch launch{{210, 210, 230, 210}, false};
+    const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
     const auto result = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, WEAPON_FIRING_ARC_ALL_SECTORS,
-        {1, 0, 0}, MOX::ordnance_bonus, {}, launch);
+        {1, 0, 0}, loadout, {}, launch);
     DOCTEST_CHECK(result.shots_fired == 1);
     DOCTEST_CHECK((units[2].armor_remaining == 960));
     DOCTEST_CHECK((flyers[0].type == WEAPON_NO_WEAPONS));
@@ -1347,20 +1320,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private ordnance runs lightning befor
     flyers[0].y = 210;
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
     struct_::Set_Bit_Field(units[2].special_device_flags, SPECIAL_LIGHTNING_FIELD);
-    const CMBTMIS::s_unit_impact_effects effects{
-        nullptr,
-        [](game::s_game_state&, game::s_combat_context& arena, int16_t target, int16_t flyer,
-            const CMBTMIS::s_unit_impact_site& site) {
-            DOCTEST_CHECK(target == 2);
-            DOCTEST_CHECK((arena.missile[flyer].quantity == 0));
-            DOCTEST_CHECK(site.is_seeking);
-            ++arena.combat_turn;
-        },
-    };
-    const auto result = CMBTMIS::Resolve_Unit_Ordnance_Impact(*world, *arena, 0, MOX::ordnance_bonus,
-        {350, 210, 10, 10, true}, {}, effects);
+    TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 20;
+    Set_Beam(0, 1);
+    units[2].weapons[0] = combat[1].weapons[0];
+    units[2].weapons[0].specials = WEAPON_MOD_FLAG_POINT_DEFENSE;
+    const auto result = CMBTMIS::Resolve_Unit_Ordnance_Impact(*world, *arena, 0,
+        {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {350, 210, 10, 10, true}, {});
     DOCTEST_CHECK_FALSE(result.reached_volley);
-    DOCTEST_CHECK(arena->combat_turn == 1);
+    DOCTEST_CHECK(units[2].weapons[0].shots_left == 1);
     DOCTEST_CHECK((flyers[0].type == WEAPON_NO_WEAPONS));
     DOCTEST_CHECK((units[2].armor_remaining == 1000));
     DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(2));

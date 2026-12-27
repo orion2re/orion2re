@@ -282,7 +282,7 @@ namespace CMBTFIRE {
     static s_firing_action_result Fire_Unit_Weapon_Slots(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
         const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
-        const CMBTMIS::s_tactical_launch* launch) {
+        const CMBTMIS::s_tactical_launch* launch, const CMBTAI::s_flyer_loadout* flyer_loadout) {
         auto& attacker = combat.combat_data[source];
         const auto& defender = combat.combat_data[target];
         if (defender.stasis_source_idx != COMBAT_SHIP_NONE || Combat_Ship_Death_Type(defender) != 0) return {};
@@ -300,7 +300,7 @@ namespace CMBTFIRE {
                 if (type == WEAPON_TYPE_BEAM) {
                     Fire_Unit_Beam_Shot(world, combat, source, slot, target, geometry, ordnance, environment);
                 } else {
-                    CMBTMIS::Launch_Flyer(world, combat, source, target, slot, 0, ordnance, *launch);
+                    CMBTMIS::Launch_Flyer(world, combat, source, target, slot, 0, *flyer_loadout, *launch, environment);
                     Spend_Flyer_Shot(attacker.weapons[slot], type);
                 }
                 return true;
@@ -310,14 +310,14 @@ namespace CMBTFIRE {
     s_firing_action_result Fire_Unit_Beams(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
         const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment) {
-        return Fire_Unit_Weapon_Slots(world, combat, source, target, target_arc_mask, geometry, ordnance, environment, nullptr);
+        return Fire_Unit_Weapon_Slots(world, combat, source, target, target_arc_mask, geometry, ordnance, environment, nullptr, nullptr);
     }
 
     s_firing_action_result Fire_Unit_Weapons(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
-        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
+        const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment,
         const CMBTMIS::s_tactical_launch& launch) {
-        return Fire_Unit_Weapon_Slots(world, combat, source, target, target_arc_mask, geometry, ordnance, environment, &launch);
+        return Fire_Unit_Weapon_Slots(world, combat, source, target, target_arc_mask, geometry, loadout.ordnance, environment, &launch, &loadout);
     }
 
     void __cdecl Pre_Weapon_Specials(int16_t unit_idx, int16_t target_idx, int16_t target_type) {

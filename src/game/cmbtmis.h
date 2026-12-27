@@ -140,12 +140,9 @@ namespace CMBTMIS {
 
     /** Advances a missile toward a target point and reports whether it reached hit range. */
     char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist);
-    struct s_missile_travel_effects {
-        void (&resolve)(game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t);
-    };
     char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
-        const int16_t (&ordnance)[15], int16_t missile_idx, int16_t target_x, int16_t target_y,
-        int16_t move_dist, const s_missile_travel_effects& effects);
+        const CMBTAI::s_flyer_loadout& loadout, int16_t missile_idx, int16_t target_x, int16_t target_y,
+        int16_t move_dist, const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Returns whether a missile is within hit range of a target point. */
     int8_t __cdecl Did_Missile_Hit(int16_t missile_idx, int16_t x, int16_t y);
@@ -194,23 +191,13 @@ namespace CMBTMIS {
         uint16_t weapon_flags;
     };
     struct s_ordnance_damage { int16_t absorbed; int16_t internal; };
-    struct s_ordnance_impact_effects {
-        bool (&enveloping_applies)(const game::s_combat_context&, int16_t);
-        void (&apply)(game::s_game_state&, game::s_combat_context&, const s_ordnance_impact&,
-            int16_t arc, int16_t& absorbed, int16_t& internal);
-    };
     s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects);
+        int16_t missile_idx, const s_ordnance_impact& hit, const CMBTFIR2::s_tactical_damage_environment& environment);
 
     struct s_unit_impact_site {
         int16_t x, y;
         int16_t target_offset_x, target_offset_y;
         bool is_seeking = false;
-    };
-    struct s_unit_impact_effects {
-        void (*show_lightning)(int16_t target, int16_t missile, int16_t x, int16_t y) = nullptr;
-        void (*final_fire)(game::s_game_state&, game::s_combat_context&, int16_t target,
-            int16_t missile, const s_unit_impact_site&) = nullptr;
     };
     struct s_unit_impact_result {
         s_ordnance_damage damage{};
@@ -221,8 +208,8 @@ namespace CMBTMIS {
     // Resolve an ordinary missile or torpedo arriving at a non-planet ship.
     // Destruction remains the caller's responsibility.
     s_unit_impact_result Resolve_Unit_Ordnance_Impact(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, const int16_t (&ordnance)[15], const s_unit_impact_site& site,
-        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects);
+        int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
+        const CMBTFIR2::s_tactical_damage_environment& environment);
 
     struct s_fighter_impact_result {
         s_ordnance_damage damage{};
@@ -232,7 +219,7 @@ namespace CMBTMIS {
     // Resolve an ordinary fighter arrival or landing. Planet strikes and boarding remain live.
     s_fighter_impact_result Resolve_Fighter_Impact(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, const CMBTAI::s_flyer_loadout& loadout, const s_unit_impact_site& site,
-        const CMBTFIR2::s_tactical_damage_environment& environment, const s_unit_impact_effects& effects);
+        const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Returns whether the current target for a missile is still valid and alive. */
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx);
@@ -285,11 +272,11 @@ namespace CMBTMIS {
     struct s_tactical_launch {
         s_launch_geometry geometry;
         bool initiative;
-        s_missile_travel_effects travel;
     };
     void Launch_Flyer(game::s_game_state& world, game::s_combat_context& combat, int16_t source_idx,
         int16_t target_idx, int16_t weapon_slot, int16_t targets_flyer,
-        const int16_t (&ordnance)[15], const s_tactical_launch& launch);
+        const CMBTAI::s_flyer_loadout& loadout, const s_tactical_launch& launch,
+        const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Draws the status panel for a selected missile or fighter group. */
     void __cdecl Draw_Missile_Status(int16_t x_off, int16_t y_off, int16_t missile_idx);
