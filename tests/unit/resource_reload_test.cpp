@@ -200,6 +200,53 @@ DOCTEST_TEST_CASE("diplomacy statements use the supplied recipient and handle mi
     DIP_SCRN::diplomacy_current_music = saved_music;
 }
 
+DOCTEST_TEST_CASE("stock cancellation replies use neutral localized wording without replacing custom entries") {
+    Fixture fixture;
+    std::string message(5202, '\0');
+    message[1] = 1;
+    const auto base_record = Fixture::Record(message);
+    s_lbx_disk_header header{};
+    header.entry_count = 173;
+    header.magic = 0xFEAD;
+    uint32_t offsets[510] = {};
+    std::string entries;
+    for (uint16_t i = 0; i < header.entry_count; ++i) {
+        offsets[i] = sizeof(header) + sizeof(offsets) + entries.size();
+        if (i == 157 || i == 159 || i == 171 || i == 172) entries += base_record;
+    }
+    offsets[header.entry_count] = sizeof(header) + sizeof(offsets) + entries.size();
+    std::string archive(reinterpret_cast<const char*>(&header), sizeof(header));
+    archive.append(reinterpret_cast<const char*>(offsets), sizeof(offsets));
+    archive += entries;
+    fixture.Write("DIPLOMSE.LBX", archive);
+    fixture.Write("DIPLOMSF.LBX", archive);
+
+    const uint32_t saved_seed = game_random::Get_Random_Seed();
+    const int16_t saved_music = DIP_SCRN::diplomacy_current_music;
+    char text[100];
+    for (int16_t id : {171, 172}) {
+        DIP_SCRN::Get_Diplomacy_Statement(id, 0, 1, text, sizeof(text));
+        DOCTEST_CHECK(strstr(text, "The tribute agreement is over.") != nullptr);
+    }
+    fixture.players[1].last_broken_treaty[0] = 1;
+    DIP_SCRN::Get_Diplomacy_Statement(157, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "We are ending our non-aggression pact as well.");
+    fixture.players[1].last_broken_treaty[0] = 2;
+    DIP_SCRN::Get_Diplomacy_Statement(159, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "We are ending our alliance as well.");
+
+    MOX::settings.language = 2;
+    DIP_SCRN::Get_Diplomacy_Statement(171, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Le tribut prend fin.");
+    MOX::settings.language = 0;
+    memcpy(message.data() + 2, "Custom reply", sizeof("Custom reply"));
+    fixture.Write("data/DIPLOMSE.LBX/171", Fixture::Record(message));
+    DIP_SCRN::Get_Diplomacy_Statement(171, 0, 1, text, sizeof(text));
+    DOCTEST_CHECK(std::string(text) == "Custom reply");
+    game_random::Set_Random_Seed(saved_seed);
+    DIP_SCRN::diplomacy_current_music = saved_music;
+}
+
 DOCTEST_TEST_CASE("text boxes and help work with a full screen arena without a scratch file") {
     Fixture fixture;
     struct s_restore_directory {

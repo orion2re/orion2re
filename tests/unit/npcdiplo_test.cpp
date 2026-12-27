@@ -10,6 +10,19 @@ namespace TEST_NPCDIPLO {
     void Set_Tech_Value_For_App_(int16_t app, int32_t value);
 }
 
+DOCTEST_TEST_CASE("AI treaty scoring counts research by default and can retain classic trade weighting") {
+    const uint8_t saved = npcdiplo::fix_treaty_scoring;
+    DOCTEST_CHECK(saved == 1);
+    for (bool enabled : {false, true}) {
+        npcdiplo::fix_treaty_scoring = enabled;
+        DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(false, false) == 0);
+        DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(true, false) == (enabled ? 10 : 20));
+        DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(false, true) == (enabled ? 10 : 0));
+        DOCTEST_CHECK(npcdiplo::Existing_Agreement_Score(true, true) == 20);
+    }
+    npcdiplo::fix_treaty_scoring = saved;
+}
+
 namespace {
     void Prepare_Human_Trade_() {
         TEST_NPCDIPLO::Reset_();

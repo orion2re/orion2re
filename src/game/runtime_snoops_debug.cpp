@@ -754,8 +754,9 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 const int16_t network_id = MOX::player != nullptr
                     ? MOX::player[player].network_player_id
                     : -1;
-                const bool local = network_id == network.local_net_id;
-                const bool host = network_id == network.net_host_id;
+                const auto ids = NETMOX::Diagnostic_Network_Ids(network);
+                const bool local = ids.Is_Local(network_id);
+                const bool host = ids.Is_Host(network_id);
                 snprintf(label, sizeof(label), "%s%s%s - %s (0x%02X)",
                     Player_Name_(player, player_name, sizeof(player_name)),
                     local ? " [local]" : "",
@@ -829,9 +830,13 @@ namespace RUNTIME_SNOOPS_DEBUG {
                 (int)network.sync_phase_active_flag);
 
             if (ImGui::CollapsingHeader("Transport and membership", ImGuiTreeNodeFlags_DefaultOpen)) {
-                ImGui::Text("Local ID: %d; host ID: %d; cached local host: %u; last-send status: 0x%08X",
-                    (int)network.local_net_id, (int)network.net_host_id,
-                    (unsigned)netcode::thisHost, (unsigned)netcode::Net_Status());
+                const auto ids = NETMOX::Diagnostic_Network_Ids(network);
+                ImGui::Text("Local ID: %d; turn host ID: %d; last host ID: %d; cached local host: %u; last-send status: 0x%08X",
+                    (int)ids.own_net_id,
+                    (int)ids.turn_host_net_id,
+                    (int)ids.last_host_net_id,
+                    (unsigned)netcode::thisHost,
+                    (unsigned)netcode::Net_Status());
                 ImGui::Text("Joining ID: %d; session ID: %u; connected players: %d",
                     (int)network.joining_net_id, (unsigned)network.cur_session_id,
                     (int)network.num_connected_players);

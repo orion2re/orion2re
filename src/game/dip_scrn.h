@@ -143,7 +143,7 @@ namespace DIP_SCRN {
 
     void __cdecl Diplomacy_Mouse_Init(int16_t ambassador_player_id);
 
-    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, int16_t speaker_player_id, int16_t listener_player_id, char* out_text, size_t out_text_size);
+    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, int16_t recipient_player_id, int16_t ambassador_player_id, char* out_text, size_t out_text_size);
 
     void __cdecl Setup_Back_Page();
 

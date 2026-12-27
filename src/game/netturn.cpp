@@ -363,12 +363,13 @@ namespace NETTURN {
         uint8_t star_has_nonplayer;
         s_combfind_star_has_player star_has_player[MAX_PLAYERS];
 
+        const auto ids = NETMOX::Diagnostic_Network_Ids(NETMOX::net);
         NETMOX::Net_Debug_Log(
-            "Client_Next_Turn_: start local_player=%d stardate=%u local_net_id=%d host_id=%d sync=%u",
+            "Client_Next_Turn_: start local_player=%d stardate=%u own_net_id=%d turn_host_net_id=%d sync=%u",
             (int)MOX::PLAYER_NUM,
             (unsigned int)MOX::stardate,
-            (int)NETMOX::net.local_net_id,
-            (int)NETMOX::net.net_host_id,
+            (int)ids.own_net_id,
+            (int)ids.turn_host_net_id,
             (unsigned int)NETMOX::net.sync_state);
 
         NETMOX::net.network_data_ptr = nullptr;

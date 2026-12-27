@@ -540,7 +540,29 @@ namespace DIP_SCRN {
         }
     }
 
-    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, int16_t speaker_player_id, int16_t listener_player_id, char* out_text, size_t out_text_size) {
+    static const char* Corrected_Stock_Cancellation_Reply(int16_t statement_id, int16_t recipient_player_id, int16_t ambassador_player_id) {
+        // ASCII-only text for the original language-specific game fonts.
+        constexpr const char* replies[][4] = {
+            {"The tribute agreement is over.", "You have lost our respect. The tribute agreement is over.", "We are ending our non-aggression pact as well.", "We are ending our alliance as well."},
+            {"Der Tributvertrag endet hier.", "Wir verachten diesen Schritt. Der Tributvertrag endet hier.", "Damit endet auch unser Nichtangriffspakt.", "Damit endet auch unsere Allianz."},
+            {"Le tribut prend fin.", "Vous perdez notre respect. Le tribut prend fin.", "Notre pacte de non-agression prend aussi fin.", "Notre alliance prend aussi fin."},
+            {"El acuerdo de tributo termina.", "Han perdido nuestro respeto. El acuerdo de tributo termina.", "Damos por terminado nuestro pacto de no atacarnos.", "Damos por terminada nuestra alianza."},
+            {"Il tributo finisce qui.", "Avete perso il nostro rispetto. Il tributo finisce qui.", "Poniamo fine anche al nostro patto di non aggressione.", "Poniamo fine anche alla nostra alleanza."},
+            {"Koniec trybutu.", "Tracicie nasz szacunek. Koniec trybutu.", "Nasz pakt o nieagresji traci moc.", "Nasz sojusz traci moc."},
+        };
+        const auto language = MOX::settings.language;
+        const auto& reply = replies[language >= 0 && language < 6 ? language : 0];
+        switch (statement_id) {
+            case 171: return reply[0];
+            case 172: return reply[1];
+            case 157:
+            case 159:
+                return reply[MOX::player[ambassador_player_id].last_broken_treaty[recipient_player_id] == 2 ? 3 : 2];
+            default: return nullptr;
+        }
+    }
+
+    void __cdecl Get_Diplomacy_Statement(int16_t statement_id, int16_t recipient_player_id, int16_t ambassador_player_id, char* out_text, size_t out_text_size) {
         if (out_text == nullptr || out_text_size == 0) {
             return;
         }
@@ -572,10 +594,18 @@ namespace DIP_SCRN {
         }
 
         uint8_t buf[5202];
-        farload::Farload_Data_Static(filename, file_msg_id, buf, 0, 1, 5202);
+        bool original_entry = false;
+        farload::Farload_Data_Static(filename, file_msg_id, buf, 0, 1, 5202, &original_entry);
 
         int count = buf[1];
         int rnd_idx = game_random::Random(count) - 1;
+        if (original_entry) {
+            if (const char* reply = Corrected_Stock_Cancellation_Reply(statement_id, recipient_player_id, ambassador_player_id)) {
+                strlcpy(out_text, reply, out_text_size);
+                Start_Diplomacy_Music(buf[0]);
+                return;
+            }
+        }
         char* record = reinterpret_cast<char*>(buf) + 2 + rnd_idx * 200;
 
         for (int i = 0; record[i] != '\0'; ++i) {
@@ -595,49 +625,49 @@ namespace DIP_SCRN {
 
             switch (c) {
                 case 0x80:
-                    replacement = MOX::player[speaker_player_id].name;
+                    replacement = MOX::player[recipient_player_id].name;
                     break;
                 case 0x81:
-                    replacement = MOX::player[speaker_player_id].race_name;
+                    replacement = MOX::player[recipient_player_id].race_name;
                     break;
                 case 0x82:
-                    replacement = MOX::player[listener_player_id].race_name;
+                    replacement = MOX::player[ambassador_player_id].race_name;
                     break;
                 case 0x83:
-                    replacement = MOX::player[listener_player_id].name;
+                    replacement = MOX::player[ambassador_player_id].name;
                     break;
                 case 0x84:
-                    replacement = An(MOX::player[speaker_player_id].race_name);
+                    replacement = An(MOX::player[recipient_player_id].race_name);
                     break;
                 case 0x85:
-                    replacement = An(MOX::player[listener_player_id].race_name);
+                    replacement = An(MOX::player[ambassador_player_id].race_name);
                     break;
                 case 0x86:
-                    replacement = MOX::star[MOX::player[listener_player_id].diplomacy_system[speaker_player_id]].name;
+                    replacement = MOX::star[MOX::player[ambassador_player_id].diplomacy_system[recipient_player_id]].name;
                     break;
                 case 0x87:
                 case 0x88:
-                    replacement = MOX::player[MOX::player[listener_player_id].diplomacy_proposal_war_player[speaker_player_id]].race_name;
+                    replacement = MOX::player[MOX::player[ambassador_player_id].diplomacy_proposal_war_player[recipient_player_id]].race_name;
                     break;
                 case 0x89:
-                    replacement = TECH::Technology_Applications_Name(MOX::player[listener_player_id].diplomacy_proposal_exchange_tech[speaker_player_id], listener_player_id);
+                    replacement = TECH::Technology_Applications_Name(MOX::player[ambassador_player_id].diplomacy_proposal_exchange_tech[recipient_player_id], ambassador_player_id);
                     break;
                 case 0x8A: {
-                    int treaty = MOX::player[listener_player_id].treaty[speaker_player_id];
+                    int treaty = MOX::player[ambassador_player_id].treaty[recipient_player_id];
                     if (treaty == 1 || treaty == 2) {
                         replacement = MOX::treaty_labels[treaty];
-                    } else if (MOX::player[listener_player_id].trade_treaty[speaker_player_id] != 0) {
+                    } else if (MOX::player[ambassador_player_id].trade_treaty[recipient_player_id] != 0) {
                         replacement = statement_trade_treaty_buffer;
-                    } else if (MOX::player[listener_player_id].research_treaty[speaker_player_id] != 0) {
+                    } else if (MOX::player[ambassador_player_id].research_treaty[recipient_player_id] != 0) {
                         replacement = statement_research_treaty_buffer;
                     }
                     break;
                 }
                 case 0x8B:
-                    replacement = MOX::player[MOX::player[listener_player_id].diplomacy_proposal_war_player[speaker_player_id]].name;
+                    replacement = MOX::player[MOX::player[ambassador_player_id].diplomacy_proposal_war_player[recipient_player_id]].name;
                     break;
                 case 0x8C: {
-                    int gift = MOX::player[listener_player_id].last_gift[speaker_player_id];
+                    int gift = MOX::player[ambassador_player_id].last_gift[recipient_player_id];
                     if (gift >= 1 && gift <= 4) {
                         JIM::Get_Text_Message(s_jimtext2_lbx, 0x4A + gift, temp_buf, 40);
                         replacement = temp_buf;
@@ -647,7 +677,7 @@ namespace DIP_SCRN {
                     break;
                 }
                 case 0x8D:
-                    replacement = TECHDATA::buildings[MOX::player[listener_player_id].diplomacy_value[speaker_player_id]].name;
+                    replacement = TECHDATA::buildings[MOX::player[ambassador_player_id].diplomacy_value[recipient_player_id]].name;
                     break;
                 case 0x8E:
                     if (MOX::settings.language == 0) {
@@ -661,31 +691,31 @@ namespace DIP_SCRN {
                     break;
                 case 0x90:
                 case 0x95:
-                    if (MOX::player[listener_player_id].diplomacy_proposal_tribute_bribe[speaker_player_id] == 0) {
-                        if (MOX::player[listener_player_id].diplomacy_proposal_tech_bribe1[speaker_player_id] != 0) {
-                            replacement = TECH::Technology_Applications_Name(MOX::player[listener_player_id].diplomacy_proposal_tech_bribe1[speaker_player_id], listener_player_id);
-                        } else if (MOX::player[listener_player_id].diplomacy_proposal_gold_bribe[speaker_player_id] == 0) {
-                            if (MOX::player[listener_player_id].diplomacy_proposal_system_bribe[speaker_player_id] != -1) {
+                    if (MOX::player[ambassador_player_id].diplomacy_proposal_tribute_bribe[recipient_player_id] == 0) {
+                        if (MOX::player[ambassador_player_id].diplomacy_proposal_tech_bribe1[recipient_player_id] != 0) {
+                            replacement = TECH::Technology_Applications_Name(MOX::player[ambassador_player_id].diplomacy_proposal_tech_bribe1[recipient_player_id], ambassador_player_id);
+                        } else if (MOX::player[ambassador_player_id].diplomacy_proposal_gold_bribe[recipient_player_id] == 0) {
+                            if (MOX::player[ambassador_player_id].diplomacy_proposal_system_bribe[recipient_player_id] != -1) {
                                 JIM::Get_Text_Message(s_jimtext2_lbx, 0x3A, temp_buf, 50);
-                                JIM::Decode_Text_System(temp_buf, MOX::player[listener_player_id].diplomacy_proposal_system_bribe[speaker_player_id], 50);
+                                JIM::Decode_Text_System(temp_buf, MOX::player[ambassador_player_id].diplomacy_proposal_system_bribe[recipient_player_id], 50);
                                 replacement = temp_buf;
                             }
                         } else {
-                            snprintf(temp_buf, sizeof(temp_buf), s_fmt_BC, MOX::player[listener_player_id].diplomacy_proposal_gold_bribe[speaker_player_id]);
+                            snprintf(temp_buf, sizeof(temp_buf), s_fmt_BC, MOX::player[ambassador_player_id].diplomacy_proposal_gold_bribe[recipient_player_id]);
                             replacement = temp_buf;
                         }
                     } else {
                         strlcpy(temp_buf, percent_tribute_treaty_buffer, sizeof(temp_buf));
-                        int stat_val = (MOX::player[listener_player_id].diplomacy_proposal_tribute_bribe[speaker_player_id] == 1) ? 5 : 10;
+                        int stat_val = (MOX::player[ambassador_player_id].diplomacy_proposal_tribute_bribe[recipient_player_id] == 1) ? 5 : 10;
                         JIM::Decode_Text_Stat(temp_buf, stat_val, 40);
                         replacement = temp_buf;
                     }
                     break;
                 case 0x91:
-                    replacement = MOX::player[MOX::player[listener_player_id].diplomacy_proposal_war_player[speaker_player_id]].race_name;
+                    replacement = MOX::player[MOX::player[ambassador_player_id].diplomacy_proposal_war_player[recipient_player_id]].race_name;
                     break;
                 case 0x92: {
-                    int broken = MOX::player[listener_player_id].last_broken_treaty[speaker_player_id];
+                    int broken = MOX::player[ambassador_player_id].last_broken_treaty[recipient_player_id];
                     if (broken == 7) {
                         replacement = statement_trade_treaty_buffer;
                     } else if (broken == 8) {
@@ -696,10 +726,10 @@ namespace DIP_SCRN {
                     break;
                 }
                 case 0x93:
-                    replacement = MOX::star[MOX::player[listener_player_id].diplomacy_system[speaker_player_id]].name;
+                    replacement = MOX::star[MOX::player[ambassador_player_id].diplomacy_system[recipient_player_id]].name;
                     break;
                 case 0x94: {
-                    const int16_t betrayed_idx = MOX::player[listener_player_id].trust_breaker_player[speaker_player_id];
+                    const int16_t betrayed_idx = MOX::player[ambassador_player_id].trust_breaker_player[recipient_player_id];
                     replacement = (betrayed_idx >= 0 && betrayed_idx < MOX::NUM_PLAYERS && betrayed_idx < MAX_PLAYERS)
                         ? MOX::player[betrayed_idx].race_name
                         : "?";

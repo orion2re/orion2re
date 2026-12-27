@@ -23,6 +23,7 @@ namespace {
         int16_t council_winner = diplodef::council_winner;
         int16_t council_turn = diplodef::next_council_meeting_turn;
         decltype(diplodef::personality_relation_modifiers) modifiers;
+        int32_t stardate = MOX::stardate;
         uint32_t seed = game_random::Get_Random_Seed();
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
 
@@ -45,6 +46,7 @@ namespace {
             diplodef::council_winner = council_winner;
             diplodef::next_council_meeting_turn = council_turn;
             memcpy(diplodef::personality_relation_modifiers, modifiers, sizeof(modifiers));
+            MOX::stardate = stardate;
             game_random::Set_Random_Seed(seed);
             diplomac::alternate_diplomacy = alternate;
         }
@@ -138,8 +140,91 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and 
         diplomac::Get_Break_Research_Message(sender, responder, &response);
 
         const int8_t expected_treaty = scenario.breaks_pact ? 0 : nonaggression;
+        DOCTEST_CHECK(response == (scenario.breaks_pact ? 159 : 158));
         DOCTEST_CHECK(MOX::player[sender].treaty[responder] == expected_treaty);
         DOCTEST_CHECK(MOX::player[responder].treaty[sender] == expected_treaty);
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "treaty cancellation replies report retaliation without changing its effect") {
+    for (bool retaliates : {false, true}) {
+        for (int16_t kind : {1, 7, 9}) {
+            DOCTEST_CAPTURE(kind);
+            DOCTEST_CAPTURE(retaliates);
+            TEST_DIPLOMAC::Reset_();
+            auto& human = MOX::player[0];
+            auto& ai = MOX::player[1];
+            human.objectives = PLAYER_OBJECTIVE_HUMAN;
+            ai.personality = PLAYER_PERSONALITY_ERRATIC;
+            human.total_ship_strength[1] = 1000;
+            ai.total_ship_strength[0] = 100;
+            human.treaty[1] = ai.treaty[0] = kind == 7 ? 2 : 0;
+            game_random::Set_Random_Seed(retaliates ? 14 : 0);
+            int16_t response = 0;
+            switch (kind) {
+                case 1:
+                    diplomac::Get_Break_Treaty_Message(0, 1, &response);
+                    DOCTEST_CHECK(response == (retaliates ? 155 : 153));
+                    DOCTEST_CHECK(human.dishonored_flag[1] == 1);
+                    DOCTEST_CHECK(ai.dishonored_flag[0] == 1);
+                    break;
+                case 7:
+                    human.research_treaty[1] = ai.research_treaty[0] = 1;
+                    diplomac::Get_Break_Trade_Message(0, 1, &response);
+                    DOCTEST_CHECK(response == (retaliates ? 157 : 156));
+                    DOCTEST_CHECK(human.treaty[1] == (retaliates ? 0 : 2));
+                    DOCTEST_CHECK(human.research_treaty[1] == 1);
+                    DOCTEST_CHECK(ai.research_treaty[0] == 1);
+                    break;
+                case 9:
+                    diplomac::Get_Break_Tribute_Treaty_Message(0, 1, &response);
+                    DOCTEST_CHECK(response == (retaliates ? 173 : 171));
+                    break;
+            }
+            DOCTEST_CHECK((human.treaty[1] >= 4) == (retaliates && kind != 7));
+            DOCTEST_CHECK(human.treaty[1] == ai.treaty[0]);
+        }
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "honoring an alliance updates the attacked recipient's war message target") {
+    TEST_DIPLOMAC::Reset_();
+    MOX::NUM_PLAYERS = 4;
+    constexpr int16_t attacker = 0;
+    constexpr int16_t ally = 1;
+    constexpr int16_t recipient = 2;
+    constexpr int16_t stale_target = 3;
+    auto& ai = MOX::player[attacker];
+    auto& human = MOX::player[recipient];
+    human.objectives = PLAYER_OBJECTIVE_HUMAN;
+    ai.treaty[ally] = MOX::player[ally].treaty[attacker] = 2;
+    MOX::player[ally].treaty[recipient] = human.treaty[ally] = 4;
+    ai.contact[recipient] = human.contact[attacker] = 1;
+    ai.within_range[recipient] = 1;
+    ai.diplomacy_proposal_war_player[recipient] = stale_target;
+    ai.diplomacy_proposal_war_player[ally] = stale_target;
+    npcdiplo::Honor_Alliances(attacker, ally);
+    DOCTEST_CHECK(ai.treaty[recipient] >= 4);
+    DOCTEST_CHECK(ai.diplomacy_incident[recipient] == 19);
+    DOCTEST_CHECK(ai.diplomacy_proposal_war_player[recipient] == recipient);
+    DOCTEST_CHECK(ai.diplomacy_proposal_war_player[ally] == stale_target);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack reasons distinguish direct and third-party betrayal") {
+    MOX::stardate = 35001;
+    for (int8_t betrayed_empire : {0, 2}) {
+        TEST_DIPLOMAC::Reset_();
+        MOX::NUM_PLAYERS = 3;
+        auto& attacker = MOX::player[0];
+        attacker.personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        attacker.trust_worthiness[1] = -100;
+        attacker.trust_breaker_player[1] = betrayed_empire;
+        attacker.last_diplomacy_threat_turn[1] = 30;
+        int16_t score = 0;
+        int16_t message = 0;
+        int16_t unused = 0;
+        DOCTEST_CHECK(diplomac::Sneak_Attack_Evaluations(0, 1, &score, &message, &unused) != 0);
+        DOCTEST_CHECK(message == (betrayed_empire == 0 ? 176 : 177));
     }
 }
 

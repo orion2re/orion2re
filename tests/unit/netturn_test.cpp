@@ -6,6 +6,32 @@
 
 #include "doctest/doctest.h"
 
+DOCTEST_TEST_CASE("network diagnostics distinguish own, active host, last host, and unknown IDs") {
+    s_network network{};
+    network.net_host_id = 11;
+    network.local_net_id = 10;
+    network.host_election_winner_id = 12;
+    const auto active = NETMOX::Diagnostic_Network_Ids(network);
+    DOCTEST_CHECK(active.Is_Local(11));
+    DOCTEST_CHECK_FALSE(active.Is_Local(10));
+    DOCTEST_CHECK(active.Is_Host(10));
+    DOCTEST_CHECK_FALSE(active.Is_Host(12));
+
+    network.local_net_id = -1;
+    network.host_election_winner_id = 11;
+    const auto idle = NETMOX::Diagnostic_Network_Ids(network);
+    DOCTEST_CHECK(idle.Is_Host(11));
+    DOCTEST_CHECK_FALSE(idle.Is_Local(-1));
+    DOCTEST_CHECK_FALSE(idle.Is_Host(-1));
+
+    network.net_host_id = -1;
+    network.host_election_winner_id = -1;
+    const auto unknown = NETMOX::Diagnostic_Network_Ids(network);
+    DOCTEST_CHECK(unknown.Display_Host_Id() == -1);
+    DOCTEST_CHECK_FALSE(unknown.Is_Local(-1));
+    DOCTEST_CHECK_FALSE(unknown.Is_Host(-1));
+}
+
 #include "game/allocate.h"
 #include "game/mainscr.h"
 #include "game/netmox.h"

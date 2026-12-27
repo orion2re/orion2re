@@ -9,6 +9,9 @@
 - In hotseat games, AI sneak-attack dialogue now addresses the defending player. A missing betrayal record no longer produces garbage text or risks a crash. Reported by SeriousToni.
 - Loading a newly written save preserves which empires can use each free ship slot. The save format version is unchanged, and older saves still load. Reported by SeriousToni.
 - Reloading a save no longer changes where future Antaran raids start near the map edge. Reported by SeriousToni.
+- AI ambassadors now use the right betrayal reason and war target, announce retaliation when you cancel an agreement, and no longer confuse who paid tribute in stock dialogue. Reported by SeriousToni.
+- AI empires now count trade and research separately when negotiating with each other. Set `ai fix_treaty_scoring = false;` to restore the classic weighting. Reported by SeriousToni.
+- The network debugger now labels local and host IDs correctly, including between turns, and no longer tags AI empires as local. Multiplayer gameplay is unchanged. Reported by SeriousToni.
 
 ## 2.0.4
 

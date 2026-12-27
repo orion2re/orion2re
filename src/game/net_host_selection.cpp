@@ -3,6 +3,10 @@
 #include "game/netmox.h"
 
 namespace NETMOX {
+    s_diagnostic_network_ids Diagnostic_Network_Ids(const s_network& network) {
+        return {network.net_host_id, network.local_net_id, network.host_election_winner_id};
+    }
+
     int32_t Determine_Host_Player(const s_player* players, int32_t num_players, int16_t established_host_id, int32_t excluded_player) {
         if (players == nullptr || num_players <= 0) return -1;
         int32_t fallback = -1;
