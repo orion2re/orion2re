@@ -10,6 +10,8 @@ namespace TEST_COMBINIT {
     int16_t Tactical_Missile_Ammo_();
     void Set_Black_Hole_Target_(int16_t ship_idx, int8_t owner, bool time_warp);
     void Enable_Initiative_();
+    void Trace_Live_Round_(int16_t winner);
+    const std::vector<std::string>& Round_Trace_();
     bool Destroyed_(int16_t ship_idx);
     uint8_t Black_Hole_Count_(int16_t ship_idx);
     bool Destroyed_With_Black_Hole_State_(int16_t ship_idx);
@@ -420,7 +422,61 @@ DOCTEST_TEST_CASE("intermediate Time Warp pass does not reactivate ordinary miss
     DOCTEST_CHECK(TEST_COMBINIT::Missile_Is_Active_() == 1);
 }
 
-DOCTEST_TEST_CASE("round mechanics change only their supplied tactical arena") {
+DOCTEST_TEST_CASE("live tactical round preserves pass, collapse, winner and finish checkpoints") {
+    TEST_COMBINIT::Reset_();
+    TEST_COMBINIT::Set_Exhausted_Missile_();
+
+    DOCTEST_SUBCASE("side-based play runs the Antaran defender first and collapses after its Time Warp pass") {
+        TEST_COMBINIT::Trace_Live_Round_(0);
+        MOX::attacking_faction = game::owner_slot{1};
+        MOX::defending_faction = game::owner_slot{MAX_PLAYERS};
+        TEST_COMBINIT::Set_Black_Hole_Target_(1, MAX_PLAYERS, false);
+        const auto antaran = std::to_string(MAX_PLAYERS);
+
+        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round() == 0);
+        const std::vector<std::string> expected{
+            "service", "service", "pass " + antaran, "winner", "plasma 1", "show", "winner",
+            "pass 1", "winner", "plasma " + antaran, "show", "winner", "pass warp " + antaran,
+            "winner", "collapse 1", "show", "winner", "pass warp 1", "winner",
+            "show", "winner", "finish 1"};
+        DOCTEST_CHECK(TEST_COMBINIT::Round_Trace_() == expected);
+        DOCTEST_CHECK(TEST_COMBINIT::Destroyed_With_Black_Hole_State_(1));
+    }
+
+    DOCTEST_SUBCASE("ongoing initiative play runs Time Warp maintenance before the second pass") {
+        TEST_COMBINIT::Trace_Live_Round_(0);
+        TEST_COMBINIT::Enable_Initiative_();
+        TEST_COMBINIT::Set_Maintenance_Ship_(1, true);
+        TEST_COMBINIT::Set_Maintenance_Ship_(2, false);
+
+        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round() == 0);
+        const auto all = std::to_string(game::NO_OWNER.code);
+        const std::vector<std::string> expected{
+            "service", "service", "pass 0", "plasma " + all, "winner", "maintain warp", "service",
+            "pass warp 0", "plasma warp " + all, "winner", "show", "finish 1"};
+        DOCTEST_CHECK(TEST_COMBINIT::Round_Trace_() == expected);
+        DOCTEST_CHECK(TEST_COMBINIT::Repair_Count_(1) == 2);
+        DOCTEST_CHECK(TEST_COMBINIT::Repair_Count_(2) == 1);
+    }
+
+    DOCTEST_SUBCASE("initiative collapse precedes the winner probe and an early win still finishes the round") {
+        TEST_COMBINIT::Trace_Live_Round_(1);
+        TEST_COMBINIT::Enable_Initiative_();
+        TEST_COMBINIT::Set_Black_Hole_Target_(1, 1, true);
+
+        DOCTEST_CHECK(COMBINIT::Run_Live_Tactical_Round() == 1);
+        const std::vector<std::string> expected{
+            "service", "service", "pass 0", "collapse 1", "plasma " + std::to_string(game::NO_OWNER.code),
+            "winner", "show", "finish 1"};
+        DOCTEST_CHECK(TEST_COMBINIT::Round_Trace_() == expected);
+        DOCTEST_CHECK(TEST_COMBINIT::Destroyed_With_Black_Hole_State_(1));
+    }
+
+    DOCTEST_CHECK(MOX::combat_turn == 1);
+    DOCTEST_CHECK(TEST_COMBINIT::Missile_Is_Active_() == 1);
+}
+
+DOCTEST_TEST_CASE("shield recharge and missile reactivation change only their supplied tactical arena") {
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Maintenance_Ship_(1, true);
     TEST_COMBINIT::Set_Maintenance_Ship_(2, false);
@@ -441,23 +497,6 @@ DOCTEST_TEST_CASE("round mechanics change only their supplied tactical arena") {
     DOCTEST_CHECK((missiles[0].travel_dist == 120));
     DOCTEST_CHECK(TEST_COMBINIT::Missile_Travel_Distance_() == 0);
 
-    units[1].black_hole_flag = units[2].black_hole_flag = 2;
-    units[1].black_hole_source_idx = 2;
-    units[2].black_hole_source_idx = 1;
-    const auto destroy = +[](game::s_combat_context& arena, int16_t unit) {
-        DOCTEST_CHECK(arena.combat_data[unit].black_hole_flag == 3);
-        DOCTEST_CHECK(arena.cur_ship == unit);
-        arena.combat_data[unit].unit_status = 5;
-        // Destruction of the source clears the second ship's link. The
-        // collapse scheduler must restore it before resolving the second.
-        if (unit == 1) arena.combat_data[2].black_hole_flag = 0;
-    };
-    COMBINIT::Increment_Bhg(*context, game::owner_slot{0}, true, false, *destroy);
-    DOCTEST_CHECK(units[1].unit_status == 5);
-    DOCTEST_CHECK(units[2].unit_status == 5);
-    DOCTEST_CHECK((units[2].black_hole_source_idx == COMBAT_SHIP_NONE));
-    DOCTEST_CHECK_FALSE(TEST_COMBINIT::Destroyed_(1));
-    DOCTEST_CHECK_FALSE(TEST_COMBINIT::Destroyed_(2));
 }
 
 DOCTEST_TEST_CASE("fighter garrison replacement restores fixed ammunition") {

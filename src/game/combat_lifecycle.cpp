@@ -314,15 +314,8 @@ namespace COMBINIT {
     }
 
     void __cdecl Increment_Bhg(game::owner_slot owner, bool time_warp_only) {
-        const auto destroy = +[](game::s_combat_context& combat, int16_t i) {
-            auto& ship = combat.combat_data[i];
-            CMBTFIRE::Destroy_Ship(i, ship.x * 20, ship.y * 20, 1);
-        };
-        Increment_Bhg(game::current_combat, owner, MOX::combat_init != 0, time_warp_only, *destroy);
-    }
-
-    void Increment_Bhg(game::s_combat_context& combat, game::owner_slot owner, bool initiative,
-        bool time_warp_only, void (&destroy)(game::s_combat_context&, int16_t)) {
+        auto& combat = game::current_combat;
+        const bool initiative = MOX::combat_init != 0;
         bool collapse[MAX_COMBAT_SHIPS] = {};
         uint8_t collapse_count[MAX_COMBAT_SHIPS] = {};
         uint16_t collapse_source[MAX_COMBAT_SHIPS] = {};
@@ -362,7 +355,8 @@ namespace COMBINIT {
                     }
 
                     combat.cur_ship = i;
-                    destroy(combat, i);
+                    const auto& ship = combat.combat_data[i];
+                    CMBTFIRE::Destroy_Ship(i, ship.x * 20, ship.y * 20, 1);
                 }
             }
 
@@ -373,6 +367,91 @@ namespace COMBINIT {
                 }
             }
         }
+    }
+
+    static void Refresh_Combat_Stats(bool time_warp_only) {
+        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
+            if (i == 0 && MOX::cmbt_colony_id == game::NO_COLONY) continue;
+            if (time_warp_only && !Does_Combat_Ship_Have_Special(i, SPECIAL_TIME_WARP_FACILITATOR)) continue;
+            auto& ship = MOX::combat_data[i];
+            ship.current_speed = COMBAT1::Calc_Current_Speed(i);
+            ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(i);
+            ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(i, 0);
+            ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(i, 1);
+        }
+    }
+
+    int16_t Run_Live_Tactical_Round() {
+        auto& combat = game::current_combat;
+        auto first = combat.attacking_faction;
+        auto second = combat.defending_faction;
+        if (second.code == MAX_PLAYERS) std::swap(first, second);
+        const auto show = [] { if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen(); };
+
+        Refresh_Combat_Stats(false);
+        RUSS::Mox_Update();
+        Reactivate_Combat_Missiles_For_Pass(false);
+        RUSS::Mox_Update();
+        CMBTAI::fleet_target = -1;
+        int16_t winner;
+
+        if (MOX::combat_init == 0) {
+            COMBAT1::Do_Combat_Turn(first, false);
+            COMBAT1::Check_For_Winner();
+            Plasma_Web_Damage(second, false);
+            show();
+
+            winner = COMBAT1::Check_For_Winner();
+            if (winner == 0) {
+                CMBTAI::fleet_target = -1;
+                COMBAT1::Do_Combat_Turn(second, false);
+                COMBAT1::Check_For_Winner();
+            }
+            Plasma_Web_Damage(first, false);
+            show();
+
+            winner = COMBAT1::Check_For_Winner();
+            if (winner == 0) {
+                CMBTAI::fleet_target = -1;
+                COMBAT1::Do_Combat_Turn(first, true);
+                COMBAT1::Check_For_Winner();
+                Increment_Bhg(first, true);
+            }
+            show();
+
+            winner = COMBAT1::Check_For_Winner();
+            if (winner == 0) {
+                CMBTAI::fleet_target = -1;
+                COMBAT1::Do_Combat_Turn(second, true);
+                COMBAT1::Check_For_Winner();
+                Increment_Bhg(second, true);
+            }
+            show();
+            winner = COMBAT1::Check_For_Winner();
+        } else {
+            constexpr game::owner_slot all_sides{0};
+            COMBAT1::Do_Combat_Turn(all_sides, false);
+            Increment_Bhg(all_sides, false);
+            Plasma_Web_Damage(game::NO_OWNER, false);
+            winner = COMBAT1::Check_For_Winner();
+            if (winner == 0) {
+                COMBAT1::Update_Phasing_Cloak_Timers(true);
+                Recharge_Shields(true);
+                Repair_All_Combat_Ships(true);
+                Refresh_Combat_Stats(true);
+                Reactivate_Combat_Missiles_For_Pass(true);
+                RUSS::Mox_Update();
+                COMBAT1::Do_Combat_Turn(all_sides, true);
+                Increment_Bhg(all_sides, true);
+                Plasma_Web_Damage(game::NO_OWNER, true);
+                winner = COMBAT1::Check_For_Winner();
+            }
+            show();
+        }
+
+        ++combat.combat_turn;
+        End_Of_Turn_Bookeeping();
+        return winner;
     }
 
     void __cdecl End_Of_Turn_Bookeeping() {

@@ -67,6 +67,10 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             arrivals handle ordinary ship ordnance and fighter sorties with
             beam point defense. Planet, shuttle, non-fighter flyer-on-flyer,
             and special final-fire paths still need their live rules.
+      - [x] Remove the tactical round action adapter and black-hole destruction
+            callback. The live round calls the original pass, winner, plasma,
+            collapse, and maintenance checkpoints directly. Collapse still
+            collects all simultaneous deaths before destroying any ship.
 - [ ] **C04 — Runtime and publication.** Remove staged Lua world/identity
       rebinding by giving the real consumers explicit ownership; stage snapshot
       receive before publishing. Keep atomicity, stale-handle checks, existing
@@ -105,6 +109,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       enveloping damage, and live/supplied launch-to-impact parity. All 2,000
       pinned strategic turns matched with unchanged digests. Receipt and exact
       source diff: `out/oracle-validation/direct-projectile-rules-0ert65i5/`.
+      Direct tactical round: 12 focused and all 135 macOS ASan/UBSan targets
+      passed. The production-round regression covers Antaran-first ordering,
+      Time Warp maintenance, collapse timing, and bookkeeping after an
+      early win. All 2,000 pinned strategic turns matched with unchanged
+      digests. Receipt and exact source diff:
+      `out/oracle-validation/direct-tactical-round-l536tbkz/`.
 
 ## Outstanding state/world propagation work queue
 
@@ -270,13 +280,12 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       mid-battle. Keep tactical unit indices, drawing, audio, control input,
       and network waits separate. Only close this with native tactical
       regressions; a strategic replay or a detached loader is not sufficient.
-    - [x] Share the live [round driver](src/game/tactical_round.h), including
-          side ordering, initiative and Time Warp passes, winner checkpoints,
-          and end-of-round maintenance timing. Initiative comparison and
-          outcome evaluation take explicit inputs; pass eligibility, missile
-          reactivation, shield recharge, and black-hole collapse scheduling
-          use the supplied combat context. The live adapter still executes
-          actions and presentation at the original checkpoints.
+    - [x] Run the [live tactical round](src/game/combat_lifecycle.cpp) without
+          an action adapter. Preserve side ordering, initiative and Time Warp
+          passes, winner probes, collapse and end-of-round timing. Initiative
+          comparison, outcome evaluation, pass eligibility, missile reactivation,
+          and shield recharge accept explicit inputs; collapse and complete
+          round execution still belong to the live arena.
     - [x] Pass the world and arena through tactical speed, defensive range,
           and start-of-turn preparation. Use arena data for cloak timers,
           movement and turning costs, and pending retreat eligibility.

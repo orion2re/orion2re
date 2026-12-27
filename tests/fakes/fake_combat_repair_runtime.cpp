@@ -48,6 +48,13 @@ namespace {
     bool satellite_building_removed;
     int16_t removed_colony_idx;
     int16_t removed_building_idx;
+    bool record_round;
+    int16_t round_winner;
+    std::vector<std::string> round_trace;
+
+    void Trace_Round(std::string step) {
+        if (record_round) round_trace.push_back(std::move(step));
+    }
 }
 
 namespace TEST_COMBAT_REPAIR {
@@ -84,6 +91,9 @@ namespace TEST_COMBAT_REPAIR {
         satellite_building_removed = false;
         removed_colony_idx = -1;
         removed_building_idx = -1;
+        record_round = false;
+        round_trace.clear();
+        round_winner = 0;
 
         MOX::combat_total_ship_count = 2;
         test_stars::Resize(2);
@@ -234,6 +244,15 @@ namespace TEST_COMBAT_REPAIR {
 }
 
 namespace TEST_COMBINIT {
+    void Trace_Live_Round_(int16_t winner) {
+        record_round = true;
+        round_winner = winner;
+        MOX::combat_turn = 0;
+        MOX::super_fast_flag = 1;
+        combat_data[0].unit_status = 5;
+    }
+
+    const std::vector<std::string>& Round_Trace_() { return round_trace; }
     void Reset_() {
         TEST_COMBAT_REPAIR::Reset_();
     }
@@ -473,6 +492,7 @@ namespace TEST_COMBINIT {
 }
 
 namespace MOX {
+    int16_t super_fast_flag;
     s_settings settings{};
 
     int16_t bio_weapon_flag;
@@ -510,7 +530,17 @@ namespace COMBAT1 {
         return 0;
     }
 
-    void __cdecl Update_Phasing_Cloak_Timers(bool) {
+    void __cdecl Update_Phasing_Cloak_Timers(bool warp) {
+        Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(MOX::combat_turn));
+    }
+
+    void __cdecl Do_Combat_Turn(game::owner_slot owner, int16_t warp) {
+        Trace_Round(std::string(warp ? "pass warp " : "pass ") + std::to_string(owner.code));
+    }
+
+    int16_t __cdecl Check_For_Winner() {
+        Trace_Round("winner");
+        return round_winner;
     }
 
     void __cdecl Assign_Combat_Grids(int16_t) {
@@ -536,6 +566,7 @@ namespace video {
 }
 
 namespace CMBTDRW1 {
+    void __cdecl Draw_Super_Fast_Screen() { Trace_Round("show"); }
     void __cdecl Refresh_Combat_Screen_Full() {
     }
 
@@ -545,6 +576,7 @@ namespace CMBTDRW1 {
 }
 
 namespace RUSS {
+    void __cdecl Mox_Update() { Trace_Round("service"); }
     void __cdecl Mox_Sync_Update() {
     }
 }
@@ -585,6 +617,7 @@ namespace CMBTMOV1 {
 
 namespace CMBTFIRE {
     void __cdecl Destroy_Ship(int16_t ship_idx, int16_t, int16_t, int16_t) {
+        Trace_Round("collapse " + std::to_string(ship_idx));
         destroyed[ship_idx] = true;
         destroyed_with_black_hole_state[ship_idx] =
             MOX::combat_data[ship_idx].black_hole_flag == 3 &&
@@ -598,6 +631,9 @@ namespace CMBTFIRE {
 
 namespace CMBTFIR2 {
     s_combat_bonus combat_bonus = {};
+
+    int16_t __cdecl Offensive_Combat_Bonus(int16_t) { return 0; }
+    int16_t __cdecl Defensive_Combat_Bonus(int16_t, int16_t) { return 0; }
 
     int16_t Engineer_Bonus(const game::s_game_state&, game::id_leader) { return 0; }
 
@@ -620,6 +656,16 @@ namespace CMBTFIR2 {
     }
 
     void Init_Internal_Space(s_combat_data& unit, int16_t) { Init_Internal_Space(&unit); }
+}
+
+namespace CMBTAI {
+    int16_t fleet_target;
+}
+
+namespace COMBINIT {
+    void __cdecl Plasma_Web_Damage(game::owner_slot owner, bool warp) {
+        Trace_Round(std::string(warp ? "plasma warp " : "plasma ") + std::to_string(owner.code));
+    }
 }
 
 namespace ERICNET {

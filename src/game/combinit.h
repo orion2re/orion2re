@@ -309,8 +309,7 @@ namespace COMBINIT {
     // Advances black-hole-generator countdown effects for one side.
     // player_idx: Owner whose ships should be processed.
     void __cdecl Increment_Bhg(game::owner_slot owner, bool time_warp_only = false);
-    void Increment_Bhg(game::s_combat_context& combat, game::owner_slot owner, bool initiative,
-        bool time_warp_only, void (&destroy)(game::s_combat_context&, int16_t));
+    int16_t Run_Live_Tactical_Round();
     // Recharges shields for all eligible combat ships.
     void __cdecl Recharge_Shields(bool time_warp_only = false);
     void Recharge_Shields(game::s_combat_context& combat, bool time_warp_only);
