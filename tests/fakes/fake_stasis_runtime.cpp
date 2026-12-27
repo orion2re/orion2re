@@ -354,6 +354,10 @@ namespace CMBTMIS {
         return missile_hits;
     }
 
+    int32_t Get_Missile_Hits(const game::s_game_state&, int16_t type, game::owner_slot owner, uint16_t flags) {
+        return Get_Missile_Hits(type, owner.code, flags);
+    }
+
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx) {
         const s_missile* target =
             &missiles[missiles[missile_idx].target_unit_idx];
@@ -366,6 +370,10 @@ namespace CMBTMIS {
 
     int64_t __cdecl Missile_Dcv(int16_t, game::owner_slot) {
         return 0;
+    }
+
+    int64_t Missile_Dcv(const game::s_game_state&, const game::s_combat_context&, int16_t type, game::owner_slot owner) {
+        return Missile_Dcv(type, owner);
     }
 
     void __cdecl Retarget_Missile(int16_t missile_idx) {

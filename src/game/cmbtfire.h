@@ -125,6 +125,8 @@ namespace CMBTFIRE {
 
     /** Resolves a beam weapon shot against a ship or missile target. */
     int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage);
+    int16_t Fire_Flyer_Beam_Shot(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t slot, int16_t target, int16_t range, const int16_t (&ordnance)[15]);
 
     struct s_unit_beam_geometry {
         int16_t range;
@@ -184,6 +186,7 @@ namespace CMBTFIRE {
     /** Returns whether the specified weapon may legally attack the selected target. */
     int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type);
     bool Unit_Is_Legal_For_Weapon(const s_combat_data& target, bool planet, int16_t weapon_id);
+    bool Flyer_Is_Legal_For_Weapon(int16_t flyer_type, int16_t weapon_id, uint16_t specials);
     bool Weapon_Within_Range(const s_combat_data& source, bool planet, int16_t weapon_id, uint16_t specials, int16_t range);
 
     /** Maps a relative bearing angle to the shield-facing index used for damage application. */

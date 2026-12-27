@@ -131,6 +131,10 @@ namespace CMBTMIS {
     }
 
     int32_t __cdecl Get_Missile_Hits(int16_t missile_id, int16_t ship_idx, uint16_t flags) {
+        return Get_Missile_Hits(game::current_state, missile_id, factions::From_Legacy(ship_idx), flags);
+    }
+
+    int32_t Get_Missile_Hits(const game::s_game_state& world, int16_t missile_id, game::owner_slot owner, uint16_t flags) {
         int32_t hits = 0;
         int16_t armor_idx;
         int16_t absorption;
@@ -160,28 +164,28 @@ namespace CMBTMIS {
                 break;
 
             case WEAPON_ASSAULT_SHUTTLE:
-                armor_idx = INITSHIP::Best_Armor(factions::From_Legacy(ship_idx));
+                armor_idx = INITSHIP::Best_Armor(world, owner);
                 absorption = TECHDATA::armor[armor_idx].ships_bonus;
                 hits = (int32_t)flyer_hit_points.assault_shuttle *
                     (absorption + 100) / 200;
                 break;
 
             case WEAPON_HEAVY_FIGHTER:
-                armor_idx = INITSHIP::Best_Armor(factions::From_Legacy(ship_idx));
+                armor_idx = INITSHIP::Best_Armor(world, owner);
                 absorption = TECHDATA::armor[armor_idx].ships_bonus;
                 hits = (int32_t)flyer_hit_points.heavy_fighter *
                     (absorption + 100) / 200;
                 break;
 
             case WEAPON_BOMBER:
-                armor_idx = INITSHIP::Best_Armor(factions::From_Legacy(ship_idx));
+                armor_idx = INITSHIP::Best_Armor(world, owner);
                 absorption = TECHDATA::armor[armor_idx].ships_bonus;
                 hits = (int32_t)flyer_hit_points.bomber *
                     (absorption + 100) / 200;
                 break;
 
             case WEAPON_INTERCEPTOR:
-                armor_idx = INITSHIP::Best_Armor(factions::From_Legacy(ship_idx));
+                armor_idx = INITSHIP::Best_Armor(world, owner);
                 absorption = TECHDATA::armor[armor_idx].ships_bonus;
                 hits = (int32_t)flyer_hit_points.interceptor *
                     (absorption + 100) / 200;
@@ -203,18 +207,22 @@ namespace CMBTMIS {
     }
 
     int64_t __cdecl Missile_Dcv(int16_t weapon_idx, game::owner_slot owner) {
+        return Missile_Dcv(game::current_state, game::current_combat, weapon_idx, owner);
+    }
+
+    int64_t Missile_Dcv(const game::s_game_state& world, const game::s_combat_context& combat, int16_t weapon_idx, game::owner_slot owner) {
         int64_t bonus = 0;
-        int64_t speed = Missile_Speed(weapon_idx, 0, owner);
+        int64_t speed = Missile_Speed(world, weapon_idx, 0, owner);
         int64_t base_dcv = speed * 5;
 
         if (TECHDATA::weapons[weapon_idx].type == WEAPON_TYPE_FIGHTER) {
-            bonus = CMBTFIR2::Get_Fleet_Pilot_Bonus(owner);
+            bonus = CMBTFIR2::Get_Fleet_Pilot_Bonus(world, combat, owner);
             int16_t fleet_base = 0;
-            bonus += CMBTFIR2::Fleet_Defensive_Bonus(owner, 0, &fleet_base);
+            bonus += CMBTFIR2::Fleet_Defensive_Bonus(world, combat, owner, 0, &fleet_base);
 
             // Add defense trait bonus if player is valid
             if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
-                bonus += game::current_state.players[player.id].traits[TRAIT_SHIP_DEFENSE];
+                bonus += world.players[player.id].traits[TRAIT_SHIP_DEFENSE];
             }
         }
 

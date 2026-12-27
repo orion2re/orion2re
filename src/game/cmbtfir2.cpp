@@ -93,21 +93,25 @@ namespace CMBTFIR2 {
         return bonus;
     }
 
-    int16_t __cdecl Fighter_Pilot_Bonus(game::id_leader leader_idx) {
+    static int16_t Fighter_Pilot_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         int16_t bonus = 0;
-        uint32_t special_skills = current_state.leaders.at(leader_idx.id).special_skills;
+        uint32_t special_skills = world.leaders.at(leader_idx.id).special_skills;
 
         if (special_skills & LEADER_SHIP_SKILL_FIGHTER_PILOT) {
-            int16_t level = OFFICER::Owned_Officer_Level(leader_idx);
+            int16_t level = OFFICER::Owned_Officer_Level(world, leader_idx);
             return (level + 1) * 5;
         }
 
         if (special_skills & LEADER_SHIP_SKILL_FIGHTER_PILOT2) {
-            int16_t level = OFFICER::Owned_Officer_Level(leader_idx);
+            int16_t level = OFFICER::Owned_Officer_Level(world, leader_idx);
             bonus = (int16_t)(((level * 3 + 3) * 5) / 2);
         }
 
         return bonus;
+    }
+
+    int16_t __cdecl Fighter_Pilot_Bonus(game::id_leader leader_idx) {
+        return Fighter_Pilot_Bonus(current_state, leader_idx);
     }
 
     /**
@@ -393,22 +397,15 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Get_Fleet_Pilot_Bonus(game::owner_slot owner) {
+        return Get_Fleet_Pilot_Bonus(current_state, game::current_combat, owner);
+    }
+
+    int16_t Get_Fleet_Pilot_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int16_t max_bonus = 0;
-
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data& ship = MOX::combat_data[i];
-
-            if (ship.owner == owner) {
-                if (ship.is_captured == 0) {
-                    if (ship.unit_status == 0 /* ACTIVE */) {
-                        if (ship.officer_id != game::NO_LEADER) {
-                            int16_t bonus = Fighter_Pilot_Bonus(ship.officer_id);
-                            if (bonus > max_bonus) {
-                                max_bonus = bonus;
-                            }
-                        }
-                    }
-                }
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto& ship = combat.combat_data[i];
+            if (ship.owner == owner && ship.is_captured == 0 && ship.unit_status == 0 && ship.officer_id != game::NO_LEADER) {
+                max_bonus = std::max(max_bonus, Fighter_Pilot_Bonus(world, ship.officer_id));
             }
         }
 

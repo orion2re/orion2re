@@ -451,16 +451,20 @@ namespace CMBTMIS {
     }
 
     void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries) {
+        const auto retarget = +[](game::s_combat_context&, int16_t i) { Retarget_Missile(i); };
         // Damage entries carry reflected damage for the shooter, not missile kills.
         for (int16_t i = 0; i < 16 && fx_entries[i].weapon_id > WEAPON_NO_WEAPONS; ++i) {
             const s_beam_fx_entry* fx = &fx_entries[i];
-            if (fx->is_damage_entry == 0 && fx->accum_hit_x > 0) {
-                MOX::missile[missile_idx].quantity -= fx->accum_hit_x;
-                if (MOX::missile[missile_idx].quantity <= 0) {
-                    Kill_Missile(missile_idx);
-                }
-            }
+            if (fx->is_damage_entry == 0) Apply_Flyer_Kills(game::current_combat, missile_idx, fx->accum_hit_x, *retarget);
         }
+    }
+
+    void Apply_Flyer_Kills(game::s_combat_context& combat, int16_t missile_idx, int16_t kills,
+        void (&retarget)(game::s_combat_context&, int16_t)) {
+        if (kills <= 0) return;
+        auto& flyer = combat.missile[missile_idx];
+        flyer.quantity -= kills;
+        if (flyer.quantity <= 0) Kill_Missile(combat, missile_idx, retarget);
     }
 
     void __cdecl Merge_Missile(int16_t missile_idx) {

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 namespace game { struct s_combat_context; struct s_game_state; }
+namespace CMBTAI { struct s_flyer_loadout; }
 struct s_combat_data;
 
 namespace CMBTFIR2 {
@@ -154,6 +155,7 @@ namespace CMBTFIR2 {
     int16_t Fleet_Offensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     int16_t __cdecl Get_Fleet_Pilot_Bonus(game::owner_slot owner);
+    int16_t Get_Fleet_Pilot_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     int16_t __cdecl Ship_Specials_Defensive_Bonus(int16_t ship_idx, int16_t target_type, int16_t* field_bonus_out);
 
@@ -203,6 +205,12 @@ namespace CMBTFIR2 {
         int16_t target_y,
         int16_t missile_idx,
         bool is_seeking);
+
+    // Run the point-defense beam portion of final fire without presentation.
+    void Final_Beam_Fire(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t missile_idx, int16_t offset_x, int16_t offset_y, bool seeking,
+        bool in_nebula, const CMBTAI::s_flyer_loadout& loadout,
+        void (&retarget)(game::s_combat_context&, int16_t));
 
     void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count);
     void Kill_Crew(s_combat_data& ship, int16_t kill_count);

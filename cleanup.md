@@ -218,8 +218,12 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           in the supplied arena: lightning, approach bearing, evasion, volley
           damage, and flyer retirement. Leave final defensive fire and
           retargeting as explicit effects and report death to the caller.
-    - [ ] Move the remaining action effects off the live arena: final defensive
-          fire, fighter and flyer-on-flyer impacts, interceptor retargeting,
+    - [x] Share final-fire slot selection and beam damage to flyers. Run
+          point-defense beams in the supplied arena, preserving temporary
+          weapon masks, pending kills, and impact RNG order.
+    - [ ] Move the remaining action effects off the live arena: final-fire
+          rockets and Spatial Compressor, fighter and flyer-on-flyer impacts,
+          interceptor retargeting,
           pre-weapon and special-weapon effects,
           destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
@@ -283,6 +287,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       `471ef282` matched. Private-arena tests exercise a real MIRV launch
       through impact and retirement, and lightning before final fire.
       Receipts: `out/oracle-validation/tactical-ordnance-impact-8eq8c7de/`.
+      Final-beam-fire checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 2,000 pinned strategic turns from
+      `471ef282` matched. Live/private tests compare ordinary and seeking
+      interception, weapon mask restoration, surviving damage, and RNG.
+      Receipts: `out/oracle-validation/tactical-final-fire-71dognas/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

@@ -168,6 +168,7 @@ namespace CMBTMIS {
 
     /** Returns the hit strength associated with a missile or fighter weapon id. */
     int32_t __cdecl Get_Missile_Hits(int16_t missile_id, int16_t ship_idx, uint16_t flags);
+    int32_t Get_Missile_Hits(const game::s_game_state& world, int16_t missile_id, game::owner_slot owner, uint16_t flags);
 
     /** Returns whether a missile currently lies inside the visible combat viewport. */
     int8_t __cdecl Missile_On_Combat_Screen(int16_t missile_idx);
@@ -252,6 +253,8 @@ namespace CMBTMIS {
      *  @param fx_entries Volley entries from Fire_Ship, ended by an empty weapon or 16 entries.
      */
     void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries);
+    void Apply_Flyer_Kills(game::s_combat_context& combat, int16_t missile_idx, int16_t kills,
+        void (&retarget)(game::s_combat_context&, int16_t));
 
     /** Merges a launched missile stack with the first compatible existing stack. */
     void __cdecl Merge_Missile(int16_t missile_idx);
@@ -292,6 +295,7 @@ namespace CMBTMIS {
 
     /** Returns the defensive combat value for a missile or fighter weapon type. */
     int64_t __cdecl Missile_Dcv(int16_t weapon_idx, game::owner_slot owner);
+    int64_t Missile_Dcv(const game::s_game_state& world, const game::s_combat_context& combat, int16_t weapon_idx, game::owner_slot owner);
 
     /** Finds the next free slot in the combat missile table. */
     void __cdecl Next_Missile_Id(int16_t* missile_id, game::owner_slot owner = game::NO_OWNER);

@@ -137,6 +137,8 @@ namespace INITSHIP {
         return ARMOR_NO_ARMOR;
     }
 
+    int16_t Best_Armor(const game::s_game_state&, game::owner_slot owner) { return Best_Armor(owner); }
+
     int16_t Best_Warp_Drive(game::owner_slot) {
         return best_warp_drive;
     }
@@ -155,11 +157,18 @@ namespace CMBTFIR2 {
         return fleet_pilot_bonus;
     }
 
+    int16_t Get_Fleet_Pilot_Bonus(const game::s_game_state&, const game::s_combat_context&, game::owner_slot owner) {
+        return Get_Fleet_Pilot_Bonus(owner);
+    }
+
     int16_t __cdecl Fleet_Defensive_Bonus(game::owner_slot owner, int16_t mode, int16_t*) {
         fleet_defensive_player = owner.code;
         fleet_defensive_mode = mode;
         return fleet_defensive_bonus;
     }
+
+    int16_t Fleet_Defensive_Bonus(const game::s_game_state&, const game::s_combat_context&,
+        game::owner_slot owner, int16_t mode, int16_t* field) { return Fleet_Defensive_Bonus(owner, mode, field); }
 
     int16_t __cdecl Fleet_Offensive_Bonus(game::owner_slot) {
         return fleet_offensive_bonus;

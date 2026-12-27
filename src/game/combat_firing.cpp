@@ -1,5 +1,38 @@
 #include "pch.h"
+#include "tactical_final_fire.h"
 #include "tactical_firing.h"
+
+namespace CMBTFIR2 {
+    void Final_Beam_Fire(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t missile_idx, int16_t offset_x, int16_t offset_y, bool seeking,
+        bool in_nebula, const CMBTAI::s_flyer_loadout& loadout,
+        void (&retarget)(game::s_combat_context&, int16_t)) {
+        auto& defender = combat.combat_data[ship_idx];
+        const auto& flyer = combat.missile[missile_idx];
+        if (ship_idx == 0 || !CMBTAI::Missile_Can_Damage_Unit(defender, flyer, false, false, in_nebula, loadout)) return;
+
+        Run_Final_Fire(combat, ship_idx, missile_idx, seeking, [&](bool beam) {
+            if (!beam) return;
+            const auto bearing = CMBTDRW1::Relative_Bearing_From_Center(defender, offset_x, offset_y, flyer.x, flyer.y);
+            const auto arc_mask = CMBTDRW1::Get_Weapon_Arc(bearing);
+            const auto range = CMBTAI::Range_To_XY_With_Offset(defender, flyer.x, flyer.y, offset_x, offset_y);
+            int16_t pending_kills = 0;
+            CMBTFIRE::Run_Weapon_Slots(world, combat, ship_idx, arc_mask,
+                [&](int16_t slot, int16_t type) {
+                    const auto& weapon = defender.weapons[slot];
+                    return type == WEAPON_TYPE_BEAM && CMBTFIRE::Weapon_Within_Range(defender, false,
+                        weapon.weapon_id, weapon.specials, range) &&
+                        CMBTFIRE::Flyer_Is_Legal_For_Weapon(flyer.type, weapon.weapon_id, weapon.specials);
+                }, [](int16_t) {}, [](int16_t) {},
+                [&](int16_t slot, int16_t) {
+                    pending_kills += CMBTFIRE::Fire_Flyer_Beam_Shot(world, combat, ship_idx, slot,
+                        missile_idx, range, loadout.ordnance);
+                    return true;
+                }, [&]() -> int16_t { return flyer.quantity <= pending_kills || flyer.type == WEAPON_NO_WEAPONS; },
+                [&](int16_t, int16_t, bool) { CMBTMIS::Apply_Flyer_Kills(combat, missile_idx, pending_kills, retarget); });
+        });
+    }
+} // namespace CMBTFIR2
 
 namespace CMBTFIRE {
     static void Spend_Flyer_Shot(s_combat_weapon_slot& weapon, int16_t type) {

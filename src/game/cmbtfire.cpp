@@ -448,28 +448,17 @@ namespace CMBTFIRE {
     }
 
     int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type) {
-        int16_t is_legal = 1;
-
         if (target_type == 1 /* Missile */) {
-            is_legal = CMBTFIRE::Weapon_Can_Fire_At_Missiles(weapon_id, specials);
-
-            int16_t missile_type = MOX::missile[target_idx].type;
-            int8_t weapon_type_class = TECHDATA::weapons[missile_type].type;
-
-            if (weapon_type_class == WEAPON_TYPE_FIGHTER) {
-                if (weapon_id == WEAPON_ANTI_MISSILE_ROCKET) {
-                    is_legal = 0;
-                }
-            }
-
-            if (weapon_type_class == WEAPON_TYPE_TORPEDO) {
-                is_legal = 0;
-            }
-
-            return is_legal;
+            return Flyer_Is_Legal_For_Weapon(MOX::missile[target_idx].type, weapon_id, specials);
         }
 
         return Unit_Is_Legal_For_Weapon(MOX::combat_data[target_idx], target_idx == 0, weapon_id);
+    }
+
+    bool Flyer_Is_Legal_For_Weapon(int16_t flyer_type, int16_t weapon_id, uint16_t specials) {
+        const auto type = TECHDATA::weapons[flyer_type].type;
+        return Weapon_Can_Fire_At_Missiles(weapon_id, specials) != 0 && type != WEAPON_TYPE_TORPEDO &&
+            !(type == WEAPON_TYPE_FIGHTER && weapon_id == WEAPON_ANTI_MISSILE_ROCKET);
     }
 
     bool Unit_Is_Legal_For_Weapon(const s_combat_data& target, bool planet, int16_t weapon_id) {
@@ -821,36 +810,22 @@ namespace CMBTFIRE {
         }
     }
 
-    void __cdecl Apply_Damage_To_Missile(int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags) {
-        s_missile* missile = &MOX::missile[missile_idx];
+    static int16_t Accumulate_Flyer_Damage(s_missile& missile, int16_t damage, int16_t max_hits) {
         int16_t destroyed_count = 0;
+        int16_t hit_pool = missile.hits_taken + std::min(max_hits, damage);
+        while (max_hits <= hit_pool) {
+            hit_pool -= max_hits;
+            ++destroyed_count;
+        }
+        missile.hits_taken = hit_pool;
+        return destroyed_count;
+    }
 
-        // Calculate health for a single missile in the stack
+    void __cdecl Apply_Damage_To_Missile(int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags) {
+        auto& missile = MOX::missile[missile_idx];
         int16_t max_hits = (int16_t)CMBTMIS::Get_Missile_Hits(
-            missile->type,
-            missile->owner.get().code,
-            missile->specials);
-
-        // Cap the incoming damage to the max hits of a single missile
-        if (max_hits < *damage_io) {
-            *damage_io = max_hits;
-        }
-
-        // Add incoming damage to already accumulated hits on the current missile
-        int16_t total_hits = missile->hits_taken + *damage_io;
-        *damage_io = total_hits;
-
-        // Determine how many missiles are destroyed by the accumulated damage
-        while (max_hits <= *damage_io) {
-            *damage_io -= max_hits;
-            destroyed_count++;
-        }
-
-        // Remaining damage stays as hits_taken on the next missile in stack
-        missile->hits_taken = *damage_io;
-
-        // Return the number of destroyed missiles through the IO pointer
-        *damage_io = destroyed_count;
+            missile.type, missile.owner.get().code, missile.specials);
+        *damage_io = Accumulate_Flyer_Damage(missile, *damage_io, max_hits);
     }
 
     void __cdecl Fire_Fighter_Bomb(int16_t missile_idx, int16_t damage_modifier, int16_t* total_damage, int16_t* total_internal_damage) {
@@ -1382,6 +1357,40 @@ namespace CMBTFIRE {
         return result;
     }
 
+    struct s_flyer_beam_result { int16_t flags = 0; int16_t kills = 0; };
+
+    template<class Hit_Points>
+    static s_flyer_beam_result Resolve_Flyer_Beam_Trigger(game::s_game_state& world, const s_combat_data& attacker,
+        s_missile& flyer, int16_t weapon_id, uint16_t specials, int16_t range, int16_t ordnance,
+        int64_t defense, bool rangemaster, bool focus, Hit_Points hit_points) {
+        s_flyer_beam_result result;
+        Roll_Beam_Trigger(world, weapon_id, specials, range, rangemaster, focus,
+            attacker.tac_val_attack - defense, ordnance, [] { return false; },
+            [&](int16_t damage, uint16_t modifiers, uint16_t) {
+                result.flags = 2;
+                const int hits = (modifiers & WEAPON_MOD_FLAG_ENVELOPING) ? 4 : 1;
+                for (int i = 0; i < hits; ++i) {
+                    result.kills += Accumulate_Flyer_Damage(flyer, damage, hit_points());
+                }
+                return flyer.quantity > 0 && flyer.type != WEAPON_NO_WEAPONS;
+            });
+        return result;
+    }
+
+    int16_t Fire_Flyer_Beam_Shot(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t slot, int16_t target, int16_t range, const int16_t (&ordnance)[15]) {
+        auto& attacker = combat.combat_data[source];
+        auto& flyer = combat.missile[target];
+        auto& weapon = attacker.weapons[slot];
+        const auto result = Resolve_Flyer_Beam_Trigger(world, attacker, flyer, weapon.weapon_id, weapon.specials,
+            range, ordnance[attacker.owner.code], CMBTMIS::Missile_Dcv(world, combat, flyer.type, combat.combat_data[flyer.source_unit_idx].owner),
+            COMBINIT::Has_Operational_Combat_Special(attacker, SPECIAL_RANGEMASTER_UNIT),
+            COMBINIT::Has_Operational_Combat_Special(attacker, SPECIAL_HIGH_ENERGY_FOCUS),
+            [&] { return static_cast<int16_t>(CMBTMIS::Get_Missile_Hits(world, flyer.type, flyer.owner.get(), flyer.specials)); });
+        --weapon.shots_left;
+        return result.kills;
+    }
+
     int16_t __cdecl Fire_Beam_Weapon(int16_t source, int16_t target, int16_t weapon_id, uint16_t specials, uint16_t target_type, int16_t* hit_x, int16_t* hit_y, int16_t* damage) {
         *hit_x = *hit_y = *damage = 0;
         uint16_t return_flags = 0;
@@ -1397,51 +1406,39 @@ namespace CMBTFIRE {
             *damage = result.reflected;
             return result.flags;
         }
-        int64_t defense;
-        if (ship_target) {
-            defense = MOX::combat_data[target].tac_val_defense;
-        } else {
-            const auto& flyer = MOX::missile[target];
-            defense = CMBTMIS::Missile_Dcv(flyer.type, MOX::combat_data[flyer.source_unit_idx].owner);
+        if (!ship_target) {
+            auto& flyer = MOX::missile[target];
+            const auto result = Resolve_Flyer_Beam_Trigger(game::current_state, MOX::combat_data[source], flyer,
+                weapon_id, specials, range, ordnance, CMBTMIS::Missile_Dcv(flyer.type, MOX::combat_data[flyer.source_unit_idx].owner),
+                COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
+                COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0,
+                [&] { return static_cast<int16_t>(CMBTMIS::Get_Missile_Hits(flyer.type, flyer.owner.get().code, flyer.specials)); });
+            *hit_x = result.kills;
+            return result.flags;
         }
         Roll_Beam_Trigger(game::current_state, weapon_id, specials, range,
             COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
             COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0,
-            MOX::combat_data[source].tac_val_attack - defense,
+            MOX::combat_data[source].tac_val_attack - MOX::combat_data[target].tac_val_defense,
             ordnance,
-            [&] { return ship_target && COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE); },
+            [&] { return COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE); },
             [&](int16_t current_damage, uint16_t specials, uint16_t weapon_flags_00) {
-                if (ship_target) {
-                    current_damage /= 2;
-                    if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_REFLECTION_FIELD) &&
-                        static_cast<int>(game_random::Random(
-                            current_damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > current_damage) {
-                        *damage += current_damage;
-                        return true;
-                    }
-                    if (current_damage > 0) {
-                        const int hits = (specials & WEAPON_MOD_FLAG_ENVELOPING) && Enveloping_Applies_To_Target(target) ? 4 : 1;
-                        for (int i = 0; i < hits; ++i) {
-                            int16_t hull = current_damage;
-                            return_flags |= Apply_Damage_To_Planet(&hull, specials, weapon_flags_00);
-                            *hit_x += hull;
-                        }
-                    }
+                current_damage /= 2;
+                if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_REFLECTION_FIELD) &&
+                    static_cast<int>(game_random::Random(
+                        current_damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > current_damage) {
+                    *damage += current_damage;
                     return true;
                 }
-                return_flags = 2;
-                bool continue_firing = true;
-                int16_t missile_hits =
-                    (specials & WEAPON_MOD_FLAG_ENVELOPING) ? 4 : 1;
-                for (int16_t i = 0; i < missile_hits; ++i) {
-                    int16_t dmg_val = current_damage;
-                    CMBTFIRE::Apply_Damage_To_Missile(target, &dmg_val, specials, weapon_flags_00);
-                    if (MOX::missile[target].quantity <= 0 || MOX::missile[target].type == 0) {
-                        continue_firing = false;
+                if (current_damage > 0) {
+                    const int hits = (specials & WEAPON_MOD_FLAG_ENVELOPING) && Enveloping_Applies_To_Target(target) ? 4 : 1;
+                    for (int i = 0; i < hits; ++i) {
+                        int16_t hull = current_damage;
+                        return_flags |= Apply_Damage_To_Planet(&hull, specials, weapon_flags_00);
+                        *hit_x += hull;
                     }
-                    *hit_x += dmg_val;
                 }
-                return continue_firing;
+                return true;
             });
 
         return (int16_t)return_flags;

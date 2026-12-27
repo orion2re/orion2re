@@ -2447,7 +2447,7 @@ DOCTEST_TEST_CASE("nebula disables ordinary shields in missile prediction") {
 
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
 
-    has_hard_shields = true;
+    struct_::Set_Bit_Field(MOX::combat_data[1].special_device_flags, SPECIAL_HARD_SHIELDS);
     DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 0);
 }
 

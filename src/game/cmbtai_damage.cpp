@@ -73,143 +73,99 @@ namespace CMBTAI {
             return (int32_t)((int64_t)damage * retained_percent / 100);
         }
 
-        bool Missile_Can_Damage_Target(
-            int16_t target_idx,
-            const s_missile* missile) {
-            const int16_t missile_weapon_id = missile->type;
-            switch (missile_weapon_id) {
-                case WEAPON_ANTI_MATTER_TORP:
-                case WEAPON_PROTON_TORPEDO:
-                case WEAPON_PLASMA_TORPEDO:
-                    return false;
-                default:
-                    break;
-            }
-            if (missile_weapon_id == WEAPON_ASSAULT_SHUTTLE) {
-                return true;
-            }
-
-            const bool is_planet = target_idx == 0;
-            const bool planet_has_defenses =
-                CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0;
-            if (is_planet && !planet_has_defenses) {
-                return false;
-            }
-
-            const bool has_hard_shields =
-                COMBINIT::Does_Combat_Ship_Have_Special(
-                    target_idx, SPECIAL_HARD_SHIELDS) != 0;
-            const bool has_damper_field =
-                COMBINIT::Does_Combat_Ship_Have_Special(
-                    target_idx, SPECIAL_DAMPER_FIELD) != 0;
-
-            int32_t shield = 0;
-            if (is_planet) {
-                shield = planet_has_defenses && !has_damper_field
-                    ? MOX::combat_data[0].shield_arc_current[0]
-                    : MOX::combat_data[0].shield_arc_current[1];
-            } else {
-                const s_combat_data* target = &MOX::combat_data[target_idx];
-                const bool shields_online =
-                    MOX::in_nebula_flag == 0 || has_hard_shields;
-                if (target->shield_current_hits > 0 && shields_online) {
-                    shield = TECHDATA::shields[target->shield_type].shield_class;
-                    if (has_hard_shields) {
-                        shield += TECHDATA::hard_shields_damage_reduction;
-                    }
-                }
-            }
-
-            const int16_t owner = missile->owner.get().code;
-            const bool has_fighter_loadout =
-                owner >= 0 && owner <= MAX_PLAYERS;
-            int16_t weapon_ids[3] = {
-                missile_weapon_id,
-                (int16_t)(has_fighter_loadout
-                        ? MOX::fighter_beam_type[owner]
-                        : -1),
-                (int16_t)(has_fighter_loadout
-                        ? MOX::fighter_bomb_type[owner]
-                        : -1),
-            };
-            enum e_missile_payload {
-                MISSILE_PAYLOAD_MISSILE,
-                MISSILE_PAYLOAD_BEAM,
-                MISSILE_PAYLOAD_BOMB,
-                MISSILE_PAYLOAD_COUNT,
-            };
-
-            switch (missile_weapon_id) {
-                case WEAPON_INTERCEPTOR:
-                    weapon_ids[MISSILE_PAYLOAD_MISSILE] = -1;
-                    weapon_ids[MISSILE_PAYLOAD_BOMB] = -1;
-                    break;
-                case WEAPON_BOMBER:
-                    weapon_ids[MISSILE_PAYLOAD_MISSILE] = -1;
-                    weapon_ids[MISSILE_PAYLOAD_BEAM] = -1;
-                    break;
-                case WEAPON_HEAVY_FIGHTER:
-                    weapon_ids[MISSILE_PAYLOAD_MISSILE] = -1;
-                    break;
-                default:
-                    weapon_ids[MISSILE_PAYLOAD_BEAM] = -1;
-                    weapon_ids[MISSILE_PAYLOAD_BOMB] = -1;
-                    break;
-            }
-
-            for (int payload = 0; payload < MISSILE_PAYLOAD_COUNT; ++payload) {
-                const int16_t weapon_id = weapon_ids[payload];
-                if (weapon_id < 0) {
-                    continue;
-                }
-
-                const s_tech_weapon_data* weapon = &TECHDATA::weapons[weapon_id];
-                int32_t damage = weapon->max_damage;
-                if (payload == MISSILE_PAYLOAD_BEAM) {
-                    if (CMBTFIRE::fighters_use_point_defense != 0) {
-                        const uint32_t modifier =
-                            CMBTFIRE::mount_dmg[CMBTFIRE::HIGH_ENERGY_FOCUS_ABSENT].pd;
-                        damage = (damage * modifier + 50) / 100;
-                        if (damage < 1) {
-                            damage = 1;
-                        }
-                    }
-                    if (CMBTFIRE::fighter_beam_no_plus_one == 0) {
-                        damage++;
-                    }
-                    damage = damage * MOX::ordnance_bonus[owner] / 100;
-                    if (is_planet) {
-                        damage /= 2;
-                    }
-                } else {
-                    int32_t ordnance_bonus = MOX::ordnance_bonus[owner];
-                    if (payload == MISSILE_PAYLOAD_MISSILE &&
-                        (missile->specials & WEAPON_MOD_FLAG_OVERLOADED) != 0) {
-                        ordnance_bonus += 50;
-                    }
-                    damage = damage * ordnance_bonus / 100;
-                }
-
-                damage = Expected_Damage_After_Absorber(target_idx, damage);
-                if (has_damper_field) {
-                    damage = CMBTFIRE::Damper_Field_Remaining_Damage(damage);
-                }
-
-                const bool shield_piercing =
-                    (weapon->natural_mods &
-                        WEAPON_NATURAL_FLAG_IGNORES_SHIELDS) != 0 &&
-                    !has_hard_shields;
-                if (damage > (shield_piercing ? 0 : shield)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
     } // namespace
 
+    bool Missile_Can_Damage_Unit(const s_combat_data& target, const s_missile& missile,
+        bool is_planet, bool planet_has_defenses, bool in_nebula, const s_flyer_loadout& loadout) {
+        const int16_t missile_weapon_id = missile.type;
+        switch (missile_weapon_id) {
+            case WEAPON_ANTI_MATTER_TORP:
+            case WEAPON_PROTON_TORPEDO:
+            case WEAPON_PLASMA_TORPEDO:
+                return false;
+            default:
+                break;
+        }
+        if (missile_weapon_id == WEAPON_ASSAULT_SHUTTLE) return true;
+        if (is_planet && !planet_has_defenses) return false;
+
+        const bool has_hard_shields = COMBINIT::Has_Operational_Combat_Special(target, SPECIAL_HARD_SHIELDS);
+        const bool has_damper_field = COMBINIT::Has_Operational_Combat_Special(target, SPECIAL_DAMPER_FIELD);
+        int32_t shield = 0;
+        if (is_planet) {
+            shield = !has_damper_field ? target.shield_arc_current[0] : target.shield_arc_current[1];
+        } else if (target.shield_current_hits > 0 && (!in_nebula || has_hard_shields)) {
+            shield = TECHDATA::shields[target.shield_type].shield_class;
+            if (has_hard_shields) shield += TECHDATA::hard_shields_damage_reduction;
+        }
+
+        const int16_t owner = missile.owner.get().code;
+        const bool has_fighter_loadout = owner >= 0 && owner <= MAX_PLAYERS;
+        enum e_missile_payload {
+            MISSILE_PAYLOAD_MISSILE,
+            MISSILE_PAYLOAD_BEAM,
+            MISSILE_PAYLOAD_BOMB,
+            MISSILE_PAYLOAD_COUNT,
+        };
+        int16_t weapon_ids[MISSILE_PAYLOAD_COUNT] = {
+            missile_weapon_id,
+            static_cast<int16_t>(has_fighter_loadout ? loadout.fighter_beams[owner] : -1),
+            static_cast<int16_t>(has_fighter_loadout ? loadout.fighter_bombs[owner] : -1),
+        };
+        switch (missile_weapon_id) {
+            case WEAPON_INTERCEPTOR:
+                weapon_ids[MISSILE_PAYLOAD_MISSILE] = -1;
+                weapon_ids[MISSILE_PAYLOAD_BOMB] = -1;
+                break;
+            case WEAPON_BOMBER:
+                weapon_ids[MISSILE_PAYLOAD_MISSILE] = -1;
+                weapon_ids[MISSILE_PAYLOAD_BEAM] = -1;
+                break;
+            case WEAPON_HEAVY_FIGHTER:
+                weapon_ids[MISSILE_PAYLOAD_MISSILE] = -1;
+                break;
+            default:
+                weapon_ids[MISSILE_PAYLOAD_BEAM] = -1;
+                weapon_ids[MISSILE_PAYLOAD_BOMB] = -1;
+                break;
+        }
+
+        for (int payload = 0; payload < MISSILE_PAYLOAD_COUNT; ++payload) {
+            const int16_t weapon_id = weapon_ids[payload];
+            if (weapon_id < 0) continue;
+            const auto& weapon = TECHDATA::weapons[weapon_id];
+            int32_t damage = weapon.max_damage;
+            if (payload == MISSILE_PAYLOAD_BEAM) {
+                if (CMBTFIRE::fighters_use_point_defense != 0) {
+                    const uint32_t modifier = CMBTFIRE::mount_dmg[CMBTFIRE::HIGH_ENERGY_FOCUS_ABSENT].pd;
+                    damage = (damage * modifier + 50) / 100;
+                    if (damage < 1) damage = 1;
+                }
+                if (CMBTFIRE::fighter_beam_no_plus_one == 0) ++damage;
+                damage = damage * loadout.ordnance[owner] / 100;
+                if (is_planet) damage /= 2;
+            } else {
+                int32_t ordnance_bonus = loadout.ordnance[owner];
+                if (payload == MISSILE_PAYLOAD_MISSILE && (missile.specials & WEAPON_MOD_FLAG_OVERLOADED) != 0) {
+                    ordnance_bonus += 50;
+                }
+                damage = damage * ordnance_bonus / 100;
+            }
+            if (COMBINIT::Has_Operational_Combat_Special(target, SPECIAL_ENERGY_ABSORBER)) {
+                damage -= CMBTFIRE::Energy_Absorber_Blocked_Damage(damage);
+            }
+            if (has_damper_field) damage = CMBTFIRE::Damper_Field_Remaining_Damage(damage);
+
+            const bool shield_piercing = (weapon.natural_mods & WEAPON_NATURAL_FLAG_IGNORES_SHIELDS) != 0 && !has_hard_shields;
+            if (damage > (shield_piercing ? 0 : shield)) return true;
+        }
+        return false;
+    }
+
     int16_t __cdecl Will_Missile_Do_Damage(int16_t target_idx, int16_t missile_idx) {
-        return Missile_Can_Damage_Target(target_idx, &MOX::missile[missile_idx]);
+        return Missile_Can_Damage_Unit(MOX::combat_data[target_idx], MOX::missile[missile_idx],
+            target_idx == 0, target_idx == 0 && CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0,
+            MOX::in_nebula_flag != 0, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type});
     }
     int32_t __cdecl Expected_Beam_Bomb_Damage(int16_t ship_idx, int16_t weapon_slot_idx, int16_t target_idx, int16_t count, int16_t distance, int16_t target_type_flag) {
         int32_t range_penalty = 0;

@@ -1,6 +1,9 @@
 #pragma once
 #include <cstdint>
 
+struct s_combat_data;
+struct s_missile;
+
 namespace CMBTAI {
     extern uint8_t ships_without_ammo_stay;
     extern uint8_t human_fleet_auto_retreat;
@@ -72,6 +75,8 @@ namespace CMBTAI {
     int16_t __cdecl Range_To_Ship(int16_t ship1_idx, int16_t ship2_idx);
 
     int16_t __cdecl Range_To_XY(int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
+    int16_t Range_To_XY_With_Offset(const s_combat_data& ship, int16_t target_x_px, int16_t target_y_px,
+        int16_t offset_x_px, int16_t offset_y_px);
 
     /** Returns corner-origin ship-to-point distance in legacy tactical range units. */
     int16_t __cdecl Range_To_XY_From_Corner(int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
@@ -79,6 +84,13 @@ namespace CMBTAI {
     int16_t __cdecl Range_To_Missile(int16_t unit_idx, int16_t missile_idx);
 
     int16_t __cdecl Will_Missile_Do_Damage(int16_t target_idx, int16_t missile_idx);
+    struct s_flyer_loadout {
+        const int16_t (&ordnance)[15];
+        const int16_t (&fighter_beams)[9];
+        const int16_t (&fighter_bombs)[9];
+    };
+    bool Missile_Can_Damage_Unit(const s_combat_data& target, const s_missile& missile,
+        bool is_planet, bool planet_has_defenses, bool in_nebula, const s_flyer_loadout& loadout);
 
     bool __cdecl Safe_To_Fire_Sphere_Weapon(int16_t source_ship_idx);
 

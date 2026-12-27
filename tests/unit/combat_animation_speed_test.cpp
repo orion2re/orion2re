@@ -639,6 +639,60 @@ DOCTEST_TEST_CASE("real point defence destroys an incoming missile stack without
     DOCTEST_CHECK((state.combat[1].weapons[0].active == 1));
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live interception before impact") {
+    Set_Target_Stack(2);
+    Set_Beam(0, 1);
+    Set_Beam(1, 1);
+    for (int i = 0; i < 2; ++i) combat[1].weapons[i].specials = WEAPON_MOD_FLAG_POINT_DEFENSE;
+    combat[1].weapons[0].active = 0;
+    combat[1].weapons[1].active = -1;
+    combat[1].marine_count = 0xFF;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 20;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].natural_mods = 0;
+    bool seeking = false;
+    DOCTEST_SUBCASE("ordinary arrival leaves the disabled slot alone") {}
+    DOCTEST_SUBCASE("seeking arrival enables both slots temporarily") { seeking = true; }
+
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    auto flyers = missiles;
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    const CMBTMIS::s_unit_impact_effects effects{
+        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }, nullptr,
+        [](game::s_game_state& world, game::s_combat_context& combat, int16_t ship, int16_t flyer,
+            const CMBTMIS::s_unit_impact_site& site) {
+            const int16_t ordnance[15]{100, 100};
+            const int16_t no_fighter_loadout[9]{};
+            const auto retarget = +[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); };
+            CMBTFIR2::Final_Beam_Fire(world, combat, ship, flyer, site.target_offset_x, site.target_offset_y,
+                site.is_seeking, false, {ordnance, no_fighter_loadout, no_fighter_loadout}, *retarget);
+        },
+    };
+    const int16_t ordnance[15]{100, 100};
+    const auto impact = CMBTMIS::Resolve_Unit_Ordnance_Impact(*world, *arena, 3,
+        ordnance, {210, 210, 10, 10, seeking}, {}, effects);
+    DOCTEST_CHECK(impact.reached_volley == !seeking);
+    DOCTEST_CHECK((units[1].armor_remaining == (seeking ? 1000 : 980)));
+    DOCTEST_CHECK(units[1].weapons[0].active == 0);
+    DOCTEST_CHECK(units[1].weapons[1].active == -1);
+    DOCTEST_CHECK(units[1].weapons[0].shots_left == 0);
+    DOCTEST_CHECK(units[1].weapons[1].shots_left == (seeking ? 0 : 1));
+    DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK((missiles[3].quantity == 2));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+
+    CMBTMIS::Resolve_Missile(3, 210, 210, seeking);
+    DOCTEST_CHECK((combat[1].armor_remaining == units[1].armor_remaining));
+    DOCTEST_CHECK(combat[1].weapons[0].active == units[1].weapons[0].active);
+    DOCTEST_CHECK(combat[1].weapons[1].active == units[1].weapons[1].active);
+    DOCTEST_CHECK(combat[1].weapons[1].shots_left == units[1].weapons[1].shots_left);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
+}
+
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{};

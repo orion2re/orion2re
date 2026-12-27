@@ -1,23 +1,13 @@
 #include "pch.h"
 
 namespace CMBTAI {
-    namespace {
-        int16_t Range_To_XY_With_Offset(
-            int16_t ship_idx,
-            int16_t target_x_px,
-            int16_t target_y_px,
-            int16_t offset_x_px,
-            int16_t offset_y_px) {
-            const int16_t ship_x_px =
-                (int16_t)(MOX::combat_data[ship_idx].x * 20 + offset_x_px);
-            const int16_t ship_y_px =
-                (int16_t)(MOX::combat_data[ship_idx].y * 20 + offset_y_px);
-            const int16_t distance_squares = special::Range(
-                                                 ship_x_px, ship_y_px, target_x_px, target_y_px) /
-                20;
-            return (distance_squares + 2) / 3;
-        }
-    } // namespace
+    int16_t Range_To_XY_With_Offset(const s_combat_data& ship, int16_t target_x_px, int16_t target_y_px,
+        int16_t offset_x_px, int16_t offset_y_px) {
+        const int16_t ship_x_px = ship.x * 20 + offset_x_px;
+        const int16_t ship_y_px = ship.y * 20 + offset_y_px;
+        const int16_t distance_squares = special::Range(ship_x_px, ship_y_px, target_x_px, target_y_px) / 20;
+        return (distance_squares + 2) / 3;
+    }
 
     int16_t __cdecl Range_To_Ship_Squares(int16_t ship1_idx, int16_t ship2_idx) {
         int16_t w1, h1, w2, h2;
@@ -120,7 +110,7 @@ namespace CMBTAI {
         COMBINIT::Ship_Center_Offsets(
             ship_idx, &center_x_offset, &center_y_offset);
         return Range_To_XY_With_Offset(
-            ship_idx,
+            MOX::combat_data[ship_idx],
             target_x_px,
             target_y_px,
             center_x_offset,
@@ -130,6 +120,6 @@ namespace CMBTAI {
     int16_t __cdecl Range_To_XY_From_Corner(
         int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {
         return Range_To_XY_With_Offset(
-            ship_idx, target_x_px, target_y_px, 0, 0);
+            MOX::combat_data[ship_idx], target_x_px, target_y_px, 0, 0);
     }
 } // namespace CMBTAI
