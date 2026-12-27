@@ -8,7 +8,6 @@ namespace npcdiplo {
 
     extern s_npcdiplo_tech target_tech[TECH_APP_COUNT];
     extern uint16_t ai_surrender_delay;
-    extern uint8_t fix_treaty_scoring;
 
     int16_t Existing_Agreement_Score(bool has_trade, bool has_research);
 

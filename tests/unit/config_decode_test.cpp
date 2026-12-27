@@ -552,6 +552,15 @@ DOCTEST_TEST_SUITE("configuration assignment decode") {
         DOCTEST_CHECK_FALSE(disabled.writes[0].value.bool_value);
     }
 
+    DOCTEST_TEST_CASE("the retired treaty scoring option is accepted without producing a config write") {
+        for (const char* source : {"ai fix_treaty_scoring = false;", "ai fix_treaty_scoring = true;"}) {
+            config::s_config_write_set writes;
+            config::s_cfg_diagnostic diagnostic;
+            DOCTEST_REQUIRE(Decode_(source, &writes, &diagnostic));
+            DOCTEST_CHECK(writes.writes.empty());
+        }
+    }
+
     DOCTEST_TEST_CASE("resolution and decode failures retain no partial writes") {
         struct s_case {
             const char* source;

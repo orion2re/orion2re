@@ -711,6 +711,16 @@ namespace config {
             return true;
         }
 
+        // Accept the retired option in existing configuration files without applying it.
+        if (statement->path.size() == 2 && statement->path[0].value == "ai" &&
+            statement->path[1].value == "fix_treaty_scoring") {
+            s_typed_value ignored;
+            if (statement->values.size() != 1 || !Decode_Bool(statement->values.front(), &ignored)) {
+                return Fail(statement->location, "the obsolete 'ai.fix_treaty_scoring' setting expects a boolean", write_set, diagnostic);
+            }
+            return true;
+        }
+
         const s_cfg_token& root = statement->path.front();
         uint32_t selected = CONFIG_NO_NODE;
         for (uint32_t index = 0; index < schema->node_count; ++index) {

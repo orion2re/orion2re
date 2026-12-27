@@ -4598,21 +4598,6 @@
       },
     },
 
-    fix_treaty_scoring: {
-      title: "Correct AI-to-AI treaty scoring",
-      description: "Counts existing trade and research agreements separately when AI empires negotiate with each other.",
-      remarks: "False retains classic behavior: an existing trade agreement counts twice and an existing research agreement does not count.",
-      examples: ["ai fix_treaty_scoring = false;"],
-      group: "gameplay",
-      namespace: "ai",
-      type: "bool",
-      default: true,
-      bind_root: {
-        header: "game/npcdiplo.h",
-        symbol: "npcdiplo::fix_treaty_scoring",
-      },
-    },
-
     starting_relations: {
       title: "Starting diplomatic relations",
       description: "Configures initial relations from each race to every other race.",

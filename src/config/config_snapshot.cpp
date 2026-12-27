@@ -636,6 +636,7 @@ namespace config {
         uint32_t prior_ordinal = 0;
         t_variable_id prior_variable = CONFIG_NO_VARIABLE;
         uint32_t prior_leaf = 0;
+        bool saw_retired_treaty_scoring = false;
         for (uint32_t index = 0; index < entry_count; ++index) {
             if (reader->Remaining() < CONFIG_SNAPSHOT_ENTRY_HEADER_SIZE) return fail("The recorded gameplay settings are incomplete.");
             const uint16_t path_size = reader->Read_Uint16();
@@ -651,6 +652,16 @@ namespace config {
             char path[CONFIG_MAX_SNAPSHOT_PATH_SIZE + 1];
             reader->Read_Bytes(path, path_size);
             path[path_size] = '\0';
+            if (std::string_view(path, path_size) == "ai.fix_treaty_scoring") {
+                if (saw_retired_treaty_scoring) {
+                    return fail("The recorded game configuration contains a duplicate gameplay setting.");
+                }
+                if (value_type != CONFIG_VALUE_BOOL || value_size != 1 || reader->Read_Uint8() > 1) {
+                    return fail("The recorded 'ai.fix_treaty_scoring' setting contains an unsupported value.");
+                }
+                saw_retired_treaty_scoring = true;
+                continue;
+            }
             s_variable_accessor accessor;
             std::string canonical_path;
             if (!Find_Variable_Accessor(path, path_size, &accessor) ||

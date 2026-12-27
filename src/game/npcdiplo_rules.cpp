@@ -3,10 +3,9 @@
 namespace npcdiplo {
     s_npcdiplo_tech human_tech[TECH_APP_COUNT];
     uint16_t ai_surrender_delay = 150;
-    uint8_t fix_treaty_scoring = 1;
 
     int16_t Existing_Agreement_Score(bool has_trade, bool has_research) {
-        return 10 * (has_trade + (fix_treaty_scoring != 0 ? has_research : has_trade));
+        return 10 * (has_trade + has_research);
     }
 
     int32_t Tech_Trade_Value(

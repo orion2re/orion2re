@@ -284,7 +284,6 @@ namespace ERICNET {
 
 namespace npcdiplo {
     uint16_t ai_surrender_delay = 150;
-    uint8_t fix_treaty_scoring = 1;
 }
 
 namespace CMBTMIS {

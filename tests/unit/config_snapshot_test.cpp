@@ -1200,6 +1200,35 @@ DOCTEST_TEST_CASE("snapshot hard fails unknown or reordered host paths") {
         original.values[Variable_("race.picks.starting")].integer_value);
 }
 
+DOCTEST_TEST_CASE("stored treaty scoring values can be read but are not written back") {
+    constexpr char path[] = "ai.fix_treaty_scoring";
+    constexpr uint32_t payload_size = 8 + sizeof(path) - 1 + 1;
+    for (uint8_t legacy_value : {0, 1, 2}) {
+        std::vector<uint8_t> encoded(16 + payload_size);
+        SERIAL::Writer_ writer(encoded.data(), (uint32_t)encoded.size(), "snapshot write failed");
+        writer.Write_Uint32(0x4746434f);
+        writer.Write_Uint16(1);
+        writer.Write_Uint16(16);
+        writer.Write_Uint32(payload_size);
+        writer.Write_Uint32(1);
+        writer.Write_Uint16(sizeof(path) - 1);
+        writer.Write_Uint8(config::CONFIG_VALUE_BOOL);
+        writer.Write_Uint8(0);
+        writer.Write_Uint32(1);
+        writer.Write_Bytes(path, sizeof(path) - 1);
+        writer.Write_Uint8(legacy_value);
+
+        config::s_config_state decoded;
+        SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+        const bool loaded = config::Read_Config_Snapshot(&reader, &config::saved_config_snapshot, &decoded);
+        DOCTEST_CHECK(loaded == (legacy_value <= 1));
+        if (loaded) {
+            DOCTEST_CHECK(reader.Remaining() == 0);
+            DOCTEST_CHECK(Encode_(&config::saved_config_snapshot, &decoded).size() == 16);
+        }
+    }
+}
+
 DOCTEST_TEST_CASE("snapshot rejects missing host entries without applying state") {
     config::s_config_state source;
     DOCTEST_REQUIRE(config::Initialize_Defaults(&source));
