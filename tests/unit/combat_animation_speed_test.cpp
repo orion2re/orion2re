@@ -589,6 +589,87 @@ DOCTEST_TEST_CASE("ordnance volley draws from the supplied world and dispatches 
     DOCTEST_CHECK((arena->cur_ship == 4 && result.absorbed == 48 && result.internal == 12));
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage consume the same shield, armor and RNG") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    auto& target = combat[2];
+    target.shield_type = 1;
+    target.shield_current_hits = 10;
+    target.shield_arc_current[2] = 5;
+    target.marine_count = 8;
+    test::s_saved_value shield_class{TECHDATA::shields[1].shield_class};
+    TECHDATA::shields[1].shield_class = 2;
+    test::s_saved_value nebula{MOX::in_nebula_flag};
+    MOX::in_nebula_flag = 0;
+    std::array<s_combat_data, 3> units{combat[0], combat[1], target};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    std::array<s_missile, 1> flyers{};
+    flyers[0].quantity = 1;
+    arena->missile = flyers.data();
+    const CMBTMIS::s_ordnance_impact_effects effects{
+        *+[](const game::s_combat_context&, int16_t) { return false; },
+        *+[](game::s_game_state& state, game::s_combat_context& context, const CMBTMIS::s_ordnance_impact& hit,
+            int16_t arc, int16_t& damage, int16_t& shield) {
+            CMBTFIRE::Apply_Unit_Damage(state, context, hit.target, &damage, &shield, arc,
+                hit.specials, hit.weapon_flags, 0, 0, 0, {});
+        },
+    };
+    const auto seed = game_random::Get_Random_Seed();
+    const auto expected_seed = Seed_After_Rolls(2); // Hit and internal selection; armor absorbs the rest.
+    const auto hit = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0, {2, 2, 14, 0, 0, 0}, effects);
+    DOCTEST_CHECK((target.armor_remaining == 1000));
+    DOCTEST_CHECK((target.shield_arc_current[2] == 5));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == seed);
+    DOCTEST_CHECK(world->random_seed == expected_seed);
+    DOCTEST_CHECK((units[2].armor_remaining == 993));
+    DOCTEST_CHECK((units[2].shield_arc_current[2] == 0));
+
+    game_random::Random(100); // The live adapter receives an already successful hit.
+    int16_t damage = 14;
+    int16_t shield = 0;
+    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
+    DOCTEST_CHECK((damage == hit.absorbed && shield == hit.internal));
+    DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
+    DOCTEST_CHECK(target.marine_count == units[2].marine_count);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
+
+    const auto live_seed = game_random::Get_Random_Seed();
+    const auto expected_after_drive_hit = Seed_After_Rolls(4); // Selection, then three casualty rolls.
+    units[2].shield_type = 0;
+    damage = 3;
+    DOCTEST_CHECK(CMBTFIRE::Apply_Unit_Damage(*world, *arena, 2, &damage, &shield, 2,
+        0, 0, 0, 1, 1, {}) == 2);
+    DOCTEST_CHECK((units[2].drive_current_hits == 7));
+    DOCTEST_CHECK((units[2].armor_remaining == 993));
+    DOCTEST_CHECK((target.drive_current_hits == 10));
+    DOCTEST_CHECK(world->random_seed == expected_after_drive_hit);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied subsystem hits release the first matching continuing effect") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[3]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    auto& source = units[1];
+    source.weapon_hits[0] = source.weapon_hits_per_unit[0] = 3;
+    source.weapons[0].weapon_id = 0x25; // Black Hole Generator
+    source.weapons[0].count = 1;
+    for (int i : {2, 3}) {
+        units[i].black_hole_source_idx = 1;
+        units[i].black_hole_flag = 1;
+    }
+    int16_t damage = 4;
+    CMBTFIR2::Apply_Internal_Damage(*world, *arena, 1, &damage, 3, 0, 0, {});
+    DOCTEST_CHECK(damage == 1);
+    DOCTEST_CHECK((source.weapon_hits[0] == 0));
+    DOCTEST_CHECK((units[2].black_hole_source_idx == COMBAT_SHIP_NONE));
+    DOCTEST_CHECK((units[3].black_hole_source_idx == 1));
+    DOCTEST_CHECK((combat[2].black_hole_source_idx == COMBAT_SHIP_NONE));
+}
+
 DOCTEST_TEST_CASE("defensive fire dispatch filters weapons and stops after the target dies") {
     auto world = std::make_unique<game::s_game_state>();
     world->random_seed = 146;

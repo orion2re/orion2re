@@ -2,7 +2,11 @@
 
 namespace CMBTFIR2 {
     int32_t __cdecl Total_Internal_Space(int16_t ship_idx) {
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+        return Total_Internal_Space(MOX::combat_data[ship_idx]);
+    }
+
+    int32_t Total_Internal_Space(const s_combat_data& unit) {
+        const auto* ship = &unit;
 
         int32_t engine_space = ship->drive_current_hits == 1 ? 1 : ship->drive_current_hits / 2;
         int32_t total = engine_space + ship->computer_current_hits;
@@ -21,6 +25,12 @@ namespace CMBTFIR2 {
     }
 
     void __cdecl Select_Internal(int16_t ship_idx, int16_t* hit_type, int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only) {
+        Select_Internal(game::current_state, MOX::combat_data[ship_idx], hit_type, target_idx,
+            heavy_hit, direct_hit, armor_piercing, internal_only);
+    }
+
+    void Select_Internal(game::s_game_state& world, const s_combat_data& ship, int16_t* hit_type,
+        int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only) {
         int16_t random_roll;
         int16_t internal_chance;
         int32_t total_internal_space;
@@ -28,7 +38,7 @@ namespace CMBTFIR2 {
         int16_t choice;
         bool found;
 
-        random_roll = (int16_t)game_random::Random(100);
+        random_roll = (int16_t)game_random::Random(world, 100);
         *hit_type = -1;
 
         if (internal_only != 0) {
@@ -36,20 +46,20 @@ namespace CMBTFIR2 {
             return;
         }
 
-        if (armor_piercing == 0 && MOX::combat_data[ship_idx].armor_remaining > 0 && direct_hit == 0) {
+        if (armor_piercing == 0 && ship.armor_remaining > 0 && direct_hit == 0) {
             *hit_type = 7;
             return;
         }
 
-        total_internal_space = CMBTFIR2::Total_Internal_Space(ship_idx);
+        total_internal_space = Total_Internal_Space(ship);
         internal_chance = 100;
 
         if (direct_hit == 0) {
             internal_chance = (total_internal_space * 100) /
-                ((MOX::combat_data[ship_idx].structure_max - MOX::combat_data[ship_idx].structure_damage) + total_internal_space);
+                ((ship.structure_max - ship.structure_damage) + total_internal_space);
         }
 
-        if (factions::Legacy_Code(MOX::combat_data[ship_idx].owner) > 9 && internal_chance > 25) {
+        if (factions::Legacy_Code(ship.owner) > 9 && internal_chance > 25) {
             internal_chance = 25;
         }
 
@@ -58,27 +68,28 @@ namespace CMBTFIR2 {
         } else {
             memset(weights, 0, sizeof(weights));
 
-            weights[0] = MOX::combat_data[ship_idx].drive_current_hits;
-            weights[1] = MOX::combat_data[ship_idx].computer_current_hits;
+            weights[0] = ship.drive_current_hits;
+            weights[1] = ship.computer_current_hits;
 
             for (int16_t i = 0; i < 8; ++i) {
                 if (heavy_hit != 0) {
-                    weights[i + 2] = MOX::combat_data[ship_idx].weapon_hits[i] * 3;
+                    weights[i + 2] = ship.weapon_hits[i] * 3;
                 } else {
-                    weights[i + 2] = MOX::combat_data[ship_idx].weapon_hits[i];
+                    weights[i + 2] = ship.weapon_hits[i];
                 }
             }
 
             for (int16_t i = 0; i < 8; ++i) {
-                weights[i + 10] = MOX::combat_data[ship_idx].special_hits[i];
+                weights[i + 10] = ship.special_hits[i];
             }
 
-            weights[18] = MOX::combat_data[ship_idx].shield_current_hits;
+            weights[18] = ship.shield_current_hits;
             if (heavy_hit != 0) {
                 weights[18] *= 3;
             }
 
-            choice = RUSS::Get_Weighted_Choice_Short(weights, 19);
+            const auto picked = RUSS::Choose_Weighted_Index_U16(world, weights, 19);
+            choice = picked ? static_cast<int16_t>(*picked) : -1;
 
             if (choice == 0) {
                 *hit_type = 5;

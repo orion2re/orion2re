@@ -357,6 +357,8 @@ namespace COMBINIT {
         return combat_shield_max;
     }
 
+    int16_t Calc_Combat_Shield_Max(const s_combat_data&, int16_t, bool) { return combat_shield_max; }
+
     void __cdecl Ship_Center_Offsets(int16_t, int16_t* x, int16_t* y) {
         *x = 0;
         *y = 0;
@@ -434,6 +436,9 @@ namespace FMTPARA {
 }
 
 namespace RUSS {
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
+        return static_cast<uint32_t>(Get_Weighted_Choice_Short(weights, static_cast<int16_t>(count)));
+    }
     int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t*, int16_t) {
         static const int16_t choices[20] = {
             2, 3, 4, 5, 6, 7, 8, 9,

@@ -104,6 +104,8 @@ namespace COMBAT1 {
     // Refreshes speed and, when configured, current-turn movement and combat bonuses.
     // tractor_applied: nonzero when this refresh immediately follows a new tractor link.
     void Recalculate_Combat_Ship(int16_t ship_idx, bool tractor_applied = false);
+    void Recalculate_Combat_Movement(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, bool tractor_applied = false);
 
     // Returns nonzero when the indexed combat ship is active, uncaptured, and not in stasis.
     // ship_idx: combat ship index to test.

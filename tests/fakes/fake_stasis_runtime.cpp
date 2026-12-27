@@ -308,6 +308,12 @@ namespace TECHDATA {
 }
 
 namespace COMBINIT {
+    bool Has_Operational_Combat_Special(const s_combat_data& ship, int16_t id) {
+        const auto mask = 1u << (id % 8);
+        return (ship.special_device_flags[id / 8] & mask) != 0 &&
+            (ship.special_device_damage_flags[id / 8] & mask) == 0;
+    }
+
     int16_t __cdecl Does_Combat_Ship_Have_Special(
         int16_t ship_idx, int16_t special_id) {
         if (special_id == SPECIAL_TRANSPORTERS) {
@@ -430,20 +436,25 @@ namespace CMBTFIR2 {
         return 42;
     }
 
-    void __cdecl Kill_Crew(int16_t, int16_t kill_count) {
+    void Kill_Crew(s_combat_data&, int16_t kill_count) {
         ++crew_kills;
         last_crew_kill_count = kill_count;
     }
 
-    void __cdecl Select_Internal(
-        int16_t, int16_t* hit_type, int16_t*, int16_t, int16_t,
+    void Select_Internal(game::s_game_state&, const s_combat_data&,
+        int16_t* hit_type, int16_t*, int16_t, int16_t,
         int16_t, int16_t
     ) {
         *hit_type = capture_internal_damage ? 0 : -1;
     }
 
-    void __cdecl Apply_Internal_Damage(
-        int16_t, int16_t* remaining_damage, int16_t, int16_t, int16_t
+    s_tactical_damage_environment Live_Damage_Environment() {
+        return {MOX::in_nebula_flag};
+    }
+
+    void Apply_Internal_Damage(game::s_game_state&, game::s_combat_context&,
+        int16_t, int16_t* remaining_damage, int16_t, int16_t, int16_t,
+        const s_tactical_damage_environment&
     ) {
         if (capture_internal_damage) {
             captured_internal_damage += *remaining_damage;

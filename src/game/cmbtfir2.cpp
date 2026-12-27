@@ -4,9 +4,9 @@ using game::current_state;
 
 namespace CMBTFIR2 {
     namespace {
-        void Refresh_Shield_Capacity(int16_t ship_idx) {
-            s_combat_data* ship = &MOX::combat_data[ship_idx];
-            int16_t max_shield = COMBINIT::Calc_Combat_Shield_Max(ship_idx);
+        void Refresh_Shield_Capacity(s_combat_data* ship, bool nebula) {
+            const auto hull = COMBINIT::Is_Combat_Satellite(ship) ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class;
+            int16_t max_shield = COMBINIT::Calc_Combat_Shield_Max(*ship, hull, nebula);
             ship->shield_arc_max = max_shield;
 
             for (int i = 0; i < 4; ++i) {
@@ -548,8 +548,10 @@ namespace CMBTFIR2 {
     }
 
     void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count) {
-        s_combat_data& ship = MOX::combat_data[combat_data_idx];
+        Kill_Crew(MOX::combat_data[combat_data_idx], kill_count);
+    }
 
+    void Kill_Crew(s_combat_data& ship, int16_t kill_count) {
         // The assembly treats current marine_count as unsigned (0-255) for comparison
         if ((int16_t)(uint8_t)ship.marine_count < kill_count) {
             ship.marine_count = 0;
@@ -563,7 +565,24 @@ namespace CMBTFIR2 {
     }
 
     void __cdecl Apply_Internal_Damage(int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count, int16_t flag) {
-        s_combat_data* ship = &MOX::combat_data[target_ship_idx];
+        Apply_Internal_Damage(game::current_state, game::current_combat, target_ship_idx,
+            remaining_damage, sys_index, count, flag, Live_Damage_Environment());
+    }
+
+    s_tactical_damage_environment Live_Damage_Environment() {
+        return {MOX::in_nebula_flag,
+            [](const game::s_game_state&, game::s_combat_context&, int16_t i) { COMBAT1::Recalculate_Combat_Ship(i); },
+            [] { MOX::ken_trace = 0; }};
+    }
+
+    void Apply_Internal_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count,
+        int16_t flag, const s_tactical_damage_environment& environment) {
+        auto* ship = &combat.combat_data[target_ship_idx];
+        const auto refresh = [&](int16_t i) {
+            if (environment.refresh) environment.refresh(world, combat, i);
+            else COMBAT1::Recalculate_Combat_Movement(world, combat, i);
+        };
 
         if (sys_index == 7) {
             if (ship->armor_remaining < *remaining_damage) {
@@ -589,7 +608,7 @@ namespace CMBTFIR2 {
                     ship->shield_arc_max = 0;
                 } else {
                     ship->shield_current_hits -= initial_damage;
-                    Refresh_Shield_Capacity(target_ship_idx);
+                    Refresh_Shield_Capacity(ship, environment.in_nebula != 0);
                     *remaining_damage = 0;
                 }
             } else if (sys_index == 3) {
@@ -614,12 +633,9 @@ namespace CMBTFIR2 {
                         if (ship->weapons[count].shots_left != 0) {
                             ship->weapons[count].shots_left--;
                         } else {
-                            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                                const int16_t stasis_source_idx = MOX::combat_data[i].stasis_source_idx == COMBAT_SHIP_NONE
-                                    ? -1
-                                    : MOX::combat_data[i].stasis_source_idx;
-                                if (stasis_source_idx == target_ship_idx) {
-                                    CMBTFIRE::Remove_Stasis_Beam(i);
+                            for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
+                                if (combat.combat_data[i].stasis_source_idx == target_ship_idx) {
+                                    combat.combat_data[i].stasis_source_idx = COMBAT_SHIP_NONE;
                                     break;
                                 }
                             }
@@ -630,11 +646,11 @@ namespace CMBTFIR2 {
                         if (ship->weapons[count].shots_left != 0) {
                             ship->weapons[count].shots_left--;
                         } else {
-                            for (int16_t i = 1; i < MOX::combat_total_ship_count; ++i) {
-                                if (MOX::combat_data[i].black_hole_source_idx == target_ship_idx) {
-                                    MOX::combat_data[i].black_hole_flag = 0;
-                                    MOX::combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
-                                    COMBAT1::Recalculate_Combat_Ship(i);
+                            for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
+                                if (combat.combat_data[i].black_hole_source_idx == target_ship_idx) {
+                                    combat.combat_data[i].black_hole_flag = 0;
+                                    combat.combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
+                                    refresh(i);
                                     break;
                                 }
                             }
@@ -645,8 +661,8 @@ namespace CMBTFIR2 {
                     if (ship->weapons[count].count == 0) {
                         ship->special_cooldown = COMBAT_SHIP_NONE;
                     }
-                    if (target_idx < MOX::combat_total_ship_count) {
-                        COMBAT1::Recalculate_Combat_Ship(target_idx);
+                    if (target_idx < combat.combat_total_ship_count) {
+                        refresh(target_idx);
                     }
                 }
 
@@ -693,26 +709,20 @@ namespace CMBTFIR2 {
                                     (i == SPECIAL_STEALTH_FIELD &&
                                         combat_bonus.stealth_field_beam_defense != 0)) {
                                     const bool has_ordinary_cloak =
-                                        COMBINIT::Does_Combat_Ship_Have_Special(
-                                            target_ship_idx,
-                                            SPECIAL_CLOAKING_DEVICE) != 0 ||
+                                        COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_CLOAKING_DEVICE) ||
                                         (combat_bonus.stealth_field_beam_defense != 0 &&
-                                            COMBINIT::Does_Combat_Ship_Have_Special(
-                                                target_ship_idx,
-                                                SPECIAL_STEALTH_FIELD) != 0);
+                                            COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_STEALTH_FIELD));
                                     COMBAT1::Handle_Destroyed_Cloak(
                                         &ship->special_status_flag,
                                         ship->special_status_timer,
                                         i == SPECIAL_PHASING_CLOAK,
                                         has_ordinary_cloak,
-                                        COMBINIT::Does_Combat_Ship_Have_Special(
-                                            target_ship_idx,
-                                            SPECIAL_PHASING_CLOAK) != 0);
+                                        COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_PHASING_CLOAK));
                                 }
                                 if (i == SPECIAL_MULTI_PHASED_SHIELDS) {
-                                    Refresh_Shield_Capacity(target_ship_idx);
+                                    Refresh_Shield_Capacity(ship, environment.in_nebula != 0);
                                 }
-                                if (i == 13 && MOX::in_nebula_flag == 1) {
+                                if (i == SPECIAL_HARD_SHIELDS && environment.in_nebula == 1) {
                                     for (int j = 0; j < 4; ++j) {
                                         ship->shield_arc_current[j] = 0;
                                     }
@@ -739,14 +749,14 @@ namespace CMBTFIR2 {
 
         if (flag == 1 && ship->marine_count != 0xFF && damage_absorbed > 0) {
             for (int16_t i = 0; i < damage_absorbed; ++i) {
-                if (game_random::Random(100) <= 1) {
-                    Kill_Crew(target_ship_idx, 1);
+                if (game_random::Random(world, 100) <= 1) {
+                    Kill_Crew(*ship, 1);
                 }
-                MOX::ken_trace = 0;
+                if (environment.clear_trace) environment.clear_trace();
             }
         }
 
-        COMBAT1::Recalculate_Combat_Ship(target_ship_idx);
+        refresh(target_ship_idx);
     }
 
     int16_t __cdecl Get_Fleet_Commando_Bonus(game::owner_slot owner) {

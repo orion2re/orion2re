@@ -192,12 +192,17 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           in the supplied arena. Use the supplied world's RNG for ordnance
           hit rolls and defensive-fire dispatch. Preserve hit and shield arc
           order, temporary weapon masks, and the stop on target death.
-    - [ ] Move the remaining motion effect handlers off the live arena:
-          impact setup, interceptor retargeting, weapon and damage execution,
+    - [x] Apply non-planet weapon damage in the supplied arena, from shield
+          absorption and armor through weighted subsystem damage, casualties,
+          and movement refresh. Draw hit selection and casualties from the
+          supplied world. Keep live fleet-stat refresh at the existing damage
+          checkpoints.
+    - [ ] Move the remaining action effects off the live arena: impact setup,
+          interceptor retargeting, weapon firing, destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
           queries and effect handling before treating probes as fully isolated.
-          Convert firing, damage, boarding, and AI decisions, sharing rules
-          and keeping RNG with the supplied world. Move remaining stat
+          Convert planetary damage, boarding, and AI decisions, sharing rules
+          and keeping RNG with the supplied world. Move remaining fleet-stat
           refresh, repair, and special-state updates with their consumers.
     - [ ] Compose a caller-owned deployment and interception setup, actual
           action execution, and persistent aftermath. Validate an encounter
@@ -225,6 +230,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       ASan/UBSan targets passed; all 1,000 pinned strategic turns matched.
       Firing and damage application still use live adapters. Receipts:
       `out/oracle-validation/tactical-impact-qdb1ke5s/`.
+      Unit-damage checkpoint: 12 focused targets and all 135 macOS ASan/UBSan
+      targets passed. All 2,000 pinned strategic turns from `471ef282`
+      matched. Direct tests exercise real shield, armor, and subsystem
+      damage in a private arena. Receipts:
+      `out/oracle-validation/tactical-unit-damage-6aqs2dhd/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 namespace game { struct s_combat_context; struct s_game_state; }
+struct s_combat_data;
 
 namespace CMBTFIR2 {
     struct s_combat_bonus {
@@ -137,6 +138,7 @@ namespace CMBTFIR2 {
     int32_t __cdecl Max_Total_Internal_Space(int16_t ship_idx);
 
     int32_t __cdecl Total_Internal_Space(int16_t ship_idx);
+    int32_t Total_Internal_Space(const s_combat_data& ship);
 
     int16_t __cdecl Crew_Defense_Bonus(int16_t combat_idx);
 
@@ -192,10 +194,23 @@ namespace CMBTFIR2 {
         bool is_seeking);
 
     void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count);
+    void Kill_Crew(s_combat_data& ship, int16_t kill_count);
 
     void __cdecl Select_Internal(int16_t ship_idx, int16_t* hit_type, int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only);
+    void Select_Internal(game::s_game_state& world, const s_combat_data& ship,
+        int16_t* hit_type, int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only);
 
     void __cdecl Apply_Internal_Damage(int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count, int16_t flag);
+    struct s_tactical_damage_environment {
+        int16_t in_nebula = 0;
+        // When null, refresh movement only. The live adapter also refreshes fleet-dependent stats.
+        void (*refresh)(const game::s_game_state&, game::s_combat_context&, int16_t) = nullptr;
+        void (*clear_trace)() = nullptr;
+    };
+    s_tactical_damage_environment Live_Damage_Environment();
+    void Apply_Internal_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count,
+        int16_t flag, const s_tactical_damage_environment& environment);
 
     void __cdecl Clear_Capturing_Flag(int16_t ship_idx);
 

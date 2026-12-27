@@ -222,6 +222,8 @@ namespace COMBINIT {
         return 0;
     }
 
+    int16_t Calc_Combat_Shield_Max(const s_combat_data&, int16_t, bool) { return 0; }
+
     int16_t __cdecl Does_Combat_Ship_Have_Special(int16_t ship_idx, int16_t special_id) {
         return Has_Operational_Combat_Special(MOX::combat_data[ship_idx], special_id);
     }

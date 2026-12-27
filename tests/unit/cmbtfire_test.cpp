@@ -488,7 +488,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     ship.marine_count = 10;
     ship.structure_max = INT16_MAX;
     CMBTFIRE::marine_kill_damage_blocker = SPECIAL_TRANSPORTERS;
-    TEST_BOMBING_RANGE::Set_Has_Transporters_(true);
+    struct_::Set_Bit_Field(ship.special_device_flags, SPECIAL_TRANSPORTERS);
     damage = 10;
     shield_damage = 0;
     CMBTFIRE::Apply_Ship_Damage(

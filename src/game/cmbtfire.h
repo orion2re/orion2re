@@ -1,6 +1,10 @@
 #pragma once
 #include <cstdint>
 
+namespace CMBTFIR2 { struct s_tactical_damage_environment; }
+namespace game { struct s_game_state; struct s_combat_context; }
+struct s_combat_data;
+
 #define COMBAT_PLANET_DEFENSE_MISSILE_BASE 0x1
 #define COMBAT_PLANET_DEFENSE_GROUND_BATTERIES 0x2
 #define COMBAT_PLANET_DEFENSE_STELLAR_CONVERTER 0x4
@@ -101,6 +105,7 @@ namespace CMBTFIRE {
 
     /** Returns the current combat death state for the specified ship. */
     int16_t __cdecl Is_Combat_Ship_Dead(int16_t ship_idx);
+    int16_t Combat_Ship_Death_Type(const s_combat_data& ship);
 
     /** Finalizes destruction or disabling for a combat ship and triggers any matching effects. */
     void __cdecl Destroy_Ship(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state);
@@ -164,6 +169,13 @@ namespace CMBTFIRE {
         int16_t has_structural_analyzer,
         int16_t force_armor_bypass,
         int16_t internal_only);
+
+    /** Applies damage to a non-planet unit in the supplied arena. */
+    uint16_t Apply_Unit_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t target_ship_idx, int16_t* dmg_out, int16_t* sys_dmg, int16_t shield_arc,
+        uint16_t specials, uint16_t weapon_flags, int16_t has_structural_analyzer,
+        int16_t force_armor_bypass, int16_t internal_only,
+        const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Resolves fighter-beam attacks launched by the specified missile stack. */
     void __cdecl Fire_Fighter_Beam(int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile, int16_t* total_damage, int16_t* total_struct_damage);

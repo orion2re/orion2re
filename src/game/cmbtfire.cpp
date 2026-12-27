@@ -305,29 +305,18 @@ namespace CMBTFIRE {
     }
 
     int16_t __cdecl Is_Combat_Ship_Dead(int16_t ship_idx) {
+        return ship_idx == 0 ? 0 : Combat_Ship_Death_Type(MOX::combat_data[ship_idx]);
+    }
+
+    int16_t Combat_Ship_Death_Type(const s_combat_data& ship) {
         int16_t result = 0;
-
-        if (ship_idx != 0) {
-            s_combat_data* ship = &MOX::combat_data[ship_idx];
-
-            if (ship->reflected_damage_pool == INT16_MAX) {
-                result = 4;
-            } else if (ship->structure_damage >= ship->structure_max) {
-                result = 1;
-            } else if (broken_engine_explodes != 0 &&
-                ship->drive_current_hits == 0 &&
-                factions::Legacy_Code(ship->owner) <= 9 &&
-                ship->ftl_type > 0) {
-                result = 3;
-            }
-
-            if (result != 0) {
-                if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, 0x18 /* SPECIAL_STASIS_FIELD */)) {
-                    result = 4;
-                }
-            }
+        if (ship.reflected_damage_pool == INT16_MAX) result = 4;
+        else if (ship.structure_damage >= ship.structure_max) result = 1;
+        else if (broken_engine_explodes != 0 && ship.drive_current_hits == 0 &&
+            factions::Legacy_Code(ship.owner) <= 9 && ship.ftl_type > 0) {
+            result = 3;
         }
-
+        if (result != 0 && COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_QUANTUM_DETONATOR)) return 4;
         return result;
     }
 
@@ -924,6 +913,22 @@ namespace CMBTFIRE {
         int16_t has_structural_analyzer,
         int16_t force_armor_bypass,
         int16_t internal_only) {
+        if (target_ship_idx == 0) {
+            *sys_dmg = 0;
+            return Apply_Damage_To_Planet(dmg_out, specials, weapon_flags);
+        }
+        return Apply_Unit_Damage(game::current_state, game::current_combat, target_ship_idx,
+            dmg_out, sys_dmg, shield_arc, specials, weapon_flags, has_structural_analyzer,
+            force_armor_bypass, internal_only, CMBTFIR2::Live_Damage_Environment());
+    }
+
+    uint16_t Apply_Unit_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t target_ship_idx, int16_t* dmg_out, int16_t* sys_dmg, int16_t shield_arc,
+        uint16_t specials, uint16_t weapon_flags, int16_t has_structural_analyzer,
+        int16_t force_armor_bypass, int16_t internal_only,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
+        auto& unit = combat.combat_data[target_ship_idx];
+        const auto has_special = [&](int16_t id) { return COMBINIT::Has_Operational_Combat_Special(unit, id); };
         int16_t internal_hit_type = 0;
         int16_t internal_hit_count = 0;
         int16_t structural_bonus_damage = 0;
@@ -931,52 +936,39 @@ namespace CMBTFIRE {
 
         *sys_dmg = 0;
 
-        if (target_ship_idx == 0) {
-            retval = Apply_Damage_To_Planet(dmg_out, specials, weapon_flags);
-            *dmg_out += structural_bonus_damage;
-            return retval;
-        }
-
-        if (COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, SPECIAL_ENERGY_ABSORBER)) {
+        if (has_special(SPECIAL_ENERGY_ABSORBER)) {
             int16_t reflected =
                 (int16_t)Energy_Absorber_Blocked_Damage(*dmg_out);
             if (reflected < 2) {
                 reflected = 1;
             }
             *dmg_out -= reflected;
-            MOX::combat_data[target_ship_idx].reflected_damage_pool =
-                Wrap_Int16(
-                    (int32_t)MOX::combat_data[target_ship_idx]
-                        .reflected_damage_pool +
-                    reflected);
+            unit.reflected_damage_pool = Wrap_Int16((int32_t)unit.reflected_damage_pool + reflected);
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(
-                target_ship_idx, SPECIAL_DAMPER_FIELD)) {
+        if (has_special(SPECIAL_DAMPER_FIELD)) {
             *dmg_out = (int16_t)Damper_Field_Remaining_Damage(
                 (uint16_t)*dmg_out);
         }
 
-        int16_t remaining_shield_hits = MOX::combat_data[target_ship_idx].shield_arc_current[shield_arc];
+        int16_t remaining_shield_hits = unit.shield_arc_current[shield_arc];
         if ((specials & 0x40) != 0) {
-            if (!COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, 13 /* Multi-Phased Shields */)) {
+            if (!has_special(SPECIAL_HARD_SHIELDS)) {
                 remaining_shield_hits = 0;
             }
         }
 
-        if (MOX::combat_data[target_ship_idx].shield_type > 0 &&
-            MOX::combat_data[target_ship_idx].shield_current_hits > 0) {
-            if (COMBINIT::Does_Combat_Ship_Have_Special(
-                    target_ship_idx, SPECIAL_HARD_SHIELDS) &&
+        if (unit.shield_type > 0 && unit.shield_current_hits > 0) {
+            if (has_special(SPECIAL_HARD_SHIELDS) &&
                 (specials & WEAPON_MOD_FLAG_SHIELD_PIERCING) != 0 &&
                 (weapon_flags & WEAPON_NATURAL_FLAG_ANTI_SHIELD) == 0) {
                 specials ^= WEAPON_MOD_FLAG_SHIELD_PIERCING;
             }
 
             if (!(specials & 0x40)) {
-                if (!MOX::in_nebula_flag || COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, 13)) {
-                    *dmg_out -= TECHDATA::shields[MOX::combat_data[target_ship_idx].shield_type].shield_class;
-                    if (COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, 13)) {
+                if (!environment.in_nebula || has_special(SPECIAL_HARD_SHIELDS)) {
+                    *dmg_out -= TECHDATA::shields[unit.shield_type].shield_class;
+                    if (has_special(SPECIAL_HARD_SHIELDS)) {
                         *dmg_out -= TECHDATA::hard_shields_damage_reduction;
                     }
                 }
@@ -987,19 +979,19 @@ namespace CMBTFIRE {
             }
 
             if (*dmg_out > 0) {
-                if (!MOX::in_nebula_flag || COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, 13)) {
+                if (!environment.in_nebula || has_special(SPECIAL_HARD_SHIELDS)) {
                     retval |= 1;
                 }
             }
 
             if (*dmg_out < remaining_shield_hits) {
-                MOX::combat_data[target_ship_idx].shield_arc_current[shield_arc] -= *dmg_out;
+                unit.shield_arc_current[shield_arc] -= *dmg_out;
                 *sys_dmg = *dmg_out;
                 *dmg_out = 0;
             } else {
                 *dmg_out -= remaining_shield_hits;
                 *sys_dmg = remaining_shield_hits;
-                MOX::combat_data[target_ship_idx].shield_arc_current[shield_arc] -= remaining_shield_hits;
+                unit.shield_arc_current[shield_arc] -= remaining_shield_hits;
             }
         }
 
@@ -1008,11 +1000,9 @@ namespace CMBTFIRE {
         }
 
         if ((weapon_flags & WEAPON_NATURAL_FLAG_KILLS_MARINES) != 0) {
-            if (!COMBINIT::Does_Combat_Ship_Have_Special(
-                    target_ship_idx, marine_kill_damage_blocker)) {
-                if (MOX::combat_data[target_ship_idx].marine_count != 0xFF) {
-                    CMBTFIR2::Kill_Crew(
-                        target_ship_idx, *dmg_out / marine_kill_damage);
+            if (!has_special(marine_kill_damage_blocker)) {
+                if (unit.marine_count != 0xFF) {
+                    CMBTFIR2::Kill_Crew(unit, *dmg_out / marine_kill_damage);
                 }
             }
         }
@@ -1028,15 +1018,14 @@ namespace CMBTFIRE {
         int16_t ignore_armor;
         if (force_armor_bypass == 0) {
             ignore_armor = (specials & 8) != 0;
-            if (COMBINIT::Does_Combat_Ship_Have_Special(target_ship_idx, SPECIAL_HEAVY_ARMOR) ||
-                MOX::combat_data[target_ship_idx].armor_type == ARMOR_XENTRONIUM_ARMOR) {
+            if (has_special(SPECIAL_HEAVY_ARMOR) || unit.armor_type == ARMOR_XENTRONIUM_ARMOR) {
                 ignore_armor = 0;
             }
         } else {
             ignore_armor = 1;
         }
 
-        if ((weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) && factions::Legacy_Code(MOX::combat_data[target_ship_idx].owner) > 9) {
+        if ((weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE) && factions::Legacy_Code(unit.owner) > 9) {
             *dmg_out /= 4;
         }
 
@@ -1046,35 +1035,21 @@ namespace CMBTFIRE {
             if (weapon_flags & WEAPON_NATURAL_FLAG_EXTRA_STRUCTURAL_DAMAGE) {
                 structural_bonus_damage = (int16_t)
                     TECHDATA::Extra_Structural_Damage(*dmg_out);
-                MOX::combat_data[target_ship_idx].structure_damage =
-                    (int16_t)(MOX::combat_data[target_ship_idx].structure_damage +
-                        structural_bonus_damage);
+                unit.structure_damage = (int16_t)(unit.structure_damage + structural_bonus_damage);
             }
 
-            int16_t bypassed_damage;
-            if (ignore_armor) {
-                bypassed_damage = *dmg_out;
-                int16_t remaining_damage = *dmg_out;
-
-                while (remaining_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(target_ship_idx)) {
-                    CMBTFIR2::Select_Internal(target_ship_idx, &internal_hit_type, &internal_hit_count, force_armor_bypass, weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE, 1, internal_only);
+            const auto apply_internals = [&](int16_t remaining_damage, int16_t armor_piercing) {
+                while (remaining_damage > 0 && !Combat_Ship_Death_Type(unit)) {
+                    CMBTFIR2::Select_Internal(world, unit, &internal_hit_type, &internal_hit_count,
+                        force_armor_bypass, weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE, armor_piercing, internal_only);
                     if (internal_hit_type == -1) {
                         remaining_damage = 0;
                     }
-                    CMBTFIR2::Apply_Internal_Damage(target_ship_idx, &remaining_damage, internal_hit_type, internal_hit_count, 1);
+                    CMBTFIR2::Apply_Internal_Damage(world, combat, target_ship_idx, &remaining_damage,
+                        internal_hit_type, internal_hit_count, 1, environment);
                 }
-            } else {
-                bypassed_damage = 0;
-            }
-
-            int16_t remaining_damage = *dmg_out - bypassed_damage;
-            while (remaining_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(target_ship_idx)) {
-                CMBTFIR2::Select_Internal(target_ship_idx, &internal_hit_type, &internal_hit_count, force_armor_bypass, weapon_flags & WEAPON_NATURAL_FLAG_IGNORES_ARMOR_STRUCTURE, 0, internal_only);
-                if (internal_hit_type == -1) {
-                    remaining_damage = 0;
-                }
-                CMBTFIR2::Apply_Internal_Damage(target_ship_idx, &remaining_damage, internal_hit_type, internal_hit_count, 1);
-            }
+            };
+            apply_internals(*dmg_out, ignore_armor);
         }
 
         *dmg_out += structural_bonus_damage;

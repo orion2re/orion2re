@@ -18,25 +18,31 @@ namespace COMBAT1 {
     }
 
     void Recalculate_Combat_Ship(int16_t ship_idx, bool tractor_applied) {
-        if (ship_idx < 0 || ship_idx >= MOX::combat_total_ship_count) {
-            return;
+        if (ship_idx < 0 || ship_idx >= MOX::combat_total_ship_count) return;
+        Recalculate_Combat_Movement(game::current_state, game::current_combat, ship_idx, tractor_applied);
+        if (interactive_combat_stats != 0) {
+            auto& ship = MOX::combat_data[ship_idx];
+            ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(ship_idx);
+            ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 0);
+            ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 1);
         }
+    }
 
-        s_combat_data& ship = MOX::combat_data[ship_idx];
+    void Recalculate_Combat_Movement(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, bool tractor_applied) {
+        if (ship_idx < 0 || ship_idx >= combat.combat_total_ship_count) return;
+        auto& ship = combat.combat_data[ship_idx];
         const int16_t old_speed = ship.current_speed;
-        const int16_t new_speed = Calc_Current_Speed(ship_idx);
+        const int16_t new_speed = Calc_Current_Speed(world, combat, ship_idx);
         ship.current_speed = new_speed;
 
         if (interactive_combat_stats != 0) {
             ship.movement_left = Adjust_Movement_After_Speed_Change(
                 old_speed,
                 new_speed,
-                Maximum_Combat_Speed(game::current_state, ship),
+                Maximum_Combat_Speed(world, ship),
                 ship.movement_left,
-                &game::current_combat.movement_reserve[ship_idx]);
-            ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(ship_idx);
-            ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 0);
-            ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 1);
+                &combat.movement_reserve[ship_idx]);
         } else if (non_ics_tractor_and_bhg_mode != 0 &&
             ship.movement_left > new_speed &&
             (tractor_applied || ship.black_hole_source_idx != COMBAT_SHIP_NONE)) {
