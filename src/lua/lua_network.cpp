@@ -34,7 +34,6 @@ namespace orion2re::lua {
         constexpr uint32_t LUA_NETWORK_OFFER_HEADER_BYTES = 24;
         constexpr uint32_t LUA_NETWORK_COMMIT_MAGIC = 0x434E554C;
         constexpr uint32_t LUA_NETWORK_COMMIT_BYTES = 12;
-        constexpr uint32_t LUA_NETWORK_PAYLOAD_SAVED_STATE = 1;
         constexpr uint32_t LUNS_MAGIC = 0x534E554C;
         constexpr uint16_t LUNS_VERSION = 1;
         constexpr uint16_t LUNS_HEADER_BYTES = 16;

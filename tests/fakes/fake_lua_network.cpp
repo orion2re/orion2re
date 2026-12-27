@@ -5,7 +5,11 @@
 namespace TEST_LUA_NETWORK {
     bool network_lua_enabled;
     bool queued_load_state;
+    bool capture_regular_state;
     int prepared_payload_count;
+    int32_t world_date_at_prepare;
+    uint32_t native_ship_count_at_prepare;
+    int32_t world_date_at_commit;
     bool authority_allowed = true;
     int authority_calls;
     int32_t authority_host = -1;
@@ -19,12 +23,15 @@ namespace TEST_LUA_NETWORK {
         queued_load_state = queued;
     }
 
+    void Set_Capture_Regular_State_(bool capture) { capture_regular_state = capture; }
+
     int Prepared_Payload_Count_() {
         return prepared_payload_count;
     }
 } // namespace TEST_LUA_NETWORK
 
 namespace orion2re::lua {
+    struct s_lua_network_state_transaction {};
 
     bool Network_Lua_Enabled() {
         return TEST_LUA_NETWORK::network_lua_enabled;
@@ -36,13 +43,14 @@ namespace orion2re::lua {
         uint32_t* size,
         uint32_t* flags,
         std::string*) {
-        if (!TEST_LUA_NETWORK::queued_load_state || buffer == nullptr || capacity == 0 ||
+        if ((!TEST_LUA_NETWORK::queued_load_state && !TEST_LUA_NETWORK::capture_regular_state) ||
+            buffer == nullptr || capacity == 0 ||
             size == nullptr || flags == nullptr) {
             return false;
         }
         *static_cast<uint8_t*>(buffer) = 0xA5;
         *size = 1;
-        *flags = 1;
+        *flags = TEST_LUA_NETWORK::queued_load_state ? LUA_NETWORK_PAYLOAD_SAVED_STATE : 0;
         TEST_LUA_NETWORK::queued_load_state = false;
         return true;
     }
@@ -70,6 +78,10 @@ namespace orion2re::lua {
         TEST_LUA_NETWORK::network_lua_enabled = false;
         TEST_LUA_NETWORK::queued_load_state = false;
         TEST_LUA_NETWORK::prepared_payload_count = 0;
+        TEST_LUA_NETWORK::capture_regular_state = false;
+        TEST_LUA_NETWORK::world_date_at_prepare = -1;
+        TEST_LUA_NETWORK::native_ship_count_at_prepare = 0;
+        TEST_LUA_NETWORK::world_date_at_commit = -1;
         TEST_LUA_NETWORK::authority_allowed = true;
         TEST_LUA_NETWORK::authority_calls = 0;
         TEST_LUA_NETWORK::authority_host = -1;
@@ -123,24 +135,31 @@ namespace orion2re::lua {
         const void* buffer,
         uint32_t size,
         uint32_t flags,
-        uint32_t,
+        uint32_t native_ship_count,
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic) {
-        if (buffer == nullptr || size != 1 || flags != 1 ||
+        TEST_LUA_NETWORK::world_date_at_prepare = ::game::current_state.stardate;
+        TEST_LUA_NETWORK::native_ship_count_at_prepare = native_ship_count;
+        if (buffer == nullptr || size != 1 || (flags & ~LUA_NETWORK_PAYLOAD_SAVED_STATE) != 0 ||
             *static_cast<const uint8_t*>(buffer) != 0xA5 ||
             transaction == nullptr || committed == nullptr) {
             if (diagnostic) *diagnostic = "invalid test Lua payload";
             return false;
         }
-        *transaction = nullptr;
-        *committed = true;
+        static s_lua_network_state_transaction regular_payload;
+        *committed = flags == LUA_NETWORK_PAYLOAD_SAVED_STATE;
+        *transaction = *committed ? nullptr : &regular_payload;
         ++TEST_LUA_NETWORK::prepared_payload_count;
         return true;
     }
 
     void Commit_Lua_Network_State(
-        s_lua_network_state_transaction**) {
+        s_lua_network_state_transaction** transaction) {
+        if (transaction != nullptr && *transaction != nullptr) {
+            TEST_LUA_NETWORK::world_date_at_commit = ::game::current_state.stardate;
+            *transaction = nullptr;
+        }
     }
 
     void Discard_Lua_Network_State(

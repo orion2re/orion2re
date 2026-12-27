@@ -58,6 +58,13 @@ namespace NETMOX {
             return network_session.snapshot_baseline;
         }
 
+        void Service_Before_Snapshot_Baseline_Store() {
+            // Preserve the update cadence of the former cache open/write path.
+            RUSS::Mox_Update();
+            RUSS::Mox_Update();
+            RUSS::Mox_Update();
+        }
+
         std::optional<game::s_star_destination> Read_Combat_Destination(NETPROTO::Packet_Reader_& reader) {
             const auto destination = SERIAL::Read_Star_Destination(reader);
             return game::Destination_Row(game::current_state, destination) < 0 ? std::nullopt : std::optional{destination};
@@ -844,11 +851,9 @@ namespace NETMOX {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    static int8_t Decode_Native_Game_Data_Snapshot(
-        game::s_game_state& state, void* buf, size_t size) {
-        Scoped_Net_Update_Suspension_ suspend_net_updates;
-        uint8_t* ptr = (uint8_t*)buf;
-
+    static int16_t Decode_Native_Game_Data_Snapshot(
+        game::s_game_state& state, const void* buf, size_t size,
+        game::id_player local_player, int8_t& connected_players, game_origin::s_origin& origin) {
         Net_Debug_Log(
             "Decode_Native_Game_Data_Snapshot_: player=%d stardate_before=%u size=%u",
             (int)MOX::Legacy_Local_Player_Slot(),
@@ -857,10 +862,10 @@ namespace NETMOX {
 
         RUSS::Mox_Update();
 
-        NETPROTO::Packet_Reader_ reader(ptr, (uint32_t)size, "invalid broadcast game data payload");
+        NETPROTO::Packet_Reader_ reader(buf, (uint32_t)size, "invalid broadcast game data payload");
 
         // Interpret the packed byte stream using the original x86 little-endian layout.
-        net.host_election_id = reader.Read_Int16();
+        const auto host_election_id = reader.Read_Int16();
 
         state.stardate = reader.Read_Int32();
 
@@ -873,19 +878,18 @@ namespace NETMOX {
         rules.strategic_combat_flag = reader.Read_Uint8();
         rules.starting_civilization_level = reader.Read_Int8();
         rules.xenons_exist = reader.Read_Uint8();
-        MOX::Write_Rules(MOX::settings, rules);
 
         state.random_seed = reader.Read_Uint32();
 
         RUSS::Mox_Update();
 
-        game::current_state.player_count = reader.Read_Int16();
+        state.player_count = reader.Read_Int16();
 
-        if (game::current_state.player_count < 0 || game::current_state.player_count > MAX_PLAYERS) {
+        if (state.player_count < 0 || state.player_count > MAX_PLAYERS) {
             exitm::Exit_With_Message("invalid broadcast player count");
         }
 
-        const auto player_bytes = NETPROTO::PLAYER_BYTES * game::current_state.player_count;
+        const auto player_bytes = NETPROTO::PLAYER_BYTES * state.player_count;
         reader.Require(player_bytes);
         SERIAL::Reader_ player_reader(reader.Ptr(), player_bytes, "invalid broadcast player record", true);
         reader.Skip(player_bytes);
@@ -893,18 +897,19 @@ namespace NETMOX {
         if (!SERIAL::Read_Star_Block(state, reader)) {
             exitm::Exit_With_Message("invalid broadcast star roster");
         }
-        for (int i = 0; i < game::current_state.player_count; ++i) {
-            if (!NETPROTO::Read_Player(player_reader, game::current_state.players[i], state)) exitm::Exit_With_Message("invalid broadcast player record");
+        for (int i = 0; i < state.player_count; ++i) {
+            if (!NETPROTO::Read_Player(player_reader, state.players[i], state)) exitm::Exit_With_Message("invalid broadcast player record");
         }
 
-        net.num_connected_players = 0;
-        for (int16_t i = 0; i < game::current_state.player_count; i++) {
-            if (game::current_state.players[i].eliminated != 0) {
-                game::current_state.players[i].network_player_id = -1;
-                game::current_state.players[i].objectives = 0;
+        connected_players = 0;
+        for (int16_t i = 0; i < state.player_count; i++) {
+            auto& player = state.players[i];
+            if (player.eliminated != 0) {
+                player.network_player_id = -1;
+                player.objectives = 0;
             } else {
-                if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                    net.num_connected_players++;
+                if (player.objectives == PLAYER_OBJECTIVE_HUMAN) {
+                    connected_players++;
                 }
             }
         }
@@ -971,7 +976,7 @@ namespace NETMOX {
         }
 
         for (auto& entry : state.reports) SERIAL::Read_Report(&reader, &entry);
-        REPORT::Client_Initialize_Reports();
+        REPORT::Client_Initialize_Reports(state);
 
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Read_Event(reader, state, state.events.records[i], i);
         reader.Read_Bytes(state.first_message, state.player_count);
@@ -1018,13 +1023,12 @@ namespace NETMOX {
             exitm::Exit_With_Message("invalid broadcast history metadata");
         }
         rules.start_of_game_seed = reader.Read_Uint32();
-        MOX::settings.start_of_game_seed = rules.start_of_game_seed;
-        if (!game_origin::Read(&reader, &game_origin::state)) {
+        if (!game_origin::Read(&reader, &origin)) {
             exitm::Exit_With_Message("invalid broadcast game origin");
         }
         game::s_multiplayer_creation_budget creation;
         const auto active_ships = std::ranges::count_if(received_ships, [](const auto& entry) { return entry.second.status != 5; });
-        if (!SERIAL::Read_Creation_Allowances(reader, game::current_session.local_player, creation) ||
+        if (!SERIAL::Read_Creation_Allowances(reader, local_player, creation) ||
             !entity_allocation::Valid_Counts(creation, active_ships, state.colonies.size(), next_ship_id, state.next_colony_id)) {
             exitm::Exit_With_Message("invalid broadcast creation allowances");
         }
@@ -1038,21 +1042,15 @@ namespace NETMOX {
         state.spare_ship_owners.fill({});
         state.next_ship_id = next_ship_id;
         state.creation_budget = creation;
-        game::received_combat_order.reset();
         game::Import_Leader_Ship_Assignments(state);
         for (int i = 0; i < EVENT_COUNT; ++i) SERIAL::Import_Event_Ship_Target(state, state.events.records[i], i);
         RUSS::Mox_Update();
 
         Net_Debug_Log(
             "Decode_Broadcast_Game_Data_Differential_: player=%d stardate_after=%u final_size=%u num_players=%d num_stars=%d num_ships=%d",
-            (int)MOX::Legacy_Local_Player_Slot(),
-            (unsigned int)state.stardate,
-            (unsigned int)size,
-            (int)game::current_state.player_count,
-            (int)std::ssize(game::current_state.stars),
-            (int)static_cast<int16_t>(game::current_state.ship_slots.size()));
-
-        return 1;
+            (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)state.stardate, (unsigned int)size,
+            (int)state.player_count, (int)std::ssize(state.stars), (int)state.ship_slots.size());
+        return host_election_id;
     }
 
     int8_t __cdecl Decode_Broadcast_Game_Data_Differential(
@@ -1112,52 +1110,72 @@ namespace NETMOX {
             lua_flags = flags;
         }
 
-        struct s_snapshot_rollback {
-            std::unique_ptr<game::s_game_state> world = std::make_unique<game::s_game_state>(game::current_state);
-            s_network transport = net;
-            s_settings settings = MOX::settings;
-            game::s_session_state session = game::current_session;
-            game_origin::s_origin origin = game_origin::state;
-            decltype(game::received_combat_order) combat_order = game::received_combat_order;
-            bool committed = false;
+        // Preserve local world fields that are not part of the snapshot.
+        auto candidate = std::make_unique<game::s_game_state>(game::current_state);
+        auto origin = game_origin::state;
+        int8_t connected_players = 0;
+        const auto host_election_id = Decode_Native_Game_Data_Snapshot(*candidate, native, native_size,
+            game::current_session.local_player, connected_players, origin);
+        const auto ship_count = static_cast<uint32_t>(candidate->ship_slots.size());
 
-            ~s_snapshot_rollback() {
-                if (committed) return;
-                game::current_state = std::move(*world);
-                net = transport;
-                MOX::settings = settings;
-                game::current_session = session;
-                game_origin::state = origin;
-                game::received_combat_order = combat_order;
-            }
-        } rollback;
-
-        // Snapshots populate the backing storage, not the guest's local pointers into it.
-        Decode_Native_Game_Data_Snapshot(game::current_state, native, native_size);
-        orion2re::lua::s_lua_network_state_transaction* lua_transaction =
-            nullptr;
-        if (lua_enabled) {
-            std::string diagnostic;
-            bool committed = false;
-            const bool prepared = orion2re::lua::Prepare_Lua_Network_Payload(
-                lua_state,
-                static_cast<uint32_t>(lua_state_size),
-                lua_flags,
-                static_cast<uint32_t>(static_cast<int16_t>(game::current_state.ship_slots.size())),
-                &lua_transaction,
-                &committed,
-                &diagnostic);
-            if (!prepared) {
-                orion2re::lua::Discard_Lua_Network_State(&lua_transaction);
-                exitm::Exit_With_Message(diagnostic.c_str());
-            }
-            if (!committed) {
-                orion2re::lua::Commit_Lua_Network_State(&lua_transaction);
-            }
+        std::vector<uint8_t> baseline;
+        try {
+            baseline.assign(full, full + full_size);
+        } catch (const std::bad_alloc&) {
+            exitm::Exit_With_message2(net_snapshot_cache_error);
         }
 
-        Store_Snapshot_Baseline({full, full_size});
-        rollback.committed = true;
+        const auto publish_native = [&] {
+            game::current_state = std::move(*candidate);
+            MOX::Write_Rules(MOX::settings, game::current_state.rules);
+            net.host_election_id = host_election_id;
+            net.num_connected_players = connected_players;
+            game_origin::state = origin;
+            game::received_combat_order.reset();
+        };
+        const auto prepare_lua = [&] {
+            orion2re::lua::s_lua_network_state_transaction* transaction = nullptr;
+            if (!lua_enabled) return transaction;
+            std::string diagnostic;
+            bool committed = false;
+            if (!orion2re::lua::Prepare_Lua_Network_Payload(lua_state, static_cast<uint32_t>(lua_state_size),
+                    lua_flags, ship_count, &transaction, &committed, &diagnostic)) {
+                orion2re::lua::Discard_Lua_Network_State(&transaction);
+                exitm::Exit_With_Message(diagnostic.c_str());
+            }
+            return committed ? nullptr : transaction;
+        };
+
+        if (lua_enabled && lua_flags == orion2re::lua::LUA_NETWORK_PAYLOAD_SAVED_STATE) {
+            // Saved-game setup still runs Lua restoration and config refresh on the live world.
+            auto prior_world = std::make_unique<game::s_game_state>(std::move(game::current_state));
+            const auto prior_transport = net;
+            const auto prior_settings = MOX::settings;
+            const auto prior_session = game::current_session;
+            const auto prior_origin = game_origin::state;
+            const auto prior_combat_order = game::received_combat_order;
+            publish_native();
+            try {
+                auto* transaction = prepare_lua();
+                orion2re::lua::Commit_Lua_Network_State(&transaction);
+            } catch (...) {
+                game::current_state = std::move(*prior_world);
+                net = prior_transport;
+                MOX::settings = prior_settings;
+                game::current_session = prior_session;
+                game_origin::state = prior_origin;
+                game::received_combat_order = prior_combat_order;
+                throw;
+            }
+        } else {
+            auto* transaction = prepare_lua();
+            publish_native();
+            orion2re::lua::Commit_Lua_Network_State(&transaction);
+        }
+
+        Service_Before_Snapshot_Baseline_Store();
+        network_session.snapshot_baseline = std::move(baseline);
+        RUSS::Mox_Update();
         return 1;
     }
 
@@ -1627,10 +1645,7 @@ namespace NETMOX {
     }
 
     void Store_Snapshot_Baseline(std::span<const uint8_t> snapshot) {
-        RUSS::Mox_Update();
-        // Preserve the update cadence of the former cache open/write path.
-        RUSS::Mox_Update();
-        RUSS::Mox_Update();
+        Service_Before_Snapshot_Baseline_Store();
         try {
             network_session.snapshot_baseline.assign(snapshot.begin(), snapshot.end());
         } catch (const std::bad_alloc&) {

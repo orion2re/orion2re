@@ -192,7 +192,7 @@ namespace EVENTS {
 
 namespace REPORT {
 
-    void __cdecl Client_Initialize_Reports() {}
+    void Client_Initialize_Reports(game::s_game_state&) {}
 } // namespace REPORT
 
 namespace MSG_ {

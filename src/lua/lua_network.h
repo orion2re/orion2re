@@ -147,6 +147,7 @@ namespace orion2re::lua {
         uint32_t* size,
         uint32_t* flags,
         std::string* diagnostic);
+    inline constexpr uint32_t LUA_NETWORK_PAYLOAD_SAVED_STATE = 1;
     bool Prepare_Lua_Network_Payload(
         const void* buffer,
         uint32_t size,

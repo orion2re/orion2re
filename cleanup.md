@@ -87,6 +87,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       - [x] Read difficulty, combat mode, stardate and Xenon availability from
             the supplied world for research and tech grants. Keep the research
             catalog and ship-design offset as explicit inputs.
+      - [x] Decode native snapshots into an isolated world and stage the
+            baseline bytes. Prepare ordinary Lua snapshot data before publishing
+            the native world; a rejected receipt leaves the live roster and
+            baseline intact.
+      - [ ] Move saved-game Lua restore and config refresh off the live world.
+            That path still needs its native rollback guard after decoding.
 - [ ] **C05 — Verification.** Check the production callers against the
       committed baseline; run focused and full sanitizer tests and all 20
       pinned strategic replays with dummy drivers. Document what is verified
@@ -149,6 +155,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       world-specific grant effects. All 2,000 pinned strategic turns matched
       with unchanged digests. Receipt and exact source diff:
       `out/oracle-validation/world-research-rules-555qvp_e/`.
+      Staged native snapshot receive: 10 focused and all 135 macOS ASan/UBSan
+      targets passed. Full and differential rejection preserve the native roster
+      and baseline; the regular Lua receive test observes publication between
+      prepare and commit. All 2,000 pinned strategic turns matched with unchanged
+      digests. No live two-peer run was performed. Receipt and exact source diff:
+      `out/oracle-validation/staged-native-snapshot-80mhy812/`.
 
 ## Outstanding state/world propagation work queue
 

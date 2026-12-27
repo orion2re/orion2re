@@ -9,7 +9,7 @@ namespace REPORT {
     inline auto& displayed_gnn = game::current_state.report_progress.displayed_gnn;
 
     /** Resets per-client report display state for a new turn. */
-    void __cdecl Client_Initialize_Reports();
+    void Client_Initialize_Reports(game::s_game_state& state);
 
     /** Clears report storage and per-turn report state. */
     void __cdecl Initialize_Reports();

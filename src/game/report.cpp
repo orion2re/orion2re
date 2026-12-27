@@ -485,8 +485,8 @@ namespace REPORT {
         state.antarans.attack_notified_mask.reset();
     }
 
-    void __cdecl Client_Initialize_Reports() {
-        Reset_Report_Progress(game::current_state);
+    void Client_Initialize_Reports(game::s_game_state& state) {
+        Reset_Report_Progress(state);
     }
 
     void __cdecl Initialize_Reports() {
