@@ -40,7 +40,6 @@ namespace MOX {
     extern int16_t fltscrn_bar_value;
     extern int8_t big_icon_display_columns;
     extern int8_t big_icon_display_rows;
-    extern uint16_t ken_trace;
     extern int8_t big_icon_display_max_icons;
     extern int16_t big_icon_x_offset;
     extern int16_t big_icon_y_offset;

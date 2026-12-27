@@ -422,17 +422,6 @@ struct s_combat_data {
 };
 #pragma pack(pop)
 
-typedef struct s_combfind_star_has_player s_combfind_star_has_player, *Ps_combfind_star_has_player;
-
-struct s_combfind_star_has_player {
-    int8_t ship_sizes[5];
-    int8_t has_transport;
-    int8_t has_player;
-    int8_t colony_count;
-    int16_t transport_count;
-    int8_t transport_unk;
-};
-
 typedef struct s_combfind_target s_combfind_target, *Ps_combfind_target;
 
 struct s_combfind_target {

@@ -255,9 +255,8 @@ namespace MAPGEN {
      * @brief Generates initial data for a satellite (moon) in a star system.
      */
     void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool food_planet) {
-        const auto* generation = s_map_generation_scope::Get();
         Generate_Satellite(planet, current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)),
-            food_planet, generation && generation->rolls.companion_star);
+            food_planet, false);
     }
 
     static int8_t Generate_Climate(game::s_game_state& state, int16_t planet_group, bool food_planet);
@@ -279,9 +278,9 @@ namespace MAPGEN {
         Generate_Satellite(current_state, planet, star, food_planet, companion_star);
     }
 
-    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food_planet) {
-        const auto* generation = &state == &current_state ? s_map_generation_scope::Get() : nullptr;
-        Generate_Satellite(state, planet, state.stars.at(star), food_planet, generation && generation->rolls.companion_star);
+    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star,
+        bool food_planet, bool companion_star) {
+        Generate_Satellite(state, planet, state.stars.at(star), food_planet, companion_star);
     }
 
     void __cdecl Set_Secondary_Planet_Data(s_planet_data& planet, int16_t star_idx) {
@@ -326,8 +325,7 @@ namespace MAPGEN {
     }
 
     int16_t __cdecl Get_Planet_Group(const s_planet_data& planet) {
-        const auto* generation = s_map_generation_scope::Get();
-        return Get_Planet_Group(planet, current_state.stars.at(planet.star_id), generation && generation->rolls.companion_star);
+        return Get_Planet_Group(planet, current_state.stars.at(planet.star_id), false);
     }
 
     int16_t Get_Planet_Group(const s_planet_data& planet, const s_star_data& star, bool companion_star) {
@@ -640,10 +638,8 @@ namespace MAPGEN {
 
     void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
         int8_t* special_out, uint8_t commit_changes, int32_t excluded_mask) {
-        auto* generation = &state == &current_state ? s_map_generation_scope::Get() : nullptr;
         s_generation_rolls local;
-        Get_A_Planet_Or_Star_Special(state, star_idx, wormhole_out, special_out, commit_changes, excluded_mask,
-            generation ? generation->rolls : local);
+        Get_A_Planet_Or_Star_Special(state, star_idx, wormhole_out, special_out, commit_changes, excluded_mask, local);
     }
 
     void Get_A_Planet_Or_Star_Special(game::s_game_state& state, int16_t star_idx, int16_t* wormhole_out,
@@ -746,9 +742,8 @@ namespace MAPGEN {
     }
 
     void Planet_Generation(game::s_game_state& state, game::id_star star_id) {
-        auto* generation = &state == &current_state ? s_map_generation_scope::Get() : nullptr;
         bool companion_star = false;
-        Planet_Generation(state, star_id, generation ? generation->rolls.companion_star : companion_star);
+        Planet_Generation(state, star_id, companion_star);
     }
 
     void Planet_Generation(game::s_game_state& state, game::id_star star_id, bool& companion_star) {
@@ -1495,7 +1490,7 @@ namespace MAPGEN {
         return colony_state_changed;
     }
 
-    bool __cdecl Finalize_Configured_New_Game(bool* succeeded) {
+    bool __cdecl Finalize_Configured_New_Game(bool* succeeded, const s_map_generation* generation) {
         bool local_succeeded = false;
         if (succeeded == nullptr) succeeded = &local_succeeded;
         *succeeded = false;
@@ -1512,7 +1507,7 @@ namespace MAPGEN {
         current_state = std::move(staged);
         bool invoked = false;
         std::string diagnostic;
-        if (!Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic)) {
+        if (!Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, generation)) {
             const std::string message =
                 "Lua new_game.postprocess failed: " + diagnostic;
             exitm::Exit_With_Message(message.c_str());
@@ -1523,7 +1518,7 @@ namespace MAPGEN {
     }
 
     static bool Apply_Lua_Galaxy_Changes(bool postprocess,
-        bool* invoked, std::string* diagnostic) {
+        bool* invoked, std::string* diagnostic, const s_map_generation* generation) {
         *invoked = false;
         std::string local_diagnostic;
         if (diagnostic == nullptr) diagnostic = &local_diagnostic;
@@ -1560,9 +1555,9 @@ namespace MAPGEN {
                 ship_generations);
             const bool succeeded = postprocess
                 ? orion2re::lua::Dispatch_Active_New_Game_Postprocess(
-                      invoked, diagnostic)
+                      invoked, diagnostic, generation)
                 : orion2re::lua::Dispatch_Active_Galaxy_Generator(
-                      invoked, diagnostic);
+                      invoked, diagnostic, generation);
             if (!succeeded) return false;
             valid = *invoked && Compact_Galaxy_Candidate(current_state) && Valid_Galaxy_Candidate(current_state);
             if (valid) {
@@ -1596,14 +1591,14 @@ namespace MAPGEN {
         return true;
     }
 
-    bool __cdecl Apply_Lua_Galaxy_Generator(std::string* diagnostic) {
+    bool __cdecl Apply_Lua_Galaxy_Generator(std::string* diagnostic, const s_map_generation* generation) {
         bool invoked = false;
-        return Apply_Lua_Galaxy_Changes(false, &invoked, diagnostic);
+        return Apply_Lua_Galaxy_Changes(false, &invoked, diagnostic, generation);
     }
 
     bool __cdecl Apply_Lua_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic) {
+        bool* invoked, std::string* diagnostic, const s_map_generation* generation) {
         if (invoked == nullptr) return false;
-        return Apply_Lua_Galaxy_Changes(true, invoked, diagnostic);
+        return Apply_Lua_Galaxy_Changes(true, invoked, diagnostic, generation);
     }
 } // namespace MAPGEN

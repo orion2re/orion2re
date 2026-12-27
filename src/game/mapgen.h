@@ -53,18 +53,6 @@ namespace MAPGEN {
     bool Generate_Galaxy_Layout(game::s_game_state& state, s_map_generation& generation,
         const s_layout_parameters& parameters);
 
-    // Bridge legacy live setup helpers and Lua callbacks to the new-game owner.
-    class s_map_generation_scope {
-        inline static s_map_generation* active = nullptr;
-        s_map_generation* prior;
-
-    public:
-        explicit s_map_generation_scope(s_map_generation& generation) : prior(active) { active = &generation; }
-        ~s_map_generation_scope() { active = prior; }
-        s_map_generation_scope(const s_map_generation_scope&) = delete;
-        s_map_generation_scope& operator=(const s_map_generation_scope&) = delete;
-        static s_map_generation* Get() { return active; }
-    };
 
     uint8_t Generate_Max_Farms(const s_planet_data& planet, const s_star_data& star);
     int8_t Generate_Orbit(const s_star_data& star);
@@ -76,7 +64,8 @@ namespace MAPGEN {
     int16_t Get_Planet_Group(const s_planet_data& planet, const s_star_data& star, bool companion_star);
     int16_t Generate_Number_Of_Satellites(const s_star_data& star);
     int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star);
-    void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas);
+    void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas,
+        bool* companion_star = nullptr);
     constexpr int32_t STAR_NAME_COUNT = 829;
     using s_star_vocabulary = std::array<std::array<char, 15>, STAR_NAME_COUNT>;
 
@@ -184,7 +173,8 @@ namespace MAPGEN {
     int8_t __cdecl Generate_Orbit(int16_t star_id);
     uint8_t Generate_Satellite_Type(int16_t star_idx, int8_t orbit, bool& companion_star);
     void Generate_Satellite(s_planet_data& planet, int16_t star_idx, bool food_planet = false);
-    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food_planet = false);
+    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star,
+        bool food_planet = false, bool companion_star = false);
     uint8_t __cdecl Generate_Size();
 
     int8_t __cdecl Generate_Mineral_Class(int16_t star_index);
@@ -221,7 +211,7 @@ namespace MAPGEN {
     void __cdecl Generate_Nebulas();
 
     /** Copies a name from the current galaxy's shuffled vocabulary. */
-    bool Copy_Generated_Star_Name(int16_t star_idx, char* name, size_t name_size);
+    bool Copy_Generated_Star_Name(const s_map_generation& generation, int16_t star_idx, char* name, size_t name_size);
     int16_t __cdecl Generate_Number_Of_Satellites(int16_t star_idx);
     void __cdecl Planet_Generation(int16_t star_idx);
     void Planet_Generation(game::s_game_state& state, game::id_star star);
@@ -252,16 +242,16 @@ namespace MAPGEN {
     void Assign_Marooned_Heroes(game::s_game_state& state);
 
     /** Applies configured transformations that require a completed new-game galaxy. */
-    bool __cdecl Finalize_Configured_New_Game(bool* succeeded = nullptr);
+    bool __cdecl Finalize_Configured_New_Game(bool* succeeded = nullptr, const s_map_generation* generation = nullptr);
     // Apply native configured transformations and starting reveal without invoking Lua.
     bool Finalize_Native_Galaxy(game::s_game_state& state);
 
     /** Runs the selected galaxy generator over disposable construction state. */
     bool __cdecl Apply_Lua_Galaxy_Generator(
-        std::string* diagnostic = nullptr);
+        std::string* diagnostic = nullptr, const s_map_generation* generation = nullptr);
 
     bool __cdecl Apply_Lua_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic = nullptr);
+        bool* invoked, std::string* diagnostic = nullptr, const s_map_generation* generation = nullptr);
 
     /** Recomputes dependent farm, food, and colony fields for a generated planet. */
     void __cdecl Set_Secondary_Planet_Data(s_planet_data& planet, int16_t star_idx);

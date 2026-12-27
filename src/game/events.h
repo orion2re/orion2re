@@ -96,14 +96,8 @@ namespace EVENTS {
     void __cdecl Determine_Event();
     void Determine_Event(game::s_game_state& state, uint8_t forced_event = 0);
 
-    struct s_event_effects {
-        std::function<void(game::s_game_state&, int16_t, game::id_star)> spawn_monster;
-        void (*attack_with_warp_beast)(game::s_game_state&, game::id_player);
-    };
 
     void __cdecl Event_Twiddle();
-    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
-        const s_event_effects& effects);
     void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
         const SHIPS::s_nonplayer_placement& placement);
 

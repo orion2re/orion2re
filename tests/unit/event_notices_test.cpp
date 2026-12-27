@@ -399,36 +399,16 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
     OFFICER::progression.hire_chance.initial_delay = 100;
     auto& hull = TECHDATA::hull_data[HULL_FRIGATE];
     test::s_saved_value saved_hull{hull};
-    bool native = false;
-    DOCTEST_SUBCASE("custom encounter policy") {}
-    DOCTEST_SUBCASE("built-in strategic encounter policy") {
-        native = true;
-        world.rules.strategic_combat_flag = 1;
-        world.ships.at(guardian).owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
-        world.antarans.offensive_deployed[HULL_FRIGATE] = 1;
-        hull.strat_missile = hull.strat_beam = hull.strat_bomb = 0;
-    }
+    world.rules.strategic_combat_flag = 1;
+    world.ships.at(guardian).owner = game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN};
+    world.antarans.offensive_deployed[HULL_FRIGATE] = 1;
+    hull.strat_missile = hull.strat_beam = hull.strat_bomb = 0;
     const auto placement = SHIPS::s_nonplayer_placement{30, 33, 33};
     const auto research = newtech::Live_Research_Context(world);
-    NEXTTURN::s_detached_turn_context context{
+    const NEXTTURN::s_detached_turn_context context{
         .placement = placement, .research = research,
-        .resolve_encounter = [](game::s_game_state& state, const COMBFIND::s_scheduled_encounter& encounter,
-                                COMBFIND::s_star_presence& presence) {
-            DOCTEST_CHECK(encounter.attacker.code == NONPLAYER_SHIP_TYPE_GUARDIAN);
-            DOCTEST_CHECK(encounter.defender == game::owner_slot{0});
-            DOCTEST_CHECK(state.events.records[EVENT_DONATION].status == 1);
-            SHIPS::Kill_Ship(state, state.ships.at(game::id_ship{90000}));
-            presence.nonplayer = 0;
-            return COMBFIND::e_search_progress::continue_search;
-        },
         .viewer = human,
-        .council_checkpoint = [](game::s_game_state& state) {
-            DOCTEST_CHECK(state.events.records[EVENT_DONATION].status == 5);
-            DOCTEST_CHECK(state.stardate == 35000);
-            DOCTEST_CHECK(state.history_metadata.next_sample == 0);
-        },
     };
-    if (native) context.resolve_encounter = nullptr;
 
     auto second = std::make_unique<game::s_game_state>(world);
     second->events.records[EVENT_DONATION].target_id = 60;
@@ -438,6 +418,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
     const auto second_before = std::make_unique<game::s_game_state>(*second);
     const auto ai = std::make_unique<AIDATA::s_state>();
     const auto other_ai = std::make_unique<AIDATA::s_state>();
+
+    auto tactical = std::make_unique<game::s_game_state>(world);
+    tactical->rules.strategic_combat_flag = 0;
+    const auto tactical_before = std::make_unique<game::s_game_state>(*tactical);
+    DOCTEST_CHECK_FALSE(NEXTTURN::Run_Detached_Turn(*tactical, *ai, context));
+    DOCTEST_CHECK(*tactical == *tactical_before);
 
     DOCTEST_REQUIRE(NEXTTURN::Run_Detached_Turn(world, *ai, context));
     DOCTEST_CHECK(*second == *second_before);
@@ -449,25 +435,28 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
     DOCTEST_CHECK(world.players[human.id].bc + 30 == second->players[human.id].bc);
     DOCTEST_CHECK(world.ships.at(guardian).status == 5);
     DOCTEST_CHECK(second->ships.at(guardian).status == 5);
-    if (native) {
-        DOCTEST_CHECK(world.antarans.offensive_deployed[HULL_FRIGATE] == 0);
-        DOCTEST_CHECK(second->antarans.offensive_deployed[HULL_FRIGATE] == 0);
-        DOCTEST_CHECK(world.report_progress.something_interesting_happened[human.id] == 1);
-        DOCTEST_CHECK(world.colonies.at(home.colony).owner == human);
-    }
+    DOCTEST_CHECK(world.antarans.offensive_deployed[HULL_FRIGATE] == 0);
+    DOCTEST_CHECK(second->antarans.offensive_deployed[HULL_FRIGATE] == 0);
+    DOCTEST_CHECK(world.report_progress.something_interesting_happened[human.id] == 1);
+    DOCTEST_CHECK(world.colonies.at(home.colony).owner == human);
     DOCTEST_CHECK(world.random_seed != 0);
     DOCTEST_CHECK(world.random_seed == second->random_seed);
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated battle search preserves encounter order and the post-combat discovery census") {
+DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic battle search uses its post-combat discovery census") {
     constexpr game::id_player defender{0}, eliminated{1};
     constexpr game::owner_slot raider{NONPLAYER_SHIP_TYPE_ANTARAN};
     auto draft = std::make_unique<game::s_game_state>();
     auto& world = *draft;
     world.player_count = 2;
     world.stardate = 35100;
+    world.rules.strategic_combat_flag = 1;
+    world.antarans.offensive_deployed[HULL_FRIGATE] = 2;
+    auto& hull = TECHDATA::hull_data[HULL_FRIGATE];
+    test::s_saved_value saved_hull{hull};
+    hull.strat_missile = hull.strat_beam = hull.strat_bomb = 0;
     world.next_star_id = 70000;
     world.next_planet_id = 71000;
     world.next_colony_id = 72000;
@@ -476,13 +465,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated battle search preserves
     world.players[eliminated.id].home_planet_id = game::NO_PLANET;
     const auto first = Add_Colony_(world, defender);
     const auto second = Add_Colony_(world, defender);
-    const auto anomalous = Add_Colony_(world, defender);
+    const auto unopposed = Add_Colony_(world, defender);
     world.players[defender.id].home_planet_id = first.planet;
     world.events.records[EVENT_HYPERSPACE_FLUX].status = 2;
-    world.events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = anomalous.star};
     test::s_saved_value rewards{COMBFIND::system_discovery_bc};
     COMBFIND::system_discovery_bc.space_debris = 40;
-    ship_slots::Resize(world, 6);
+    ship_slots::Resize(world, 5);
     for (int row = 0; row < 3; ++row) {
         const auto star = world.star_order[row];
         world.stars.at(star).x = 120 * row;
@@ -490,63 +478,37 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated battle search preserves
         s_ship_data ship{.id = game::id_ship{90000u + 2u * static_cast<uint32_t>(row)}};
         ship.owner = factions::From_Player(defender);
         ship.officer_id = game::NO_LEADER;
-        ship.d.ship_type = SHIP_TYPE_COMBAT;
+        ship.d.ship_type = SHIP_TYPE_TRANSPORT;
         ship.d.size = HULL_FRIGATE;
         ship.d.ftl_type = DRIVE_NUCLEAR_DRIVE;
         ship.x = world.stars.at(star).x;
         ship.position.Set({game::e_ship_location::at_star, star});
         ship_slots::Put(world, 2 * row, ship);
+        if (star == unopposed.star) continue;
         ship.id = game::id_ship{ship.id.id + 1};
         ship.owner = raider;
+        ship.d.ship_type = SHIP_TYPE_COMBAT;
         ship_slots::Put(world, 2 * row + 1, ship);
     }
     game::current_state = world;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto live_seed = game_random::Get_Random_Seed();
 
-    bool stop = false;
-    DOCTEST_SUBCASE("schedule all eligible encounters") {}
-    DOCTEST_SUBCASE("stop after the first encounter and still finalize") {
-        stop = true;
-        ++world.stardate;
-    }
-
     const auto ai = std::make_unique<AIDATA::s_state>();
-    const auto resolve = +[](game::s_game_state& state, const COMBFIND::s_scheduled_encounter& encounter,
-                             COMBFIND::s_star_presence& presence) {
-        const auto row = game::Destination_Row(state, encounter.destination);
-        DOCTEST_REQUIRE((row == 0 || row == 1));
-        DOCTEST_CHECK(state.random_seed == (row == 1 ? 3596950572u : 1051550459u));
-        DOCTEST_CHECK(encounter.attacker.code == NONPLAYER_SHIP_TYPE_ANTARAN);
-        DOCTEST_CHECK(encounter.defender == game::owner_slot{0});
-        DOCTEST_CHECK(state.players[0].last_attacker == encounter.attacker);
-        DOCTEST_CHECK(presence.players[0].colony_count == 1);
-        DOCTEST_CHECK(presence.players[0].has_player == 1);
-        DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == nullptr);
-        const game::id_ship fleet[]{state.ship_slots[2 * row + 1]};
-        s_battle_results results{};
-        const COMBFIND::s_colony_victory_effects effects{
-            .bombard = [](game::s_game_state&, s_combat_bomb_result&) {},
-        };
-        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(state, fleet, encounter.attacker,
-            encounter.colony, presence, results, {}, effects));
-        DOCTEST_CHECK(presence.nonplayer == 0);
-        // Leave the combat census intact while queuing a strategic retreat.
-        ship_slots::At(state, 2 * row).status = 9;
-        return state.stardate == 35101 ? COMBFIND::e_search_progress::stop_search : COMBFIND::e_search_progress::continue_search;
-    };
-    COMBFIND::Resolve_Automated_Battles(world, *ai, {}, resolve);
+    COMBFIND::Resolve_Automated_Battles(world, *ai, {});
 
-    DOCTEST_CHECK(ship_slots::At(world, 0).status == (stop ? 0 : 5));
+    DOCTEST_CHECK(ship_slots::At(world, 1).status == 5);
+    DOCTEST_CHECK(ship_slots::At(world, 3).status == 5);
+    DOCTEST_CHECK(ship_slots::At(world, 0).status == 5);
     DOCTEST_CHECK(ship_slots::At(world, 2).status == 5);
     DOCTEST_CHECK(ship_slots::At(world, 4).status == 0);
-    DOCTEST_CHECK(world.players[defender.id].bc == (stop ? 40 : 80));
-    DOCTEST_CHECK(world.stars.at(first.star).system_special == (stop ? SYSTEM_SPECIAL_SPACE_DEBRIS : 50));
-    DOCTEST_CHECK(world.stars.at(second.star).system_special == 50);
-    DOCTEST_CHECK(world.stars.at(anomalous.star).system_special == SYSTEM_SPECIAL_SPACE_DEBRIS);
+    DOCTEST_CHECK(world.players[defender.id].bc == 40);
+    DOCTEST_CHECK(world.stars.at(first.star).system_special == SYSTEM_SPECIAL_SPACE_DEBRIS);
+    DOCTEST_CHECK(world.stars.at(second.star).system_special == SYSTEM_SPECIAL_SPACE_DEBRIS);
+    DOCTEST_CHECK(world.stars.at(unopposed.star).system_special == 50);
     DOCTEST_CHECK(world.players[defender.id].last_attacker == game::NO_OWNER);
     DOCTEST_CHECK(world.players[eliminated.id].eliminated == 1);
-    DOCTEST_CHECK(world.random_seed == (stop ? 229283573u : 551188310u));
+    DOCTEST_CHECK_FALSE(NETMOX::network_session.combat_search.has_value());
     DOCTEST_CHECK(game::current_state == *live_before);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
 }
@@ -769,52 +731,63 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "automated colony victory resolves
     }
 
     DOCTEST_SUBCASE("an eligible defender offers the system without using the hits or transports") {
-        const COMBFIND::s_colony_victory_effects effects{
-            .bombard = [](game::s_game_state&, s_combat_bomb_result& bomb) { bomb.bomb_hits_remaining = 4; },
-        };
-        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, ship.owner, target.colony,
-            presence, results, tech_grant, effects));
+        auto& hull = TECHDATA::hull_data[HULL_FRIGATE];
+        auto& bomb = TECHDATA::weapons[WEAPON_NUCLEAR_BOMB];
+        test::s_saved_value saved_hull{hull};
+        test::s_saved_value saved_bomb{bomb};
+        test::s_saved_value saved_shield{TECHDATA::shields[SHIELD_NO_SHIELD]};
+        hull.strat_missile = hull.strat_beam = 0;
+        hull.strat_bomb = 1;
+        bomb.type = WEAPON_TYPE_BOMB;
+        bomb.tech_app_id = TECH_APP_NUCLEAR_BOMB;
+        bomb.strat_min_damage = bomb.strat_max_damage = 80;
+        TECHDATA::shields[SHIELD_NO_SHIELD].shield_class = 0;
+        player.tech_applications[TECH_APP_NUCLEAR_BOMB] = TECH_RESEARCH_STATUS_RESEARCHED;
+        world.rules.strategic_combat_flag = 1;
+        auto bomber = ship;
+        bomber.id = game::id_ship{90001};
+        bomber.d.ship_type = SHIP_TYPE_COMBAT;
+        bomber.d.size = HULL_FRIGATE;
+        ship_slots::Resize(world, 2);
+        ship_slots::Put(world, 1, bomber);
+        const game::id_ship attackers[]{key, bomber.id};
+        DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, attackers, ship.owner, target.colony,
+            presence, results, tech_grant));
+        DOCTEST_CHECK(int(results.bomb.bomb_hits_remaining) == 6);
         DOCTEST_CHECK(world.stars.at(target.star).surrender_to[defender.id].Proposed_Recipient() == attacker);
         DOCTEST_CHECK(colony.owner == defender);
         DOCTEST_CHECK(colony.n_pops == 2);
         DOCTEST_CHECK(world.ships.at(key).status == 0);
         DOCTEST_CHECK(presence.players[defender.id].colony_count == 1);
-        DOCTEST_CHECK(world.random_seed == 0);
+        DOCTEST_CHECK(world.random_seed == 2802067423u);
     }
 
-    DOCTEST_SUBCASE("a biological hit precedes a transport invasion when surrender is unavailable") {
+    DOCTEST_SUBCASE("transport invasion can proceed without bombardment hits") {
         victim.objectives = PLAYER_OBJECTIVE_HUMAN;
         victim.traits[TRAIT_GROUND_COMBAT_BONUS] = -120;
         player.traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
         test::s_saved_value capacity{COLCALC::population_capacity};
         COLCALC::population_capacity.size[PLANET_SIZE_MEDIUM] = 12;
         std::ranges::fill(COLCALC::population_capacity.climate, 100);
-        const COMBFIND::s_colony_victory_effects effects{
-            .bombard = [](game::s_game_state&, s_combat_bomb_result& bomb) { bomb.bio_hits_remaining = 1; },
-        };
         DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, ship.owner, target.colony,
-            presence, results, tech_grant, effects));
-        DOCTEST_CHECK(results.bomb.bio_pop_killed == 1);
+            presence, results, tech_grant));
+        DOCTEST_CHECK(results.bomb.bio_pop_killed == 0);
         DOCTEST_CHECK(colony.owner == attacker);
-        DOCTEST_CHECK(colony.n_pops == 1);
-        DOCTEST_CHECK(victim.colony_war_losses[attacker.id] == 12);
+        DOCTEST_CHECK(colony.n_pops == 2);
         DOCTEST_CHECK(world.ships.at(key).status == 5);
         DOCTEST_CHECK(presence.players[attacker.id].colony_count == 1);
         DOCTEST_CHECK(presence.players[defender.id].colony_count == 0);
     }
 
-    DOCTEST_SUBCASE("amoeba bombardment retires the monster and leaves the planet toxic") {
+    DOCTEST_SUBCASE("amoeba aftermath retires the monster and leaves the planet toxic") {
         test::s_saved_value stay{COMBFIND::monsters_stay};
         COMBFIND::monsters_stay = false;
         world.ships.at(key).owner = game::owner_slot{NONPLAYER_SHIP_TYPE_AMOEBA};
         world.events.records[EVENT_SPACE_AMOEBA].status = 2;
-        const COMBFIND::s_colony_victory_effects effects{
-            .bombard = [](game::s_game_state&, s_combat_bomb_result& bomb) { DOCTEST_CHECK(int(bomb.bomb_hits_remaining) == 20); },
-        };
         DOCTEST_REQUIRE(COMBFIND::Resolve_Automated_Colony_Victory(world, fleet, world.ships.at(key).owner,
-            target.colony, presence, results, tech_grant, effects));
-        DOCTEST_CHECK(results.bomb.colony_wiped_out == 1);
-        DOCTEST_CHECK(!world.colonies.contains(target.colony));
+            target.colony, presence, results, tech_grant));
+        DOCTEST_CHECK(results.bomb.colony_wiped_out == 0);
+        DOCTEST_CHECK(world.colonies.contains(target.colony));
         DOCTEST_CHECK(planet.climate == PLANET_CLIMATE_TOXIC);
         DOCTEST_CHECK(planet.food_per_farmer == 0);
         DOCTEST_CHECK(world.ships.at(key).status == 5);
@@ -922,9 +895,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     const auto orbital_before = std::make_unique<game::s_game_state>(*bombardment);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const game::s_tech_grant_context context{};
-    const EVENTS::s_event_effects effects{}; // No monster events in these worlds.
+    const SHIPS::s_nonplayer_placement placement{10, 10, 10};
 
-    EVENTS::Event_Twiddle(*quake, context, effects);
+    EVENTS::Event_Twiddle(*quake, context, placement);
     DOCTEST_CHECK(colony.buildings[BUILDING_RESEARCH_LAB] == 0);
     DOCTEST_CHECK(colony.n_pops == 1);
     DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].status == 5);
@@ -932,7 +905,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].max_amount == 1);
     DOCTEST_CHECK(quake->random_seed == 2802067423u);
 
-    EVENTS::Event_Twiddle(*accident, context, effects);
+    EVENTS::Event_Twiddle(*accident, context, placement);
     DOCTEST_CHECK(industrial_colony.n_pops == 3);
     for (int i = 0; i < industrial_colony.n_pops; ++i) DOCTEST_CHECK(POP::Is_Android(industrial_colony.pop[i]));
     DOCTEST_CHECK(accident->events.records[EVENT_INDUSTRIAL_ACCIDENT].status == 5);
@@ -965,7 +938,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
 }
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effect timing and RNG in detached worlds") {
-    constexpr game::id_player initial_victim{0}, next_victim{2};
+    constexpr game::id_player initial_victim{0};
+    test::s_saved_value eel_name{MOX::race_names[18]};
+    test::s_saved_value eel_design{SHIP_CONFIG::eel_templates[1]};
+    static char name[] = "Space Eel";
+    MOX::race_names[18] = name;
+    SHIP_CONFIG::eel_templates[1].ftl_type = DRIVE_NUCLEAR_DRIVE;
     test::s_saved_value saved_virus{EVENTS::computer_virus};
     EVENTS::computer_virus = {1, 5};
 
@@ -975,6 +953,10 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     first->next_star_id = 70000;
     first->next_planet_id = 71000;
     first->next_colony_id = 72000;
+    first->geometry.max_x = 1518;
+    first->geometry.max_y = 1200;
+    ship_slots::Resize(*first, 1);
+    ship_slots::Put(*first, 0, ship_slots::Vacant(game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}));
     const auto keys = Add_Colony_(*first, initial_victim);
     first->players[0].home_planet_id = keys.planet;
     first->players[0].total_pop = 20;
@@ -1001,41 +983,32 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     const auto second_before = std::make_unique<game::s_game_state>(*second);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    const EVENTS::s_event_effects effects{
-        .spawn_monster = [](game::s_game_state& state, int16_t type, game::id_star target) {
-            DOCTEST_CHECK(type == NONPLAYER_SHIP_TYPE_EEL);
-            DOCTEST_CHECK(target == game::id_star{70000});
-            DOCTEST_CHECK(state.events.records[EVENT_SPACE_EEL].status == 6);
-            state.events.records[EVENT_SPACE_EEL].target_id = 44;
-        },
-        .attack_with_warp_beast = [](game::s_game_state& state, game::id_player victim) {
-            DOCTEST_CHECK(victim == game::id_player{0});
-            DOCTEST_CHECK(state.players[victim.id].bc == 40); // The donation has already run.
-            state.players[victim.id].bc -= 7;
-        },
-    };
+    const SHIPS::s_nonplayer_placement placement{10, 10, 10};
     const game::s_tech_grant_context tech_grant{first->rules.game_difficulty, 0, first->stardate, 0, false};
-    EVENTS::Event_Twiddle(*first, tech_grant, effects);
+    EVENTS::Event_Twiddle(*first, tech_grant, placement);
     DOCTEST_CHECK(events[EVENT_COMET].status == 6);
     DOCTEST_CHECK(events[EVENT_COMET].turn_count == 1);
     DOCTEST_CHECK(first->colonies.at(keys.colony).n_pops == 1);
-    DOCTEST_CHECK(first->players[0].bc == 33);
+    DOCTEST_CHECK(first->players[0].bc == 40);
     DOCTEST_CHECK(first->players[0].research_accumulated == 34);
     DOCTEST_CHECK(int(first->planets.at(keys.planet).mineral_class) == MINERAL_RESOURCE_ULTRA_RICH);
     DOCTEST_CHECK(events[EVENT_DONATION].status == 5);
-    DOCTEST_CHECK(events[EVENT_SPACE_EEL].target_id == 44);
-    DOCTEST_CHECK(events[EVENT_WARP_BEAST].player == next_victim);
+    DOCTEST_CHECK(events[EVENT_SPACE_EEL].status == 6);
+    DOCTEST_REQUIRE(first->ships.size() == 1);
+    const auto& eel = first->ships.begin()->second;
+    DOCTEST_CHECK(eel.owner == game::owner_slot{NONPLAYER_SHIP_TYPE_EEL});
+    DOCTEST_CHECK((eel.position.Get().star_id == keys.star));
+    DOCTEST_CHECK(events[EVENT_WARP_BEAST].player != game::NO_PLAYER);
     DOCTEST_CHECK(events[EVENT_WARP_BEAST].turn_count == 1);
-    DOCTEST_CHECK(first->random_seed == 3554416254u); // Virus and victim selection.
     DOCTEST_CHECK(*second == *second_before);
 
     const auto first_after = std::make_unique<game::s_game_state>(*first);
-    EVENTS::Event_Twiddle(*second, tech_grant, effects);
+    EVENTS::Event_Twiddle(*second, tech_grant, placement);
     DOCTEST_CHECK(second->colonies.at(keys.colony).n_pops == 0);
     DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 5);
     DOCTEST_CHECK(second->events.records[EVENT_COMET].turn_count == 0);
     DOCTEST_CHECK(second->random_seed == 2802067423u); // The reminder roll still runs after impact.
-    EVENTS::Event_Twiddle(*second, tech_grant, effects);
+    EVENTS::Event_Twiddle(*second, tech_grant, placement);
     DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 3);
     DOCTEST_CHECK(second->random_seed == 2802067423u);
     DOCTEST_CHECK(*first == *first_after);

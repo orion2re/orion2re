@@ -370,12 +370,12 @@ namespace CMBTFIRE {
         MOX::combat_data[ship_idx].stasis_source_idx = COMBAT_SHIP_NONE;
     }
 
-    template<class Cleanup, class Transition, class Retarget, class Notify>
-    static bool Run_Ship_Destruction(game::s_combat_context& combat, int16_t ship_idx,
-        Cleanup cleanup, Transition transition, Retarget retarget, Notify notify) {
+    void __cdecl Destroy_Ship_By(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx) {
+        if (ship_idx < 0 || ship_idx >= MAX_COMBAT_SHIPS) return;
+        auto& combat = game::current_combat;
         auto& ship = combat.combat_data[ship_idx];
         // A spherical blast can re-enter before the source is marked destroyed.
-        if (ship.combat_status_flags & COMBAT_STATUS_DESTRUCTION_IN_PROGRESS) return false;
+        if (ship.combat_status_flags & COMBAT_STATUS_DESTRUCTION_IN_PROGRESS) return;
         struct s_destruction_guard {
             s_combat_data& ship;
             ~s_destruction_guard() { ship.combat_status_flags &= ~COMBAT_STATUS_DESTRUCTION_IN_PROGRESS; }
@@ -386,9 +386,25 @@ namespace CMBTFIRE {
         const bool first_destruction = ship.unit_status == 0;
         const auto new_owner = ship.owner == combat.attacking_faction ? combat.defending_faction : combat.attacking_faction;
         ship.is_retreating = 0;
-        cleanup(ship_idx);
-        transition(ship);
-        retarget();
+        COMBAT1::Remove_Continuing_Effect_Specials(ship_idx);
+
+        if (MOX::apply_damage_to_planet != 1) {
+            ship.unit_status = 5;
+        } else if (ship.unit_status == 0) {
+            const int16_t destruction_type = death_state > 1 ? death_state : 1;
+            if (MOX::super_fast_flag == 0) {
+                CMBTSPEC::Destroy_Ship_FX(ship_idx, draw_x, draw_y, destruction_type);
+            } else if (destruction_type > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
+                const int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
+                CMBTSPEC::Do_Spherical_SFX(ship_idx, draw_x, draw_y, destruction_type, damage);
+                ship.unit_status = 5;
+            } else {
+                ship.plasma_web_damage = 0;
+                ship.unit_status = 5;
+                COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
+            }
+        }
+        Retarget_Missiles_Aimed_At(ship_idx);
 
         if (factions::Legacy_Code(ship.previous_owner) == 11) {
             for (int16_t i = 1; i < combat.combat_total_ship_count; ++i) {
@@ -396,76 +412,14 @@ namespace CMBTFIRE {
                 if (i != ship_idx && factions::Legacy_Code(escort.owner) == 11) {
                     escort.owner = new_owner;
                     escort.ship_image_seg = nullptr;
-                    cleanup(i);
+                    COMBAT1::Remove_Continuing_Effect_Specials(i);
                 }
             }
         }
-        if (first_destruction) notify();
-        return first_destruction;
-    }
-
-    void __cdecl Destroy_Ship_By(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx) {
-        if (ship_idx < 0 || ship_idx >= MAX_COMBAT_SHIPS) return;
-        Run_Ship_Destruction(game::current_combat, ship_idx, COMBAT1::Remove_Continuing_Effect_Specials,
-            [&](s_combat_data& ship) {
-                if (MOX::apply_damage_to_planet != 1) {
-                    ship.unit_status = 5;
-                    return;
-                }
-                if (ship.unit_status != 0) return;
-                const int16_t destruction_type = death_state > 1 ? death_state : 1;
-                if (MOX::super_fast_flag == 0) {
-                    CMBTSPEC::Destroy_Ship_FX(
-                        ship_idx, draw_x, draw_y, destruction_type);
-                } else if (destruction_type > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
-                    const int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
-                    CMBTSPEC::Do_Spherical_SFX(ship_idx, draw_x, draw_y, destruction_type, damage);
-                    ship.unit_status = 5;
-                } else {
-                    ship.plasma_web_damage = 0;
-                    ship.unit_status = 5;
-                    COMBAT1::Assign_Combat_Grids(MOX::cur_ship);
-                }
-            }, [&] { Retarget_Missiles_Aimed_At(ship_idx); }, [&] {
-                const orion2re::lua::game::s_ship_destroyed_event event{ship_idx, killer_ship_idx, death_state};
-                orion2re::lua::game::Ship_Destroyed(&event);
-            });
-    }
-
-    template<class Retire, class Retarget>
-    static void Reassign_Aimed_Flyers(game::s_combat_context& combat, int16_t unit_idx, Retire retire, Retarget retarget) {
-        for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            const auto& flyer = combat.missile[i];
-            if (!CMBTMIS::Missile_Targets_Ship(&flyer, unit_idx)) continue;
-            if (flyer.source_unit_idx == unit_idx) retire(i);
-            else retarget(i);
+        if (first_destruction) {
+            const orion2re::lua::game::s_ship_destroyed_event event{ship_idx, killer_ship_idx, death_state};
+            orion2re::lua::game::Ship_Destroyed(&event);
         }
-    }
-
-    bool Destroy_Tactical_Ship(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t ship_idx, int16_t death_state, int16_t killer_ship_idx, int16_t (&ordnance)[15],
-        const s_ship_destruction_effects& effects) {
-        if (ship_idx <= 0 || ship_idx >= combat.combat_total_ship_count) return false;
-        return Run_Ship_Destruction(combat, ship_idx,
-            [&](int16_t i) {
-                COMBAT1::Clear_Continuing_Effect_Links(combat, i);
-                COMBAT1::Refresh_After_Continuing_Effect_Removal(world, combat, ordnance);
-            }, [&](s_combat_data& ship) {
-                if (ship.unit_status != 0) return;
-                if (death_state > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
-                    effects.blast(world, combat, ship_idx, death_state, CMBTFIR2::Damage_From_Ship_Exploding(ship));
-                } else {
-                    ship.plasma_web_damage = 0;
-                }
-                ship.unit_status = 5;
-                COMBAT1::Rebuild_Combat_Occupancy(world, combat, combat.cur_ship, true, false);
-            }, [&] {
-                Reassign_Aimed_Flyers(combat, ship_idx,
-                    [&](int16_t i) { CMBTMIS::Kill_Missile(world, combat, i); },
-                    [&](int16_t i) { CMBTMIS::Retarget_Missile(world, combat, i); });
-            }, [&] {
-                if (effects.destroyed) effects.destroyed(combat, ship_idx, death_state, killer_ship_idx);
-            });
     }
 
     void __cdecl Destroy_Ship(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state) {
@@ -544,8 +498,16 @@ namespace CMBTFIRE {
     }
 
     void __cdecl Retarget_Missiles_Aimed_At(int16_t unit_idx) {
-        Reassign_Aimed_Flyers(game::current_combat, unit_idx,
-            [](int16_t i) { CMBTMIS::Kill_Missile(i); }, [](int16_t i) { CMBTMIS::Retarget_Missile(i); });
+        Retarget_Missiles_Aimed_At(game::current_state, game::current_combat, unit_idx);
+    }
+
+    void Retarget_Missiles_Aimed_At(const game::s_game_state& world, game::s_combat_context& combat, int16_t unit_idx) {
+        for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
+            const auto& flyer = combat.missile[i];
+            if (!CMBTMIS::Missile_Targets_Ship(&flyer, unit_idx)) continue;
+            if (flyer.source_unit_idx == unit_idx) CMBTMIS::Kill_Missile(world, combat, i);
+            else CMBTMIS::Retarget_Missile(world, combat, i);
+        }
     }
 
     int16_t __cdecl Weapon_In_Range(int16_t weapon_slot_idx, int16_t ship_idx, int16_t target_idx, int16_t target_type, int16_t range) {

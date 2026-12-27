@@ -434,8 +434,7 @@ namespace CMBTMIS {
         Kill_Missile(game::current_state, game::current_combat, missile_idx);
     }
 
-    template<class Retarget>
-    static void Retire_Flyer(game::s_combat_context& combat, int16_t missile_idx, Retarget retarget) {
+    void Kill_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
         combat.incoming_valid[missile_idx] = false;
         Clear_Fighter_Slot_History(combat, missile_idx);
         // Clear the missile data structure
@@ -444,55 +443,41 @@ namespace CMBTMIS {
         // Scan for all active anti-missile rockets that were targeting this missile
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
             if (combat.missile[i].target_unit_idx == missile_idx && combat.missile[i].target_is_missile == 1) {
-                retarget(i);
+                Retarget_Missile(world, combat, i);
             }
         }
     }
 
-    void Kill_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
-        Retire_Flyer(combat, missile_idx, [&](int16_t i) { Retarget_Missile(world, combat, i); });
-    }
-
-    void Kill_Missile(game::s_combat_context& combat, int16_t missile_idx,
-        void (&retarget)(game::s_combat_context&, int16_t)) {
-        Retire_Flyer(combat, missile_idx, [&](int16_t i) { retarget(combat, i); });
-    }
-
-    bool Try_Land_Returning_Flyer(game::s_combat_context& combat, int16_t missile_idx,
-        void (&retarget)(game::s_combat_context&, int16_t)) {
+    bool Try_Land_Returning_Flyer(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
         const auto& flyer = combat.missile[missile_idx];
         if (flyer.is_active != 1 || flyer.target_is_missile != 0 || flyer.target_unit_idx != flyer.source_unit_idx) return false;
         Land_Returning_Fighters(&combat.combat_data[flyer.source_unit_idx], flyer.type, flyer.quantity / 4);
-        Kill_Missile(combat, missile_idx, retarget);
+        Kill_Missile(world, combat, missile_idx);
         return true;
     }
 
     void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries) {
-        const auto retarget = +[](game::s_combat_context&, int16_t i) { Retarget_Missile(i); };
         // Damage entries carry reflected damage for the shooter, not missile kills.
         for (int16_t i = 0; i < 16 && fx_entries[i].weapon_id > WEAPON_NO_WEAPONS; ++i) {
             const s_beam_fx_entry* fx = &fx_entries[i];
-            if (fx->is_damage_entry == 0) Apply_Flyer_Kills(game::current_combat, missile_idx, fx->accum_hit_x, *retarget);
+            if (fx->is_damage_entry == 0) Apply_Flyer_Kills(game::current_state, game::current_combat, missile_idx, fx->accum_hit_x);
         }
     }
 
-    void Apply_Flyer_Kills(game::s_combat_context& combat, int16_t missile_idx, int16_t kills,
-        void (&retarget)(game::s_combat_context&, int16_t)) {
+    void Apply_Flyer_Kills(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx, int16_t kills) {
         if (kills <= 0) return;
         auto& flyer = combat.missile[missile_idx];
         flyer.quantity -= kills;
-        if (flyer.quantity <= 0) Kill_Missile(combat, missile_idx, retarget);
+        if (flyer.quantity <= 0) Kill_Missile(world, combat, missile_idx);
     }
 
     void __cdecl Merge_Missile(int16_t missile_idx) {
-        const auto retarget = +[](game::s_combat_context&, int16_t i) { Retarget_Missile(i); };
-        Merge_Missile(game::current_combat, missile_idx, MOX::apply_damage_to_planet != 0, *retarget);
+        Merge_Missile(game::current_state, game::current_combat, missile_idx, MOX::apply_damage_to_planet != 0);
     }
 
-    void Merge_Missile(game::s_combat_context& combat, int16_t missile_idx, bool keep_in_flight,
-        void (&retarget)(game::s_combat_context&, int16_t)) {
+    void Merge_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx, bool keep_in_flight) {
         if (!keep_in_flight) {
-            Kill_Missile(combat, missile_idx, retarget);
+            Kill_Missile(world, combat, missile_idx);
             return;
         }
 
@@ -523,7 +508,7 @@ namespace CMBTMIS {
                     continue;
                 }
                 other->quantity += missile->quantity;
-                Kill_Missile(combat, missile_idx, retarget);
+                Kill_Missile(world, combat, missile_idx);
                 return;
             }
         }

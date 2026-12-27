@@ -572,7 +572,7 @@ namespace CMBTFIR2 {
     }
 
     s_tactical_damage_environment Live_Damage_Environment() {
-        return {MOX::in_nebula_flag, [] { MOX::ken_trace = 0; }};
+        return {MOX::in_nebula_flag};
     }
 
     void Apply_Internal_Damage(game::s_game_state& world, game::s_combat_context& combat,
@@ -748,7 +748,6 @@ namespace CMBTFIR2 {
                 if (game_random::Random(world, 100) <= 1) {
                     Kill_Crew(*ship, 1);
                 }
-                if (environment.clear_trace) environment.clear_trace();
             }
         }
 

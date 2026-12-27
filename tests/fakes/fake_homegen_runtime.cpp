@@ -182,10 +182,10 @@ namespace MAPGEN {
     int16_t Generate_Number_Of_Satellites(game::s_game_state& state, const s_star_data& star) {
         return Generate_Number_Of_Satellites(game::Star_Row(state, star.id));
     }
-    void Planet_Generation(game::s_game_state& state, game::id_star star) {
+    void Planet_Generation(game::s_game_state& state, game::id_star star, bool&) {
         Planet_Generation(game::Star_Row(state, star));
     }
-    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food) {
+    void Generate_Satellite(game::s_game_state& state, s_planet_data& planet, game::id_star star, bool food, bool) {
         Generate_Satellite(planet, game::Star_Row(state, star), food);
     }
 

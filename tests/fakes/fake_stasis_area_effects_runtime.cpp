@@ -158,7 +158,6 @@ namespace TEST_COMBAT1 {
 
 namespace MOX {
     int16_t in_nebula_flag;
-    uint16_t ken_trace;
     uint16_t combat_init;
     int16_t ordnance_bonus[15];
 
@@ -236,6 +235,8 @@ namespace COMBINIT {
 } // namespace COMBINIT
 
 namespace CMBTFIRE {
+    void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
+
     int16_t __cdecl Fire_Ship(
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t, int16_t) {
         final_fire_count++;

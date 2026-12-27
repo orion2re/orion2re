@@ -116,17 +116,6 @@ namespace CMBTFIRE {
     /** Finalizes ship destruction and identifies the live combat ship responsible when known. */
     void __cdecl Destroy_Ship_By(int16_t ship_idx, int16_t draw_x, int16_t draw_y, int16_t death_state, int16_t killer_ship_idx);
 
-    struct s_ship_destruction_effects {
-        void (&blast)(game::s_game_state&, game::s_combat_context&, int16_t ship_idx,
-            int16_t death_state, int16_t damage);
-        void (*destroyed)(const game::s_combat_context&, int16_t ship_idx,
-            int16_t death_state, int16_t killer_ship_idx) = nullptr;
-    };
-    // Complete destruction in the supplied arena. The blast handler runs before source removal.
-    bool Destroy_Tactical_Ship(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t ship_idx, int16_t death_state, int16_t killer_ship_idx, int16_t (&ordnance)[15],
-        const s_ship_destruction_effects& effects);
-
     /** Fires all legal ready weapons from the source ship at the selected target. */
     int16_t __cdecl Fire_Ship(int16_t source_ship_idx, int16_t sx, int16_t sy, int16_t target_ship_idx, int16_t tx, int16_t ty, int16_t flag);
 
@@ -189,6 +178,7 @@ namespace CMBTFIRE {
 
     /** Retargets or destroys missiles that were aiming at the specified unit. */
     void __cdecl Retarget_Missiles_Aimed_At(int16_t unit_idx);
+    void Retarget_Missiles_Aimed_At(const game::s_game_state& world, game::s_combat_context& combat, int16_t unit_idx);
 
     /** Places the target ship into stasis and records the source ship. */
     void __cdecl Place_Ship_In_Stasis(int16_t ship_idx, int16_t source_idx);

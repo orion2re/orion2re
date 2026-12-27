@@ -14,6 +14,7 @@
 #include "game/battle_results_serialization.h"
 #include "game/star_surrender_serialization.h"
 #include "../fixtures/planet_roster.h"
+#include "../fixtures/game_state.h"
 
 #include "doctest/doctest.h"
 #include "game/game_origin.h"
@@ -425,6 +426,9 @@ DOCTEST_TEST_CASE("combat destination keeps its key when star positions change")
 
 DOCTEST_TEST_CASE("host target selection refreshes ship icons before entering combat selection") {
     Scoped_Netmox_Roundtrip_State_ state;
+    auto& targets = NETMOX::network_session.combat_targets;
+    test::s_saved_value saved_targets{targets};
+    targets.emplace();
     NETMOX::net = {};
     NETMOX::net.local_net_id = 17;
     NETMOX::net.net_host_id = 17;
@@ -456,10 +460,14 @@ DOCTEST_TEST_CASE("host target selection refreshes ship icons before entering co
     DOCTEST_CHECK(NETMOX::net.combat_destination.star_id.get() == *star);
     DOCTEST_CHECK(game::Destination_Row(game::current_state, NETMOX::net.combat_destination) == 0);
     DOCTEST_CHECK((NETMOX::net.player_net_info[0].player_state == NET_PLAYER_STATE_PICK_TARGET_INFO));
+    DOCTEST_CHECK(targets->num_colony_targets == 1);
+    DOCTEST_CHECK((targets->colony_targets[0].get() == wide_target));
     roster.colonies.erase(wide_target);
+    targets->num_colony_targets = 0;
     NETMOX::net.sync_state = NET_SYNC_STATE_READY;
     NETMOX::Decode_Pick_Target_Info(packet.data(), static_cast<uint32_t>(packet.size()));
     DOCTEST_CHECK(NETMOX::net.sync_state == NET_SYNC_STATE_READY);
+    DOCTEST_CHECK(targets->num_colony_targets == 0);
 }
 
 DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit") {
@@ -481,8 +489,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
     constexpr uint32_t battle_results_remote_payload_bytes =
         sizeof(int16_t) * 3 + sizeof(uint32_t) +
         NETMOX::COMBAT_DESTINATION_BYTES +
-        MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
-        sizeof(uint8_t) +
+        COMBFIND::STAR_PRESENCE_WIRE_BYTES +
         sizeof(int16_t) * 2 +
         2 * (sizeof(game::current_state.players[0].tech_applications) + sizeof(uint8_t)) +
         MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
@@ -495,8 +502,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
     constexpr uint32_t you_are_target_remote_payload_bytes =
         combat_ship_sync::HOST_ALLOCATION_MAX_BYTES +
         sizeof(NETMOX::s_packet_0x12) +
-        MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
-        sizeof(uint8_t) +
+        COMBFIND::STAR_PRESENCE_WIRE_BYTES +
         2 * (sizeof(game::current_state.players[0].tech_fields) + sizeof(game::current_state.players[0].tech_applications)) +
         MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
         sizeof(int16_t) +
@@ -510,8 +516,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
         combat_ship_sync::HOST_ALLOCATION_MAX_BYTES +
         NETMOX::COMBAT_DESTINATION_BYTES +
         NETMOX::TARGET_LIST_BYTES +
-        MAX_PLAYERS * sizeof(s_combfind_star_has_player) +
-        sizeof(uint8_t) +
+        COMBFIND::STAR_PRESENCE_WIRE_BYTES +
         MAX_PLAYERS * (sizeof(game::current_state.players[0].tech_fields) + sizeof(game::current_state.players[0].tech_applications)) +
         MAX_LEADERS * SERIAL::LEADER_UPDATE_BYTES +
         sizeof(int16_t) +

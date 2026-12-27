@@ -14,8 +14,8 @@ namespace HOMEGEN {
     };
 
     static void Set_Up_Home_Gen_Msg(s_home_generation_work& work);
-    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds);
-    static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds);
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star);
+    static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, bool companion_star);
     static int16_t Generate_Orion(game::s_game_state& state, int16_t scale, std::span<const int16_t> food_worlds);
 
     static int16_t Generation_Update_Interval(const game::s_game_state& state) {
@@ -197,7 +197,8 @@ namespace HOMEGEN {
         return Generate_Home_Worlds(game::current_state, MOX::cur_map_scale, food_worlds);
     }
 
-    uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale, std::span<int16_t, MAX_PLAYERS> food_worlds) {
+    uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale,
+        std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star) {
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || state.stars.size() > MAX_STARS || map_scale <= 0) return 0;
         const bool live = &state == &game::current_state;
         int16_t home_star_ids[MAX_PLAYERS];
@@ -287,7 +288,7 @@ namespace HOMEGEN {
             state.stars.at(game::Star_Key_At_Row(state, home_star_ids[i])).owner = factions::From_Legacy((char)i);
         }
 
-        if (!Modify_Home_Worlds(state, food_worlds)) return 0;
+        if (!Modify_Home_Worlds(state, food_worlds, companion_star)) return 0;
 
         if (live) {
             fonts::Set_Font_Style(4, &local_color1);
@@ -474,10 +475,9 @@ namespace HOMEGEN {
     }
 
     void __cdecl Upgrade_Planet_Guarded_By_Monster(s_planet_data* planet, int16_t monster_type) {
-        auto* generation = MAPGEN::s_map_generation_scope::Get();
         MAPGEN::s_generation_rolls local;
         Upgrade_Planet_Guarded_By_Monster(game::current_state, *planet, monster_type,
-            generation ? generation->rolls : local, MOX2::user_wants_n_space_monsters != 0);
+            local, MOX2::user_wants_n_space_monsters != 0);
     }
 
     void Upgrade_Planet_Guarded_By_Monster(game::s_game_state& state, s_planet_data& target,
@@ -566,7 +566,7 @@ namespace HOMEGEN {
     static void Enforce_Gravity(game::s_game_state& state, s_planet_data& planet, s_planet_data& mineral_target,
         int8_t gravity_class, bool heavy_gravity_trait);
 
-    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds) {
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star) {
         int16_t home_star_ids[MAX_PLAYERS + 1];
         int16_t home_star_count = 0;
 
@@ -597,7 +597,7 @@ namespace HOMEGEN {
             if (owner_idx >= 0 && owner_idx < MAX_PLAYERS) {
                 s_player* player = &state.players[owner_idx];
 
-                Enforce_3_Planet_Minimum(state, i);
+                Enforce_3_Planet_Minimum(state, i, companion_star);
 
                 int16_t climate_threshold = PLANET_CLIMATE_TERRAN;
                 if (player->traits[TRAIT_AQUATIC] != 0) { // Aquatic
@@ -645,7 +645,7 @@ namespace HOMEGEN {
 
                 ERICNET::Init_Homeworld_Colony2(state, home_planet_id, player->id, 1);
 
-                Guarantee_A_Planet_At_Min_Dist(state, i, 4, &home_star_ids[1]);
+                Guarantee_A_Planet_At_Min_Dist(state, i, 4, &home_star_ids[1], companion_star);
 
                 if (star_record.system_special == SYSTEM_SPECIAL_SPACE_MONSTER) {
                     star_record.system_special = SYSTEM_SPECIAL_NO_SPECIAL;
@@ -654,7 +654,7 @@ namespace HOMEGEN {
         }
 
         if (&state == &game::current_state) Assign_Home_Star_Names();
-        Ensure_At_Least_1_Food_Planet(state, food_worlds);
+        Ensure_At_Least_1_Food_Planet(state, food_worlds, companion_star && *companion_star);
         return true;
     }
 
@@ -783,7 +783,8 @@ namespace HOMEGEN {
 
     static void Add_Non_Food_Planets_To_List(const game::s_game_state& state, int16_t row, game::id_planet* list, int16_t* count);
 
-    static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds) {
+    static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state,
+        std::span<int16_t, MAX_PLAYERS> food_worlds, bool companion_star) {
         game::id_planet planet_buffer[MAX_PLANETS];
         uint8_t overall_success = 1;
 
@@ -839,7 +840,7 @@ namespace HOMEGEN {
                     if (nearest_empty_star != -1) {
                         int16_t orbit = Usable_Orbit(state, nearest_empty_star);
                         auto& link = state.stars.at(game::Star_Key_At_Row(state, nearest_empty_star)).orbit_planet_ids[orbit];
-                        auto planet = Make_One_Planet(state, nearest_empty_star, orbit, 1);
+                        auto planet = Make_One_Planet(state, nearest_empty_star, orbit, 1, companion_star);
                         if (link == game::NO_PLANET) {
                             if (const auto id = game::Create_Planet(state, planet)) link = *id;
                         } else {
@@ -852,7 +853,7 @@ namespace HOMEGEN {
                         auto& planet = state.planets.at(planet_buffer[choice]);
                         const auto original_special = planet.planet_special;
                         food_star = game::Star_Row(state, planet.star_id);
-                        planet = Make_One_Planet(state, food_star, planet.orbit, 1);
+                        planet = Make_One_Planet(state, food_star, planet.orbit, 1, companion_star);
                         planet.id = planet_buffer[choice];
                         planet.planet_special = original_special;
                     }

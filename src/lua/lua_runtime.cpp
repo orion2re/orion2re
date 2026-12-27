@@ -41,6 +41,7 @@ namespace orion2re::lua {
         void* operation_user_data = nullptr;
         t_lua_argument_builder build_arguments = nullptr;
         void* argument_user_data = nullptr;
+        const MAPGEN::s_map_generation* galaxy_generation = nullptr;
         t_lua_result_consumer consume_results = nullptr;
         void* result_user_data = nullptr;
     };
@@ -1589,7 +1590,8 @@ namespace orion2re::lua {
         int function_reference,
         t_lua_argument_builder build_arguments,
         void* user_data,
-        s_lua_result* result) {
+        s_lua_result* result,
+        const MAPGEN::s_map_generation* generation) {
         if (runtime == nullptr || result == nullptr ||
             function_reference == LUA_NOREF || function_reference == LUA_REFNIL) {
             return false;
@@ -1602,7 +1604,10 @@ namespace orion2re::lua {
         lua_State* lua_state = runtime->lua_state;
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Invoke_Reference);
+        const auto* prior_generation = runtime->galaxy_generation;
+        runtime->galaxy_generation = generation;
         const int status = lua_pcall(lua_state, 0, 0, 0);
+        runtime->galaxy_generation = prior_generation;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);
@@ -1615,6 +1620,11 @@ namespace orion2re::lua {
         Complete_Invocation(runtime, result);
         lua_settop(lua_state, 0);
         return result->error == LUA_ERROR_NONE;
+    }
+
+    const MAPGEN::s_map_generation* Runtime_Galaxy_Generation(lua_State* lua_state) {
+        const auto* runtime = *static_cast<s_lua_runtime_state**>(lua_getextraspace(lua_state));
+        return runtime ? runtime->galaxy_generation : nullptr;
     }
 
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,

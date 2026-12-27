@@ -396,9 +396,9 @@ namespace NETTURN {
 
         std::optional<Turn_Checkpoint> checkpoint;
         {
-            COMBFIND::s_star_presence presence;
-            COMBFIND::s_combat_selection selection{.current_star = &presence};
-            const COMBFIND::s_scoped_combat_selection binding(selection);
+            auto& session = NETMOX::network_session;
+            auto& targets = session.combat_targets.emplace();
+            auto& presence = session.received_combat_presence.emplace();
             while (NETTURN::Must_Broadcast_AI_Player_Data()) {
                 MULTPLAY::Chat_Box_Input_Loop();
             }
@@ -408,7 +408,9 @@ namespace NETTURN {
                 "Client_Next_Turn_: sent game orders sync=%u",
                 (unsigned int)NETMOX::net.sync_state);
             checkpoint.emplace();
-            COMBFIND::Client_Combat_Loop();
+            COMBFIND::Client_Combat_Loop(targets, &presence);
+            session.received_combat_presence.reset();
+            session.combat_targets.reset();
         }
 
         strlcpy(MOX::temp_string, NETTURN::waiting_message_fmt, sizeof(MOX::temp_string));

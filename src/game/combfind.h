@@ -1,9 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <span>
-#include <utility>
 
 namespace AIDATA { struct s_state; }
+namespace SERIAL { class Reader_; class Writer_; }
 
 namespace COMBFIND {
     struct s_system_discovery_bc {
@@ -19,21 +20,37 @@ namespace COMBFIND {
 
     extern uint8_t messed_up_fleet_palette;
     extern uint8_t in_net_update;
+    struct s_combfind_star_has_player {
+        int8_t ship_sizes[5];
+        int8_t has_transport;
+        int8_t has_player;
+        int8_t colony_count;
+        int16_t transport_count;
+        int8_t transport_unk;
+    };
+    static_assert(alignof(s_combfind_star_has_player) >= alignof(int16_t));
+
+    // Legacy combat presence packet: 11 bytes per roster slot and one nonplayer byte.
+    inline constexpr std::size_t STAR_PLAYER_PRESENCE_WIRE_BYTES = 11;
+    inline constexpr std::size_t STAR_PRESENCE_WIRE_BYTES = MAX_PLAYERS * STAR_PLAYER_PRESENCE_WIRE_BYTES + 1;
+
     struct s_star_presence {
         s_combfind_star_has_player players[MAX_PLAYERS]{};
         uint8_t nonplayer = 0;
     };
 
-    struct s_colony_victory_effects {
-        void (*bombard)(game::s_game_state&, s_combat_bomb_result&) = nullptr;
-        void (*show_damage)(game::id_player, s_combat_bomb_result&) = nullptr;
-        void (*show_invasion)(game::id_player, game::id_colony, s_battle_results_info&) = nullptr;
+    struct s_battle_search {
+        s_star_presence stars[MAX_STARS + 1];
+        game::owner_bitmap pending[MAX_STARS + 1]{};
+        int16_t battle_stars[MAX_STARS + 2];
+        int16_t count = 0;
+        int16_t current_row = -1; // The host's current combat presence, if selected.
     };
 
-    // Resolve an already-won encounter; the caller supplies bombardment hit generation.
+    // Resolve an already-won encounter. Off the live world, bombardment is strategic.
     bool Resolve_Automated_Colony_Victory(game::s_game_state& world, std::span<const game::id_ship> fleet,
         game::owner_slot attacker, game::id_colony colony, s_star_presence& presence, s_battle_results& results,
-        const game::s_tech_grant_context& tech_grant, const s_colony_victory_effects& effects);
+        const game::s_tech_grant_context& tech_grant);
 
     enum class e_colony_choice { stellar, bombing_result, invasion, mind_control };
     struct s_colony_target {
@@ -42,34 +59,10 @@ namespace COMBFIND {
         game::id_star star;
         game::id_player defender;
     };
-    struct s_chosen_colony_effects {
-        void (*destruction)() = nullptr;
-        void (*invasion)(game::id_colony, s_battle_results_info&) = nullptr;
-        void (*captured_tech)(game::id_planet, s_battle_results_info&) = nullptr;
-    };
     bool Apply_Chosen_Colony_Outcome(game::s_game_state& world, s_colony_target target,
         game::id_player attacker, std::span<const game::id_ship> fleet, e_colony_choice choice,
-        s_star_presence& presence, s_battle_results& results, const game::s_tech_grant_context& tech_grant,
-        const s_chosen_colony_effects& effects = {});
+        s_star_presence& presence, s_battle_results& results, const game::s_tech_grant_context& tech_grant);
 
-    struct s_combat_selection {
-        s_combfind_target target{};
-        s_star_presence* current_star = nullptr;
-        int8_t (*attack_confirmed)[MAX_PLAYERS][MAX_PLAYERS] = nullptr;
-    };
-
-    class s_scoped_combat_selection {
-        inline static s_combat_selection* active = nullptr;
-        s_combat_selection* prior;
-
-    public:
-        explicit s_scoped_combat_selection(s_combat_selection& selection) : prior(std::exchange(active, &selection)) {}
-        ~s_scoped_combat_selection() { active = prior; }
-        s_scoped_combat_selection(const s_scoped_combat_selection&) = delete;
-        s_scoped_combat_selection& operator=(const s_scoped_combat_selection&) = delete;
-
-        static s_combat_selection* Get() { return active; }
-    };
     extern char* research_treaty_msg;
     extern char* s_attacks_you_at_s_msg;
     extern char* outpost_destroyed_msg;
@@ -92,14 +85,10 @@ namespace COMBFIND {
     };
 
     enum class e_search_progress { continue_search, stop_search };
-    using t_resolve_encounter = e_search_progress (*)(game::s_game_state&, const s_scheduled_encounter&, s_star_presence&);
-
-    // Detached search: human attackers are skipped. The resolver owns combat outcomes and
-    // updates the supplied census in place; it must not change star topology.
-    // A null resolver uses native auto-resolve in strategic mode. Stopping ends
+    // Detached strategic search: human attackers are skipped. Stopping ends
     // encounter selection, but still runs retreat, discovery, and elimination.
     void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
-        const game::s_tech_grant_context& tech_grant, t_resolve_encounter resolve = nullptr);
+        const game::s_tech_grant_context& tech_grant);
 
     void __cdecl Process_Retreating_Ships();
     void Process_Retreating_Ships(game::s_game_state& world);
@@ -113,7 +102,6 @@ namespace COMBFIND {
 
     game::id_star Closest_Other_Colony_Star(const game::s_game_state& state, game::id_player player, game::id_star source);
 
-    void __cdecl Pick_Star_And_Attacker(int16_t* star_idx, game::owner_slot* attacker);
 
     void __cdecl Reset_One_Shot_System_Special(s_star_data* star);
     void Reset_One_Shot_System_Special(game::s_game_state& state, s_star_data& star);
@@ -122,11 +110,8 @@ namespace COMBFIND {
     void Resolve_System_Discoveries(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
 
 
-    void __cdecl Update_Player_Needs_To_Attack(int16_t star_idx, game::owner_slot first, game::owner_slot second);
 
-    void Get_Local_Human_Target(game::s_star_destination destination, game::id_player player, game::owner_slot* target_owner, game::id_colony* target_colony);
 
-    int8_t __cdecl Human_Confirms_Attack(game::id_player player, game::owner_slot target);
 
     struct s_automated_target {
         game::owner_slot defender = game::NO_OWNER;
@@ -139,11 +124,10 @@ namespace COMBFIND {
     s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
         game::s_star_destination destination, game::owner_slot attacker);
 
-    void __cdecl Do_Dragon_Bribe(game::id_player player, game::s_star_destination origin, game::s_star_destination destination);
     bool Apply_Dragon_Bribe(game::s_game_state& world, game::id_player player, game::s_star_destination origin,
         game::s_star_destination destination);
 
-    void __cdecl Client_Combat_Loop();
+    void Client_Combat_Loop(s_combfind_target& targets, s_star_presence* received_presence, s_battle_search* search = nullptr);
 
     void __cdecl Bomb_Results_Popups(s_battle_results* res);
 
@@ -155,9 +139,7 @@ namespace COMBFIND {
      * @param player_idx Owner of the retreating fleet.
      * @param colony_idx Colony that can still anchor the fleet, or -1.
      */
-    void __cdecl Determine_Retreat_Ships(int16_t star_idx, game::id_player player, game::id_colony colony_idx);
 
-    void __cdecl Reset_Combat_Ships_At_Current_Star_Has_Player(game::id_player player);
 
 
     char* __cdecl Load_Combfind_Strings(char* strings_block);
@@ -178,20 +160,17 @@ namespace COMBFIND {
      * @param result Receives battle results when non-null.
      * @param is_sneak_attack Nonzero when sneak-attack handling applies.
      */
-    int16_t __cdecl Do_1_Combat(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot defender, game::id_planet planet_idx, s_battle_results* result, int8_t is_sneak_attack);
 
     int8_t __cdecl AI_Can_Retreat(game::id_player player, game::id_colony excluded_colony_idx);
 
-    int8_t __cdecl Some_Star_Player_Is_Busy(int16_t star_idx);
 
     game::owner_slot Pick_Attacker_At_Star(game::s_star_destination destination,
         std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
     game::owner_slot Pick_Attacker_At_Star(game::s_game_state& world, game::s_star_destination destination,
         std::span<const game::owner_bitmap, MAX_STARS + 1> pending);
 
-    void __cdecl Copy_Target_Info(s_combfind_target* src);
 
-    void __cdecl Decode_Star_Player_Presence(NETPROTO::Packet_Reader_* reader, int16_t star_idx);
+    void Decode_Star_Player_Presence(SERIAL::Reader_* reader, s_star_presence* presence);
 
     int32_t __cdecl Do_Bombardment(game::owner_slot attacker, game::id_colony colony_idx);
 
@@ -199,10 +178,9 @@ namespace COMBFIND {
 
     void __cdecl GNN_Reports_Combat(game::owner_slot first, game::owner_slot second);
 
-    void __cdecl Do_Nonhuman_Attack_Against_Human(game::id_player player);
 
     /** Advances multiplayer combat synchronization state. */
-    void __cdecl Do_Net_Combat_Update(bool unused);
+    void Do_Net_Combat_Update(s_battle_search& search, s_combfind_target& targets);
 
-    void __cdecl Send_Star_Player_Presence(NETPROTO::Packet_Writer_* writer, int16_t star_idx);
+    void Send_Star_Player_Presence(SERIAL::Writer_* writer, const s_star_presence& presence);
 } // namespace COMBFIND

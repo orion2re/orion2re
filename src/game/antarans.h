@@ -1,7 +1,6 @@
 #pragma once
 
 #include "object_ids.h"
-#include <functional>
 
 namespace SHIPS { struct s_nonplayer_placement; }
 
@@ -78,15 +77,8 @@ namespace antarans {
     extern s_antaran_fleet_config fleet_config;
     extern e_offensive_crew offensive_crew;
 
-    // Allocation and the first ship's map placement are supplied by the caller.
-    struct s_raid_spawn {
-        std::function<game::id_ship(game::s_game_state&, game::id_star, const s_ship_design&)> lead;
-        game::id_ship (*escort)(game::s_game_state& state, int16_t x, int16_t y, const s_ship_design& design);
-    };
-
     /// Processes Antaran resource growth, fleet production, and any invasion launch.
     void __cdecl Antaran_Invasion_Check();
-    void Antaran_Invasion_Check(game::s_game_state& state, const s_raid_spawn& spawn);
     void Antaran_Invasion_Check(game::s_game_state& state, const SHIPS::s_nonplayer_placement& placement);
 
     /// Returns one deployed Antaran ship of the given size to the reserve pool.

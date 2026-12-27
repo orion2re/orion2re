@@ -2,14 +2,6 @@
 
 namespace CMBTMOV1 {
     namespace {
-        const s_impact_prediction live_prediction{
-            *+[](game::s_combat_context&, int16_t i, int16_t x, int16_t y, int16_t distance) {
-                return CMBTMIS::Move_Missile(i, x, y, distance);
-            },
-            *+[](const game::s_combat_context&, int16_t unit, int16_t i) {
-                return CMBTAI::Will_Missile_Do_Damage(unit, i) != 0;
-            },
-        };
         // Preserve the classic probe's direct-flyer restoration contract.
         struct s_flyer_positions {
             game::s_combat_context& combat;
@@ -50,15 +42,8 @@ namespace CMBTMOV1 {
         return MOX::combat_data[ship_idx].black_hole_source_idx != COMBAT_SHIP_NONE;
     }
 
-    int16_t __cdecl Rotate_Ship_Until_Impact(int16_t ship_idx, int16_t* target_facing) {
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_NULLIFIER)) return 0;
-        int16_t x, y;
-        COMBINIT::Ship_Center_Offsets(ship_idx, &x, &y);
-        return Rotate_Ship_Until_Impact(game::current_combat, ship_idx, x, y, target_facing, live_prediction);
-    }
-
-    int16_t Rotate_Ship_Until_Impact(game::s_combat_context& combat, int16_t ship_idx,
-        int16_t sx, int16_t sy, int16_t* target_facing, const s_impact_prediction& prediction) {
+    static int16_t Probe_Live_Rotation(int16_t ship_idx, int16_t sx, int16_t sy, int16_t* target_facing) {
+        auto& combat = game::current_combat;
         const auto* ship = &combat.combat_data[ship_idx];
         if (COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_INERTIAL_NULLIFIER)) return 0;
         int16_t impact_detected = 0;
@@ -95,8 +80,8 @@ namespace CMBTMOV1 {
                         }
 
                         saved.Save(i);
-                        if (prediction.move(combat, i, sx, sy, move_speed)) {
-                            if (prediction.can_damage(combat, ship_idx, i) && missile->is_active == 1) {
+                        if (CMBTMIS::Move_Missile(i, sx, sy, move_speed)) {
+                            if (CMBTAI::Will_Missile_Do_Damage(ship_idx, i) && missile->is_active == 1) {
                                 impact_detected = 1;
                             }
                         }
@@ -117,16 +102,18 @@ namespace CMBTMOV1 {
         return impact_detected;
     }
 
-    int16_t __cdecl Test_Move_Until_Impact(int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing) {
+    int16_t __cdecl Rotate_Ship_Until_Impact(int16_t ship_idx, int16_t* target_facing) {
+        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_NULLIFIER)) return 0;
         int16_t x, y;
         COMBINIT::Ship_Center_Offsets(ship_idx, &x, &y);
-        return Test_Move_Until_Impact(game::current_combat, ship_idx, MOX::cur_ship,
-            x, y, dest_x, dest_y, dest_facing, live_prediction);
+        return Probe_Live_Rotation(ship_idx, x, y, target_facing);
     }
 
-    int16_t Test_Move_Until_Impact(game::s_combat_context& combat, int16_t ship_idx, int16_t grid_ship_idx,
-        int16_t center_x, int16_t center_y, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing,
-        const s_impact_prediction& prediction) {
+    int16_t __cdecl Test_Move_Until_Impact(int16_t ship_idx, int16_t* dest_x, int16_t* dest_y, int16_t* dest_facing) {
+        int16_t center_x, center_y;
+        COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
+        auto& combat = game::current_combat;
+        const int16_t grid_ship_idx = combat.cur_ship;
         int16_t impact_flag = 0;
         int16_t time_spent = 0;
 
@@ -149,7 +136,7 @@ namespace CMBTMOV1 {
         int16_t facing = Get_Facing(start_x, start_y, target_x_val, target_y_val);
 
         if (ship->facing_dir != facing) {
-            time_spent = Rotate_Ship_Until_Impact(combat, ship_idx, center_x, center_y, &facing, prediction);
+            time_spent = Probe_Live_Rotation(ship_idx, center_x, center_y, &facing);
             impact_flag = time_spent;
         }
 
@@ -185,8 +172,8 @@ namespace CMBTMOV1 {
                         }
 
                         saved.Save(i);
-                        if (prediction.move(combat, i, current_x + center_x, current_y + center_y, missile_speed)) {
-                            if (prediction.can_damage(combat, ship_idx, i)) {
+                        if (CMBTMIS::Move_Missile(i, current_x + center_x, current_y + center_y, missile_speed)) {
+                            if (CMBTAI::Will_Missile_Do_Damage(ship_idx, i)) {
                                 if (missile->is_active == 1) {
                                     impact_flag = 1;
                                 }

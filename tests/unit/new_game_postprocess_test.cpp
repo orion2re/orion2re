@@ -25,7 +25,6 @@ namespace {
         test::s_saved_value<int8_t> game_type{MOX::game_type};
         fs::path root;
         std::unique_ptr<MAPGEN::s_map_generation> generation = std::make_unique<MAPGEN::s_map_generation>();
-        MAPGEN::s_map_generation_scope generation_scope{*generation};
 
         s_postprocess_state() {
             MAPGEN::special_generation_config = {};
@@ -169,7 +168,7 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
         REQUIRE(test_stars::Record(1).owner == game::NO_OWNER);
         bool succeeded = false;
 
-        CHECK(MAPGEN::Finalize_Configured_New_Game(&succeeded));
+        CHECK(MAPGEN::Finalize_Configured_New_Game(&succeeded, state.generation.get()));
 
         REQUIRE(succeeded);
         CHECK(game::current_state.stars.size() == 5);
@@ -230,7 +229,7 @@ end)
 )lua");
 
     bool succeeded = false;
-    REQUIRE(MAPGEN::Finalize_Configured_New_Game(&succeeded));
+    REQUIRE(MAPGEN::Finalize_Configured_New_Game(&succeeded, state.generation.get()));
     REQUIRE(succeeded);
     REQUIRE(game::current_state.stars.size() == 5);
     CHECK(test_stars::Record(3).visited.To_Byte() == (reveal_enabled ? 1 : 0));
@@ -264,7 +263,7 @@ end)
     bool invoked = false;
     std::string diagnostic;
     CAPTURE(diagnostic);
-    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
+    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()));
     REQUIRE(invoked);
     CHECK(test_stars::Record(0).spectral_class == STAR_CLASS_G);
     CHECK(test_stars::Record(1).spectral_class == STAR_CLASS_G);
@@ -315,7 +314,7 @@ end)
     const auto before = std::make_unique<game::s_game_state>(game::current_state);
     bool invoked = false;
 
-    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()));
     CHECK(invoked);
     CHECK(diagnostic.find("requested postprocess failure") != std::string::npos);
     CHECK(game::current_state == *before);
@@ -338,7 +337,7 @@ TEST_CASE("postprocessing rejects invalid colony ownership and display owner IDs
 
     bool invoked = false;
     std::string diagnostic;
-    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic));
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()));
     CHECK(invoked);
     CHECK(diagnostic == "new_game.postprocess produced invalid construction state");
     CHECK(game::current_state.stars.size() == 4);

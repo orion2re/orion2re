@@ -124,7 +124,7 @@ namespace COLCALC {
 
 namespace COMBFIND {
 
-    void __cdecl Client_Combat_Loop() {}
+    void Client_Combat_Loop(s_combfind_target&, s_star_presence*, s_battle_search*) {}
 } // namespace COMBFIND
 
 namespace ERICNET {

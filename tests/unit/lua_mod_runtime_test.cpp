@@ -731,9 +731,8 @@ TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities"
     CAPTURE(diagnostic);
     auto generation = std::make_unique<MAPGEN::s_map_generation>();
     TEST_LUA_GAME::Prepare_Names_(*generation);
-    const MAPGEN::s_map_generation_scope binding(*generation);
     orion2re::lua::game::internal::galaxy_planet_candidate = &candidate;
-    const bool dispatched = orion2re::lua::Dispatch_Active_Galaxy_Generator(&invoked, &diagnostic);
+    const bool dispatched = orion2re::lua::Dispatch_Active_Galaxy_Generator(&invoked, &diagnostic, generation.get());
     orion2re::lua::game::internal::galaxy_planet_candidate = nullptr;
     REQUIRE(dispatched);
 

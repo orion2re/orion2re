@@ -24,7 +24,6 @@ namespace {
     uint32_t random_result;
     std::vector<uint32_t> random_bounds;
     int granted_tech_count;
-    s_combfind_star_has_player star_players[MAX_PLAYERS];
 }
 
 namespace test_ground_commando_runtime {
@@ -91,7 +90,6 @@ namespace test_ground_commando_runtime {
         random_result = 1;
         random_bounds.clear();
         granted_tech_count = 0;
-        memset(star_players, 0, sizeof(star_players));
         invasion::settings.roll_random_bonus = invasion::classic_ground_combat_roll_caps;
     }
 
@@ -150,10 +148,6 @@ namespace test_ground_commando_runtime {
         return granted_tech_count;
     }
 } // namespace test_ground_commando_runtime
-
-namespace COMBFIND {
-    s_combfind_star_has_player* current_star_has_player = star_players;
-}
 
 namespace buffer {
     void* __cdecl Buffer_Reload(const char*, int32_t entry, void*) {

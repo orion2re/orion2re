@@ -86,9 +86,8 @@ namespace CMBTMIS {
         const auto resolve = +[](game::s_game_state&, game::s_combat_context&, int16_t index, int16_t x, int16_t y) {
             Resolve_Missile(index, x, y);
         };
-        const auto retire = +[](game::s_combat_context&, int16_t index) { Kill_Missile(index); };
         return Move_Missile(game::current_state, game::current_combat, MOX::ordnance_bonus,
-            missile_idx, target_x, target_y, move_dist, {*resolve, *retire});
+            missile_idx, target_x, target_y, move_dist, {*resolve});
     }
 
     char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
@@ -184,7 +183,7 @@ namespace CMBTMIS {
             }
 
             if (remaining_damage < 1) {
-                effects.retire(combat, missile_idx);
+                Kill_Missile(world, combat, missile_idx);
             }
         }
 
@@ -342,7 +341,7 @@ namespace CMBTMIS {
         const int16_t shield_hit_dir = Shield_Hit_Direction(bearing, unit);
         const int16_t evade = Impact_Evade(world, owner.code, unit.tac_val_evade, type, specials);
         if (missile.quantity <= 0) {
-            Kill_Missile(combat, missile_idx, effects.retarget);
+            Kill_Missile(world, combat, missile_idx);
             return {};
         }
         if (specials & WEAPON_MOD_FLAG_MIRV) missile.quantity *= 4;
@@ -354,7 +353,7 @@ namespace CMBTMIS {
                 CMBTFIRE::Apply_Unit_Damage(world, combat, target, &hull, &absorbed, arc, specials, flags,
                     0, 0, specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE, environment);
             });
-        Kill_Missile(combat, missile_idx, effects.retarget);
+        Kill_Missile(world, combat, missile_idx);
         return {total, shield_hit_dir, CMBTFIRE::Combat_Ship_Death_Type(unit), true};
     }
 
@@ -389,7 +388,7 @@ namespace CMBTMIS {
         const int16_t targets_flyer = fighter.target_is_missile;
         if (fighter.is_active != 1 || type <= WEAPON_NO_WEAPONS || type == WEAPON_ASSAULT_SHUTTLE ||
             TECHDATA::weapons[type].type != WEAPON_TYPE_FIGHTER) return {};
-        if (Try_Land_Returning_Flyer(combat, missile_idx, effects.retarget)) return {};
+        if (Try_Land_Returning_Flyer(world, combat, missile_idx)) return {};
         if ((targets_flyer == 0 && target == 0) || !Is_Missile_Target_Alive(combat, missile_idx)) return {};
         const uint16_t specials = fighter.specials;
 
@@ -436,8 +435,7 @@ namespace CMBTMIS {
         int16_t target_is_missile = missile->target_is_missile;
         const bool targets_missile = target_is_missile != 0;
 
-        const auto retarget = +[](game::s_combat_context&, int16_t index) { Retarget_Missile(index); };
-        if (Try_Land_Returning_Flyer(game::current_combat, missile_idx, *retarget)) return 0;
+        if (Try_Land_Returning_Flyer(game::current_state, game::current_combat, missile_idx)) return 0;
 
         if (!Is_Missile_Target_Alive(missile_idx)) {
             return 0;
@@ -493,7 +491,7 @@ namespace CMBTMIS {
         if (unit_ordnance) {
             s_unit_impact_site site{x, y, 0, 0, is_seeking};
             COMBINIT::Ship_Center_Offsets(target_unit_idx, &site.target_offset_x, &site.target_offset_y);
-            const s_unit_impact_effects effects{*retarget,
+            const s_unit_impact_effects effects{
                 [](int16_t target, int16_t index, int16_t x, int16_t y) {
                     if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                         CMBTSPEC::Lightning_Field(target, index, x, y);
@@ -1148,9 +1146,9 @@ namespace CMBTMIS {
         Run_Launch_Flight(combat, index, target_idx, targets_flyer, limit,
             [&](int16_t step) {
                 return Move_Missile(world, combat, ordnance, index, geometry.target_x, geometry.target_y, step, launch.travel);
-            }, [](int16_t, bool) {}, [&] { launch.retarget(combat, index); },
+            }, [](int16_t, bool) {}, [&] { Retarget_Missile(world, combat, index); },
             [&] { launch.travel.resolve(world, combat, index, geometry.target_x, geometry.target_y); });
-        Merge_Missile(combat, index, true, launch.retarget);
+        Merge_Missile(world, combat, index, true);
     }
 
     void __cdecl Draw_Missiles(void) {

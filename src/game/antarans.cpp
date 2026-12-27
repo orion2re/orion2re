@@ -270,26 +270,13 @@ namespace antarans {
     }
 
     static bool Antarans_Should_Attack(game::s_game_state& state, game::s_antaran_progression& fleet);
-    static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const s_raid_spawn& spawn);
+    static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const SHIPS::s_nonplayer_placement& placement);
 
     void __cdecl Antaran_Invasion_Check() {
         Antaran_Invasion_Check(game::current_state, SHIPS::Live_Nonplayer_Placement());
     }
 
     void Antaran_Invasion_Check(game::s_game_state& state, const SHIPS::s_nonplayer_placement& placement) {
-        const s_raid_spawn spawn{
-            .lead = [placement](game::s_game_state& world, game::id_star target, const s_ship_design& design) {
-                return SHIPS::Set_Nonplayer_Ship_XY(world, {game::e_star_destination::star, target},
-                    NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1, placement);
-            },
-            .escort = [](game::s_game_state& world, int16_t x, int16_t y, const s_ship_design& design) {
-                return SHIPMOVE::Create_Nonplayer_Ship(world, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
-            },
-        };
-        Antaran_Invasion_Check(state, spawn);
-    }
-
-    void Antaran_Invasion_Check(game::s_game_state& state, const s_raid_spawn& spawn) {
         auto& fleet = state.antarans;
         Increment_Antaran_Resource_Level(state, fleet);
         Build_Antaran_Ships(state, fleet, true);
@@ -300,7 +287,7 @@ namespace antarans {
 
             const auto victim = EVENTS::Get_Antaran_Victim(state);
             const auto target = Choose_Target_Star(state, victim);
-            if (Deploy_Antaran_Ships(state, target, spawn)) {
+            if (Deploy_Antaran_Ships(state, target, placement)) {
                 fleet.invasion_stardate = state.stardate;
             }
         }
@@ -326,7 +313,7 @@ namespace antarans {
         return total_force;
     }
 
-    static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const s_raid_spawn& spawn) {
+    static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const SHIPS::s_nonplayer_placement& placement) {
         auto& fleet = state.antarans;
         const game::s_star_destination destination{game::e_star_destination::star, target};
         int16_t x = 0, y = 0;
@@ -337,7 +324,9 @@ namespace antarans {
 
             s_ship_design design{};
             INITSHIP::Load_Antaran_Ship_Design(state, &design, size_idx);
-            const auto ship_key = ship_count == 0 ? spawn.lead(state, target, design) : spawn.escort(state, x, y, design);
+            const auto ship_key = ship_count == 0
+                ? SHIPS::Set_Nonplayer_Ship_XY(state, destination, NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1, placement)
+                : SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
             const auto entry = state.ships.find(ship_key);
             if (ship_key == game::NO_SHIP || entry == state.ships.end()) return ship_count > 0;
             auto& ship = entry->second;

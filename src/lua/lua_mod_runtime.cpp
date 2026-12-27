@@ -2255,7 +2255,7 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Active_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic) {
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation) {
         if (invoked == nullptr || diagnostic == nullptr) return false;
         *invoked = false;
         diagnostic->clear();
@@ -2272,7 +2272,8 @@ namespace orion2re::lua {
                     "new_game.postprocess",
                     Build_New_Game_Postprocess_Event,
                     nullptr,
-                    &result)) {
+                    &result,
+                    generation)) {
                 *diagnostic = runtime->package_id +
                     ": new_game.postprocess callback failed: " +
                     result.diagnostic;
@@ -2349,7 +2350,8 @@ namespace orion2re::lua {
         return true;
     }
 
-    bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event, void* user_data, s_lua_result* result) {
+    bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event,
+        void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation) {
         if (runtime == nullptr || event_name == nullptr || result == nullptr) {
             return false;
         }
@@ -2375,7 +2377,8 @@ namespace orion2re::lua {
                     callback.reference,
                     build_event,
                     user_data,
-                    result);
+                    result,
+                    generation);
             }
             if (!invoked) {
                 runtime->invocation_active = false;
@@ -2739,7 +2742,7 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Active_Galaxy_Generator(
-        bool* invoked, std::string* diagnostic) {
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation) {
         if (invoked == nullptr || diagnostic == nullptr) {
             return false;
         }
@@ -2781,7 +2784,8 @@ namespace orion2re::lua {
                 service->reference,
                 nullptr,
                 nullptr,
-                &result);
+                &result,
+                generation);
         }
         provider->invocation_active = false;
         *invoked = true;

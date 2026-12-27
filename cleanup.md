@@ -4,6 +4,98 @@ Use the **outstanding work queue** below to choose the next patch. The later
 record-by-record checklist preserves migration history and compatibility notes;
 its broad follow-ups are not additional work on top of this queue.
 
+## Behavior-preserving callback and binding cleanup
+
+Baseline: `53f223dc` (branch audit against `471ef282`). This queue supersedes
+any earlier recommendation to leave a temporary gameplay callback or ambient
+binding. Preserve the original rules: no new gameplay, RNG reordering,
+broader prediction rollback, layout changes, or reinterpretation of legacy
+indices. Pass the existing world or arena to converted callers. Leave a
+genuinely unconverted path explicitly live rather than presenting it as a
+detached implementation. Keep named legacy data, operation results, and actual
+human decisions; do not introduce substitute state for rules or UI scratch.
+
+- [x] **C01 — Direct rule calls.** Remove Antaran/event spawn callbacks and
+      the retarget callbacks in flyer retirement, landing, merging, beam
+      accounting, and retreat completion. Exercise allocation failure,
+      pursuit cleanup, slot order, and the live callers.
+- [x] **C02 — Explicit encounter, generation, and UI ownership.** Keep only
+      the census, generation inputs, and screen-owned drafts actually used. Separate
+      bombardment rules from colony presentation; remove the detached turn's
+      rule-injection and mutable checkpoint seams. Preserve council decisions.
+      - [x] Pass the existing conversation draft through the diplomacy screen
+            handlers; remove `s_conversation_scope` and its active pointer.
+      - [x] Remove `s_search_binding` and `s_scoped_combat_selection`. Keep
+            single-player search local, let the network session own the
+            multiplayer search and received combat data, and pass the records
+            through selection, settlement, and packet callers.
+      - [x] Unpack `s_combfind_star_has_player` in live combat presence.
+            Replace the raw player-array copy and `sizeof`-based packet lengths
+            with an explicit 11-byte record codec and one trailing nonplayer
+            byte. Test literal legacy bytes; leave the handshake unchanged.
+      - [x] Remove `s_map_generation_scope`. Pass the companion-star roll
+            through live homeworld and layout callers, leaving standalone and
+            detached fallbacks unchanged. Supply prepared names to the Lua
+            generator and postprocess invocation explicitly. Candidate-world
+            rebinding is separate work under C04.
+      - [x] Call live or strategic bombardment directly and retain the live
+            presentation checkpoints. Detached turns use the native strategic
+            resolver and reject tactical mode before mutation. Remove the
+            mutable council checkpoint while preserving council decisions.
+- [ ] **C03 — Tactical execution.** Convert production blast, destruction,
+      projectile impacts, final fire, opening flight, defensive fire, motion,
+      black holes, and round callers together with their rules. Remove the
+      callback bundles and rule adapters named in the audit. Preserve the live
+      prediction probe's partial restoration and timing, and verify full
+      battle-state and RNG parity, not just callback order.
+      - [x] Remove `s_impact_prediction`: the live probe still advances actual
+            flyers at the old checkpoints and restores only the same four
+            direct-flyer fields. Its approach record is not rolled back.
+      - [x] Remove `s_ship_destruction_effects` and the unused supplied-arena
+            destruction entry point. The live caller keeps its original blast
+            and notification checkpoints without rule injection.
+      - [ ] Propagate the arena through the real spherical-effects callers.
+            The asset-width falloff is not the configured eligibility range.
+            Preserve the blast before source removal and the death sweep.
+      - [x] Remove `s_live_motion_effects` and `s_defensive_fire_effects`.
+            The unconverted work is explicitly live, with the same movement,
+            impact and firing calls. Motion hooks only time or draw frames.
+      - [x] Remove `clear_trace` and the write-only `ken_trace`; nebula state
+            remains an ordinary damage input.
+- [ ] **C04 — Runtime and publication.** Remove staged Lua world/identity
+      rebinding by giving the real consumers explicit ownership; stage snapshot
+      receive before publishing. Keep atomicity, stale-handle checks, existing
+      codecs and handshake. Remove duplicate world inputs from research and
+      tech grants where consumers can read the supplied world.
+- [ ] **C05 — Verification.** Check the production callers against the
+      committed baseline; run focused and full sanitizer tests and all 20
+      pinned strategic replays with dummy drivers. Document what is verified
+      and distinguish tactical parity from the strategic oracle.
+      C01 plus the conversation and live probe changes: 12 focused and all
+      135 macOS ASan/UBSan targets passed. All 2,000 pinned strategic turns
+      matched with unchanged reference digests. Receipt and exact source diff:
+      `out/oracle-validation/direct-cleanup-22fedisu/`.
+      Combined checkpoint (including direct live motion, defense, and
+      destruction): 14 focused and all 135 macOS ASan/UBSan targets passed,
+      and all 2,000 pinned strategic turns matched with unchanged digests.
+      Receipt and exact source diff: `out/oracle-validation/direct-live-motion-woloe7zc/`.
+      This does not establish original-executable or full tactical parity.
+      Encounter ownership and census codec: 11 focused and all 135 macOS
+      ASan/UBSan targets passed, including literal legacy wire bytes and
+      packet destination handling. All 2,000 pinned strategic turns matched
+      with unchanged digests. No live two-peer combat run was performed.
+      Receipt and exact source diff: `out/oracle-validation/explicit-presence-codec-adbwbiyd/`.
+      Explicit map generation: 9 focused and all 135 macOS ASan/UBSan
+      targets passed. Four fresh campaigns matched their pre-change turn-zero
+      and turn-one saves except for the clock-derived default network-name
+      digit. All 2,000 pinned strategic turns matched with unchanged digests.
+      Receipt and exact source diff: `out/oracle-validation/explicit-map-generation-4g2sg9il/`.
+      Direct colony and detached-turn rules: 9 focused and all 135 macOS
+      ASan/UBSan targets passed; all 2,000 pinned strategic turns matched with
+      unchanged digests. Tests use real strategic bombardment and encounter
+      resolution. Receipt and exact source diff:
+      `out/oracle-validation/direct-colony-rules-evhiymlq/`.
+
 ## Outstanding state/world propagation work queue
 
 Audit basis: `0233758d` plus the tested, unstaged captain/governor assignment
@@ -178,19 +270,17 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
     - [x] Pass the world and arena through tactical speed, defensive range,
           and start-of-turn preparation. Use arena data for cloak timers,
           movement and turning costs, and pending retreat eligibility.
-    - [x] Drive rotation and straight-line steps from the supplied arena via
-          [`tactical_motion.h`](src/game/tactical_motion.h). Keep pursuer
-          advancement, hit resolution, and defensive fire in order with
-          explicit effect handlers. Apply retreat status and clear continuing
+    - [x] Keep live rotation and straight-line steps in order via
+          [`tactical_motion.h`](src/game/tactical_motion.h), without injected
+          motion or defense rules. Apply retreat status and clear continuing
           links in the supplied arena after the live post-rotation recheck.
     - [x] Advance flyers in the supplied arena and compute launch speed from
           the supplied world. Preserve interceptor ordering, range decay,
-          and the pre-clamp approach point. Rotation and movement prediction
-          take an arena and explicit effects, restoring the classic four
-          direct-flyer fields after a probe.
+          and the pre-clamp approach point. The live prediction probe restores
+          the classic four direct-flyer fields, not all combat mutations.
     - [x] Land returning flyers, retire flyer slots, and clear pursuit history
           in the supplied arena. Use the supplied world's RNG for ordnance
-          hit rolls and defensive-fire dispatch. Preserve hit and shield arc
+          hit rolls. Preserve hit and shield arc
           order, temporary weapon masks, and the stop on target death.
     - [x] Apply non-planet weapon damage in the supplied arena, from shield
           absorption and armor through weighted subsystem damage, casualties,
@@ -213,11 +303,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
     - [x] Share flyer slot allocation, launch initialization, opening flight,
           and stack merge with a supplied-arena beam and flyer action. Preserve
           torpedo cooldown and ammo spending even when allocation fails. The
-          caller supplies geometry and handles impact and retargeting effects.
+          caller supplies geometry. The remaining impact injection is C03.
     - [x] Resolve ordinary missile and torpedo impacts on non-planet ships
           in the supplied arena: lightning, approach bearing, evasion, volley
-          damage, and flyer retirement. Leave final defensive fire and
-          retargeting as explicit effects and report death to the caller.
+          damage, and direct flyer retirement. Final defensive fire still has
+          an injected rule (C03); report ship death to the caller.
     - [x] Share final-fire slot selection and beam damage to flyers. Run
           point-defense beams in the supplied arena, preserving temporary
           weapon masks, pending kills, and impact RNG order.
@@ -229,16 +319,16 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           fighter beam strikes against flyers. Resolve those arrivals,
           return-to-carrier decisions, and bay landings in the supplied
           arena. Keep final-fire effects and ship destruction at the caller.
-    - [x] Share tactical ship destruction bookkeeping: guard re-entry, clear
-          linked effects, mark the ship destroyed, reassign flyers, and
-          transfer Crystal escorts before notification. Rebuild occupancy in
-          the supplied arena and keep spherical blast execution explicit.
+    - [x] Keep live ship destruction direct: guard re-entry, clear links,
+          execute the existing blast before source removal, reassign flyers,
+          and transfer Crystal escorts before notification. Occupancy rebuild
+          accepts a supplied arena; blast execution is still live (C03).
     - [ ] Move the remaining action effects off the live arena: final-fire
           rockets and Spatial Compressor, non-fighter flyer-on-flyer impacts,
           pre-weapon and special-weapon effects,
           spherical blast damage and capture,
-          teleportation, and post-move tractor cleanup. Move prediction's damage
-          queries and effect handling before treating probes as fully isolated.
+          teleportation, and post-move tractor cleanup. Preserve the live
+          prediction probe's partial restoration when converting its callers.
           Convert planetary damage, boarding, and AI decisions, sharing rules
           and keeping RNG with the supplied world. Move remaining flyer
           ratings, repair, and special-state updates with their consumers.

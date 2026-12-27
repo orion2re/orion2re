@@ -249,7 +249,7 @@ namespace spy {
 
 namespace COMBFIND {
     void __cdecl Search_For_Battles() {}
-    void Resolve_Automated_Battles(game::s_game_state&, AIDATA::s_state&, const game::s_tech_grant_context&, t_resolve_encounter) {}
+    void Resolve_Automated_Battles(game::s_game_state&, AIDATA::s_state&, const game::s_tech_grant_context&) {}
 }
 
 namespace ERICNET {

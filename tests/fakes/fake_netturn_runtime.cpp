@@ -175,16 +175,15 @@ namespace TEST_NETTURN_SYNC {
 
 namespace COMBFIND {
 
-    void __cdecl Client_Combat_Loop() {
+    void Client_Combat_Loop(s_combfind_target&, s_star_presence*, s_battle_search*) {
         if (TEST_NETTURN_SYNC::combat_hook != nullptr) TEST_NETTURN_SYNC::combat_hook();
     }
-    void __cdecl Do_Net_Combat_Update(bool) {}
-    void __cdecl Copy_Target_Info(s_combfind_target*) {}
+    void Do_Net_Combat_Update(s_battle_search&, s_combfind_target&) {}
     game::id_planet __cdecl Target_Colony_To_Planet(game::id_colony colony_idx) {
         return colony_idx == game::NO_COLONY ? game::NO_PLANET : game::id_planet{colony_idx.id};
     }
-    void __cdecl Decode_Star_Player_Presence(NETPROTO::Packet_Reader_*, int16_t) {}
-    void __cdecl Send_Star_Player_Presence(NETPROTO::Packet_Writer_*, int16_t) {}
+    void Decode_Star_Player_Presence(NETPROTO::Packet_Reader_*, s_star_presence*) {}
+    void Send_Star_Player_Presence(NETPROTO::Packet_Writer_*, const s_star_presence&) {}
 } // namespace COMBFIND
 
 namespace EVENTS {

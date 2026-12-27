@@ -921,35 +921,47 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     DOCTEST_CHECK(COMBFIND::Pick_Attacker_At_Star({}, pending) == game::NO_OWNER);
 }
 
-DOCTEST_TEST_CASE("client combat presence decoding stays within the bound selection") {
-    COMBFIND::s_star_presence outer;
-    COMBFIND::s_star_presence inner;
-    COMBFIND::s_combat_selection outer_selection{.current_star = &outer};
-    COMBFIND::s_combat_selection inner_selection{.current_star = &inner};
-    outer.players[0].transport_count = 3;
+DOCTEST_TEST_CASE("combat presence packets keep the legacy fields and decode only into the selected row") {
+    const auto session = std::make_unique<NETMOX::s_network_session>();
+    auto& client = session->received_combat_presence.emplace();
+    client.players[0].transport_count = 3;
     COMBFIND::s_star_presence incoming;
-    incoming.players[0].transport_count = 7;
+    incoming.players[0] = {{-1, 2, 3, 4, 5}, 6, 7, 8, 0x1234, 9};
+    incoming.players[MAX_PLAYERS - 1].transport_count = -2;
     incoming.nonplayer = 0x12;
-    std::array<uint8_t, sizeof(incoming.players) + 1> payload{};
+    std::array<uint8_t, 11 * MAX_PLAYERS + 1> expected{0xff, 2, 3, 4, 5, 6, 7, 8, 0x34, 0x12, 9};
+    expected[11 * (MAX_PLAYERS - 1) + 8] = 0xfe;
+    expected[11 * (MAX_PLAYERS - 1) + 9] = 0xff;
+    expected.back() = 0x12;
+    decltype(expected) payload{};
     NETPROTO::Packet_Writer_ writer(payload.data(), payload.size(), "test presence overflow");
-    writer.Write_Bytes(incoming.players, sizeof(incoming.players));
-    writer.Write_Uint8(incoming.nonplayer);
+    COMBFIND::Send_Star_Player_Presence(&writer, incoming);
+    DOCTEST_CHECK(writer.Length() == payload.size());
+    DOCTEST_CHECK(payload == expected);
 
-    DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == nullptr);
-    {
-        const COMBFIND::s_scoped_combat_selection outer_binding(outer_selection);
-        {
-            const COMBFIND::s_scoped_combat_selection inner_binding(inner_selection);
-            NETPROTO::Packet_Reader_ reader(payload.data(), payload.size(), "test presence underflow");
-            COMBFIND::Decode_Star_Player_Presence(&reader, -1);
-            DOCTEST_CHECK(reader.Remaining() == 0);
-            DOCTEST_CHECK(inner.players[0].transport_count == 7);
-            DOCTEST_CHECK(inner.nonplayer == 0x12);
-            DOCTEST_CHECK(outer.players[0].transport_count == 3);
-        }
-        DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == &outer_selection);
-    }
-    DOCTEST_CHECK(COMBFIND::s_scoped_combat_selection::Get() == nullptr);
+    DOCTEST_CHECK(session->Combat_Presence(-1) == &client);
+    NETPROTO::Packet_Reader_ ignored(payload.data(), payload.size(), "test presence underflow");
+    COMBFIND::Decode_Star_Player_Presence(&ignored, session->Combat_Presence(1));
+    DOCTEST_CHECK(ignored.Remaining() == 0);
+    DOCTEST_CHECK((client.players[0].transport_count == 3));
+
+    auto& search = session->combat_search.emplace();
+    search.current_row = 1;
+    NETPROTO::Packet_Reader_ reader(expected.data(), expected.size(), "test presence underflow");
+    COMBFIND::Decode_Star_Player_Presence(&reader, session->Combat_Presence(-1));
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    const auto& row = search.stars[1];
+    const auto& player = row.players[0];
+    DOCTEST_CHECK(std::ranges::equal(player.ship_sizes, std::array<int8_t, 5>{-1, 2, 3, 4, 5}));
+    DOCTEST_CHECK(player.has_transport == 6);
+    DOCTEST_CHECK(player.has_player == 7);
+    DOCTEST_CHECK(player.colony_count == 8);
+    DOCTEST_CHECK(player.transport_count == 0x1234);
+    DOCTEST_CHECK(player.transport_unk == 9);
+    DOCTEST_CHECK(row.players[MAX_PLAYERS - 1].transport_count == -2);
+    DOCTEST_CHECK(search.stars[1].nonplayer == 0x12);
+    DOCTEST_CHECK((search.stars[0].players[0].transport_count == 0));
+    DOCTEST_CHECK((client.players[0].transport_count == 3));
 }
 
 DOCTEST_TEST_CASE("detached AI buying charges only its own budget once and uses its own hull price") {

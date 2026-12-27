@@ -3,6 +3,8 @@
 #include <string>
 #include <span>
 #include <vector>
+#include <optional>
+#include "combfind.h"
 
 namespace game { struct s_game; }
 namespace game_origin { struct s_origin; }
@@ -43,6 +45,18 @@ namespace NETMOX {
         uint8_t in_receive_message = 0;
         uint8_t is_updating = 0;
         uint8_t next_update_player_counter = 0;
+        // Owned by the network combat phase, including receive calls during UI polling.
+        std::optional<COMBFIND::s_battle_search> combat_search;
+        std::optional<s_combfind_target> combat_targets;
+        std::optional<COMBFIND::s_star_presence> received_combat_presence;
+
+        COMBFIND::s_star_presence* Combat_Presence(int16_t row) {
+            if (row == -1) {
+                if (combat_search && combat_search->current_row >= 0) return &combat_search->stars[combat_search->current_row];
+                return received_combat_presence ? &*received_combat_presence : nullptr;
+            }
+            return combat_search && row >= 0 && row <= MAX_STARS ? &combat_search->stars[row] : nullptr;
+        }
     };
 
     inline s_network_session network_session;
@@ -110,9 +124,11 @@ namespace NETMOX {
         game::owner_slot other,
         game::owner_slot defender,
         game::id_colony colony_id,
-        game::s_star_destination destination);
+        game::s_star_destination destination,
+        const COMBFIND::s_battle_search& search);
 
-    void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination, s_combfind_target* target_info);
+    void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination,
+        const s_combfind_target& target_info, const COMBFIND::s_star_presence& presence);
 
     void Ditch_Leader(game::s_game_state& state, game::id_leader key);
 
@@ -209,7 +225,9 @@ namespace NETMOX {
 
     void __cdecl Decode_Player_Disconnected_Info(void* data, uint32_t len);
 
-    void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target, game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result);
+    void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
+        game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result,
+        const COMBFIND::s_star_presence* presence);
 
 #pragma pack(push, 1)
     struct s_packet_dragon_info {

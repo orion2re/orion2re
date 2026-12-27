@@ -5,6 +5,7 @@
 #define DIP_SCRN_SMALL_LIST_CAPACITY 30
 
 struct s_dipscrn_net_message;
+namespace diplomac { struct s_conversation; }
 
 namespace DIP_SCRN {
     using t_system_demand_prompt = int16_t (*)(game::id_star, game::id_player, game::id_player);
@@ -106,17 +107,19 @@ namespace DIP_SCRN {
     void __cdecl Diplomacy_Fade_In();
 
     void __cdecl Get_Net_Diplomacy_Choices();
-    void __cdecl Get_Main_Diplomacy_Choices();
-    void __cdecl Get_Main_Repulsive_Diplomacy_Choices(game::id_player speaker, game::id_player listener, int8_t net_mode);
+    void __cdecl Get_Main_Diplomacy_Choices(diplomac::s_conversation& conversation);
+    void __cdecl Get_Main_Repulsive_Diplomacy_Choices(game::id_player speaker, game::id_player listener, int8_t net_mode,
+        diplomac::s_conversation* conversation = nullptr);
     void __cdecl Diplomacy_Display_Response();
 
     void __cdecl Draw_Diplomacy_Synch_Mode();
 
     void __cdecl Diplomacy_Set_Main_Options(game::id_player player, game::id_player target, uint8_t* options);
 
-    void __cdecl Diplomacy_Propose_Treaty(game::id_player player, game::id_player target);
+    void __cdecl Diplomacy_Propose_Treaty(game::id_player player, game::id_player target, diplomac::s_conversation* conversation = nullptr);
 
-    int16_t __cdecl Diplomacy_Determine_Treaty_Proposal(game::id_player proposer, game::id_player target, int16_t treaty_type);
+    int16_t __cdecl Diplomacy_Determine_Treaty_Proposal(game::id_player proposer, game::id_player target, int16_t treaty_type,
+        diplomac::s_conversation* conversation);
 
     void __cdecl Diplomacy_Break_Treaty(game::id_player player, game::id_player target);
 
@@ -130,7 +133,7 @@ namespace DIP_SCRN {
 
     void Diplomacy_Give_In_To_Demand(game::id_player asker, game::id_player giver, int16_t demand_type, int16_t demand_data, game::id_star selected_system);
 
-    void __cdecl Diplomacy_Offer_Gift(game::id_player player, game::id_player target);
+    void __cdecl Diplomacy_Offer_Gift(game::id_player player, game::id_player target, diplomac::s_conversation* conversation = nullptr);
 
     void __cdecl Diplomacy_Exchange_Technology(game::id_player first, game::id_player second);
 
@@ -281,7 +284,8 @@ namespace DIP_SCRN {
 
     void __cdecl Draw_Diplomacy_System_Text(int16_t star_idx, game::id_planet selected_planet);
 
-    int16_t __cdecl Diplomacy_Offer_Money(game::id_player player, game::id_player target, int8_t do_transaction);
+    int16_t __cdecl Diplomacy_Offer_Money(game::id_player player, game::id_player target, int8_t do_transaction,
+        diplomac::s_conversation* conversation = nullptr);
 
     void __cdecl Start_Diplomacy_Music(int16_t music_type);
 

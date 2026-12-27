@@ -3,23 +3,6 @@
 #include "tactical_motion.h"
 
 namespace CMBTMOV1 {
-    namespace {
-        struct s_live_motion_effects {
-            char move_flyer(game::s_combat_context&, int16_t flyer, int16_t x, int16_t y, int16_t speed) const {
-                return CMBTMIS::Move_Missile(flyer, x, y, speed);
-            }
-            void resolve_flyer(game::s_combat_context&, int16_t flyer, int16_t x, int16_t y) const {
-                CMBTMIS::Resolve_Missile(flyer, x, y);
-            }
-            bool is_dead(const game::s_combat_context&, int16_t unit) const {
-                return CMBTFIRE::Is_Combat_Ship_Dead(unit) != 0;
-            }
-            void defensive_fire(game::s_combat_context&, int16_t unit, int16_t x, int16_t y, int16_t end_x, int16_t end_y) const {
-                CMBTFIR2::Defensive_Fire_Check(unit, x, y, end_x, end_y);
-            }
-        };
-    }
-
     void __cdecl Rotate_Ship(int16_t ship_idx, int16_t target_facing, int16_t screen_x, int16_t screen_y) {
         int16_t center_x;
         int16_t center_y;
@@ -33,7 +16,7 @@ namespace CMBTMOV1 {
         const auto saved_dont_draw = MOX::dont_draw_ship;
         MOX::dont_draw_ship = ship_idx;
 
-        Rotate_Tactical_Unit(combat, ship_idx, target_facing, center_x, center_y, s_live_motion_effects{},
+        Rotate_Live_Unit(ship_idx, target_facing, center_x, center_y,
             [] { timer::Mark_Time(); }, [&] {
             if (MOX::super_fast_flag == 0 && CMBTDRW1::Ship_On_Screen(ship_idx) != 0) {
                 video::Set_Page_Off();
@@ -233,8 +216,8 @@ namespace CMBTMOV1 {
             }
 
             if (ship->unit_status == 0 && test_move_result == 0) {
-                Translate_Tactical_Unit(game::current_combat, ship_idx, start_x_px, start_y_px,
-                    dest_x_px, dest_y_px, center_x, center_y, s_live_motion_effects{},
+                Translate_Live_Unit(ship_idx, start_x_px, start_y_px,
+                    dest_x_px, dest_y_px, center_x, center_y,
                     [&](int16_t cur_x_px, int16_t cur_y_px, int16_t step_count, bool last_step) {
                     if (MOX::super_fast_flag == 0 && (step_count % draw_interval == 0 || last_step)) {
                         graphics::Set_Window(0, 0, 639, 350);

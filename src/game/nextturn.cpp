@@ -95,7 +95,7 @@ namespace NEXTTURN {
         AIDATA::Complete_Turn(&ai);
         completed("apply_changes");
         if (precombat_only) return true;
-        if (detached) COMBFIND::Resolve_Automated_Battles(world, ai, tech_grant(), detached->resolve_encounter);
+        if (detached) COMBFIND::Resolve_Automated_Battles(world, ai, tech_grant());
         else COMBFIND::Search_For_Battles();
         completed("encounters");
         aitech::Apply_Evolutionary_Upgrades(world);
@@ -106,7 +106,6 @@ namespace NEXTTURN {
             EVENTS::Event_Twiddle(world, tech_grant(), detached->placement);
             Reconcile_After_Events(world, detached->viewer, 0);
             if (detached->council_policy) council::Run_Meeting(world, detached->viewer, *detached->council_policy, tech_grant());
-            if (detached->council_checkpoint) detached->council_checkpoint(world);
         } else {
             EVENTS::Event_Twiddle();
             Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
@@ -132,7 +131,7 @@ namespace NEXTTURN {
 
     bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context) {
         if (&world == &game::current_state || &ai == &AIDATA::state ||
-            (!context.resolve_encounter && world.rules.strategic_combat_flag != 1)) return false;
+            world.rules.strategic_combat_flag != 1) return false;
         return Run_Turn(world, ai, &context);
     }
 

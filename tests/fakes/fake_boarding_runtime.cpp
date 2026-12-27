@@ -107,7 +107,6 @@ namespace TEST_BOARDING {
         MOX::net_flag = 0;
         MOX::super_fast_flag = 0;
         MOX::in_nebula_flag = 0;
-        MOX::ken_trace = 0;
         killed_officer = -1;
         pooled_officer = -1;
         raid_choice_idx = 0;
@@ -321,7 +320,6 @@ namespace MOX {
     int16_t in_nebula_flag;
     int16_t ordnance_bonus[15];
     uint16_t apply_damage_to_planet;
-    uint16_t ken_trace;
     s_crew_data crew_data[CREW_QUALITY_COUNT];
 } // namespace MOX
 
@@ -370,6 +368,8 @@ namespace COMBINIT {
 }
 
 namespace CMBTFIRE {
+    void Retarget_Missiles_Aimed_At(const game::s_game_state&, game::s_combat_context&, int16_t) {}
+
     void __cdecl Destroy_Ship(int16_t, int16_t, int16_t, int16_t) {
     }
 

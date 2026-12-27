@@ -1169,23 +1169,20 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
     Shutdown_Files_(&files);
 }
 
-TEST_CASE("generated star names are visible only in their bound generation") {
+TEST_CASE("prepared star name lookup reads only the supplied generation") {
     auto first = std::make_unique<MAPGEN::s_map_generation>();
     auto second = std::make_unique<MAPGEN::s_map_generation>();
     TEST_LUA_GAME::Prepare_Names_(*first);
     char name[15] = {};
-    CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
-    {
-        const MAPGEN::s_map_generation_scope first_scope(*first);
-        REQUIRE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
-        CHECK(std::string(name) == "Star 0");
-        {
-            const MAPGEN::s_map_generation_scope second_scope(*second);
-            CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
-        }
-        CHECK(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
-    }
-    CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(0, name, sizeof(name)));
+    CHECK_FALSE(MAPGEN::Copy_Generated_Star_Name(*second, 0, name, sizeof(name)));
+    REQUIRE(MAPGEN::Copy_Generated_Star_Name(*first, 0, name, sizeof(name)));
+    CHECK(std::string(name) == "Star 0");
+    std::strcpy(second->names[0].data(), "Other Star");
+    second->names_ready = true;
+    REQUIRE(MAPGEN::Copy_Generated_Star_Name(*second, 0, name, sizeof(name)));
+    CHECK(std::string(name) == "Other Star");
+    REQUIRE(MAPGEN::Copy_Generated_Star_Name(*first, 0, name, sizeof(name)));
+    CHECK(std::string(name) == "Star 0");
 }
 
 TEST_CASE("stable game collections honor callback capabilities") {

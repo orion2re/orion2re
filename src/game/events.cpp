@@ -360,17 +360,6 @@ namespace EVENTS {
 
     void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
         const SHIPS::s_nonplayer_placement& placement) {
-        const s_event_effects effects{
-            .spawn_monster = [placement](game::s_game_state& world, int16_t type, game::id_star star) {
-                SHIPS::Build_Nonplayer_Ship(world, type, {game::e_star_destination::star, star}, 1, placement);
-            },
-            .attack_with_warp_beast = SHIPMOVE::Do_Hyperspace_Beast,
-        };
-        Event_Twiddle(state, tech_grant, effects);
-    }
-
-    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
-        const s_event_effects& effects) {
         auto& event_data = state.events.records;
         for (int16_t i = 0; i < EVENT_COUNT; ++i) {
             if (event_data[i].status == 5 /* Finishing */) {
@@ -390,7 +379,7 @@ namespace EVENTS {
             const auto advance_monster = [&](int16_t type) {
                 auto& event = event_data[i];
                 if (event.status == 6) {
-                    effects.spawn_monster(state, type, event.star_target);
+                    SHIPS::Build_Nonplayer_Ship(state, type, {game::e_star_destination::star, event.star_target}, 1, placement);
                 } else if (event.planet_target != game::NO_PLANET && event.colony_target != game::NO_COLONY) {
                     event.status = 4;
                 } else if (event.turn_count > 4 || event.amount != -1) {
@@ -709,7 +698,7 @@ namespace EVENTS {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].status != 5) {
-                            effects.attack_with_warp_beast(state, event_data[i].player);
+                            SHIPMOVE::Do_Hyperspace_Beast(state, event_data[i].player);
                             event_data[i].player = Get_Event_Victim(state, event_good_array[i]);
                         }
                         event_data[i].turn_count++;

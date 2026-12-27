@@ -860,7 +860,8 @@ namespace orion2re::lua::game::internal {
             s_star_data& system = current_state.stars.at(*created);
             const s_star_data source = current_state.stars.at(source_id);
             char name[sizeof(system.name)] = {};
-            if (!MAPGEN::Copy_Generated_Star_Name(system_id, name, sizeof(name))) {
+            const auto* generation = Runtime_Galaxy_Generation(lua_state);
+            if (!generation || !MAPGEN::Copy_Generated_Star_Name(*generation, system_id, name, sizeof(name))) {
                 return luaL_error(lua_state,
                     "generated star names are unavailable for system copy");
             }

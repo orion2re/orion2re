@@ -713,7 +713,7 @@ namespace MAPGEN {
         Black_Hole_Fix(state, galaxy_age, GEO::Session_Nebulas_For(state));
     }
 
-    void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas) {
+    void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas, bool* companion_star) {
         for (const auto star_id : state.star_order) {
             s_star_data& star = state.stars.at(star_id);
 
@@ -736,7 +736,8 @@ namespace MAPGEN {
 
                     int16_t satellite_count = Generate_Number_Of_Satellites(state, star);
                     for (int16_t satellite = 0; satellite < satellite_count; ++satellite) {
-                        Planet_Generation(state, star_id);
+                        bool local = false;
+                        Planet_Generation(state, star_id, companion_star ? *companion_star : local);
                     }
                     star.visited.reset();
                 }
@@ -821,7 +822,9 @@ namespace MAPGEN {
         }
 
         for (int retries = 0; ; ++retries) {
-            if (state.geometry.nebula_count != 0) Black_Hole_Fix(state, galaxy_age);
+            if (state.geometry.nebula_count != 0) {
+                Black_Hole_Fix(state, galaxy_age, GEO::Session_Nebulas_For(state), live ? &generation.rolls.companion_star : nullptr);
+            }
             GEO::Initialize_Black_Hole_Blocks(state, 45);
             if (GEO::Map_Is_Connected(state)) return true;
             if (!live && retries >= 100) return false;
@@ -849,7 +852,6 @@ namespace MAPGEN {
 
     void Universe_Generation(s_map_generation& generation, uint8_t gal_size, uint8_t gal_age, int8_t nebula_freq) {
         static bool first_generation = true;
-        const s_map_generation_scope binding(generation);
         generation.names_ready = false;
         s_layout_work work;
         s_colors local_colors1;

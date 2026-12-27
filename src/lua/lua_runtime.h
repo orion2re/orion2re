@@ -6,6 +6,7 @@
 #include <string>
 
 struct lua_State;
+namespace MAPGEN { struct s_map_generation; }
 
 namespace orion2re::lua {
 
@@ -75,7 +76,10 @@ namespace orion2re::lua {
         e_lua_error error);
     bool Execute_Runtime_Operation(s_lua_runtime_state* runtime, t_lua_state_operation operation, void* user_data, s_lua_result* result);
     bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size, const char* source_name, s_lua_result* result);
-    bool Invoke_Runtime_Function(s_lua_runtime_state* runtime, int function_reference, t_lua_argument_builder build_arguments, void* user_data, s_lua_result* result);
+    bool Invoke_Runtime_Function(s_lua_runtime_state* runtime, int function_reference,
+        t_lua_argument_builder build_arguments, void* user_data, s_lua_result* result,
+        const MAPGEN::s_map_generation* generation = nullptr);
+    const MAPGEN::s_map_generation* Runtime_Galaxy_Generation(lua_State* lua_state);
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,
         int function_reference,
         t_lua_argument_builder build_arguments,

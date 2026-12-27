@@ -217,7 +217,7 @@ DOCTEST_TEST_CASE("stasis disables warp dissipator") {
     DOCTEST_CHECK(COMBAT1::Enemy_Dissipator_Exists(game::owner_slot{0}) == 0);
 }
 
-DOCTEST_TEST_CASE("retreat retargets before clearing continuing effects in its own arena") {
+DOCTEST_TEST_CASE("retreat completes and clears continuing effects in its own arena") {
     TEST_COMBAT1::Reset_();
     const auto live_ship_status = MOX::combat_data[0].unit_status;
     auto combat = std::make_unique<game::s_combat_context>();
@@ -229,16 +229,11 @@ DOCTEST_TEST_CASE("retreat retargets before clearing continuing effects in its o
     units[2].stasis_source_idx = units[2].black_hole_source_idx = units[2].special_cooldown = 1;
     units[2].black_hole_flag = 2;
     units[3].stasis_source_idx = 2;
-    const auto retarget = +[](game::s_combat_context& arena, int16_t index) {
-        DOCTEST_CHECK(index == 1);
-        DOCTEST_CHECK(arena.combat_data[1].unit_status == 5);
-        DOCTEST_CHECK(arena.combat_data[1].is_retreating == 2);
-        DOCTEST_CHECK((arena.combat_data[2].stasis_source_idx == 1));
-        // Record that the callback ran without touching the live arena.
-        arena.cur_ship = index;
-    };
-    COMBAT1::Complete_Tactical_Retreat(*combat, 1, *retarget, nullptr);
-    DOCTEST_CHECK(combat->cur_ship == 1);
+    const auto world = std::make_unique<game::s_game_state>();
+    int16_t ordnance[15]{};
+    COMBAT1::Complete_Tactical_Retreat(*world, *combat, 1, ordnance);
+    DOCTEST_CHECK(units[1].unit_status == 5);
+    DOCTEST_CHECK(units[1].is_retreating == 2);
     DOCTEST_CHECK((units[1].special_cooldown == COMBAT_SHIP_NONE));
     DOCTEST_CHECK((units[2].stasis_source_idx == COMBAT_SHIP_NONE));
     DOCTEST_CHECK((units[2].black_hole_source_idx == COMBAT_SHIP_NONE));

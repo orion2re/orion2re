@@ -5,8 +5,7 @@
 namespace CMBTFIR2 {
     void Final_Beam_Fire(game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, int16_t missile_idx, int16_t offset_x, int16_t offset_y, bool seeking,
-        bool in_nebula, const CMBTAI::s_flyer_loadout& loadout,
-        void (&retarget)(game::s_combat_context&, int16_t)) {
+        bool in_nebula, const CMBTAI::s_flyer_loadout& loadout) {
         auto& defender = combat.combat_data[ship_idx];
         const auto& flyer = combat.missile[missile_idx];
         if (ship_idx == 0 || !CMBTAI::Missile_Can_Damage_Unit(defender, flyer, false, false, in_nebula, loadout)) return;
@@ -29,7 +28,7 @@ namespace CMBTFIR2 {
                         missile_idx, range, loadout.ordnance);
                     return true;
                 }, [&]() -> int16_t { return flyer.quantity <= pending_kills || flyer.type == WEAPON_NO_WEAPONS; },
-                [&](int16_t, int16_t, bool) { CMBTMIS::Apply_Flyer_Kills(combat, missile_idx, pending_kills, retarget); });
+                [&](int16_t, int16_t, bool) { CMBTMIS::Apply_Flyer_Kills(world, combat, missile_idx, pending_kills); });
         });
     }
 } // namespace CMBTFIR2

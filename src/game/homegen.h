@@ -17,7 +17,8 @@ namespace HOMEGEN {
 
     /** Generates player home worlds and Orion, returning nonzero on success. */
     uint16_t Generate_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds);
-    uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale, std::span<int16_t, MAX_PLAYERS> food_worlds);
+    uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale,
+        std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star = nullptr);
 
 #pragma pack(push, 1)
     struct CandidateList {
@@ -90,7 +91,8 @@ namespace HOMEGEN {
 
     /** Guarantees a nearby planet-bearing system within min_dist of a home star. */
     void __cdecl Guarantee_A_Planet_At_Min_Dist(int16_t star_idx, int16_t min_dist, int16_t* home_star_ids);
-    void Guarantee_A_Planet_At_Min_Dist(game::s_game_state& state, int16_t star_idx, int16_t min_dist, const int16_t* home_star_ids);
+    void Guarantee_A_Planet_At_Min_Dist(game::s_game_state& state, int16_t star_idx, int16_t min_dist,
+        const int16_t* home_star_ids, bool* companion_star = nullptr);
 
     /** Appends planets from a non-food system to planet_list and updates count_in_out. */
     void __cdecl Add_Non_Food_Planets_To_List(int16_t star_idx, game::id_planet* planet_list, int16_t* count_in_out);
@@ -101,11 +103,12 @@ namespace HOMEGEN {
 
     /** Generates the record for a system orbit without allocating or linking it. */
     s_planet_data __cdecl Make_One_Planet(int16_t star_idx, int16_t orbit_idx, int8_t is_food_planet);
-    s_planet_data Make_One_Planet(game::s_game_state& state, int16_t star_idx, int16_t orbit_idx, int8_t is_food_planet);
+    s_planet_data Make_One_Planet(game::s_game_state& state, int16_t star_idx, int16_t orbit_idx,
+        int8_t is_food_planet, bool companion_star = false);
 
     /** Ensures a system contains at least three planetary bodies. */
     void __cdecl Enforce_3_Planet_Minimum(int16_t star_idx);
-    void Enforce_3_Planet_Minimum(game::s_game_state& state, int16_t star_idx);
+    void Enforce_3_Planet_Minimum(game::s_game_state& state, int16_t star_idx, bool* companion_star = nullptr);
 
     /** Chooses a random existing planet in the system. */
     game::id_planet Random_Planet(game::s_game_state& state, game::id_star star_id);

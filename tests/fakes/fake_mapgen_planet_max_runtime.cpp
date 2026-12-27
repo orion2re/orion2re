@@ -243,7 +243,7 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Active_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic) {
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation) {
         postprocess_observed_finalization =
             ::game::current_state.leaders[0].status == -1 &&
             ::game::current_state.leaders[0].star_location == ::game::NO_STAR &&
@@ -252,7 +252,7 @@ namespace orion2re::lua {
             generated_planet_event_calls == ::game::current_state.planets.size();
         galaxy_provider_active = postprocess_active;
         const bool succeeded =
-            Dispatch_Active_Galaxy_Generator(invoked, diagnostic);
+            Dispatch_Active_Galaxy_Generator(invoked, diagnostic, generation);
         galaxy_provider_active = false;
         return succeeded;
     }
@@ -262,7 +262,7 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Active_Galaxy_Generator(
-        bool* invoked, std::string* diagnostic) {
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation*) {
         ++galaxy_provider_calls;
         *invoked = galaxy_provider_active;
         if (!galaxy_provider_active) return true;

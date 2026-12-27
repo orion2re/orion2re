@@ -12,19 +12,6 @@ namespace DIP_SCRN {
         COLCALC::Player_Gets_Tech_App(world, &world.players[recipient.id], tech, context);
         return true;
     }
-    namespace {
-        diplomac::s_conversation* active_conversation;
-
-        struct s_conversation_scope {
-            diplomac::s_conversation conversation;
-            diplomac::s_conversation* prior = std::exchange(active_conversation, &conversation);
-
-            s_conversation_scope() = default;
-            ~s_conversation_scope() { active_conversation = prior; }
-            s_conversation_scope(const s_conversation_scope&) = delete;
-            s_conversation_scope& operator=(const s_conversation_scope&) = delete;
-        };
-    }
 
     /**
      * @brief Resolves a treaty proposal and determines whether it succeeds.
@@ -34,7 +21,8 @@ namespace DIP_SCRN {
      * @param treaty_type The treaty type being proposed.
      * @return 1 when the treaty is accepted, otherwise 0.
      */
-    int16_t __cdecl Diplomacy_Determine_Treaty_Proposal(game::id_player proposer, game::id_player target, int16_t treaty_type) {
+    int16_t __cdecl Diplomacy_Determine_Treaty_Proposal(game::id_player proposer, game::id_player target, int16_t treaty_type,
+        diplomac::s_conversation* conversation) {
         const auto proposer_idx = legacy_world::Encode_Player_Slot(proposer);
         const auto target_idx = legacy_world::Encode_Player_Slot(target);
         int16_t proposal_result;
@@ -51,7 +39,7 @@ namespace DIP_SCRN {
             proposal_result = Check_Human_Treaty_Proposal(proposer, target, treaty_type);
         } else {
             proposal_result = diplomac::Check_Treaty_Proposal(target, proposer, treaty_type, &response_message,
-                &offer_type, &offered_tech_app, &offered_bc, &offered_star_idx, &offered_tribute, active_conversation);
+                &offer_type, &offered_tech_app, &offered_bc, &offered_star_idx, &offered_tribute, conversation);
         }
 
         if ((proposal_result == 0) || (proposal_result == 3)) {
@@ -311,7 +299,7 @@ namespace DIP_SCRN {
         return result;
     }
 
-    void __cdecl Diplomacy_Offer_Gift(game::id_player player, game::id_player target) {
+    void __cdecl Diplomacy_Offer_Gift(game::id_player player, game::id_player target, diplomac::s_conversation* conversation) {
         const auto player_idx = player.id;
         const auto target_idx = target.id;
         uint8_t options[16] = {0};
@@ -379,7 +367,7 @@ namespace DIP_SCRN {
                 old_response_message = -1;
                 diplomac::Start_Tribute_Treaty(player, target, 1);
                 if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    diplomac::Get_Gift_Response(player, target, 2, 1, &response_message, active_conversation);
+                    diplomac::Get_Gift_Response(player, target, 2, 1, &response_message, conversation);
                     npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                 } else {
                     Get_Human_Gift_Response(player, target, 2, 1);
@@ -390,7 +378,7 @@ namespace DIP_SCRN {
                 old_response_message = -1;
                 diplomac::Start_Tribute_Treaty(player, target, 2);
                 if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                    diplomac::Get_Gift_Response(player, target, 2, 2, &response_message, active_conversation);
+                    diplomac::Get_Gift_Response(player, target, 2, 2, &response_message, conversation);
                     npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                 } else {
                     Get_Human_Gift_Response(player, target, 2, 2);
@@ -407,7 +395,7 @@ namespace DIP_SCRN {
                     if (!Grant_Offered_Tech(game::current_state, target, tech_app, MOX::Tech_Grant_Context())) break;
 
                     if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                        diplomac::Get_Gift_Response(player, target, 3, tech_app, &response_message, active_conversation);
+                        diplomac::Get_Gift_Response(player, target, 3, tech_app, &response_message, conversation);
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                         npcdiplo::Get_Exchange_Tech_List(player, target, &exchange_tech_count, target_tech_list, exchange_tech_list);
                     } else {
@@ -426,7 +414,7 @@ namespace DIP_SCRN {
                     if (selected == game::NO_STAR) break;
                     old_response_message = -1;
                     if (game::current_state.players[target_idx].objectives != PLAYER_OBJECTIVE_HUMAN) {
-                        diplomac::Get_Gift_Response(player, target, 4, system_idx, &response_message, active_conversation);
+                        diplomac::Get_Gift_Response(player, target, 4, system_idx, &response_message, conversation);
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                     } else {
                         Get_Human_Gift_Response(player, target, 4, system_idx);
@@ -438,7 +426,7 @@ namespace DIP_SCRN {
             }
 
             case 4:
-                Diplomacy_Offer_Money(player, target, 1);
+                Diplomacy_Offer_Money(player, target, 1, conversation);
                 break;
 
             default:
@@ -892,7 +880,8 @@ namespace DIP_SCRN {
         return factions::From_Player(player);
     }
 
-    int16_t __cdecl Diplomacy_Offer_Money(game::id_player player, game::id_player target, int8_t do_transaction) {
+    int16_t __cdecl Diplomacy_Offer_Money(game::id_player player, game::id_player target, int8_t do_transaction,
+        diplomac::s_conversation* conversation) {
         const auto player_idx = player.id;
         const auto target_idx = target.id;
         int16_t result_bc = -1;
@@ -956,7 +945,7 @@ namespace DIP_SCRN {
                 if (game::current_state.players[target_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     Get_Human_Gift_Response(player, target, 1, result_bc);
                 } else {
-                    diplomac::Get_Gift_Response(player, target, 1, result_bc, &response_message, active_conversation);
+                    diplomac::Get_Gift_Response(player, target, 1, result_bc, &response_message, conversation);
                     if ((int)(game::current_state.stardate * 5 - 175000) <= (int)result_bc) {
                         npcdiplo::NPC_Proposal_Rejection_Accept(target, player, 1);
                     }
@@ -1001,7 +990,7 @@ namespace DIP_SCRN {
         fields::Deactivate_Auto_Function();
     }
 
-    void __cdecl Get_Main_Diplomacy_Choices() {
+    void __cdecl Get_Main_Diplomacy_Choices(diplomac::s_conversation& conversation) {
         bool exit_flag = false;
 
         if (game::current_state.players.at(current_ambassador.id).objectives != PLAYER_OBJECTIVE_HUMAN) {
@@ -1052,7 +1041,7 @@ namespace DIP_SCRN {
                 switch (choice) {
                     case 0:
                         *diplomacy_message = MOX::s__00551100[0];
-                        Diplomacy_Propose_Treaty(MOX::local_player, current_ambassador);
+                        Diplomacy_Propose_Treaty(MOX::local_player, current_ambassador, &conversation);
                         break;
                     case 1:
                         *diplomacy_message = MOX::s__00551100[0];
@@ -1064,7 +1053,7 @@ namespace DIP_SCRN {
                         break;
                     case 3:
                         *diplomacy_message = MOX::s__00551100[0];
-                        Diplomacy_Offer_Gift(MOX::local_player, current_ambassador);
+                        Diplomacy_Offer_Gift(MOX::local_player, current_ambassador, &conversation);
                         break;
                     case 4:
                         *diplomacy_message = MOX::s__00551100[0];
@@ -1097,7 +1086,7 @@ namespace DIP_SCRN {
 
     void Diplomacy_Screen(game::id_player player) {
         if (!player_roster::Contains(game::current_state, player)) return;
-        s_conversation_scope conversation_scope;
+        diplomac::s_conversation conversation;
         diplomacy_current_music = -1;
         synch_up_established_flag = 0;
 
@@ -1166,9 +1155,9 @@ namespace DIP_SCRN {
             if (ambassador_option == 1) {
                 if (game::current_state.players.at(MOX::local_player.id).traits[0x13] == 1 ||
                     game::current_state.players.at(current_ambassador.id).traits[0x13] == 1) {
-                    Get_Main_Repulsive_Diplomacy_Choices(MOX::local_player, current_ambassador, 0);
+                    Get_Main_Repulsive_Diplomacy_Choices(MOX::local_player, current_ambassador, 0, &conversation);
                 } else {
-                    Get_Main_Diplomacy_Choices();
+                    Get_Main_Diplomacy_Choices(conversation);
                 }
             } else {
                 Diplomacy_Display_Response();
@@ -1190,9 +1179,6 @@ namespace DIP_SCRN {
         if (!ambassador || ambassador->eliminated == 1) {
             return;
         }
-        s_conversation_scope conversation_scope;
-
-        const int16_t recipient_idx = Diplomacy_Recipient();
         fields::Deactivate_Help_List();
         fields::Enable_Draw_All_Fields();
         graphics::Reset_Window();
@@ -1862,7 +1848,7 @@ namespace DIP_SCRN {
         }
     }
 
-    void __cdecl Diplomacy_Propose_Treaty(game::id_player player, game::id_player target) {
+    void __cdecl Diplomacy_Propose_Treaty(game::id_player player, game::id_player target, diplomac::s_conversation* conversation) {
         const auto player_idx = player.id;
         const auto target_idx = target.id;
         uint8_t valid_treaties[7];
@@ -1904,7 +1890,7 @@ namespace DIP_SCRN {
         switch (choice) {
             case 0:
                 old_response_message = -1;
-                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 7);
+                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 7, conversation);
                 diplomac::Adjust_Diplomat_Modifiers(player, target);
                 game::current_state.players[player_idx].trade_modifier[target_idx] -= 20;
                 if (treaty_status != 1) {
@@ -1914,7 +1900,7 @@ namespace DIP_SCRN {
                 break;
             case 1:
                 old_response_message = -1;
-                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 8);
+                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 8, conversation);
                 diplomac::Adjust_Diplomat_Modifiers(player, target);
                 game::current_state.players[player_idx].trade_modifier[target_idx] -= 20;
                 if (treaty_status != 1) {
@@ -1924,7 +1910,7 @@ namespace DIP_SCRN {
                 break;
             case 2:
                 old_response_message = -1;
-                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 3);
+                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 3, conversation);
                 diplomac::Adjust_Diplomat_Modifiers(player, target);
                 game::current_state.players[player_idx].peace_modifier[target_idx] -= 20;
                 if (treaty_status != 1) {
@@ -1934,7 +1920,7 @@ namespace DIP_SCRN {
                 break;
             case 3:
                 old_response_message = -1;
-                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 1);
+                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 1, conversation);
                 diplomac::Adjust_Diplomat_Modifiers(player, target);
                 game::current_state.players[player_idx].treaty_modifier[target_idx] -= 20;
                 if (treaty_status != 1) {
@@ -1944,7 +1930,7 @@ namespace DIP_SCRN {
                 break;
             case 4:
                 old_response_message = -1;
-                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 2);
+                treaty_status = Diplomacy_Determine_Treaty_Proposal(player, target, 2, conversation);
                 diplomac::Adjust_Diplomat_Modifiers(player, target);
                 game::current_state.players[player_idx].treaty_modifier[target_idx] -= 20;
                 if (treaty_status != 1) {
@@ -1968,7 +1954,8 @@ namespace DIP_SCRN {
         }
     }
 
-    void __cdecl Get_Main_Repulsive_Diplomacy_Choices(game::id_player speaker, game::id_player listener, int8_t net_mode) {
+    void __cdecl Get_Main_Repulsive_Diplomacy_Choices(game::id_player speaker, game::id_player listener, int8_t net_mode,
+        diplomac::s_conversation* conversation) {
         const auto speaker_player_id = speaker.id;
         const auto listener_player_id = listener.id;
         int16_t done = 0;
@@ -2043,7 +2030,7 @@ namespace DIP_SCRN {
                     case 0: {
                         *diplomacy_message = s_empty_string_00551100[0];
                         old_response_message = -1;
-                        int16_t proposal = Diplomacy_Determine_Treaty_Proposal(speaker, listener, 3);
+                        int16_t proposal = Diplomacy_Determine_Treaty_Proposal(speaker, listener, 3, conversation);
                         diplomac::Adjust_Diplomat_Modifiers(speaker, listener);
                         if (proposal == 1) {
                             diplomac::Declare_Peace(speaker, listener);

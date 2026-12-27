@@ -123,7 +123,8 @@ namespace orion2re::lua {
     bool Get_Mod_Service_Info(const s_lua_mod_runtime* runtime,
         size_t index,
         s_lua_service_info* info);
-    bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event, void* user_data, s_lua_result* result);
+    bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event,
+        void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation = nullptr);
     bool Dispatch_Mod_Rule(s_lua_mod_runtime* runtime,
         const char* rule_name,
         t_lua_argument_builder build_context,
@@ -197,10 +198,10 @@ namespace orion2re::lua {
         std::string* diagnostic);
     bool Has_Active_Galaxy_Generator();
     bool Dispatch_Active_Galaxy_Generator(
-        bool* invoked, std::string* diagnostic);
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr);
     bool Has_Active_New_Game_Postprocess();
     bool Dispatch_Active_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic);
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr);
     bool Dispatch_Loaded_Event(s_lua_mod_runtime_set* runtime_set,
         std::string* diagnostic);
     s_lua_game_traits* Get_Game_Traits(

@@ -164,12 +164,12 @@ namespace INITGAME {
 
         int16_t food_worlds[MAX_PLAYERS];
         const auto generation = std::make_unique<MAPGEN::s_map_generation>();
-        const MAPGEN::s_map_generation_scope generation_binding(*generation);
         do {
             MAPGEN::Universe_Generation(*generation, (uint8_t)galaxy_size, (uint8_t)galaxy_age, (int8_t)game_difficulty);
             RUSS::Mox_Update();
 
-            generation_success = HOMEGEN::Generate_Home_Worlds(food_worlds);
+            generation_success = HOMEGEN::Generate_Home_Worlds(game::current_state, MOX::cur_map_scale,
+                food_worlds, &generation->rolls.companion_star);
             RUSS::Mox_Update();
 
             if (generation_success != 0) {
@@ -220,7 +220,7 @@ namespace INITGAME {
             MOX2::user_wants_n_space_monsters, MOX::cur_map_scale, SHIPS::Live_Nonplayer_Placement());
 
         std::string galaxy_diagnostic;
-        if (!MAPGEN::Apply_Lua_Galaxy_Generator(&galaxy_diagnostic)) {
+        if (!MAPGEN::Apply_Lua_Galaxy_Generator(&galaxy_diagnostic, generation.get())) {
             const std::string message =
                 "Lua galaxy_generator failed: " + galaxy_diagnostic;
             exitm::Exit_With_Message(message.c_str());
@@ -242,7 +242,7 @@ namespace INITGAME {
         }
 
         bool finalization_succeeded = false;
-        if (MAPGEN::Finalize_Configured_New_Game(&finalization_succeeded)) {
+        if (MAPGEN::Finalize_Configured_New_Game(&finalization_succeeded, generation.get())) {
             COLCALC::Compute_All_Star_Colony_Stuff();
             COLCALC::All_Colony_Calculations();
             MAINSCR::Update_Star_Owners();
@@ -515,9 +515,8 @@ namespace INITGAME {
     }
 
     void __cdecl Make_System_Monsters_Into_Ships() {
-        auto* generation = MAPGEN::s_map_generation_scope::Get();
         MAPGEN::s_generation_rolls local;
-        Make_System_Monsters_Into_Ships(game::current_state, generation ? generation->rolls : local,
+        Make_System_Monsters_Into_Ships(game::current_state, local,
             MOX2::user_wants_n_space_monsters != 0, SHIPS::Live_Nonplayer_Placement());
     }
 

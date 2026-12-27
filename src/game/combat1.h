@@ -215,8 +215,8 @@ namespace COMBAT1 {
     void Refresh_After_Continuing_Effect_Removal();
     void Refresh_After_Continuing_Effect_Removal(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t (&ordnance)[15]);
-    void Complete_Tactical_Retreat(game::s_combat_context& combat, int16_t ship_idx,
-        void (&retarget)(game::s_combat_context&, int16_t), void (*refresh)());
+    void Complete_Tactical_Retreat(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t (&ordnance)[15]);
 
     int16_t __cdecl Get_Number_Of_Ships_In_Stasis(int16_t source_ship_idx);
 

@@ -56,13 +56,12 @@ namespace MAPGEN {
         generation.names_ready = true;
     }
 
-    bool Copy_Generated_Star_Name(int16_t star_idx, char* name, size_t name_size) {
-        const auto* generation = s_map_generation_scope::Get();
-        if (!generation || !generation->names_ready || star_idx < 0 ||
+    bool Copy_Generated_Star_Name(const s_map_generation& generation, int16_t star_idx, char* name, size_t name_size) {
+        if (!generation.names_ready || star_idx < 0 ||
             star_idx >= MAX_STARS || name == nullptr || name_size == 0) {
             return false;
         }
-        snprintf(name, name_size, "%s", generation->names[star_idx].data());
+        snprintf(name, name_size, "%s", generation.names[star_idx].data());
         return true;
     }
 } // namespace MAPGEN

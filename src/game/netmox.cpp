@@ -80,7 +80,6 @@ namespace NETMOX {
         };
 #pragma pack(pop)
 
-        constexpr size_t k_star_player_presence_payload_bytes = MAX_PLAYERS * sizeof(s_combfind_star_has_player) + sizeof(uint8_t);
 
         bool Is_Connected_Game_Player(game::id_player player) {
             const auto* record = player_roster::Find(game::current_state, player);
@@ -1292,10 +1291,10 @@ namespace NETMOX {
             }
         }
 
-        if (!message_sent) {
+        if (!message_sent && network_session.combat_search && network_session.combat_targets) {
             if (NETMOX::net.local_net_id == NETMOX::net.net_host_id &&
                 NETMOX::net.sync_state >= NET_SYNC_STATE_COMBAT_READY && NETMOX::net.sync_state < NET_SYNC_STATE_COMBAT_COMPLETE) {
-                COMBFIND::Do_Net_Combat_Update(message_sent);
+                COMBFIND::Do_Net_Combat_Update(*network_session.combat_search, *network_session.combat_targets);
             }
         }
 
@@ -2115,8 +2114,8 @@ namespace NETMOX {
         // If we are not the host, unpack the state data
         if (NETMOX::net.local_net_id != NETMOX::net.net_host_id) {
             // Pass the remaining buffer pointer to Decode_Star_Player_Presence
-            reader.Require(k_star_player_presence_payload_bytes);
-            COMBFIND::Decode_Star_Player_Presence(&reader, -1);
+            reader.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
+            COMBFIND::Decode_Star_Player_Presence(&reader, network_session.Combat_Presence(-1));
 
             // 3. Read Player Technology State
             if (game::current_state.player_count > 0) {
@@ -2201,7 +2200,7 @@ namespace NETMOX {
         for (int i = 0; i < target_info.num_colony_targets; ++i) {
             if (!game::current_state.colonies.contains(target_info.colony_targets[i].get())) return;
         }
-        COMBFIND::Copy_Target_Info(&target_info);
+        if (network_session.combat_targets) *network_session.combat_targets = target_info;
         MAINSCR::Update_Ship_Icons_In_Between_Turns();
 
         NETMOX::net.player_net_info[MOX::Legacy_Local_Player_Slot()].player_state = NET_PLAYER_STATE_PICK_TARGET_INFO;
@@ -2228,8 +2227,8 @@ namespace NETMOX {
         // If we are not the host, unpack the state data
         if (NETMOX::net.local_net_id != NETMOX::net.net_host_id) {
             // Pass the remaining buffer pointer
-            reader.Require(k_star_player_presence_payload_bytes);
-            COMBFIND::Decode_Star_Player_Presence(&reader, -1);
+            reader.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
+            COMBFIND::Decode_Star_Player_Presence(&reader, network_session.Combat_Presence(-1));
 
             // 2. Read Player Technology State
             if (attacker_id < MAX_PLAYERS) {
@@ -2368,12 +2367,12 @@ namespace NETMOX {
             }
 
             if (!skip_unpack) {
-                reader.Require(COMBAT_DESTINATION_BYTES + k_star_player_presence_payload_bytes + sizeof(int16_t) * 2);
+                reader.Require(COMBAT_DESTINATION_BYTES + COMBFIND::STAR_PRESENCE_WIRE_BYTES + sizeof(int16_t) * 2);
                 const auto destination = Read_Combat_Destination(reader);
                 if (!destination) return;
                 const auto combat_star_id = game::Destination_Row(game::current_state, *destination);
 
-                COMBFIND::Decode_Star_Player_Presence(&reader, combat_star_id);
+                COMBFIND::Decode_Star_Player_Presence(&reader, network_session.Combat_Presence(combat_star_id));
 
                 reader.Skip(sizeof(int16_t));
 
@@ -2509,7 +2508,9 @@ namespace NETMOX {
         Apply_Drop_Out_Info(legacy_world::Decode_Player_Slot(packet->player_idx), &packet->drop_out_info, true);
     }
 
-    void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target, game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result) {
+    void __cdecl Send_Battle_Results(game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
+        game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result,
+        const COMBFIND::s_star_presence* presence) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         const auto attacking_player = factions::Player(attacker);
         const auto target_player = factions::Player(target);
@@ -2531,8 +2532,9 @@ namespace NETMOX {
         if (include_remote_state) {
             SERIAL::Write_Star_Destination(writer, destination);
 
-            writer.Require(k_star_player_presence_payload_bytes);
-            COMBFIND::Send_Star_Player_Presence(&writer, -1);
+            writer.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
+            if (!presence) exitm::Exit_With_Message("missing combat presence for battle results");
+            COMBFIND::Send_Star_Player_Presence(&writer, *presence);
 
             writer.Write_Int16(defender.code);
             writer.Write_Uint32(combat_planet_id.id);
@@ -2612,7 +2614,8 @@ namespace NETMOX {
         game::owner_slot other,
         game::owner_slot defender,
         game::id_colony colony_id,
-        game::s_star_destination destination) {
+        game::s_star_destination destination,
+        const COMBFIND::s_battle_search& search) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         const auto star_idx = game::Destination_Row(game::current_state, destination);
         if (target.id >= MAX_PLAYERS || star_idx < 0) return;
@@ -2631,8 +2634,8 @@ namespace NETMOX {
         writer.Write_Uint32(colony_id.id);
 
         if (game::current_state.players[target_player_idx].network_player_id != net.local_net_id) {
-            writer.Require(k_star_player_presence_payload_bytes);
-            COMBFIND::Send_Star_Player_Presence(&writer, star_idx);
+            writer.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
+            COMBFIND::Send_Star_Player_Presence(&writer, search.stars[star_idx]);
             RUSS::Mox_Update();
 
             if (other_player != game::NO_PLAYER) {
@@ -2711,7 +2714,8 @@ namespace NETMOX {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination, s_combfind_target* target_info) {
+    void __cdecl Send_Pick_Target_Info(game::id_player player, game::s_star_destination destination,
+        const s_combfind_target& target_info, const COMBFIND::s_star_presence& presence) {
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         const auto star_idx = game::Destination_Row(game::current_state, destination);
         if (player.id >= MAX_PLAYERS || star_idx < 0) return;
@@ -2724,14 +2728,14 @@ namespace NETMOX {
         NETPROTO::Packet_Writer_ writer(packet, alloc_size, "invalid combat payload");
 
         SERIAL::Write_Star_Destination(writer, destination);
-        for (const auto& colony : target_info->colony_targets) writer.Write_Uint32(colony.get().id);
-        writer.Write_Int16(target_info->num_colony_targets);
-        for (const auto& faction : target_info->faction_targets) writer.Write_Int16(static_cast<int16_t>(faction.get().code));
-        writer.Write_Int16(target_info->num_player_targets);
+        for (const auto& colony : target_info.colony_targets) writer.Write_Uint32(colony.get().id);
+        writer.Write_Int16(target_info.num_colony_targets);
+        for (const auto& faction : target_info.faction_targets) writer.Write_Int16(static_cast<int16_t>(faction.get().code));
+        writer.Write_Int16(target_info.num_player_targets);
 
         if (game::current_state.players[player_idx].network_player_id != net.local_net_id) {
-            writer.Require(k_star_player_presence_payload_bytes);
-            COMBFIND::Send_Star_Player_Presence(&writer, star_idx);
+            writer.Require(COMBFIND::STAR_PRESENCE_WIRE_BYTES);
+            COMBFIND::Send_Star_Player_Presence(&writer, presence);
 
             if (game::current_state.player_count > 0) {
                 for (int16_t i = 0; i < game::current_state.player_count; i++) {

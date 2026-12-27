@@ -115,7 +115,6 @@ namespace MOX {
     int16_t fltscrn_bar_value;
     int8_t big_icon_display_columns;
     int8_t big_icon_display_rows;
-    uint16_t ken_trace;
     int8_t big_icon_display_max_icons;
     int16_t big_icon_x_offset;
     int16_t big_icon_y_offset;

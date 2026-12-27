@@ -25,17 +25,14 @@ namespace NEXTTURN {
     struct s_detached_turn_context {
         const SHIPS::s_nonplayer_placement& placement;
         const newtech::s_research_context& research;
-        COMBFIND::t_resolve_encounter resolve_encounter = nullptr;
         game::id_player viewer = game::NO_PLAYER;
         uint8_t forced_event = 0;
         int16_t combat_x = 0;
-        void (*council_checkpoint)(game::s_game_state&) = nullptr;
         const council::s_meeting_policy* council_policy = nullptr;
     };
 
     // Runs the native single-player turn without binding the live session or Lua.
-    // Human-initiated encounters are skipped. Strategic mode has a native resolver;
-    // other modes require a caller-supplied encounter resolver.
+    // Human-initiated encounters are skipped. Only strategic combat is supported.
     bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context);
 
     // Reconcile the world after events, before the live Council checkpoint.

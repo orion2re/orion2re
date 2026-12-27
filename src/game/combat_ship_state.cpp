@@ -246,14 +246,14 @@ namespace COMBAT1 {
         }
     }
 
-    void Complete_Tactical_Retreat(game::s_combat_context& combat, int16_t ship_idx,
-        void (&retarget)(game::s_combat_context&, int16_t), void (*refresh)()) {
+    void Complete_Tactical_Retreat(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t (&ordnance)[15]) {
         auto& ship = combat.combat_data[ship_idx];
         ship.unit_status = 5;
         ship.is_retreating = 2;
-        retarget(combat, ship_idx);
+        CMBTFIRE::Retarget_Missiles_Aimed_At(world, combat, ship_idx);
         Clear_Continuing_Effect_Links(combat, ship_idx);
-        if (refresh) refresh();
+        Refresh_After_Continuing_Effect_Removal(world, combat, ordnance);
     }
 
 } // namespace COMBAT1

@@ -189,16 +189,6 @@ namespace CMBTFIR2 {
     int16_t __cdecl Init_Boarding_Action(int16_t unit_idx, int16_t* boarding_choice_out);
 
     void __cdecl Defensive_Fire_Check(int16_t target_idx, int16_t target_x, int16_t target_y, int16_t dest_x, int16_t dest_y);
-    struct s_defensive_fire_effects {
-        bool (&is_dead)(const game::s_combat_context&, int16_t);
-        int16_t (&range)(const game::s_combat_context&, int16_t attacker, int16_t target, int16_t x, int16_t y);
-        int16_t (&expected_damage)(const game::s_game_state&, const game::s_combat_context&,
-            int16_t attacker, int16_t slot, int16_t target, int16_t range);
-        void (&fire)(game::s_game_state&, game::s_combat_context&, int16_t attacker, int16_t target, int16_t x, int16_t y);
-    };
-    void Defensive_Fire_Check(game::s_game_state& world, game::s_combat_context& combat, bool initiative,
-        int16_t target_idx, int16_t target_x, int16_t target_y, const s_defensive_fire_effects& effects);
-
     void __cdecl Final_Fire(
         int16_t ship_idx,
         int16_t target_x,
@@ -209,8 +199,7 @@ namespace CMBTFIR2 {
     // Run the point-defense beam portion of final fire without presentation.
     void Final_Beam_Fire(game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, int16_t missile_idx, int16_t offset_x, int16_t offset_y, bool seeking,
-        bool in_nebula, const CMBTAI::s_flyer_loadout& loadout,
-        void (&retarget)(game::s_combat_context&, int16_t));
+        bool in_nebula, const CMBTAI::s_flyer_loadout& loadout);
 
     void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count);
     void Kill_Crew(s_combat_data& ship, int16_t kill_count);
@@ -222,7 +211,6 @@ namespace CMBTFIR2 {
     void __cdecl Apply_Internal_Damage(int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count, int16_t flag);
     struct s_tactical_damage_environment {
         int16_t in_nebula = 0;
-        void (*clear_trace)() = nullptr;
     };
     s_tactical_damage_environment Live_Damage_Environment();
     void Apply_Internal_Damage(game::s_game_state& world, game::s_combat_context& combat,

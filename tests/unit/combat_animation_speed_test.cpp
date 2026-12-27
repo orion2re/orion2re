@@ -189,46 +189,50 @@ DOCTEST_TEST_CASE("rotation rules ignore cached screen coordinates after a camer
     }
 }
 
-DOCTEST_TEST_CASE("arena rotation advances pursuers before impact and skips a retargeted hit") {
-    std::array<s_combat_data, 3> units{};
-    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
-    auto arena = std::make_unique<game::s_combat_context>();
-    arena->combat_data = units.data();
-    arena->missile = flyers.data();
-    arena->combat_total_ship_count = units.size();
-    units[1].facing_dir = 15;
-    units[1].current_speed = 1;
-    for (int i : {2, 6}) {
-        flyers[i].type = WEAPON_NUCLEAR_MISSILE;
-        flyers[i].target_unit_idx = 1;
-        flyers[i].speed = 80;
-    }
-    struct s_effects {
-        std::vector<int>& order;
-        bool move_flyer(game::s_combat_context&, int16_t index, int16_t, int16_t, int16_t speed) const {
-            DOCTEST_CHECK(speed == 400);
-            order.push_back(index);
-            return true;
-        }
-        void resolve_flyer(game::s_combat_context& combat, int16_t index, int16_t, int16_t) const {
-            order.push_back(-index);
-            combat.missile[6].target_unit_idx = 2;
-        }
-        bool is_dead(const game::s_combat_context&, int16_t) const { return false; }
-        void defensive_fire(game::s_combat_context&, int16_t, int16_t, int16_t, int16_t, int16_t) const {
-            order.push_back(102);
-        }
-    };
-    std::vector<int> order;
-    const auto live_turn = game::current_combat.combat_turn;
-    const auto live_units = game::current_combat.combat_data;
-    CMBTMOV1::Rotate_Tactical_Unit(*arena, 1, 0, 210, 210, s_effects{order},
-        [&] { order.push_back(100); }, [&] { order.push_back(101); });
-    DOCTEST_CHECK(order == std::vector<int>{100, 2, 6, 101, -2, 102});
-    DOCTEST_CHECK((units[1].facing_dir == 0));
-    DOCTEST_CHECK((flyers[6].target_unit_idx == 2));
-    DOCTEST_CHECK(game::current_combat.combat_turn == live_turn);
-    DOCTEST_CHECK(game::current_combat.combat_data == live_units);
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation probe keeps the last safe facing and restores direct flyer motion") {
+    Set_Target_Stack(1);
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 20;
+    test::s_saved_value radius{MOX::missile_hit_radius[0]};
+    MOX::missile_hit_radius[0] = 12;
+    auto& flyer = missiles[3];
+    flyer.x = 229;
+    flyer.speed = 10;
+    flyer.travel_dist = 20;
+    flyer.facing_dir = 5;
+    int16_t facing = 3;
+    DOCTEST_CHECK(CMBTMOV1::Rotate_Ship_Until_Impact(1, &facing) == 1);
+    DOCTEST_CHECK(facing == 1);
+    DOCTEST_CHECK((flyer.x == 229 && flyer.y == 210 && flyer.travel_dist == 20 && flyer.facing_dir == 5));
+    DOCTEST_CHECK((combat[1].facing_dir == 0));
+    // This probe never restored the recorded approach point.
+    DOCTEST_CHECK(game::current_combat.incoming_valid[3]);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "rotation presents all moved pursuers before resolving impacts") {
+    Set_Target_Stack(1);
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 20;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].natural_mods = 0;
+    test::s_saved_value radius{MOX::missile_hit_radius[0]};
+    MOX::missile_hit_radius[0] = 12;
+    combat[1].facing_dir = 15;
+    combat[1].marine_count = 0xFF;
+    combat[2].ai_range_tactic = 0;
+    missiles[3].x = 225;
+    missiles[3].speed = 10;
+    missiles[3].travel_dist = 20;
+    missiles[6] = missiles[3];
+    int frames = 0;
+    CMBTMOV1::Rotate_Live_Unit(1, 0, 210, 210, [] {}, [&] {
+        ++frames;
+        DOCTEST_CHECK((missiles[3].x == 220 && missiles[6].x == 220));
+        DOCTEST_CHECK((combat[1].armor_remaining == 1000));
+    });
+    DOCTEST_CHECK(frames == 1);
+    DOCTEST_CHECK((combat[1].facing_dir == 0));
+    DOCTEST_CHECK((combat[1].armor_remaining == 960));
+    DOCTEST_CHECK((missiles[3].type == WEAPON_NO_WEAPONS && missiles[6].type == WEAPON_NO_WEAPONS));
 }
 
 DOCTEST_TEST_CASE("supplied flyer travel resolves interceptors before the parent clamps its approach") {
@@ -258,7 +262,6 @@ DOCTEST_TEST_CASE("supplied flyer travel resolves interceptors before the parent
             DOCTEST_CHECK((combat.missile[0].x == 10));
             combat.missile[index].type = 0;
         },
-        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("non-dissipating flyer retired"); },
     };
     DOCTEST_CHECK(CMBTMIS::Move_Missile(*world, *arena, ordnance, 0, 10, 0, 10, effects) == 1);
     DOCTEST_CHECK((flyers[5].type == 0));
@@ -272,32 +275,17 @@ DOCTEST_TEST_CASE("supplied flyer travel resolves interceptors before the parent
     DOCTEST_CHECK(game::current_combat.incoming_valid[0] == live_bearing);
 }
 
-DOCTEST_TEST_CASE("arena translation resolves effects at the fixed step and stops after lethal fire") {
-    std::array<s_combat_data, 2> units{};
-    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
-    auto arena = std::make_unique<game::s_combat_context>();
-    arena->combat_data = units.data();
-    arena->missile = flyers.data();
-    arena->combat_total_ship_count = units.size();
-    struct s_effects {
-        std::vector<int16_t>& fire_x;
-        bool move_flyer(game::s_combat_context&, int16_t, int16_t, int16_t, int16_t) const { return false; }
-        void resolve_flyer(game::s_combat_context&, int16_t, int16_t, int16_t) const {}
-        bool is_dead(const game::s_combat_context& combat, int16_t unit) const {
-            return combat.combat_data[unit].unit_status == 5;
-        }
-        void defensive_fire(game::s_combat_context& combat, int16_t unit,
-            int16_t x, int16_t, int16_t, int16_t) const {
-            fire_x.push_back(x);
-            if (fire_x.size() == 2) combat.combat_data[unit].unit_status = 5;
-        }
-    };
-    std::vector<int16_t> fire_x, frames;
-    CMBTMOV1::Translate_Tactical_Unit(*arena, 1, 0, 0, 20, 0, 0, 0, s_effects{fire_x},
-        [&](int16_t x, int16_t, int16_t, bool) { frames.push_back(x); });
-    DOCTEST_CHECK(fire_x == std::vector<int16_t>{2, 8});
-    DOCTEST_CHECK(frames == std::vector<int16_t>{2, 4, 6, 8});
-    DOCTEST_CHECK(units[1].unit_status == 5);
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "translation rolls defensive fire on step one and every third step thereafter") {
+    std::vector<int16_t> frames;
+    combat[2].x = 12;
+    const auto one_roll = Seed_After_Rolls(1);
+    const auto two_rolls = Seed_After_Rolls(2);
+    CMBTMOV1::Translate_Live_Unit(1, 200, 200, 210, 200, 10, 10,
+        [&](int16_t x, int16_t, int16_t, bool) {
+            frames.push_back(x);
+            DOCTEST_CHECK(game_random::Get_Random_Seed() == (x == 202 ? 42 : x <= 208 ? one_roll : two_rolls));
+        });
+    DOCTEST_CHECK(frames == std::vector<int16_t>{202, 204, 206, 208, 210});
 }
 
 DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in every mode") {
@@ -662,14 +650,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live 
     arena->combat_total_ship_count = units.size();
     arena->missile = flyers.data();
     const CMBTMIS::s_unit_impact_effects effects{
-        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }, nullptr,
+        nullptr,
         [](game::s_game_state& world, game::s_combat_context& combat, int16_t ship, int16_t flyer,
             const CMBTMIS::s_unit_impact_site& site) {
             const int16_t ordnance[15]{100, 100};
             const int16_t no_fighter_loadout[9]{};
-            const auto retarget = +[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); };
             CMBTFIR2::Final_Beam_Fire(world, combat, ship, flyer, site.target_offset_x, site.target_offset_y,
-                site.is_seeking, false, {ordnance, no_fighter_loadout, no_fighter_loadout}, *retarget);
+                site.is_seeking, false, {ordnance, no_fighter_loadout, no_fighter_loadout});
         },
     };
     const int16_t ordnance[15]{100, 100};
@@ -827,7 +814,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     arena->attacking_faction = MOX::attacking_faction;
     arena->defending_faction = MOX::defending_faction;
     const CMBTAI::s_flyer_loadout loadout{MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type};
-    const CMBTMIS::s_unit_impact_effects effects{*+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected landing retarget"); }};
+    const CMBTMIS::s_unit_impact_effects effects{};
     const auto impact = CMBTMIS::Resolve_Fighter_Impact(*world, *arena, 3, loadout, {210, 210, 10, 10}, {}, effects);
     DOCTEST_CHECK(impact.struck);
     DOCTEST_CHECK(impact.damage.absorbed == (intercept ? 1 : 100));
@@ -850,96 +837,35 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter strikes and return match the 
     DOCTEST_CHECK(bay.count == 1);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private destruction transfers crystal escorts and clears arena links before notifying") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
-    auto arena = std::make_unique<game::s_combat_context>();
-    std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
-    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
-    arena->combat_data = units.data();
-    arena->combat_total_ship_count = units.size();
-    arena->missile = flyers.data();
-    arena->attacking_faction = game::owner_slot{0};
-    arena->defending_faction = game::owner_slot{11};
-    units[1].previous_owner = units[1].owner = game::owner_slot{11};
-    units[1].is_retreating = 1;
-    units[1].plasma_web_damage = 12;
-    units[2].owner = game::owner_slot{11};
-    units[2].stasis_source_idx = 1;
-    units[3].x = 20;
-    units[3].black_hole_source_idx = 2;
-    units[3].black_hole_flag = 1;
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live destruction transfers crystal escorts and clears arena links") {
+    MOX::combat_total_ship_count = 4;
+    MOX::defending_faction = game::owner_slot{11};
+    MOX::cur_ship = -1;
+    MOX::order_info_flag = 1;
+    combat[1].previous_owner = combat[1].owner = game::owner_slot{11};
+    combat[1].is_retreating = 1;
+    combat[1].plasma_web_damage = 12;
+    combat[2].owner = game::owner_slot{11};
+    combat[2].stasis_source_idx = 1;
+    combat[3].owner = game::owner_slot{1};
+    combat[3].x = 20;
+    combat[3].black_hole_source_idx = 2;
+    combat[3].black_hole_flag = 1;
     for (int i : {2, 3}) {
-        flyers[i].type = WEAPON_NUCLEAR_MISSILE;
-        flyers[i].target_unit_idx = 1;
-        flyers[i].source_unit_idx = i == 2 ? 1 : 3;
+        missiles[i].type = WEAPON_NUCLEAR_MISSILE;
+        missiles[i].target_unit_idx = 1;
+        missiles[i].source_unit_idx = i == 2 ? 1 : 3;
     }
-    int16_t ordnance[15]{100, 100};
-    const CMBTFIRE::s_ship_destruction_effects effects{
-        *+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
-            DOCTEST_FAIL("ordinary destruction should not run a blast");
-        },
-        [](const game::s_combat_context& combat, int16_t ship, int16_t death, int16_t killer) {
-            DOCTEST_CHECK(ship == 1);
-            DOCTEST_CHECK(death == 1);
-            DOCTEST_CHECK(killer == 3);
-            DOCTEST_CHECK(combat.combat_data[1].unit_status == 5);
-            DOCTEST_CHECK((combat.combat_data[2].stasis_source_idx == COMBAT_SHIP_NONE));
-            DOCTEST_CHECK(combat.combat_data[2].owner == game::owner_slot{0});
-            DOCTEST_CHECK_FALSE(combat.combat_data[3].black_hole_flag);
-            DOCTEST_CHECK((combat.missile[2].type == WEAPON_NO_WEAPONS));
-            DOCTEST_CHECK((combat.missile[3].type == WEAPON_NO_WEAPONS));
-            DOCTEST_CHECK(combat.combat_grid[10][10] == -1);
-            DOCTEST_CHECK(combat.combat_grid[17][10] == 2);
-        },
-    };
-    DOCTEST_CHECK(CMBTFIRE::Destroy_Tactical_Ship(*world, *arena, 1, 1, 3, ordnance, effects));
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Destroy_Tactical_Ship(*world, *arena, 1, 1, 3, ordnance, effects));
-    DOCTEST_CHECK(units[1].is_retreating == 0);
-    DOCTEST_CHECK((units[1].plasma_web_damage == 0));
-    DOCTEST_CHECK(combat[1].unit_status == 0);
-    DOCTEST_CHECK(combat[2].owner == game::owner_slot{1});
-}
-
-DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private blast runs before source removal and guards reentrant destruction") {
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
-    auto arena = std::make_unique<game::s_combat_context>();
-    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
-    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
-    arena->combat_data = units.data();
-    arena->combat_total_ship_count = units.size();
-    arena->missile = flyers.data();
-    units[1].combat_status_flags = 1;
-    units[2].stasis_source_idx = 1;
-    int16_t ordnance[15]{100, 100};
-    const CMBTFIRE::s_ship_destruction_effects effects{
-        *+[](game::s_game_state& world, game::s_combat_context& combat, int16_t ship, int16_t type, int16_t damage) {
-            DOCTEST_CHECK(ship == 1);
-            DOCTEST_CHECK(type == 3);
-            DOCTEST_CHECK(damage == CMBTFIR2::Damage_From_Ship_Exploding(combat.combat_data[1]));
-            DOCTEST_CHECK(combat.combat_data[1].unit_status == 0);
-            DOCTEST_CHECK((combat.combat_data[2].stasis_source_idx == COMBAT_SHIP_NONE));
-            int16_t ordnance[15]{100, 100};
-            const CMBTFIRE::s_ship_destruction_effects nested{
-                *+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
-                    DOCTEST_FAIL("unexpected nested blast");
-                }, [](const game::s_combat_context& combat, int16_t ship, int16_t, int16_t) {
-                    DOCTEST_CHECK(ship == 2);
-                    DOCTEST_CHECK(combat.combat_data[1].unit_status == 0);
-                },
-            };
-            DOCTEST_CHECK_FALSE(CMBTFIRE::Destroy_Tactical_Ship(world, combat, 1, 3, 2, ordnance, nested));
-            DOCTEST_CHECK(CMBTFIRE::Destroy_Tactical_Ship(world, combat, 2, 1, 1, ordnance, nested));
-        }, [](const game::s_combat_context& combat, int16_t ship, int16_t, int16_t) {
-            DOCTEST_CHECK(ship == 1);
-            DOCTEST_CHECK(combat.combat_data[1].unit_status == 5);
-            DOCTEST_CHECK(combat.combat_data[2].unit_status == 5);
-        },
-    };
-    DOCTEST_CHECK(CMBTFIRE::Destroy_Tactical_Ship(*world, *arena, 1, 3, 2, ordnance, effects));
-    DOCTEST_CHECK(units[1].combat_status_flags == 1);
-    DOCTEST_CHECK(units[2].combat_status_flags == 0);
-    DOCTEST_CHECK(combat[1].unit_status == 0);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+    CMBTFIRE::Destroy_Ship_By(1, 200, 200, 1, 3);
+    DOCTEST_CHECK(combat[1].unit_status == 5);
+    DOCTEST_CHECK(combat[1].is_retreating == 0);
+    DOCTEST_CHECK((combat[1].plasma_web_damage == 0));
+    DOCTEST_CHECK((combat[2].stasis_source_idx == COMBAT_SHIP_NONE));
+    DOCTEST_CHECK(combat[2].owner == game::owner_slot{0});
+    DOCTEST_CHECK_FALSE(combat[3].black_hole_flag);
+    DOCTEST_CHECK((missiles[2].type == WEAPON_NO_WEAPONS && missiles[3].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(MOX::combat_grid[10][10] == -1);
+    DOCTEST_CHECK(MOX::combat_grid[17][10] == 2);
 }
 
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
@@ -963,18 +889,15 @@ DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     arena->fighter_pursuit[5].valid = true;
     arena->fighter_pursuit[5].target_is_missile = true;
     arena->fighter_pursuit[5].target_idx = 2;
-    const auto retarget = +[](game::s_combat_context& combat, int16_t i) {
-        DOCTEST_CHECK(i == 5);
-        DOCTEST_CHECK((combat.missile[2].type == 0));
-        DOCTEST_CHECK_FALSE(combat.fighter_pursuit[i].valid);
-        combat.missile[i].target_unit_idx = 1;
-    };
+    flyers[5].type = WEAPON_NUCLEAR_MISSILE;
+    const auto world = std::make_unique<game::s_game_state>();
     const auto live_flyers = game::current_combat.missile;
-    DOCTEST_REQUIRE(CMBTMIS::Try_Land_Returning_Flyer(*arena, 2, *retarget));
+    DOCTEST_REQUIRE(CMBTMIS::Try_Land_Returning_Flyer(*world, *arena, 2));
     DOCTEST_CHECK(bay.count == 3);
     DOCTEST_CHECK(bay.ammo == 1);
     DOCTEST_CHECK_FALSE(arena->incoming_valid[2]);
-    DOCTEST_CHECK((flyers[5].target_unit_idx == 1));
+    DOCTEST_CHECK((flyers[5].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK_FALSE(arena->fighter_pursuit[5].valid);
     DOCTEST_CHECK(game::current_combat.missile == live_flyers);
 }
 
@@ -1179,52 +1102,34 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "internal computer damage recomputes p
     DOCTEST_CHECK((combat[1].tac_val_attack == 0));
 }
 
-DOCTEST_TEST_CASE("defensive fire dispatch filters weapons and stops after the target dies") {
-    auto world = std::make_unique<game::s_game_state>();
-    world->random_seed = 146;
-    auto expected = std::make_unique<game::s_game_state>(*world);
-    auto arena = std::make_unique<game::s_combat_context>();
-    std::array<s_combat_data, 4> units{};
-    arena->combat_data = units.data();
-    arena->combat_total_ship_count = units.size();
-    test::s_saved_value saved_fire{CMBTFIR2::defensive_fire};
-    test::s_saved_value saved_laser{TECHDATA::weapons[WEAPON_LASER_CANNON]};
-    TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
-    CMBTFIR2::defensive_fire.alternate_enabled = 1;
-    CMBTFIR2::defensive_fire.alternate_chance[0] = 100;
-    CMBTFIR2::defensive_fire.maximum_range = 1;
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live defensive fire restores weapon masks and stops after a lethal shot") {
+    Set_Beam(0, 1);
+    Set_Beam(1, 1);
+    MOX::combat_total_ship_count = 4;
+    MOX::cur_ship = -1;
+    std::ranges::fill(CMBTFIR2::defensive_fire.alternate_chance, 100);
     for (int i : {2, 3}) {
-        auto& unit = units[i];
+        auto& unit = combat[i];
+        unit.x = 12 + i;
         unit.owner = game::owner_slot{1};
-        unit.stasis_source_idx = COMBAT_SHIP_NONE;
         unit.ai_range_tactic = 4;
-        unit.weapons[0].weapon_id = WEAPON_LASER_CANNON;
-        unit.weapons[0].active = 0;
-        unit.weapons[1].weapon_id = WEAPON_LASER_CANNON;
-        for (int slot = 1; slot < 8; ++slot) unit.weapons[slot].active = -1;
+        unit.tac_val_attack = 100;
+        unit.weapons[0] = combat[1].weapons[0];
+        unit.weapons[1] = combat[1].weapons[1];
+        unit.weapons[1].active = -1;
     }
-    const CMBTFIR2::s_defensive_fire_effects effects{
-        *+[](const game::s_combat_context& combat, int16_t target) { return combat.combat_data[target].unit_status == 5; },
-        *+[](const game::s_combat_context&, int16_t, int16_t, int16_t, int16_t) -> int16_t { return 1; },
-        *+[](const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t slot, int16_t, int16_t) -> int16_t {
-            DOCTEST_CHECK(slot == 0);
-            return 10;
-        },
-        *+[](game::s_game_state&, game::s_combat_context& combat, int16_t attacker, int16_t target, int16_t, int16_t) {
-            DOCTEST_CHECK(attacker == 2);
-            DOCTEST_CHECK(combat.combat_data[attacker].weapons[0].active == 1);
-            DOCTEST_CHECK(combat.combat_data[attacker].weapons[1].active == -1);
-            combat.combat_data[target].unit_status = 5;
-        },
-    };
-    game_random::Random(*expected, 100);
-    const auto live_seed = game_random::Get_Random_Seed();
-    CMBTFIR2::Defensive_Fire_Check(*world, *arena, false, 1, 0, 0, effects);
-    DOCTEST_CHECK(units[1].unit_status == 5);
-    DOCTEST_CHECK(units[2].weapons[0].active == 0);
-    DOCTEST_CHECK(units[2].weapons[1].active == -1);
-    DOCTEST_CHECK(world->random_seed == expected->random_seed);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
+    combat[1].armor_remaining = 0;
+    combat[1].structure_max = 1;
+    combat[1].drive_current_hits = 0;
+    combat[1].ftl_type = DRIVE_NO_DRIVE;
+    combat[1].marine_count = 0xFF;
+    CMBTFIR2::Defensive_Fire_Check(1, 200, 200, 200, 200);
+    DOCTEST_CHECK(combat[1].unit_status == 5);
+    DOCTEST_CHECK(combat[2].weapons[0].active == 1);
+    DOCTEST_CHECK(combat[2].weapons[0].shots_left == 0);
+    DOCTEST_CHECK(combat[2].weapons[1].active == -1);
+    DOCTEST_CHECK(combat[2].weapons[1].shots_left == 1);
+    DOCTEST_CHECK(combat[3].weapons[0].shots_left == 1);
 }
 
 DOCTEST_TEST_CASE("beam FX lookup handles a full reflected volley without a spare terminator") {
@@ -1350,8 +1255,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live lau
     const CMBTMIS::s_tactical_launch launch{{210, 210, 350, 210}, false,
         {*+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
             DOCTEST_FAIL("distant launch resolved an impact");
-        }, *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected range expiration"); }},
-        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }};
+        }}};
     const auto bearing = CMBTDRW1::Relative_Bearing(1, 2);
     const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(1, 2),
         CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)), CMBTFIRE::Facing_Shield(bearing)};
@@ -1400,14 +1304,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private missile launch resolves a rea
     arena->missile = flyers.data();
     const CMBTMIS::s_tactical_launch launch{{210, 210, 230, 210}, false,
         {*+[](game::s_game_state& world, game::s_combat_context& arena, int16_t flyer, int16_t x, int16_t y) {
-            const auto retarget = +[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); };
             const auto result = CMBTMIS::Resolve_Unit_Ordnance_Impact(world, arena, flyer,
-                MOX::ordnance_bonus, {x, y, 10, 10}, {}, {*retarget});
+                MOX::ordnance_bonus, {x, y, 10, 10}, {}, {});
             DOCTEST_CHECK(result.reached_volley);
             DOCTEST_CHECK(result.damage.absorbed == 40);
             DOCTEST_CHECK(result.death_type == 0);
-        }, *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected range expiration"); }},
-        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }};
+        }}};
     const auto result = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, WEAPON_FIRING_ARC_ALL_SECTORS,
         {1, 0, 0}, MOX::ordnance_bonus, {}, launch);
     DOCTEST_CHECK(result.shots_fired == 1);
@@ -1446,7 +1348,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private ordnance runs lightning befor
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
     struct_::Set_Bit_Field(units[2].special_device_flags, SPECIAL_LIGHTNING_FIELD);
     const CMBTMIS::s_unit_impact_effects effects{
-        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }, nullptr,
+        nullptr,
         [](game::s_game_state&, game::s_combat_context& arena, int16_t target, int16_t flyer,
             const CMBTMIS::s_unit_impact_site& site) {
             DOCTEST_CHECK(target == 2);
