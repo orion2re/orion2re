@@ -48,15 +48,19 @@ namespace CMBTMIS {
     }
 
     void Clear_Fighter_Slot_History(int16_t missile_idx) {
-        fighter_pursuit[missile_idx] = {};
-        memset(failed_fighter_targets[missile_idx], 0, sizeof(failed_fighter_targets[missile_idx]));
+        Clear_Fighter_Slot_History(game::current_combat, missile_idx);
+    }
+
+    void Clear_Fighter_Slot_History(game::s_combat_context& combat, int16_t missile_idx) {
+        combat.fighter_pursuit[missile_idx] = {};
+        std::ranges::fill(combat.failed_fighter_targets[missile_idx], game::s_failed_fighter_target{});
         for (int i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            for (s_failed_fighter_target& entry : failed_fighter_targets[i]) {
+            for (auto& entry : combat.failed_fighter_targets[i]) {
                 if (entry.valid && entry.target_is_missile && entry.target_idx == missile_idx) entry = {};
             }
-            if (fighter_pursuit[i].valid && fighter_pursuit[i].target_is_missile &&
-                fighter_pursuit[i].target_idx == missile_idx) {
-                fighter_pursuit[i] = {};
+            auto& history = combat.fighter_pursuit[i];
+            if (history.valid && history.target_is_missile && history.target_idx == missile_idx) {
+                history = {};
             }
         }
     }
@@ -418,18 +422,32 @@ namespace CMBTMIS {
     }
 
     void __cdecl Kill_Missile(int16_t missile_idx) {
-        incoming_valid[missile_idx] = false;
-        Clear_Fighter_Slot_History(missile_idx);
+        const auto retarget = +[](game::s_combat_context&, int16_t index) { Retarget_Missile(index); };
+        Kill_Missile(game::current_combat, missile_idx, *retarget);
+    }
+
+    void Kill_Missile(game::s_combat_context& combat, int16_t missile_idx,
+        void (&retarget)(game::s_combat_context&, int16_t)) {
+        combat.incoming_valid[missile_idx] = false;
+        Clear_Fighter_Slot_History(combat, missile_idx);
         // Clear the missile data structure
-        memset(&MOX::missile[missile_idx], 0, sizeof(s_missile));
+        memset(&combat.missile[missile_idx], 0, sizeof(s_missile));
 
         // Scan for all active anti-missile rockets that were targeting this missile
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            if (MOX::missile[i].target_unit_idx == missile_idx &&
-                MOX::missile[i].target_is_missile == 1) {
-                Retarget_Missile(i);
+            if (combat.missile[i].target_unit_idx == missile_idx && combat.missile[i].target_is_missile == 1) {
+                retarget(combat, i);
             }
         }
+    }
+
+    bool Try_Land_Returning_Flyer(game::s_combat_context& combat, int16_t missile_idx,
+        void (&retarget)(game::s_combat_context&, int16_t)) {
+        const auto& flyer = combat.missile[missile_idx];
+        if (flyer.is_active != 1 || flyer.target_is_missile != 0 || flyer.target_unit_idx != flyer.source_unit_idx) return false;
+        Land_Returning_Fighters(&combat.combat_data[flyer.source_unit_idx], flyer.type, flyer.quantity / 4);
+        Kill_Missile(combat, missile_idx, retarget);
+        return true;
     }
 
     void __cdecl Apply_Beam_Volley_To_Missile(int16_t missile_idx, const s_beam_fx_entry* fx_entries) {

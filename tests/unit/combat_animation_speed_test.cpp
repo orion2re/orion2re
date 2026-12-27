@@ -516,6 +516,127 @@ DOCTEST_TEST_CASE("real point defence destroys an incoming missile stack without
     DOCTEST_CHECK((state.combat[1].weapons[0].active == 1));
 }
 
+DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 2> units{};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    auto& bay = units[1].weapons[0];
+    bay.weapon_id = WEAPON_INTERCEPTOR;
+    units[1].weapon_hits[0] = 8;
+    units[1].weapon_hits_per_unit[0] = 2;
+    flyers[2].type = WEAPON_INTERCEPTOR;
+    flyers[2].quantity = 12;
+    flyers[2].source_unit_idx = flyers[2].target_unit_idx = 1;
+    flyers[2].is_active = 1;
+    flyers[5].target_is_missile = 1;
+    flyers[5].target_unit_idx = 2;
+    arena->incoming_valid[2] = true;
+    arena->fighter_pursuit[5].valid = true;
+    arena->fighter_pursuit[5].target_is_missile = true;
+    arena->fighter_pursuit[5].target_idx = 2;
+    const auto retarget = +[](game::s_combat_context& combat, int16_t i) {
+        DOCTEST_CHECK(i == 5);
+        DOCTEST_CHECK((combat.missile[2].type == 0));
+        DOCTEST_CHECK_FALSE(combat.fighter_pursuit[i].valid);
+        combat.missile[i].target_unit_idx = 1;
+    };
+    const auto live_flyers = game::current_combat.missile;
+    DOCTEST_REQUIRE(CMBTMIS::Try_Land_Returning_Flyer(*arena, 2, *retarget));
+    DOCTEST_CHECK(bay.count == 3);
+    DOCTEST_CHECK(bay.ammo == 1);
+    DOCTEST_CHECK_FALSE(arena->incoming_valid[2]);
+    DOCTEST_CHECK((flyers[5].target_unit_idx == 1));
+    DOCTEST_CHECK(game::current_combat.missile == live_flyers);
+}
+
+DOCTEST_TEST_CASE("ordnance volley draws from the supplied world and dispatches all envelope arcs in order") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->random_seed = 145;
+    auto expected = std::make_unique<game::s_game_state>(*world);
+    test::s_saved_value saved_defense{CMBTMIS::missile_defense};
+    CMBTMIS::missile_defense.displacement_device_missiles_miss_percent = 0;
+    CMBTMIS::missile_defense.cloaking_device_missile_defense = 0;
+    CMBTMIS::missile_defense.cloaking_device_missile_miss_percent = 0;
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 2> units{};
+    std::array<s_missile, 1> flyers{};
+    arena->combat_data = units.data();
+    arena->missile = flyers.data();
+    flyers[0].quantity = 2;
+    units[1].special_status_flag = 1;
+    struct_::Set_Bit_Field(units[1].special_device_flags, SPECIAL_DISPLACEMENT_DEVICE);
+    const CMBTMIS::s_ordnance_impact_effects effects{
+        *+[](const game::s_combat_context&, int16_t) { return true; },
+        *+[](game::s_game_state&, game::s_combat_context& combat, const CMBTMIS::s_ordnance_impact& hit,
+            int16_t arc, int16_t& absorbed, int16_t& internal) {
+            DOCTEST_CHECK(arc == combat.cur_ship);
+            DOCTEST_CHECK(hit.target == 1);
+            DOCTEST_CHECK(absorbed == 12);
+            ++combat.cur_ship;
+            internal = 3;
+            combat.missile[0].quantity = 0; // Finish this hit, but don't roll for a second missile.
+        },
+    };
+    const auto live_seed = game_random::Get_Random_Seed();
+    for (int i = 0; i < 3; ++i) game_random::Random(*expected, 100);
+    const auto result = CMBTMIS::Resolve_Ordnance_Volley(*world, *arena, 0,
+        {1, 2, 12, 0, WEAPON_MOD_FLAG_ENVELOPING, 0}, effects);
+    DOCTEST_CHECK(world->random_seed == expected->random_seed);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
+    DOCTEST_CHECK((arena->cur_ship == 4 && result.absorbed == 48 && result.internal == 12));
+}
+
+DOCTEST_TEST_CASE("defensive fire dispatch filters weapons and stops after the target dies") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->random_seed = 146;
+    auto expected = std::make_unique<game::s_game_state>(*world);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 4> units{};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    test::s_saved_value saved_fire{CMBTFIR2::defensive_fire};
+    test::s_saved_value saved_laser{TECHDATA::weapons[WEAPON_LASER_CANNON]};
+    TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
+    CMBTFIR2::defensive_fire.alternate_enabled = 1;
+    CMBTFIR2::defensive_fire.alternate_chance[0] = 100;
+    CMBTFIR2::defensive_fire.maximum_range = 1;
+    for (int i : {2, 3}) {
+        auto& unit = units[i];
+        unit.owner = game::owner_slot{1};
+        unit.stasis_source_idx = COMBAT_SHIP_NONE;
+        unit.ai_range_tactic = 4;
+        unit.weapons[0].weapon_id = WEAPON_LASER_CANNON;
+        unit.weapons[0].active = 0;
+        unit.weapons[1].weapon_id = WEAPON_LASER_CANNON;
+        for (int slot = 1; slot < 8; ++slot) unit.weapons[slot].active = -1;
+    }
+    const CMBTFIR2::s_defensive_fire_effects effects{
+        *+[](const game::s_combat_context& combat, int16_t target) { return combat.combat_data[target].unit_status == 5; },
+        *+[](const game::s_combat_context&, int16_t, int16_t, int16_t, int16_t) -> int16_t { return 1; },
+        *+[](const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t slot, int16_t, int16_t) -> int16_t {
+            DOCTEST_CHECK(slot == 0);
+            return 10;
+        },
+        *+[](game::s_game_state&, game::s_combat_context& combat, int16_t attacker, int16_t target, int16_t, int16_t) {
+            DOCTEST_CHECK(attacker == 2);
+            DOCTEST_CHECK(combat.combat_data[attacker].weapons[0].active == 1);
+            DOCTEST_CHECK(combat.combat_data[attacker].weapons[1].active == -1);
+            combat.combat_data[target].unit_status = 5;
+        },
+    };
+    game_random::Random(*expected, 100);
+    const auto live_seed = game_random::Get_Random_Seed();
+    CMBTFIR2::Defensive_Fire_Check(*world, *arena, false, 1, 0, 0, effects);
+    DOCTEST_CHECK(units[1].unit_status == 5);
+    DOCTEST_CHECK(units[2].weapons[0].active == 0);
+    DOCTEST_CHECK(units[2].weapons[1].active == -1);
+    DOCTEST_CHECK(world->random_seed == expected->random_seed);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == live_seed);
+}
+
 DOCTEST_TEST_CASE("beam FX lookup handles a full reflected volley without a spare terminator") {
     s_beam_fx_entry volley[16] = {};
     for (int16_t slot = 0; slot < 8; ++slot) {

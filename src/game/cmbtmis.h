@@ -181,6 +181,22 @@ namespace CMBTMIS {
         int16_t x,
         int16_t y,
         bool is_seeking = false);
+    struct s_ordnance_impact {
+        int16_t target;
+        int16_t shield;
+        int16_t damage;
+        int16_t evade;
+        uint16_t specials;
+        uint16_t weapon_flags;
+    };
+    struct s_ordnance_damage { int16_t absorbed; int16_t internal; };
+    struct s_ordnance_impact_effects {
+        bool (&enveloping_applies)(const game::s_combat_context&, int16_t);
+        void (&apply)(game::s_game_state&, game::s_combat_context&, const s_ordnance_impact&,
+            int16_t arc, int16_t& absorbed, int16_t& internal);
+    };
+    s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects);
 
     /** Returns whether the current target for a missile is still valid and alive. */
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx);
@@ -202,6 +218,10 @@ namespace CMBTMIS {
 
     /** Clears a missile entry and retargets anti-missile rockets that were tracking it. */
     void __cdecl Kill_Missile(int16_t missile_idx);
+    void Kill_Missile(game::s_combat_context& combat, int16_t missile_idx,
+        void (&retarget)(game::s_combat_context&, int16_t));
+    bool Try_Land_Returning_Flyer(game::s_combat_context& combat, int16_t missile_idx,
+        void (&retarget)(game::s_combat_context&, int16_t));
 
     /** Removes the missiles a beam volley destroyed from the target stack, in volley order.
      *  @param missile_idx Missile stack the volley fired at.

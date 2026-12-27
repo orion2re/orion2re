@@ -219,6 +219,38 @@ namespace CMBTMIS {
             target_y);
     }
 
+    s_ordnance_damage Resolve_Ordnance_Volley(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, const s_ordnance_impact& hit, const s_ordnance_impact_effects& effects) {
+        auto& flyer = combat.missile[missile_idx];
+        const auto& target = combat.combat_data[hit.target];
+        s_ordnance_damage total{};
+        for (int16_t shot = 0; shot < flyer.quantity; ++shot) {
+            int16_t roll = game_random::Random(world, 100);
+            if (COMBINIT::Has_Operational_Combat_Special(target, SPECIAL_DISPLACEMENT_DEVICE) &&
+                Missile_Defense_Roll_Succeeds(game_random::Random(world, 100), missile_defense.displacement_device_missiles_miss_percent)) {
+                roll = -1000;
+            }
+            if (target.special_status_flag == 1 && missile_defense.cloaking_device_missile_defense == 0 &&
+                Missile_Defense_Roll_Succeeds(game_random::Random(world, 100), missile_defense.cloaking_device_missile_miss_percent)) {
+                roll = -1000;
+            }
+            if (hit.evade >= roll) continue;
+            const auto apply = [&](int16_t arc) {
+                int16_t absorbed = hit.damage;
+                int16_t internal = 0;
+                effects.apply(world, combat, hit, arc, absorbed, internal);
+                total.absorbed += absorbed;
+                total.internal += internal;
+            };
+            if ((hit.specials & WEAPON_MOD_FLAG_ENVELOPING) && effects.enveloping_applies(combat, hit.target)) {
+                for (int16_t arc = 0; arc < 4; ++arc) apply(arc);
+            } else {
+                apply(hit.shield);
+            }
+        }
+        return total;
+    }
+
     int16_t __cdecl Resolve_Missile(
         int16_t missile_idx,
         int16_t x,
@@ -233,20 +265,14 @@ namespace CMBTMIS {
             return 0;
         }
 
-        int16_t source_unit_idx = missile->source_unit_idx;
         int16_t target_unit_idx = missile->target_unit_idx;
         int16_t type = missile->type;
         uint16_t specials = missile->specials;
         int16_t target_is_missile = missile->target_is_missile;
         const bool targets_missile = target_is_missile != 0;
 
-        if (target_unit_idx == source_unit_idx && target_is_missile == 0) {
-            int16_t reload_count = missile->quantity / 4;
-            Land_Returning_Fighters(
-                &MOX::combat_data[source_unit_idx], type, reload_count);
-            Kill_Missile(missile_idx);
-            return 0;
-        }
+        const auto retarget = +[](game::s_combat_context&, int16_t index) { Retarget_Missile(index); };
+        if (Try_Land_Returning_Flyer(game::current_combat, missile_idx, *retarget)) return 0;
 
         if (!Is_Missile_Target_Alive(missile_idx)) {
             return 0;
@@ -255,7 +281,6 @@ namespace CMBTMIS {
         int16_t shield_idx = 0;
         int16_t evade = 0;
         uint16_t weapon_flags = TECHDATA::weapons[type].natural_mods;
-        uint16_t applied_hits = 0;
         int16_t shield_hit_dir = 0;
 
         if (target_is_missile == 0) {
@@ -399,53 +424,20 @@ namespace CMBTMIS {
             }
 
             if (damage > INT16_MAX) damage = INT16_MAX;
-            int16_t damage_to_apply = (int16_t)damage;
-
-            int16_t loop_count = 0;
-            if (missile->quantity > 0) {
-                do {
-                    int16_t roll = game_random::Random(100);
-
-                    if (COMBINIT::Does_Combat_Ship_Have_Special(target_unit_idx, SPECIAL_DISPLACEMENT_DEVICE)) {
-                        if (Missile_Defense_Roll_Succeeds(
-                                game_random::Random(100),
-                                missile_defense.displacement_device_missiles_miss_percent)) {
-                            roll = -1000;
-                        }
-                    }
-
-                    if (MOX::combat_data[target_unit_idx].special_status_flag == 1 &&
-                        missile_defense.cloaking_device_missile_defense == 0) {
-                        if (Missile_Defense_Roll_Succeeds(
-                                game_random::Random(100),
-                                missile_defense.cloaking_device_missile_miss_percent)) {
-                            roll = -1000;
-                        }
-                    }
-
-                    if (evade < roll) {
-                        if (!(specials & WEAPON_MOD_FLAG_ENVELOPING) ||
-                            !CMBTFIRE::Enveloping_Applies_To_Target(
-                                target_unit_idx)) {
-                            int16_t dmg_out = damage_to_apply;
-                            int16_t sys_dmg = 0;
-                            int16_t applied = CMBTFIRE::Apply_Ship_Damage(target_unit_idx, &dmg_out, &sys_dmg, shield_idx, specials, weapon_flags, 0, 0, specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE);
-                            dmg_accum += dmg_out;
-                            sys_dmg_accum += sys_dmg;
-                            applied_hits |= applied;
-                        } else {
-                            for (int16_t i = 0; i < 4; ++i) {
-                                int16_t dmg_out = damage_to_apply;
-                                int16_t sys_dmg = 0;
-                                CMBTFIRE::Apply_Ship_Damage(target_unit_idx, &dmg_out, &sys_dmg, i, specials, weapon_flags, 0, 0, specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE);
-                                dmg_accum += dmg_out;
-                                sys_dmg_accum += sys_dmg;
-                            }
-                        }
-                    }
-                    loop_count++;
-                } while (loop_count < missile->quantity);
-            }
+            const s_ordnance_impact_effects effects{
+                *+[](const game::s_combat_context&, int16_t target) {
+                    return CMBTFIRE::Enveloping_Applies_To_Target(target);
+                },
+                *+[](game::s_game_state&, game::s_combat_context&, const s_ordnance_impact& hit,
+                    int16_t arc, int16_t& absorbed, int16_t& internal) {
+                    CMBTFIRE::Apply_Ship_Damage(hit.target, &absorbed, &internal, arc,
+                        hit.specials, hit.weapon_flags, 0, 0, hit.specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE);
+                },
+            };
+            const auto result = Resolve_Ordnance_Volley(game::current_state, game::current_combat, missile_idx,
+                {target_unit_idx, shield_idx, static_cast<int16_t>(damage), evade, specials, weapon_flags}, effects);
+            dmg_accum = result.absorbed;
+            sys_dmg_accum = result.internal;
             Kill_Missile(missile_idx);
         }
 

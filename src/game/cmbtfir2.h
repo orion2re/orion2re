@@ -174,6 +174,15 @@ namespace CMBTFIR2 {
     int16_t __cdecl Init_Boarding_Action(int16_t unit_idx, int16_t* boarding_choice_out);
 
     void __cdecl Defensive_Fire_Check(int16_t target_idx, int16_t target_x, int16_t target_y, int16_t dest_x, int16_t dest_y);
+    struct s_defensive_fire_effects {
+        bool (&is_dead)(const game::s_combat_context&, int16_t);
+        int16_t (&range)(const game::s_combat_context&, int16_t attacker, int16_t target, int16_t x, int16_t y);
+        int16_t (&expected_damage)(const game::s_game_state&, const game::s_combat_context&,
+            int16_t attacker, int16_t slot, int16_t target, int16_t range);
+        void (&fire)(game::s_game_state&, game::s_combat_context&, int16_t attacker, int16_t target, int16_t x, int16_t y);
+    };
+    void Defensive_Fire_Check(game::s_game_state& world, game::s_combat_context& combat, bool initiative,
+        int16_t target_idx, int16_t target_x, int16_t target_y, const s_defensive_fire_effects& effects);
 
     void __cdecl Final_Fire(
         int16_t ship_idx,

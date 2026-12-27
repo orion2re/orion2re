@@ -188,10 +188,14 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           and the pre-clamp approach point. Rotation and movement prediction
           take an arena and explicit effects, restoring the classic four
           direct-flyer fields after a probe.
+    - [x] Land returning flyers, retire flyer slots, and clear pursuit history
+          in the supplied arena. Use the supplied world's RNG for ordnance
+          hit rolls and defensive-fire dispatch. Preserve hit and shield arc
+          order, temporary weapon masks, and the stop on target death.
     - [ ] Move the remaining motion effect handlers off the live arena:
-          missile/interceptor hit resolution, defensive fire, teleportation,
-          and post-move tractor cleanup. Move prediction's damage queries
-          and effect handling before treating probes as fully isolated.
+          impact setup, interceptor retargeting, weapon and damage execution,
+          teleportation, and post-move tractor cleanup. Move prediction's damage
+          queries and effect handling before treating probes as fully isolated.
           Convert firing, damage, boarding, and AI decisions, sharing rules
           and keeping RNG with the supplied world. Move remaining stat
           refresh, repair, and special-state updates with their consumers.
@@ -217,6 +221,10 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       ASan/UBSan targets passed; all 1,000 pinned strategic turns matched.
       Hit resolution and defensive fire still require live adapters.
       Receipts: `out/oracle-validation/tactical-pursuit-_ysfrrag/`.
+      Impact-dispatch checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 1,000 pinned strategic turns matched.
+      Firing and damage application still use live adapters. Receipts:
+      `out/oracle-validation/tactical-impact-qdb1ke5s/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,
