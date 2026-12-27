@@ -54,9 +54,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       - [x] Remove `s_ship_destruction_effects` and the unused supplied-arena
             destruction entry point. The live caller keeps its original blast
             and notification checkpoints without rule injection.
-      - [ ] Propagate the arena through the real spherical-effects callers.
-            The asset-width falloff is not the configured eligibility range.
-            Preserve the blast before source removal and the death sweep.
+      - [x] Share spherical range, flyer damage and per-ship hits through
+            explicit world and arena inputs. Keep configured eligibility
+            separate from the loaded asset's explosive falloff.
+      - [ ] Complete supplied-arena blast execution. The live caller still
+            captures ship targets before animation, queues indicators, and
+            sweeps deaths before the source is removed.
       - [x] Remove `s_live_motion_effects` and `s_defensive_fire_effects`.
             The unconverted work is explicitly live, with the same movement,
             impact and firing calls. Motion hooks only time or draw frames.
@@ -115,6 +118,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       early win. All 2,000 pinned strategic turns matched with unchanged
       digests. Receipt and exact source diff:
       `out/oracle-validation/direct-tactical-round-l536tbkz/`.
+      Spherical arena damage: 12 focused and all 135 macOS ASan/UBSan
+      targets passed. The tactical regression covers supplied-world RNG,
+      missile eligibility versus explosive falloff, torpedo exclusion, and
+      ship damage without modifying the live arena. All 2,000 pinned strategic
+      turns matched with unchanged digests. Receipt and exact source diff:
+      `out/oracle-validation/spherical-arena-damage-tyjxphz1/`.
 
 ## Outstanding state/world propagation work queue
 

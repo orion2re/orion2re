@@ -248,6 +248,8 @@ namespace CMBTFIRE {
         int16_t target_idx,
         int16_t target_type,
         SPHERICAL_EFFECT effect);
+    bool Spherical_Effect_In_Range(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t source_ship_idx, int16_t target_idx, int16_t target_type, SPHERICAL_EFFECT effect);
 
     /** Applies damage to the leading missile in a missile stack and reports destroyed missiles. */
     void __cdecl Apply_Damage_To_Missile(int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags);

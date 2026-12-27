@@ -203,6 +203,8 @@ namespace TECHDATA {
 }
 
 namespace CMBTFIR2 {
+    s_tactical_damage_environment Live_Damage_Environment() { return {}; }
+
     s_combat_bonus combat_bonus = {};
     int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship) {
         ++TEST_CMBTSPEC::explosion_queries;
@@ -274,11 +276,17 @@ namespace COMBINIT {
         *y = 0;
     }
 
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t i, int16_t* x, int16_t* y) {
+        Ship_Center_Offsets(i, x, y);
+    }
+
     void __cdecl Snap_Center_Combat_Screen(int16_t, int16_t) {
     }
 }
 
 namespace CMBTDRW1 {
+    int16_t Relative_Bearing_From_Center(const s_combat_data&, int16_t, int16_t, int16_t, int16_t) { return 0; }
+
     void __cdecl Full_Draw_Combat_Screen() { ++TEST_CMBTSPEC::full_draw_calls; }
     int16_t __cdecl Ship_On_Screen(int16_t) {
         return 1;
@@ -397,6 +405,11 @@ namespace CMBTFIRE {
         return true;
     }
 
+    bool Spherical_Effect_In_Range(const game::s_game_state&, const game::s_combat_context&,
+        int16_t source, int16_t target, int16_t target_type, SPHERICAL_EFFECT effect) {
+        return Spherical_Effect_In_Range(source, target, target_type, effect);
+    }
+
     int16_t __cdecl Facing_Shield(int16_t facing) {
         return facing;
     }
@@ -407,6 +420,12 @@ namespace CMBTFIRE {
         ++apply_ship_damage_call_count;
         applied_ship_damage += *damage;
         return 0;
+    }
+
+    uint16_t Apply_Unit_Damage(game::s_game_state&, game::s_combat_context&, int16_t target,
+        int16_t* damage, int16_t* shield, int16_t arc, uint16_t specials, uint16_t flags, int16_t analyzer,
+        int16_t bypass, int16_t internal, const CMBTFIR2::s_tactical_damage_environment&) {
+        return Apply_Ship_Damage(target, damage, shield, arc, specials, flags, analyzer, bypass, internal);
     }
 
     int16_t __cdecl Is_Combat_Ship_Dead(int16_t) {
@@ -440,8 +459,14 @@ namespace CMBTMIS {
         return 1;
     }
 
+    int32_t Get_Missile_Hits(const game::s_game_state&, int16_t type, game::owner_slot owner, uint16_t flags) {
+        return Get_Missile_Hits(type, owner.code, flags);
+    }
+
     void __cdecl Kill_Missile(int16_t) {
     }
+
+    void Kill_Missile(const game::s_game_state&, game::s_combat_context&, int16_t index) { Kill_Missile(index); }
 }
 
 namespace game_random {

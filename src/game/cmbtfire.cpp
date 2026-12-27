@@ -140,31 +140,37 @@ namespace CMBTFIRE {
         int16_t target_idx,
         int16_t target_type,
         SPHERICAL_EFFECT effect) {
+        return Spherical_Effect_In_Range(game::current_state, game::current_combat,
+            source_ship_idx, target_idx, target_type, effect);
+    }
+
+    bool Spherical_Effect_In_Range(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t source_ship_idx, int16_t target_idx, int16_t target_type, SPHERICAL_EFFECT effect) {
         int16_t source_offset_x;
         int16_t source_offset_y;
-        COMBINIT::Ship_Center_Offsets(
+        COMBINIT::Ship_Center_Offsets(world, combat,
             source_ship_idx, &source_offset_x, &source_offset_y);
 
         const int32_t source_x =
-            MOX::combat_data[source_ship_idx].x * 20 + source_offset_x;
+            combat.combat_data[source_ship_idx].x * 20 + source_offset_x;
         const int32_t source_y =
-            MOX::combat_data[source_ship_idx].y * 20 + source_offset_y;
+            combat.combat_data[source_ship_idx].y * 20 + source_offset_y;
 
         if (target_type == TARGET_TYPE_MISSILE) {
             const int32_t distance = Octagonal_Distance(
-                source_x - MOX::missile[target_idx].x,
-                source_y - MOX::missile[target_idx].y);
+                source_x - combat.missile[target_idx].x,
+                source_y - combat.missile[target_idx].y);
             return (uint32_t)distance <= Spherical_Missile_Radius(effect);
         }
 
         int16_t target_offset_x;
         int16_t target_offset_y;
-        COMBINIT::Ship_Center_Offsets(
+        COMBINIT::Ship_Center_Offsets(world, combat,
             target_idx, &target_offset_x, &target_offset_y);
         int32_t distance_x = source_x -
-            (MOX::combat_data[target_idx].x * 20 + target_offset_x);
+            (combat.combat_data[target_idx].x * 20 + target_offset_x);
         int32_t distance_y = source_y -
-            (MOX::combat_data[target_idx].y * 20 + target_offset_y);
+            (combat.combat_data[target_idx].y * 20 + target_offset_y);
         if (distance_x < 0) {
             distance_x = -distance_x;
         }

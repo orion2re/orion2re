@@ -1,4 +1,7 @@
 #pragma once
+
+namespace game { struct s_game_state; struct s_combat_context; }
+namespace CMBTFIR2 { struct s_tactical_damage_environment; }
 #include <cstdint>
 
 namespace CMBTSPEC {
@@ -96,6 +99,14 @@ namespace CMBTSPEC {
      * @param shot_count Damage-strength shot count for the effect.
      */
     void __cdecl Do_Spherical_SFX(int16_t source_ship_idx, int16_t effect_x, int16_t effect_y, int16_t effect_type, int16_t shot_count);
+    void Apply_Spherical_Flyer_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int32_t center_x, int32_t center_y, int16_t type, int16_t shot_count,
+        int32_t radius_sq, const int16_t (&ordnance)[15]);
+    // Applies a hit to a selected non-planet ship; destruction is a separate sweep.
+    void Apply_Spherical_Ship_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, int16_t type, int16_t shot_count, int32_t distance_sq,
+        int32_t radius_sq, const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
+        int16_t& damage, int16_t& shield_damage);
 
     /** Draws the stasis beam effect between two combat ships.
      * @param source_ship_idx Combat ship index firing the beam.

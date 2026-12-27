@@ -1601,6 +1601,75 @@ namespace CMBTSPEC {
         ERIC::Draw_Centered(center_off_x + x, center_off_y + y, MOX::combat_bitmap);
     }
 
+    static int32_t Spherical_Chance(game::s_game_state& world, const s_combat_data& source,
+        int16_t type, int16_t shot_count, int32_t distance_sq, int32_t radius_sq, const int16_t (&ordnance)[15]) {
+        if (type >= 0 && type <= 2) {
+            constexpr int16_t weapons[]{WEAPON_PLASMA_FLUX, WEAPON_PULSAR, WEAPON_SPATIAL_COMPRESSOR};
+            const auto& weapon = TECHDATA::weapons[weapons[type]];
+            int16_t damage = 0;
+            for (int16_t shot = 0; shot < shot_count; ++shot) {
+                damage += weapon.min_damage + (int16_t)game_random::Random(world, weapon.max_damage - weapon.min_damage + 1) - 1;
+            }
+            return (int16_t)(ordnance[source.owner.code] * damage / 100);
+        }
+        return (100 - distance_sq * 100 / radius_sq) * shot_count / 100;
+    }
+
+    void Apply_Spherical_Flyer_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int32_t center_x, int32_t center_y, int16_t type, int16_t shot_count,
+        int32_t radius_sq, const int16_t (&ordnance)[15]) {
+        const auto effect = Spherical_Effect_From_Type(type);
+        for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
+            auto& flyer = combat.missile[i];
+            if (flyer.type <= WEAPON_NO_WEAPONS) continue;
+            const auto flyer_type = TECHDATA::weapons[flyer.type].type;
+            // Fighter avoidance is rolled before the range test.
+            if (flyer_type == WEAPON_TYPE_TORPEDO || (flyer_type == WEAPON_TYPE_FIGHTER && game_random::Random(world, 2) == 1)) continue;
+            const int32_t dx = flyer.x - center_x, dy = flyer.y - center_y;
+            if (!CMBTFIRE::Spherical_Effect_In_Range(world, combat, source, i, TARGET_TYPE_MISSILE, effect)) continue;
+            const auto chance = Spherical_Chance(world, combat.combat_data[source], type, shot_count,
+                dx * dx + dy * dy, radius_sq, ordnance);
+            const auto hits = (int16_t)CMBTMIS::Get_Missile_Hits(world, flyer.type, flyer.owner.get(), flyer.specials);
+            const int16_t quantity = flyer.quantity;
+            for (int16_t shot = 0; shot < quantity; ++shot) {
+                if ((int32_t)game_random::Random(world, 100) <= chance * 25 / hits) --flyer.quantity;
+            }
+            if (flyer.quantity <= 0) CMBTMIS::Kill_Missile(world, combat, i);
+        }
+    }
+
+    void Apply_Spherical_Ship_Damage(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, int16_t type, int16_t shot_count, int32_t distance_sq,
+        int32_t radius_sq, const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
+        int16_t& damage, int16_t& shield_damage) {
+        auto& ship = combat.combat_data[target];
+        const auto chance = std::max<int32_t>(1, Spherical_Chance(world, combat.combat_data[source], type,
+            shot_count, distance_sq, radius_sq, ordnance));
+        int32_t damage_out = 0;
+        for (int16_t size = 0; size <= ship.size_class; ++size) {
+            if (game_random::Random(world, chance) <= 1) ++damage_out;
+            else damage_out += game_random::Random(world, chance);
+        }
+
+        shield_damage = 0;
+        if (type == 2) {
+            if (compressor_per_size_class_damage == 0) damage_out = chance;
+            const int32_t remaining = (int32_t)ship.structure_max - ship.structure_damage;
+            ship.structure_damage = (int16_t)(ship.structure_damage + std::min(damage_out, remaining));
+            damage = (int16_t)damage_out;
+        } else {
+            int16_t source_x, source_y, target_x, target_y;
+            COMBINIT::Ship_Center_Offsets(world, combat, source, &source_x, &source_y);
+            COMBINIT::Ship_Center_Offsets(world, combat, target, &target_x, &target_y);
+            source_x += combat.combat_data[source].x * 20;
+            source_y += combat.combat_data[source].y * 20;
+            const auto facing = CMBTDRW1::Relative_Bearing_From_Center(ship, target_x, target_y, source_x, source_y);
+            damage = (int16_t)damage_out;
+            CMBTFIRE::Apply_Unit_Damage(world, combat, target, &damage, &shield_damage,
+                CMBTFIRE::Facing_Shield(facing), 0, 0, 0, 0, 0, environment);
+        }
+    }
+
     void __cdecl Do_Spherical_SFX(int16_t source_ship_idx, int16_t effect_x, int16_t effect_y, int16_t effect_type, int16_t shot_count) {
         static const int16_t anim_frames[125] = {
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xd, 0xd, 0x16, 0x2e, 0x3d, 0x3d, 0x56, 0x5f, 0x6b, 0x72, 0x76, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xd, 0x10, 0x19, 0x1e, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0, 0, 0xb, 0x15, 0x2d, 0x40, 0x41, 0x55, 0x61, 0x6c, 0x73, 0x73, 0, 0, 0};
@@ -1842,130 +1911,17 @@ namespace CMBTSPEC {
             MOX::dont_draw_ship = -1;
         }
 
-        for (int32_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            if (MOX::missile[i].type > 0 &&
-                TECHDATA::weapons[MOX::missile[i].type].type != WEAPON_TYPE_TORPEDO &&
-                (TECHDATA::weapons[MOX::missile[i].type].type != WEAPON_TYPE_FIGHTER || game_random::Random(2) != 1)) {
-                int32_t mx = (int32_t)MOX::missile[i].x + (int32_t)MOX::cur_combat_x * -20;
-                int32_t my = (int32_t)MOX::missile[i].y + (int32_t)MOX::cur_combat_y * -20;
-                int32_t dx = mx - center_x;
-                if (dx < 0) dx = -dx;
-                int32_t dy = my - center_y;
-                if (dy < 0) dy = -dy;
-                int32_t dist_sq = dx * dx + dy * dy;
-
-                if (CMBTFIRE::Spherical_Effect_In_Range(
-                        source_ship_idx, (int16_t)i, TARGET_TYPE_MISSILE, spherical_effect)) {
-                    int16_t damage = 0;
-                    int16_t owner = CMBTMIS::Missile_Owner((int16_t)i).code;
-                    int32_t kill_ratio = 0;
-
-                    if (sfx_type == 0) {
-                        for (int16_t k = 0; k < shot_count; ++k) {
-                            damage += TECHDATA::weapons[WEAPON_PLASMA_FLUX].min_damage + (int16_t)game_random::Random(TECHDATA::weapons[WEAPON_PLASMA_FLUX].max_damage - TECHDATA::weapons[WEAPON_PLASMA_FLUX].min_damage + 1) - 1;
-                        }
-                        damage = (int16_t)((MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] * damage) / 100);
-                    } else if (sfx_type == 1) {
-                        for (int16_t k = 0; k < shot_count; ++k) {
-                            damage += TECHDATA::weapons[WEAPON_PULSAR].min_damage + (int16_t)game_random::Random(TECHDATA::weapons[WEAPON_PULSAR].max_damage - TECHDATA::weapons[WEAPON_PULSAR].min_damage + 1) - 1;
-                        }
-                        damage = (int16_t)((MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] * damage) / 100);
-                    } else if (sfx_type == 2) {
-                        for (int16_t k = 0; k < shot_count; ++k) {
-                            damage += TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].min_damage + (int16_t)game_random::Random(TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].max_damage - TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].min_damage + 1) - 1;
-                        }
-                        damage = (int16_t)((MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] * damage) / 100);
-                    } else {
-                        kill_ratio = (dist_sq * 100) / radius_sq;
-                        damage = shot_count;
-                    }
-
-                    int32_t chance = ((100 - kill_ratio) * (int32_t)damage) / 100;
-                    int16_t missile_hits = (int16_t)CMBTMIS::Get_Missile_Hits(
-                        MOX::missile[i].type, owner, MOX::missile[i].specials);
-                    int16_t qty = MOX::missile[i].quantity;
-
-                    if (qty > 0) {
-                        for (int16_t k = 0; k < qty; ++k) {
-                            if ((int)game_random::Random(100) <= (int32_t)(chance * 25) / missile_hits) {
-                                MOX::missile[i].quantity--;
-                            }
-                        }
-                    }
-
-                    if (MOX::missile[i].quantity <= 0) {
-                        CMBTMIS::Kill_Missile((int16_t)i);
-                    }
-                }
-            }
-        }
+        auto& world = game::current_state;
+        auto& combat = game::current_combat;
+        Apply_Spherical_Flyer_Damage(world, combat, source_ship_idx,
+            center_x + MOX::cur_combat_x * 20, center_y + MOX::cur_combat_y * 20,
+            sfx_type, shot_count, radius_sq, MOX::ordnance_bonus);
 
         for (int32_t j = 0; j < ships_in_range_count; ++j) {
-            int16_t damage = 0;
-            int32_t kill_ratio = 0;
-
-            if (sfx_type == 0) {
-                for (int16_t k = 0; k < shot_count; ++k) {
-                    damage += TECHDATA::weapons[WEAPON_PLASMA_FLUX].min_damage + (int16_t)game_random::Random(TECHDATA::weapons[WEAPON_PLASMA_FLUX].max_damage - TECHDATA::weapons[WEAPON_PLASMA_FLUX].min_damage + 1) - 1;
-                }
-                damage = (int16_t)((MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] * damage) / 100);
-            } else if (sfx_type == 1) {
-                for (int16_t k = 0; k < shot_count; ++k) {
-                    damage += TECHDATA::weapons[WEAPON_PULSAR].min_damage + (int16_t)game_random::Random(TECHDATA::weapons[WEAPON_PULSAR].max_damage - TECHDATA::weapons[WEAPON_PULSAR].min_damage + 1) - 1;
-                }
-                damage = (int16_t)((MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] * damage) / 100);
-            } else if (sfx_type == 2) {
-                for (int16_t k = 0; k < shot_count; ++k) {
-                    damage += TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].min_damage + (int16_t)game_random::Random(TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].max_damage - TECHDATA::weapons[WEAPON_SPATIAL_COMPRESSOR].min_damage + 1) - 1;
-                }
-                damage = (int16_t)((MOX::ordnance_bonus[factions::Legacy_Code(MOX::combat_data[source_ship_idx].owner)] * damage) / 100);
-            } else {
-                kill_ratio = (ship_dist_sq[j] * 100) / radius_sq;
-                damage = shot_count;
-            }
-
-            int32_t chance = ((100 - kill_ratio) * (int32_t)damage) / 100;
-            if (chance < 2) {
-                chance = 1;
-            }
-
-            int32_t damage_out = 0;
-            int16_t struct_damage = 0;
-            int16_t ship_idx = ship_indices[j];
-
-            if (MOX::combat_data[ship_idx].size_class != -1 && MOX::combat_data[ship_idx].size_class + 1 > 0) {
-                for (int16_t k = 0; k < MOX::combat_data[ship_idx].size_class + 1; ++k) {
-                    int32_t rnd = game_random::Random((int32_t)chance);
-                    if (rnd <= 1) {
-                        damage_out++;
-                    } else {
-                        damage_out += game_random::Random((int32_t)chance);
-                    }
-                }
-            }
-
-            if (sfx_type == 2) {
-                if (compressor_per_size_class_damage == 0) {
-                    damage_out = chance;
-                }
-
-                s_combat_data& target = MOX::combat_data[ship_idx];
-                int32_t stored_damage = damage_out;
-                const int32_t remaining_structure =
-                    (int32_t)target.structure_max - target.structure_damage;
-                if (stored_damage > remaining_structure) {
-                    stored_damage = remaining_structure;
-                }
-                target.structure_damage =
-                    (int16_t)((int32_t)target.structure_damage + stored_damage);
-                struct_damage = 0;
-            } else {
-                int16_t applied_damage = (int16_t)damage_out;
-                int16_t facing = CMBTDRW1::Relative_Bearing(ship_idx, source_ship_idx);
-                facing = CMBTFIRE::Facing_Shield(facing);
-                CMBTFIRE::Apply_Ship_Damage(ship_idx, &applied_damage, &struct_damage, facing, 0, 0, 0, 0, 0);
-                damage_out = applied_damage;
-            }
+            int16_t damage_out, struct_damage;
+            const int16_t ship_idx = ship_indices[j];
+            Apply_Spherical_Ship_Damage(world, combat, source_ship_idx, ship_idx, sfx_type, shot_count,
+                ship_dist_sq[j], radius_sq, MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment(), damage_out, struct_damage);
 
             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                 BEAMS::Add_Damage_Indicator_For_Ship(
@@ -1973,7 +1929,7 @@ namespace CMBTSPEC {
                     (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20,
                     ship_idx,
                     1,
-                    (int16_t)damage_out,
+                    damage_out,
                     struct_damage);
             }
         }

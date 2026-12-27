@@ -862,6 +862,53 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live destruction transfers crystal es
     DOCTEST_CHECK(MOX::combat_grid[17][10] == 2);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "spherical damage uses supplied range, falloff, and RNG without touching the live battle") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    auto flyers = missiles;
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    units[1].size_class = units[2].size_class = SHIP_SIZE_SMALL;
+    units[2].marine_count = 0xFF;
+    test::s_saved_value range{CMBTFIRE::spherical_range_to_missile};
+    test::s_saved_value hits{CMBTMIS::flyer_hit_points};
+    CMBTFIRE::spherical_range_to_missile.drive_explosion = 50;
+    CMBTMIS::flyer_hit_points.nuclear_missile = 1;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[WEAPON_ANTI_MATTER_TORP].type = WEAPON_TYPE_TORPEDO;
+    auto add_flyer = [&](int16_t slot, int16_t type, int16_t x, int16_t quantity) {
+        auto& flyer = flyers[slot];
+        flyer.type = type;
+        flyer.x = x;
+        flyer.y = 210;
+        flyer.quantity = quantity;
+        flyer.owner = game::owner_slot{1};
+    };
+    add_flyer(2, WEAPON_NUCLEAR_MISSILE, 210, 2);
+    add_flyer(3, WEAPON_NUCLEAR_MISSILE, 260, 1); // Eligible, but exactly at the falloff radius.
+    add_flyer(4, WEAPON_NUCLEAR_MISSILE, 261, 1); // Ineligible, so no destruction roll.
+    add_flyer(5, WEAPON_ANTI_MATTER_TORP, 210, 1);
+    const auto effect = CMBTFIRE::SPHERICAL_EFFECT_DRIVE_EXPLOSION;
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(*world, *arena, 1, 3, TARGET_TYPE_MISSILE, effect));
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(*world, *arena, 1, 4, TARGET_TYPE_MISSILE, effect));
+    constexpr int16_t ordnance[15]{100, 100};
+    CMBTSPEC::Apply_Spherical_Flyer_Damage(*world, *arena, 1, 210, 210, 3, 42, 2500, ordnance);
+    DOCTEST_CHECK((flyers[2].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK((flyers[3].quantity == 1 && flyers[4].quantity == 1 && flyers[5].quantity == 1));
+    DOCTEST_CHECK(world->random_seed == Seed_After_Rolls(3));
+
+    int16_t damage, shield_damage;
+    CMBTSPEC::Apply_Spherical_Ship_Damage(*world, *arena, 1, 2, 3, 42, 2500, 2500,
+        ordnance, {}, damage, shield_damage);
+    DOCTEST_CHECK(damage == 1); // Beyond positive falloff, ship damage still rolls with bound one.
+    DOCTEST_CHECK(shield_damage == 0);
+    DOCTEST_CHECK((units[2].armor_remaining == 999 && combat[2].armor_remaining == 1000));
+    DOCTEST_CHECK((missiles[2].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+}
+
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{};
