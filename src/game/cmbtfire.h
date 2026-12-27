@@ -182,6 +182,7 @@ namespace CMBTFIRE {
 
     /** Returns a bitfield describing which planetary defenses are currently present. */
     int16_t __cdecl Does_Combat_Planet_Have_Defenses();
+    int16_t Combat_Planet_Defenses(const game::s_game_state& world, const game::s_combat_context& combat);
 
     /** Returns whether the specified weapon may legally attack the selected target. */
     int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t weapon_id, uint16_t specials, int16_t target_idx, int16_t target_type);

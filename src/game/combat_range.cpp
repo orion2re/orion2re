@@ -100,8 +100,15 @@ namespace CMBTAI {
     }
 
     int16_t __cdecl Range_To_Missile(int16_t unit_idx, int16_t missile_idx) {
-        s_missile* missile = &MOX::missile[missile_idx];
-        return CMBTAI::Range_To_XY(unit_idx, missile->x, missile->y);
+        return Range_To_Missile(game::current_state, game::current_combat, unit_idx, missile_idx);
+    }
+
+    int16_t Range_To_Missile(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t unit_idx, int16_t missile_idx) {
+        int16_t x, y;
+        COMBINIT::Ship_Center_Offsets(world, combat, unit_idx, &x, &y);
+        const auto& flyer = combat.missile[missile_idx];
+        return Range_To_XY_With_Offset(combat.combat_data[unit_idx], flyer.x, flyer.y, x, y);
     }
 
     int16_t __cdecl Range_To_XY(int16_t ship_idx, int16_t target_x_px, int16_t target_y_px) {

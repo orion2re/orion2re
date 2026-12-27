@@ -693,6 +693,94 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private final beam fire matches live 
     DOCTEST_CHECK(game_random::Get_Random_Seed() == world->random_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "retiring a flyer retargets its pursuer using private fleet tech and geometry") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    arena->attacking_faction = game::owner_slot{0};
+    arena->defending_faction = game::owner_slot{1};
+    units[3].x = 12;
+    TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
+    flyers[2].type = WEAPON_NUCLEAR_MISSILE;
+    flyers[4].type = WEAPON_NUCLEAR_MISSILE;
+    flyers[4].source_unit_idx = 1;
+    flyers[4].target_unit_idx = 2;
+    flyers[4].target_is_missile = 1;
+    flyers[4].x = 210;
+    flyers[4].y = 210;
+    arena->incoming_valid[2] = true;
+    arena->fighter_pursuit[4].valid = true;
+    arena->fighter_pursuit[4].target_idx = 2;
+    arena->fighter_pursuit[4].target_is_missile = true;
+    missiles[2].type = WEAPON_NUCLEAR_MISSILE;
+
+    bool guided = false;
+    DOCTEST_SUBCASE("guidance chooses the closer enemy ship") {
+        guided = true;
+        world->players[0].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] = TECH_RESEARCH_STATUS_RESEARCHED;
+    }
+    DOCTEST_SUBCASE("without guidance the pursuer retires too") {}
+
+    CMBTMIS::Kill_Missile(*world, *arena, 2);
+    DOCTEST_CHECK((flyers[2].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK_FALSE(arena->incoming_valid[2]);
+    DOCTEST_CHECK_FALSE(arena->fighter_pursuit[4].valid);
+    DOCTEST_CHECK((flyers[4].type == (guided ? WEAPON_NUCLEAR_MISSILE : WEAPON_NO_WEAPONS)));
+    if (guided) {
+        DOCTEST_CHECK((flyers[4].target_unit_idx == 3));
+        DOCTEST_CHECK(flyers[4].target_is_missile == 0);
+    }
+    DOCTEST_CHECK((missiles[2].type == WEAPON_NUCLEAR_MISSILE));
+    DOCTEST_CHECK(game::current_state.players[0].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] != TECH_RESEARCH_STATUS_RESEARCHED);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "fighter reconsideration records failed chases in the supplied arena") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 4> units{combat[0], combat[1], combat[2], combat[2]};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = 3;
+    arena->missile = flyers.data();
+    arena->attacking_faction = game::owner_slot{0};
+    arena->defending_faction = game::owner_slot{1};
+    auto& fighter = flyers[4];
+    fighter.type = WEAPON_INTERCEPTOR;
+    fighter.source_unit_idx = 1;
+    fighter.target_unit_idx = 2;
+    fighter.speed = 27;
+    fighter.x = fighter.y = 210;
+    fighter.fighter_count = 2;
+    TECHDATA::weapons[WEAPON_INTERCEPTOR].type = WEAPON_TYPE_FIGHTER;
+    test::s_saved_value smarter{CMBTMIS::smarter_fighter_retargeting};
+    test::s_saved_value fallback{CMBTMIS::fighter_pursuit_fallback};
+    test::s_saved_value horizon{CMBTMIS::fighter_max_pursuit_turns};
+    CMBTMIS::smarter_fighter_retargeting = true;
+    CMBTMIS::fighter_pursuit_fallback = CMBTMIS::FIGHTER_PURSUIT_RETURN;
+    CMBTMIS::fighter_max_pursuit_turns = 3;
+
+    CMBTMIS::Reconsider_Fighter_Target(*world, *arena, 4);
+    DOCTEST_REQUIRE((fighter.target_unit_idx == 2));
+    for (int round = 1; round <= 2; ++round) {
+        ++units[2].x;
+        fighter.x += 20;
+        arena->combat_turn = round;
+        if (round == 2) arena->combat_total_ship_count = units.size();
+        CMBTMIS::Reconsider_Fighter_Target(*world, *arena, 4);
+        CMBTMIS::Reconsider_Fighter_Target(*world, *arena, 4);
+        DOCTEST_CHECK(arena->failed_fighter_targets[4][0].failures == round);
+    }
+    DOCTEST_CHECK((fighter.target_unit_idx == 3));
+    DOCTEST_CHECK(arena->fighter_pursuit[4].target_idx == 3);
+    DOCTEST_CHECK((missiles[4].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+}
+
 DOCTEST_TEST_CASE("returning flyers land and retire in their own arena") {
     auto arena = std::make_unique<game::s_combat_context>();
     std::array<s_combat_data, 2> units{};

@@ -391,4 +391,6 @@ namespace COMBINIT {
     // out_x: Receives the X offset.
     // out_y: Receives the Y offset.
     void __cdecl Ship_Center_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y);
+    void Ship_Center_Offsets(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship_idx, int16_t* out_x, int16_t* out_y);
 } // namespace COMBINIT

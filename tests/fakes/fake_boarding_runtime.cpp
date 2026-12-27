@@ -363,6 +363,10 @@ namespace COMBINIT {
         *x = 0;
         *y = 0;
     }
+
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t i, int16_t* x, int16_t* y) {
+        Ship_Center_Offsets(i, x, y);
+    }
 }
 
 namespace CMBTFIRE {

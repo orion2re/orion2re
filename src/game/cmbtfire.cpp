@@ -283,19 +283,24 @@ namespace CMBTFIRE {
     }
 
     int16_t __cdecl Does_Combat_Planet_Have_Defenses() {
-        if (MOX::cmbt_colony_id != game::NO_COLONY) {
-            int16_t defenses = 0;
+        return Combat_Planet_Defenses(game::current_state, game::current_combat);
+    }
 
-            if (game::current_state.colonies.at(MOX::cmbt_colony_id).buildings[BUILDING_MISSILE_BASE] != 0) {
+    int16_t Combat_Planet_Defenses(const game::s_game_state& world, const game::s_combat_context& combat) {
+        if (combat.cmbt_colony_id != game::NO_COLONY) {
+            int16_t defenses = 0;
+            const auto& colony = world.colonies.at(combat.cmbt_colony_id);
+
+            if (colony.buildings[BUILDING_MISSILE_BASE] != 0) {
                 defenses |= COMBAT_PLANET_DEFENSE_MISSILE_BASE;
             }
-            if (game::current_state.colonies.at(MOX::cmbt_colony_id).buildings[BUILDING_GROUND_BATTERIES] != 0) {
+            if (colony.buildings[BUILDING_GROUND_BATTERIES] != 0) {
                 defenses |= COMBAT_PLANET_DEFENSE_GROUND_BATTERIES;
             }
-            if (game::current_state.colonies.at(MOX::cmbt_colony_id).buildings[BUILDING_STELLAR_CONVERTER] != 0) {
+            if (colony.buildings[BUILDING_STELLAR_CONVERTER] != 0) {
                 defenses |= COMBAT_PLANET_DEFENSE_STELLAR_CONVERTER;
             }
-            if (game::current_state.colonies.at(MOX::cmbt_colony_id).buildings[BUILDING_FIGHTER_GARRISON] != 0) {
+            if (colony.buildings[BUILDING_FIGHTER_GARRISON] != 0) {
                 defenses |= COMBAT_PLANET_DEFENSE_FIGHTER_GARRISON;
             }
 

@@ -128,12 +128,14 @@ namespace CMBTMIS {
 
     /** Retargets a missile or fighter group when its current target is no longer valid. */
     void __cdecl Retarget_Missile(int16_t missile_idx);
+    void Retarget_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
 
     /** Clears transient pursuit observations at the start of a tactical battle. */
     void Reset_Fighter_Pursuit_History();
 
     /** Observes pursuit progress and reconsiders a sortie once per combat round. */
     void Reconsider_Fighter_Target(int16_t missile_idx);
+    void Reconsider_Fighter_Target(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
 
     /** Advances a missile toward a target point and reports whether it reached hit range. */
     char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist);
@@ -243,6 +245,7 @@ namespace CMBTMIS {
 
     /** Clears a missile entry and retargets anti-missile rockets that were tracking it. */
     void __cdecl Kill_Missile(int16_t missile_idx);
+    void Kill_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
     void Kill_Missile(game::s_combat_context& combat, int16_t missile_idx,
         void (&retarget)(game::s_combat_context&, int16_t));
     bool Try_Land_Returning_Flyer(game::s_combat_context& combat, int16_t missile_idx,

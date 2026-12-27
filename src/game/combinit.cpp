@@ -1862,14 +1862,19 @@ namespace COMBINIT {
     }
 
     void __cdecl Ship_Center_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
+        Ship_Center_Offsets(game::current_state, game::current_combat, ship_idx, out_x, out_y);
+    }
+
+    void Ship_Center_Offsets(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
         int16_t result_offset = 0;
 
         if (ship_idx == 0) {
-            if (MOX::cmbt_colony_id == game::NO_COLONY) {
+            if (combat.cmbt_colony_id == game::NO_COLONY) {
                 result_offset = 60;
             } else {
-                const auto planet_idx = game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id;
-                int8_t planet_size = game::current_state.planets.at(planet_idx).size;
+                const auto planet_idx = world.colonies.at(combat.cmbt_colony_id).planet_id;
+                int8_t planet_size = world.planets.at(planet_idx).size;
 
                 switch (planet_size) {
                     case PLANET_SIZE_TINY:
@@ -1893,7 +1898,7 @@ namespace COMBINIT {
                 }
             }
         } else {
-            int8_t size_class = MOX::combat_data[ship_idx].size_class;
+            int8_t size_class = combat.combat_data[ship_idx].size_class;
 
             switch (size_class) {
                 case SHIP_SIZE_SMALL:

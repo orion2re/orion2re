@@ -82,6 +82,8 @@ namespace CMBTAI {
     int16_t __cdecl Range_To_XY_From_Corner(int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
 
     int16_t __cdecl Range_To_Missile(int16_t unit_idx, int16_t missile_idx);
+    int16_t Range_To_Missile(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t unit_idx, int16_t missile_idx);
 
     int16_t __cdecl Will_Missile_Do_Damage(int16_t target_idx, int16_t missile_idx);
     struct s_flyer_loadout {

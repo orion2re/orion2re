@@ -26,6 +26,7 @@ namespace TEST_FIGHTER_RETARGETING {
         game::current_combat.combat_data = ::combat_data;
         game::current_combat.missile = missiles;
         memset(combat_data, 0, sizeof(combat_data));
+        for (auto& ship : combat_data) ship.stasis_source_idx = COMBAT_SHIP_NONE;
         memset(missiles, 0, sizeof(missiles));
         players = ::player_roster::Make_Roster();
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
@@ -87,6 +88,13 @@ namespace CMBTFIRE {
         return planet_has_defenses;
     }
 
+    int16_t Combat_Planet_Defenses(const game::s_game_state&, const game::s_combat_context&) {
+        return planet_has_defenses;
+    }
+
+    bool Unit_Is_Legal_For_Weapon(const s_combat_data&, bool, int16_t) { return true; }
+    bool Flyer_Is_Legal_For_Weapon(int16_t, int16_t, uint16_t) { return true; }
+
     int16_t __cdecl Target_Is_Legal_For_Weapon(int16_t, uint16_t, int16_t, int16_t) {
         return 1;
     }
@@ -124,11 +132,19 @@ namespace COMBINIT {
         *x = 0;
         *y = 0;
     }
+
+    void Ship_Center_Offsets(const game::s_game_state&, const game::s_combat_context&, int16_t i, int16_t* x, int16_t* y) {
+        Ship_Center_Offsets(i, x, y);
+    }
 }
 
 namespace CMBTAI {
     int16_t __cdecl Range_To_Missile(int16_t unit_idx, int16_t) {
         return target_ranges[unit_idx];
+    }
+
+    int16_t Range_To_Missile(const game::s_game_state&, const game::s_combat_context&, int16_t unit_idx, int16_t missile_idx) {
+        return Range_To_Missile(unit_idx, missile_idx);
     }
 }
 

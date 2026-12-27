@@ -5,17 +5,15 @@
 namespace CMBTMIS {
     using game::s_failed_fighter_target;
     using game::s_fighter_pursuit_history;
-    static auto& fighter_pursuit = game::current_combat.fighter_pursuit;
 
     // A sortie remembers several recent chases so switching targets cannot
     // immediately erase escape evidence. Old entries permit periodic retries.
     static constexpr int kFailedTargetCooldown = 3;
-    static auto& failed_fighter_targets = game::current_combat.failed_fighter_targets;
 
     static s_failed_fighter_target* Failed_Fighter_Target(
-        int16_t missile_idx, int16_t target_idx, bool is_missile) {
-        for (s_failed_fighter_target& entry : failed_fighter_targets[missile_idx]) {
-            const int32_t age = (int32_t)MOX::combat_turn - entry.round;
+        game::s_combat_context& combat, int16_t missile_idx, int16_t target_idx, bool is_missile) {
+        for (s_failed_fighter_target& entry : combat.failed_fighter_targets[missile_idx]) {
+            const int32_t age = (int32_t)combat.combat_turn - entry.round;
             if (entry.valid && (age < 0 || age > kFailedTargetCooldown)) entry = {};
             if (entry.valid && entry.target_idx == target_idx &&
                 entry.target_is_missile == is_missile) {
@@ -25,13 +23,13 @@ namespace CMBTMIS {
         return nullptr;
     }
 
-    static void Remember_Failed_Fighter_Target(int16_t missile_idx) {
-        const s_missile& fighter = MOX::missile[missile_idx];
+    static void Remember_Failed_Fighter_Target(game::s_combat_context& combat, int16_t missile_idx) {
+        const s_missile& fighter = combat.missile[missile_idx];
         s_failed_fighter_target* entry = Failed_Fighter_Target(
-            missile_idx, fighter.target_unit_idx, fighter.target_is_missile != 0);
+            combat, missile_idx, fighter.target_unit_idx, fighter.target_is_missile != 0);
         if (entry == nullptr) {
-            entry = &failed_fighter_targets[missile_idx][0];
-            for (s_failed_fighter_target& candidate : failed_fighter_targets[missile_idx]) {
+            entry = &combat.failed_fighter_targets[missile_idx][0];
+            for (s_failed_fighter_target& candidate : combat.failed_fighter_targets[missile_idx]) {
                 if (!candidate.valid) {
                     entry = &candidate;
                     break;
@@ -43,7 +41,7 @@ namespace CMBTMIS {
         entry->valid = true;
         entry->target_idx = fighter.target_unit_idx;
         entry->target_is_missile = fighter.target_is_missile != 0;
-        entry->round = MOX::combat_turn;
+        entry->round = combat.combat_turn;
         if (entry->failures < 2) ++entry->failures;
     }
 
@@ -75,26 +73,31 @@ namespace CMBTMIS {
     }
 
     static void Fighter_Target_Position(
+        const game::s_game_state& world, const game::s_combat_context& combat,
         const s_missile& fighter, int16_t* x, int16_t* y) {
         if (fighter.target_is_missile) {
-            *x = MOX::missile[fighter.target_unit_idx].x;
-            *y = MOX::missile[fighter.target_unit_idx].y;
+            *x = combat.missile[fighter.target_unit_idx].x;
+            *y = combat.missile[fighter.target_unit_idx].y;
         } else {
-            COMBINIT::Ship_Center_Offsets(fighter.target_unit_idx, x, y);
-            *x += MOX::combat_data[fighter.target_unit_idx].x * 20;
-            *y += MOX::combat_data[fighter.target_unit_idx].y * 20;
+            COMBINIT::Ship_Center_Offsets(world, combat, fighter.target_unit_idx, x, y);
+            *x += combat.combat_data[fighter.target_unit_idx].x * 20;
+            *y += combat.combat_data[fighter.target_unit_idx].y * 20;
         }
     }
 
     void Reconsider_Fighter_Target(int16_t missile_idx) {
-        const s_missile& fighter = MOX::missile[missile_idx];
-        s_fighter_pursuit_history& history = fighter_pursuit[missile_idx];
-        if (history.valid && history.round == MOX::combat_turn) return;
+        Reconsider_Fighter_Target(game::current_state, game::current_combat, missile_idx);
+    }
+
+    void Reconsider_Fighter_Target(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
+        const s_missile& fighter = combat.missile[missile_idx];
+        s_fighter_pursuit_history& history = combat.fighter_pursuit[missile_idx];
+        if (history.valid && history.round == combat.combat_turn) return;
 
         int16_t x, y;
-        Fighter_Target_Position(fighter, &x, &y);
+        Fighter_Target_Position(world, combat, fighter, &x, &y);
         const int32_t range = special::Range(fighter.x, fighter.y, x, y);
-        const int32_t elapsed = (int32_t)MOX::combat_turn - history.round;
+        const int32_t elapsed = (int32_t)combat.combat_turn - history.round;
         if (history.valid && elapsed > 0 &&
             history.target_idx == fighter.target_unit_idx &&
             history.target_is_missile == (fighter.target_is_missile != 0)) {
@@ -108,11 +111,11 @@ namespace CMBTMIS {
             history.closing = (history.range - range) / elapsed;
             if (history.escaping && history.closing <= 0) {
                 if (history.failed_rounds < 2) ++history.failed_rounds;
-                Remember_Failed_Fighter_Target(missile_idx);
+                Remember_Failed_Fighter_Target(combat, missile_idx);
             } else {
                 history.failed_rounds = 0;
                 s_failed_fighter_target* entry = Failed_Fighter_Target(
-                    missile_idx, fighter.target_unit_idx, fighter.target_is_missile != 0);
+                    combat, missile_idx, fighter.target_unit_idx, fighter.target_is_missile != 0);
                 if (entry != nullptr) *entry = {};
             }
         } else {
@@ -120,18 +123,18 @@ namespace CMBTMIS {
             history.failed_rounds = 0;
         }
 
-        Retarget_Missile(missile_idx);
+        Retarget_Missile(world, combat, missile_idx);
         if (fighter.type <= WEAPON_NO_WEAPONS) return;
         if (history.target_idx != fighter.target_unit_idx ||
             history.target_is_missile != (fighter.target_is_missile != 0)) {
             history.escaping = false;
             history.failed_rounds = 0;
         }
-        Fighter_Target_Position(fighter, &x, &y);
+        Fighter_Target_Position(world, combat, fighter, &x, &y);
         history.valid = true;
         history.target_idx = fighter.target_unit_idx;
         history.target_is_missile = fighter.target_is_missile != 0;
-        history.round = MOX::combat_turn;
+        history.round = combat.combat_turn;
         history.fighter_x = fighter.x;
         history.fighter_y = fighter.y;
         history.target_x = x;
@@ -203,8 +206,9 @@ namespace CMBTMIS {
     }
 
     static void Consider_Fighter_Target(
+        game::s_combat_context& combat,
         int16_t missile_idx, int16_t target_idx, bool is_missile, int16_t rank, int16_t x, int16_t y, int32_t speed, int32_t radius, int16_t size, s_fighter_target_score* best) {
-        const s_missile& fighter = MOX::missile[missile_idx];
+        const s_missile& fighter = combat.missile[missile_idx];
         s_fighter_target_score candidate;
         candidate.target_idx = target_idx;
         candidate.is_missile = is_missile;
@@ -220,9 +224,9 @@ namespace CMBTMIS {
             candidate.time = 0;
         } else {
             int32_t closing = (int32_t)fighter.speed * 20;
-            const s_fighter_pursuit_history& history = fighter_pursuit[missile_idx];
+            const s_fighter_pursuit_history& history = combat.fighter_pursuit[missile_idx];
             const s_failed_fighter_target* failure = Failed_Fighter_Target(
-                missile_idx, target_idx, is_missile);
+                combat, missile_idx, target_idx, is_missile);
             uint8_t failed_rounds = failure != nullptr ? failure->failures : 0;
             if (history.valid && history.target_idx == target_idx &&
                 history.target_is_missile == is_missile && history.escaping) {
@@ -246,43 +250,44 @@ namespace CMBTMIS {
     }
 
     static void Find_Smarter_Fighter_Target(
+        const game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, int16_t target_player, int16_t* best_target, bool* best_is_missile) {
-        const s_missile& fighter = MOX::missile[missile_idx];
+        const s_missile& fighter = combat.missile[missile_idx];
         s_fighter_target_score best;
 
-        for (int16_t ship_idx = 1; ship_idx < MOX::combat_total_ship_count; ++ship_idx) {
-            const s_combat_data& ship = MOX::combat_data[ship_idx];
+        for (int16_t ship_idx = 1; ship_idx < combat.combat_total_ship_count; ++ship_idx) {
+            const s_combat_data& ship = combat.combat_data[ship_idx];
             if (factions::Legacy_Code(ship.owner) != target_player || ship.is_captured != 0 ||
                 ship.special_status_flag == 4 ||
-                CMBTMOV1::Ship_Is_In_Stasis(ship_idx) ||
+                ship.stasis_source_idx != COMBAT_SHIP_NONE ||
                 ship.unit_status != 0 ||
-                !CMBTFIRE::Target_Is_Legal_For_Weapon(fighter.type, 0, ship_idx, 0)) {
+                !CMBTFIRE::Unit_Is_Legal_For_Weapon(ship, false, fighter.type)) {
                 continue;
             }
 
             const int16_t rank = COMBINIT::Is_Combat_Satellite(&ship) ? 1 : 0;
             int16_t center_x, center_y;
-            COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
-            Consider_Fighter_Target(missile_idx, ship_idx, false, rank, ship.x * 20 + center_x, ship.y * 20 + center_y, ship.current_speed, MOX::missile_hit_radius[ship.size_class], ship.size_class, &best);
+            COMBINIT::Ship_Center_Offsets(world, combat, ship_idx, &center_x, &center_y);
+            Consider_Fighter_Target(combat, missile_idx, ship_idx, false, rank, ship.x * 20 + center_x, ship.y * 20 + center_y, ship.current_speed, MOX::missile_hit_radius[ship.size_class], ship.size_class, &best);
         }
 
         if (CMBTFIRE::Weapon_Can_Fire_At_Missiles(fighter.type, fighter.specials)) {
             for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-                const s_missile& other = MOX::missile[i];
+                const s_missile& other = combat.missile[i];
                 if (i == missile_idx || other.type <= WEAPON_NO_WEAPONS ||
                     other.quantity <= 0 || other.owner.get().code != target_player ||
                     (other.target_is_missile == 0 &&
                         other.target_unit_idx == other.source_unit_idx) ||
                     TECHDATA::weapons[other.type].type != WEAPON_TYPE_FIGHTER ||
-                    !CMBTFIRE::Target_Is_Legal_For_Weapon(fighter.type, 0, i, 1)) {
+                    !CMBTFIRE::Flyer_Is_Legal_For_Weapon(other.type, fighter.type, 0)) {
                     continue;
                 }
 
                 int16_t chain_idx = i;
                 int16_t chain_length = 0;
-                while (MOX::missile[chain_idx].target_is_missile != 0 &&
+                while (combat.missile[chain_idx].target_is_missile != 0 &&
                     chain_length++ < MAX_COMBAT_FLYERS) {
-                    chain_idx = MOX::missile[chain_idx].target_unit_idx;
+                    chain_idx = combat.missile[chain_idx].target_unit_idx;
                     if (chain_idx < 0 || chain_idx >= MAX_COMBAT_FLYERS ||
                         chain_idx == missile_idx) {
                         break;
@@ -293,63 +298,67 @@ namespace CMBTMIS {
                     continue;
                 }
 
-                Consider_Fighter_Target(missile_idx, i, true, 0, other.x, other.y, other.speed, 8, -1, &best);
+                Consider_Fighter_Target(combat, missile_idx, i, true, 0, other.x, other.y, other.speed, 8, -1, &best);
             }
         }
 
-        if (MOX::combat_total_ship_count > 0 &&
-            factions::Legacy_Code(MOX::combat_data[0].owner) == target_player &&
-            MOX::combat_data[0].unit_status == 0 &&
-            CMBTFIRE::Does_Combat_Planet_Have_Defenses() &&
-            CMBTFIRE::Target_Is_Legal_For_Weapon(fighter.type, 0, 0, 0)) {
+        if (combat.combat_total_ship_count > 0 &&
+            factions::Legacy_Code(combat.combat_data[0].owner) == target_player &&
+            combat.combat_data[0].unit_status == 0 &&
+            CMBTFIRE::Combat_Planet_Defenses(world, combat) &&
+            CMBTFIRE::Unit_Is_Legal_For_Weapon(combat.combat_data[0], true, fighter.type)) {
             int16_t center_x, center_y;
-            COMBINIT::Ship_Center_Offsets(0, &center_x, &center_y);
-            const s_combat_data& planet = MOX::combat_data[0];
-            Consider_Fighter_Target(missile_idx, 0, false, 2, planet.x * 20 + center_x, planet.y * 20 + center_y, 0, MOX::missile_hit_radius[planet.size_class], planet.size_class, &best);
+            COMBINIT::Ship_Center_Offsets(world, combat, 0, &center_x, &center_y);
+            const s_combat_data& planet = combat.combat_data[0];
+            Consider_Fighter_Target(combat, missile_idx, 0, false, 2, planet.x * 20 + center_x, planet.y * 20 + center_y, 0, MOX::missile_hit_radius[planet.size_class], planet.size_class, &best);
         }
         *best_target = best.target_idx;
         *best_is_missile = best.is_missile;
     }
 
     void __cdecl Retarget_Missile(int16_t missile_idx) {
+        Retarget_Missile(game::current_state, game::current_combat, missile_idx);
+    }
+
+    void Retarget_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
         int16_t best_target = -1;
         bool best_is_missile = false;
-        s_missile& missile = MOX::missile[missile_idx];
+        s_missile& missile = combat.missile[missile_idx];
         if (smarter_fighter_retargeting &&
             TECHDATA::weapons[missile.type].type == WEAPON_TYPE_FIGHTER &&
             missile.target_is_missile == 0 &&
             missile.target_unit_idx == missile.source_unit_idx) {
             return;
         }
-        int16_t owner_player = factions::Legacy_Code(MOX::combat_data[missile.source_unit_idx].owner);
+        int16_t owner_player = factions::Legacy_Code(combat.combat_data[missile.source_unit_idx].owner);
 
         if (TECHDATA::weapons[missile.type].type == WEAPON_TYPE_FIGHTER ||
-            (owner_player < MAX_PLAYERS && game::current_state.players[owner_player].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED)) {
+            (owner_player < MAX_PLAYERS && world.players[owner_player].tech_applications[TECH_APP_DAUNTLESS_GUIDANCE_SYSTEM] == TECH_RESEARCH_STATUS_RESEARCHED)) {
             int16_t min_range = 30000;
-            int16_t target_player = MOX::attacking_faction.code;
-            if (owner_player == MOX::attacking_faction.code) {
-                target_player = MOX::defending_faction.code;
+            int16_t target_player = combat.attacking_faction.code;
+            if (owner_player == combat.attacking_faction.code) {
+                target_player = combat.defending_faction.code;
             }
 
             if (smarter_fighter_retargeting &&
                 TECHDATA::weapons[missile.type].type == WEAPON_TYPE_FIGHTER &&
                 missile.fighter_count > 0) {
                 Find_Smarter_Fighter_Target(
-                    missile_idx, target_player, &best_target, &best_is_missile);
+                    world, combat, missile_idx, target_player, &best_target, &best_is_missile);
             } else {
-                for (int16_t ship_idx = 0; ship_idx < MOX::combat_total_ship_count; ++ship_idx) {
-                    if (CMBTFIRE::Target_Is_Legal_For_Weapon(missile.type, 0, ship_idx, 0)) {
+                for (int16_t ship_idx = 0; ship_idx < combat.combat_total_ship_count; ++ship_idx) {
+                    const auto& ship = combat.combat_data[ship_idx];
+                    if (CMBTFIRE::Unit_Is_Legal_For_Weapon(ship, ship_idx == 0, missile.type)) {
                         // Index 0 is the planet/base defenses
-                        if (ship_idx != 0 || CMBTFIRE::Does_Combat_Planet_Have_Defenses()) {
-                            s_combat_data& ship = MOX::combat_data[ship_idx];
+                        if (ship_idx != 0 || CMBTFIRE::Combat_Planet_Defenses(world, combat)) {
 
                             if (factions::Legacy_Code(ship.owner) == target_player &&
                                 ship.is_captured == 0 &&
                                 ship.special_status_flag != 4 /* Stasis */ &&
-                                !CMBTMOV1::Ship_Is_In_Stasis(ship_idx) &&
+                                ship.stasis_source_idx == COMBAT_SHIP_NONE &&
                                 ship.unit_status == 0 &&
                                 !Missile_Targets_Ship(&missile, ship_idx)) {
-                                int16_t range = CMBTAI::Range_To_Missile(ship_idx, missile_idx);
+                                int16_t range = CMBTAI::Range_To_Missile(world, combat, ship_idx, missile_idx);
                                 if (range < min_range) {
                                     min_range = range;
                                     best_target = ship_idx;
@@ -363,16 +372,16 @@ namespace CMBTMIS {
 
         if (best_target == -1) {
             if (TECHDATA::weapons[missile.type].type == WEAPON_TYPE_FIGHTER &&
-                MOX::combat_data[missile.source_unit_idx].unit_status == 0) {
+                combat.combat_data[missile.source_unit_idx].unit_status == 0) {
                 missile.target_unit_idx = missile.source_unit_idx;
                 missile.target_is_missile = 0;
             } else {
-                Kill_Missile(missile_idx);
+                Kill_Missile(world, combat, missile_idx);
             }
         } else {
             if (missile.target_unit_idx != best_target ||
                 (missile.target_is_missile != 0) != best_is_missile) {
-                fighter_pursuit[missile_idx] = {};
+                combat.fighter_pursuit[missile_idx] = {};
             }
             missile.target_unit_idx = best_target;
             missile.target_is_missile = best_is_missile;
@@ -422,12 +431,11 @@ namespace CMBTMIS {
     }
 
     void __cdecl Kill_Missile(int16_t missile_idx) {
-        const auto retarget = +[](game::s_combat_context&, int16_t index) { Retarget_Missile(index); };
-        Kill_Missile(game::current_combat, missile_idx, *retarget);
+        Kill_Missile(game::current_state, game::current_combat, missile_idx);
     }
 
-    void Kill_Missile(game::s_combat_context& combat, int16_t missile_idx,
-        void (&retarget)(game::s_combat_context&, int16_t)) {
+    template<class Retarget>
+    static void Retire_Flyer(game::s_combat_context& combat, int16_t missile_idx, Retarget retarget) {
         combat.incoming_valid[missile_idx] = false;
         Clear_Fighter_Slot_History(combat, missile_idx);
         // Clear the missile data structure
@@ -436,9 +444,18 @@ namespace CMBTMIS {
         // Scan for all active anti-missile rockets that were targeting this missile
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
             if (combat.missile[i].target_unit_idx == missile_idx && combat.missile[i].target_is_missile == 1) {
-                retarget(combat, i);
+                retarget(i);
             }
         }
+    }
+
+    void Kill_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx) {
+        Retire_Flyer(combat, missile_idx, [&](int16_t i) { Retarget_Missile(world, combat, i); });
+    }
+
+    void Kill_Missile(game::s_combat_context& combat, int16_t missile_idx,
+        void (&retarget)(game::s_combat_context&, int16_t)) {
+        Retire_Flyer(combat, missile_idx, [&](int16_t i) { retarget(combat, i); });
     }
 
     bool Try_Land_Returning_Flyer(game::s_combat_context& combat, int16_t missile_idx,
