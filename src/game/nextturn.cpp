@@ -29,7 +29,7 @@ namespace NEXTTURN {
         if (!Validate_Turn_Inputs(world, ai)) return false;
         const auto tech_grant = [&]() -> game::s_tech_grant_context {
             if (!detached) return MOX::Tech_Grant_Context();
-            return {rules.game_difficulty, rules.strategic_combat_flag, world.stardate, detached->combat_x, rules.xenons_exist != 0};
+            return {.combat_x = detached->combat_x};
         };
         if (!detached && MOX::game_type >= 0 && MOX::game_type <= 1) {
             EVENTS::Clear_Deferred_Monster_Event_Target();
@@ -59,14 +59,9 @@ namespace NEXTTURN {
         completed("movement_ai");
         COLONIZE::All_AI_Colonize(world);
         if (detached) {
-            auto research = detached->research;
-            research.difficulty = rules.game_difficulty;
-            research.strategic_combat = rules.strategic_combat_flag != 0;
-            research.stardate = world.stardate;
-            research.xenons_exist = rules.xenons_exist != 0;
-            aitech::All_AI_Tech_Select(&ai, world, research);
+            aitech::All_AI_Tech_Select(&ai, world, detached->research);
         } else {
-            aitech::All_AI_Tech_Select(&ai, world, newtech::Live_Research_Context(world));
+            aitech::All_AI_Tech_Select(&ai, world, newtech::Installed_Research_Context());
             RUSS::Mox_Update();
         }
         completed("colonization_research");

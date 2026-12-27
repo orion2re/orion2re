@@ -83,8 +83,10 @@ human decisions; do not introduce substitute state for rules or UI scratch.
 - [ ] **C04 — Runtime and publication.** Remove staged Lua world/identity
       rebinding by giving the real consumers explicit ownership; stage snapshot
       receive before publishing. Keep atomicity, stale-handle checks, existing
-      codecs and handshake. Remove duplicate world inputs from research and
-      tech grants where consumers can read the supplied world.
+      codecs and handshake.
+      - [x] Read difficulty, combat mode, stardate and Xenon availability from
+            the supplied world for research and tech grants. Keep the research
+            catalog and ship-design offset as explicit inputs.
 - [ ] **C05 — Verification.** Check the production callers against the
       committed baseline; run focused and full sanitizer tests and all 20
       pinned strategic replays with dummy drivers. Document what is verified
@@ -142,6 +144,11 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       All 2,000 pinned strategic turns matched with unchanged digests.
       Receipt and exact source diff:
       `out/oracle-validation/direct-tactical-retreat-pfhjw2wk/`.
+      World-owned research and grant rules: 12 focused and all 135 macOS
+      ASan/UBSan targets passed, including detached research catalogs and
+      world-specific grant effects. All 2,000 pinned strategic turns matched
+      with unchanged digests. Receipt and exact source diff:
+      `out/oracle-validation/world-research-rules-555qvp_e/`.
 
 ## Outstanding state/world propagation work queue
 

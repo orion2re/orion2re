@@ -373,7 +373,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     COLCALC::Surrender_Star(state, gift_star, giver, gift_recipient);
     COLCALC::Surrender_Empire(state, giver, heir);
-    const game::s_tech_grant_context tech_grant{state.rules.game_difficulty, 0, state.stardate, 0, false};
+    const game::s_tech_grant_context tech_grant{};
     COLCALC::Do_Surrenders(state, tech_grant);
 
     DOCTEST_CHECK(state.colonies.at(gift).owner == gift_recipient);
@@ -567,7 +567,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     const auto forced_loss_before = std::make_unique<game::s_game_state>(*forced_loss);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto ai = std::make_unique<AIDATA::s_state>();
-    const game::s_tech_grant_context tech_grant{state.rules.game_difficulty, 0, state.stardate, 0, false};
+    const game::s_tech_grant_context tech_grant{};
     COLCALC::Apply_All_Player_Changes(state, tech_grant);
     DOCTEST_CHECK(player.bc == 27);
     DOCTEST_CHECK(player.research_accumulated == 12);
@@ -766,7 +766,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "ground invasion forecasts and res
     repelled->players[defender.id].traits[TRAIT_GROUND_COMBAT_BONUS] = 120;
     const auto repelled_before = std::make_unique<game::s_game_state>(*repelled);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    const game::s_tech_grant_context context{state.rules.game_difficulty, 0, state.stardate, 0, false};
+    const game::s_tech_grant_context context{};
 
     DOCTEST_CHECK_FALSE(aibomb::AI_Invasion_Will_Succeed(*forecast, attacker, {}, *colony, 0));
     DOCTEST_CHECK(forecast->random_seed == 0);
@@ -862,6 +862,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     first->stardate = 35121;
     first->rules.strategic_combat_flag = 1;
     first->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    first->rules.xenons_exist = 1;
     auto& player = first->players[researcher.id];
     player.objectives = PLAYER_OBJECTIVE_HUMAN;
     player.current_research_field = field;
@@ -879,8 +880,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     const auto second_before = std::make_unique<game::s_game_state>(*second);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    const game::s_tech_grant_context first_context{GAME_DIFFICULTY_AVERAGE, 1, first->stardate, 0, true};
-    COLCALC::Check_For_Research_Breakthrough(*first, &player, first_context);
+    COLCALC::Check_For_Research_Breakthrough(*first, &player, {});
 
     DOCTEST_CHECK(first->random_seed == 12345u);
     DOCTEST_CHECK(int(player.research_breakthrough) == 1);
@@ -897,8 +897,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "research completion, technology f
     DOCTEST_CHECK(*second == *second_before);
     const auto first_after = std::make_unique<game::s_game_state>(*first);
 
-    const game::s_tech_grant_context second_context{GAME_DIFFICULTY_AVERAGE, 1, second->stardate, 0, true};
-    COLCALC::Player_Gets_Tech_App(*second, &discoverer, TECH_APP_IMPERIUM, second_context);
+    COLCALC::Player_Gets_Tech_App(*second, &discoverer, TECH_APP_IMPERIUM, {});
 
     DOCTEST_CHECK(second->random_seed == 2524885223u);
     DOCTEST_CHECK(discoverer.tech_applications[TECH_APP_IMPERIUM] == TECH_RESEARCH_STATUS_RESEARCHED);

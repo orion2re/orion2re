@@ -56,10 +56,6 @@ namespace newtech {
      */
     int16_t __cdecl Choose_Tech_Application(game::id_player player_id);
     struct s_research_context {
-        int16_t difficulty = 0;
-        bool strategic_combat = false;
-        int32_t stardate = 0;
-        bool xenons_exist = false;
         const s_tech_app_data* applications = nullptr;
         const s_tech_field_data* fields = nullptr;
         std::span<const int8_t[2]> categories;
@@ -67,6 +63,6 @@ namespace newtech {
         s_ai_tech_priority priorities{};
         const uint8_t* hypertech_thresholds = nullptr;
     };
-    s_research_context Live_Research_Context(const game::s_game_state& world);
+    s_research_context Installed_Research_Context();
     int16_t Choose_Tech_Application(game::s_game_state& world, game::id_player player_id, const s_research_context& context);
 } // namespace newtech

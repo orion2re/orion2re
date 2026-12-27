@@ -129,7 +129,7 @@ namespace ship_scrap {
         }
         for (const auto& entry : plan.ships) SHIPS::Kill_Ship(world, world.ships.at(entry.id));
         SHIPMOVE::Recalculate_All_Moving_Fleets(world);
-        COLCALC::Do_Player_Colony_Calculations(world, plan.player, context.difficulty);
+        COLCALC::Do_Player_Colony_Calculations(world, plan.player, world.rules.game_difficulty);
         return result;
     }
 }

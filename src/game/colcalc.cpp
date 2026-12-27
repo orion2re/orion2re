@@ -286,9 +286,7 @@ namespace COLCALC {
                     if (state.ship_slots.size() < MAX_SHIPS) {
                         ship_slots::Reserve(state, state.ship_slots.size(), factions::From_Player(player->id));
                     }
-                    const auto& rules = state.rules;
-                    const auto grant = live ? MOX::Tech_Grant_Context() : game::s_tech_grant_context{
-                        rules.game_difficulty, rules.strategic_combat_flag, state.stardate, 0, rules.xenons_exist != 0};
+                    const auto grant = live ? MOX::Tech_Grant_Context() : game::s_tech_grant_context{};
                     INITSHIP::Update_Player_Ship_Designs(state, player->id, grant);
                     COLBLDG::Create_Ship(state, player->id, (int16_t)max_design_idx, first_colony);
 
@@ -1897,7 +1895,7 @@ namespace COLCALC {
                     bool is_valid = true;
 
                     // Tech 0x34 (52) is restricted if xenons (Antarans) do not exist
-                    if (!context.xenons_exist && tech_id == TECH_APP_DIMENSIONAL_PORTAL) {
+                    if (state.rules.xenons_exist == 0 && tech_id == TECH_APP_DIMENSIONAL_PORTAL) {
                         is_valid = false;
                     }
 
@@ -1907,7 +1905,7 @@ namespace COLCALC {
                     }
 
                     // If strategic combat is enabled, restricted to strategic techs
-                    if (is_valid && context.strategic_combat != 0) {
+                    if (is_valid && state.rules.strategic_combat_flag != 0) {
                         if (TECHDATA::technology_applications[tech_id].in_strategic == 0) {
                             is_valid = false;
                         }

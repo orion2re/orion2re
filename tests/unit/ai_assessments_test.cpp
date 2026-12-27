@@ -841,6 +841,10 @@ DOCTEST_TEST_CASE("government grants reprice templates without redesigning or ch
             DOCTEST_CAPTURE(strategic);
             auto world = std::make_unique<game::s_game_state>();
             world->player_count = 1;
+            world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+            world->rules.strategic_combat_flag = strategic;
+            world->rules.xenons_exist = 1;
+            world->stardate = 35123;
             auto& player = world->players[0];
             player.objectives = PLAYER_OBJECTIVE_HUMAN;
             auto& design = player.ship_designs[0];
@@ -855,7 +859,7 @@ DOCTEST_TEST_CASE("government grants reprice templates without redesigning or ch
             world->ships.at(refitting).d.cost = 17;
             const auto seed = game_random::Get_Random_Seed();
             const auto live_player = game::current_state.players[0];
-            COLCALC::Player_Gets_Tech_App(*world, &player, app, {GAME_DIFFICULTY_TUTOR, strategic ? int16_t{1} : int16_t{0}, 35123, -1000, true});
+            COLCALC::Player_Gets_Tech_App(*world, &player, app, {.combat_x = -1000});
             auto expected = before;
             expected.cost = strategic ? 150 : 100;
             DOCTEST_CHECK(design == expected);
@@ -1048,7 +1052,7 @@ DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system q
     DOCTEST_CHECK(live.planets.at(*planet).n_terraforms == 0);
 }
 
-DOCTEST_TEST_CASE("explicit grant difficulty governs colony production, taxes, upkeep and growth") {
+DOCTEST_TEST_CASE("tech grants use the supplied world's difficulty for production, taxes, upkeep and growth") {
     test::s_game_state fixture;
     test::s_saved_value settings{MOX::settings};
     auto base = std::make_unique<game::s_game_state>();
@@ -1071,7 +1075,8 @@ DOCTEST_TEST_CASE("explicit grant difficulty governs colony production, taxes, u
     ship_slots::Put(*base, 0, hull);
     auto first = std::make_unique<game::s_game_state>(*base);
     auto second = std::make_unique<game::s_game_state>(*base);
-    const game::s_tech_grant_context context{GAME_DIFFICULTY_IMPOSSIBLE, 0, 35123, 0, true};
+    first->rules.game_difficulty = second->rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+    const game::s_tech_grant_context context{};
     MOX::settings.game_difficulty = GAME_DIFFICULTY_TUTOR;
     COLCALC::Player_Gets_Tech_App(*first, &first->players[0], TECH_APP_JUMP_GATE, context);
     MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -1081,7 +1086,7 @@ DOCTEST_TEST_CASE("explicit grant difficulty governs colony production, taxes, u
     DOCTEST_CHECK(static_cast<int>(first->colonies.at(*colony).n_industry_recyclers) == GAME_DIFFICULTY_IMPOSSIBLE);
     const auto& empire = first->players[0];
     DOCTEST_REQUIRE(empire.command_points_used > empire.command_points);
-    DOCTEST_CHECK(empire.maintenance[2] == (12 - context.difficulty) * (empire.command_points_used - empire.command_points));
+    DOCTEST_CHECK(empire.maintenance[2] == (12 - GAME_DIFFICULTY_IMPOSSIBLE) * (empire.command_points_used - empire.command_points));
 }
 
 DOCTEST_TEST_CASE("Doom Star refresh and instant upgrade use the detached player's equipment and cost") {
@@ -1626,26 +1631,28 @@ DOCTEST_TEST_CASE("detached leader tech grants refresh designs, fleet range, and
     game::current_state.players[0].ship_range = 2;
     const auto live = game::current_state.players[0];
 
-    constexpr game::s_tech_grant_context tactical{GAME_DIFFICULTY_TUTOR, 0, 35123, -1000, true};
+    world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+    world->rules.xenons_exist = 1;
+    world->stardate = 35123;
+    constexpr game::s_tech_grant_context design_context{.combat_x = -1000};
     test::s_saved_value saved_mode{MOX::settings.strategic_combat_flag};
     MOX::settings.strategic_combat_flag = 1;
-    COLCALC::Player_Gets_Tech_App(*world, &player, fuel.tech_app_id, tactical);
+    COLCALC::Player_Gets_Tech_App(*world, &player, fuel.tech_app_id, design_context);
     DOCTEST_CHECK(player.tech_applications[fuel.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(player.ship_range == fuel.ship_range);
     const auto industry = colony.industry_per_worker;
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_MICROLITE_CONSTRUCTION, tactical);
+    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_MICROLITE_CONSTRUCTION, design_context);
     DOCTEST_CHECK(colony.industry_per_worker == industry + 2);
     DOCTEST_CHECK(player.industry_produced == colony.production[ECON_INDUSTRY]);
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_TRITANIUM_ARMOR, tactical);
+    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
     DOCTEST_CHECK(player.ship_designs[0].armor_type == ARMOR_TRITANIUM_ARMOR);
     DOCTEST_CHECK(ship.d.armor_type == ARMOR_TRITANIUM_ARMOR);
-    auto strategic = tactical;
-    strategic.strategic_combat = 1;
+    world->rules.strategic_combat_flag = 1;
     MOX::settings.strategic_combat_flag = 0;
     test::s_saved_array saved_hulls{TECHDATA::hull_data};
     char hull_name[] = "Hull";
     for (auto& hull : TECHDATA::hull_data) hull.name = hull_name;
-    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_TRITANIUM_ARMOR, strategic);
+    COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_TRITANIUM_ARMOR, design_context);
     DOCTEST_CHECK(player.ship_designs[SHIP_SIZE_SMALL].armor_type == ARMOR_TRITANIUM_ARMOR);
     DOCTEST_CHECK(player.ship_designs[SHIP_SIZE_SMALL].date_of_design == 35123);
     DOCTEST_CHECK(game::current_state.players[0] == live);
@@ -1688,7 +1695,10 @@ DOCTEST_TEST_CASE("detached uncreative tech grants repair both research paths wi
         player.current_research_application = TECH_APP_NO_TECH;
     }
     const auto live = game::current_state.players[0];
-    COLCALC::Player_Gets_Tech_App(*world, &player, granted, {GAME_DIFFICULTY_TUTOR, 0, 35000, 0, true});
+    world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+    world->rules.xenons_exist = 1;
+    world->stardate = 35000;
+    COLCALC::Player_Gets_Tech_App(*world, &player, granted, {});
     DOCTEST_CHECK(player.tech_applications[remaining] == TECH_RESEARCH_STATUS_AVAILABLE);
     DOCTEST_CHECK(player.tech_fields[field] == 2);
     DOCTEST_CHECK(player.tech_fields[successor] != 2);
@@ -1890,7 +1900,7 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     const auto expected_cost = OFFICER::Officer_Cost(world, game::id_player{0}, world.leaders[0].id);
     DOCTEST_REQUIRE(expected_cost > 0);
     AIDATA::s_state ai{};
-    aileader::Do_AI_Leaders(&ai, world, {GAME_DIFFICULTY_TUTOR, 0, 35000, 0, true});
+    aileader::Do_AI_Leaders(&ai, world, {});
     DOCTEST_CHECK(world.players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(world.players[0].officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK(world.leaders[0].employer == game::id_player{0});
@@ -2154,7 +2164,7 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     const auto live = std::make_unique<game::s_game_state>(game::current_state);
     const auto quote = OFFICER::Plan_Hire(*world, owner, captain, true);
     DOCTEST_REQUIRE(quote);
-    const auto context = game::s_tech_grant_context{GAME_DIFFICULTY_AVERAGE, 1, world->stardate, 0, false};
+    const game::s_tech_grant_context context{};
     auto declined = std::make_unique<game::s_game_state>(*world);
     DOCTEST_REQUIRE(OFFICER::Apply_Hire(*declined, *quote, false, context));
     DOCTEST_CHECK(declined->players[owner.id].bc == 10000);
@@ -2356,7 +2366,7 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
     game::Set_Leader_Ship(leader, hull, 0);
     const auto tech = TECHDATA::weapons[WEAPON_LASER_CANNON].tech_app_id;
     DOCTEST_REQUIRE((tech > 0 && tech < TECH_APP_COUNT));
-    const auto passed_context = game::s_tech_grant_context{GAME_DIFFICULTY_AVERAGE, 0, world.stardate, 0, false};
+    const game::s_tech_grant_context passed_context{};
 
     game::current_state = world;
     game_random::Set_Random_Seed(17);
@@ -2904,10 +2914,9 @@ DOCTEST_TEST_CASE("native campaign presets publish atomically and support interl
                     first->planets.at(id).mineral_class == MINERAL_RESOURCE_RICH;
             }));
         }
-        const auto research = newtech::Live_Research_Context(*first);
-        const auto research_b = newtech::Live_Research_Context(*different);
+        const auto research = newtech::Installed_Research_Context();
         const NEXTTURN::s_detached_turn_context turn{.placement = *placement_a, .research = research, .viewer = game::id_player{0}};
-        const NEXTTURN::s_detached_turn_context other_turn{.placement = *placement_b, .research = research_b, .viewer = game::id_player{0}};
+        const NEXTTURN::s_detached_turn_context other_turn{.placement = *placement_b, .research = research, .viewer = game::id_player{0}};
         auto ai = std::make_unique<AIDATA::s_state>();
         auto twin_ai = std::make_unique<AIDATA::s_state>();
         auto other_ai = std::make_unique<AIDATA::s_state>();

@@ -854,7 +854,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "NPC diplomacy chooses surrender or
     const auto early_before = std::make_unique<game::s_game_state>(*early);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const auto run = [](game::s_game_state& world) {
-        const game::s_tech_grant_context context{world.rules.game_difficulty, 0, world.stardate, 0, false};
+        const game::s_tech_grant_context context{};
         npcdiplo::NPC_Diplomacy(world, context);
     };
 

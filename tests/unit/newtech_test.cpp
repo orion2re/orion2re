@@ -82,10 +82,10 @@ DOCTEST_TEST_CASE("AI research selects and scores technologies in the supplied w
     game::current_state.rules.strategic_combat_flag = 1;
     TECHDATA::technology_applications[kApplication].in_strategic = 0;
     const auto before = live;
-    auto context = newtech::Live_Research_Context(*world);
-    context.difficulty = GAME_DIFFICULTY_TUTOR;
-    context.stardate = 35000;
-    context.xenons_exist = true;
+    const auto context = newtech::Installed_Research_Context();
+    world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+    world->stardate = 35000;
+    world->rules.xenons_exist = 1;
     aitech::AI_Tech_Select(*world, &candidate, context);
     DOCTEST_CHECK(candidate.current_research_application == kApplication);
     DOCTEST_CHECK(world->random_seed == 12345u);
@@ -110,8 +110,8 @@ DOCTEST_TEST_CASE("detached research uses its own catalog instead of the live bi
     std::ranges::copy(TECHDATA::technology_applications, second_apps);
     first_apps[kApplication].in_strategic = 1;
     second_apps[other].in_strategic = 1;
-    auto first_rules = newtech::Live_Research_Context(*first);
-    first_rules.strategic_combat = true;
+    first->rules.strategic_combat_flag = second->rules.strategic_combat_flag = 1;
+    auto first_rules = newtech::Installed_Research_Context();
     first_rules.applications = first_apps;
     auto second_rules = first_rules;
     second_rules.applications = second_apps;

@@ -779,7 +779,6 @@ namespace MOX {
     inline bool Auto_Delete_TG_Housing_Preference() { return settings.auto_delete_tg_housing != 0; }
 
     inline game::s_tech_grant_context Tech_Grant_Context() {
-        const auto& world = game::current_state;
-        return {world.rules.game_difficulty, world.rules.strategic_combat_flag, world.stardate, cur_combat_x, world.rules.xenons_exist != 0};
+        return {.combat_x = cur_combat_x};
     }
 } // namespace MOX

@@ -346,7 +346,7 @@ namespace OFFICER {
         if (plan.offer) {
             if (accept) {
                 player.bc -= plan.cost;
-                COLCALC::Do_Player_Colony_Calculations(world, plan.player, context.difficulty);
+                COLCALC::Do_Player_Colony_Calculations(world, plan.player, world.rules.game_difficulty);
                 if (rejected_offer_keeps_timer != 0) player.stardate_last_offered_hero = static_cast<uint16_t>(world.stardate - 1);
             }
             player.officer_for_hire = game::NO_LEADER;
@@ -2017,7 +2017,8 @@ namespace OFFICER {
             int16_t gov_type = Advanced_Government_Type(recipient);
             int16_t tech_app = COLCALC::Get_Govt_Type_Tech_App(gov_type);
 
-            if (COLCALC::Player_May_Get_Tech_App(&recipient, tech_app, context.strategic_combat != 0, context.xenons_exist)) {
+            if (COLCALC::Player_May_Get_Tech_App(&recipient, tech_app,
+                    state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
                 COLCALC::Player_Gets_Tech_App(state, &recipient, tech_app, context);
                 if (granted_tech_apps != nullptr && granted_tech_app_count != nullptr) {
                     granted_tech_apps[*granted_tech_app_count] = tech_app;
@@ -2028,7 +2029,8 @@ namespace OFFICER {
             for (int i = 0; i < 3; ++i) {
                 uint8_t tech_app = leader.tech_application[i];
                 if (tech_app != 0) {
-                    if (COLCALC::Player_May_Get_Tech_App(&recipient, tech_app, context.strategic_combat != 0, context.xenons_exist)) {
+                    if (COLCALC::Player_May_Get_Tech_App(&recipient, tech_app,
+                            state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0)) {
                         COLCALC::Player_Gets_Tech_App(state, &recipient, tech_app, context);
                         if (granted_tech_apps != nullptr && granted_tech_app_count != nullptr) {
                             granted_tech_apps[*granted_tech_app_count] = tech_app;
@@ -2093,7 +2095,7 @@ namespace OFFICER {
         }
 
         if (target.type == LEADER_TYPE_COLONY) {
-            COLCALC::Do_Player_Colony_Calculations(state, player_key, context.difficulty);
+            COLCALC::Do_Player_Colony_Calculations(state, player_key, state.rules.game_difficulty);
         }
     }
 

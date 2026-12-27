@@ -111,7 +111,7 @@ namespace newtech {
     int16_t __cdecl Choose_Tech_Application(game::id_player) {
         return 1;
     }
-    s_research_context Live_Research_Context(const game::s_game_state&) { return {}; }
+    s_research_context Installed_Research_Context() { return {}; }
     int16_t Choose_Tech_Application(game::s_game_state&, game::id_player player, const s_research_context&) {
         return Choose_Tech_Application(player);
     }

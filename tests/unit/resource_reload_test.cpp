@@ -343,11 +343,12 @@ DOCTEST_TEST_CASE("detached NPC technology refresh uses mounted ship names witho
     auto& player = world->players[npc.id];
     player.objectives = PLAYER_OBJECTIVE_INDUSTRIALIST;
     player.race = 0;
-    const game::s_tech_grant_context context{GAME_DIFFICULTY_AVERAGE, 0, world->stardate, -1000, false};
+    world->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+    const game::s_tech_grant_context context{.combat_x = -1000};
     COLCALC::Player_Gets_Tech_App(*world, &player, TECH_APP_LASER_CANNON, context);
     DOCTEST_CHECK(player.tech_applications[TECH_APP_LASER_CANNON] == TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name) == "Special hull");
-    INITSHIP::Update_Player_Ship_Designs(*world, npc, {GAME_DIFFICULTY_AVERAGE, 0, world->stardate, 0, false});
+    INITSHIP::Update_Player_Ship_Designs(*world, npc, {});
     DOCTEST_CHECK(std::string_view(player.ship_designs[SHIP_SIZE_SMALL].name).starts_with("Hull "));
     DOCTEST_CHECK(world->random_seed != 141);
     DOCTEST_CHECK(game::current_state == *live);
@@ -1690,7 +1691,7 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
     transport.position.Set({game::e_ship_location::in_flight, artifact});
     const auto blocked_before = std::make_unique<game::s_game_state>(*blocked);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    const game::s_tech_grant_context context{state.rules.game_difficulty, 0, state.stardate, 0, false};
+    const game::s_tech_grant_context context{};
 
     COMBFIND::Resolve_System_Discoveries(state, context);
     DOCTEST_CHECK(state.players[explorer.id].bc == 40);

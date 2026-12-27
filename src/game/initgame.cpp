@@ -318,9 +318,7 @@ namespace INITGAME {
                 layout.scale, setup.placement);
             Bootstrap_Generated_World(world, setup.viewer);
             if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_POST_WARP) {
-                const game::s_tech_grant_context context{rules.game_difficulty, rules.strategic_combat_flag,
-                    world.stardate, 0, rules.xenons_exist != 0};
-                TECHINIT::Grant_Postwarp_Technologies(world, context);
+                TECHINIT::Grant_Postwarp_Technologies(world, {});
             }
             if (MAPGEN::Finalize_Native_Galaxy(world)) {
                 COLCALC::Compute_All_Star_Colony_Stuff(world);

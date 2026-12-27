@@ -404,7 +404,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "a detached turn runs AI, encounte
     world.antarans.offensive_deployed[HULL_FRIGATE] = 1;
     hull.strat_missile = hull.strat_beam = hull.strat_bomb = 0;
     const auto placement = SHIPS::s_nonplayer_placement{30, 33, 33};
-    const auto research = newtech::Live_Research_Context(world);
+    const auto research = newtech::Installed_Research_Context();
     const NEXTTURN::s_detached_turn_context context{
         .placement = placement, .research = research,
         .viewer = human,
@@ -984,7 +984,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
     const SHIPS::s_nonplayer_placement placement{10, 10, 10};
-    const game::s_tech_grant_context tech_grant{first->rules.game_difficulty, 0, first->stardate, 0, false};
+    const game::s_tech_grant_context tech_grant{};
     EVENTS::Event_Twiddle(*first, tech_grant, placement);
     DOCTEST_CHECK(events[EVENT_COMET].status == 6);
     DOCTEST_CHECK(events[EVENT_COMET].turn_count == 1);

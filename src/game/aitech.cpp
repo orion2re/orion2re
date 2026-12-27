@@ -306,7 +306,7 @@ namespace aitech {
     }
 
     void All_AI_Tech_Select(AIDATA::s_state* ai, game::s_game_state& world, const newtech::s_research_context& context) {
-        aitech::Compute_AI_Tech_Info(ai, world, context.difficulty, context.strategic_combat);
+        aitech::Compute_AI_Tech_Info(ai, world, world.rules.game_difficulty, world.rules.strategic_combat_flag != 0);
 
         for (int i = 0; i < world.player_count; ++i) {
             s_player* plr = &world.players[i];

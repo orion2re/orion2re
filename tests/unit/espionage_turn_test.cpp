@@ -26,6 +26,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic espionage allocates spi
     state.player_count = 3;
     state.stardate = 35031;
     state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
+    state.rules.strategic_combat_flag = 1;
     state.random_seed = 0;
     for (auto& player : state.players) {
         player.personality = PLAYER_PERSONALITY_RUTHLESS;
@@ -63,7 +64,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic espionage allocates spi
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     std::array<AIDATA::s_player_assessment, MAX_PLAYERS> assessments{};
     assessments[thief.id].empire.contact_count = 1;
-    const game::s_tech_grant_context context{state.rules.game_difficulty, 1, state.stardate, 0, false};
+    const game::s_tech_grant_context context{};
     spy::Resolve_Spies(state, assessments.data(), context);
 
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(state, thief, victim) == 1);

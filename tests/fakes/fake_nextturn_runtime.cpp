@@ -216,7 +216,7 @@ namespace aitech {
 }
 
 namespace newtech {
-    s_research_context Live_Research_Context(const game::s_game_state&) { return {}; }
+    s_research_context Installed_Research_Context() { return {}; }
 }
 
 namespace maintain {

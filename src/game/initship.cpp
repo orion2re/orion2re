@@ -390,8 +390,8 @@ namespace INITSHIP {
 
     void Update_Player_Ship_Designs(game::s_game_state& state, game::id_player player, const game::s_tech_grant_context& context) {
         if (player.id >= MAX_PLAYERS) return;
-        if (context.strategic_combat == 1) {
-            Update_Strategic_Designs(state, player, context.stardate);
+        if (state.rules.strategic_combat_flag == 1) {
+            Update_Strategic_Designs(state, player, state.stardate);
             return;
         }
 
@@ -404,7 +404,8 @@ namespace INITSHIP {
         Update_Queued_Equipment(state, player);
 
         for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
-            aidesign::Auto_Design_Ship(&state, context.difficulty, context.stardate, context.combat_x, player, &state.players[player.id].ship_designs[i], i);
+            aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, context.combat_x,
+                player, &state.players[player.id].ship_designs[i], i);
         }
     }
 

@@ -74,7 +74,7 @@ namespace newtech {
 
     s_competition_scores Competition_Tech_Scores(const game::s_game_state& state, game::id_player player_id) {
         s_competition_scores scores;
-        Compute_Competition_Tech_Values(state, player_id, scores.categories, Live_Research_Context(state));
+        Compute_Competition_Tech_Values(state, player_id, scores.categories, Installed_Research_Context());
         return scores;
     }
 
@@ -97,15 +97,16 @@ namespace newtech {
         return max_field_ai_group;
     }
 
-    s_research_context Live_Research_Context(const game::s_game_state& world) {
-        return {world.rules.game_difficulty, world.rules.strategic_combat_flag != 0, world.stardate, world.rules.xenons_exist != 0,
-            TECHDATA::technology_applications, TECHDATA::technology_fields, MOX::tech_categories,
+    s_research_context Installed_Research_Context() {
+        return {TECHDATA::technology_applications, TECHDATA::technology_fields, MOX::tech_categories,
             tech_research_level_values, tech_priority, aitech::rules.hypertech_threshold};
     }
 
-    static int32_t Calc_Tech_Value_For_Player(const s_player* player, int16_t tech_app_idx, std::span<const int16_t, 12> scores, const s_research_context& context) {
+    static int32_t Calc_Tech_Value_For_Player(const game::s_game_state& world, const s_player* player,
+        int16_t tech_app_idx, std::span<const int16_t, 12> scores, const s_research_context& context) {
         if (!player || tech_app_idx < 0 || tech_app_idx >= TECH_APP_COUNT) return 0;
-        if (!COLCALC::Player_May_Get_Tech_App(player, tech_app_idx, context.strategic_combat, context.xenons_exist, context.applications[tech_app_idx])) {
+        if (!COLCALC::Player_May_Get_Tech_App(player, tech_app_idx, world.rules.strategic_combat_flag != 0,
+                world.rules.xenons_exist != 0, context.applications[tech_app_idx])) {
             return 0;
         }
 
@@ -296,7 +297,8 @@ namespace newtech {
         }
 
         if (player->objectives == PLAYER_OBJECTIVE_HUMAN) {
-            int diff_mult = context.difficulty * context.difficulty * 5 + 10;
+            const auto difficulty = world.rules.game_difficulty;
+            int diff_mult = difficulty * difficulty * 5 + 10;
             modifier = diff_mult * 5;
             if (ai_group == 0x1A || ai_group == 0x1B || ai_group == 0x1D || ai_group == 0x1E || ai_group == 0x21 || ai_group == 0x15) {
                 modifier = diff_mult * 20;
@@ -366,7 +368,7 @@ namespace newtech {
             if (ai_group == 0x15 && base_value < scores[11]) val = (scores[11] - base_value) * val;
         }
 
-        if (context.stardate - 35000 < 150 && ai_group == 0x12) {
+        if (world.stardate - 35000 < 150 && ai_group == 0x12) {
             val *= 2;
         }
 
@@ -448,7 +450,7 @@ namespace newtech {
     }
 
     int16_t __cdecl Choose_Tech_Application(game::id_player player_id) {
-        return Choose_Tech_Application(game::current_state, player_id, Live_Research_Context(game::current_state));
+        return Choose_Tech_Application(game::current_state, player_id, Installed_Research_Context());
     }
 
     int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx) {
@@ -461,8 +463,8 @@ namespace newtech {
     }
 
     int32_t Calc_Tech_Value(const game::s_game_state& state, game::id_player player_id, int16_t tech_app_idx, const s_competition_scores& scores) {
-        return Calc_Tech_Value_For_Player(player_roster::Find(state, player_id), tech_app_idx,
-            scores.categories, Live_Research_Context(state));
+        return Calc_Tech_Value_For_Player(state, player_roster::Find(state, player_id), tech_app_idx,
+            scores.categories, Installed_Research_Context());
     }
 
     int16_t Choose_Tech_Application(game::s_game_state& world, game::id_player player_id, const s_research_context& context) {
@@ -480,11 +482,11 @@ namespace newtech {
 
         for (int32_t i = 1; i < tech_choice_count; ++i) {
             if (player->tech_applications[i] == TECH_RESEARCH_STATUS_AVAILABLE &&
-                (!context.strategic_combat || context.applications[i].in_strategic != 0)) {
+                (world.rules.strategic_combat_flag == 0 || context.applications[i].in_strategic != 0)) {
                 int16_t tech_field_id = context.applications[i].tech_field_id;
 
                 if (tech_field_id < TECH_FIELD_BIOLOGY && Player_Tech_Field_Status_(player, tech_field_id) == 2) {
-                    uint32_t value = Calc_Tech_Value_For_Player(player, i, scores, context);
+                    uint32_t value = Calc_Tech_Value_For_Player(world, player, i, scores, context);
 
                     if (!all_gray_boxes) {
                         switch (tech_field_id) {
@@ -554,7 +556,7 @@ namespace newtech {
             }
         }
 
-        if (context.difficulty > GAME_DIFFICULTY_TUTOR) {
+        if (world.rules.game_difficulty > GAME_DIFFICULTY_TUTOR) {
             if (max_weighted_choice == 0) {
                 return Choose_Hyper_Advanced_Tech(world);
             }
