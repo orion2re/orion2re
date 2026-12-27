@@ -80,9 +80,12 @@ namespace CMBTFIR2 {
 
     /** Returns the galactic-lore combat bonus granted by the specified leader. */
     int16_t __cdecl Galactic_Lore_Bonus(game::id_leader leader_idx);
+    int16_t Galactic_Lore_Bonus(const game::s_game_state& world, game::id_leader leader_idx);
 
     /** Recomputes ordnance bonuses for the current combat participants. */
     void __cdecl Set_Combat_Ordnance_Values();
+    void Set_Combat_Ordnance_Values(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t (&ordnance)[15]);
 
     /** Returns the ordnance bonus granted by the specified leader. */
     int16_t __cdecl Leader_Ordnance_Bonus(game::id_leader leader_idx);
@@ -90,6 +93,7 @@ namespace CMBTFIR2 {
 
     /** Returns the highest ordnance bonus among active ships owned by a player. */
     int16_t __cdecl Get_Fleet_Ordnance_Bonus(game::owner_slot owner);
+    int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Applies the Artemis Net effect to eligible combat units. */
     bool __cdecl Apply_Combat_Artemis_Net(char strategic);
@@ -143,8 +147,11 @@ namespace CMBTFIR2 {
     int16_t __cdecl Crew_Defense_Bonus(int16_t combat_idx);
 
     int16_t __cdecl Fleet_Defensive_Bonus(game::owner_slot owner, int16_t mode, int16_t* bonus_val_ptr);
+    int16_t Fleet_Defensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
+        game::owner_slot owner, int16_t mode, int16_t* bonus_val_ptr);
 
     int16_t __cdecl Fleet_Offensive_Bonus(game::owner_slot owner);
+    int16_t Fleet_Offensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     int16_t __cdecl Get_Fleet_Pilot_Bonus(game::owner_slot owner);
 
@@ -153,8 +160,12 @@ namespace CMBTFIR2 {
     int16_t __cdecl Ship_Specials_Offensive_Bonus(int16_t ship_idx);
 
     int16_t __cdecl Defensive_Combat_Bonus(int16_t combat_unit_idx, int16_t target_type);
+    int16_t Defensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t combat_unit_idx, int16_t target_type);
 
     int16_t __cdecl Offensive_Combat_Bonus(int16_t ship_idx);
+    int16_t Offensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
+    void Refresh_Combat_Ratings(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx);
 
     int16_t __cdecl Computer_Bonus(int16_t ship_idx);
 
@@ -203,8 +214,6 @@ namespace CMBTFIR2 {
     void __cdecl Apply_Internal_Damage(int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count, int16_t flag);
     struct s_tactical_damage_environment {
         int16_t in_nebula = 0;
-        // When null, refresh movement only. The live adapter also refreshes fleet-dependent stats.
-        void (*refresh)(const game::s_game_state&, game::s_combat_context&, int16_t) = nullptr;
         void (*clear_trace)() = nullptr;
     };
     s_tactical_damage_environment Live_Damage_Environment();

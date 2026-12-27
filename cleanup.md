@@ -197,13 +197,18 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           and movement refresh. Draw hit selection and casualties from the
           supplied world. Keep live fleet-stat refresh at the existing damage
           checkpoints.
+    - [x] Compute attack, beam defense, missile evade, and fleet ordnance from
+          the supplied world and arena. Refresh ratings and movement directly
+          after subsystem damage, and refresh the arena and ordnance together
+          after continuing effects end. Preserve stasis exclusions and jammer
+          de-duplication.
     - [ ] Move the remaining action effects off the live arena: impact setup,
           interceptor retargeting, weapon firing, destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
           queries and effect handling before treating probes as fully isolated.
           Convert planetary damage, boarding, and AI decisions, sharing rules
-          and keeping RNG with the supplied world. Move remaining fleet-stat
-          refresh, repair, and special-state updates with their consumers.
+          and keeping RNG with the supplied world. Move remaining flyer
+          ratings, repair, and special-state updates with their consumers.
     - [ ] Compose a caller-owned deployment and interception setup, actual
           action execution, and persistent aftermath. Validate an encounter
           that exercises real actions across separate worlds and arenas down
@@ -235,6 +240,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       matched. Direct tests exercise real shield, armor, and subsystem
       damage in a private arena. Receipts:
       `out/oracle-validation/tactical-unit-damage-6aqs2dhd/`.
+      Combat-ratings checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 2,000 pinned strategic turns from
+      `471ef282` matched. Private-arena tests cover officer and jammer effects,
+      ordnance refresh, and ratings after computer damage. Receipts:
+      `out/oracle-validation/tactical-ratings-e3sybbz7/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

@@ -116,16 +116,20 @@ namespace CMBTFIR2 {
      * @return The calculated bonus value.
      */
     int16_t __cdecl Galactic_Lore_Bonus(game::id_leader leader_idx) {
+        return Galactic_Lore_Bonus(current_state, leader_idx);
+    }
+
+    int16_t Galactic_Lore_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         int16_t bonus = 0;
-        uint32_t special_skills = current_state.leaders.at(leader_idx.id).special_skills;
+        uint32_t special_skills = world.leaders.at(leader_idx.id).special_skills;
 
         if (special_skills & LEADER_SHIP_SKILL_GALACTIC_LORE) {
-            int16_t level = OFFICER::Owned_Officer_Level(leader_idx);
+            int16_t level = OFFICER::Owned_Officer_Level(world, leader_idx);
             return (int16_t)((level + 1) * 5);
         }
 
         if (special_skills & LEADER_SHIP_SKILL_GALACTIC_LORE2) {
-            int32_t level = OFFICER::Owned_Officer_Level(leader_idx);
+            int32_t level = OFFICER::Owned_Officer_Level(world, leader_idx);
             bonus = (int16_t)(((level * 3 + 3) * 5) / 2);
         }
 
@@ -133,14 +137,13 @@ namespace CMBTFIR2 {
     }
 
     void __cdecl Set_Combat_Ordnance_Values() {
-        int16_t attacker_idx = MOX::attacking_faction.code;
-        int16_t attacker_bonus = CMBTFIR2::Get_Fleet_Ordnance_Bonus(MOX::attacking_faction) + 100;
+        Set_Combat_Ordnance_Values(current_state, game::current_combat, MOX::ordnance_bonus);
+    }
 
-        int16_t defender_idx = MOX::defending_faction.code;
-        MOX::ordnance_bonus[attacker_idx] = attacker_bonus;
-
-        int16_t defender_bonus = CMBTFIR2::Get_Fleet_Ordnance_Bonus(MOX::defending_faction) + 100;
-        MOX::ordnance_bonus[defender_idx] = defender_bonus;
+    void Set_Combat_Ordnance_Values(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t (&ordnance)[15]) {
+        ordnance[combat.attacking_faction.code] = Get_Fleet_Ordnance_Bonus(world, combat, combat.attacking_faction) + 100;
+        ordnance[combat.defending_faction.code] = Get_Fleet_Ordnance_Bonus(world, combat, combat.defending_faction) + 100;
     }
 
     int16_t __cdecl Crew_Defense_Bonus(int16_t combat_idx) {
@@ -149,57 +152,44 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Fleet_Defensive_Bonus(game::owner_slot owner, int16_t mode, int16_t* bonus_val_ptr) {
-        int16_t max_helmsman_bonus = 0;
-
-        if (mode == 1) {
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                s_combat_data* ship = &MOX::combat_data[i];
-                if (ship->owner == owner && ship->is_captured == 0 && ship->unit_status == 0) {
-                    if (!CMBTMOV1::Ship_Is_In_Stasis(i) &&
-                        COMBINIT::Does_Combat_Ship_Have_Special(i, SPECIAL_WIDE_AREA_JAMMER)) {
-                        *bonus_val_ptr = CMBTMIS::missile_defense.wide_area_jammer_fleet_missile_defense;
-                    }
-                    if (ship->officer_id != game::NO_LEADER) {
-                        int16_t bonus = Helmsman_Bonus(ship->officer_id);
-                        if (bonus > max_helmsman_bonus) {
-                            max_helmsman_bonus = bonus;
-                        }
-                    }
-                }
-            }
-            return (max_helmsman_bonus / 2) + *bonus_val_ptr;
-        } else {
-            int16_t extra_bonus = 0;
-            for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                s_combat_data* ship = &MOX::combat_data[i];
-                if (ship->owner == owner && ship->is_captured == 0 && ship->unit_status == 0) {
-                    if (ship->officer_id != game::NO_LEADER) {
-                        int16_t bonus = Helmsman_Bonus(ship->officer_id);
-                        if (bonus > max_helmsman_bonus) {
-                            max_helmsman_bonus = bonus;
-                        }
-                    }
-                    if (ship->ftl_type == 0) {
-                        if (ship->size_class == 2 || ship->size_class == 3 || ship->size_class == 4) {
-                            extra_bonus = 0;
-                        }
-                    }
-                }
-            }
-            return max_helmsman_bonus + extra_bonus;
-        }
+        return Fleet_Defensive_Bonus(current_state, game::current_combat, owner, mode, bonus_val_ptr);
     }
 
+    int16_t Fleet_Defensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
+        game::owner_slot owner, int16_t mode, int16_t* bonus_val_ptr) {
+        int16_t max_helmsman_bonus = 0;
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto& ship = combat.combat_data[i];
+            if (ship.owner != owner || ship.is_captured != 0 || ship.unit_status != 0) continue;
+            if (mode == 1 && ship.stasis_source_idx == COMBAT_SHIP_NONE &&
+                COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_WIDE_AREA_JAMMER)) {
+                *bonus_val_ptr = CMBTMIS::missile_defense.wide_area_jammer_fleet_missile_defense;
+            }
+            if (ship.officer_id != game::NO_LEADER) {
+                max_helmsman_bonus = std::max(max_helmsman_bonus, Helmsman_Bonus(world, ship.officer_id));
+            }
+        }
+        return mode == 1 ? (max_helmsman_bonus / 2) + *bonus_val_ptr : max_helmsman_bonus;
+    }
+
+    static int16_t Ship_Specials_Defensive_Bonus(const s_combat_data& ship, int16_t target_type, int16_t* field_bonus_out);
+
     int16_t __cdecl Defensive_Combat_Bonus(int16_t combat_unit_idx, int16_t target_type) {
+        return Defensive_Combat_Bonus(current_state, game::current_combat, combat_unit_idx, target_type);
+    }
+
+    int16_t Defensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t combat_unit_idx, int16_t target_type) {
+        const auto& ship = combat.combat_data[combat_unit_idx];
         int16_t specials_base = 0;
         int16_t fleet_base = 0;
         int16_t trait_bonus = 0;
         int16_t speed_bonus;
-        int16_t crew_bonus = CMBTFIR2::Crew_Defense_Bonus(combat_unit_idx);
+        int16_t crew_bonus = MOX::crew_data[ship.crew_quality].defense;
 
         if (target_type == 0) {
-            speed_bonus = MOX::combat_data[combat_unit_idx].current_speed * 5;
-            if (MOX::combat_data[combat_unit_idx].current_speed == 0) {
+            speed_bonus = ship.current_speed * 5;
+            if (ship.current_speed == 0) {
                 speed_bonus = -20;
             }
         } else {
@@ -207,9 +197,9 @@ namespace CMBTFIR2 {
             crew_bonus /= 2;
         }
 
-        int16_t specials_bonus = CMBTFIR2::Ship_Specials_Defensive_Bonus(combat_unit_idx, target_type, &specials_base);
-        int8_t owner = factions::Legacy_Code(MOX::combat_data[combat_unit_idx].owner);
-        int16_t fleet_bonus = CMBTFIR2::Fleet_Defensive_Bonus(MOX::combat_data[combat_unit_idx].owner, target_type, &fleet_base);
+        int16_t specials_bonus = Ship_Specials_Defensive_Bonus(ship, target_type, &specials_base);
+        int8_t owner = factions::Legacy_Code(ship.owner);
+        int16_t fleet_bonus = Fleet_Defensive_Bonus(world, combat, ship.owner, target_type, &fleet_base);
 
         if (fleet_base > specials_base) {
             specials_bonus -= specials_base;
@@ -217,21 +207,25 @@ namespace CMBTFIR2 {
             fleet_bonus -= fleet_base;
         }
 
-        if ((MOX::combat_data[combat_unit_idx].ship_id != game::NO_SHIP ||
+        if ((ship.ship_id != game::NO_SHIP ||
                 satellite_racial_defense_bonus) &&
             owner < MAX_PLAYERS) {
-            trait_bonus = (int16_t)game::current_state.players[owner].traits[TRAIT_SHIP_DEFENSE];
+            trait_bonus = (int16_t)world.players[owner].traits[TRAIT_SHIP_DEFENSE];
         }
 
         return fleet_bonus + trait_bonus + speed_bonus + specials_bonus + crew_bonus;
     }
 
-    int16_t __cdecl Computer_Bonus(int16_t ship_idx) {
-        if (MOX::combat_data[ship_idx].computer_current_hits < 1) {
+    static int16_t Computer_Bonus(const s_combat_data& ship) {
+        if (ship.computer_current_hits < 1) {
             return 0;
         }
 
-        return TECHDATA::computers[MOX::combat_data[ship_idx].computer_type].bonus;
+        return TECHDATA::computers[ship.computer_type].bonus;
+    }
+
+    int16_t __cdecl Computer_Bonus(int16_t ship_idx) {
+        return Computer_Bonus(MOX::combat_data[ship_idx]);
     }
 
     int16_t __cdecl Crew_Attack_Bonus(int16_t ship_idx) {
@@ -239,37 +233,45 @@ namespace CMBTFIR2 {
         return MOX::crew_data[quality].attack;
     }
 
-    int16_t __cdecl Ship_Specials_Offensive_Bonus(int16_t ship_idx) {
+    static int16_t Ship_Specials_Offensive_Bonus(const s_combat_data& ship) {
         int16_t bonus = 0;
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_BATTLE_SCANNER) != 0) {
+        if (COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_BATTLE_SCANNER)) {
             bonus = combat_bonus.battle_scanner_beam_offense;
         }
 
         return bonus;
     }
 
+    int16_t __cdecl Ship_Specials_Offensive_Bonus(int16_t ship_idx) {
+        return Ship_Specials_Offensive_Bonus(MOX::combat_data[ship_idx]);
+    }
+
     int16_t __cdecl Fleet_Offensive_Bonus(game::owner_slot owner) {
+        return Fleet_Offensive_Bonus(current_state, game::current_combat, owner);
+    }
+
+    int16_t Fleet_Offensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int16_t size_bonus = 0;
         int16_t special_bonus = 0;
         int16_t max_weaponry_bonus = 0;
         int16_t max_lore_bonus = 0;
         int16_t is_ancient = 0;
 
-        if (MOX::attacking_faction.code > MAX_PLAYERS ||
-            MOX::defending_faction.code > MAX_PLAYERS ||
+        if (combat.attacking_faction.code > MAX_PLAYERS ||
+            combat.defending_faction.code > MAX_PLAYERS ||
             (lab_and_lore_against_antarans &&
-                (MOX::attacking_faction.code == MAX_PLAYERS ||
-                    MOX::defending_faction.code == MAX_PLAYERS))) {
+                (combat.attacking_faction.code == MAX_PLAYERS ||
+                    combat.defending_faction.code == MAX_PLAYERS))) {
             is_ancient = 1;
         }
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data* ship = &MOX::combat_data[i];
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto* ship = &combat.combat_data[i];
 
             if (ship->owner == owner && ship->is_captured == 0 && ship->unit_status == 0) {
                 if (COMBINIT::Is_Combat_Satellite(ship) &&
-                    !CMBTMOV1::Ship_Is_In_Stasis(i)) {
+                    ship->stasis_source_idx == COMBAT_SHIP_NONE) {
                     const int16_t station_tier =
                         COMBINIT::Combat_Satellite_Hull_Class(ship) - HULL_STAR_BASE;
                     size_bonus = station_tier == 0
@@ -281,13 +283,13 @@ namespace CMBTFIR2 {
 
                 const auto officer_idx = ship->officer_id;
                 if (officer_idx != game::NO_LEADER) {
-                    int16_t w_bonus = CMBTFIR2::Weaponry_Bonus(officer_idx);
+                    int16_t w_bonus = CMBTFIR2::Weaponry_Bonus(world, officer_idx);
                     if (w_bonus > max_weaponry_bonus) {
                         max_weaponry_bonus = w_bonus;
                     }
 
                     if (is_ancient != 0) {
-                        int16_t l_bonus = CMBTFIR2::Galactic_Lore_Bonus(officer_idx);
+                        int16_t l_bonus = CMBTFIR2::Galactic_Lore_Bonus(world, officer_idx);
                         if (l_bonus > max_lore_bonus) {
                             max_lore_bonus = l_bonus;
                         }
@@ -295,8 +297,8 @@ namespace CMBTFIR2 {
                 }
 
                 if (is_ancient == 1) {
-                    if (!CMBTMOV1::Ship_Is_In_Stasis(i) &&
-                        COMBINIT::Does_Combat_Ship_Have_Special(i, SPECIAL_SCOUT_LAB)) {
+                    if (ship->stasis_source_idx == COMBAT_SHIP_NONE &&
+                        COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_SCOUT_LAB)) {
                         special_bonus = combat_bonus.scout_lab_fleet_beam_offense;
                     }
                 }
@@ -307,26 +309,22 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Offensive_Combat_Bonus(int16_t ship_idx) {
-        int16_t computer_bonus;
-        int16_t crew_bonus;
-        int16_t specials_bonus;
-        int16_t fleet_bonus;
-        int16_t trait_bonus;
-        int8_t owner;
+        return Offensive_Combat_Bonus(current_state, game::current_combat, ship_idx);
+    }
 
-        computer_bonus = Computer_Bonus(ship_idx);
-        crew_bonus = Crew_Attack_Bonus(ship_idx);
-        specials_bonus = Ship_Specials_Offensive_Bonus(ship_idx);
+    int16_t Offensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx) {
+        const auto& ship = combat.combat_data[ship_idx];
+        const auto owner = factions::Player(ship.owner);
+        const int16_t trait = owner == game::NO_PLAYER ? 0 : world.players[owner.id].traits[TRAIT_SHIP_ATTACK];
+        return Computer_Bonus(ship) + MOX::crew_data[ship.crew_quality].attack + trait +
+            Fleet_Offensive_Bonus(world, combat, ship.owner) + Ship_Specials_Offensive_Bonus(ship);
+    }
 
-        owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
-        fleet_bonus = Fleet_Offensive_Bonus(MOX::combat_data[ship_idx].owner);
-
-        trait_bonus = 0;
-        if (owner < MAX_PLAYERS) {
-            trait_bonus = (int16_t)game::current_state.players[owner].traits[TRAIT_SHIP_ATTACK];
-        }
-
-        return computer_bonus + crew_bonus + trait_bonus + fleet_bonus + specials_bonus;
+    void Refresh_Combat_Ratings(const game::s_game_state& world, game::s_combat_context& combat, int16_t ship_idx) {
+        auto& ship = combat.combat_data[ship_idx];
+        ship.tac_val_attack = Offensive_Combat_Bonus(world, combat, ship_idx);
+        ship.tac_val_defense = Defensive_Combat_Bonus(world, combat, ship_idx, 0);
+        ship.tac_val_evade = Defensive_Combat_Bonus(world, combat, ship_idx, 1);
     }
 
     int16_t __cdecl Being_Captured(int16_t ship_idx) {
@@ -350,14 +348,17 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Get_Fleet_Ordnance_Bonus(game::owner_slot owner) {
+        return Get_Fleet_Ordnance_Bonus(current_state, game::current_combat, owner);
+    }
+
+    int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int16_t max_bonus = 0;
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            if (MOX::combat_data[i].owner == owner &&
-                MOX::combat_data[i].is_captured == 0 &&
-                MOX::combat_data[i].unit_status == 0 &&
-                MOX::combat_data[i].officer_id != game::NO_LEADER) {
-                int16_t bonus = Leader_Ordnance_Bonus(MOX::combat_data[i].officer_id);
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto& ship = combat.combat_data[i];
+            if (ship.owner == owner && ship.is_captured == 0 && ship.unit_status == 0 &&
+                ship.officer_id != game::NO_LEADER) {
+                int16_t bonus = Leader_Ordnance_Bonus(world, ship.officer_id);
 
                 if (bonus > max_bonus) {
                     max_bonus = bonus;
@@ -489,23 +490,27 @@ namespace CMBTFIR2 {
     }
 
     int16_t __cdecl Ship_Specials_Defensive_Bonus(int16_t ship_idx, int16_t target_type, int16_t* field_bonus_out) {
+        return Ship_Specials_Defensive_Bonus(MOX::combat_data[ship_idx], target_type, field_bonus_out);
+    }
+
+    static int16_t Ship_Specials_Defensive_Bonus(const s_combat_data& ship, int16_t target_type, int16_t* field_bonus_out) {
         int16_t total_bonus = 0;
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+        const auto has_special = [&](int16_t id) { return COMBINIT::Has_Operational_Combat_Special(ship, id); };
 
         // target_type: 0 = Ship, 1 = Missile/Other
-        if (ship->special_status_flag == 1 /* STATUS_PHANTOM_SHADOW */ ||
-            (ship->special_status_flag == 4 &&
+        if (ship.special_status_flag == 1 /* STATUS_PHANTOM_SHADOW */ ||
+            (ship.special_status_flag == 4 &&
                 COMBAT1::phasing_cloak_decloak_defense != 0 &&
                 COMBAT1::interactive_combat_stats == 0)) {
             if (target_type == 0) {
-                if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_STEALTH_FIELD)) {
+                if (has_special(SPECIAL_STEALTH_FIELD)) {
                     total_bonus = combat_bonus.stealth_field_beam_defense;
                 }
-                if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_CLOAKING_DEVICE) &&
+                if (has_special(SPECIAL_CLOAKING_DEVICE) &&
                     combat_bonus.cloaking_device_beam_defense > total_bonus) {
                     total_bonus = combat_bonus.cloaking_device_beam_defense;
                 }
-                if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_PHASING_CLOAK) &&
+                if (has_special(SPECIAL_PHASING_CLOAK) &&
                     combat_bonus.phasing_cloak_beam_defense > total_bonus) {
                     total_bonus = combat_bonus.phasing_cloak_beam_defense;
                 }
@@ -516,17 +521,17 @@ namespace CMBTFIR2 {
 
         if (target_type == 1) {
             *field_bonus_out = 0;
-            if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_WIDE_AREA_JAMMER)) {
+            if (has_special(SPECIAL_WIDE_AREA_JAMMER)) {
                 *field_bonus_out = CMBTMIS::missile_defense.wide_area_jammer_missile_defense;
-            } else if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_MULTI_WAVE_ECM_JAMMER)) {
+            } else if (has_special(SPECIAL_MULTI_WAVE_ECM_JAMMER)) {
                 *field_bonus_out = CMBTMIS::missile_defense.multi_wave_jammer_missile_defense;
-            } else if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_ECM_JAMMER)) {
+            } else if (has_special(SPECIAL_ECM_JAMMER)) {
                 *field_bonus_out = CMBTMIS::missile_defense.ecm_jammer_missile_defense;
             }
             total_bonus += *field_bonus_out;
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_NULLIFIER)) {
+        if (has_special(SPECIAL_INERTIAL_NULLIFIER)) {
             if (target_type == 0) {
                 total_bonus += combat_bonus.inertial_nullifier_beam_defense;
             }
@@ -535,7 +540,7 @@ namespace CMBTFIR2 {
             }
         }
 
-        if (COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_INERTIAL_STABILIZER)) {
+        if (has_special(SPECIAL_INERTIAL_STABILIZER)) {
             if (target_type == 0) {
                 total_bonus += combat_bonus.inertial_stabilizer_beam_defense;
             }
@@ -570,19 +575,13 @@ namespace CMBTFIR2 {
     }
 
     s_tactical_damage_environment Live_Damage_Environment() {
-        return {MOX::in_nebula_flag,
-            [](const game::s_game_state&, game::s_combat_context&, int16_t i) { COMBAT1::Recalculate_Combat_Ship(i); },
-            [] { MOX::ken_trace = 0; }};
+        return {MOX::in_nebula_flag, [] { MOX::ken_trace = 0; }};
     }
 
     void Apply_Internal_Damage(game::s_game_state& world, game::s_combat_context& combat,
         int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count,
         int16_t flag, const s_tactical_damage_environment& environment) {
         auto* ship = &combat.combat_data[target_ship_idx];
-        const auto refresh = [&](int16_t i) {
-            if (environment.refresh) environment.refresh(world, combat, i);
-            else COMBAT1::Recalculate_Combat_Movement(world, combat, i);
-        };
 
         if (sys_index == 7) {
             if (ship->armor_remaining < *remaining_damage) {
@@ -650,7 +649,7 @@ namespace CMBTFIR2 {
                                 if (combat.combat_data[i].black_hole_source_idx == target_ship_idx) {
                                     combat.combat_data[i].black_hole_flag = 0;
                                     combat.combat_data[i].black_hole_source_idx = COMBAT_SHIP_NONE;
-                                    refresh(i);
+                                    COMBAT1::Recalculate_Combat_Ship(world, combat, i);
                                     break;
                                 }
                             }
@@ -662,7 +661,7 @@ namespace CMBTFIR2 {
                         ship->special_cooldown = COMBAT_SHIP_NONE;
                     }
                     if (target_idx < combat.combat_total_ship_count) {
-                        refresh(target_idx);
+                        COMBAT1::Recalculate_Combat_Ship(world, combat, target_idx);
                     }
                 }
 
@@ -756,7 +755,7 @@ namespace CMBTFIR2 {
             }
         }
 
-        refresh(target_ship_idx);
+        COMBAT1::Recalculate_Combat_Ship(world, combat, target_ship_idx);
     }
 
     int16_t __cdecl Get_Fleet_Commando_Bonus(game::owner_slot owner) {

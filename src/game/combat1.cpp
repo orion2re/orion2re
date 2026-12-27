@@ -1180,7 +1180,7 @@ namespace COMBAT1 {
         const auto retarget = +[](game::s_combat_context&, int16_t index) {
             CMBTFIRE::Retarget_Missiles_Aimed_At(index);
         };
-        Complete_Tactical_Retreat(game::current_combat, ship_idx, *retarget, Refresh_After_Continuing_Effect_Removal);
+        Complete_Tactical_Retreat(game::current_combat, ship_idx, *retarget, [] { Refresh_After_Continuing_Effect_Removal(); });
     }
 
     void __cdecl Add_Missile_Fields() {

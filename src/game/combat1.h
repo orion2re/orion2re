@@ -104,6 +104,8 @@ namespace COMBAT1 {
     // Refreshes speed and, when configured, current-turn movement and combat bonuses.
     // tractor_applied: nonzero when this refresh immediately follows a new tractor link.
     void Recalculate_Combat_Ship(int16_t ship_idx, bool tractor_applied = false);
+    void Recalculate_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, bool tractor_applied = false);
     void Recalculate_Combat_Movement(const game::s_game_state& world, game::s_combat_context& combat,
         int16_t ship_idx, bool tractor_applied = false);
 
@@ -209,6 +211,8 @@ namespace COMBAT1 {
     void __cdecl Remove_Continuing_Effect_Specials(int16_t source_idx);
     void Clear_Continuing_Effect_Links(game::s_combat_context& combat, int16_t source_idx);
     void Refresh_After_Continuing_Effect_Removal();
+    void Refresh_After_Continuing_Effect_Removal(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t (&ordnance)[15]);
     void Complete_Tactical_Retreat(game::s_combat_context& combat, int16_t ship_idx,
         void (&retarget)(game::s_combat_context&, int16_t), void (*refresh)());
 

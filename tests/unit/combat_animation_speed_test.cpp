@@ -670,6 +670,89 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied subsystem hits release the f
     DOCTEST_CHECK((combat[2].black_hole_source_idx == COMBAT_SHIP_NONE));
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "continuing effect refresh uses private officers, jammers and ordnance") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->attacking_faction = game::owner_slot{0};
+    arena->defending_faction = game::owner_slot{1};
+
+    test::s_saved_value interactive{COMBAT1::interactive_combat_stats};
+    test::s_saved_value defense{CMBTMIS::missile_defense};
+    COMBAT1::interactive_combat_stats = 1;
+    CMBTMIS::missile_defense.ecm_jammer_missile_defense = 30;
+    CMBTMIS::missile_defense.wide_area_jammer_fleet_missile_defense = 70;
+    world->players[0].traits[TRAIT_SHIP_ATTACK] = 17;
+    world->players[0].traits[TRAIT_SHIP_DEFENSE] = 13;
+    units[1].ship_id = game::id_ship{100};
+    units[2].owner = units[1].owner;
+    units[2].ship_id = game::id_ship{101};
+    constexpr game::id_leader captain{0};
+    units[2].officer_id = captain;
+    auto& officer = world->leaders.at(captain.id);
+    officer.id = captain;
+    officer.employer = game::id_player{0};
+    officer.special_skills = LEADER_SHIP_SKILL_ORDNANCE | LEADER_SHIP_SKILL_HELMSMAN | LEADER_SHIP_SKILL_WEAPONRY;
+    struct_::Set_Bit_Field(units[1].special_device_flags, SPECIAL_ECM_JAMMER);
+    struct_::Set_Bit_Field(units[2].special_device_flags, SPECIAL_WIDE_AREA_JAMMER);
+    units[2].stasis_source_idx = 1;
+    int16_t ordnance[15]{};
+    ordnance[2] = 731;
+
+    COMBAT1::Refresh_After_Continuing_Effect_Removal(*world, *arena, ordnance);
+    const int16_t prior_evade = units[1].tac_val_evade;
+    const int16_t prior_attack = units[1].tac_val_attack;
+    DOCTEST_CHECK(prior_attack == 17 + MOX::crew_data[units[1].crew_quality].attack + CMBTFIR2::Weaponry_Bonus(*world, captain));
+    DOCTEST_CHECK(prior_evade == 13 + MOX::crew_data[units[1].crew_quality].defense / 2 +
+        CMBTFIR2::Helmsman_Bonus(*world, captain) / 2 + 30);
+    DOCTEST_CHECK(ordnance[0] == 100 + CMBTFIR2::Leader_Ordnance_Bonus(*world, captain));
+    DOCTEST_CHECK(ordnance[1] == 100);
+    DOCTEST_CHECK(ordnance[2] == 731);
+
+    COMBAT1::Clear_Continuing_Effect_Links(*arena, 1);
+    COMBAT1::Refresh_After_Continuing_Effect_Removal(*world, *arena, ordnance);
+    DOCTEST_CHECK((units[1].tac_val_evade == prior_evade + 40));
+    DOCTEST_CHECK((units[1].tac_val_attack == prior_attack));
+    units[2].is_captured = 1;
+    COMBAT1::Refresh_After_Continuing_Effect_Removal(*world, *arena, ordnance);
+    DOCTEST_CHECK((units[1].tac_val_attack == prior_attack - CMBTFIR2::Weaponry_Bonus(*world, captain)));
+    DOCTEST_CHECK(ordnance[0] == 100);
+    DOCTEST_CHECK(MOX::ordnance_bonus[0] == 100);
+    DOCTEST_CHECK((combat[1].tac_val_attack == 0));
+    DOCTEST_CHECK(game::current_state.players[0].traits[TRAIT_SHIP_ATTACK] == 0);
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "internal computer damage recomputes private tactical ratings") {
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    auto& unit = units[1];
+    unit.computer_current_hits = 2;
+    unit.computer_type = 1;
+    unit.ship_id = game::id_ship{100};
+    test::s_saved_value interactive{COMBAT1::interactive_combat_stats};
+    test::s_saved_value computer{TECHDATA::computers[1]};
+    COMBAT1::interactive_combat_stats = 1;
+    TECHDATA::computers[1].bonus = 22;
+    world->players[0].traits[TRAIT_SHIP_ATTACK] = 9;
+
+    COMBAT1::Recalculate_Combat_Ship(*world, *arena, 1);
+    const int16_t prior_attack = unit.tac_val_attack;
+    const int16_t prior_defense = unit.tac_val_defense;
+    DOCTEST_CHECK(prior_attack == 31 + MOX::crew_data[unit.crew_quality].attack);
+    int16_t damage = 2;
+    CMBTFIR2::Apply_Internal_Damage(*world, *arena, 1, &damage, 8, 0, 0, {});
+    DOCTEST_CHECK(damage == 0);
+    DOCTEST_CHECK((unit.computer_current_hits == 0));
+    DOCTEST_CHECK((unit.tac_val_attack == prior_attack - 22));
+    DOCTEST_CHECK((unit.tac_val_defense == prior_defense));
+    DOCTEST_CHECK((combat[1].tac_val_attack == 0));
+}
+
 DOCTEST_TEST_CASE("defensive fire dispatch filters weapons and stops after the target dies") {
     auto world = std::make_unique<game::s_game_state>();
     world->random_seed = 146;

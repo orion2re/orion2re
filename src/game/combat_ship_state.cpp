@@ -18,13 +18,15 @@ namespace COMBAT1 {
     }
 
     void Recalculate_Combat_Ship(int16_t ship_idx, bool tractor_applied) {
-        if (ship_idx < 0 || ship_idx >= MOX::combat_total_ship_count) return;
-        Recalculate_Combat_Movement(game::current_state, game::current_combat, ship_idx, tractor_applied);
+        Recalculate_Combat_Ship(game::current_state, game::current_combat, ship_idx, tractor_applied);
+    }
+
+    void Recalculate_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, bool tractor_applied) {
+        if (ship_idx < 0 || ship_idx >= combat.combat_total_ship_count) return;
+        Recalculate_Combat_Movement(world, combat, ship_idx, tractor_applied);
         if (interactive_combat_stats != 0) {
-            auto& ship = MOX::combat_data[ship_idx];
-            ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(ship_idx);
-            ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 0);
-            ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(ship_idx, 1);
+            CMBTFIR2::Refresh_Combat_Ratings(world, combat, ship_idx);
         }
     }
 
@@ -231,11 +233,16 @@ namespace COMBAT1 {
     }
 
     void Refresh_After_Continuing_Effect_Removal() {
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            Recalculate_Combat_Ship(i);
+        Refresh_After_Continuing_Effect_Removal(game::current_state, game::current_combat, MOX::ordnance_bonus);
+    }
+
+    void Refresh_After_Continuing_Effect_Removal(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t (&ordnance)[15]) {
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            Recalculate_Combat_Ship(world, combat, i);
         }
         if (interactive_combat_stats != 0) {
-            CMBTFIR2::Set_Combat_Ordnance_Values();
+            CMBTFIR2::Set_Combat_Ordnance_Values(world, combat, ordnance);
         }
     }
 
