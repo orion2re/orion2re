@@ -153,6 +153,8 @@ namespace DIP_SCRN {
 
     void __cdecl Npc_Diplomacy_Screen(int16_t player_idx, int8_t is_sneak_attack);
 
+    bool Npc_Proposal_Was_Accepted(int16_t proposal_message, int16_t selection);
+
     int16_t __cdecl Diplomacy_Generic_Exchange_Tech_List(int16_t tech_app_player, int16_t unused_2, char* list_title, uint8_t* tech_ids, int16_t num_techs, int8_t mode);
 
     int16_t __cdecl Get_Non_Player_Proposals();

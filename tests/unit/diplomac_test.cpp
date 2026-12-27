@@ -64,6 +64,20 @@ namespace {
     }
 }
 
+DOCTEST_TEST_CASE("AI tech exchanges accept any selected technology but not cancellation") {
+    constexpr int16_t tech_exchange = 0x65;
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, 0));
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, 1));
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, 8));
+    DOCTEST_CHECK_FALSE(DIP_SCRN::Npc_Proposal_Was_Accepted(tech_exchange, -1));
+}
+
+DOCTEST_TEST_CASE("ordinary AI proposals accept OK but not Decline") {
+    constexpr int16_t trade_treaty = 0x63;
+    DOCTEST_CHECK(DIP_SCRN::Npc_Proposal_Was_Accepted(trade_treaty, 0));
+    DOCTEST_CHECK_FALSE(DIP_SCRN::Npc_Proposal_Was_Accepted(trade_treaty, 1));
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "Meklar and Bulrathi starting relations are symmetric") {
     TEST_DIPLOMAC::Reset_();
     MOX::player[0].race = STOCK_RACE_BULRATHI;

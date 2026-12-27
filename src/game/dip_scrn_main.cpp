@@ -4,6 +4,7 @@
 
 namespace DIP_SCRN {
     namespace {
+        constexpr int16_t npc_tech_exchange_message = 0x65;
         int16_t sneak_attack_defender = -1;
 
         // The diplomacy redraw callbacks run during the popup, not on the defender's turn.
@@ -1312,6 +1313,11 @@ namespace DIP_SCRN {
         ERIC::Fast_Fade_Out();
     }
 
+    bool Npc_Proposal_Was_Accepted(int16_t proposal_message, int16_t selection) {
+        // Exchanges return a tech index or -1, not an OK/Decline row.
+        return proposal_message == npc_tech_exchange_message ? selection >= 0 : selection == 0;
+    }
+
     void __cdecl Npc_Diplomacy_Screen(int16_t player_idx, int8_t is_sneak_attack) {
         if (MOX::player[player_idx].eliminated == 1) {
             return;
@@ -1385,7 +1391,8 @@ namespace DIP_SCRN {
             }
             response_message = original_response;
 
-            if (Get_Non_Player_Proposals() == 0) {
+            const int16_t selection = Get_Non_Player_Proposals();
+            if (Npc_Proposal_Was_Accepted(original_response, selection)) {
                 npcdiplo::NPC_Proposal_Rejection_Accept(current_ambassador, recipient_idx, 1);
                 switch (response_message) {
                     case 0x1c:
@@ -1837,7 +1844,7 @@ namespace DIP_SCRN {
         fonts::Set_Font_LF(4);
         Setup_Full_Screen_Diplomacy_Help(0x2b6);
 
-        if (response_message == 0x65) {
+        if (response_message == npc_tech_exchange_message) {
             const int16_t recipient_idx = Diplomacy_Recipient();
             default_retval = -1;
             cancel_sentinel = -1;

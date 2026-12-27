@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- Accepting an AI technology exchange now counts as acceptance no matter which technology you choose. Reported by SeriousToni.
 - Fixed an out-of-bounds write when AI ship autodesign rejects missiles or torpedoes for insufficient damage. Weapon selection is unchanged. Reported by SeriousToni.
 - Corrected swapped variable names for the demanding and paying empires’ tech tiers in the diplomacy code. The calculation is unchanged. Reported by SeriousToni.
 - In hotseat games, AI sneak-attack dialogue now addresses the defending player. A missing betrayal record no longer produces garbage text or risks a crash. Reported by SeriousToni.
