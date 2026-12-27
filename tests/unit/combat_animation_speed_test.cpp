@@ -1258,16 +1258,24 @@ DOCTEST_TEST_CASE("beam presentation does not apply missile damage") {
     DOCTEST_CHECK((state.missiles[3].quantity == 3));
 }
 
-DOCTEST_TEST_CASE("super fast retreat turns and draws defensive fire before leaving") {
+DOCTEST_TEST_CASE("super fast live retreat pass turns and draws defensive fire before leaving") {
     s_combat_state state;
     state.combat[1].is_retreating = 1;
+    state.combat[2].is_retreating = 1;
+    MOX::cur_ship = -1;
     const uint32_t expected_seed = state.Seed_After_Rolls(8);
 
-    COMBAT1::Retreat_Ship(1);
+    COMBAT1::Process_Live_Retreats(game::owner_slot{0}, true);
+    DOCTEST_CHECK(MOX::cur_ship == -1);
+    DOCTEST_CHECK(state.combat[1].is_retreating == 1);
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
 
+    COMBAT1::Process_Live_Retreats(game::owner_slot{0}, false);
+    DOCTEST_CHECK(MOX::cur_ship == 1);
     DOCTEST_CHECK((state.combat[1].facing_dir == 8));
     DOCTEST_CHECK((state.combat[1].unit_status == 5));
     DOCTEST_CHECK((state.combat[1].is_retreating == 2));
+    DOCTEST_CHECK(state.combat[2].is_retreating == 1);
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
 }
 

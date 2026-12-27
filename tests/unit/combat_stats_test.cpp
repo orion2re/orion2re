@@ -58,22 +58,20 @@ DOCTEST_TEST_CASE("separate tactical arenas quote moves and gate retreats indepe
     struct_::Set_Bit_Field(ship.special_device_damage_flags, SPECIAL_INERTIAL_NULLIFIER);
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(*arena, 1, 3, 0) == base_cost);
 
-    const auto execute = +[](game::s_combat_context& combat, int16_t unit) {
-        combat.combat_data[unit].is_retreating = 2;
-        combat.cur_ship = unit;
-    };
-    const auto live_ship = game::current_combat.cur_ship;
     struct_::Set_Bit_Field(enemy.special_device_flags, SPECIAL_WARP_DISSIPATOR);
-    COMBAT1::Process_Retreating_Ships(*arena, ship.owner, false, false, *execute);
+    DOCTEST_CHECK_FALSE(COMBAT1::Prepare_Pending_Retreat(*arena, 1, ship.owner, false, false));
     DOCTEST_CHECK(ship.is_retreating == 0);
     ship.is_retreating = 1;
     enemy.stasis_source_idx = 1;
-    COMBAT1::Process_Retreating_Ships(*arena, ship.owner, false, true, *execute);
+    DOCTEST_CHECK_FALSE(COMBAT1::Prepare_Pending_Retreat(*arena, 1, ship.owner, false, true));
     DOCTEST_CHECK(ship.is_retreating == 1);
-    COMBAT1::Process_Retreating_Ships(*arena, ship.owner, false, false, *execute);
-    DOCTEST_CHECK(ship.is_retreating == 2);
-    DOCTEST_CHECK(arena->cur_ship == 1);
-    DOCTEST_CHECK(game::current_combat.cur_ship == live_ship);
+    DOCTEST_CHECK_FALSE(COMBAT1::Prepare_Pending_Retreat(*arena, 1, enemy.owner, false, false));
+    DOCTEST_CHECK(ship.is_retreating == 1);
+    DOCTEST_CHECK(COMBAT1::Prepare_Pending_Retreat(*arena, 1, ship.owner, false, false));
+    DOCTEST_CHECK(ship.is_retreating == 1);
+    ship.current_speed = 0;
+    DOCTEST_CHECK_FALSE(COMBAT1::Prepare_Pending_Retreat(*arena, 1, ship.owner, false, false));
+    DOCTEST_CHECK(ship.is_retreating == 0);
 }
 
 namespace {

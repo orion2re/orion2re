@@ -76,6 +76,10 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             callback. The live round calls the original pass, winner, plasma,
             collapse, and maintenance checkpoints directly. Collapse still
             collects all simultaneous deaths before destroying any ship.
+      - [x] Remove the pending retreat execution callback. Evaluate and cancel
+            blocked retreats per ship in the supplied arena. Execute live
+            retreats directly in slot order, keeping the network wait before
+            the active ship changes and the eligibility recheck after rotation.
 - [ ] **C04 — Runtime and publication.** Remove staged Lua world/identity
       rebinding by giving the real consumers explicit ownership; stage snapshot
       receive before publishing. Keep atomicity, stale-handle checks, existing
@@ -132,6 +136,12 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       and the supplied RNG sequence. All 2,000 pinned strategic turns
       matched with unchanged digests. Receipt and exact source diff:
       `out/oracle-validation/supplied-blast-3o5vzo3h/`.
+      Direct tactical retreats: 12 focused and all 135 macOS ASan/UBSan
+      targets passed. Tests cover pass and owner gating, blocked retreat
+      cancellation, and live rotation and defensive-fire RNG before departure.
+      All 2,000 pinned strategic turns matched with unchanged digests.
+      Receipt and exact source diff:
+      `out/oracle-validation/direct-tactical-retreat-pfhjw2wk/`.
 
 ## Outstanding state/world propagation work queue
 

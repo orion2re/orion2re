@@ -204,8 +204,10 @@ namespace COMBAT1 {
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
     int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx);
     bool Enemy_Dissipator_Exists(const game::s_combat_context& combat, game::owner_slot owner);
-    void Process_Retreating_Ships(game::s_combat_context& combat, game::owner_slot active_owner,
-        bool initiative, bool time_warp_only, void (&retreat)(game::s_combat_context&, int16_t));
+    // Cancels a blocked retreat only if the ship is due to retreat in this pass.
+    bool Prepare_Pending_Retreat(game::s_combat_context& combat, int16_t ship_idx, game::owner_slot active_owner,
+        bool initiative, bool time_warp_only);
+    void Process_Live_Retreats(game::owner_slot active_owner, bool time_warp_only);
 
     bool Validate_Retreating_Ship(int16_t ship_idx);
     void __cdecl Retreat_Ship(int16_t ship_idx);

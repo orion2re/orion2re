@@ -210,13 +210,18 @@ namespace COMBAT1 {
             ship_idx, time_warp_phase_active);
     }
 
-    static void Execute_Live_Retreat(game::s_combat_context& combat, int16_t ship_idx) {
-        if (MOX::net_flag != 0 && MOX::combat_init != 0) {
-            NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
-            CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+    void Process_Live_Retreats(game::owner_slot active_owner, bool time_warp_only) {
+        auto& combat = game::current_combat;
+        const bool initiative = MOX::combat_init != 0;
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            if (!Prepare_Pending_Retreat(combat, i, active_owner, initiative, time_warp_only)) continue;
+            if (MOX::net_flag != 0 && MOX::combat_init != 0) {
+                NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
+                CMBTMOV1::Wait_Until_Net_Opponent_Finished(1);
+            }
+            combat.cur_ship = i;
+            Retreat_Ship(i);
         }
-        combat.cur_ship = ship_idx;
-        Retreat_Ship(ship_idx);
     }
 
     static void End_Side_Turn() {
@@ -273,8 +278,7 @@ namespace COMBAT1 {
             }
         }
 
-        Process_Retreating_Ships(game::current_combat, active_owner,
-            MOX::combat_init != 0, time_warp_only != 0, Execute_Live_Retreat);
+        Process_Live_Retreats(active_owner, time_warp_only != 0);
         RUSS::Mox_Update();
 
         int16_t order_idx = Collect_Combat_Turn_Order(game::current_combat, active_owner,

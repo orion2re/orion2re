@@ -137,18 +137,16 @@ namespace COMBAT1 {
         return false;
     }
 
-    void Process_Retreating_Ships(game::s_combat_context& combat, game::owner_slot active_owner,
-        bool initiative, bool time_warp_only, void (&retreat)(game::s_combat_context&, int16_t)) {
-        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
-            auto& ship = combat.combat_data[i];
-            if (!Combat_Ship_Participates_In_Pass(ship, time_warp_only) ||
-                (!initiative && ship.owner != active_owner) || ship.is_retreating != 1) continue;
-            if (ship.current_speed <= 0 || Enemy_Dissipator_Exists(combat, ship.owner)) {
-                ship.is_retreating = 0;
-                continue;
-            }
-            retreat(combat, i);
+    bool Prepare_Pending_Retreat(game::s_combat_context& combat, int16_t ship_idx, game::owner_slot active_owner,
+        bool initiative, bool time_warp_only) {
+        auto& ship = combat.combat_data[ship_idx];
+        if (!Combat_Ship_Participates_In_Pass(ship, time_warp_only) ||
+            (!initiative && ship.owner != active_owner) || ship.is_retreating != 1) return false;
+        if (ship.current_speed <= 0 || Enemy_Dissipator_Exists(combat, ship.owner)) {
+            ship.is_retreating = 0;
+            return false;
         }
+        return true;
     }
 
     bool __cdecl Weapon_Is_On(int16_t ship_idx, int16_t weapon_idx) {
