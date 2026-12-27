@@ -26,6 +26,7 @@ namespace {
         int32_t stardate = MOX::stardate;
         uint32_t seed = game_random::Get_Random_Seed();
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
+        uint8_t population_check = diplomac::sneak_attack_population_check;
 
         s_diplomacy_scope() {
             memcpy(modifiers, diplodef::personality_relation_modifiers, sizeof(modifiers));
@@ -49,6 +50,7 @@ namespace {
             MOX::stardate = stardate;
             game_random::Set_Random_Seed(seed);
             diplomac::alternate_diplomacy = alternate;
+            diplomac::sneak_attack_population_check = population_check;
         }
     };
 
@@ -239,6 +241,54 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack reasons distinguish d
         int16_t unused = 0;
         DOCTEST_CHECK(diplomac::Sneak_Attack_Evaluations(0, 1, &score, &message, &unused) != 0);
         DOCTEST_CHECK(message == (betrayed_empire == 0 ? 176 : 177));
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack population advantage is opt-in") {
+    const struct {
+        const char* description;
+        bool enabled;
+        int16_t attacker_pop;
+        int16_t target_pop;
+        int32_t attacker_fleet_strength;
+        int8_t personality;
+        int16_t expected_threshold;
+    } cases[] = {
+        {"classic ignores population advantage", false, 30, 20, 0, PLAYER_PERSONALITY_AGGRESSIVE, 200},
+        {"classic preserves zero-population behavior", false, 0, 20, 0, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"exactly 1.5 times qualifies", true, 30, 20, 0, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"short of 1.5 times does not qualify", true, 30, 21, 0, PLAYER_PERSONALITY_AGGRESSIVE, 200},
+        {"a more populous target does not qualify", true, 20, 30, 0, PLAYER_PERSONALITY_AGGRESSIVE, 200},
+        {"fleet advantage qualifies when disabled", false, 20, 30, 2, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"fleet advantage qualifies when enabled", true, 20, 30, 2, PLAYER_PERSONALITY_AGGRESSIVE, 150},
+        {"pacifists ignore both advantages", true, 30, 20, 2, PLAYER_PERSONALITY_PACIFIST, 200},
+    };
+    for (const auto& test_case : cases) {
+        DOCTEST_INFO(std::string(test_case.description));
+        TEST_DIPLOMAC::Reset_();
+        MOX::stardate = 35001;
+        MOX::NUM_PLAYERS = 4; // Three active AIs keep the separate few-rivals bonus out of this case.
+        constexpr int16_t attacker_idx = 1;
+        constexpr int16_t target_idx = 2;
+        for (int16_t i = 0; i < MOX::NUM_PLAYERS; ++i) {
+            MOX::player[i].objectives = PLAYER_OBJECTIVE_MILITARIST;
+        }
+        auto& attacker = MOX::player[attacker_idx];
+        auto& target = MOX::player[target_idx];
+        target.objectives = PLAYER_OBJECTIVE_HUMAN;
+        attacker.total_pop = test_case.attacker_pop;
+        target.total_pop = test_case.target_pop;
+        attacker.total_ship_strength[target_idx] = test_case.attacker_fleet_strength;
+        attacker.personality = test_case.personality;
+        attacker.trust_worthiness[target_idx] = -100;
+        attacker.last_diplomacy_threat_turn[target_idx] = 30;
+        diplomac::sneak_attack_population_check = test_case.enabled;
+
+        int16_t threshold = 0;
+        int16_t message = 0;
+        int16_t unused = 0;
+        DOCTEST_REQUIRE(diplomac::Sneak_Attack_Evaluations(attacker_idx, target_idx, &threshold, &message, &unused) != 0);
+        DOCTEST_CHECK(threshold == test_case.expected_threshold);
     }
 }
 

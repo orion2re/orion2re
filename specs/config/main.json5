@@ -4598,6 +4598,18 @@
       },
     },
 
+    sneak_attack_population_check: {
+      title: "AI sneak attack population check",
+      description: "Lets a non-pacifist AI qualify for the sneak attack strength bonus when it has at least 1.5 times the target's population, even without a large fleet advantage.",
+      remarks: "False preserves classic behavior. Population can qualify the AI for the bonus, but fleet strength still determines the score modifier and the AI still needs a suitable target to launch a sneak attack.",
+      examples: ["ai sneak_attack_population_check = true;"],
+      group: "gameplay",
+      namespace: "ai",
+      type: "bool",
+      default: false,
+      bind_root: { header: "game/diplomac.h", symbol: "diplomac::sneak_attack_population_check" },
+    },
+
     starting_relations: {
       title: "Starting diplomatic relations",
       description: "Configures initial relations from each race to every other race.",

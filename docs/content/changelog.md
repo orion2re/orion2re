@@ -14,6 +14,10 @@
 - AI empires now count trade and research separately when negotiating with each other. Reported by SeriousToni.
 - The network debugger now labels local and host IDs correctly, including between turns, and no longer tags AI empires as local. Multiplayer gameplay is unchanged. Reported by SeriousToni.
 
+### Modding and configuration
+
+- Set `ai sneak_attack_population_check = true;` to let a non-pacifist AI with at least 1.5 times its target's population qualify for the sneak-attack strength bonus without a large fleet advantage. Off by default for classic behavior. Reported by SeriousToni.
+
 ## 2.0.4
 
 ### Interface and startup

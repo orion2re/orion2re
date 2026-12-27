@@ -37,6 +37,27 @@ DOCTEST_TEST_CASE("auto-backup preferences are local and excluded from game snap
     }
 }
 
+DOCTEST_TEST_CASE("AI sneak attack population check is saved and synchronized") {
+    const char* path = "ai.sneak_attack_population_check";
+    const config::t_variable_id variable = Variable_(path);
+    DOCTEST_REQUIRE(variable != config::CONFIG_NO_VARIABLE);
+    DOCTEST_CHECK(config::Get_Variable_Group(variable) == config::CONFIG_GROUP_GAMEPLAY);
+
+    config::s_config_state source;
+    DOCTEST_REQUIRE(config::Initialize_Tracked_Defaults(&source));
+    config::s_typed_value enabled;
+    enabled.bool_value = true;
+    DOCTEST_REQUIRE(config::Set_State_Value(&source, variable, enabled));
+    for (const auto* descriptor : {&config::saved_config_snapshot, &config::synchronized_config_snapshot}) {
+        DOCTEST_CHECK(Snapshot_Contains_(descriptor, path));
+        const std::vector<uint8_t> encoded = Encode_(descriptor, &source);
+        config::s_config_state decoded;
+        SERIAL::Reader_ reader(encoded.data(), (uint32_t)encoded.size(), "snapshot read failed");
+        DOCTEST_REQUIRE(config::Read_Config_Snapshot(&reader, descriptor, &decoded));
+        DOCTEST_CHECK(decoded.values[variable].bool_value);
+    }
+}
+
 DOCTEST_TEST_CASE("combat capacity limits round trip through saved and multiplayer snapshots") {
     const char* paths[] = {
         "combat.max_ships_per_side",

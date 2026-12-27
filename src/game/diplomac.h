@@ -4,6 +4,7 @@ namespace diplomac {
     constexpr int STARTING_RELATIONS_RACE_COUNT = 14;
 
     extern uint8_t alternate_diplomacy;
+    extern uint8_t sneak_attack_population_check;
 
     extern int16_t diplomacy_proposal_system_bribe;
 

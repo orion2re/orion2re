@@ -25,6 +25,7 @@ namespace diplomac {
     } // namespace
 
     uint8_t alternate_diplomacy = 0;
+    uint8_t sneak_attack_population_check = 0;
 
     int16_t diplomacy_proposal_system_bribe;
 
@@ -345,7 +346,10 @@ namespace diplomac {
         }
         score += trust_mod;
 
-        if ((Fleet_Strength_Comparison(player_idx, target_idx) >= 300 || MOX::player[player_idx].total_pop * 3 <= MOX::player[player_idx].total_pop * 2) &&
+        // Keep the original self-comparison when the option is disabled.
+        const int16_t population_comparison_idx = sneak_attack_population_check != 0 ? target_idx : player_idx;
+        if ((Fleet_Strength_Comparison(player_idx, target_idx) >= 300 ||
+             MOX::player[population_comparison_idx].total_pop * 3 <= MOX::player[player_idx].total_pop * 2) &&
             MOX::player[player_idx].personality != PLAYER_PERSONALITY_PACIFIST) {
             int16_t str_mod = (int16_t)(Fleet_Strength_Comparison(player_idx, target_idx) / -40);
             if (str_mod < min_mod) {

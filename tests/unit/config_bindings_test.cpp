@@ -2016,6 +2016,25 @@ DOCTEST_TEST_CASE("alternate diplomacy preserves the classic default") {
     DOCTEST_CHECK(diplomac::alternate_diplomacy == 1);
 }
 
+DOCTEST_TEST_CASE("AI sneak attack population check defaults off and binds from the AI namespace") {
+    config::s_config_state state;
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(diplomac::sneak_attack_population_check == 0);
+
+    config::s_config_write_set writes;
+    config::s_cfg_diagnostic diagnostic;
+    DOCTEST_REQUIRE(Append_Decoded_(
+        "ai sneak_attack_population_check = true;", &writes, &diagnostic));
+    DOCTEST_REQUIRE(config::Apply_Write_Set(&writes, &state, &diagnostic));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(diplomac::sneak_attack_population_check == 1);
+
+    DOCTEST_REQUIRE(config::Initialize_Defaults(&state));
+    DOCTEST_REQUIRE(config::Commit_State(&state));
+    DOCTEST_CHECK(diplomac::sneak_attack_population_check == 0);
+}
+
 DOCTEST_TEST_CASE("starting relations preserve the complete 1.50 matrix") {
     const int16_t expected[diplomac::STARTING_RELATIONS_RACE_COUNT][diplomac::STARTING_RELATIONS_RACE_COUNT] = {
         {0, 0, -24, 24, 0, 0, -12, 0, -24, 0, 12, 0, 24, 0},
