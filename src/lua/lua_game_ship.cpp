@@ -173,11 +173,11 @@ namespace orion2re::lua::game::internal {
             return 1;
         }
 
-        id_star Current_System_(const s_ship_data& ship) {
+        id_star Current_System_(const ::game::s_game_state& world, const s_ship_data& ship) {
             // A newly issued order encodes the destination but the ship is still at its origin.
             if (ship.status == 2 && ship.position.kind != e_ship_location::at_star) {
-                for (const auto key : current_state.star_order) {
-                    const auto& star = current_state.stars.at(key);
+                for (const auto key : world.star_order) {
+                    const auto& star = world.stars.at(key);
                     if (star.x == ship.x && star.y == ship.y) return key;
                 }
                 return NO_STAR;
@@ -214,7 +214,7 @@ namespace orion2re::lua::game::internal {
             else if (strcmp(key, "status") == 0)
                 lua_pushinteger(lua_state, ship.status);
             else if (strcmp(key, "system") == 0)
-                Push_System(lua_state, Current_System_(ship));
+                Push_System(lua_state, Current_System_(Map_Invocation_World(lua_state), ship));
             else if (strcmp(key, "destination") == 0)
                 Push_System(lua_state, ship.position.target == e_ship_target::star ? ship.position.star_id : NO_STAR);
             else if (strcmp(key, "x") == 0)

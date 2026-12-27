@@ -23,7 +23,7 @@ namespace config {
 
 namespace orion2re::lua::game::internal {
 
-    inline s_game_state* galaxy_planet_candidate = nullptr;
+    s_game_state& Map_Invocation_World(lua_State* lua_state);
 
     enum class e_player_builtin_trait_result {
         unknown,
@@ -98,8 +98,7 @@ namespace orion2re::lua::game::internal {
         int index,
         std::int16_t* system_id);
     bool Read_System(lua_State* lua_state, int index, id_star* system);
-    bool Resolve_Planet_System(
-        id_planet planet_id, std::int16_t* system_id);
+    bool Resolve_Planet_System(const s_game_state& world, id_planet planet_id, std::int16_t* system_id);
     void Create_Technology_Metatables(lua_State* lua_state);
     void Push_Technology(lua_State* lua_state);
     bool Resolve_Technology_Application_Id(

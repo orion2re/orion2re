@@ -1619,7 +1619,8 @@ namespace orion2re::lua {
             provider->invocation_active = true;
             s_lua_result result;
             const bool invoked = Invoke_Runtime_Function_Results(
-                provider->state, reference, Build_Export_Arguments, &call, Consume_Export_Results, &call, &result);
+                provider->state, reference, Build_Export_Arguments, &call, Consume_Export_Results, &call, &result,
+                Runtime_Map_World(lua_state));
             provider->invocation_active = false;
             --cross_mod_call_depth_;
             if (!invoked) {
@@ -2351,7 +2352,7 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event,
-        void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation) {
+        void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation, ::game::s_game_state* map_world) {
         if (runtime == nullptr || event_name == nullptr || result == nullptr) {
             return false;
         }
@@ -2378,7 +2379,8 @@ namespace orion2re::lua {
                     build_event,
                     user_data,
                     result,
-                    generation);
+                    generation,
+                    map_world);
             }
             if (!invoked) {
                 runtime->invocation_active = false;

@@ -715,7 +715,7 @@ namespace orion2re::lua::game {
                 }
                 std::int16_t system_id = -1;
                 if (!internal::Resolve_Planet_System(
-                        home, &system_id) ||
+                        internal::Map_Invocation_World(lua_state), home, &system_id) ||
                     !internal::Push_System(lua_state, system_id)) {
                     return luaL_error(lua_state,
                         "player %d has invalid home planet %u",

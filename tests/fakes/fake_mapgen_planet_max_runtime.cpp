@@ -50,7 +50,6 @@ namespace {
     bool throw_in_galaxy_provider;
     bool throw_in_galaxy_refresh;
     int galaxy_provider_calls;
-    bool galaxy_provider_isolated;
     uint64_t galaxy_provider_topology_generation;
     uint64_t galaxy_provider_ship_generation;
 
@@ -125,7 +124,6 @@ namespace TEST_MAPGEN {
         throw_in_galaxy_provider = false;
         throw_in_galaxy_refresh = false;
         galaxy_provider_calls = 0;
-        galaxy_provider_isolated = false;
         galaxy_provider_topology_generation = 0;
         galaxy_provider_ship_generation = 0;
         orion2re::lua::game::internal::Restore_Topology_Generation(1);
@@ -224,9 +222,6 @@ namespace TEST_MAPGEN {
         return galaxy_provider_calls;
     }
 
-    bool Galaxy_Provider_Isolated_() {
-        return galaxy_provider_isolated;
-    }
 
     uint64_t Galaxy_Provider_Topology_Generation_() {
         return galaxy_provider_topology_generation;
@@ -266,7 +261,6 @@ namespace orion2re::lua {
         ++galaxy_provider_calls;
         *invoked = galaxy_provider_active;
         if (!galaxy_provider_active) return true;
-        galaxy_provider_isolated = game::internal::galaxy_planet_candidate == &current_state;
         galaxy_provider_topology_generation =
             game::internal::Topology_Generation();
         galaxy_provider_ship_generation = game::Ship_Generation(0);
@@ -343,19 +337,18 @@ namespace orion2re::lua::game {
 } // namespace orion2re::lua::game
 
 namespace orion2re::lua::game {
-    void Home_System_Generated(const s_home_system_generated_event* event) {
+    void Home_System_Generated(::game::s_game_state& world, const s_home_system_generated_event* event) {
         home_system_player_order[home_system_event_calls++] = static_cast<int16_t>(event->player_id.id);
         if (!home_system_edits_enabled) return;
-        auto& homeworld = internal::galaxy_planet_candidate->planets.at(
-            ::game::current_state.players.at(event->player_id.id).home_planet_id);
+        auto& homeworld = world.planets.at(world.players.at(event->player_id.id).home_planet_id);
         homeworld.size = PLANET_SIZE_HUGE;
         homeworld.climate = PLANET_CLIMATE_GAIA;
         homeworld.planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
-        test_stars::Record(event->system_id).system_special =
+        world.stars.at(::game::Star_Key_At_Row(world, event->system_id)).system_special =
             SYSTEM_SPECIAL_GOLD_DEPOSITS;
     }
 
-    void Planet_Generated(const s_planet_generated_event* event) {
+    void Planet_Generated(::game::s_game_state& world, const s_planet_generated_event* event) {
         const auto planet_idx = event->planet_id.id;
         if (first_generated_planet_event_order == 0) {
             first_generated_planet_event_order = ++generated_event_sequence;
@@ -365,7 +358,7 @@ namespace orion2re::lua::game {
         if (planet_idx == fail_generated_planet) {
             throw std::runtime_error("generated planet event failed");
         }
-        auto& planet = internal::galaxy_planet_candidate->planets.at(event->planet_id);
+        auto& planet = world.planets.at(event->planet_id);
         if (planet_idx == 0 &&
             planet.size == PLANET_SIZE_HUGE &&
             planet.climate == PLANET_CLIMATE_GAIA &&

@@ -42,6 +42,7 @@ namespace orion2re::lua {
         t_lua_argument_builder build_arguments = nullptr;
         void* argument_user_data = nullptr;
         const MAPGEN::s_map_generation* galaxy_generation = nullptr;
+        ::game::s_game_state* map_world = nullptr;
         t_lua_result_consumer consume_results = nullptr;
         void* result_user_data = nullptr;
     };
@@ -1591,7 +1592,7 @@ namespace orion2re::lua {
         t_lua_argument_builder build_arguments,
         void* user_data,
         s_lua_result* result,
-        const MAPGEN::s_map_generation* generation) {
+        const MAPGEN::s_map_generation* generation, ::game::s_game_state* map_world) {
         if (runtime == nullptr || result == nullptr ||
             function_reference == LUA_NOREF || function_reference == LUA_REFNIL) {
             return false;
@@ -1605,9 +1606,12 @@ namespace orion2re::lua {
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Invoke_Reference);
         const auto* prior_generation = runtime->galaxy_generation;
+        auto* prior_map_world = runtime->map_world;
         runtime->galaxy_generation = generation;
+        runtime->map_world = map_world;
         const int status = lua_pcall(lua_state, 0, 0, 0);
         runtime->galaxy_generation = prior_generation;
+        runtime->map_world = prior_map_world;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);
@@ -1627,13 +1631,18 @@ namespace orion2re::lua {
         return runtime ? runtime->galaxy_generation : nullptr;
     }
 
+    ::game::s_game_state* Runtime_Map_World(lua_State* lua_state) {
+        const auto* runtime = *static_cast<s_lua_runtime_state**>(lua_getextraspace(lua_state));
+        return runtime ? runtime->map_world : nullptr;
+    }
+
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,
         int function_reference,
         t_lua_argument_builder build_arguments,
         void* argument_user_data,
         t_lua_result_consumer consume_results,
         void* result_user_data,
-        s_lua_result* result) {
+        s_lua_result* result, ::game::s_game_state* map_world) {
         if (runtime == nullptr || result == nullptr ||
             consume_results == nullptr || function_reference == LUA_NOREF ||
             function_reference == LUA_REFNIL) {
@@ -1649,7 +1658,10 @@ namespace orion2re::lua {
         lua_State* lua_state = runtime->lua_state;
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Invoke_Reference_Results);
+        auto* prior_map_world = runtime->map_world;
+        runtime->map_world = map_world;
         const int status = lua_pcall(lua_state, 0, 0, 0);
+        runtime->map_world = prior_map_world;
         if (status != LUA_OK) {
             result->error = Status_Error(status, runtime);
             result->diagnostic = Diagnostic_Text(lua_state, &runtime->limits);

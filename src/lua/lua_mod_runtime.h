@@ -124,7 +124,8 @@ namespace orion2re::lua {
         size_t index,
         s_lua_service_info* info);
     bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event,
-        void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation = nullptr);
+        void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation = nullptr,
+        ::game::s_game_state* map_world = nullptr);
     bool Dispatch_Mod_Rule(s_lua_mod_runtime* runtime,
         const char* rule_name,
         t_lua_argument_builder build_context,

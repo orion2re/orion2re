@@ -139,7 +139,7 @@ namespace orion2re::lua::game {
             const int values = lua_gettop(lua_state);
             lua_pushinteger(lua_state, event->player_id.id);
             lua_setfield(lua_state, values, "player_id");
-            lua_pushinteger(lua_state, Star_Key_At_Row(current_state, event->system_id).id);
+            lua_pushinteger(lua_state, Star_Key_At_Row(internal::Map_Invocation_World(lua_state), event->system_id).id);
             lua_setfield(lua_state, values, "system_id");
             lua_newtable(lua_state);
             lua_pushvalue(lua_state, values);
@@ -266,7 +266,7 @@ namespace orion2re::lua::game {
         }
     }
 
-    void Planet_Generated(const s_planet_generated_event* event) {
+    void Planet_Generated(::game::s_game_state& world, const s_planet_generated_event* event) {
         const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || !Setup_Callback_Allowed_()) {
@@ -276,7 +276,7 @@ namespace orion2re::lua::game {
             exitm::Exit_With_Message("invalid planet.generated Lua event");
         }
         int16_t system;
-        if (!internal::Resolve_Planet_System(event->planet_id, &system)) {
+        if (!internal::Resolve_Planet_System(world, event->planet_id, &system)) {
             exitm::Exit_With_Message("invalid planet.generated planet");
         }
 
@@ -288,7 +288,7 @@ namespace orion2re::lua::game {
                     "planet.generated",
                     Build_Planet_Generated_Event_,
                     const_cast<s_planet_generated_event*>(event),
-                    &result)) {
+                    &result, nullptr, &world)) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=planet.generated error=%s",
@@ -384,22 +384,22 @@ namespace orion2re::lua::game {
         }
     }
 
-    void Home_System_Generated(const s_home_system_generated_event* event) {
+    void Home_System_Generated(::game::s_game_state& world, const s_home_system_generated_event* event) {
         const s_lua_mod_runtime_set* runtimes = Get_Active_Mod_Runtimes();
         const std::size_t runtime_count = Get_Mod_Runtime_Count(runtimes);
         if (runtime_count == 0 || !Setup_Callback_Allowed_()) {
             return;
         }
-        if (event == nullptr || ::game::current_state.player_count < 0 || ::game::current_state.player_count > MAX_PLAYERS ||
-            current_state.stars.size() > MAX_STARS ||
-            event->player_id.id >= static_cast<uint32_t>(::game::current_state.player_count) || event->system_id < 0 ||
-            event->system_id >= std::ssize(current_state.stars)) {
+        if (event == nullptr || world.player_count < 0 || world.player_count > MAX_PLAYERS ||
+            world.stars.size() > MAX_STARS ||
+            event->player_id.id >= static_cast<uint32_t>(world.player_count) || event->system_id < 0 ||
+            event->system_id >= std::ssize(world.stars)) {
             exitm::Exit_With_Message(
                 "invalid new_game.home_system_generated Lua event");
         }
-        const auto home = ::game::current_state.players.at(event->player_id.id).home_planet_id;
+        const auto home = world.players.at(event->player_id.id).home_planet_id;
         int16_t system;
-        if (!internal::Resolve_Planet_System(home, &system) || system != event->system_id) {
+        if (!internal::Resolve_Planet_System(world, home, &system) || system != event->system_id) {
             exitm::Exit_With_Message(
                 "invalid new_game.home_system_generated home system");
         }
@@ -412,7 +412,7 @@ namespace orion2re::lua::game {
                     "new_game.home_system_generated",
                     Build_Home_System_Generated_Event_,
                     const_cast<s_home_system_generated_event*>(event),
-                    &result)) {
+                    &result, nullptr, &world)) {
                 const char* package_id = Get_Mod_Runtime_Package_Id(runtime);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                     "lua: package=%s event=new_game.home_system_generated error=%s",

@@ -91,6 +91,10 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             baseline bytes. Prepare ordinary Lua snapshot data before publishing
             the native world; a rejected receipt leaves the live roster and
             baseline intact.
+      - [x] Pass the staged map through home-system and planet-generation
+            events and synchronous exports. Remove the ambient planet pointer
+            and star-table swap for those events. Whole-world galaxy-provider
+            staging and identity ownership remain open.
       - [ ] Move saved-game Lua restore and config refresh off the live world.
             That path still needs its native rollback guard after decoding.
 - [ ] **C05 — Verification.** Check the production callers against the
@@ -161,6 +165,11 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       prepare and commit. All 2,000 pinned strategic turns matched with unchanged
       digests. No live two-peer run was performed. Receipt and exact source diff:
       `out/oracle-validation/staged-native-snapshot-80mhy812/`.
+      Explicit Lua map callbacks: 11 focused and all 135 macOS ASan/UBSan
+      targets passed. Tests verify that home-system edits stay in the candidate
+      and are visible to the following planet event. All 2,000 pinned strategic
+      turns matched with unchanged digests. Receipt and exact source diff:
+      `out/oracle-validation/explicit-lua-map-bkd97hum/`.
 
 ## Outstanding state/world propagation work queue
 

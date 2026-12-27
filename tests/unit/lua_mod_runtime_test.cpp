@@ -720,20 +720,17 @@ TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities"
     bool invoked = false;
     std::string diagnostic;
 
-    auto candidate_storage = std::make_unique<game::s_game_state>();
-    auto& candidate = *candidate_storage;
-    for (int16_t i = 0; i < static_cast<int16_t>(game::current_state.planets.size()); ++i) {
-        REQUIRE(game::Create_Planet(candidate, test_planets::Record(i)).has_value());
-    }
+    auto& candidate = game::current_state;
     candidate.next_planet_id = 70000;
     const auto first_new = candidate.next_planet_id;
-    const auto live_count = static_cast<int16_t>(game::current_state.planets.size());
+    const auto planet_count = candidate.planets.size();
+    const auto removed_planets = std::ranges::count_if(candidate.planets, [&](const auto& entry) {
+        return entry.second.star_id == test_stars::At_Position(1).id;
+    });
     CAPTURE(diagnostic);
     auto generation = std::make_unique<MAPGEN::s_map_generation>();
     TEST_LUA_GAME::Prepare_Names_(*generation);
-    orion2re::lua::game::internal::galaxy_planet_candidate = &candidate;
     const bool dispatched = orion2re::lua::Dispatch_Active_Galaxy_Generator(&invoked, &diagnostic, generation.get());
-    orion2re::lua::game::internal::galaxy_planet_candidate = nullptr;
     REQUIRE(dispatched);
 
     CHECK(invoked);
@@ -744,7 +741,7 @@ TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities"
     CHECK_FALSE(game::current_state.stars.contains(game::id_star{1}));
     CHECK(test_stars::Record(0).wormhole_star_id == test_stars::At_Position(1).id);
     CHECK((static_cast<int32_t>(test_stars::At_Position(1).wormhole_star_id.id) == 0));
-    CHECK(static_cast<int16_t>(game::current_state.planets.size()) == live_count);
+    CHECK(candidate.planets.size() == planet_count - removed_planets + 1);
     CHECK(candidate.next_planet_id == first_new + 2);
     CHECK_FALSE(candidate.planets.contains(game::id_planet{first_new}));
     CHECK(candidate.planet_order.back() == game::id_planet{first_new + 1});
@@ -2604,7 +2601,7 @@ TEST_CASE("planet generated callbacks compose writes in package order") {
     test_planets::Record(1).planet_special = SYSTEM_SPECIAL_GOLD_DEPOSITS;
     test_stars::Record(1).orbit_planet_ids[3] = game::id_planet{1};
     const orion2re::lua::game::s_planet_generated_event event = {game::id_planet{1}};
-    orion2re::lua::game::Planet_Generated(&event);
+    orion2re::lua::game::Planet_Generated(game::current_state, &event);
     CHECK(test_planets::Record(1).mineral_class == MINERAL_RESOURCE_ABUNDANT);
     CHECK(test_planets::Record(1).gravity_class == PLANET_GRAVITY_NORMAL_G);
 
@@ -2613,12 +2610,12 @@ TEST_CASE("planet generated callbacks compose writes in package order") {
     test_planets::Record(1).gravity_class = PLANET_GRAVITY_LOW_G;
     {
         orion2re::lua::game::s_network_new_game_host_scope host_setup;
-        orion2re::lua::game::Planet_Generated(&event);
+        orion2re::lua::game::Planet_Generated(game::current_state, &event);
     }
     CHECK(test_planets::Record(1).mineral_class == MINERAL_RESOURCE_ABUNDANT);
     test_planets::Record(1).mineral_class = MINERAL_RESOURCE_POOR;
     test_planets::Record(1).gravity_class = PLANET_GRAVITY_LOW_G;
-    orion2re::lua::game::Planet_Generated(&event);
+    orion2re::lua::game::Planet_Generated(game::current_state, &event);
     CHECK(test_planets::Record(1).gravity_class == PLANET_GRAVITY_LOW_G);
     MOX::game_type = prior_game_type;
     orion2re::lua::Reset_Mod_Runtimes();

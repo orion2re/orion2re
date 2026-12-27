@@ -6,6 +6,8 @@
 
 #include "game/object_ids.h"
 
+namespace game { struct s_game_state; }
+
 namespace orion2re {
     using game::id_colony;
     using game::id_planet;
@@ -90,8 +92,8 @@ namespace orion2re::lua::game {
     bool Technology_Setup(const s_technology_setup_event* event,
         std::string* diagnostic);
     void Player_Setup(const s_player_setup_event* event);
-    void Home_System_Generated(const s_home_system_generated_event* event);
-    void Planet_Generated(const s_planet_generated_event* event);
+    void Home_System_Generated(::game::s_game_state& world, const s_home_system_generated_event* event);
+    void Planet_Generated(::game::s_game_state& world, const s_planet_generated_event* event);
     void Ship_Destroyed(const s_ship_destroyed_event* event);
     std::int16_t Modify_Population_Growth(
         const s_population_growth_context* context, std::int64_t growth);

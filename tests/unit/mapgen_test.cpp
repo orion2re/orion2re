@@ -39,7 +39,6 @@ namespace TEST_MAPGEN {
     void Set_Galaxy_Exceptions_(bool provider, bool refresh);
     bool Postprocess_Observed_Finalization_();
     int Galaxy_Provider_Calls_();
-    bool Galaxy_Provider_Isolated_();
     uint64_t Galaxy_Provider_Topology_Generation_();
     uint64_t Galaxy_Provider_Ship_Generation_();
 } // namespace TEST_MAPGEN
@@ -785,7 +784,6 @@ DOCTEST_TEST_CASE(
     DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
 
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
-    DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Isolated_());
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Topology_Generation_() ==
         expected.topology_generation - 1);
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Ship_Generation_() ==
@@ -825,15 +823,6 @@ DOCTEST_TEST_CASE("galaxy draft exceptions restore the world and its identity bi
             else TEST_MAPGEN::Enable_Galaxy_Provider_(false, false);
             TEST_MAPGEN::Set_Galaxy_Exceptions_(!during_refresh, during_refresh);
             const auto before = Capture_Galaxy_();
-            auto unrelated = std::make_unique<game::s_game_state>(game::current_state);
-            unrelated->geometry.max_x = 999;
-            const auto unrelated_before = std::make_unique<game::s_game_state>(*unrelated);
-            struct s_candidate_binding {
-                game::s_game_state* prior;
-                explicit s_candidate_binding(game::s_game_state* candidate) :
-                    prior(std::exchange(orion2re::lua::game::internal::galaxy_planet_candidate, candidate)) {}
-                ~s_candidate_binding() { orion2re::lua::game::internal::galaxy_planet_candidate = prior; }
-            } binding(unrelated.get());
             std::string diagnostic;
             bool invoked = false;
             const auto apply = [&] {
@@ -845,9 +834,6 @@ DOCTEST_TEST_CASE("galaxy draft exceptions restore the world and its identity bi
             DOCTEST_CHECK_THROWS_AS(apply(), std::out_of_range);
 
             Check_Galaxy_Equals_(before);
-            DOCTEST_CHECK(orion2re::lua::game::internal::galaxy_planet_candidate == unrelated.get());
-            DOCTEST_CHECK(*unrelated == *unrelated_before);
-            DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Isolated_());
             DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Topology_Generation_() == before.topology_generation + 1);
             DOCTEST_CHECK(TEST_MAPGEN::Random_Calls_() == 1);
         }
@@ -952,7 +938,6 @@ DOCTEST_TEST_CASE("new-game postprocessing observes native hero removal and plan
     DOCTEST_CHECK(succeeded);
     DOCTEST_CHECK(TEST_MAPGEN::Postprocess_Observed_Finalization_());
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
-    DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Isolated_());
     DOCTEST_CHECK(test_stars::Record(0).x == 77);
 }
 

@@ -7,6 +7,7 @@
 
 struct lua_State;
 namespace MAPGEN { struct s_map_generation; }
+namespace game { struct s_game_state; }
 
 namespace orion2re::lua {
 
@@ -78,15 +79,16 @@ namespace orion2re::lua {
     bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size, const char* source_name, s_lua_result* result);
     bool Invoke_Runtime_Function(s_lua_runtime_state* runtime, int function_reference,
         t_lua_argument_builder build_arguments, void* user_data, s_lua_result* result,
-        const MAPGEN::s_map_generation* generation = nullptr);
+        const MAPGEN::s_map_generation* generation = nullptr, ::game::s_game_state* map_world = nullptr);
     const MAPGEN::s_map_generation* Runtime_Galaxy_Generation(lua_State* lua_state);
+    ::game::s_game_state* Runtime_Map_World(lua_State* lua_state);
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,
         int function_reference,
         t_lua_argument_builder build_arguments,
         void* argument_user_data,
         t_lua_result_consumer consume_results,
         void* result_user_data,
-        s_lua_result* result);
+        s_lua_result* result, ::game::s_game_state* map_world = nullptr);
 
 } // namespace orion2re::lua
 

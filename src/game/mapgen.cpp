@@ -796,15 +796,14 @@ namespace MAPGEN {
     namespace {
 
         bool Valid_Generated_Map(const game::s_game_state& state) {
-            if (state.planets.size() > MAX_PLANETS || std::ssize(current_state.stars) < 0 ||
-                std::ssize(current_state.stars) > MAX_STARS || state.player_count < 0 ||
+            if (state.planets.size() > MAX_PLANETS || state.stars.size() > MAX_STARS || state.player_count < 0 ||
                 state.player_count > MAX_PLAYERS) {
                 return false;
             }
-            for (int16_t star_idx = 0; star_idx < std::ssize(current_state.star_order);
+            for (int16_t star_idx = 0; star_idx < std::ssize(state.star_order);
                  ++star_idx) {
-                const auto star_id_ = current_state.star_order[star_idx];
-                const s_star_data& star = game::current_state.stars.at(star_id_);
+                const auto star_id_ = state.star_order[star_idx];
+                const s_star_data& star = state.stars.at(star_id_);
                 if (star.system_special < SYSTEM_SPECIAL_NO_SPECIAL ||
                     star.system_special >= SYSTEM_SPECIAL_COUNT) {
                     return false;
@@ -813,16 +812,16 @@ namespace MAPGEN {
                     const auto id = star.orbit_planet_ids[orbit];
                     if (id == game::NO_PLANET) continue;
                     const auto it = state.planets.find(id);
-                    if (it == state.planets.end() || game::Star_Row(current_state, it->second.star_id) != star_idx || it->second.orbit != orbit) {
+                    if (it == state.planets.end() || game::Star_Row(state, it->second.star_id) != star_idx || it->second.orbit != orbit) {
                         return false;
                     }
                 }
             }
             for (const auto& [id, planet] : state.planets) {
-                if (game::Star_Row(current_state, planet.star_id) < 0 ||
-                    game::Star_Row(current_state, planet.star_id) >= std::ssize(current_state.stars) || planet.orbit < 0 ||
+                if (game::Star_Row(state, planet.star_id) < 0 ||
+                    game::Star_Row(state, planet.star_id) >= std::ssize(state.stars) || planet.orbit < 0 ||
                     planet.orbit >= 5 ||
-                    game::current_state.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != id ||
+                    state.stars.at(planet.star_id).orbit_planet_ids[planet.orbit] != id ||
                     planet.planet_type < PLANET_TYPE_ASTEROID ||
                     planet.planet_type > PLANET_TYPE_PLANET ||
                     planet.size < PLANET_SIZE_TINY ||
@@ -838,7 +837,7 @@ namespace MAPGEN {
                     return false;
                 }
                 if (planet.planet_special != SYSTEM_SPECIAL_NO_SPECIAL &&
-                    game::current_state.stars.at(planet.star_id).system_special !=
+                    state.stars.at(planet.star_id).system_special !=
                         planet.planet_special) {
                     return false;
                 }
@@ -853,40 +852,18 @@ namespace MAPGEN {
             return true;
         }
 
-        struct s_generated_map_scope {
-            game::s_game_state& staged;
-            game::s_game_state* previous = orion2re::lua::game::internal::galaxy_planet_candidate;
-
-            explicit s_generated_map_scope(game::s_game_state& state) : staged(state) {
-                orion2re::lua::game::internal::galaxy_planet_candidate = &staged;
-                std::swap(current_state.stars, staged.stars);
-                std::swap(current_state.star_order, staged.star_order);
-                std::swap(current_state.star_order_sorted, staged.star_order_sorted);
-            }
-
-            ~s_generated_map_scope() {
-                orion2re::lua::game::internal::galaxy_planet_candidate = previous;
-                std::swap(current_state.stars, staged.stars);
-                std::swap(current_state.star_order, staged.star_order);
-                std::swap(current_state.star_order_sorted, staged.star_order_sorted);
-            }
-        };
-
         struct s_galaxy_candidate_scope {
             game::s_game_state& candidate_state;
             std::unique_ptr<game::s_game_state> prior_state;
-            game::s_game_state* previous_planet_candidate = orion2re::lua::game::internal::galaxy_planet_candidate;
 
             explicit s_galaxy_candidate_scope(game::s_game_state& state) : candidate_state(state),
                 prior_state(std::make_unique<game::s_game_state>(std::move(current_state))) {
                 current_state = std::move(candidate_state);
-                orion2re::lua::game::internal::galaxy_planet_candidate = &current_state;
             }
 
             ~s_galaxy_candidate_scope() {
                 candidate_state = std::move(current_state);
                 current_state = std::move(*prior_state);
-                orion2re::lua::game::internal::galaxy_planet_candidate = previous_planet_candidate;
             }
         };
 
@@ -1410,46 +1387,34 @@ namespace MAPGEN {
             }
             auto draft = std::make_unique<game::s_game_state>(state);
             auto& staged = *draft;
-            staged.stars = current_state.stars;
-            staged.star_order = current_state.star_order;
-            staged.star_order_sorted = current_state.star_order_sorted;
+            for (int16_t player_idx = 0; player_idx < staged.player_count; ++player_idx) {
+                const auto& player = staged.players[player_idx];
+                const orion2re::lua::game::s_home_system_generated_event event{
+                    player.id,
+                    static_cast<int16_t>(game::Star_Row(staged, staged.planets.at(player.home_planet_id).star_id)),
+                };
+                orion2re::lua::game::Home_System_Generated(staged, &event);
+            }
+            for (const auto id : staged.planet_order) {
+                const orion2re::lua::game::s_planet_generated_event event{id};
+                orion2re::lua::game::Planet_Generated(staged, &event);
+            }
+            if (!Valid_Generated_Map(staged)) {
+                exitm::Exit_With_Message("Lua home-system setup produced an invalid map");
+            }
             bool colony_state_changed = false;
-            {
-                s_generated_map_scope scope(staged);
-                for (int16_t player_idx = 0;
-                     player_idx < staged.player_count;
-                     ++player_idx) {
-                    const auto home_planet = staged.players[player_idx].home_planet_id;
-                    const orion2re::lua::game::s_home_system_generated_event
-                        event = {
-                            staged.players[player_idx].id,
-                            static_cast<int16_t>(game::Star_Row(current_state, staged.planets.at(home_planet).star_id)),
-                        };
-                    orion2re::lua::game::Home_System_Generated(&event);
-                }
-                for (const auto id : staged.planet_order) {
-                    const orion2re::lua::game::s_planet_generated_event event = {id};
-                    orion2re::lua::game::Planet_Generated(&event);
-                }
-                if (!Valid_Generated_Map(staged)) {
-                    exitm::Exit_With_Message(
-                        "Lua home-system setup produced an invalid map");
-                }
-                for (const auto id : staged.planet_order) {
-                    s_planet_data& planet = staged.planets.at(id);
-                    const s_planet_data& original = state.planets.at(id);
-                    const bool economy_changed =
-                        planet.size != original.size ||
-                        planet.climate != original.climate ||
-                        planet.mineral_class != original.mineral_class ||
-                        planet.gravity_class != original.gravity_class ||
-                        planet.planet_special != original.planet_special ||
-                        game::current_state.stars.at(planet.star_id).system_special !=
-                            staged.stars.at(planet.star_id).system_special;
-                    Refresh_Configured_Planet(current_state, planet);
-                    colony_state_changed |= planet.colony_id != game::NO_COLONY &&
-                        economy_changed;
-                }
+            for (const auto id : staged.planet_order) {
+                s_planet_data& planet = staged.planets.at(id);
+                const s_planet_data& original = state.planets.at(id);
+                const bool economy_changed =
+                    planet.size != original.size ||
+                    planet.climate != original.climate ||
+                    planet.mineral_class != original.mineral_class ||
+                    planet.gravity_class != original.gravity_class ||
+                    planet.planet_special != original.planet_special ||
+                    staged.stars.at(planet.star_id).system_special != state.stars.at(planet.star_id).system_special;
+                Refresh_Configured_Planet(staged, planet);
+                colony_state_changed |= planet.colony_id != game::NO_COLONY && economy_changed;
             }
             state = std::move(staged);
             *succeeded = true;

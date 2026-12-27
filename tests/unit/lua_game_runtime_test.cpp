@@ -1132,6 +1132,8 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
     Write_File_(files, "main.lua", "events.on('new_game.home_system_generated', function(event)\n"
                                    "  local player = game.players:get(event.player_id)\n"
                                    "  local planet = player.home_planet\n"
+                                   "  local system = game.systems:get(event.system_id)\n"
+                                   "  assert(system.name == 'Draft' and system == player.home_system)\n"
                                    "  if pcall(function() planet.size = 5 end) or\n"
                                    "      pcall(function() planet.climate = 10 end) or\n"
                                    "      pcall(function() planet.food_base = 6 end) or\n"
@@ -1141,6 +1143,13 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
                                    "        'plasma_cannon', true) end) then\n"
                                    "    error('invalid home-system mutation was accepted')\n"
                                    "  end\n"
+                                   "  planet.size = defines.planet_size.huge\n"
+                                   "  planet:set_special(defines.planet_special.gold_deposits)\n"
+                                   "end)\n"
+                                   "events.on('planet.generated', function(event)\n"
+                                   "  local planet = game.planets:get(event.planet_id)\n"
+                                   "  assert(planet.size == defines.planet_size.huge and planet.system.name == 'Draft')\n"
+                                   "  planet.climate = defines.climate.gaia\n"
                                    "end)\n");
     config::s_mod_manifest package;
     package.id = "scavenger";
@@ -1159,8 +1168,24 @@ TEST_CASE("home-system planet mutations validate semantic operations") {
 
     game::current_state.players[0].tech_applications[TECH_APP_PLASMA_CANNON] =
         TECH_RESEARCH_STATUS_UNAVAILABLE;
+    auto candidate = std::make_unique<game::s_game_state>(game::current_state);
+    const auto home = candidate->players[0].home_planet_id;
+    const auto star = candidate->planets.at(home).star_id;
+    strlcpy(candidate->stars.at(star).name, "Draft", sizeof(candidate->stars.at(star).name));
+    const auto live_special = game::current_state.stars.at(star).system_special;
+    candidate->stars.at(star).system_special = SYSTEM_SPECIAL_NO_SPECIAL;
+    for (const auto id : candidate->stars.at(star).orbit_planet_ids) {
+        if (id != game::NO_PLANET) candidate->planets.at(id).planet_special = SYSTEM_SPECIAL_NO_SPECIAL;
+    }
     const orion2re::lua::game::s_home_system_generated_event event = {game::id_player{0}, 0};
-    orion2re::lua::game::Home_System_Generated(&event);
+    orion2re::lua::game::Home_System_Generated(*candidate, &event);
+    const orion2re::lua::game::s_planet_generated_event planet_event{home};
+    orion2re::lua::game::Planet_Generated(*candidate, &planet_event);
+    CHECK(candidate->planets.at(home).size == PLANET_SIZE_HUGE);
+    CHECK(candidate->planets.at(home).climate == PLANET_CLIMATE_GAIA);
+    CHECK(candidate->planets.at(home).planet_special == SYSTEM_SPECIAL_GOLD_DEPOSITS);
+    CHECK(candidate->stars.at(star).system_special == SYSTEM_SPECIAL_GOLD_DEPOSITS);
+    CHECK(game::current_state.stars.at(star).system_special == live_special);
     CHECK(test_planets::Record(0).size == PLANET_SIZE_MEDIUM);
     CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TERRAN);
     CHECK(test_planets::Record(0).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);

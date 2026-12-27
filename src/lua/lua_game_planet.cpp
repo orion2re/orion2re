@@ -77,46 +77,43 @@ namespace orion2re::lua::game::internal {
             if (++it->second == 0) it->second = 1;
         }
 
-        bool Valid_System_(id_star key) {
-            if (key == NO_STAR || current_state.stars.size() > MAX_STARS) return false;
-            const auto star = current_state.stars.find(key);
-            return star != current_state.stars.end() && star->second.spectral_class >= STAR_CLASS_B &&
+        bool Valid_System_(const s_game_state& world, id_star key) {
+            if (key == NO_STAR || world.stars.size() > MAX_STARS) return false;
+            const auto star = world.stars.find(key);
+            return star != world.stars.end() && star->second.spectral_class >= STAR_CLASS_B &&
                 star->second.spectral_class <= STAR_CLASS_BLACK_HOLE;
         }
 
-        bool Valid_System_(std::int16_t position) {
-            return Valid_System_(Star_Key_At_Row(current_state, position));
-        }
-
-        s_planet_data* Resolve_Planet_Record_(id_planet id) {
-            auto& planets = (galaxy_planet_candidate ? *galaxy_planet_candidate : current_state).planets;
+        template<class World>
+        auto Resolve_Planet_Record_(World& world, id_planet id) -> decltype(&world.planets.begin()->second) {
+            auto& planets = world.planets;
             if (planets.size() > MAX_PLANETS) return nullptr;
             const auto it = planets.find(id);
             return it == planets.end() ? nullptr : &it->second;
         }
 
-        bool Valid_Planet_Identity_(id_planet id, const s_planet_data& planet,
+        bool Valid_Planet_Identity_(const s_game_state& world, id_planet id, const s_planet_data& planet,
             id_star system_key,
             std::int8_t orbit) {
-            return Valid_System_(system_key) && orbit >= 0 && orbit < 5 &&
+            return Valid_System_(world, system_key) && orbit >= 0 && orbit < 5 &&
                 planet.star_id == system_key && planet.orbit == orbit &&
-                current_state.stars.at(system_key).orbit_planet_ids[orbit] == id;
+                world.stars.at(system_key).orbit_planet_ids[orbit] == id;
         }
 
-        std::array<id_planet, 5> System_Orbits_(id_star key) {
+        std::array<id_planet, 5> System_Orbits_(const s_game_state& world, id_star key) {
             std::array<id_planet, 5> orbits;
             for (size_t orbit = 0; orbit < orbits.size(); ++orbit) {
-                orbits[orbit] = current_state.stars.at(key).orbit_planet_ids[orbit];
+                orbits[orbit] = world.stars.at(key).orbit_planet_ids[orbit];
             }
             return orbits;
         }
 
-        bool Valid_Planet_(const s_planet_proxy* proxy) {
+        bool Valid_Planet_(const s_game_state& world, const s_planet_proxy* proxy) {
             if (proxy == nullptr || proxy->topology_generation != topology_generation_) return false;
-            const auto* planet = Resolve_Planet_Record_(proxy->planet_id);
+            const auto* planet = Resolve_Planet_Record_(world, proxy->planet_id);
             return planet &&
                 proxy->slot_generation == Planet_Generation_(proxy->planet_id) &&
-                Valid_Planet_Identity_(proxy->planet_id, *planet,
+                Valid_Planet_Identity_(world, proxy->planet_id, *planet,
                     proxy->system_key,
                     proxy->orbit);
         }
@@ -124,7 +121,7 @@ namespace orion2re::lua::game::internal {
         s_planet_proxy* Check_Planet_(lua_State* lua_state, int index) {
             auto* proxy = static_cast<s_planet_proxy*>(
                 luaL_checkudata(lua_state, index, PLANET_METATABLE_));
-            if (!Valid_Planet_(proxy) || !Game_State_Access_Allowed()) {
+            if (!Valid_Planet_(Map_Invocation_World(lua_state), proxy) || !Game_State_Access_Allowed()) {
                 luaL_error(lua_state, "expired planet reference");
             }
             return proxy;
@@ -136,7 +133,7 @@ namespace orion2re::lua::game::internal {
             }
             auto& colony = current_state.colonies.at(colony_id);
             const auto planet_id = colony.planet_id;
-            auto* planet = Resolve_Planet_Record_(planet_id);
+            auto* planet = Resolve_Planet_Record_(current_state, planet_id);
             if (!planet || planet->colony_id != colony_id) {
                 return false;
             }
@@ -165,7 +162,7 @@ namespace orion2re::lua::game::internal {
         }
 
         bool Delete_Planet_(id_planet id) {
-            auto* planet = Resolve_Planet_Record_(id);
+            auto* planet = Resolve_Planet_Record_(current_state, id);
             if (!planet) {
                 return false;
             }
@@ -180,7 +177,7 @@ namespace orion2re::lua::game::internal {
                 return false;
             }
             current_state.stars.at(planet->star_id).orbit_planet_ids[planet->orbit] = NO_PLANET;
-            Erase_Planet((galaxy_planet_candidate ? *galaxy_planet_candidate : current_state), id);
+            Erase_Planet(current_state, id);
             return true;
         }
 
@@ -211,8 +208,8 @@ namespace orion2re::lua::game::internal {
             if (orbit < 0 || orbit >= 5) {
                 return luaL_error(lua_state, "planet orbit is outside its domain");
             }
-            s_planet_data& planet = *Resolve_Planet_Record_(proxy->planet_id);
-            const auto occupied = System_Orbits_(system_id)[orbit];
+            s_planet_data& planet = *Resolve_Planet_Record_(current_state, proxy->planet_id);
+            const auto occupied = System_Orbits_(current_state, system_id)[orbit];
             if (occupied != NO_PLANET && occupied != proxy->planet_id) {
                 return luaL_error(lua_state,
                     "destination system orbit is occupied");
@@ -230,7 +227,7 @@ namespace orion2re::lua::game::internal {
                 luaL_checkudata(lua_state, index, SYSTEM_METATABLE_));
             if (proxy == nullptr ||
                 proxy->topology_generation != topology_generation_ ||
-                !Valid_System_(proxy->key) ||
+                !Valid_System_(Map_Invocation_World(lua_state), proxy->key) ||
                 !Game_State_Access_Allowed()) {
                 luaL_error(lua_state, "expired system reference");
             }
@@ -263,20 +260,21 @@ namespace orion2re::lua::game::internal {
                     "special is not valid for a planet");
             }
 
-            s_planet_data& planet = *Resolve_Planet_Record_(proxy->planet_id);
-            s_star_data& system = current_state.stars.at(proxy->system_key);
+            auto& world = Map_Invocation_World(lua_state);
+            s_planet_data& planet = *Resolve_Planet_Record_(world, proxy->planet_id);
+            s_star_data& system = world.stars.at(proxy->system_key);
             if (system.system_special != SYSTEM_SPECIAL_NO_SPECIAL &&
                 system.system_special != planet.planet_special) {
                 return luaL_error(lua_state,
                     "planet special conflicts with its system special");
             }
-            const auto orbits = System_Orbits_(proxy->system_key);
+            const auto orbits = System_Orbits_(world, proxy->system_key);
             for (int8_t orbit = 0; orbit < 5; ++orbit) {
                 const auto planet_id = orbits[orbit];
                 if (planet_id == NO_PLANET || planet_id == proxy->planet_id) {
                     continue;
                 }
-                const auto* sibling = Resolve_Planet_Record_(planet_id);
+                const auto* sibling = Resolve_Planet_Record_(world, planet_id);
                 if (!sibling || sibling->star_id != proxy->system_key || sibling->orbit != orbit) {
                     return luaL_error(lua_state,
                         "planet system topology is invalid");
@@ -301,7 +299,7 @@ namespace orion2re::lua::game::internal {
             }
             const char* key = luaL_checkstring(lua_state, 2);
             const lua_Integer value = luaL_checkinteger(lua_state, 3);
-            s_planet_data& planet = *Resolve_Planet_Record_(proxy->planet_id);
+            s_planet_data& planet = *Resolve_Planet_Record_(Map_Invocation_World(lua_state), proxy->planet_id);
             if (strcmp(key, "size") == 0) {
                 if (value < PLANET_SIZE_TINY || value >= PLANET_SIZE_COUNT) {
                     return luaL_error(lua_state,
@@ -348,19 +346,19 @@ namespace orion2re::lua::game::internal {
             std::uint64_t planet_generation;
         };
 
-        id_planet Colony_Planet_(id_colony id) {
-            const auto colony = current_state.colonies.find(id);
-            if (colony == current_state.colonies.end()) return NO_PLANET;
+        id_planet Colony_Planet_(const s_game_state& world, id_colony id) {
+            const auto colony = world.colonies.find(id);
+            if (colony == world.colonies.end()) return NO_PLANET;
             const auto planet = colony->second.planet_id;
             std::int16_t system;
-            return Resolve_Planet_System(planet, &system) && Resolve_Planet_Record_(planet)->colony_id == id ? planet : NO_PLANET;
+            return Resolve_Planet_System(world, planet, &system) && Resolve_Planet_Record_(world, planet)->colony_id == id ? planet : NO_PLANET;
         }
 
         int Colony_Index_(lua_State* lua_state) {
             const auto* proxy = static_cast<s_colony_proxy*>(luaL_checkudata(lua_state, 1, COLONY_METATABLE_));
             const char* key = luaL_checkstring(lua_state, 2);
             const bool valid = proxy->topology_generation == topology_generation_ &&
-                Colony_Planet_(proxy->colony_id) == proxy->planet_id &&
+                Colony_Planet_(Map_Invocation_World(lua_state), proxy->colony_id) == proxy->planet_id &&
                 Planet_Generation_(proxy->planet_id) == proxy->planet_generation;
             if (strcmp(key, "valid") == 0) {
                 lua_pushboolean(lua_state, valid);
@@ -458,11 +456,11 @@ namespace orion2re::lua::game::internal {
                 return 1;
             }
             if (strcmp(key, "valid") == 0) {
-                lua_pushboolean(lua_state, Valid_Planet_(proxy));
+                lua_pushboolean(lua_state, Valid_Planet_(Map_Invocation_World(lua_state), proxy));
                 return 1;
             }
             Check_Planet_(lua_state, 1);
-            const s_planet_data& planet = *Resolve_Planet_Record_(proxy->planet_id);
+            const s_planet_data& planet = *Resolve_Planet_Record_(Map_Invocation_World(lua_state), proxy->planet_id);
             if (strcmp(key, "system") == 0) {
                 Push_System(lua_state, proxy->system_key);
             } else if (strcmp(key, "colony") == 0) {
@@ -538,11 +536,11 @@ namespace orion2re::lua::game::internal {
             }
             if (strcmp(key, "valid") == 0) {
                 lua_pushboolean(lua_state,
-                    proxy->topology_generation == topology_generation_ && Valid_System_(proxy->key));
+                    proxy->topology_generation == topology_generation_ && Valid_System_(Map_Invocation_World(lua_state), proxy->key));
                 return 1;
             }
             Check_System_(lua_state, 1);
-            const s_star_data& system = current_state.stars.at(proxy->key);
+            const s_star_data& system = Map_Invocation_World(lua_state).stars.at(proxy->key);
             if (strcmp(key, "name") == 0) {
                 Push_Game_Text(lua_state, system.name, sizeof(system.name));
             } else if (strcmp(key, "sg_mask") == 0) {
@@ -642,9 +640,9 @@ namespace orion2re::lua::game::internal {
                     return luaL_error(lua_state,
                         "system special is outside its domain");
                 }
-                for (const auto planet_id : System_Orbits_(proxy->key)) {
+                for (const auto planet_id : System_Orbits_(current_state, proxy->key)) {
                     if (planet_id == NO_PLANET) continue;
-                    const auto* planet = Resolve_Planet_Record_(planet_id);
+                    const auto* planet = Resolve_Planet_Record_(current_state, planet_id);
                     if (!planet || (planet->planet_special != SYSTEM_SPECIAL_NO_SPECIAL &&
                         planet->planet_special != value)) {
                         return luaL_error(lua_state,
@@ -710,7 +708,7 @@ namespace orion2re::lua::game::internal {
                  player_id < ::game::current_state.player_count;
                  ++player_id) {
                 std::int16_t home_system = -1;
-                if (!Resolve_Planet_System(
+                if (!Resolve_Planet_System(current_state,
                         ::game::current_state.players[player_id].home_planet_id,
                         &home_system) ||
                     home_system == system_id) {
@@ -718,7 +716,7 @@ namespace orion2re::lua::game::internal {
                         "player home system cannot be deleted");
                 }
             }
-            const auto orbits = System_Orbits_(proxy->key);
+            const auto orbits = System_Orbits_(current_state, proxy->key);
             for (auto it = orbits.rbegin(); it != orbits.rend(); ++it) {
                 if (*it != NO_PLANET && !Delete_Planet_(*it)) {
                     return luaL_error(lua_state,
@@ -806,15 +804,15 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state,
                     "invalid planet copy source or destination");
             }
-            if (System_Orbits_(system_id)[orbit] != NO_PLANET) {
+            if (System_Orbits_(current_state, system_id)[orbit] != NO_PLANET) {
                 return luaL_error(lua_state,
                     "planet capacity exceeded or destination orbit is occupied");
             }
-            s_planet_data copy = *Resolve_Planet_Record_(source_id);
+            s_planet_data copy = *Resolve_Planet_Record_(current_state, source_id);
             copy.star_id = system_id;
             copy.orbit = static_cast<std::int8_t>(orbit);
             copy.colony_id = NO_COLONY;
-            const auto id = Create_Planet((galaxy_planet_candidate ? *galaxy_planet_candidate : current_state), copy);
+            const auto id = Create_Planet(current_state, copy);
             if (!id) return luaL_error(lua_state, "planet capacity exceeded");
             current_state.stars.at(system_id).orbit_planet_ids[orbit] = *id;
             Push_Planet(lua_state, *id);
@@ -849,7 +847,8 @@ namespace orion2re::lua::game::internal {
                     "invalid system copy source or system capacity exceeded");
             }
             int16_t system_id = 0;
-            while (system_id < std::ssize(current_state.stars) && Valid_System_(system_id)) ++system_id;
+            while (system_id < std::ssize(current_state.stars) &&
+                Valid_System_(current_state, Star_Key_At_Row(current_state, system_id))) ++system_id;
             std::optional<id_star> created;
             if (system_id < std::ssize(current_state.stars)) {
                 created = Replace_Draft_Star(current_state, system_id);
@@ -896,7 +895,7 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state,
                     "game state is unavailable outside a callback");
             }
-            const auto& order = (galaxy_planet_candidate ? *galaxy_planet_candidate : current_state).planet_order;
+            const auto& order = Map_Invocation_World(lua_state).planet_order;
             if (order.size() > MAX_PLANETS) return luaL_error(lua_state, "native planet collection is unavailable");
             lua_createtable(lua_state, static_cast<int>(order.size()), 0);
             lua_Integer position = 1;
@@ -928,13 +927,14 @@ namespace orion2re::lua::game::internal {
                 return luaL_error(lua_state,
                     "game state is unavailable outside a callback");
             }
-            if (current_state.stars.size() > MAX_STARS) {
+            const auto& world = Map_Invocation_World(lua_state);
+            if (world.stars.size() > MAX_STARS) {
                 return luaL_error(lua_state,
                     "native system collection is unavailable");
             }
-            lua_createtable(lua_state, std::ssize(current_state.stars), 0);
+            lua_createtable(lua_state, std::ssize(world.stars), 0);
             lua_Integer sequence_index = 1;
-            for (const auto system : current_state.star_order) {
+            for (const auto system : world.star_order) {
                 Push_System(lua_state, system);
                 if (!lua_isnil(lua_state, -1)) {
                     lua_rawseti(lua_state, -2, sequence_index++);
@@ -946,18 +946,19 @@ namespace orion2re::lua::game::internal {
         }
 
         int System_Planet_Collection_All_(lua_State* lua_state) {
+            const auto& world = Map_Invocation_World(lua_state);
             const auto* collection = static_cast<s_collection_proxy*>(
                 luaL_checkudata(
                     lua_state, 1, SYSTEM_PLANET_COLLECTION_METATABLE_));
             if (!Game_State_Access_Allowed() ||
                 collection->topology_generation != topology_generation_ ||
-                !Valid_System_(collection->system_key)) {
+                !Valid_System_(world, collection->system_key)) {
                 return luaL_error(lua_state,
                     "expired system planet collection");
             }
             lua_createtable(lua_state, 5, 0);
             lua_Integer sequence_index = 1;
-            for (const auto planet_id : System_Orbits_(collection->system_key)) {
+            for (const auto planet_id : System_Orbits_(world, collection->system_key)) {
                 if (planet_id == NO_PLANET) {
                     continue;
                 }
@@ -1092,7 +1093,7 @@ namespace orion2re::lua::game::internal {
     }
 
     bool Push_Colony(lua_State* lua_state, id_colony colony_id) {
-        const auto planet = Colony_Planet_(colony_id);
+        const auto planet = Colony_Planet_(Map_Invocation_World(lua_state), colony_id);
         if (planet == NO_PLANET) {
             lua_pushnil(lua_state);
             return false;
@@ -1118,12 +1119,13 @@ namespace orion2re::lua::game::internal {
     }
 
     bool Push_Planet(lua_State* lua_state, id_planet planet_id) {
+        const auto& world = Map_Invocation_World(lua_state);
         std::int16_t system_id = -1;
-        if (!Resolve_Planet_System(planet_id, &system_id)) {
+        if (!Resolve_Planet_System(world, planet_id, &system_id)) {
             lua_pushnil(lua_state);
             return false;
         }
-        const s_planet_data& planet = *Resolve_Planet_Record_(planet_id);
+        const s_planet_data& planet = *Resolve_Planet_Record_(world, planet_id);
         auto* proxy = static_cast<s_planet_proxy*>(
             lua_newuserdatauv(lua_state, sizeof(s_planet_proxy), 0));
         *proxy = {
@@ -1142,11 +1144,12 @@ namespace orion2re::lua::game::internal {
         id_planet* planet_id, const s_planet_data** record) {
         const auto* proxy = static_cast<s_planet_proxy*>(
             luaL_testudata(lua_state, index, PLANET_METATABLE_));
-        if (!Valid_Planet_(proxy) || planet_id == nullptr) {
+        const auto& world = Map_Invocation_World(lua_state);
+        if (!Valid_Planet_(world, proxy) || planet_id == nullptr) {
             return false;
         }
         *planet_id = proxy->planet_id;
-        if (record) *record = Resolve_Planet_Record_(*planet_id);
+        if (record) *record = Resolve_Planet_Record_(world, *planet_id);
         return true;
     }
 
@@ -1155,7 +1158,7 @@ namespace orion2re::lua::game::internal {
             luaL_testudata(lua_state, index, SYSTEM_METATABLE_));
         if (proxy == nullptr ||
             proxy->topology_generation != topology_generation_ ||
-            !Valid_System_(proxy->key) || system_id == nullptr) {
+            !Valid_System_(Map_Invocation_World(lua_state), proxy->key) || system_id == nullptr) {
             return false;
         }
         *system_id = proxy->key;
@@ -1165,16 +1168,16 @@ namespace orion2re::lua::game::internal {
     bool Read_System(lua_State* lua_state, int index, std::int16_t* system_id) {
         id_star key;
         if (!system_id || !Read_System(lua_state, index, &key)) return false;
-        *system_id = Star_Row(current_state, key);
+        *system_id = Star_Row(Map_Invocation_World(lua_state), key);
         return *system_id >= 0;
     }
 
     bool Push_System(lua_State* lua_state, std::int16_t system_id) {
-        return Push_System(lua_state, Star_Key_At_Row(current_state, system_id));
+        return Push_System(lua_state, Star_Key_At_Row(Map_Invocation_World(lua_state), system_id));
     }
 
     bool Push_System(lua_State* lua_state, id_star system_id) {
-        if (!Valid_System_(system_id)) {
+        if (!Valid_System_(Map_Invocation_World(lua_state), system_id)) {
             lua_pushnil(lua_state);
             return false;
         }
@@ -1185,13 +1188,17 @@ namespace orion2re::lua::game::internal {
         return true;
     }
 
-    bool Resolve_Planet_System(
-        id_planet planet_id, std::int16_t* system_id) {
-        const auto* planet = Resolve_Planet_Record_(planet_id);
-        if (!system_id || !planet || !Valid_Planet_Identity_(planet_id, *planet, planet->star_id, planet->orbit)) {
+    s_game_state& Map_Invocation_World(lua_State* lua_state) {
+        auto* world = Runtime_Map_World(lua_state);
+        return world ? *world : current_state;
+    }
+
+    bool Resolve_Planet_System(const s_game_state& world, id_planet planet_id, std::int16_t* system_id) {
+        const auto* planet = Resolve_Planet_Record_(world, planet_id);
+        if (!system_id || !planet || !Valid_Planet_Identity_(world, planet_id, *planet, planet->star_id, planet->orbit)) {
             return false;
         }
-        *system_id = Star_Row(current_state, planet->star_id);
+        *system_id = Star_Row(world, planet->star_id);
         return true;
     }
 

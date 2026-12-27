@@ -188,10 +188,11 @@ namespace orion2re::lua::game::internal {
                 lua_pushinteger(lua_state, leader.status);
             } else if (strcmp(key, "system") == 0) {
                 const auto owner = leader.employer;
-                const auto star = current_state.stars.find(leader.star_location);
+                const auto& world = Map_Invocation_World(lua_state);
+                const auto star = world.stars.find(leader.star_location);
                 const bool assigned = leader.status == 1 && leader.type == LEADER_TYPE_COLONY &&
                     player_roster::Find(current_state, owner) != nullptr &&
-                    star != current_state.stars.end() && star->second.officer_id[owner.id] == leader.id;
+                    star != world.stars.end() && star->second.officer_id[owner.id] == leader.id;
                 if (leader.status == 5 || assigned) {
                     Push_System(lua_state, leader.star_location);
                 } else {
