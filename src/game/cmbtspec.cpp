@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "tactical_launch.h"
 
 namespace CMBTSPEC {
     namespace {
@@ -900,31 +901,14 @@ namespace CMBTSPEC {
     }
 
     void __cdecl Missile_Launch_FX(int16_t missile_idx, int16_t tx, int16_t ty, int16_t is_targeting_missile) {
-        int16_t max_dist;
-        int16_t step;
-        int16_t dist_acc;
-        int16_t hit_flag;
         int32_t sound_handle;
-        s_missile* missile;
-        int16_t target_unit_idx;
-
-        hit_flag = 0;
-        max_dist = 8;
-        missile = &MOX::missile[missile_idx];
-        target_unit_idx = missile->target_unit_idx;
+        auto* missile = &MOX::missile[missile_idx];
+        const int16_t target_unit_idx = missile->target_unit_idx;
 
         // The flight always takes normal-speed steps, because each step moves and hit-tests
         // the missile. Faster animation settings draw every third step instead.
-        step = 3;
         const int16_t draw_interval = (MOX::speedx2_flag == 1 || MOX::net_flag != 0) ? 3 : 1;
-        int16_t step_count = 0;
-
-        if ((missile->type == WEAPON_PROTON_TORPEDO &&
-                CMBTMIS::proton_torpedo_apply_speed_base == 0) ||
-            missile->type == WEAPON_DRAGON_BREATH) {
-            max_dist = 10000;
-            missile->travel_dist = 10000;
-        }
+        const auto limit = CMBTMIS::Prepare_Launch_Flight(*missile);
 
         if (MOX::super_fast_flag == 0) {
             switch (missile->type) {
@@ -958,42 +942,16 @@ namespace CMBTSPEC {
             }
         }
 
-        dist_acc = 0;
-        if (max_dist > 0) {
-            do {
-                if (hit_flag != 0) {
-                    break;
-                }
-
-                hit_flag = (uint8_t)CMBTMIS::Move_Missile(missile_idx, tx, ty, step << 2);
-                ++step_count;
-
-                if (MOX::super_fast_flag == 0 && (step_count % draw_interval == 0 || hit_flag != 0)) {
+        CMBTMIS::Run_Launch_Flight(game::current_combat, missile_idx, target_unit_idx, is_targeting_missile, limit,
+            [&](int16_t distance) { return CMBTMIS::Move_Missile(missile_idx, tx, ty, distance); },
+            [&](int16_t frame, bool hit) {
+                if (MOX::super_fast_flag == 0 && (frame % draw_interval == 0 || hit)) {
                     video::Set_Page_Off();
                     CMBTDRW1::Draw_Main_Combat_Screen();
                     RUSS::Mox_Sync_Update();
                 }
-
-                if (is_targeting_missile == 1) {
-                    if (MOX::missile[target_unit_idx].quantity <= 0) {
-                        hit_flag = 0;
-                        CMBTMIS::Retarget_Missile(missile_idx);
-                    }
-                } else {
-                    int16_t current_target_unit_idx = MOX::missile[missile_idx].target_unit_idx;
-                    if (MOX::combat_data[current_target_unit_idx].unit_status != 0) {
-                        hit_flag = 0;
-                        CMBTMIS::Retarget_Missile(missile_idx);
-                    }
-                }
-
-                if (hit_flag != 0) {
-                    CMBTMIS::Resolve_Missile(missile_idx, tx, ty);
-                }
-
-                dist_acc += step;
-            } while (dist_acc < max_dist);
-        }
+            }, [&] { CMBTMIS::Retarget_Missile(missile_idx); },
+            [&] { CMBTMIS::Resolve_Missile(missile_idx, tx, ty); });
     }
 
     void __cdecl Stellar_Converter(int16_t attacker_idx, int16_t target_idx, int16_t num_shots) {

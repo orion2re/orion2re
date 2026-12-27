@@ -137,10 +137,10 @@ namespace CMBTMIS {
     /** Advances a missile toward a target point and reports whether it reached hit range. */
     char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist);
     struct s_missile_travel_effects {
-        void (&resolve_interceptor)(game::s_combat_context&, int16_t, int16_t, int16_t);
+        void (&resolve)(game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t);
         void (&retire)(game::s_combat_context&, int16_t);
     };
-    char Move_Missile(const game::s_game_state& world, game::s_combat_context& combat,
+    char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
         const int16_t (&ordnance)[15], int16_t missile_idx, int16_t target_x, int16_t target_y,
         int16_t move_dist, const s_missile_travel_effects& effects);
 
@@ -231,6 +231,9 @@ namespace CMBTMIS {
 
     /** Merges a launched missile stack with the first compatible existing stack. */
     void __cdecl Merge_Missile(int16_t missile_idx);
+    void Merge_Missile(game::s_combat_context& combat, int16_t missile_idx, bool keep_in_flight,
+        void (&retarget)(game::s_combat_context&, int16_t));
+    int16_t Next_Missile_Id(const game::s_combat_context& combat, game::owner_slot owner);
 
     /** Returns how many sprites should be drawn for a missile entry. */
     int16_t __cdecl Picture_Count(int16_t missile_idx);
@@ -240,6 +243,19 @@ namespace CMBTMIS {
 
     /** Spawns and launches a missile or fighter group from a ship weapon slot. */
     void __cdecl Fire_Missile(int16_t source_idx, int16_t target_idx, int16_t weapon_slot, int16_t is_anti_rocket);
+    struct s_launch_geometry { int16_t source_x, source_y, target_x, target_y; };
+    void Initialize_Flyer_Launch(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, int16_t source_idx, int16_t target_idx, int16_t weapon_slot,
+        int16_t targets_flyer, bool initiative, s_launch_geometry& geometry);
+    struct s_tactical_launch {
+        s_launch_geometry geometry;
+        bool initiative;
+        s_missile_travel_effects travel;
+        void (&retarget)(game::s_combat_context&, int16_t);
+    };
+    void Launch_Flyer(game::s_game_state& world, game::s_combat_context& combat, int16_t source_idx,
+        int16_t target_idx, int16_t weapon_slot, int16_t targets_flyer,
+        const int16_t (&ordnance)[15], const s_tactical_launch& launch);
 
     /** Draws the status panel for a selected missile or fighter group. */
     void __cdecl Draw_Missile_Status(int16_t x_off, int16_t y_off, int16_t missile_idx);

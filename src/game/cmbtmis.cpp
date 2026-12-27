@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "tactical_launch.h"
 
 #include "missile_tracking.h"
 
@@ -82,7 +83,7 @@ namespace CMBTMIS {
     }
 
     char __cdecl Move_Missile(int16_t missile_idx, int16_t target_x, int16_t target_y, int16_t move_dist) {
-        const auto resolve = +[](game::s_combat_context&, int16_t index, int16_t x, int16_t y) {
+        const auto resolve = +[](game::s_game_state&, game::s_combat_context&, int16_t index, int16_t x, int16_t y) {
             Resolve_Missile(index, x, y);
         };
         const auto retire = +[](game::s_combat_context&, int16_t index) { Kill_Missile(index); };
@@ -90,7 +91,7 @@ namespace CMBTMIS {
             missile_idx, target_x, target_y, move_dist, {*resolve, *retire});
     }
 
-    char Move_Missile(const game::s_game_state& world, game::s_combat_context& combat,
+    char Move_Missile(game::s_game_state& world, game::s_combat_context& combat,
         const int16_t (&ordnance)[15], int16_t missile_idx, int16_t target_x, int16_t target_y,
         int16_t move_dist, const s_missile_travel_effects& effects) {
         auto* missile = &combat.missile[missile_idx];
@@ -120,7 +121,7 @@ namespace CMBTMIS {
                 auto* other = &combat.missile[i];
                 if (other->type > WEAPON_NO_WEAPONS && other->target_is_missile == 1 && other->target_unit_idx == missile_idx) {
                     if (Move_Missile(world, combat, ordnance, i, missile->x, missile->y, dist, effects)) {
-                        effects.resolve_interceptor(combat, i, missile->x, missile->y);
+                        effects.resolve(world, combat, i, missile->x, missile->y);
                     }
                 }
             }
@@ -1002,82 +1003,82 @@ namespace CMBTMIS {
     }
 
     void __cdecl Fire_Missile(int16_t source_idx, int16_t target_idx, int16_t weapon_slot, int16_t is_anti_rocket) {
-        int16_t missile_idx;
-        int16_t source_offset_x, source_offset_y;
-        int16_t target_coords_x, target_coords_y;
-
-        Next_Missile_Id(&missile_idx, MOX::combat_data[source_idx].owner);
-        if (missile_idx != -1) {
-            incoming_valid[missile_idx] = false;
-            Clear_Fighter_Slot_History(missile_idx);
-            memset(&MOX::missile[missile_idx], 0, sizeof(s_missile));
-
-            MOX::missile[missile_idx].source_unit_idx = source_idx;
-            MOX::missile[missile_idx].hits_taken = 0;
-            MOX::missile[missile_idx].owner = MOX::combat_data[source_idx].owner;
-            MOX::missile[missile_idx].type = MOX::combat_data[source_idx].weapons[weapon_slot].weapon_id;
-            MOX::missile[missile_idx].quantity = MOX::combat_data[source_idx].weapons[weapon_slot].count;
-            MOX::missile[missile_idx].specials = MOX::combat_data[source_idx].weapons[weapon_slot].specials;
-            MOX::missile[missile_idx].target_unit_idx = target_idx;
-
-            COMBINIT::Ship_Center_Offsets(source_idx, &source_offset_x, &source_offset_y);
-            MOX::missile[missile_idx].x = (MOX::combat_data[source_idx].x * 20) + source_offset_x;
-            MOX::missile[missile_idx].y = (MOX::combat_data[source_idx].y * 20) + source_offset_y;
-
-            MOX::missile[missile_idx].facing_dir = (int8_t)Missile_Facing(missile_idx, target_idx, is_anti_rocket);
-
-            MOX::missile[missile_idx].fighter_count =
-                MOX::combat_init != 0 ? missile_initiative : 0;
-
-            MOX::missile[missile_idx].speed = (uint8_t)Missile_Speed(MOX::missile[missile_idx].type,
-                MOX::missile[missile_idx].specials,
-                MOX::missile[missile_idx].owner.get());
-            MOX::missile[missile_idx].travel_dist = (int16_t)((uint16_t)(uint8_t)MOX::missile[missile_idx].speed * 20);
-            MOX::missile[missile_idx].is_active = 1;
-            MOX::missile[missile_idx].target_is_missile = (int8_t)is_anti_rocket;
-
-            if (TECHDATA::weapons[MOX::missile[missile_idx].type].type == WEAPON_TYPE_FIGHTER) {
-                MOX::missile[missile_idx].quantity = (int16_t)MOX::combat_data[source_idx].weapons[weapon_slot].count << 2;
-
-                switch (MOX::missile[missile_idx].type) {
-                    case WEAPON_ASSAULT_SHUTTLE:
-                    case WEAPON_BOMBER:
-                        MOX::missile[missile_idx].fighter_count =
-                            MOX::missile[missile_idx].type == WEAPON_BOMBER
-                            ? fighter_shots.bomber
-                            : 1;
-                        break;
-                    case WEAPON_HEAVY_FIGHTER:
-                        MOX::missile[missile_idx].fighter_count =
-                            fighter_shots.heavy_fighter;
-                        break;
-                    case WEAPON_INTERCEPTOR:
-                        MOX::missile[missile_idx].fighter_count =
-                            fighter_shots.interceptor;
-                        break;
-                }
-            }
-
-            if (is_anti_rocket == 0) {
-                int16_t target_offset_x, target_offset_y;
-                COMBINIT::Ship_Center_Offsets(target_idx, &target_offset_x, &target_offset_y);
-                target_coords_x = (MOX::combat_data[target_idx].x * 20) + target_offset_x;
-                target_coords_y = (MOX::combat_data[target_idx].y * 20) + target_offset_y;
-            } else {
-                target_coords_x = MOX::missile[target_idx].x;
-                target_coords_y = MOX::missile[target_idx].y;
-            }
-
-            // Proton torpedoes and dragon breath fly in super-fast mode too: they can
-            // dissipate or be retargeted on the way, so resolving them at once changed outcomes.
-            if (MOX::apply_damage_to_planet == 1) {
-                CMBTSPEC::Missile_Launch_FX(missile_idx, target_coords_x, target_coords_y, is_anti_rocket);
-            } else {
-                Resolve_Missile(missile_idx, target_coords_x, target_coords_y);
-            }
-
-            Merge_Missile(missile_idx);
+        const auto missile_idx = Next_Missile_Id(game::current_combat, MOX::combat_data[source_idx].owner);
+        if (missile_idx == -1) return;
+        s_launch_geometry geometry{};
+        COMBINIT::Ship_Center_Offsets(source_idx, &geometry.source_x, &geometry.source_y);
+        geometry.source_x += MOX::combat_data[source_idx].x * 20;
+        geometry.source_y += MOX::combat_data[source_idx].y * 20;
+        if (is_anti_rocket == 0) {
+            COMBINIT::Ship_Center_Offsets(target_idx, &geometry.target_x, &geometry.target_y);
+            geometry.target_x += MOX::combat_data[target_idx].x * 20;
+            geometry.target_y += MOX::combat_data[target_idx].y * 20;
         }
+        Initialize_Flyer_Launch(game::current_state, game::current_combat, missile_idx, source_idx, target_idx,
+            weapon_slot, is_anti_rocket, MOX::combat_init != 0, geometry);
+        if (MOX::apply_damage_to_planet == 1) {
+            CMBTSPEC::Missile_Launch_FX(missile_idx, geometry.target_x, geometry.target_y, is_anti_rocket);
+        } else {
+            Resolve_Missile(missile_idx, geometry.target_x, geometry.target_y);
+        }
+        Merge_Missile(missile_idx);
+    }
+
+    void Initialize_Flyer_Launch(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t missile_idx, int16_t source_idx, int16_t target_idx, int16_t weapon_slot,
+        int16_t targets_flyer, bool initiative, s_launch_geometry& geometry) {
+        combat.incoming_valid[missile_idx] = false;
+        Clear_Fighter_Slot_History(combat, missile_idx);
+        auto& missile = combat.missile[missile_idx];
+        memset(&missile, 0, sizeof(missile));
+
+        const auto& source = combat.combat_data[source_idx];
+        const auto& weapon = source.weapons[weapon_slot];
+        missile.source_unit_idx = source_idx;
+        missile.owner = source.owner;
+        missile.type = weapon.weapon_id;
+        missile.quantity = weapon.count;
+        missile.specials = weapon.specials;
+        missile.target_unit_idx = target_idx;
+        missile.x = geometry.source_x;
+        missile.y = geometry.source_y;
+        if (targets_flyer != 0) {
+            geometry.target_x = combat.missile[target_idx].x;
+            geometry.target_y = combat.missile[target_idx].y;
+        }
+        missile.facing_dir = (int8_t)CMBTMOV1::Get_Facing(missile.x, missile.y, geometry.target_x, geometry.target_y);
+        missile.fighter_count = initiative ? missile_initiative : 0;
+        missile.speed = (uint8_t)Missile_Speed(world, missile.type, missile.specials, missile.owner.get());
+        missile.travel_dist = int16_t(missile.speed * 20);
+        missile.is_active = 1;
+        missile.target_is_missile = (int8_t)targets_flyer;
+
+        if (TECHDATA::weapons[missile.type].type == WEAPON_TYPE_FIGHTER) {
+            missile.quantity = int16_t(weapon.count << 2);
+            switch (missile.type) {
+                case WEAPON_ASSAULT_SHUTTLE: missile.fighter_count = 1; break;
+                case WEAPON_BOMBER: missile.fighter_count = fighter_shots.bomber; break;
+                case WEAPON_HEAVY_FIGHTER: missile.fighter_count = fighter_shots.heavy_fighter; break;
+                case WEAPON_INTERCEPTOR: missile.fighter_count = fighter_shots.interceptor; break;
+            }
+        }
+    }
+
+    void Launch_Flyer(game::s_game_state& world, game::s_combat_context& combat, int16_t source_idx,
+        int16_t target_idx, int16_t weapon_slot, int16_t targets_flyer,
+        const int16_t (&ordnance)[15], const s_tactical_launch& launch) {
+        const auto index = Next_Missile_Id(combat, combat.combat_data[source_idx].owner);
+        if (index == -1) return;
+        auto geometry = launch.geometry;
+        Initialize_Flyer_Launch(world, combat, index, source_idx, target_idx, weapon_slot,
+            targets_flyer, launch.initiative, geometry);
+        const auto limit = Prepare_Launch_Flight(combat.missile[index]);
+        Run_Launch_Flight(combat, index, target_idx, targets_flyer, limit,
+            [&](int16_t step) {
+                return Move_Missile(world, combat, ordnance, index, geometry.target_x, geometry.target_y, step, launch.travel);
+            }, [](int16_t, bool) {}, [&] { launch.retarget(combat, index); },
+            [&] { launch.travel.resolve(world, combat, index, geometry.target_x, geometry.target_y); });
+        Merge_Missile(combat, index, true, launch.retarget);
     }
 
     void __cdecl Draw_Missiles(void) {

@@ -464,18 +464,24 @@ namespace CMBTMIS {
     }
 
     void __cdecl Merge_Missile(int16_t missile_idx) {
-        if (MOX::apply_damage_to_planet == 0) {
-            Kill_Missile(missile_idx);
+        const auto retarget = +[](game::s_combat_context&, int16_t i) { Retarget_Missile(i); };
+        Merge_Missile(game::current_combat, missile_idx, MOX::apply_damage_to_planet != 0, *retarget);
+    }
+
+    void Merge_Missile(game::s_combat_context& combat, int16_t missile_idx, bool keep_in_flight,
+        void (&retarget)(game::s_combat_context&, int16_t)) {
+        if (!keep_in_flight) {
+            Kill_Missile(combat, missile_idx, retarget);
             return;
         }
 
-        s_missile* missile = &MOX::missile[missile_idx];
+        auto* missile = &combat.missile[missile_idx];
         if (missile->type <= WEAPON_NO_WEAPONS) {
             return;
         }
 
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            s_missile* other = &MOX::missile[i];
+            auto* other = &combat.missile[i];
             if (missile != other &&
                 missile->type == other->type &&
                 missile->specials == other->specials &&
@@ -496,31 +502,36 @@ namespace CMBTMIS {
                     continue;
                 }
                 other->quantity += missile->quantity;
-                Kill_Missile(missile_idx);
+                Kill_Missile(combat, missile_idx, retarget);
                 return;
             }
         }
     }
 
     void __cdecl Next_Missile_Id(int16_t* missile_id, game::owner_slot owner) {
-        *missile_id = -1;
+        *missile_id = Next_Missile_Id(game::current_combat, owner);
+    }
+
+    int16_t Next_Missile_Id(const game::s_combat_context& combat, game::owner_slot owner) {
+        int16_t slot = -1;
         int16_t active_total = 0;
         int16_t active_side = 0;
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
-            if (MOX::missile[i].type == WEAPON_NO_WEAPONS) {
-                if (*missile_id == -1) {
-                    *missile_id = i;
+            if (combat.missile[i].type == WEAPON_NO_WEAPONS) {
+                if (slot == -1) {
+                    slot = i;
                 }
             } else {
                 ++active_total;
-                if (MOX::missile[i].owner.get() == owner) {
+                if (combat.missile[i].owner.get() == owner) {
                     ++active_side;
                 }
             }
         }
         if (active_total >= COMBINIT::max_flyers_total ||
             (owner.code >= 0 && active_side >= COMBINIT::max_flyers_per_side)) {
-            *missile_id = -1;
+            return -1;
         }
+        return slot;
     }
 } // namespace CMBTMIS

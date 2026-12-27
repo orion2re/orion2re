@@ -210,8 +210,12 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           beam action. Preserve eligibility, refill, cloak transitions, shot
           order, and death checkpoints. Live firing still handles geometry,
           pre-weapon effects, non-beam dispatch, and unit destruction.
+    - [x] Share flyer slot allocation, launch initialization, opening flight,
+          and stack merge with a supplied-arena beam and flyer action. Preserve
+          torpedo cooldown and ammo spending even when allocation fails. The
+          caller supplies geometry and handles impact and retargeting effects.
     - [ ] Move the remaining action effects off the live arena: impact setup,
-          interceptor retargeting, pre-weapon and non-beam effects,
+          interceptor retargeting, pre-weapon and special-weapon effects,
           destruction and capture,
           teleportation, and post-move tractor cleanup. Move prediction's damage
           queries and effect handling before treating probes as fully isolated.
@@ -264,6 +268,11 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
       `471ef282` matched. Private-arena tests exercise live-equivalent beam
       slot gating, refill, decloak, and the stop on a lethal hit. Receipts:
       `out/oracle-validation/tactical-fire-action-epa00uda/`.
+      Flyer-launch checkpoint: 12 focused targets and all 135 macOS
+      ASan/UBSan targets passed; all 2,000 pinned strategic turns from
+      `471ef282` matched. A live/private comparison covers mixed firing,
+      opening flight, fighter-stack merging, and spending shots at capacity.
+      Receipts: `out/oracle-validation/tactical-launch-q4pryp3l/`.
 - [ ] **X02 — Independent native rules and resources.**
       [`s_game_runtime`](src/game/game_runtime.h) owns prepared config/Lua
       metadata. It does not remove shared bindings to mutable `*_config.cpp`,

@@ -2,6 +2,7 @@
 #include <cstdint>
 
 namespace CMBTFIR2 { struct s_tactical_damage_environment; }
+namespace CMBTMIS { struct s_tactical_launch; }
 namespace game { struct s_game_state; struct s_combat_context; }
 struct s_combat_data;
 
@@ -151,6 +152,10 @@ namespace CMBTFIRE {
     s_firing_action_result Fire_Unit_Beams(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
         const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment);
+    s_firing_action_result Fire_Unit_Weapons(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
+        const CMBTMIS::s_tactical_launch& launch);
 
     /** Computes beam hit and damage modifiers for the given range and special flags. */
     void __cdecl Get_Beam_Weapon_Modifiers(int16_t ship_idx, int16_t range, uint16_t wpn_modifier_flags, int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);

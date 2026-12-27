@@ -251,7 +251,7 @@ DOCTEST_TEST_CASE("supplied flyer travel resolves interceptors before the parent
     const auto live = game::current_combat.missile;
     const auto live_bearing = game::current_combat.incoming_valid[0];
     const CMBTMIS::s_missile_travel_effects effects{
-        *+[](game::s_combat_context& combat, int16_t index, int16_t x, int16_t y) {
+        *+[](game::s_game_state&, game::s_combat_context& combat, int16_t index, int16_t x, int16_t y) {
             DOCTEST_CHECK(index == 5);
             DOCTEST_CHECK(x == 10);
             DOCTEST_CHECK(y == 0);
@@ -1005,6 +1005,75 @@ DOCTEST_TEST_CASE("real missile launch flight is independent of fast and network
         DOCTEST_CHECK((state.missiles[0].travel_dist == speed * 20 - 36));
         DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
     }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "private mixed firing matches live launch, merge and ammo spending") {
+    Set_Beam(0, 1);
+    for (int slot = 1; slot <= 4; ++slot) {
+        auto& weapon = combat[1].weapons[slot];
+        weapon.active = 1;
+        weapon.arc = WEAPON_FIRING_ARC_ALL_SECTORS;
+        weapon.count = weapon.shots_left = 2;
+        weapon.ammo = 2;
+        weapon.weapon_id = slot == 1 ? WEAPON_MERCULITE_MISSILE
+            : slot == 2 ? WEAPON_ANTI_MATTER_TORP : WEAPON_HEAVY_FIGHTER;
+    }
+    TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].type = WEAPON_TYPE_MISSILE;
+    TECHDATA::weapons[WEAPON_ANTI_MATTER_TORP].type = WEAPON_TYPE_TORPEDO;
+    TECHDATA::weapons[WEAPON_ANTI_MATTER_TORP].ammo = 3;
+    TECHDATA::weapons[WEAPON_HEAVY_FIGHTER].type = WEAPON_TYPE_FIGHTER;
+    combat[1].weapons[2].ammo = 0;
+
+    test::s_saved_value limit{COMBINIT::max_flyers_total};
+    test::s_saved_value side_limit{COMBINIT::max_flyers_per_side};
+    COMBINIT::max_flyers_total = 20;
+    COMBINIT::max_flyers_per_side = 20;
+    bool at_capacity = false;
+    DOCTEST_SUBCASE("compatible sorties merge after opening flight") {}
+    DOCTEST_SUBCASE("failed allocations still spend the attempted shots") {
+        COMBINIT::max_flyers_total = 1;
+        at_capacity = true;
+    }
+
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array<s_combat_data, 3> units{combat[0], combat[1], combat[2]};
+    std::vector<s_missile> flyers(MAX_COMBAT_FLYERS);
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = units.size();
+    arena->missile = flyers.data();
+    arena->incoming_valid[0] = true;
+    arena->fighter_pursuit[0].valid = true;
+    const CMBTMIS::s_tactical_launch launch{{210, 210, 350, 210}, false,
+        {*+[](game::s_game_state&, game::s_combat_context&, int16_t, int16_t, int16_t) {
+            DOCTEST_FAIL("distant launch resolved an impact");
+        }, *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected range expiration"); }},
+        *+[](game::s_combat_context&, int16_t) { DOCTEST_FAIL("unexpected retarget"); }};
+    const auto bearing = CMBTDRW1::Relative_Bearing(1, 2);
+    const CMBTFIRE::s_unit_beam_geometry geometry{CMBTAI::Range_To_Ship(1, 2),
+        CMBTFIRE::Facing_Shield(CMBTDRW1::Relative_Bearing(2, 1)), CMBTFIRE::Facing_Shield(bearing)};
+    const auto action = CMBTFIRE::Fire_Unit_Weapons(*world, *arena, 1, 2, CMBTDRW1::Get_Weapon_Arc(bearing),
+        geometry, MOX::ordnance_bonus, {}, launch);
+    DOCTEST_CHECK(action.shots_fired == 5);
+    DOCTEST_CHECK((flyers[0].type == WEAPON_MERCULITE_MISSILE && flyers[0].x == 246));
+    DOCTEST_CHECK_FALSE(arena->incoming_valid[0]);
+    DOCTEST_CHECK_FALSE(arena->fighter_pursuit[0].valid);
+    DOCTEST_CHECK((flyers[1].type == (at_capacity ? WEAPON_NO_WEAPONS : WEAPON_ANTI_MATTER_TORP)));
+    DOCTEST_CHECK((flyers[2].quantity == (at_capacity ? 0 : 16)));
+    DOCTEST_CHECK((flyers[3].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(units[1].weapons[2].ammo == 3);
+    DOCTEST_CHECK((missiles[0].type == WEAPON_NO_WEAPONS));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == 42);
+
+    CMBTFIRE::Fire_Ship(1, 200, 200, 2, 340, 200, TARGET_TYPE_SHIP);
+    DOCTEST_CHECK(std::memcmp(flyers.data(), missiles.data(), sizeof(s_missile) * flyers.size()) == 0);
+    for (int slot = 0; slot <= 4; ++slot) {
+        DOCTEST_CHECK(units[1].weapons[slot].shots_left == 0);
+        DOCTEST_CHECK(units[1].weapons[slot].ammo == combat[1].weapons[slot].ammo);
+        DOCTEST_CHECK(combat[1].weapons[slot].shots_left == 0);
+    }
+    DOCTEST_CHECK((units[2].armor_remaining == combat[2].armor_remaining));
+    DOCTEST_CHECK(world->random_seed == game_random::Get_Random_Seed());
 }
 
 DOCTEST_TEST_CASE("real gyro resolution preserves spin and damage RNG ordering without rendering") {

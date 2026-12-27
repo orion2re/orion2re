@@ -2,6 +2,12 @@
 #include "tactical_firing.h"
 
 namespace CMBTFIRE {
+    static void Spend_Flyer_Shot(s_combat_weapon_slot& weapon, int16_t type) {
+        if (type == WEAPON_TYPE_TORPEDO) weapon.ammo = TECHDATA::weapons[weapon.weapon_id].ammo;
+        else --weapon.ammo;
+        weapon.shots_left = 0;
+    }
+
     void __cdecl Draw_Energy_Absorber(int16_t ship_idx, int16_t x, int16_t y) {
         int16_t lbx_entry;
         s_animation_header* seg;
@@ -163,9 +169,7 @@ namespace CMBTFIRE {
                 case WEAPON_TYPE_TORPEDO:
                 case WEAPON_TYPE_FIGHTER:
                     CMBTMIS::Fire_Missile(source_ship_idx, target_ship_idx, weapon_slot_idx, flag);
-                    if (weapon_type_class == WEAPON_TYPE_TORPEDO) weapon->ammo = TECHDATA::weapons[weapon->weapon_id].ammo;
-                    else --weapon->ammo;
-                    weapon->shots_left = 0;
+                    Spend_Flyer_Shot(*weapon, weapon_type_class);
                     break;
                 case WEAPON_TYPE_BOMB:
                     total_hits_on_target = Fire_Bomb(source_ship_idx, target_ship_idx, weapon_slot_idx);
@@ -243,24 +247,45 @@ namespace CMBTFIRE {
         return result.last_slot_fired;
     }
 
-    s_firing_action_result Fire_Unit_Beams(game::s_game_state& world, game::s_combat_context& combat,
+    static s_firing_action_result Fire_Unit_Weapon_Slots(game::s_game_state& world, game::s_combat_context& combat,
         int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
-        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment) {
-        const auto& attacker = combat.combat_data[source];
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
+        const CMBTMIS::s_tactical_launch* launch) {
+        auto& attacker = combat.combat_data[source];
         const auto& defender = combat.combat_data[target];
         if (defender.stasis_source_idx != COMBAT_SHIP_NONE || Combat_Ship_Death_Type(defender) != 0) return {};
 
         return Run_Weapon_Slots(world, combat, source, target_arc_mask,
             [&](int16_t slot, int16_t type) {
                 const auto& weapon = attacker.weapons[slot];
-                return type == WEAPON_TYPE_BEAM && Weapon_Within_Range(attacker, false,
+                const bool supported = type == WEAPON_TYPE_BEAM || (launch &&
+                    (type == WEAPON_TYPE_MISSILE || type == WEAPON_TYPE_TORPEDO || type == WEAPON_TYPE_FIGHTER));
+                return supported && Weapon_Within_Range(attacker, false,
                     weapon.weapon_id, weapon.specials, geometry.range) &&
                     Unit_Is_Legal_For_Weapon(defender, false, weapon.weapon_id);
             }, [](int16_t) {}, [](int16_t) {},
-            [&](int16_t slot, int16_t) {
-                Fire_Unit_Beam_Shot(world, combat, source, slot, target, geometry, ordnance, environment);
+            [&](int16_t slot, int16_t type) {
+                if (type == WEAPON_TYPE_BEAM) {
+                    Fire_Unit_Beam_Shot(world, combat, source, slot, target, geometry, ordnance, environment);
+                } else {
+                    CMBTMIS::Launch_Flyer(world, combat, source, target, slot, 0, ordnance, *launch);
+                    Spend_Flyer_Shot(attacker.weapons[slot], type);
+                }
                 return true;
             }, [&] { return Combat_Ship_Death_Type(defender); }, [](int16_t, int16_t, bool) {});
+    }
+
+    s_firing_action_result Fire_Unit_Beams(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment) {
+        return Fire_Unit_Weapon_Slots(world, combat, source, target, target_arc_mask, geometry, ordnance, environment, nullptr);
+    }
+
+    s_firing_action_result Fire_Unit_Weapons(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, int16_t target, uint8_t target_arc_mask, s_unit_beam_geometry geometry,
+        const int16_t (&ordnance)[15], const CMBTFIR2::s_tactical_damage_environment& environment,
+        const CMBTMIS::s_tactical_launch& launch) {
+        return Fire_Unit_Weapon_Slots(world, combat, source, target, target_arc_mask, geometry, ordnance, environment, &launch);
     }
 
     void __cdecl Pre_Weapon_Specials(int16_t unit_idx, int16_t target_idx, int16_t target_type) {
