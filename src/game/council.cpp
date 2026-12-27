@@ -609,7 +609,7 @@ namespace council {
         Cast_Automatic_Ballots(state, local, nominees, {members, count}, {weights, count}, nominee_weights,
             [&](game::id_player voter, int8_t choice, int16_t weight) { Record_Ballot(state, voter, choice, weight, nominees, totals); });
         const auto weight = Get_Num_Votes(state, local);
-        const auto choice = policy.ballot(state, local, nominees);
+        const auto choice = policy.ballot(state, local, std::span<const game::id_player, 2>{nominees});
         Record_Ballot(state, local, choice >= 0 && choice <= 2 ? choice : 0, weight, nominees, totals);
         const auto winner = Resolve_Ballots(state, local, eligible_votes, nominees, totals);
         if (winner >= 0) {
