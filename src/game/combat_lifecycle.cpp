@@ -706,7 +706,7 @@ namespace COMBINIT {
                 if (xp < 1) {
                     xp = 1;
                 }
-                const uint16_t max_xp = ERICNET::crew_xp_cap != 0 && (uint8_t)strategic->owner < MAX_PLAYERS
+                const uint16_t max_xp = ERICNET::crew_xp_cap != 0 && factions::Player(strategic->owner) != game::NO_PLAYER
                     ? ERICNET::crew_xp_cap : UINT16_MAX;
                 strategic->crew_experience = (uint16_t)std::min<int32_t>(
                     strategic->crew_experience + xp, max_xp);

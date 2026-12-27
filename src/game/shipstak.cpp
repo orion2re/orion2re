@@ -349,8 +349,8 @@ namespace SHIPSTAK {
             return type_order;
         }
 
-        const auto& left_ship = MOX::ship[left_words[0]];
-        const auto& right_ship = MOX::ship[right_words[0]];
+        const auto& left_ship = ship_slots::At(game::current_state, left_words[0]);
+        const auto& right_ship = ship_slots::At(game::current_state, right_words[0]);
         const bool left_is_combat = left_ship.d.ship_type == SHIP_TYPE_COMBAT;
         const bool right_is_combat = right_ship.d.ship_type == SHIP_TYPE_COMBAT;
         if (!left_is_combat || !right_is_combat) {

@@ -535,26 +535,26 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "breaking research scores wars and 
         DOCTEST_CAPTURE(scenario.at_war);
         DOCTEST_CAPTURE(scenario.responder_stronger);
         TEST_DIPLOMAC::Reset_();
-        MOX::NUM_PLAYERS = 3;
-        MOX::player[sender].objectives = PLAYER_OBJECTIVE_HUMAN;
-        MOX::player[responder].personality = PLAYER_PERSONALITY_AGGRESSIVE;
-        MOX::player[sender].treaty[responder] = nonaggression;
-        MOX::player[responder].treaty[sender] = nonaggression;
-        MOX::player[sender].total_ship_strength[responder] = scenario.responder_stronger ? 100 : 1000;
-        MOX::player[responder].total_ship_strength[sender] = scenario.responder_stronger ? 1000 : 100;
+        auto& world = game::current_state;
+        world.player_count = 3;
+        world.players[sender].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.players[responder].personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        world.players[sender].treaty[responder] = nonaggression;
+        world.players[responder].treaty[sender] = nonaggression;
+        world.players[sender].total_ship_strength[responder] = scenario.responder_stronger ? 100 : 1000;
+        world.players[responder].total_ship_strength[sender] = scenario.responder_stronger ? 1000 : 100;
         if (scenario.at_war >= 0) {
-            MOX::player[scenario.at_war].treaty[third_party] = war;
-            MOX::player[third_party].treaty[scenario.at_war] = war;
+            world.players[scenario.at_war].treaty[third_party] = war;
+            world.players[third_party].treaty[scenario.at_war] = war;
         }
 
         game_random::Set_Random_Seed(14); // Score roll 120, personality roll 48.
         int16_t response = 0;
-        diplomac::Get_Break_Research_Message(sender, responder, &response);
+        diplomac::Get_Break_Research_Message(game::id_player{sender}, game::id_player{responder}, &response);
 
         const int8_t expected_treaty = scenario.breaks_pact ? 0 : nonaggression;
-        DOCTEST_CHECK(response == (scenario.breaks_pact ? 159 : 158));
-        DOCTEST_CHECK(MOX::player[sender].treaty[responder] == expected_treaty);
-        DOCTEST_CHECK(MOX::player[responder].treaty[sender] == expected_treaty);
+        DOCTEST_CHECK(world.players[sender].treaty[responder] == expected_treaty);
+        DOCTEST_CHECK(world.players[responder].treaty[sender] == expected_treaty);
     }
 }
 

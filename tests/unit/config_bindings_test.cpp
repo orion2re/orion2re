@@ -3544,8 +3544,9 @@ DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level lim
     DOCTEST_REQUIRE(config::Commit_State(&state));
     DOCTEST_CHECK(OFFICER::xp_cap == 32767);
 
-    auto& leader = world.leaders[0];
-    leader.player_index = 0;
+    auto& leader = game::current_state.leaders[0];
+    leader.id = game::id_leader{0};
+    leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_SHIP;
     leader.status = 1;
     leader.xp = 30000;
@@ -3554,8 +3555,8 @@ DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level lim
     DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4); // Level 5.
     DOCTEST_CHECK(leader.display_level_popup == 0);
 
-    MOX::player[0].traits[TRAIT_WARLORD] = 1;
-    OFFICER::Give_Officer_XP(0, 0, 4000);
+    game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
+    OFFICER::Give_Officer_XP(game::id_player{0}, 0, 4000);
     DOCTEST_CHECK((leader.xp == 32767));
     DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5); // Level 6.
     DOCTEST_CHECK(leader.display_level_popup == 0);

@@ -259,13 +259,13 @@ DOCTEST_TEST_CASE("Missile frigate autodesign rejects Improved missiles against 
 
     s_ship_design design{};
     const auto designer_id = legacy_world::Player_Id(kDesigner);
-    aidesign::Auto_Design_Ship(AI_World_(), designer_id, &design, kHull);
+    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     for (const auto& weapon : design.ship_weapon) {
         DOCTEST_CHECK(weapon.type == WEAPON_NO_WEAPONS);
     }
 
     TECHDATA::weapons[WEAPON_MERCULITE_MISSILE].max_damage = 14;
-    aidesign::Auto_Design_Ship(AI_World_(), designer_id, &design, kHull);
+    aidesign::Auto_Design_Ship(AI_World_(), MOX::settings.game_difficulty, game::current_state.stardate, MOX::cur_combat_x, designer_id, &design, kHull);
     DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_MERCULITE_MISSILE);
     DOCTEST_CHECK(design.ship_weapon[0].count > 0);
 }

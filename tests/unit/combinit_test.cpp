@@ -184,16 +184,22 @@ DOCTEST_TEST_CASE("post-battle crew XP respects the configured ceiling and canno
         TEST_COMBINIT::Reset_();
         ERICNET::crew_xp_cap = value.cap;
         MOX::combat_total_ship_count = 2;
-        MOX::combat_data[1].ship_idx = 1;
-        MOX::combat_data[1].owner = MOX::combat_attacker_player;
-        MOX::combat_data[1].officer_idx = -1;
-        MOX::ship[1].owner = MOX::combat_attacker_player;
-        MOX::ship[1].officer_index = -1;
-        MOX::ship[1].crew_experience = value.before;
+        auto& world = game::current_state;
+        constexpr game::id_ship key{90000};
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = key.id + 1;
+        test_ships::Rows(world).Set_Key_At_Row(0, key);
+        auto& ship = ship_slots::At(world, 0);
+        ship.owner = MOX::attacking_faction;
+        ship.officer_id = game::NO_LEADER;
+        ship.crew_experience = value.before;
+        MOX::combat_data[1].ship_id = key;
+        MOX::combat_data[1].owner = ship.owner;
+        MOX::combat_data[1].officer_id = game::NO_LEADER;
 
         COMBINIT::End_Of_Combat(0, 0, 1);
 
-        DOCTEST_CHECK((MOX::ship[1].crew_experience == value.after));
+        DOCTEST_CHECK((world.ships.at(key).crew_experience == value.after));
     }
     ERICNET::crew_xp_cap = saved_xp_cap;
 }
