@@ -107,7 +107,7 @@ namespace npcdiplo {
                     if ((p1.treaty[p2_idx] >= 1 && p1.treaty[p2_idx] <= 3) ||
                         p1.trade_treaty[p2_idx] != 0 ||
                         p1.research_treaty[p2_idx] != 0 ||
-                        p1.tribute_treaty[p2_idx] < 0) {
+                        p1.tribute_treaty[p2_idx] > 0) {
                         increment = 2;
                     }
 
@@ -704,17 +704,7 @@ namespace npcdiplo {
                         diplodef::personality_relation_modifiers[(uint8_t)plr_i.personality] +
                         plr_i.treaty_modifier[j] + game_random::Random(100);
 
-                    bool is_paying_tribute = false;
-                    if (MOX::NUM_PLAYERS > 0) {
-                        int16_t n = (int16_t)MOX::NUM_PLAYERS;
-                        do {
-                            if (plr_i.tribute_treaty[j] < 0) {
-                                is_paying_tribute = true;
-                            }
-                        } while (--n != 0);
-                    }
-
-                    if (tribute_score_val > 150 && !is_paying_tribute) {
+                    if (tribute_score_val > 150 && plr_i.tribute_treaty[j] <= 0) {
                         if (diplomac::Fleet_Strength_Comparison(i, j) < 100) {
                             if (plr_i.bc_produced < plr_j.bc_produced &&
                                 (int32_t)game_random::Random(20) <= (int32_t)MOX::settings.game_difficulty + 1) {

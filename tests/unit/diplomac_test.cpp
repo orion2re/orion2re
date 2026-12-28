@@ -24,6 +24,7 @@ namespace {
         int16_t council_turn = diplodef::next_council_meeting_turn;
         decltype(diplodef::personality_relation_modifiers) modifiers;
         int32_t stardate = MOX::stardate;
+        decltype(MOX::settings.game_difficulty) difficulty = MOX::settings.game_difficulty;
         uint32_t seed = game_random::Get_Random_Seed();
         decltype(diplomac::alternate_diplomacy) alternate = diplomac::alternate_diplomacy;
         uint8_t population_check = diplomac::sneak_attack_population_check;
@@ -48,6 +49,7 @@ namespace {
             diplodef::next_council_meeting_turn = council_turn;
             memcpy(diplodef::personality_relation_modifiers, modifiers, sizeof(modifiers));
             MOX::stardate = stardate;
+            MOX::settings.game_difficulty = difficulty;
             game_random::Set_Random_Seed(seed);
             diplomac::alternate_diplomacy = alternate;
             diplomac::sneak_attack_population_check = population_check;
@@ -289,6 +291,74 @@ DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "sneak attack population advantage 
         int16_t unused = 0;
         DOCTEST_REQUIRE(diplomac::Sneak_Attack_Evaluations(attacker_idx, target_idx, &threshold, &message, &unused) != 0);
         DOCTEST_CHECK(threshold == test_case.expected_threshold);
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "AI tribute cannot be re-signed with the current recipient") {
+    const struct {
+        int16_t existing_tribute;
+        int16_t other_tribute;
+        bool signs_tribute;
+    } cases[] = {
+        {1, 0, false},
+        {2, 0, false},
+        {0, 0, true},
+        {0, 2, true},
+    };
+    for (const auto& test_case : cases) {
+        DOCTEST_CAPTURE(test_case.existing_tribute);
+        DOCTEST_CAPTURE(test_case.other_tribute);
+        TEST_DIPLOMAC::Reset_();
+        MOX::NUM_PLAYERS = 3;
+        MOX::stardate = 35001;
+        MOX::settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
+        constexpr int16_t payer_idx = 0;
+        constexpr int16_t recipient_idx = 1;
+        constexpr int16_t other_idx = 2;
+        auto& payer = MOX::player[payer_idx];
+        auto& recipient = MOX::player[recipient_idx];
+        payer.personality = recipient.personality = PLAYER_PERSONALITY_AGGRESSIVE;
+        MOX::player[other_idx].objectives = PLAYER_OBJECTIVE_HUMAN;
+        payer.contact[recipient_idx] = recipient.contact[payer_idx] = 1;
+        payer.treaty[recipient_idx] = recipient.treaty[payer_idx] = 2;
+        payer.relations[recipient_idx] = recipient.relations[payer_idx] = 50;
+        payer.threats[recipient_idx] = recipient.threats[payer_idx] = 3;
+        payer.peace_duration[recipient_idx] = 11;
+        recipient.peace_duration[payer_idx] = 13;
+        recipient.bc_produced = 100;
+        recipient.total_ship_strength[payer_idx] = 1;
+        payer.tribute_treaty[recipient_idx] = test_case.existing_tribute;
+        payer.tribute_treaty[other_idx] = test_case.other_tribute;
+        // The first pair passes the negotiation gate and rolls high enough to sign tribute.
+        game_random::Set_Random_Seed(0);
+
+        npcdiplo::NPC_To_NPC_Treaty_Negotiations();
+
+        DOCTEST_CHECK(payer.tribute_treaty[recipient_idx] == (test_case.signs_tribute ? 2 : test_case.existing_tribute));
+        DOCTEST_CHECK(payer.tribute_treaty[other_idx] == test_case.other_tribute);
+        DOCTEST_CHECK(payer.relations[recipient_idx] == (test_case.signs_tribute ? 51 : 50));
+        DOCTEST_CHECK(payer.threats[recipient_idx] == (test_case.signs_tribute ? 0 : 3));
+        DOCTEST_CHECK(recipient.threats[payer_idx] == (test_case.signs_tribute ? 0 : 3));
+        DOCTEST_CHECK(payer.peace_duration[recipient_idx] == (test_case.signs_tribute ? 51 : 11));
+        DOCTEST_CHECK(recipient.peace_duration[payer_idx] == (test_case.signs_tribute ? 53 : 13));
+    }
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_diplomacy_scope, "active AI tribute counts as an agreement for threats") {
+    for (int16_t tribute : {-1, 0, 1, 2}) {
+        DOCTEST_CAPTURE(tribute);
+        TEST_DIPLOMAC::Reset_();
+        auto& payer = MOX::player[0];
+        payer.personality = PLAYER_PERSONALITY_PACIFIST;
+        payer.diplomacy_incident[1] = 1;
+        payer.diplomacy_severity[1] = -1; // Cannot pass the ordinary pacifist threat roll.
+        payer.tribute_treaty[1] = tribute;
+
+        npcdiplo::NPC_Threats();
+
+        const int expected = tribute > 0 ? 2 : 0;
+        DOCTEST_CHECK(payer.threats[1] == expected);
+        DOCTEST_CHECK(MOX::player[1].threats[0] == expected);
     }
 }
 

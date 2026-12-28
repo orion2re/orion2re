@@ -12,6 +12,7 @@
 - Reloading a save no longer changes where future Antaran raids start near the map edge. Reported by SeriousToni.
 - AI ambassadors now use the right betrayal reason and war target, announce retaliation when you cancel an agreement, and no longer confuse who paid tribute in stock dialogue. Reported by SeriousToni.
 - AI empires now count trade and research separately when negotiating with each other. Reported by SeriousToni.
+- AI empires no longer re-sign tribute with empires they already pay. Active tribute also counts as an agreement when updating threats between AIs. Reported by SeriousToni.
 - The network debugger now labels local and host IDs correctly, including between turns, and no longer tags AI empires as local. Multiplayer gameplay is unchanged. Reported by SeriousToni.
 
 ### Modding and configuration
