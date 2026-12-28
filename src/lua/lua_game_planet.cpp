@@ -4,6 +4,7 @@ using game::NO_STAR;
 using game::NO_SHIP_LOCATION;
 
 #include "lua/lua_game_internal.h"
+#include "game/colony_slots.h"
 #include "game/legacy_ids.h"
 
 #include <climits>
@@ -432,13 +433,13 @@ namespace orion2re::lua::game::internal {
 
         int Colony_Collection_All_(lua_State* lua_state) {
             luaL_checkudata(lua_state, 1, COLONY_COLLECTION_METATABLE_);
-            const auto& colonies = Map_Invocation_World(lua_state).colonies;
-            if (!Game_State_Access_Allowed() || colonies.size() > MAX_COLONIES) {
+            const auto& world = Map_Invocation_World(lua_state);
+            if (!Game_State_Access_Allowed() || world.colonies.size() > MAX_COLONIES) {
                 return luaL_error(lua_state, "native colony collection is unavailable");
             }
-            lua_createtable(lua_state, static_cast<int>(colonies.size()), 0);
+            lua_createtable(lua_state, static_cast<int>(world.colonies.size()), 0);
             int index = 1;
-            for (const auto& [id, colony] : colonies) {
+            for (const auto& [id, colony] : ::game::Colonies_In_Slot_Order(world)) {
                 if (Push_Colony(lua_state, id))
                     lua_rawseti(lua_state, -2, index++);
                 else

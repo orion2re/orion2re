@@ -1222,6 +1222,7 @@ DOCTEST_TEST_CASE("colony reservations reuse slots without reusing IDs or moving
         DOCTEST_REQUIRE(SERIAL::Read_Keyed_Colony_Block(*restored, reader, reader.Read_Uint16(), nullptr, layout));
         DOCTEST_CHECK(reader.Remaining() == 0);
         DOCTEST_CHECK_FALSE(restored->colonies.contains(*first));
+        restored->creation_budget.enabled = true;
         std::vector<game::id_colony> order;
         for (const auto& [id, colony] : game::Colonies_In_Slot_Order(*restored)) order.push_back(id);
         const std::vector<game::id_colony> expected{replacement, *second};

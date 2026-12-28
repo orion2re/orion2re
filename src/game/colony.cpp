@@ -1517,7 +1517,7 @@ namespace COLONY {
 
     game::id_colony __cdecl Get_Next_Colony(game::id_colony current_idx, int16_t direction) {
         const auto& colonies = game::current_state.colonies;
-        const auto slots = game::Colony_Traversal_Slots(game::current_state);
+        const auto slots = game::Colony_Slots(game::current_state);
         const auto start = std::find(slots.begin(), slots.end(), current_idx);
         if (start == slots.end() || current_idx == game::NO_COLONY) return current_idx;
         const auto owner = colonies.at(current_idx).owner;

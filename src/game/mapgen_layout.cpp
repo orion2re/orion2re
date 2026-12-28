@@ -817,8 +817,7 @@ namespace MAPGEN {
                 RUSS::Mox_Sync_Update();
             }
             const bool allow_monsters = live ? MOX2::user_wants_n_space_monsters != 0 : parameters.allow_monster_specials;
-            Populate_Planetary_System(state, row, generation.rolls, allow_monsters,
-                live ? RUSS::Mox_Update : nullptr);
+            Populate_Planetary_System(state, row, generation.rolls, allow_monsters, live != nullptr);
         }
 
         for (int retries = 0; ; ++retries) {

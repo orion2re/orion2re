@@ -29,19 +29,9 @@ namespace game {
         return slots;
     }
 
-    inline std::vector<id_colony> Colony_Traversal_Slots(const s_game_state& state) {
-        if (!state.creation_budget.enabled) return Colony_Slots(state);
-        // Multiplayer peers can create records independently; local insertion
-        // order must not become a shared turn input.
-        std::vector<id_colony> keys;
-        keys.reserve(state.colonies.size());
-        for (const auto& [key, colony] : state.colonies) keys.push_back(key);
-        return keys;
-    }
-
     template<class State>
     auto Colonies_In_Slot_Order(State& state) {
-        return Colony_Traversal_Slots(state) |
+        return Colony_Slots(state) |
             std::views::filter([&state](id_colony key) { return state.colonies.contains(key); }) |
             std::views::transform([&state](id_colony key) -> auto& { return *state.colonies.find(key); });
     }

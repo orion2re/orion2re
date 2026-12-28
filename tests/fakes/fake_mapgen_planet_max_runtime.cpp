@@ -452,6 +452,8 @@ namespace struct_ {
 } // namespace struct_
 
 namespace RUSS {
+    void __cdecl Mox_Update() {}
+
     int16_t __cdecl Get_Weighted_Choice_Char(uint8_t*, int16_t) {
         if (weighted_choice_index >= weighted_choice_count) return -1;
         return weighted_choices[weighted_choice_index++];

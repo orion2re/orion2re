@@ -203,6 +203,25 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
     }
 }
 
+TEST_CASE("Lua colony enumeration uses roster slots rather than keyed map order") {
+    s_postprocess_state state;
+    auto& world = game::current_state;
+    world.colony_slots = {game::id_colony{1}, game::NO_COLONY, game::id_colony{0}};
+    world.creation_budget.enabled = true;
+    state.Install_Postprocessor(R"lua(
+events.on("new_game.postprocess", function()
+  local colonies = game.colonies:all()
+  assert(#colonies == 2)
+  assert(colonies[1] == game.colonies:get(1))
+  assert(colonies[2] == game.colonies:get(0))
+end)
+)lua");
+    bool invoked = false;
+    std::string diagnostic;
+    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()), diagnostic);
+    CHECK(invoked);
+}
+
 TEST_CASE("a retried galaxy draft cannot reuse a rejected topology handle") {
     s_postprocess_state state;
     state.Install_Postprocessor(R"lua(

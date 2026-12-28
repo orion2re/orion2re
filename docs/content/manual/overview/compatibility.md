@@ -18,6 +18,8 @@ Save games created by the 1.50 patch are not supported. Do not attempt to contin
 
 Save-game versions are backward compatible across the 2.x branch: a newer 2.x release can load saves created by earlier 2.x releases. The reverse is not guaranteed, so an older 2.x release may not be able to load a save created by a newer release.
 
+The move to keyed v9 saves is one-way. This build can read v0–v8 saves, but it writes v9, which releases that only support v8 cannot read. There is no v8 export. Keep an original save in a separate slot or backup if you may need to return to the older build.
+
 ## Configuration
 
 Linux XDG installations can keep user configuration outside the installation; see [File locations](file-locations.md).

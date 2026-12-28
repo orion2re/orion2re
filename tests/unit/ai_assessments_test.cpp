@@ -310,7 +310,7 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     const auto populate = [](game::s_game_state& world, int orbit, int climate) {
         MAPGEN::s_generation_rolls rolls{};
         for (int16_t row = 0; row < 3; ++row) {
-            MAPGEN::Populate_Planetary_System(world, row, rolls, false);
+            MAPGEN::Populate_Planetary_System(world, row, rolls, false, false);
             const auto& star = world.stars.at(world.star_order[row]);
             const auto key = star.orbit_planet_ids[orbit];
             DOCTEST_REQUIRE(key == game::id_planet{71000u + static_cast<unsigned>(row)});
@@ -2749,6 +2749,14 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     units[1].drive_max_hits = units[1].shield_max_hits = 20;
     units[1].drive_current_hits = 15;
     units[1].shield_current_hits = 10;
+    int expected_drive_damage = 25;
+    DOCTEST_SUBCASE("detached writeback preserves immobilizing drive damage") {
+        units[1].ftl_type = DRIVE_NUCLEAR_DRIVE;
+        units[1].combat_speed_base = 4;
+        units[1].current_speed = 0;
+        units[1].drive_current_hits = 10;
+        expected_drive_damage = 50;
+    }
     units[2].ship_id = enemy;
     units[2].owner = units[2].previous_owner = defending;
     units[2].unit_status = 5;
@@ -2786,7 +2794,7 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     DOCTEST_CHECK(state.players[attacker.id].ship_war_losses[defender.id] == 2);
     DOCTEST_CHECK(state.players[defender.id].ship_war_losses[attacker.id] == 8);
     DOCTEST_CHECK(state.ships.at(survivor).structural_damage == 3);
-    DOCTEST_CHECK(state.ships.at(survivor).drive_damage_percent == 25);
+    DOCTEST_CHECK(state.ships.at(survivor).drive_damage_percent == expected_drive_damage);
     DOCTEST_CHECK(state.ships.at(survivor).shield_damage_percent == 50);
     DOCTEST_CHECK(repaired->ships.at(survivor).structural_damage == 0);
     DOCTEST_CHECK(repaired->ships.at(survivor).drive_damage_percent == 0);

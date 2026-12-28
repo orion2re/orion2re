@@ -570,10 +570,6 @@ namespace BUILD_QUEUE {
         return preset_idx >= 0 && Apply(world, colony_idx, presets[preset_idx], false);
     }
 
-    void Apply_Custom_Autobuild_For_Player(game::id_player player) {
-        Apply_Custom_Autobuild_For_Player(game::current_state, player);
-    }
-
     void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS || autobuild_settings.enabled == 0) {
             return;

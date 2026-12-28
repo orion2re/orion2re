@@ -2655,7 +2655,7 @@ namespace MAINSCR {
         }
 
         if (auto_mode == 0 || MOX::auto_turn_exit == 0) {
-            BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(MOX::local_player);
+            BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(game::current_state, MOX::local_player);
         }
         *exit_flag = 1;
     }

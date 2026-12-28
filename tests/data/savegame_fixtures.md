@@ -28,5 +28,7 @@ with `python3 tools/generate_savegame_v8_fixture.py`.
 
 `test_savegame_compatibility` reads each file unchanged through the game's
 save loader, including the production config and Lua readers. The test covers
-v0–v7 regardless of the current writer version. Keep those fixtures unchanged;
-v8 is still evolving and does not have a frozen fixture.
+v0–v8 regardless of the current writer version. Keep those fixtures unchanged.
+The v8 fixture is synthetic, not a recording from a released executable.
+Fixture migration and synthetic oracle comparisons do not establish historical
+gameplay parity; that requires replaying untouched saves from an older build.

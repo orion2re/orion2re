@@ -220,7 +220,7 @@ namespace MAPGEN {
     void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls);
     // Populate one already laid-out, empty system. This does not assign homeworlds.
     void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
-        bool allow_monster_specials, void (*service)() = nullptr);
+        bool allow_monster_specials, bool live_generation);
     /** Re-rolls black holes that overlap nebulae into habitable stars. */
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age);
 

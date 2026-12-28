@@ -388,6 +388,22 @@ DOCTEST_TEST_CASE("colony navigation wraps over sparse keys and skips outposts")
     DOCTEST_CHECK(COLONY::Get_Next_Colony(other, 0) == home);
 }
 
+DOCTEST_TEST_CASE("colony navigation follows slots under multiplayer creation budgeting") {
+    test::s_game_state fixture;
+    auto& world = game::current_state;
+    const game::id_colony first{10}, second{20}, replacement{30}, outpost{40};
+    for (auto key : {first, second, replacement}) {
+        test_colonies::Record(key.id).owner = game::id_player{0};
+    }
+    test_colonies::Set(outpost.id, {.owner = 0, .outpost_flag = 1});
+    world.colony_slots = {replacement, outpost, game::NO_COLONY, first, second};
+    world.creation_budget.enabled = true;
+
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(replacement, 0) == first);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(first, 1) == replacement);
+    DOCTEST_CHECK(COLONY::Get_Next_Colony(second, 0) == replacement);
+}
+
 namespace {
     struct s_building_state : test::s_game_state {
         test::s_saved_array<s_tech_building_data, BUILDING_COUNT> buildings{TECHDATA::buildings};

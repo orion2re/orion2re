@@ -6,9 +6,6 @@
 #include <string>
 
 struct s_colony;
-namespace game {
-    struct s_view;
-}
 
 namespace BUILD_QUEUE {
     constexpr int PRESET_COUNT = 11;
@@ -121,6 +118,5 @@ namespace BUILD_QUEUE {
     void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx);
     bool Apply_Custom_Autobuild(game::id_colony colony_idx);
     bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx);
-    void Apply_Custom_Autobuild_For_Player(game::id_player player);
     void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player);
 } // namespace BUILD_QUEUE
