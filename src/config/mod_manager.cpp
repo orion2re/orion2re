@@ -1052,7 +1052,7 @@ namespace config {
         s_config_with_mods_transaction* transaction,
         const orion2re::lua::s_lua_save_snapshot* snapshot,
         const s_config_state* prior_state,
-        std::string* diagnostic) {
+        std::string* diagnostic, ::game::s_game_state* world) {
         if (transaction == nullptr || snapshot == nullptr ||
             diagnostic == nullptr || prior_state == nullptr ||
             prior_state->values.size() != variable_count ||
@@ -1112,7 +1112,7 @@ namespace config {
             transaction->lua_runtimes,
             diagnostic,
             false,
-            true);
+            true, world);
         if (!Commit_Config_Transition(group_mask,
                 &transaction->effective.state,
                 &prior)) {
@@ -1127,7 +1127,7 @@ namespace config {
         s_effective_config* effective,
         std::vector<std::string>* package_order,
         std::vector<s_mod_requirement>* resolved_packages,
-        s_cfg_diagnostic* diagnostic) {
+        s_cfg_diagnostic* diagnostic, ::game::s_game_state* world) {
         if (transaction == nullptr || *transaction == nullptr ||
             effective == nullptr || package_order == nullptr ||
             resolved_packages == nullptr || diagnostic == nullptr) {
@@ -1156,7 +1156,7 @@ namespace config {
         vfs::Finalize_Mount_Transaction_Commit(staged->mounts);
         staged->mounts = nullptr;
         orion2re::lua::Commit_Registry(&staged->lua_registry);
-        orion2re::lua::Commit_Mod_Runtimes(&staged->lua_runtimes);
+        orion2re::lua::Commit_Mod_Runtimes(&staged->lua_runtimes, world);
         active_loaded_mods = std::move(staged->loaded_mods);
         active_package_cache_ready = false;
         active_packages.clear();
@@ -1167,7 +1167,7 @@ namespace config {
         *resolved_packages = std::move(staged->resolved_packages);
         delete staged;
         *transaction = nullptr;
-        CONFIG_REFRESH::Refresh_After_Config_Reload();
+        if (!world) CONFIG_REFRESH::Refresh_After_Config_Reload();
         return true;
     }
 

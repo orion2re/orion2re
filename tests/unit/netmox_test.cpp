@@ -50,6 +50,8 @@ namespace TEST_LUA_NETWORK {
     extern bool queued_load_state;
     int Prepared_Payload_Count_();
     extern int32_t world_date_at_prepare;
+    extern int32_t candidate_date_at_prepare;
+    extern int32_t world_date_at_refresh;
     extern uint32_t native_ship_count_at_prepare;
     extern int32_t world_date_at_commit;
 }
@@ -1087,7 +1089,8 @@ DOCTEST_TEST_CASE("rejected snapshots preserve native state, peer session and ba
         DOCTEST_CHECK_THROWS(NETMOX::Decode_Broadcast_Game_Data_Differential(
             received.data(), received_size, differential ? 0 : 1));
         if (lua_payload) {
-            DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == (saved_state ? sent_stardate : prior_world->stardate));
+            DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == prior_world->stardate);
+            DOCTEST_CHECK(TEST_LUA_NETWORK::candidate_date_at_prepare == sent_stardate);
             DOCTEST_CHECK(TEST_LUA_NETWORK::native_ship_count_at_prepare == sent_ship_count);
         }
         DOCTEST_CHECK(&world.stars.at(first_star) == prior_star);
@@ -1118,7 +1121,7 @@ DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
     const int32_t expected_player_bc = game::current_state.players[1].bc;
     TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(true);
     bool saved_state = false;
-    DOCTEST_SUBCASE("saved-game setup retains its live restore context") {
+    DOCTEST_SUBCASE("saved-game setup restores the candidate before publishing and refreshing") {
         saved_state = true;
         TEST_LUA_NETWORK::Set_Queued_Load_State_(true);
     }
@@ -1181,7 +1184,9 @@ DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
     DOCTEST_CHECK((game::current_state.players[0].network_player_id == 306));
     DOCTEST_CHECK((game::current_state.players[1].bc == expected_player_bc));
     DOCTEST_CHECK(TEST_LUA_NETWORK::Prepared_Payload_Count_() == 1);
-    DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == (saved_state ? 35200 : 0));
+    DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_prepare == 0);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::candidate_date_at_prepare == 35200);
+    DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_refresh == (saved_state ? 35200 : -1));
     DOCTEST_CHECK(TEST_LUA_NETWORK::native_ship_count_at_prepare == sent_ship_count);
     DOCTEST_CHECK(TEST_LUA_NETWORK::world_date_at_commit == (saved_state ? -1 : 35200));
     DOCTEST_CHECK(NETMOX::network_session.snapshot_baseline == std::vector(payload.begin(), payload.begin() + payload_len));

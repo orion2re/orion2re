@@ -23,21 +23,12 @@ namespace orion2re::lua::game {
         return ship_world_;
     }
 
-    void Advance_Ship_World() {
-        ship_world_ = ++last_ship_world_;
-    }
+    uint64_t Reserve_Ship_World() { return ++last_ship_world_; }
+
+    void Advance_Ship_World() { ship_world_ = Reserve_Ship_World(); }
 
     void Restore_Ship_World(uint64_t world) {
         ship_world_ = world;
-    }
-
-    s_candidate_ship_world_scope::s_candidate_ship_world_scope()
-        : previous_(Ship_World()) {
-        Advance_Ship_World();
-    }
-
-    s_candidate_ship_world_scope::~s_candidate_ship_world_scope() {
-        Restore_Ship_World(previous_);
     }
 
     s_ship_generation_scope::s_ship_generation_scope(uint64_t* generations)
@@ -53,20 +44,27 @@ namespace orion2re::lua::game {
         memset(Ship_Generations(), 0, ship_generation_bytes);
     }
 
-    bool Advance_Ship_Generation(int16_t ship_id) {
+    bool Advance_Ship_Generation(::game::s_game_state& world, int16_t ship_id) {
+        auto* generations = &world == &current_state ? Ship_Generations() : world.ship_generations.data();
         if (ship_id < 0 || ship_id >= MAX_SHIPS ||
-            Ship_Generations()[ship_id] == UINT64_MAX) {
+            generations[ship_id] == UINT64_MAX) {
             return false;
         }
-        ++Ship_Generations()[ship_id];
+        ++generations[ship_id];
         return true;
     }
 
-    uint64_t Ship_Generation(int16_t ship_id) {
+    bool Advance_Ship_Generation(int16_t ship_id) {
+        return Advance_Ship_Generation(current_state, ship_id);
+    }
+
+    uint64_t Ship_Generation(const ::game::s_game_state& world, int16_t ship_id) {
         return ship_id < 0 || ship_id >= MAX_SHIPS
             ? 0
-            : Ship_Generations()[ship_id];
+            : (&world == &current_state ? Ship_Generations()[ship_id] : world.ship_generations[ship_id]);
     }
+
+    uint64_t Ship_Generation(int16_t ship_id) { return Ship_Generation(current_state, ship_id); }
 
     size_t Ship_Generation_Count() {
         return current_state.ship_slots.size() > MAX_SHIPS ? 0 : current_state.ship_slots.size();

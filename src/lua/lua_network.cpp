@@ -873,10 +873,10 @@ namespace orion2re::lua {
         Clear_Pending_Setup();
     }
 
-    bool Finalize_Pending_Lua_Network_Setup(
+    static bool Finalize_Pending_Lua_Network_Setup(
         const void* lua_snapshot,
         uint32_t lua_snapshot_size,
-        std::string* diagnostic) {
+        std::string* diagnostic, ::game::s_game_state& candidate) {
         if (pending_config_ == nullptr) {
             return false;
         }
@@ -884,7 +884,7 @@ namespace orion2re::lua {
             &pending_config_,
             lua_snapshot,
             lua_snapshot_size,
-            diagnostic);
+            diagnostic, &candidate);
         if (finalized) {
             pending_configuration_.clear();
         }
@@ -955,7 +955,7 @@ namespace orion2re::lua {
         const void* buffer,
         uint32_t size,
         uint32_t flags,
-        uint32_t native_ship_count,
+        ::game::s_game_state& candidate,
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic) {
@@ -968,7 +968,7 @@ namespace orion2re::lua {
         *committed = false;
         if ((flags & LUA_NETWORK_PAYLOAD_SAVED_STATE) != 0) {
             if (!Finalize_Pending_Lua_Network_Setup(
-                    buffer, size, diagnostic)) {
+                    buffer, size, diagnostic, candidate)) {
                 Discard_Pending_Lua_Network_Setup();
                 return false;
             }
@@ -977,7 +977,7 @@ namespace orion2re::lua {
         }
         return Prepare_Lua_Network_State(buffer,
             size,
-            native_ship_count,
+            static_cast<uint32_t>(candidate.ship_slots.size()),
             transaction,
             diagnostic);
     }

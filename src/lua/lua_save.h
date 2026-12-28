@@ -60,12 +60,13 @@ namespace orion2re::lua {
         s_lua_mod_runtime_set* candidate_runtimes,
         std::string* diagnostic,
         bool defer_lifecycle = false,
-        bool require_exact_identity = false);
+        bool require_exact_identity = false,
+        ::game::s_game_state* world = nullptr);
     bool Dispatch_Lua_Save_Snapshot_Lifecycle(
         const s_lua_save_snapshot* snapshot,
         const s_lua_registry* candidate_registry,
         s_lua_mod_runtime_set* candidate_runtimes,
-        std::string* diagnostic);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr);
 
 } // namespace orion2re::lua
 

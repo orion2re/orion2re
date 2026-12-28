@@ -4,22 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace game { struct s_game_state; }
+
 namespace orion2re::lua::game {
 
-    // An unpublished galaxy draft has its own handle lifetime, even if its keys
-    // are copied from the live roster.
-    class s_candidate_ship_world_scope {
-      public:
-        s_candidate_ship_world_scope();
-        ~s_candidate_ship_world_scope();
-
-        s_candidate_ship_world_scope(const s_candidate_ship_world_scope&) = delete;
-        s_candidate_ship_world_scope& operator=(const s_candidate_ship_world_scope&) = delete;
-
-      private:
-        uint64_t previous_;
-    };
-
+    uint64_t Reserve_Ship_World();
     void Advance_Ship_World();
     uint64_t Ship_World();
     void Restore_Ship_World(uint64_t world);
@@ -38,7 +27,9 @@ namespace orion2re::lua::game {
 
     void Reset_Ship_Generations();
     bool Advance_Ship_Generation(int16_t ship_id);
+    bool Advance_Ship_Generation(::game::s_game_state& world, int16_t ship_id);
     uint64_t Ship_Generation(int16_t ship_id);
+    uint64_t Ship_Generation(const ::game::s_game_state& world, int16_t ship_id);
     size_t Ship_Generation_Count();
     bool Capture_Ship_Generations(
         uint64_t* generations, size_t capacity, size_t* count);

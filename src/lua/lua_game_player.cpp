@@ -76,22 +76,18 @@ namespace orion2re::lua::game {
             ::game::id_player player_id = ::game::NO_PLAYER;
         };
 
-        bool Valid_Player_(::game::id_player player_id) {
-            return player_roster::Contains(::game::current_state, player_id);
+        bool Valid_Player_(const ::game::s_game_state& world, ::game::id_player player_id) {
+            return player_roster::Contains(world, player_id);
         }
 
-        bool Player_Reference_Valid_(const s_player_proxy* proxy) {
-            return proxy != nullptr && Valid_Player_(proxy->player_id);
-        }
-
-        bool Player_Reference_Usable_(const s_player_proxy* proxy) {
-            return Player_Reference_Valid_(proxy);
+        bool Player_Reference_Usable_(lua_State* lua_state, const s_player_proxy* proxy) {
+            return proxy != nullptr && Valid_Player_(internal::Map_Invocation_World(lua_state), proxy->player_id);
         }
 
         s_player_proxy* Check_Player_(lua_State* lua_state, int index) {
             auto* proxy = static_cast<s_player_proxy*>(
                 luaL_checkudata(lua_state, index, PLAYER_METATABLE_));
-            if (!Player_Reference_Usable_(proxy) ||
+            if (!Player_Reference_Usable_(lua_state, proxy) ||
                 !Game_State_Access_Allowed()) {
                 luaL_error(lua_state, "expired player reference");
             }
@@ -103,7 +99,7 @@ namespace orion2re::lua::game {
             auto* proxy = static_cast<s_player_technologies_proxy*>(
                 luaL_checkudata(
                     lua_state, index, PLAYER_TECHNOLOGIES_METATABLE_));
-            if (proxy == nullptr || !Valid_Player_(proxy->player_id) ||
+            if (proxy == nullptr || !Valid_Player_(internal::Map_Invocation_World(lua_state), proxy->player_id) ||
                 !Game_State_Access_Allowed()) {
                 luaL_error(lua_state,
                     "expired player technology reference");
@@ -131,7 +127,7 @@ namespace orion2re::lua::game {
             const char* application_name,
             std::int64_t* semantic_status) {
             const std::uint8_t native_status =
-                (*player_roster::Find(::game::current_state, proxy->player_id))
+                (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id))
                     .tech_applications[application_id];
             std::int64_t resolved_status = 0;
             if (!internal::Resolve_Technology_Status(
@@ -153,7 +149,7 @@ namespace orion2re::lua::game {
             std::int16_t field_id,
             const char* field_name) {
             const std::uint8_t status =
-                (*player_roster::Find(::game::current_state, proxy->player_id)).tech_fields[field_id];
+                (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id)).tech_fields[field_id];
             if (status > 3) {
                 luaL_error(lua_state,
                     "player %d has invalid technology field status %d for field '%s'",
@@ -282,7 +278,7 @@ namespace orion2re::lua::game {
                     "researched technology '%s' availability cannot be changed",
                     lua_tostring(lua_state, 2));
             }
-            (*player_roster::Find(::game::current_state, proxy->player_id))
+            (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id))
                 .tech_applications[application_id] =
                 lua_toboolean(lua_state, 3) != 0
                 ? TECH_RESEARCH_STATUS_AVAILABLE
@@ -319,7 +315,7 @@ namespace orion2re::lua::game {
                 application_id,
                 lua_tostring(lua_state, 2),
                 nullptr);
-            (*player_roster::Find(::game::current_state, proxy->player_id))
+            (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id))
                 .tech_applications[application_id] =
                 native_status;
             return 0;
@@ -370,7 +366,7 @@ namespace orion2re::lua::game {
                     lua_tostring(lua_state, 2));
             }
 
-            s_player& player = (*player_roster::Find(::game::current_state, proxy->player_id));
+            s_player& player = (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id));
             const bool choose_first = lua_toboolean(lua_state, 5) != 0;
             player.tech_applications[removed_id] =
                 TECH_RESEARCH_STATUS_UNAVAILABLE;
@@ -399,13 +395,14 @@ namespace orion2re::lua::game {
                 return luaL_error(lua_state,
                     "player home must be a colonizable planet");
             }
-            if (!current_state.colonies.contains(planet.colony_id) ||
-                current_state.colonies.at(planet.colony_id).planet_id != planet_id ||
-                legacy_world::Encode_Player_Slot(current_state.colonies.at(planet.colony_id).owner) != legacy_world::Encode_Player_Slot(proxy->player_id)) {
+            auto& world = internal::Map_Invocation_World(lua_state);
+            if (!world.colonies.contains(planet.colony_id) ||
+                world.colonies.at(planet.colony_id).planet_id != planet_id ||
+                legacy_world::Encode_Player_Slot(world.colonies.at(planet.colony_id).owner) != legacy_world::Encode_Player_Slot(proxy->player_id)) {
                 return luaL_error(lua_state,
                     "player home must be an existing colony owned by that player");
             }
-            (*player_roster::Find(::game::current_state, proxy->player_id)).home_planet_id = planet_id;
+            player_roster::Find(world, proxy->player_id)->home_planet_id = planet_id;
             return 0;
         }
 
@@ -435,7 +432,7 @@ namespace orion2re::lua::game {
                     lua_tostring(lua_state, 3),
                     field_name);
             }
-            s_player& player = (*player_roster::Find(::game::current_state, proxy->player_id));
+            s_player& player = (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id));
             if (player.tech_fields[field_id] > 3) {
                 return luaL_error(lua_state,
                     "player %d has invalid technology field status %d for field '%s'",
@@ -547,12 +544,12 @@ namespace orion2re::lua::game {
             bool builtin = false;
             internal::s_invalid_builtin_trait_value invalid_value;
             const internal::e_player_builtin_trait_result builtin_result =
-                internal::Read_Player_Builtin_Trait(proxy->player_id,
+                internal::Read_Player_Builtin_Trait(internal::Map_Invocation_World(lua_state), proxy->player_id,
                     trait_id, Builtin_Trait_Metadata_(), &builtin, &invalid_value);
             if (builtin_result ==
                 internal::e_player_builtin_trait_result::invalid) {
                 if (invalid_value.trait >= 0) {
-                    const auto& player = *player_roster::Find(::game::current_state, proxy->player_id);
+                    const auto& player = *player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id);
                     internal::Push_Game_Text(lua_state, player.race_name, sizeof(player.race_name));
                     const char* race_name = lua_tostring(lua_state, -1);
                     return luaL_error(lua_state,
@@ -589,7 +586,7 @@ namespace orion2re::lua::game {
                     "research award must be between 0 and %d",
                     INT32_MAX);
             }
-            s_player& player = (*player_roster::Find(::game::current_state, proxy->player_id));
+            s_player& player = (*player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id));
             if (player.research_accumulated < 0 ||
                 amount > INT32_MAX - player.research_accumulated) {
                 return luaL_error(lua_state,
@@ -602,7 +599,7 @@ namespace orion2re::lua::game {
         int Player_Spy_Count_(lua_State* lua_state) {
             const auto* player = Check_Player_(lua_state, 1);
             const auto* target = Check_Player_(lua_state, 2);
-            const auto& record = ::game::current_state.players.at(player->player_id.id);
+            const auto& record = internal::Map_Invocation_World(lua_state).players.at(player->player_id.id);
             lua_pushinteger(lua_state, BILL::Decode_Spy_Count(record.spies[target->player_id.id]));
             return 1;
         }
@@ -651,11 +648,11 @@ namespace orion2re::lua::game {
                 return 1;
             }
             if (strcmp(key, "valid") == 0) {
-                lua_pushboolean(lua_state, Player_Reference_Usable_(proxy));
+                lua_pushboolean(lua_state, Player_Reference_Usable_(lua_state, proxy));
                 return 1;
             }
             Check_Player_(lua_state, 1);
-            const auto& player = *player_roster::Find(::game::current_state, proxy->player_id);
+            const auto& player = *player_roster::Find(internal::Map_Invocation_World(lua_state), proxy->player_id);
             if (strcmp(key, "race_name") == 0) {
                 internal::Push_Game_Text(lua_state, player.race_name, sizeof(player.race_name));
                 return 1;
@@ -788,14 +785,14 @@ namespace orion2re::lua::game {
                 return luaL_error(lua_state,
                     "game state is unavailable outside a callback");
             }
-            if (::game::current_state.player_count < 0 ||
-                ::game::current_state.player_count > MAX_PLAYERS) {
+            const auto& world = internal::Map_Invocation_World(lua_state);
+            if (world.player_count < 0 || world.player_count > MAX_PLAYERS) {
                 return luaL_error(lua_state,
                     "native player collection is unavailable");
             }
-            lua_createtable(lua_state, ::game::current_state.player_count, 0);
-            for (int slot = 0; slot < ::game::current_state.player_count; ++slot) {
-                internal::Push_Player(lua_state, ::game::current_state.players[slot].id);
+            lua_createtable(lua_state, world.player_count, 0);
+            for (int slot = 0; slot < world.player_count; ++slot) {
+                internal::Push_Player(lua_state, world.players[slot].id);
                 lua_rawseti(lua_state, -2, slot + 1);
             }
             return 1;
@@ -821,6 +818,7 @@ namespace orion2re::lua::game {
     namespace internal {
 
         e_player_builtin_trait_result Read_Player_Builtin_Trait(
+            const s_game_state& world,
             ::game::id_player player_id,
             const char* trait_id,
             const config::s_generated_enum* metadata,
@@ -833,7 +831,7 @@ namespace orion2re::lua::game {
             *has_trait = false;
             const auto* canonical = Builtin_Trait_Metadata_();
             static const bool canonical_valid = Validate_Builtin_Trait_Metadata_(canonical, canonical);
-            if (!Valid_Player_(player_id) || trait_id == nullptr ||
+            if (!Valid_Player_(world, player_id) || trait_id == nullptr ||
                 !canonical_valid || (metadata != canonical &&
                     !Validate_Builtin_Trait_Metadata_(metadata, canonical))) {
                 return e_player_builtin_trait_result::invalid;
@@ -847,7 +845,7 @@ namespace orion2re::lua::game {
             const raceopt::s_special_pick_identity& identity =
                 raceopt::special_pick_identities[symbol->value];
             const std::int8_t native_value =
-                player_roster::Find(::game::current_state, player_id)->traits[identity.trait];
+                player_roster::Find(world, player_id)->traits[identity.trait];
             const int min_value = identity.trait == TRAIT_RICH_HOME_WORLD ? -1 : 0;
             if (native_value < min_value || native_value > 1) {
                 if (invalid_value != nullptr) {
@@ -857,6 +855,12 @@ namespace orion2re::lua::game {
             }
             *has_trait = native_value == identity.selected_value;
             return e_player_builtin_trait_result::valid;
+        }
+
+        e_player_builtin_trait_result Read_Player_Builtin_Trait(::game::id_player player_id,
+            const char* trait_id, const config::s_generated_enum* metadata, bool* has_trait,
+            s_invalid_builtin_trait_value* invalid_value) {
+            return Read_Player_Builtin_Trait(current_state, player_id, trait_id, metadata, has_trait, invalid_value);
         }
 
         void Create_Player_Metatables(lua_State* lua_state) {
@@ -904,7 +908,7 @@ namespace orion2re::lua::game {
         }
 
         void Push_Player(lua_State* lua_state, ::game::id_player player_id) {
-            if (!Valid_Player_(player_id)) {
+            if (!Valid_Player_(Map_Invocation_World(lua_state), player_id)) {
                 lua_pushnil(lua_state);
                 return;
             }
@@ -919,7 +923,7 @@ namespace orion2re::lua::game {
             ::game::id_player* player_id) {
             const auto* proxy = static_cast<s_player_proxy*>(
                 luaL_testudata(lua_state, index, PLAYER_METATABLE_));
-            if (!Player_Reference_Usable_(proxy) || player_id == nullptr) {
+            if (!Player_Reference_Usable_(lua_state, proxy) || player_id == nullptr) {
                 return false;
             }
             *player_id = proxy->player_id;
@@ -952,7 +956,7 @@ namespace orion2re::lua::game {
 
     bool Set_Player_Race_Trait(
         ::game::id_player player_id, const char* trait_id, bool enabled) {
-        if (!Valid_Player_(player_id) || trait_id == nullptr ||
+        if (!Valid_Player_(current_state, player_id) || trait_id == nullptr ||
             !Find_Race_Trait_Prototype(
                 Get_Active_Game_Traits(), trait_id, nullptr)) {
             return false;

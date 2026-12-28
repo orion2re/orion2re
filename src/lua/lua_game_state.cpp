@@ -63,13 +63,14 @@ namespace orion2re::lua::game {
                     "random integer range exceeds native RNG bounds");
             }
             lua_pushinteger(lua_state,
-                minimum + static_cast<lua_Integer>(game_random::Random(static_cast<uint32_t>(range))));
+                minimum + static_cast<lua_Integer>(game_random::Random(
+                    internal::Map_Invocation_World(lua_state), static_cast<uint32_t>(range))));
             return 1;
         }
 
         int Rng_Get_Seed(lua_State* lua_state) {
             luaL_checkudata(lua_state, 1, RNG_METATABLE_);
-            lua_pushinteger(lua_state, game_random::Get_Random_Seed());
+            lua_pushinteger(lua_state, internal::Map_Invocation_World(lua_state).random_seed);
             return 1;
         }
 
@@ -82,7 +83,7 @@ namespace orion2re::lua::game {
                 return luaL_error(lua_state,
                     "random seed is outside the unsigned 32-bit domain");
             }
-            game_random::Set_Random_Seed(static_cast<uint32_t>(seed));
+            internal::Map_Invocation_World(lua_state).random_seed = static_cast<uint32_t>(seed);
             return 0;
         }
 
@@ -160,11 +161,11 @@ namespace orion2re::lua::game {
                 return 1;
             }
             if (strcmp(key, "map_width") == 0) {
-                lua_pushinteger(lua_state, ::game::current_state.geometry.max_x);
+                lua_pushinteger(lua_state, internal::Map_Invocation_World(lua_state).geometry.max_x);
                 return 1;
             }
             if (strcmp(key, "map_height") == 0) {
-                lua_pushinteger(lua_state, ::game::current_state.geometry.max_y);
+                lua_pushinteger(lua_state, internal::Map_Invocation_World(lua_state).geometry.max_y);
                 return 1;
             }
             lua_pushnil(lua_state);

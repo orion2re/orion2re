@@ -647,7 +647,7 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
         s_net_pack_start_game start = {};
         const auto local = NETSTART::Assign_New_Game_Network_Roster_(
             players, &start, users, 2, 202);
-        DOCTEST_REQUIRE(local == game::id_player{1});
+        DOCTEST_REQUIRE(local == ::game::id_player{1});
         for (int index = 0; index < MAX_PLAYERS; ++index) {
             DOCTEST_CHECK((players[index].network_player_id ==
                 (index < 2 ? users[index] : -1)));
@@ -722,7 +722,7 @@ DOCTEST_TEST_CASE("multiplayer initializes config Lua and negotiated state with 
         s_lua_network_state_transaction* transaction = nullptr;
         DOCTEST_REQUIRE(Prepare_Lua_Network_State(host_state.data(),
             host_state_size,
-            static_cast<uint32_t>(static_cast<int16_t>(game::current_state.ship_slots.size())),
+            static_cast<uint32_t>(static_cast<int16_t>(::game::current_state.ship_slots.size())),
             &transaction,
             &diagnostic));
         Commit_Lua_Network_State(&transaction);
@@ -3763,7 +3763,13 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Record_Active_Native_Config_Write(maximum));
         const auto prior = config::Get_Active_Config()->baseline.effective;
         const bool success = !reject && !config_mismatch;
-        DOCTEST_CHECK(config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error) == success);
+        const auto live_rng = game_random::Get_Random_Seed();
+        auto world = std::make_unique<game::s_game_state>(game::current_state);
+        world->geometry.max_x = 987;
+        world->random_seed = 0x12342134;
+        const bool finalized = config::Finalize_Network_Config_Snapshot(&candidate, lua_bytes.data(), writer.Length(), &error, world.get());
+        DOCTEST_CHECK_MESSAGE(finalized == success, error);
+        DOCTEST_CHECK(game_random::Get_Random_Seed() == live_rng);
         DOCTEST_CHECK(MAPGEN::maximum_star_count == (success ? 101 : 102));
         if (!success) {
             Check_Effective_Config_Equals_(config::Get_Active_Config()->baseline.effective, prior);

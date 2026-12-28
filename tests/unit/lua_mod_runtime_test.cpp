@@ -2631,7 +2631,13 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
         "local loaded = 0\n"
         "rules.modify('population.growth', function(context, value) return value end)\n"
         "events.on('game.initialized', function() storage.count = 41 end)\n"
-        "events.on('game.loaded', function() loaded = storage.count end)\n"
+        "events.on('game.loaded', function()\n"
+        "    loaded = storage.count\n"
+        "    if game.map_width == 987 then\n"
+        "        assert(game.rng:get_seed() == 0x12342134)\n"
+        "        game.rng:set_seed(0x248316)\n"
+        "    end\n"
+        "end)\n"
         "events.on('ship.destroyed', function(event)\n"
         "    event.report(loaded, storage.count)\n"
         "end)\n");
@@ -2785,8 +2791,14 @@ TEST_CASE("Lua save snapshot restores storage and load-derived transient state a
         &packages, &limits, &restored_registry, &restored, &config_diagnostic));
     restored_registry.synchronized_config_hash = "config";
     restored_registry.fingerprint = "sources";
-    REQUIRE(orion2re::lua::Restore_Lua_Save_Snapshot(
-        &decoded, &restored_registry, restored, &diagnostic));
+    const auto live_rng = game_random::Get_Random_Seed();
+    auto world = std::make_unique<game::s_game_state>(game::current_state);
+    world->geometry.max_x = 987;
+    world->random_seed = 0x12342134;
+    REQUIRE_MESSAGE(orion2re::lua::Restore_Lua_Save_Snapshot(
+        &decoded, &restored_registry, restored, &diagnostic, false, false, world.get()), diagnostic);
+    CHECK(world->random_seed == 0x248316u);
+    CHECK(game_random::Get_Random_Seed() == live_rng);
     CHECK(orion2re::lua::Has_Player_Race_Trait_Assignment(
         orion2re::lua::Get_Game_Traits(restored),
         game::id_player{1},

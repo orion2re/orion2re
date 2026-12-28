@@ -3,7 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <array>
+#include <unordered_map>
 
+#include "game/consts.h"
 #include "lua/lua_game.h"
 #include "lua/lua_storage.h"
 
@@ -24,6 +27,15 @@ namespace config {
 namespace orion2re::lua::game::internal {
 
     s_game_state& Map_Invocation_World(lua_State* lua_state);
+
+    struct s_topology_identity {
+        uint64_t epoch = 1;
+        std::unordered_map<id_planet, uint64_t> planets;
+        std::array<uint64_t, MAX_LEADERS> leaders{};
+        std::array<uint64_t, MAX_NEBULAS> nebulas{};
+    };
+    uint64_t Reserve_Topology_Generation();
+    s_topology_identity& Invocation_Topology(lua_State* lua_state);
 
     enum class e_player_builtin_trait_result {
         unknown,
@@ -60,6 +72,13 @@ namespace orion2re::lua::game::internal {
     bool Read_Player(lua_State* lua_state,
         int index,
         ::game::id_player* player_id);
+    e_player_builtin_trait_result Read_Player_Builtin_Trait(
+        const s_game_state& world,
+        ::game::id_player player_id,
+        const char* trait_id,
+        const config::s_generated_enum* metadata,
+        bool* has_trait,
+        s_invalid_builtin_trait_value* invalid_value = nullptr);
     e_player_builtin_trait_result Read_Player_Builtin_Trait(
         ::game::id_player player_id,
         const char* trait_id,
@@ -112,7 +131,6 @@ namespace orion2re::lua::game::internal {
     bool Resolve_Technology_Status(
         std::uint8_t native_status, std::int64_t* status);
     void Create_Leader_Nebula_Metatables(lua_State* lua_state);
-    void Reset_Leader_Nebula_Generations();
     void Push_Leader_Collection(lua_State* lua_state);
     void Push_Ship_Leader(lua_State* lua_state, ::game::id_ship ship_id);
     void Push_Nebula_Collection(lua_State* lua_state);

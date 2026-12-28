@@ -45,6 +45,7 @@ namespace {
     bool galaxy_provider_active;
     bool postprocess_active;
     bool postprocess_observed_finalization;
+    bool home_system_observed_staged_hero_removal;
     bool galaxy_provider_fails;
     bool galaxy_provider_invalid;
     bool throw_in_galaxy_provider;
@@ -119,6 +120,7 @@ namespace TEST_MAPGEN {
         galaxy_provider_active = false;
         postprocess_active = false;
         postprocess_observed_finalization = false;
+        home_system_observed_staged_hero_removal = false;
         galaxy_provider_fails = false;
         galaxy_provider_invalid = false;
         throw_in_galaxy_provider = false;
@@ -218,6 +220,10 @@ namespace TEST_MAPGEN {
         return postprocess_observed_finalization;
     }
 
+    bool Home_System_Observed_Staged_Hero_Removal_() {
+        return home_system_observed_staged_hero_removal;
+    }
+
     int Galaxy_Provider_Calls_() {
         return galaxy_provider_calls;
     }
@@ -238,16 +244,17 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Active_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation) {
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation,
+        ::game::s_game_state* world, game::internal::s_topology_identity* topology) {
         postprocess_observed_finalization =
-            ::game::current_state.leaders[0].status == -1 &&
-            ::game::current_state.leaders[0].star_location == ::game::NO_STAR &&
-            test_stars::Record(0).system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
-            home_system_event_calls == ::game::current_state.player_count &&
-            generated_planet_event_calls == ::game::current_state.planets.size();
+            world->leaders[0].status == -1 &&
+            world->leaders[0].star_location == ::game::NO_STAR &&
+            world->stars.at(::game::id_star{0}).system_special == SYSTEM_SPECIAL_PIRATE_CACHE &&
+            home_system_event_calls == world->player_count &&
+            generated_planet_event_calls == world->planets.size();
         galaxy_provider_active = postprocess_active;
         const bool succeeded =
-            Dispatch_Active_Galaxy_Generator(invoked, diagnostic, generation);
+            Dispatch_Active_Galaxy_Generator(invoked, diagnostic, generation, world, topology);
         galaxy_provider_active = false;
         return succeeded;
     }
@@ -257,18 +264,18 @@ namespace orion2re::lua {
     }
 
     bool Dispatch_Active_Galaxy_Generator(
-        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation*) {
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation*,
+        ::game::s_game_state* world, game::internal::s_topology_identity* topology) {
         ++galaxy_provider_calls;
         *invoked = galaxy_provider_active;
         if (!galaxy_provider_active) return true;
-        galaxy_provider_topology_generation =
-            game::internal::Topology_Generation();
-        galaxy_provider_ship_generation = game::Ship_Generation(0);
-        test_stars::Record(0).x = galaxy_provider_invalid ? current_state.geometry.max_x : 77;
-        current_state.geometry.nebulas[0] = {31, 42, 1};
-        current_state.geometry.nebula_count = 1;
-        current_state.planets.at(orion2re::id_planet{0}).climate = PLANET_CLIMATE_GAIA;
-        ++current_state.leaders[0].xp;
+        galaxy_provider_topology_generation = topology->epoch;
+        galaxy_provider_ship_generation = world->ship_generations[0];
+        world->stars.at(::game::id_star{0}).x = galaxy_provider_invalid ? world->geometry.max_x : 77;
+        world->geometry.nebulas[0] = {31, 42, 1};
+        world->geometry.nebula_count = 1;
+        world->planets.at(orion2re::id_planet{0}).climate = PLANET_CLIMATE_GAIA;
+        ++world->leaders[0].xp;
         game_random::Random(100);
         if (throw_in_galaxy_provider) throw std::out_of_range("galaxy provider missing key");
         if (galaxy_provider_fails) {
@@ -282,10 +289,13 @@ namespace orion2re::lua {
 namespace orion2re::lua::game::internal {
     namespace {
         uint64_t topology_generation = 1;
+        uint64_t last_topology_generation = 1;
     }
 
+    uint64_t Reserve_Topology_Generation() { return ++last_topology_generation; }
+
     void Advance_Topology_Generation() {
-        ++topology_generation;
+        topology_generation = Reserve_Topology_Generation();
     }
 
     uint64_t Topology_Generation() {
@@ -294,51 +304,39 @@ namespace orion2re::lua::game::internal {
 
     void Restore_Topology_Generation(uint64_t generation) {
         topology_generation = generation;
+        last_topology_generation = generation;
     }
 
-    void Reset_Leader_Nebula_Generations() {}
 } // namespace orion2re::lua::game::internal
 
 namespace orion2re::lua::game {
-    namespace {
-        uint64_t ship_generations[MAX_SHIPS];
-        uint64_t* active_ship_generations = ship_generations;
-    } // namespace
-
-    s_ship_generation_scope::s_ship_generation_scope(uint64_t* generations)
-        : previous_(active_ship_generations) {
-        active_ship_generations = generations;
-    }
-
-    s_ship_generation_scope::~s_ship_generation_scope() {
-        active_ship_generations = previous_;
-    }
-
     void Advance_Ship_World() {}
 
     bool Capture_Ship_Generation_State(uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) return false;
-        memcpy(generations, active_ship_generations, sizeof(ship_generations));
+        std::ranges::copy(current_state.ship_generations, generations);
         return true;
     }
 
     bool Restore_Ship_Generation_State(
         const uint64_t* generations, size_t count) {
         if (generations == nullptr || count != MAX_SHIPS) return false;
-        memcpy(active_ship_generations, generations, sizeof(ship_generations));
+        std::copy_n(generations, count, current_state.ship_generations.begin());
         return true;
     }
 
     uint64_t Ship_Generation(int16_t ship_id) {
         return ship_id < 0 || ship_id >= MAX_SHIPS
             ? 0
-            : active_ship_generations[ship_id];
+            : current_state.ship_generations[ship_id];
     }
 } // namespace orion2re::lua::game
 
 namespace orion2re::lua::game {
     void Home_System_Generated(::game::s_game_state& world, const s_home_system_generated_event* event) {
         home_system_player_order[home_system_event_calls++] = static_cast<int16_t>(event->player_id.id);
+        home_system_observed_staged_hero_removal |= world.leaders[0].status == -1 &&
+            ::game::current_state.leaders[0].status == 5;
         if (!home_system_edits_enabled) return;
         auto& homeworld = world.planets.at(world.players.at(event->player_id.id).home_planet_id);
         homeworld.size = PLANET_SIZE_HUGE;
@@ -428,9 +426,9 @@ namespace game_random {
 }
 
 namespace GEO {
-    void __cdecl Initialize_Black_Hole_Blocks(int16_t) {}
+    void Initialize_Black_Hole_Blocks(game::s_game_state&, int16_t) {}
 
-    void __cdecl Initialize_Star_In_Nebula_Info() {
+    void Initialize_Star_In_Nebula_Info(game::s_game_state&) {
         if (throw_in_galaxy_refresh) throw std::out_of_range("galaxy refresh missing key");
     }
 
@@ -438,10 +436,9 @@ namespace GEO {
         return true;
     }
 
-    int32_t __cdecl Parsecs_Between_Stars(
-        int16_t star_idx_1, int16_t star_idx_2) {
-        const auto& first = test_stars::At_Position(star_idx_1);
-        const auto& second = test_stars::At_Position(star_idx_2);
+    int32_t Parsecs_Between_Stars(const game::s_game_state& world, int16_t star_idx_1, int16_t star_idx_2) {
+        const auto& first = world.stars.at(game::Star_Key_At_Row(world, star_idx_1));
+        const auto& second = world.stars.at(game::Star_Key_At_Row(world, star_idx_2));
         const int32_t dx = first.x - second.x;
         const int32_t dy = first.y - second.y;
         return dx * dx + dy * dy <= 8 * 8 * 30 * 30 ? 8 : 9;

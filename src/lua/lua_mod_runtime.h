@@ -125,7 +125,8 @@ namespace orion2re::lua {
         s_lua_service_info* info);
     bool Dispatch_Mod_Event(s_lua_mod_runtime* runtime, const char* event_name, t_lua_argument_builder build_event,
         void* user_data, s_lua_result* result, const MAPGEN::s_map_generation* generation = nullptr,
-        ::game::s_game_state* map_world = nullptr);
+        ::game::s_game_state* map_world = nullptr, uint64_t ship_world = 0,
+        game::internal::s_topology_identity* topology = nullptr);
     bool Dispatch_Mod_Rule(s_lua_mod_runtime* runtime,
         const char* rule_name,
         t_lua_argument_builder build_context,
@@ -148,7 +149,7 @@ namespace orion2re::lua {
         s_lua_mod_runtime_set** candidate,
         config::s_cfg_diagnostic* diagnostic);
     void Destroy_Mod_Runtime_Set(s_lua_mod_runtime_set* runtime_set);
-    void Commit_Mod_Runtimes(s_lua_mod_runtime_set** candidate);
+    void Commit_Mod_Runtimes(s_lua_mod_runtime_set** candidate, ::game::s_game_state* world = nullptr);
     uint64_t* Get_Mod_Runtime_Ship_Generations(
         s_lua_mod_runtime_set* runtime_set);
     const s_lua_mod_runtime_set* Get_Active_Mod_Runtimes();
@@ -177,7 +178,7 @@ namespace orion2re::lua {
         uint32_t saved_version,
         const uint8_t* bytes,
         size_t size,
-        std::string* diagnostic);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr);
     bool Prepare_Active_Mod_Storage_Restore(s_lua_mod_runtime* runtime,
         uint32_t saved_version,
         const uint8_t* bytes,
@@ -193,18 +194,20 @@ namespace orion2re::lua {
     bool Dispatch_Configuration_Changed_Event(
         s_lua_mod_runtime_set* runtime_set,
         const std::vector<s_lua_configuration_change>* changes,
-        std::string* diagnostic);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr);
     bool Dispatch_Active_Configuration_Reloaded_Event(
         const std::vector<std::string>* changed_groups,
         std::string* diagnostic);
     bool Has_Active_Galaxy_Generator();
     bool Dispatch_Active_Galaxy_Generator(
-        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr);
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr,
+        ::game::s_game_state* world = nullptr, game::internal::s_topology_identity* topology = nullptr);
     bool Has_Active_New_Game_Postprocess();
     bool Dispatch_Active_New_Game_Postprocess(
-        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr);
+        bool* invoked, std::string* diagnostic, const MAPGEN::s_map_generation* generation = nullptr,
+        ::game::s_game_state* world = nullptr, game::internal::s_topology_identity* topology = nullptr);
     bool Dispatch_Loaded_Event(s_lua_mod_runtime_set* runtime_set,
-        std::string* diagnostic);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr);
     s_lua_game_traits* Get_Game_Traits(
         s_lua_mod_runtime_set* runtime_set);
     s_lua_game_traits* Get_Active_Game_Traits();

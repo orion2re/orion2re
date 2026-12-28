@@ -12,6 +12,7 @@ namespace game { struct s_game_state; }
 namespace orion2re::lua {
 
     struct s_lua_runtime_state;
+    namespace game::internal { struct s_topology_identity; }
 
     inline constexpr char LUA_UPSTREAM_VERSION[] = "5.5.1";
     inline constexpr std::uint32_t LUA_RUNTIME_PROFILE_VERSION = 4;
@@ -75,20 +76,26 @@ namespace orion2re::lua {
     bool Load_Runtime_Source_Chunk(lua_State* lua_state, const char* source, std::size_t source_size, const char* source_name);
     void Mark_Runtime_Invocation_Error(lua_State* lua_state,
         e_lua_error error);
-    bool Execute_Runtime_Operation(s_lua_runtime_state* runtime, t_lua_state_operation operation, void* user_data, s_lua_result* result);
-    bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size, const char* source_name, s_lua_result* result);
+    bool Execute_Runtime_Operation(s_lua_runtime_state* runtime, t_lua_state_operation operation, void* user_data,
+        s_lua_result* result, ::game::s_game_state* world = nullptr);
+    bool Execute_Runtime_Source(s_lua_runtime_state* runtime, const char* source, std::size_t source_size,
+        const char* source_name, s_lua_result* result, ::game::s_game_state* world = nullptr);
     bool Invoke_Runtime_Function(s_lua_runtime_state* runtime, int function_reference,
         t_lua_argument_builder build_arguments, void* user_data, s_lua_result* result,
-        const MAPGEN::s_map_generation* generation = nullptr, ::game::s_game_state* map_world = nullptr);
+        const MAPGEN::s_map_generation* generation = nullptr, ::game::s_game_state* map_world = nullptr,
+        uint64_t ship_world = 0, game::internal::s_topology_identity* topology = nullptr);
     const MAPGEN::s_map_generation* Runtime_Galaxy_Generation(lua_State* lua_state);
     ::game::s_game_state* Runtime_Map_World(lua_State* lua_state);
+    uint64_t Runtime_Ship_World(lua_State* lua_state);
+    game::internal::s_topology_identity* Runtime_Topology(lua_State* lua_state);
     bool Invoke_Runtime_Function_Results(s_lua_runtime_state* runtime,
         int function_reference,
         t_lua_argument_builder build_arguments,
         void* argument_user_data,
         t_lua_result_consumer consume_results,
         void* result_user_data,
-        s_lua_result* result, ::game::s_game_state* map_world = nullptr);
+        s_lua_result* result, ::game::s_game_state* map_world = nullptr, uint64_t ship_world = 0,
+        game::internal::s_topology_identity* topology = nullptr);
 
 } // namespace orion2re::lua
 

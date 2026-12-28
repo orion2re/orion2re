@@ -709,13 +709,14 @@ namespace orion2re::lua {
         s_lua_mod_runtime_set* candidate_runtimes,
         std::string* diagnostic,
         bool defer_lifecycle,
-        bool require_exact_identity) {
+        bool require_exact_identity, ::game::s_game_state* world) {
         if (snapshot == nullptr || candidate_registry == nullptr ||
             candidate_runtimes == nullptr || diagnostic == nullptr) {
             return false;
         }
-        game::s_ship_generation_scope generation_scope(
-            Get_Mod_Runtime_Ship_Generations(candidate_runtimes));
+        auto* generations = Get_Mod_Runtime_Ship_Generations(candidate_runtimes);
+        std::optional<game::s_ship_generation_scope> generation_scope;
+        if (!world) generation_scope.emplace(generations);
         if (!Compare_Registry_Save_Compatibility(&snapshot->registry,
                 candidate_registry,
                 !require_exact_identity && allow_source_hash_mismatch,
@@ -768,7 +769,16 @@ namespace orion2re::lua {
                 diagnostic)) {
             return false;
         }
-        if (snapshot->ship_generation_count == 0) {
+        if (world) {
+            const auto count = world->ship_slots.size();
+            if (count > MAX_SHIPS || (snapshot->ship_generation_count != 0 && snapshot->ship_generation_count != count)) {
+                *diagnostic = "invalid Lua ship generations";
+                return false;
+            }
+            world->ship_generations.fill(0);
+            if (snapshot->ship_generation_count == 0) std::fill_n(world->ship_generations.begin(), count, 1);
+            else std::copy_n(snapshot->ship_generations, count, world->ship_generations.begin());
+        } else if (snapshot->ship_generation_count == 0) {
             game::Restore_Legacy_Ship_Generations();
         } else if (!game::Restore_Ship_Generations(
                        snapshot->ship_generations,
@@ -783,7 +793,7 @@ namespace orion2re::lua {
                     saved.storage_version,
                     saved.bytes.data(),
                     saved.bytes.size(),
-                    diagnostic)) {
+                    diagnostic, world)) {
                 return false;
             }
         }
@@ -791,9 +801,10 @@ namespace orion2re::lua {
             !Dispatch_Lua_Save_Snapshot_Lifecycle(snapshot,
                 candidate_registry,
                 candidate_runtimes,
-                diagnostic)) {
+                diagnostic, world)) {
             return false;
         }
+        if (world) std::ranges::copy(world->ship_generations, generations);
         return true;
     }
 
@@ -801,7 +812,7 @@ namespace orion2re::lua {
         const s_lua_save_snapshot* snapshot,
         const s_lua_registry* candidate_registry,
         s_lua_mod_runtime_set* candidate_runtimes,
-        std::string* diagnostic) {
+        std::string* diagnostic, ::game::s_game_state* world) {
         if (snapshot == nullptr || candidate_registry == nullptr ||
             candidate_runtimes == nullptr || diagnostic == nullptr) {
             return false;
@@ -812,10 +823,10 @@ namespace orion2re::lua {
                 &changes,
                 diagnostic) ||
             !Dispatch_Configuration_Changed_Event(
-                candidate_runtimes, &changes, diagnostic)) {
+                candidate_runtimes, &changes, diagnostic, world)) {
             return false;
         }
-        return Dispatch_Loaded_Event(candidate_runtimes, diagnostic);
+        return Dispatch_Loaded_Event(candidate_runtimes, diagnostic, world);
     }
 
 } // namespace orion2re::lua

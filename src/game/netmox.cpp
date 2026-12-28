@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "game/config_refresh.h"
 #include "antaran_serialization.h"
 #include "council_serialization.h"
 #include "game/game_origin.h"
@@ -1116,7 +1117,6 @@ namespace NETMOX {
         int8_t connected_players = 0;
         const auto host_election_id = Decode_Native_Game_Data_Snapshot(*candidate, native, native_size,
             game::current_session.local_player, connected_players, origin);
-        const auto ship_count = static_cast<uint32_t>(candidate->ship_slots.size());
 
         std::vector<uint8_t> baseline;
         try {
@@ -1133,45 +1133,19 @@ namespace NETMOX {
             game_origin::state = origin;
             game::received_combat_order.reset();
         };
-        const auto prepare_lua = [&] {
-            orion2re::lua::s_lua_network_state_transaction* transaction = nullptr;
-            if (!lua_enabled) return transaction;
+        orion2re::lua::s_lua_network_state_transaction* transaction = nullptr;
+        bool committed_config = false;
+        if (lua_enabled) {
             std::string diagnostic;
-            bool committed = false;
             if (!orion2re::lua::Prepare_Lua_Network_Payload(lua_state, static_cast<uint32_t>(lua_state_size),
-                    lua_flags, ship_count, &transaction, &committed, &diagnostic)) {
+                    lua_flags, *candidate, &transaction, &committed_config, &diagnostic)) {
                 orion2re::lua::Discard_Lua_Network_State(&transaction);
                 exitm::Exit_With_Message(diagnostic.c_str());
             }
-            return committed ? nullptr : transaction;
-        };
-
-        if (lua_enabled && lua_flags == orion2re::lua::LUA_NETWORK_PAYLOAD_SAVED_STATE) {
-            // Saved-game setup still runs Lua restoration and config refresh on the live world.
-            auto prior_world = std::make_unique<game::s_game_state>(std::move(game::current_state));
-            const auto prior_transport = net;
-            const auto prior_settings = MOX::settings;
-            const auto prior_session = game::current_session;
-            const auto prior_origin = game_origin::state;
-            const auto prior_combat_order = game::received_combat_order;
-            publish_native();
-            try {
-                auto* transaction = prepare_lua();
-                orion2re::lua::Commit_Lua_Network_State(&transaction);
-            } catch (...) {
-                game::current_state = std::move(*prior_world);
-                net = prior_transport;
-                MOX::settings = prior_settings;
-                game::current_session = prior_session;
-                game_origin::state = prior_origin;
-                game::received_combat_order = prior_combat_order;
-                throw;
-            }
-        } else {
-            auto* transaction = prepare_lua();
-            publish_native();
-            orion2re::lua::Commit_Lua_Network_State(&transaction);
         }
+        publish_native();
+        orion2re::lua::Commit_Lua_Network_State(&transaction);
+        if (committed_config) CONFIG_REFRESH::Refresh_After_Config_Reload();
 
         Service_Before_Snapshot_Baseline_Store();
         network_session.snapshot_baseline = std::move(baseline);

@@ -756,7 +756,7 @@ namespace config {
         s_network_config_candidate** candidate,
         const void* lua_snapshot,
         uint32_t lua_snapshot_size,
-        std::string* diagnostic) {
+        std::string* diagnostic, ::game::s_game_state* world) {
         if (candidate == nullptr || *candidate == nullptr ||
             lua_snapshot == nullptr ||
             lua_snapshot_size == 0 || diagnostic == nullptr || !active_config_ready) {
@@ -767,11 +767,11 @@ namespace config {
             "invalid network Lua save snapshot");
         orion2re::lua::s_lua_save_snapshot snapshot;
         if (!orion2re::lua::Read_Lua_Save_Snapshot(
-                &reader, game::current_state.ship_slots.size(), &snapshot, diagnostic) ||
+                &reader, (world ? *world : game::current_state).ship_slots.size(), &snapshot, diagnostic) ||
             reader.Remaining() != 0 ||
             !Restore_Lua_Save_To_Config_Transaction(
                 (*candidate)->transaction, &snapshot,
-                &active_config.baseline.effective.state, diagnostic)) {
+                &active_config.baseline.effective.state, diagnostic, world)) {
             return false;
         }
         s_cfg_diagnostic config_diagnostic;
@@ -780,7 +780,7 @@ namespace config {
                 &active_config.baseline.effective,
                 &active_config.package_order,
                 &active_config.required_mods,
-                &config_diagnostic)) {
+                &config_diagnostic, world)) {
             *diagnostic = config_diagnostic.message;
             return false;
         }

@@ -511,9 +511,7 @@ namespace COLBLDG {
         const auto id = ship_slots::Allocate_Key(world,
             live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
         if (id == game::NO_SHIP) return game::NO_SHIP;
-        std::optional<orion2re::lua::game::s_ship_generation_scope> generations;
-        if (!live) generations.emplace(world.ship_generations.data());
-        if (!orion2re::lua::game::Advance_Ship_Generation(ship_idx)) {
+        if (!orion2re::lua::game::Advance_Ship_Generation(world, ship_idx)) {
             return game::NO_SHIP;
         }
 

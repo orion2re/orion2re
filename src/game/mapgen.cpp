@@ -852,31 +852,7 @@ namespace MAPGEN {
             return true;
         }
 
-        struct s_galaxy_candidate_scope {
-            game::s_game_state& candidate_state;
-            std::unique_ptr<game::s_game_state> prior_state;
-
-            explicit s_galaxy_candidate_scope(game::s_game_state& state) : candidate_state(state),
-                prior_state(std::make_unique<game::s_game_state>(std::move(current_state))) {
-                current_state = std::move(candidate_state);
-            }
-
-            ~s_galaxy_candidate_scope() {
-                candidate_state = std::move(current_state);
-                current_state = std::move(*prior_state);
-            }
-        };
-
-        struct s_galaxy_topology_scope {
-            const uint64_t prior = orion2re::lua::game::internal::Topology_Generation();
-
-            s_galaxy_topology_scope() { orion2re::lua::game::internal::Advance_Topology_Generation(); }
-            ~s_galaxy_topology_scope() { orion2re::lua::game::internal::Restore_Topology_Generation(prior); }
-            s_galaxy_topology_scope(const s_galaxy_topology_scope&) = delete;
-            s_galaxy_topology_scope& operator=(const s_galaxy_topology_scope&) = delete;
-        };
-
-        bool Valid_Galaxy_Candidate(const game::s_game_state& state) {
+        bool Valid_Galaxy_Candidate(game::s_game_state& state) {
             const auto& geometry = state.geometry;
             if (!Valid_Generated_Map(state) ||
                 state.colonies.size() > MAX_COLONIES || state.ship_slots.size() > MAX_SHIPS ||
@@ -904,9 +880,9 @@ namespace MAPGEN {
                 if (home_planet == state.planets.end()) return false;
                 const auto& planet = home_planet->second;
                 if (planet.planet_type != PLANET_TYPE_PLANET ||
-                    !game::current_state.colonies.contains(planet.colony_id) ||
-                    game::current_state.colonies.at(planet.colony_id).planet_id != home ||
-                    legacy_world::Encode_Player_Slot(game::current_state.colonies.at(planet.colony_id).owner) != player_idx) {
+                    !state.colonies.contains(planet.colony_id) ||
+                    state.colonies.at(planet.colony_id).planet_id != home ||
+                    legacy_world::Encode_Player_Slot(state.colonies.at(planet.colony_id).owner) != player_idx) {
                     return false;
                 }
             }
@@ -920,7 +896,7 @@ namespace MAPGEN {
             for (const auto& [id, planet] : state.planets) {
                 const auto colony_id = planet.colony_id;
                 if (colony_id != game::NO_COLONY &&
-                    (!game::current_state.colonies.contains(colony_id) || game::current_state.colonies.at(colony_id).planet_id != id)) {
+                    (!state.colonies.contains(colony_id) || state.colonies.at(colony_id).planet_id != id)) {
                     return false;
                 }
             }
@@ -930,7 +906,7 @@ namespace MAPGEN {
                 const s_ship_data& ship = ship_slots::At(state, ship_idx);
                 const auto orbit = game::Ship_Orbit_Row(state, ship.position);
                 if (ship.position.kind != game::e_ship_location::at_star ||
-                    orbit >= std::ssize(current_state.stars) ||
+                    orbit >= std::ssize(state.stars) ||
                     (ship.status == 0 && orbit < 0) ||
                     (ship.prior_jump_gate_destination != game::NO_STAR &&
                         !state.stars.contains(ship.prior_jump_gate_destination))) {
@@ -959,10 +935,8 @@ namespace MAPGEN {
                     if (!ship || ship->officer_id != leader.id) return false;
                 }
             }
-            for (int16_t star_idx = 0; star_idx < std::ssize(current_state.star_order);
-                 ++star_idx) {
-                const auto star_id = current_state.star_order[star_idx];
-                if (game::current_state.stars.at(star_id).system_special !=
+            for (const auto star_id : state.star_order) {
+                if (state.stars.at(star_id).system_special !=
                     SYSTEM_SPECIAL_MAROONED_HERO) {
                     continue;
                 }
@@ -984,15 +958,15 @@ namespace MAPGEN {
                     return false;
                 }
             }
-            GEO::Initialize_Black_Hole_Blocks(45);
+            GEO::Initialize_Black_Hole_Blocks(state, 45);
             bool reached[MAX_STARS] = {};
             int16_t pending[MAX_STARS];
             int16_t pending_count = 0;
             int16_t non_black_holes = 0;
-            for (int16_t star_idx = 0; star_idx < std::ssize(current_state.star_order);
+            for (int16_t star_idx = 0; star_idx < std::ssize(state.star_order);
                  ++star_idx) {
-                const auto star_id = current_state.star_order[star_idx];
-                if (game::current_state.stars.at(star_id).spectral_class ==
+                const auto star_id = state.star_order[star_idx];
+                if (state.stars.at(star_id).spectral_class ==
                     STAR_CLASS_BLACK_HOLE) {
                     continue;
                 }
@@ -1006,16 +980,16 @@ namespace MAPGEN {
             while (pending_count > 0) {
                 const int16_t source = pending[--pending_count];
                 for (int16_t destination = 0;
-                     destination < std::ssize(current_state.star_order);
+                     destination < std::ssize(state.star_order);
                      ++destination) {
-                    const auto destination_id = current_state.star_order[destination];
+                    const auto destination_id = state.star_order[destination];
                     if (reached[destination] ||
-                        game::current_state.stars.at(destination_id).spectral_class ==
+                        state.stars.at(destination_id).spectral_class ==
                             STAR_CLASS_BLACK_HOLE ||
                         struct_::Test_Bit_Field(
-                            game::current_state.stars.at(game::Star_Key_At_Row(current_state, source)).black_hole_blocks,
+                            state.stars.at(game::Star_Key_At_Row(state, source)).black_hole_blocks,
                             destination) ||
-                        GEO::Parsecs_Between_Stars(source, destination) > 8) {
+                        GEO::Parsecs_Between_Stars(state, source, destination) > 8) {
                         continue;
                     }
                     reached[destination] = true;
@@ -1027,15 +1001,15 @@ namespace MAPGEN {
         }
 
         bool Compact_Galaxy_Candidate(game::s_game_state& state) {
-            if (std::ssize(current_state.stars) < 0 || std::ssize(current_state.stars) > MAX_STARS) return false;
+            if (state.stars.size() > MAX_STARS) return false;
             int16_t star_remap[MAX_STARS];
             memset(star_remap, 0xff, sizeof(star_remap));
 
             int16_t next_star = 0;
-            for (int16_t star_id = 0; star_id < std::ssize(current_state.star_order);
+            for (int16_t star_id = 0; star_id < std::ssize(state.star_order);
                  ++star_id) {
-                const auto star_id_ = current_state.star_order[star_id];
-                auto& star_record = current_state.stars.at(star_id_);
+                const auto star_id_ = state.star_order[star_id];
+                auto& star_record = state.stars.at(star_id_);
                 if (star_record.spectral_class < STAR_CLASS_B ||
                     star_record.spectral_class >
                         STAR_CLASS_BLACK_HOLE) {
@@ -1046,15 +1020,15 @@ namespace MAPGEN {
             }
 
             std::erase_if(state.planets, [&](const auto& entry) {
-                const auto star = game::Star_Row(current_state, entry.second.star_id);
+                const auto star = game::Star_Row(state, entry.second.star_id);
                 return star < 0 || star >= MAX_STARS || star_remap[star] < 0;
             });
             std::erase_if(state.planet_order, [&](auto id) { return !state.planets.contains(id); });
             for (auto& [id, planet] : state.planets) {
-                if (planet.colony_id != game::NO_COLONY && !game::current_state.colonies.contains(planet.colony_id)) return false;
+                if (planet.colony_id != game::NO_COLONY && !state.colonies.contains(planet.colony_id)) return false;
             }
 
-            for (int16_t star_id = 0; star_id < std::ssize(current_state.stars); ++star_id) {
+            for (int16_t star_id = 0; star_id < std::ssize(state.stars); ++star_id) {
                 if (star_remap[star_id] < 0) continue;
                 const auto& star = state.stars.at(game::Star_Key_At_Row(state, star_id));
                 const auto live_or_none = [&](game::id_star id) {
@@ -1416,6 +1390,8 @@ namespace MAPGEN {
                 Refresh_Configured_Planet(staged, planet);
                 colony_state_changed |= planet.colony_id != game::NO_COLONY && economy_changed;
             }
+            // These callbacks share a seed, but only their map edits are published.
+            staged.random_seed = state.random_seed;
             state = std::move(staged);
             *succeeded = true;
             return colony_state_changed;
@@ -1461,14 +1437,10 @@ namespace MAPGEN {
         *succeeded = false;
         auto draft = std::make_unique<game::s_game_state>(current_state);
         auto& staged = *draft;
-        bool colony_state_changed = false;
-        {
-            s_galaxy_candidate_scope scope(staged);
-            colony_state_changed = Transform_Native_Galaxy(current_state);
-            bool lua_succeeded = false;
-            colony_state_changed |= Transform_Lua_Home_Systems(current_state, &lua_succeeded);
-            if (!lua_succeeded) return false;
-        }
+        bool colony_state_changed = Transform_Native_Galaxy(staged);
+        bool lua_succeeded = false;
+        colony_state_changed |= Transform_Lua_Home_Systems(staged, &lua_succeeded);
+        if (!lua_succeeded) return false;
         current_state = std::move(staged);
         bool invoked = false;
         std::string diagnostic;
@@ -1498,13 +1470,7 @@ namespace MAPGEN {
 
         auto draft = std::make_unique<game::s_game_state>(current_state);
         auto& candidate_state = *draft;
-        uint64_t ship_generations[MAX_SHIPS];
-        if (!orion2re::lua::game::Capture_Ship_Generation_State(
-                ship_generations, MAX_SHIPS)) {
-            *diagnostic = "unable to capture galaxy ship identities";
-            return false;
-        }
-        for (uint64_t& generation : ship_generations) {
+        for (uint64_t& generation : candidate_state.ship_generations) {
             if (generation == UINT64_MAX) {
                 *diagnostic = "galaxy ship identity generation exhausted";
                 return false;
@@ -1512,25 +1478,13 @@ namespace MAPGEN {
             generation = generation == 0 ? 1 : generation + 1;
         }
 
-        bool valid = false;
-        {
-            const s_galaxy_topology_scope topology_scope;
-            s_galaxy_candidate_scope scope(candidate_state);
-            orion2re::lua::game::s_ship_generation_scope generation_scope(
-                ship_generations);
-            const bool succeeded = postprocess
-                ? orion2re::lua::Dispatch_Active_New_Game_Postprocess(
-                      invoked, diagnostic, generation)
-                : orion2re::lua::Dispatch_Active_Galaxy_Generator(
-                      invoked, diagnostic, generation);
-            if (!succeeded) return false;
-            valid = *invoked && Compact_Galaxy_Candidate(current_state) && Valid_Galaxy_Candidate(current_state);
-            if (valid) {
-                for (auto& [id, planet] : current_state.planets) Refresh_Configured_Planet(current_state, planet);
-                GEO::Initialize_Star_In_Nebula_Info();
-            }
-        }
-        if (!valid) {
+        namespace identity = orion2re::lua::game::internal;
+        identity::s_topology_identity topology{.epoch = identity::Reserve_Topology_Generation()};
+        const bool succeeded = postprocess
+            ? orion2re::lua::Dispatch_Active_New_Game_Postprocess(invoked, diagnostic, generation, &candidate_state, &topology)
+            : orion2re::lua::Dispatch_Active_Galaxy_Generator(invoked, diagnostic, generation, &candidate_state, &topology);
+        if (!succeeded) return false;
+        if (!*invoked || !Compact_Galaxy_Candidate(candidate_state) || !Valid_Galaxy_Candidate(candidate_state)) {
             if (diagnostic->empty()) {
                 *diagnostic = std::string(postprocess
                         ? "new_game.postprocess"
@@ -1539,7 +1493,9 @@ namespace MAPGEN {
             }
             return false;
         }
-        for (uint64_t& generation : ship_generations) {
+        for (auto& [id, planet] : candidate_state.planets) Refresh_Configured_Planet(candidate_state, planet);
+        GEO::Initialize_Star_In_Nebula_Info(candidate_state);
+        for (uint64_t& generation : candidate_state.ship_generations) {
             if (generation == UINT64_MAX) {
                 *diagnostic = "galaxy ship identity generation exhausted";
                 return false;
@@ -1548,11 +1504,8 @@ namespace MAPGEN {
         }
 
         current_state = std::move(candidate_state);
-        orion2re::lua::game::Restore_Ship_Generation_State(
-            ship_generations, MAX_SHIPS);
         orion2re::lua::game::Advance_Ship_World();
-        orion2re::lua::game::internal::Advance_Topology_Generation();
-        orion2re::lua::game::internal::Advance_Topology_Generation();
+        identity::Advance_Topology_Generation();
         return true;
     }
 

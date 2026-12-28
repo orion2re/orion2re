@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-namespace game { struct s_game; }
+namespace game { struct s_game; struct s_game_state; }
 
 namespace orion2re::lua {
 
@@ -132,10 +132,6 @@ namespace orion2re::lua {
         uint32_t prefix_size);
     bool Has_Pending_Lua_Network_Setup();
     void Discard_Pending_Lua_Network_Setup();
-    bool Finalize_Pending_Lua_Network_Setup(
-        const void* lua_snapshot,
-        uint32_t lua_snapshot_size,
-        std::string* diagnostic);
     bool Queue_Lua_Network_Load_State(
         const s_lua_save_snapshot* snapshot,
         std::string* diagnostic);
@@ -152,7 +148,7 @@ namespace orion2re::lua {
         const void* buffer,
         uint32_t size,
         uint32_t flags,
-        uint32_t native_ship_count,
+        ::game::s_game_state& candidate,
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic);

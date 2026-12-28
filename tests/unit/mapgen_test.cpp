@@ -38,6 +38,7 @@ namespace TEST_MAPGEN {
     void Enable_Postprocess_(bool fails, bool invalid);
     void Set_Galaxy_Exceptions_(bool provider, bool refresh);
     bool Postprocess_Observed_Finalization_();
+    bool Home_System_Observed_Staged_Hero_Removal_();
     int Galaxy_Provider_Calls_();
     uint64_t Galaxy_Provider_Topology_Generation_();
     uint64_t Galaxy_Provider_Ship_Generation_();
@@ -779,6 +780,7 @@ DOCTEST_TEST_CASE(
     for (uint64_t& generation : expected.ship_generations) {
         generation = generation == 0 ? 2 : generation + 2;
     }
+    std::ranges::copy(expected.ship_generations, expected.state->ship_generations.begin());
     std::string diagnostic;
 
     DOCTEST_REQUIRE(MAPGEN::Apply_Lua_Galaxy_Generator(&diagnostic));
@@ -937,6 +939,7 @@ DOCTEST_TEST_CASE("new-game postprocessing observes native hero removal and plan
     MAPGEN::special_generation_config = prior_specials;
     DOCTEST_CHECK(succeeded);
     DOCTEST_CHECK(TEST_MAPGEN::Postprocess_Observed_Finalization_());
+    DOCTEST_CHECK(TEST_MAPGEN::Home_System_Observed_Staged_Hero_Removal_());
     DOCTEST_CHECK(TEST_MAPGEN::Galaxy_Provider_Calls_() == 1);
     DOCTEST_CHECK(test_stars::Record(0).x == 77);
 }

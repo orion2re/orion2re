@@ -3193,9 +3193,7 @@ namespace OFFICER {
 
         const auto ship_idx = game::Ship_Slot(state, id);
         if (ship_idx >= 0) {
-            std::optional<orion2re::lua::game::s_ship_generation_scope> generations;
-            if (&state != &current_state) generations.emplace(state.ship_generations.data());
-            if (!orion2re::lua::game::Advance_Ship_Generation(ship_idx)) return game::NO_SHIP;
+            if (!orion2re::lua::game::Advance_Ship_Generation(state, ship_idx)) return game::NO_SHIP;
             s_ship_design design;
             INITSHIP::Load_Loknar_Ship_Design(state, &design);
 

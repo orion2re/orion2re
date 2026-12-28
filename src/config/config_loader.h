@@ -11,7 +11,7 @@ namespace orion2re::lua {
     struct s_lua_save_snapshot;
 } // namespace orion2re::lua
 
-namespace game { struct s_ruleset_context; }
+namespace game { struct s_ruleset_context; struct s_game_state; }
 
 namespace config {
 
@@ -67,7 +67,7 @@ namespace config {
         s_network_config_candidate** candidate,
         const void* lua_snapshot,
         uint32_t lua_snapshot_size,
-        std::string* diagnostic);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr);
     bool Commit_Network_Config_Snapshot(
         s_network_config_candidate** candidate,
         s_cfg_diagnostic* diagnostic);

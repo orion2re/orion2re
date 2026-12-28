@@ -1,10 +1,13 @@
 # Game-state refactor cleanup
 
-Use the **outstanding work queue** below to choose the next patch. The later
-record-by-record checklist preserves migration history and compatibility notes;
-its broad follow-ups are not additional work on top of this queue.
+Use **Behavior-preserving callback and binding cleanup** below to choose the
+next patch for this pass. The broader work queue and record-by-record checklist
+are separate follow-ups and preserve migration history and compatibility notes.
 
 ## Behavior-preserving callback and binding cleanup
+
+The active cleanup scope is C01–C05 below. The broader state/world propagation
+queue and historical migration checklist are not part of this cleanup pass.
 
 Baseline: `53f223dc` (branch audit against `471ef282`). This queue supersedes
 any earlier recommendation to leave a temporary gameplay callback or ambient
@@ -42,7 +45,7 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             presentation checkpoints. Detached turns use the native strategic
             resolver and reject tactical mode before mutation. Remove the
             mutable council checkpoint while preserving council decisions.
-- [ ] **C03 — Tactical execution.** Convert production blast, destruction,
+- [x] **C03 — Tactical execution.** Convert production blast, destruction,
       projectile impacts, final fire, opening flight, defensive fire, motion,
       black holes, and round callers together with their rules. Remove the
       callback bundles and rule adapters named in the audit. Preserve the live
@@ -80,7 +83,21 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             blocked retreats per ship in the supplied arena. Execute live
             retreats directly in slot order, keeping the network wait before
             the active ship changes and the eligibility recheck after rotation.
-- [ ] **C04 — Runtime and publication.** Remove staged Lua world/identity
+      - [x] Remove the final-fire rule callback. Keep the shared slot-mask
+            rules and use direct live fire or supplied beam point defense.
+      - [x] Run the tactical regressions that compare state and RNG for the
+            affected operations: movement and prediction, firing and impacts,
+            chained destruction, retreat, and round checkpoints.
+      - [x] Compare two complete live tactical runs against `53f223dc` using
+            the same two-on-two AI fleet fixture with regular side turns and
+            strict ship initiative. Both battles ran through deployment, two
+            rounds with missile launches, and aftermath. The tactical state
+            traces (including RNG at deployment and after each round) and the
+            resulting keyed saves matched byte for byte in each mode. This
+            comparison covers those battles, not every tactical configuration
+            or live two-peer play. The probe was limited to isolated debug
+            source copies. [Receipt](out/oracle-validation/c03-live-tactical-klp3b43w/run-ag8m61hy/results.json)
+- [x] **C04 — Runtime and publication.** Remove staged Lua world/identity
       rebinding by giving the real consumers explicit ownership; stage snapshot
       receive before publishing. Keep atomicity, stale-handle checks, existing
       codecs and handshake.
@@ -93,11 +110,27 @@ human decisions; do not introduce substitute state for rules or UI scratch.
             baseline intact.
       - [x] Pass the staged map through home-system and planet-generation
             events and synchronous exports. Remove the ambient planet pointer
-            and star-table swap for those events. Whole-world galaxy-provider
-            staging and identity ownership remain open.
-      - [ ] Move saved-game Lua restore and config refresh off the live world.
-            That path still needs its native rollback guard after decoding.
-- [ ] **C05 — Verification.** Check the production callers against the
+            and star-table swap for those events.
+      - [x] Use the draft's ship generation array directly, and pass the
+            generator's ship-world epoch through Lua invocation and exports.
+            Detached construction and Loknar rewards update the supplied
+            world's ship generations without a temporary binding.
+      - [x] Run native finalization and its Lua home-system and planet events
+            on the draft without installing it as the live world. Those events
+            still share RNG state with each other, and their seed changes are
+            still discarded before new-game postprocess.
+      - [x] Compact and validate the structural galaxy draft and refresh its
+            geometry without installing it as the live world.
+      - [x] Remove the whole-world and topology bindings for structural Lua
+            generation and postprocess. Pass the draft world and its identity
+            through the Lua invocation and synchronous exports. A rejected
+            draft leaves live identities intact; its handles cannot retarget
+            to a retry.
+      - [x] Restore saved-game network Lua storage, migrations, and lifecycle
+            events against the decoded candidate. Publish after validation,
+            then refresh resources. Remove the native rollback guard without
+            changing the codec or local save/load path.
+- [x] **C05 — Verification.** Check the production callers against the
       committed baseline; run focused and full sanitizer tests and all 20
       pinned strategic replays with dummy drivers. Document what is verified
       and distinguish tactical parity from the strategic oracle.
@@ -170,6 +203,30 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       and are visible to the following planet event. All 2,000 pinned strategic
       turns matched with unchanged digests. Receipt and exact source diff:
       `out/oracle-validation/explicit-lua-map-bkd97hum/`.
+      Direct final fire and ship identity: 12 focused and all 135 macOS
+      ASan/UBSan targets passed, including final-fire masking, galaxy rejection
+      and ship-handle expiry and restoration. All 2,000 pinned strategic turns
+      matched with unchanged digests. Receipt and exact source diff:
+      `out/oracle-validation/direct-final-fire-ship-identity-6k2m19a9/`.
+      Combined staged finalization: 15 focused and all 135 macOS ASan/UBSan
+      targets passed. Regressions cover draft-only leader edits and the shared
+      home-system and planet callback seed, which is not published. All 2,000
+      pinned strategic turns matched with unchanged digests. Receipt and exact
+      source diff: `out/oracle-validation/staged-finalization-rng-lpz34nik/`.
+      Combined checkpoint with explicit galaxy validation: 15 focused and all
+      135 macOS ASan/UBSan targets passed; all 2,000 pinned strategic turns
+      matched with unchanged digests. The structural Lua invocation itself
+      still uses its world and topology bindings. Receipt and exact source
+      diff: `out/oracle-validation/staged-galaxy-validation-f7ypowmx/`.
+      Explicit structural Lua and saved-game network restore: 17 focused and
+      all 135 macOS ASan/UBSan targets passed with dummy audio/video. Tests
+      cover rejection and retry, stale handles, restore lifecycle RNG on the
+      candidate, and publication before configuration refresh. All 2,000
+      pinned strategic turns matched with unchanged reference digests. This
+      run was strategic; the separate C03 receipt covers the two live tactical
+      scenarios. No live two-peer run was performed.
+      Receipt and exact source diff:
+      `out/oracle-validation/scoped-callback-verified-wqifacec/`.
 
 ## Outstanding state/world propagation work queue
 

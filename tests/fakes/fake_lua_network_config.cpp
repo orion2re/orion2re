@@ -77,7 +77,7 @@ namespace config {
         s_network_config_candidate**,
         const void*,
         uint32_t,
-        std::string*) {
+        std::string*, ::game::s_game_state*) {
         return false;
     }
 

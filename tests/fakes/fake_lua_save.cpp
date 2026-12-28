@@ -69,7 +69,7 @@ namespace orion2re::lua {
         s_lua_mod_runtime_set*,
         std::string*,
         bool,
-        bool) {
+        bool, ::game::s_game_state*) {
         return false;
     }
 

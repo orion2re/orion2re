@@ -99,9 +99,20 @@ namespace CMBTFIR2 {
         COMBINIT::Ship_Center_Offsets(ship_idx, &center_x_offset, &center_y_offset);
 
         if (CMBTAI::Will_Missile_Do_Damage(ship_idx, missile_idx) == 0) return;
-        Run_Final_Fire(game::current_combat, ship_idx, missile_idx, is_seeking, [&](bool) {
+        const auto& flyer = MOX::missile[missile_idx];
+        if (!Final_Fire_Target_Eligible(flyer)) return;
+        auto& ship = MOX::combat_data[ship_idx];
+        const auto saved_active = Mask_Final_Fire_Slots(ship);
+        for (int16_t i = 0; i < 8 && flyer.type > WEAPON_NO_WEAPONS; ++i) {
+            auto& weapon = ship.weapons[i];
+            const auto id = weapon.weapon_id;
+            if (!Final_Fire_Slot_Enabled(saved_active[i], id, is_seeking)) continue;
+            if (!Is_Point_Defense_Beam(weapon) && id != WEAPON_SPATIAL_COMPRESSOR && id != WEAPON_ANTI_MISSILE_ROCKET) continue;
+            weapon.active = 1;
             CMBTFIRE::Fire_Ship(ship_idx, target_x - center_x_offset, target_y - center_y_offset,
-                missile_idx, MOX::missile[missile_idx].x, MOX::missile[missile_idx].y, TARGET_TYPE_MISSILE);
-        });
+                missile_idx, flyer.x, flyer.y, TARGET_TYPE_MISSILE);
+            weapon.active = -1;
+        }
+        Restore_Final_Fire_Slots(ship, saved_active);
     }
 } // namespace CMBTFIR2

@@ -8,6 +8,8 @@
 #include "config/config_lifecycle.h"
 #include "config/mod_manifest.h"
 
+namespace game { struct s_game_state; }
+
 namespace orion2re::lua {
     struct s_lua_registry;
     struct s_lua_save_snapshot;
@@ -66,13 +68,13 @@ namespace config {
         s_config_with_mods_transaction* transaction,
         const orion2re::lua::s_lua_save_snapshot* snapshot,
         const s_config_state* prior_state,
-        std::string* diagnostic);
+        std::string* diagnostic, ::game::s_game_state* world = nullptr);
     bool Commit_Config_With_Mods_Transaction(
         s_config_with_mods_transaction** transaction,
         s_effective_config* effective,
         std::vector<std::string>* package_order,
         std::vector<s_mod_requirement>* resolved_packages,
-        s_cfg_diagnostic* diagnostic);
+        s_cfg_diagnostic* diagnostic, ::game::s_game_state* world = nullptr);
     bool Commit_Reconstructed_Lua_Runtimes_Transaction(
         s_config_with_mods_transaction** transaction,
         s_cfg_diagnostic* diagnostic);

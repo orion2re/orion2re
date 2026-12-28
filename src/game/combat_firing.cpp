@@ -10,8 +10,12 @@ namespace CMBTFIR2 {
         const auto& flyer = combat.missile[missile_idx];
         if (ship_idx == 0 || !CMBTAI::Missile_Can_Damage_Unit(defender, flyer, false, false, in_nebula, loadout)) return;
 
-        Run_Final_Fire(combat, ship_idx, missile_idx, seeking, [&](bool beam) {
-            if (!beam) return;
+        if (!Final_Fire_Target_Eligible(flyer)) return;
+        const auto saved_active = Mask_Final_Fire_Slots(defender);
+        for (int16_t i = 0; i < 8 && flyer.type > WEAPON_NO_WEAPONS; ++i) {
+            auto& weapon = defender.weapons[i];
+            if (!Final_Fire_Slot_Enabled(saved_active[i], weapon.weapon_id, seeking) || !Is_Point_Defense_Beam(weapon)) continue;
+            weapon.active = 1;
             const auto bearing = CMBTDRW1::Relative_Bearing_From_Center(defender, offset_x, offset_y, flyer.x, flyer.y);
             const auto arc_mask = CMBTDRW1::Get_Weapon_Arc(bearing);
             const auto range = CMBTAI::Range_To_XY_With_Offset(defender, flyer.x, flyer.y, offset_x, offset_y);
@@ -29,7 +33,9 @@ namespace CMBTFIR2 {
                     return true;
                 }, [&]() -> int16_t { return flyer.quantity <= pending_kills || flyer.type == WEAPON_NO_WEAPONS; },
                 [&](int16_t, int16_t, bool) { CMBTMIS::Apply_Flyer_Kills(world, combat, missile_idx, pending_kills); });
-        });
+            weapon.active = -1;
+        }
+        Restore_Final_Fire_Slots(defender, saved_active);
     }
 } // namespace CMBTFIR2
 

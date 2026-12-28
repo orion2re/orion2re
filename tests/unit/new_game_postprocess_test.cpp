@@ -203,6 +203,64 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
     }
 }
 
+TEST_CASE("a retried galaxy draft cannot reuse a rejected topology handle") {
+    s_postprocess_state state;
+    state.Install_Postprocessor(R"lua(
+local abandoned
+events.on("new_game.postprocess", function()
+  local star = game.systems:get(0)
+  if not abandoned then
+    abandoned = star
+    star.x = 105
+    game.rng:set_seed(42)
+    error("reject first draft")
+  end
+  assert(not abandoned.valid and star.valid and abandoned ~= star)
+  assert(star.x == 100 and game.rng:get_seed() == 0x12345678)
+  star.x = 101
+end)
+)lua");
+
+    const auto& world = game::current_state;
+    const auto key = game::id_star{0};
+    const auto* original = &world.stars.at(key);
+    bool invoked = false;
+    std::string diagnostic;
+    CHECK_FALSE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()));
+    CHECK(diagnostic.find("reject first draft") != std::string::npos);
+    CHECK(&world.stars.at(key) == original);
+    CHECK((world.stars.at(key).x == 100));
+    CHECK(game_random::Get_Random_Seed() == 0x12345678u);
+
+    REQUIRE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()));
+    CHECK(invoked);
+    CHECK((world.stars.at(key).x == 101));
+}
+
+TEST_CASE("home and planet callbacks share a draft seed without publishing it") {
+    s_postprocess_state state;
+    state.Install_Postprocessor(R"lua(
+events.on("new_game.home_system_generated", function(event)
+  assert(game.rng:get_seed() == (event.player_id == 0 and 0x12345678 or 0x42))
+  game.rng:set_seed(0x42 + event.player_id)
+end)
+events.on("planet.generated", function(event)
+  if event.planet_id == 0 then
+    assert(game.rng:get_seed() == 0x43)
+    assert(game.rng:integer(0, 1) == 1)
+    assert(game.rng:get_seed() ~= 0x43)
+  end
+end)
+events.on("new_game.postprocess", function()
+  assert(game.rng:get_seed() == 0x12345678)
+end)
+)lua");
+    bool succeeded = false;
+    REQUIRE(MAPGEN::Finalize_Configured_New_Game(&succeeded, state.generation.get()));
+    REQUIRE(succeeded);
+    CHECK(game_random::Get_Random_Seed() == 0x12345678u);
+}
+
 TEST_CASE("starting reveal uses the postprocessed galaxy") {
     s_postprocess_state state;
     test_stars::Record(0).y = 50;

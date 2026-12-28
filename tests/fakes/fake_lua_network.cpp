@@ -1,6 +1,7 @@
 #include "lua/lua_network.h"
 #include "lua/lua_mod_runtime.h"
 #include "game/game_runtime.h"
+#include "game/config_refresh.h"
 
 namespace TEST_LUA_NETWORK {
     bool network_lua_enabled;
@@ -8,6 +9,8 @@ namespace TEST_LUA_NETWORK {
     bool capture_regular_state;
     int prepared_payload_count;
     int32_t world_date_at_prepare;
+    int32_t candidate_date_at_prepare;
+    int32_t world_date_at_refresh;
     uint32_t native_ship_count_at_prepare;
     int32_t world_date_at_commit;
     bool authority_allowed = true;
@@ -80,6 +83,8 @@ namespace orion2re::lua {
         TEST_LUA_NETWORK::prepared_payload_count = 0;
         TEST_LUA_NETWORK::capture_regular_state = false;
         TEST_LUA_NETWORK::world_date_at_prepare = -1;
+        TEST_LUA_NETWORK::candidate_date_at_prepare = -1;
+        TEST_LUA_NETWORK::world_date_at_refresh = -1;
         TEST_LUA_NETWORK::native_ship_count_at_prepare = 0;
         TEST_LUA_NETWORK::world_date_at_commit = -1;
         TEST_LUA_NETWORK::authority_allowed = true;
@@ -135,12 +140,13 @@ namespace orion2re::lua {
         const void* buffer,
         uint32_t size,
         uint32_t flags,
-        uint32_t native_ship_count,
+        ::game::s_game_state& candidate,
         s_lua_network_state_transaction** transaction,
         bool* committed,
         std::string* diagnostic) {
         TEST_LUA_NETWORK::world_date_at_prepare = ::game::current_state.stardate;
-        TEST_LUA_NETWORK::native_ship_count_at_prepare = native_ship_count;
+        TEST_LUA_NETWORK::candidate_date_at_prepare = candidate.stardate;
+        TEST_LUA_NETWORK::native_ship_count_at_prepare = static_cast<uint32_t>(candidate.ship_slots.size());
         if (buffer == nullptr || size != 1 || (flags & ~LUA_NETWORK_PAYLOAD_SAVED_STATE) != 0 ||
             *static_cast<const uint8_t*>(buffer) != 0xA5 ||
             transaction == nullptr || committed == nullptr) {
@@ -167,3 +173,9 @@ namespace orion2re::lua {
     }
 
 } // namespace orion2re::lua
+
+namespace CONFIG_REFRESH {
+    void Refresh_After_Config_Reload(const bool*) {
+        TEST_LUA_NETWORK::world_date_at_refresh = game::current_state.stardate;
+    }
+}
