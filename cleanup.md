@@ -228,6 +228,780 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       Receipt and exact source diff:
       `out/oracle-validation/scoped-callback-verified-wqifacec/`.
 
+## Follow-up: game world and arena propagation audit
+
+Audit basis: `963a0530`. The static inventory covers all 693 tracked files in
+`src/game/`. It found 3,965 direct `current_state` references in 176 files and
+1,859 uses of `MOX` combat-arena aliases in 40 files. These are search hits,
+not defect counts; they include declarations and intentional live adapters.
+The complete per-file inventory is embedded below. The generated
+[line index](out/state-audit/963a0530/singleton-sites.tsv) is local to `out/`.
+The queue below comes from inspecting the caller chains,
+not from treating all singleton access as a defect. This follow-up does not
+reopen C01–C05 or require independent resources or fully detached battles.
+
+### Recommended order
+
+- [ ] **Research and turn validation.** In [`newtech.cpp`](src/game/newtech.cpp#L592),
+      compare the live and detached weighted draws, then use the existing
+      supplied-world implementation in [`russ.cpp`](src/game/russ.cpp#L90)
+      if the selected index and final seed agree, including boundary draws.
+      [`Validate_Turn_Inputs(world)`](src/game/nextturn.cpp#L11) can reset the
+      global AI cache on failure. Make that entry point explicitly live or
+      pass the AI state as well. The current public caller is live; the
+      detached turn already passes its own AI state.
+- [ ] **New-game rule inputs.** Resolve settings once at the live setup
+      boundary in [`initgame.cpp`](src/game/initgame.cpp#L112). Trace that
+      selection through [roster setup](src/game/initgame_rules.cpp#L71),
+      [layout](src/game/mapgen_layout.cpp#L852),
+      [climate](src/game/mapgen.cpp#L358),
+      [homeworld selection](src/game/homegen.cpp#L200), and
+      [advanced civilization setup](src/game/advciv.cpp#L357). Remove duplicate
+      sources for galaxy size, age, difficulty, and monster generation policy
+      only after checking the existing projections and retry behavior. The
+      audit found duplicate inputs, not a mismatched production caller. Keep
+      progress rendering and service timing live. Compare fresh seeded starts;
+      replaying existing maps does not exercise generation.
+- [ ] **Diplomacy decisions.** Pass the world through
+      [`Check_Treaty_Proposal` and `Diplomacy_Test`](src/game/diplomac.cpp#L3326),
+      including modifier writes, RNG, and counter-demand evaluation. The
+      separate state-taking `Get_Demands` already uses the supplied world.
+      Keep the conversation, prompts, and multiplayer coordination in the
+      live screen, and test rejection and acceptance with separate worlds.
+- [ ] **Tactical repair.** Pass world and arena through
+      [`Repair_All_Combat_Ships`](src/game/combat_lifecycle.cpp#L483) and
+      [`Repair_Combat_Ship`](src/game/combat_ship_health.cpp#L129). Read the
+      supplied players, leaders, ships, and units for repair eligibility,
+      rates, and armor limits. Compare unit state in two arenas. This is not a
+      detached battle driver. Keep the distinct live drive recovery at unload
+      under test; do not change it as part of repair propagation.
+- [ ] **Ship construction names.** The world-taking colony, outpost, and
+      transport [design helpers](src/game/initship.cpp#L754) still take names
+      from the live language and resource tables. Follow the
+      [AI](src/game/ai_empire_production.cpp#L228) and
+      [queue](src/game/build_queue.cpp#L192) callers and the
+      [construction boundary](src/game/colbldg.cpp#L486). Supply prepared names
+      where independence is needed, without changing live names or moving
+      language preferences into the world. A general `TECHDATA` or resource
+      migration is separate.
+- [ ] **Officer assignment ETA.** Give the
+      [ETA helpers](src/game/officer.cpp#L1566) the existing previous-assignment
+      snapshot explicitly when called from the officer screen. Preserve the
+      live snapshot path and the detached fallback; don't persist
+      `prev_leaders` or change movement and arrival rules.
+
+Leave rendering and picking, debugger views, human prompts, network waits,
+and save/snapshot publication at their live boundaries. Keep thin live
+wrappers where they serve a real live caller and forward to supplied-world
+rules. [`Ship_Destination_Star`](src/game/shipmove.cpp#L438) has only test
+callers; prefer retiring that adapter over adding another overload. Preserve
+RNG draw order, iteration and tie order, and the existing save and wire
+formats. The audit was read-only; no tests were run for these proposed changes.
+
+### Per-file inventory (`963a0530`)
+
+<details>
+<summary>TSV snapshot: all 693 tracked files under src/game/</summary>
+
+```tsv
+file	world	game	arena	session	ai	settings	world_parameter	arena_parameter	current_combat_alias	current_session_alias	legacy_rng_calls
+src/game/advciv.cpp	4	0	0	0	0	0	17	0	0	0	0
+src/game/advciv.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/ai_constants.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ai_empire_production.cpp	0	0	0	0	0	0	1	0	0	0	0
+src/game/ai_planet_values.cpp	0	0	0	0	0	0	4	0	0	0	0
+src/game/ai_population.cpp	0	0	0	0	0	0	5	0	0	0	0
+src/game/ai_snoops_debug.cpp	50	0	0	0	2	0	0	0	0	0	0
+src/game/aibomb.cpp	0	0	0	0	0	0	1	0	0	0	0
+src/game/aibomb.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/aibuild.cpp	0	0	0	0	0	0	13	0	0	0	0
+src/game/aibuild.h	0	0	0	0	0	0	13	0	0	0	0
+src/game/aibuild_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidata.cpp	0	0	0	0	0	0	9	0	0	0	0
+src/game/aidata.h	0	0	0	0	0	0	15	0	0	0	0
+src/game/aidata_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidata_routes.cpp	0	0	0	0	0	0	2	0	0	0	0
+src/game/aidata_state.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidata_state.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidesign.cpp	1	0	0	0	0	0	11	0	0	0	0
+src/game/aidesign.h	0	0	0	0	0	0	11	0	0	0	0
+src/game/aidesign_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidesign_config_validation.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidesign_specials.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aidudes.cpp	0	0	0	0	0	0	15	0	0	0	0
+src/game/aidudes.h	0	0	0	0	0	0	19	0	0	0	0
+src/game/aidudes_ship_upgrades.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aileader.cpp	0	0	0	0	0	0	4	0	0	0	0
+src/game/aileader.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/aileader_reassignment.cpp	0	0	0	0	0	0	1	0	0	0	0
+src/game/aimove.cpp	0	0	0	0	0	0	17	0	0	0	0
+src/game/aimove.h	0	0	0	0	0	0	16	0	0	0	0
+src/game/aimove_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aimove_fleet.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/aimove_npc.cpp	0	0	0	0	0	0	3	0	0	0	0
+src/game/aipower.cpp	0	0	0	0	0	0	15	0	0	0	0
+src/game/aipower.h	0	0	0	0	0	0	16	0	0	0	0
+src/game/aipower_ground.cpp	1	0	0	0	0	0	5	0	0	0	0
+src/game/aistage.cpp	0	0	0	0	0	0	1	0	0	0	0
+src/game/aistage.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/aitech.cpp	0	0	0	0	0	0	5	0	0	0	0
+src/game/aitech.h	0	0	0	0	0	0	6	0	0	0	0
+src/game/allocate.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/allocate.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/angle.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/angle.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/animate.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/animate.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/animation_frames.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/antaran_progression.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/antaran_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/antarans.cpp	13	0	0	0	0	0	12	0	0	0	0
+src/game/antarans.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/antarans_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/antaroom.cpp	0	0	0	0	0	2	0	0	0	0	1
+src/game/antaroom.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/arena.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/arena.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/auto_backup.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/auto_backup.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/battle_results_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/beams.cpp	0	0	0	0	0	0	0	0	21	0	16
+src/game/beams.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/bill.cpp	32	0	0	0	0	0	8	0	0	18	0
+src/game/bill.h	0	0	0	0	0	0	8	0	0	0	0
+src/game/billhelp.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/billhelp.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/bitmap.cpp	0	0	0	0	0	0	0	0	0	0	2
+src/game/bitmap.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/boarding.cpp	0	0	0	0	0	0	0	0	3	0	0
+src/game/boarding.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/boarding_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/bolt.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/bolt.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/bomb.cpp	3	0	0	0	0	0	4	0	0	0	0
+src/game/bomb.h	0	0	0	0	0	0	6	0	0	0	0
+src/game/bomb_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/buffer.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/buffer.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/build_queue.cpp	4	0	0	0	0	0	15	0	0	0	0
+src/game/build_queue.h	0	0	0	0	0	0	6	0	0	0	0
+src/game/build_queue_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/build_queue_validation.cpp	0	0	0	0	0	0	2	0	0	0	0
+src/game/capture.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/capture.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/chat.cpp	7	0	0	0	0	0	0	0	0	0	0
+src/game/chat.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/clipped.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/clipped.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtai.cpp	8	0	0	0	0	0	0	0	172	2	1
+src/game/cmbtai.h	0	0	0	0	0	0	1	1	0	0	0
+src/game/cmbtai_boarding.cpp	1	0	0	0	0	0	0	0	20	0	0
+src/game/cmbtai_damage.cpp	1	0	0	0	0	0	0	0	34	0	0
+src/game/cmbtai_targets.cpp	0	0	0	0	0	0	0	0	24	0	0
+src/game/cmbtdrw1.cpp	23	0	0	0	0	1	0	0	212	3	0
+src/game/cmbtdrw1.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtdrw1_geometry.cpp	2	0	0	0	0	0	0	0	10	0	0
+src/game/cmbtdrw1_hud.cpp	2	0	0	0	0	0	0	0	65	0	0
+src/game/cmbtfir2.cpp	18	0	9	0	0	0	16	10	22	0	0
+src/game/cmbtfir2.h	0	0	0	0	0	0	19	13	0	0	0
+src/game/cmbtfir2_boarding.cpp	7	0	0	0	0	0	0	0	19	0	2
+src/game/cmbtfir2_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtfir2_defensive_fire.cpp	1	0	1	0	0	0	0	0	0	0	0
+src/game/cmbtfir2_missile_defense.cpp	1	0	1	0	0	0	1	1	8	2	4
+src/game/cmbtfir2_targeting.cpp	1	0	0	0	0	0	1	0	2	0	0
+src/game/cmbtfire.cpp	15	0	9	0	0	0	16	14	90	0	5
+src/game/cmbtfire.h	0	0	0	0	0	0	11	11	0	0	0
+src/game/cmbtfire_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtmis.cpp	11	0	9	0	0	0	15	14	58	0	5
+src/game/cmbtmis.h	0	0	0	0	0	0	18	18	0	0	0
+src/game/cmbtmis_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtmov1.cpp	1	0	1	0	0	0	0	0	36	0	0
+src/game/cmbtmov1.h	0	0	0	0	0	0	0	2	0	0	0
+src/game/cmbtmov1_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtmov1_cost.cpp	0	0	1	0	0	0	0	1	3	0	0
+src/game/cmbtmov1_geometry.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/cmbtmov1_network.cpp	0	0	0	0	0	0	0	0	17	0	0
+src/game/cmbtmov1_simulation.cpp	0	0	3	0	0	0	0	3	3	0	0
+src/game/cmbtspec.cpp	1	0	2	0	0	0	5	4	116	0	6
+src/game/cmbtspec.h	0	0	0	0	0	0	4	4	0	0	0
+src/game/cmbtspec_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colbcach.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colbcach.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colbldg.cpp	80	0	0	0	0	0	10	0	0	17	3
+src/game/colbldg.h	0	0	0	0	0	0	8	0	0	0	0
+src/game/colbldg_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colbomb.cpp	4	0	0	0	0	2	0	0	0	0	0
+src/game/colbomb.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colcalc.cpp	95	0	0	0	2	0	96	0	0	0	0
+src/game/colcalc.h	0	0	0	0	0	0	77	0	0	0	0
+src/game/colcalc_base.cpp	3	0	0	0	0	0	3	0	0	0	0
+src/game/colcalc_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colcalc_main.cpp	15	0	0	0	0	0	18	0	0	0	0
+src/game/coldraw.cpp	5	0	0	0	0	1	0	0	0	0	13
+src/game/coldraw.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colgcbt.cpp	17	0	0	0	0	1	0	0	0	0	18
+src/game/colgcbt.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colland.cpp	10	0	0	0	0	2	0	0	0	1	0
+src/game/colland.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colmove.cpp	10	0	0	0	0	1	2	0	0	0	0
+src/game/colmove.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/colmove_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colonize.cpp	12	0	0	0	0	0	12	0	0	0	0
+src/game/colonize.h	0	0	0	0	0	0	10	0	0	0	0
+src/game/colonize_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony.cpp	80	0	0	0	0	1	0	0	0	16	0
+src/game/colony.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_lifecycle.cpp	0	0	0	0	0	0	2	0	0	0	0
+src/game/colony_main.cpp	39	0	0	0	0	0	0	0	0	11	9
+src/game/colony_military_display.cpp	3	0	0	0	0	0	0	0	0	2	0
+src/game/colony_policy.cpp	3	0	0	0	0	0	0	0	0	0	0
+src/game/colony_pop.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_pop_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_product.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_production_display.cpp	1	0	0	0	0	0	0	0	0	0	0
+src/game/colony_queue.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/colony_reference.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colony_reservations.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/colony_roster_serialization.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/colony_serialization.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/colony_slots.h	0	0	0	0	0	0	3	0	0	0	0
+src/game/colrefit.cpp	14	0	0	0	0	0	0	0	0	5	0
+src/game/colrefit.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colsum.cpp	45	0	0	0	0	0	0	0	0	15	0
+src/game/colsum.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colsum_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/colsum_details.cpp	23	0	0	0	0	2	0	0	0	1	0
+src/game/colsysdi.cpp	16	0	0	0	0	0	0	0	0	0	0
+src/game/colsysdi.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/colxport.cpp	7	0	0	0	0	0	0	0	0	3	0
+src/game/colxport.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/combat.cpp	14	0	4	0	0	0	16	11	19	0	0
+src/game/combat.h	0	0	0	0	0	0	7	7	0	0	0
+src/game/combat1.cpp	6	0	5	0	0	0	1	1	357	20	1
+src/game/combat1.h	0	0	0	0	0	0	8	13	0	0	0
+src/game/combat1_boarding.cpp	0	0	0	0	0	0	0	0	42	1	0
+src/game/combat1_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/combat1_fields.cpp	0	0	0	0	0	0	0	0	19	0	0
+src/game/combat1_missiles.cpp	0	0	0	0	0	0	0	0	19	0	0
+src/game/combat1_turn_order.cpp	7	0	6	0	0	0	1	4	79	1	0
+src/game/combat1_turn_order.h	0	0	1	0	0	0	2	4	0	0	0
+src/game/combat_attacks.cpp	9	0	7	0	0	0	5	7	39	0	0
+src/game/combat_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/combat_context.h	0	0	1	0	0	0	0	2	0	0	0
+src/game/combat_firing.cpp	2	0	2	0	0	0	4	4	49	0	0
+src/game/combat_fleets.h	1	0	0	0	0	0	6	0	0	0	0
+src/game/combat_layout.cpp	2	0	0	0	0	0	0	0	56	0	0
+src/game/combat_lifecycle.cpp	10	0	4	0	0	0	9	2	26	0	0
+src/game/combat_network.cpp	1	0	0	0	0	0	0	0	2	0	1
+src/game/combat_range.cpp	1	0	1	0	0	0	1	1	6	0	0
+src/game/combat_ship_health.cpp	2	0	0	0	0	0	0	0	3	0	0
+src/game/combat_ship_queries.cpp	1	0	3	0	0	0	1	4	4	0	0
+src/game/combat_ship_state.cpp	3	0	5	0	0	0	6	7	2	0	0
+src/game/combat_ship_sync.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/combfind.cpp	121	0	0	0	2	0	42	0	0	39	5
+src/game/combfind.h	0	0	0	0	0	0	11	0	0	0	0
+src/game/combfind_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/combfind_results.cpp	1	0	0	0	0	0	0	0	0	0	2
+src/game/combfind_rules.cpp	2	0	0	0	0	0	2	0	0	0	0
+src/game/combinit.cpp	29	0	2	0	0	11	12	1	89	2	0
+src/game/combinit.h	0	0	0	0	0	0	7	4	2	0	0
+src/game/combinit_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/compat.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/compat.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/config_debug.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/config_refresh.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/config_refresh.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/consts.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/contact.cpp	1	0	0	0	0	0	1	0	0	0	0
+src/game/contact.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/council.cpp	21	0	0	0	0	3	13	0	0	10	1
+src/game/council.h	0	0	0	0	0	0	11	0	0	0	0
+src/game/council_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/council_progression.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/council_queries.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/council_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/creation_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/debug_entity_editors.cpp	44	0	0	0	0	0	0	0	0	7	0
+src/game/debug_game_editors.cpp	75	0	0	0	0	0	0	0	0	0	0
+src/game/debug_game_editors.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/debug_game_widgets.cpp	21	0	0	0	0	0	1	0	0	0	0
+src/game/debug_game_widgets.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/debug_overlay.cpp	0	0	0	0	0	0	0	0	0	1	0
+src/game/debug_overlay.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/debug_player_editors.cpp	19	0	0	0	0	0	0	0	0	2	0
+src/game/debug_tactical_editor.cpp	4	0	0	0	0	0	0	0	109	0	0
+src/game/debug_widgets.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/debug_widgets.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/deps.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/desbox.cpp	6	0	0	0	0	0	0	0	0	32	0
+src/game/desbox.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/design.cpp	26	0	0	0	0	1	9	0	0	22	0
+src/game/design.h	0	0	0	0	0	0	3	0	0	0	0
+src/game/design_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/design_config.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/design_defaults_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/design_main.cpp	1	0	0	0	0	0	0	0	0	11	0
+src/game/design_specials.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/dip_scrn.cpp	96	0	0	0	0	1	1	0	0	16	2
+src/game/dip_scrn.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/dip_scrn_main.cpp	138	0	0	0	0	5	2	0	0	71	4
+src/game/dip_scrn_network.cpp	3	0	0	0	0	0	0	0	0	0	0
+src/game/diplodef.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/diplodef.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/diplomac.cpp	168	0	0	0	0	0	53	0	0	0	47
+src/game/diplomac.h	0	0	0	0	0	0	20	0	0	0	0
+src/game/dos.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/dos.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/draw.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/draw.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/entity_allocation.h	0	0	0	0	0	0	8	0	0	0	0
+src/game/eric.cpp	13	0	0	0	0	10	4	0	0	0	1
+src/game/eric.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/eric_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/erichelp.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/erichelp.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ericnet.cpp	7	0	0	0	0	1	10	0	0	0	0
+src/game/ericnet.h	0	0	0	0	0	0	6	0	0	0	0
+src/game/ericnet_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/ericnet_config_validation.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/estrings.cpp	0	0	0	0	0	7	0	0	0	0	0
+src/game/estrings.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/evanhelp.cpp	0	0	0	0	0	0	0	0	0	2	0
+src/game/evanhelp.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/event_progression.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/event_serialization.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/events.cpp	52	0	0	0	0	9	65	0	0	5	2
+src/game/events.h	0	0	0	0	0	0	23	0	0	0	0
+src/game/events_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/exitm.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/exitm.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/faction_ids.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fade.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fade.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fakebuts.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fakebuts.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/farload.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/farload.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fields.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fields.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fieldsav.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fieldsav.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/file_ani.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/file_ani.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/file_io.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/filedef.cpp	12	0	0	1	1	5	0	0	0	0	2
+src/game/filedef.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/firepts.cpp	1	0	0	0	0	0	0	0	0	0	0
+src/game/firepts.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/flcqueue.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/flcqueue.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fleet_maintenance.cpp	1	0	0	0	0	0	3	0	0	0	0
+src/game/fleet_movement.h	0	0	0	0	0	0	8	0	0	0	0
+src/game/fleet_summary.cpp	2	0	0	0	0	0	0	0	0	0	0
+src/game/fleetpop.cpp	95	0	0	0	0	1	0	0	0	45	0
+src/game/fleetpop.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/flt.cpp	3	0	0	0	0	0	0	0	0	2	0
+src/game/flt.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/flt1.cpp	54	0	0	0	0	0	0	0	0	20	0
+src/game/flt1.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/flt1_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/flt2.cpp	57	0	0	0	0	0	0	0	0	11	0
+src/game/flt2.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fmtpara.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fmtpara.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fontdraw.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fontdraw.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/fonts.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/fonts.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/galaxy_geometry.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/game_origin.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/game_origin.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/game_overview_debug.cpp	11	0	0	0	0	0	0	0	0	0	0
+src/game/game_rules.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/game_runtime.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/game_state.h	1	2	0	0	0	0	4	0	0	0	0
+src/game/game_state_ops.h	0	0	0	0	0	0	9	0	0	0	0
+src/game/game_wire_version.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/gendraw.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/gendraw.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/geo.cpp	12	0	0	0	0	0	10	0	0	0	0
+src/game/geo.h	0	0	0	0	0	0	7	0	0	0	0
+src/game/global.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/global.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/graphics.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/graphics.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ground_combat_rolls.h	0	0	0	0	0	0	0	0	0	0	1
+src/game/ground_unit_limits.cpp	4	0	0	0	0	0	4	0	0	0	0
+src/game/haccess.cpp	66	0	0	0	0	0	10	0	0	2	0
+src/game/haccess.h	0	0	0	0	0	0	9	0	0	0	0
+src/game/harold.cpp	76	0	0	0	0	11	10	0	0	42	0
+src/game/harold.h	0	0	0	0	0	0	9	0	0	0	0
+src/game/harold_queries.cpp	4	0	0	0	0	0	0	0	0	0	0
+src/game/history_metadata.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/history_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/homegen.cpp	27	0	0	0	0	0	24	0	0	4	0
+src/game/homegen.h	0	0	0	0	0	0	11	0	0	0	0
+src/game/homegen_planets.cpp	9	0	0	0	0	0	9	0	0	0	0
+src/game/hotpop.cpp	2	0	0	0	0	10	0	0	0	2	0
+src/game/hotpop.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/info.cpp	29	0	0	0	0	8	0	0	0	15	0
+src/game/info.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/info_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/init.cpp	1	0	0	0	0	0	0	0	0	0	0
+src/game/init.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/initgame.cpp	29	0	0	0	1	45	10	0	0	15	5
+src/game/initgame.h	0	0	0	0	0	0	7	0	0	0	0
+src/game/initgame_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/initgame_rules.cpp	2	0	0	0	0	1	3	0	0	1	1
+src/game/initship.cpp	42	0	0	0	0	4	40	0	1	0	0
+src/game/initship.h	0	0	0	0	0	0	28	0	0	0	0
+src/game/initship_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/initship_config_validation.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/internal_state_debug.cpp	96	0	0	0	0	0	1	0	0	2	0
+src/game/invasion.cpp	19	0	0	0	0	0	23	0	0	0	1
+src/game/invasion.h	0	0	0	0	0	0	14	0	0	0	0
+src/game/invasion_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/jim.cpp	11	0	0	0	0	5	0	0	0	0	0
+src/game/jim.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ken.cpp	5	0	0	0	0	0	3	0	0	0	0
+src/game/ken.h	0	0	0	0	0	0	3	0	0	0	0
+src/game/key.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/key.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/lbx_types.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/leader_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/leader_serialization.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/leader_slots.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/legacy_ids.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/legacy_ship_location_codec.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/legacy_sort.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/legacy_sort.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/line.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/line.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/list.cpp	1	0	0	0	0	0	0	0	0	1	0
+src/game/list.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/loader.cpp	0	0	0	0	0	1	0	0	0	0	0
+src/game/loader.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/loadsave.cpp	1	0	0	1	0	75	0	0	0	12	0
+src/game/loadsave.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/loadsave_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/lostship.cpp	1	0	0	0	0	0	2	0	0	0	0
+src/game/lostship.h	0	0	0	0	0	0	3	0	0	0	0
+src/game/mainmenu.cpp	0	0	0	1	0	4	0	0	0	10	0
+src/game/mainmenu.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mainmenu_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/mainpups.cpp	124	0	0	0	0	5	0	0	0	17	6
+src/game/mainpups.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mainscr.cpp	162	0	0	2	0	30	1	0	0	153	6
+src/game/mainscr.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/mainscr2.cpp	22	0	0	0	0	16	0	0	0	27	0
+src/game/mainscr2.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mainscr_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/mainscr_debug.cpp	25	0	0	0	0	0	0	0	0	0	0
+src/game/mainscr_hotkeys.cpp	0	0	0	0	0	0	0	0	0	3	0
+src/game/mainscr_hud.cpp	5	0	0	0	0	3	0	0	0	1	0
+src/game/mainscr_main.cpp	30	0	0	0	0	3	0	0	0	54	0
+src/game/mainscr_network.cpp	50	0	0	0	0	9	0	0	0	7	0
+src/game/mainscr_view.cpp	6	0	0	0	0	0	0	0	0	13	0
+src/game/maintain.cpp	0	0	0	0	0	0	11	0	0	0	0
+src/game/maintain.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/maintain_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/map_scale.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mapgen.cpp	50	0	0	0	0	0	38	0	0	1	0
+src/game/mapgen.h	0	0	0	0	0	0	24	0	0	0	0
+src/game/mapgen_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/mapgen_layout.cpp	25	0	0	0	0	0	19	0	0	5	2
+src/game/mapgen_names.cpp	1	0	0	0	0	0	1	0	0	0	0
+src/game/message_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/misc.cpp	0	0	0	0	0	2	0	0	0	0	0
+src/game/misc.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/missile_rules.cpp	5	0	2	0	0	0	5	2	0	0	0
+src/game/missile_tracking.cpp	5	0	9	0	0	0	8	15	0	0	0
+src/game/missile_tracking.h	0	0	3	0	0	0	0	2	0	0	0
+src/game/mouse.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/mouse.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mouse_wheel.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/movebox.cpp	24	0	0	0	0	0	0	0	0	59	0
+src/game/movebox.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mox.cpp	2	0	0	0	0	1	0	0	0	0	0
+src/game/mox.h	0	0	19	12	0	0	0	0	0	0	0
+src/game/mox2.cpp	1	0	0	0	0	20	0	0	0	6	1
+src/game/mox2.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/mox2_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/msg.cpp	44	0	0	0	0	1	5	0	0	2	0
+src/game/msg.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/msg_queue.cpp	0	0	0	0	0	0	1	0	0	0	0
+src/game/msg_queue.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/multplay.cpp	34	0	0	3	0	16	0	0	0	17	0
+src/game/multplay.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/multplay_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/multplay_fields.cpp	13	0	0	0	0	2	0	0	0	3	0
+src/game/namestar.cpp	7	0	0	0	0	0	0	0	0	0	0
+src/game/namestar.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/nebula_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/net_host_selection.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/netadapter.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/netadapter.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netcode.cpp	1	0	0	0	0	0	0	0	0	2	0
+src/game/netcode.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netcode_bootstrap.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/netcode_bootstrap.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netmox.cpp	179	1	0	1	0	1	12	0	1	32	1
+src/game/netmox.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/netproto.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/netproto.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netstart.cpp	54	0	0	0	0	24	0	0	0	10	1
+src/game/netstart.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netstart_position.cpp	9	0	0	0	0	0	0	0	0	3	0
+src/game/netstart_roster.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netstrat.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/netstrat.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/netturn.cpp	41	0	0	0	0	0	0	0	0	9	1
+src/game/netturn.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/newgame.cpp	4	0	0	0	0	12	1	0	0	9	0
+src/game/newgame.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/newgame_options.cpp	0	0	0	0	0	18	0	0	0	0	0
+src/game/newgame_options.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/newpup.cpp	2	0	0	0	0	0	0	0	0	1	0
+src/game/newpup.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/newtech.cpp	6	0	0	0	0	0	7	0	0	0	0
+src/game/newtech.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/newtech_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/nextturn.cpp	3	0	0	0	3	0	6	0	0	9	0
+src/game/nextturn.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/nextturn_runtime.cpp	9	0	0	0	0	1	1	0	0	9	0
+src/game/notice_serialization.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/npcdiplo.cpp	26	0	0	0	0	0	14	0	0	0	7
+src/game/npcdiplo.h	0	0	0	0	0	0	7	0	0	0	0
+src/game/npcdiplo_rules.cpp	3	0	0	0	0	0	3	0	0	0	0
+src/game/object_ids.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ocpolpup.cpp	1	0	0	0	0	0	0	0	0	0	0
+src/game/ocpolpup.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/officer.cpp	145	0	0	0	0	6	40	0	0	43	5
+src/game/officer.h	0	0	0	0	0	0	29	0	0	0	0
+src/game/officer_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/officer_orders.h	0	0	0	0	0	0	7	0	0	0	0
+src/game/officer_roster.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/officer_rules.cpp	14	0	0	0	0	0	10	0	0	1	0
+src/game/orion2.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/orion2_consts.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/orion2_str.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/palette.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/palette.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/palstore.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/palstore.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/paragrph.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/paragrph.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/planet_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/planet_environment.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/planet_pruning.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/planet_reference.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/planet_serialization.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/planet_summary.cpp	71	0	0	0	0	0	0	0	0	13	0
+src/game/planning_context.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/platform.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/platform.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/player_bitmap.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/player_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/player_network_serialization.h	2	0	0	0	0	0	4	0	0	0	0
+src/game/player_orders.h	0	0	0	0	0	0	10	0	0	0	0
+src/game/player_roster.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/plntsum.cpp	49	0	0	0	0	0	0	0	0	10	0
+src/game/plntsum.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/plntsum_environment.cpp	1	0	0	0	0	0	0	0	0	0	0
+src/game/pop.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/production_orders.cpp	0	0	0	0	0	0	9	0	0	0	0
+src/game/production_orders.h	0	0	0	0	0	0	9	0	0	0	0
+src/game/production_rules.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/production_rules.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/race_display.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/racecust.cpp	1	0	0	0	0	1	1	0	0	0	0
+src/game/racecust.h	0	0	0	0	0	0	1	0	0	0	0
+src/game/racecust_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/racecust_config_validation.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/raceopt.cpp	2	0	0	0	0	4	0	0	0	0	0
+src/game/raceopt.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/raceopt_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/raceopt_display.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/racerprt.cpp	6	0	0	0	0	0	0	0	0	1	0
+src/game/racerprt.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/racescrn.cpp	23	0	0	0	0	3	0	0	0	22	0
+src/game/racescrn.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/racesel.cpp	0	0	0	0	0	0	0	0	0	20	1
+src/game/racesel.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/racesel_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/random.cpp	3	0	0	0	0	0	0	0	0	0	0
+src/game/random.h	1	0	0	0	0	0	1	0	0	0	0
+src/game/reduce.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/reduce.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/refit_order.cpp	0	0	0	0	0	0	4	0	0	0	0
+src/game/refit_order.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/regions.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/regions.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/remap.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/remap.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/replace.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/replace.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/report.cpp	60	0	0	0	0	7	12	0	0	8	1
+src/game/report.h	3	0	0	0	0	0	8	0	0	0	0
+src/game/report_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/report_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/research_completion.cpp	1	0	0	0	0	0	1	0	0	0	0
+src/game/resource_refresh.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/runtime_snoops_debug.cpp	41	0	0	0	0	0	0	0	0	0	0
+src/game/russ.cpp	14	0	0	0	0	1	7	0	0	3	2
+src/game/russ.h	0	0	0	0	0	0	8	0	0	0	0
+src/game/save_load_smoke.cpp	2	0	0	0	0	12	0	0	0	2	0
+src/game/save_load_smoke.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/save_sections.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/save_sections.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/savegame.cpp	23	2	0	7	0	2	9	0	0	0	0
+src/game/savegame.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/savegame_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/CMakeLists.txt	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/dirty_regions.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/dirty_regions.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/hqx.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/hqx.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/mmpx.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/mmpx.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/scaler.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scalers/scaler.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/science.cpp	5	0	0	0	0	4	0	0	0	3	0
+src/game/science.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/score.cpp	23	0	0	0	0	3	0	0	0	0	12
+src/game/score.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/score_calculation.cpp	13	0	0	0	0	0	0	0	0	0	0
+src/game/score_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scroll.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/scroll.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/serialization.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/session_state.h	0	0	0	1	0	0	0	0	0	0	0
+src/game/settings.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/settler.cpp	5	0	0	0	0	0	8	0	0	0	0
+src/game/settler.h	0	0	0	0	0	0	7	0	0	0	0
+src/game/settler_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/settler_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/settler_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/setvesa.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/setvesa.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/sha256.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/sha256.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/shear.cpp	0	0	0	0	0	0	0	0	0	0	1
+src/game/shear.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ship_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/ship_config.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ship_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ship_ids.h	0	0	0	0	0	0	21	0	0	0	0
+src/game/ship_location.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ship_location_queries.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/ship_reservations.cpp	0	0	0	0	0	0	1	0	0	0	0
+src/game/ship_retirement.cpp	3	0	0	0	0	0	1	0	0	0	0
+src/game/ship_scrap.cpp	0	0	0	0	0	0	6	0	0	0	0
+src/game/ship_scrap.h	0	0	0	0	0	0	5	0	0	0	0
+src/game/ship_serialization.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/ship_slots.h	0	0	0	0	0	0	15	0	0	0	0
+src/game/shipmove.cpp	15	0	0	0	0	0	44	0	0	5	0
+src/game/shipmove.h	0	0	0	0	0	0	20	0	0	0	0
+src/game/shipmove_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/ships.cpp	24	0	0	0	0	1	4	0	0	10	0
+src/game/ships.h	0	0	0	0	0	0	3	0	0	0	0
+src/game/shipstak.cpp	35	0	0	0	0	0	0	0	0	2	0
+src/game/shipstak.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/shipstak_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/sizes.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/smack.cpp	0	0	0	0	0	2	0	0	0	0	0
+src/game/smack.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/smacker_ffmpeg/smacker.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/smacker_ffmpeg/smacker_ffmpeg.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/smckplay.cpp	0	0	0	0	0	3	0	0	0	0	0
+src/game/smckplay.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/sound.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/sound.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/sound_types.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/special.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/special.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/spy.cpp	0	0	0	0	0	0	10	0	0	0	0
+src/game/spy.h	0	0	0	0	0	0	6	0	0	0	0
+src/game/spy_actions.cpp	3	0	0	0	0	0	5	0	0	0	0
+src/game/spy_bonus.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/spy_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/spy_config_validation.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/star_data.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/star_destination.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/star_destination_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/star_queries.h	0	0	0	0	0	0	12	0	0	0	0
+src/game/star_serialization.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/star_surrender.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/star_surrender_codec.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/star_surrender_serialization.h	0	0	0	0	0	0	3	0	0	0	0
+src/game/strbuild.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/strbuild.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/string.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/string.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/string_overrides.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/string_overrides.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/strings.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/strings.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/struct.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/struct.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/sys.cpp	90	0	0	0	0	0	0	0	0	31	0
+src/game/sys.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/sysfont.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/sysfont.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/sysfont_font_pixel_data.inc	0	0	0	0	0	0	0	0	0	0	0
+src/game/system_summary.cpp	2	0	0	0	0	0	0	0	0	0	0
+src/game/tactical_final_fire.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/tactical_firing.h	0	0	0	0	0	0	1	1	0	0	0
+src/game/tactical_launch.h	0	0	0	0	0	0	0	1	0	0	0
+src/game/tactical_motion.h	0	0	3	0	0	0	0	0	0	0	0
+src/game/tech.cpp	29	0	0	0	0	2	0	0	0	32	0
+src/game/tech.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/tech_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/tech_grant_context.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/tech_selection.cpp	0	0	0	0	0	0	2	0	0	0	0
+src/game/techdata.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/techdata.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/techinit.cpp	3	0	0	0	0	1	4	0	0	0	0
+src/game/techinit.h	0	0	0	0	0	0	4	0	0	0	0
+src/game/techinit_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/text_format.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/text_format.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/text_format_config.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/textbox.cpp	0	0	0	0	0	1	0	0	0	0	0
+src/game/textbox.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/time.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/time.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/timer.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/timer.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/trade.cpp	3	0	0	0	0	0	11	0	0	0	0
+src/game/trade.h	0	0	0	0	0	0	2	0	0	0	0
+src/game/turn_network_serialization.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/turn_oracle.cpp	4	0	0	0	0	8	0	0	0	2	2
+src/game/turn_oracle.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/turn_oracle_history.cpp	0	0	0	0	0	0	5	0	0	0	0
+src/game/turn_oracle_history.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/turnsum.cpp	2	0	0	0	0	0	0	0	0	1	0
+src/game/turnsum.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/types.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/user_paths.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/user_paths.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs_detail.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs_file.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs_lbx.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs_path.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/vfs_zip.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/video.cpp	0	0	0	0	0	0	0	0	0	0	0
+src/game/video.h	0	0	0	0	0	0	0	0	0	0	0
+src/game/video_scan_bounds.h	0	0	0	0	0	0	0	0	0	0	0
+```
+
+</details>
+
 ## Outstanding state/world propagation work queue
 
 Audit basis: `0233758d` plus the tested, unstaged captain/governor assignment
