@@ -242,14 +242,6 @@ namespace NETMOX {
         unaligned::field<game::id_colony> colony_id;
     };
 
-    struct s_NET_MSG_SYNC_PLAYER {
-        int32_t player1_idx;
-        s_net_player_wire player1;
-        s_net_star_surrender_wire surrender_to;
-        int32_t player2_idx;
-        s_net_player_wire player2;
-    };
-
     struct s_NET_MSG_RANK {
         int32_t rank;
         int8_t hit_next_turn;

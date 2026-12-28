@@ -4,6 +4,7 @@
 #include "star_surrender_serialization.h"
 #include "game_wire_version.h"
 #include "player_network_serialization.h"
+#include "turn_network_serialization.h"
 
 #include "config/config_snapshot.h"
 #include "game/serialization.h"
@@ -291,17 +292,17 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_AI_DIPLOMACY_END_STATE: {
-                if (payload_len != sizeof(s_net_pack_end_ai_diplomacy)) break;
-                s_net_pack_end_ai_diplomacy* pack = (s_net_pack_end_ai_diplomacy*)payload;
+                NETPROTO::s_diplomacy_state pack;
+                if (!NETPROTO::Decode_Diplomacy_State(payload, payload_len, pack)) break;
                 const auto remote = NETMOX::net.player_net_info[from_player_id].diplomacy_target_id.get();
                 const auto remote_id = legacy_world::Encode_Player_Slot(remote);
 
                 s_player target, sender;
                 NETPROTO::star_surrender_updates surrender;
                 if (remote_id < 0 || remote_id >= game::current_state.player_count ||
-                    !NETPROTO::Decode_Player(&pack->target_player, sizeof(pack->target_player), target) ||
-                    !NETPROTO::Decode_Player(&pack->player, sizeof(pack->player), sender) ||
-                    !NETPROTO::Read_Star_Surrender(pack->surrender_to, game::current_state, surrender)) break;
+                    !NETPROTO::Decode_Player(pack.first_player.bytes, NETPROTO::PLAYER_BYTES, target) ||
+                    !NETPROTO::Decode_Player(pack.second_player.bytes, NETPROTO::PLAYER_BYTES, sender) ||
+                    !NETPROTO::Read_Star_Surrender(pack.surrender_to, game::current_state, surrender)) break;
                 player_roster::Install(game::current_state, remote_id, target);
                 player_roster::Install(game::current_state, from_player_id, sender);
 
@@ -497,19 +498,19 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_SYNC_PLAYER_STATE: {
-                if (payload_len != sizeof(s_net_pack_end_ai_diplomacy)) break;
-                s_net_pack_end_ai_diplomacy* pack = (s_net_pack_end_ai_diplomacy*)payload;
-                int target_id = pack->target_player_id;
+                NETPROTO::s_diplomacy_state pack;
+                if (!NETPROTO::Decode_Diplomacy_State(payload, payload_len, pack)) break;
+                const auto target_id = pack.first_slot;
 
                 s_player target, sender;
                 NETPROTO::star_surrender_updates surrender;
                 if (target_id < 0 || target_id >= game::current_state.player_count ||
-                    pack->player_num < 0 || pack->player_num >= game::current_state.player_count ||
-                    !NETPROTO::Decode_Player(&pack->target_player, sizeof(pack->target_player), target) ||
-                    !NETPROTO::Decode_Player(&pack->player, sizeof(pack->player), sender) ||
-                    !NETPROTO::Read_Star_Surrender(pack->surrender_to, game::current_state, surrender)) break;
+                    pack.second_slot < 0 || pack.second_slot >= game::current_state.player_count ||
+                    !NETPROTO::Decode_Player(pack.first_player.bytes, NETPROTO::PLAYER_BYTES, target) ||
+                    !NETPROTO::Decode_Player(pack.second_player.bytes, NETPROTO::PLAYER_BYTES, sender) ||
+                    !NETPROTO::Read_Star_Surrender(pack.surrender_to, game::current_state, surrender)) break;
                 player_roster::Install(game::current_state, target_id, target);
-                player_roster::Install(game::current_state, pack->player_num, sender);
+                player_roster::Install(game::current_state, pack.second_slot, sender);
 
                 NETPROTO::Apply_Star_Surrender(game::current_state, game::current_state.players[target_id].id, surrender);
                 break;

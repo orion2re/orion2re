@@ -12,15 +12,12 @@ namespace game {
     // assembled without slots (e.g. multiplayer updates) append by key.
     inline std::vector<id_colony> Colony_Slots(const s_game_state& state) {
         auto slots = state.colony_slots;
-        size_t occupied = 0;
+        std::set<id_colony> assigned;
         for (auto& key : slots) {
             if (key == NO_COLONY) continue;
-            if (!state.colonies.contains(key)) key = NO_COLONY;
-            else ++occupied;
+            if (!state.colonies.contains(key) || !assigned.insert(key).second) key = NO_COLONY;
         }
-        if (occupied == state.colonies.size()) return slots;
-        std::set<id_colony> assigned;
-        for (const auto key : slots) if (key != NO_COLONY) assigned.insert(key);
+        if (assigned.size() == state.colonies.size()) return slots;
         for (const auto& [key, colony] : state.colonies) {
             if (assigned.contains(key)) continue;
             if (slots.size() < MAX_COLONIES) slots.push_back(key);

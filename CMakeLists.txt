@@ -1382,7 +1382,7 @@ if(ORION2RE_ENABLE_ASAN)
 
     foreach(ORION2RE_SANITIZER_TARGET IN ITEMS
             orion2re_lua orion2re orion2re-router orion2re_game_objects
-            config-tool config-load-benchmark turn-benchmark)
+            config-tool config-load-benchmark)
         if(TARGET ${ORION2RE_SANITIZER_TARGET})
             orion2re_enable_sanitizers(${ORION2RE_SANITIZER_TARGET})
         endif()

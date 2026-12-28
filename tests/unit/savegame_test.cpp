@@ -1230,6 +1230,23 @@ DOCTEST_TEST_CASE("colony reservations reuse slots without reusing IDs or moving
     }
 }
 
+DOCTEST_TEST_CASE("colony slot recovery keeps the first occurrence and restores omitted keys") {
+    auto world = std::make_unique<game::s_game_state>();
+    const game::id_colony a{10}, b{20};
+    world->colonies.emplace(a, s_colony{.id = a});
+    world->colonies.emplace(b, s_colony{.id = b});
+    world->colony_slots = {a, a};
+    DOCTEST_CHECK((game::Colony_Slots(*world) == std::vector{a, game::NO_COLONY, b}));
+
+    world->colony_slots.resize(MAX_COLONIES, game::NO_COLONY);
+    const auto recovered = game::Colony_Slots(*world);
+    DOCTEST_CHECK(recovered.size() == MAX_COLONIES);
+    DOCTEST_CHECK(recovered[0] == a);
+    DOCTEST_CHECK(recovered[1] == b);
+    DOCTEST_CHECK(std::ranges::count(recovered, a) == 1);
+    DOCTEST_CHECK(std::ranges::count(recovered, b) == 1);
+}
+
 DOCTEST_TEST_CASE("colony capacity counts live records, not the allocated ID range") {
     auto state_storage = std::make_unique<game::s_game_state>();
     auto& state = *state_storage;

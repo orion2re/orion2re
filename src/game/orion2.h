@@ -1198,18 +1198,6 @@ struct s_net_pack_drop_out_info {
     s_net_star_surrender_wire star_surrender_to;
 };
 
-typedef struct s_net_pack_end_ai_diplomacy s_net_pack_end_ai_diplomacy, *Ps_net_pack_end_ai_diplomacy;
-
-/* WARNING! conflicting data type names: /stdint.h/uint8_t - /orion2.h/uint8_t */
-
-struct s_net_pack_end_ai_diplomacy {
-    int32_t target_player_id;
-    s_net_player_wire target_player;
-    s_net_star_surrender_wire surrender_to;
-    int32_t player_num;
-    s_net_player_wire player;
-};
-
 typedef struct s_net_pack_monster_update s_net_pack_monster_update, *Ps_net_pack_monster_update;
 
 struct s_net_pack_monster_update {
@@ -1241,15 +1229,6 @@ typedef struct s_net_pack_req_human_diplomacy s_net_pack_req_human_diplomacy, *P
 struct s_net_pack_req_human_diplomacy {
     s_net_player_wire player;
     s_net_star_surrender_wire surrender_to;
-};
-
-typedef struct s_net_pack_star_order s_net_pack_star_order, *Ps_net_pack_star_order;
-
-struct s_net_pack_star_order {
-    uint32_t flags;
-    char name[15];
-    int32_t officer_index;
-    int8_t surrender_to;
 };
 
 typedef struct s_net_pack_start_game s_net_pack_start_game, *Ps_net_pack_start_game;

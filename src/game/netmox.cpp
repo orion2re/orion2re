@@ -25,6 +25,7 @@
 #include "game/colony_roster_serialization.h"
 #include "game/player_network_serialization.h"
 #include "game/netproto.h"
+#include "game/turn_network_serialization.h"
 #include "game/build_queue.h"
 #include "lua/lua_network.h"
 
@@ -342,7 +343,7 @@ namespace NETMOX {
 
     void __cdecl Net_End_AI_Diplomacy() {
         if (MOX::game_type >= 2 && MOX::game_type <= 3) {
-            s_net_pack_end_ai_diplomacy msg{};
+            NETPROTO::s_diplomacy_state msg{};
 
             const auto target = net.diplomacy_target_id.get();
             const auto* target_record = player_roster::Find(game::current_state, target);
@@ -351,16 +352,17 @@ namespace NETMOX {
             net.sync_state = NET_SYNC_STATE_READY;
             if (!target_record || !local_record) return;
             const auto target_player_id = target.id;
-            msg.target_player_id = target_player_id;
-            msg.target_player = NETPROTO::Encode_Player(*target_record);
+            msg.first_slot = target_player_id;
+            msg.first_player = NETPROTO::Encode_Player(*target_record);
 
-            msg.player_num = MOX::local_player.id;
-            msg.player = NETPROTO::Encode_Player(*local_record);
+            msg.second_slot = MOX::local_player.id;
+            msg.second_player = NETPROTO::Encode_Player(*local_record);
 
             NETPROTO::Write_Star_Surrender(msg.surrender_to, game::current_state, target);
 
             if (net.host_election_winner_id != -1) {
-                Mox_Send_Message(net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_END_STATE, &msg, sizeof(msg));
+                auto bytes = NETPROTO::Encode_Diplomacy_State(msg);
+                Mox_Send_Message(net.host_election_winner_id, NET_PACKET_AI_DIPLOMACY_END_STATE, bytes.data(), bytes.size());
             }
         }
     }
@@ -1207,10 +1209,10 @@ namespace NETMOX {
 
         for (int i = 0; i < game::current_state.player_count; ++i) {
             if (NETMOX::net.players_sync_mask[i].test_slot(current_player_idx)) {
-                s_NET_MSG_SYNC_PLAYER sync_pkt{};
+                NETPROTO::s_diplomacy_state sync_pkt{};
 
-                sync_pkt.player1_idx = i;
-                sync_pkt.player1 = NETPROTO::Encode_Player(game::current_state.players[i]);
+                sync_pkt.first_slot = i;
+                sync_pkt.first_player = NETPROTO::Encode_Player(game::current_state.players[i]);
 
                 NETPROTO::Write_Star_Surrender(sync_pkt.surrender_to, game::current_state, game::current_state.players[i].id);
 
@@ -1221,14 +1223,15 @@ namespace NETMOX {
                     continue;
                 }
                 const auto sync_target_idx = target.id;
-                sync_pkt.player2_idx = sync_target_idx;
-                sync_pkt.player2 = NETPROTO::Encode_Player(*record);
+                sync_pkt.second_slot = sync_target_idx;
+                sync_pkt.second_player = NETPROTO::Encode_Player(*record);
 
                 if (MOX::Legacy_Local_Player_Slot() != current_player_idx && sync_target_idx != current_player_idx) {
                     if (game::current_state.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
                         !message_sent && NETMOX::net.player_race_selected_flags[current_player_idx]) {
                         message_sent = true;
-                        NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_SYNC_PLAYER_STATE, &sync_pkt, sizeof(sync_pkt));
+                        auto bytes = NETPROTO::Encode_Diplomacy_State(sync_pkt);
+                        NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_SYNC_PLAYER_STATE, bytes.data(), bytes.size());
                     }
                 }
                 NETMOX::net.players_sync_mask[i].reset_slot(current_player_idx);
@@ -1358,7 +1361,7 @@ namespace NETMOX {
 
         writer.Write_Uint16(static_cast<uint16_t>(world.stars.size()));
         for (const auto& [id, star] : world.stars) {
-            s_net_pack_star_order order{};
+            NETPROTO::s_star_order order{};
             order.flags =
                 (star.ignore_colony_ships.test(sender) << 0) |
                 (star.ignore_combat_ships.test(sender) << 1) |
@@ -1376,7 +1379,7 @@ namespace NETMOX {
             }
             order.surrender_to = SERIAL::Encode_Star_Surrender(star.surrender_to[sender.id]);
             writer.Write_Uint32(id.id);
-            writer.Write_Bytes(&order, sizeof(order));
+            NETPROTO::Write_Star_Order(writer, order);
         }
         if (service) service();
 
@@ -1671,7 +1674,7 @@ namespace NETMOX {
 
     struct s_prepared_game_orders {
         s_player player{};
-        std::map<game::id_star, std::array<uint8_t, sizeof(s_net_pack_star_order)>> star_updates;
+        std::map<game::id_star, NETPROTO::s_star_order> star_updates;
         std::vector<s_colony> colony_orders;
         std::vector<std::pair<int16_t, s_ship_data>> ship_orders;
         std::vector<s_leader_data> leader_orders;
@@ -1706,16 +1709,16 @@ namespace NETMOX {
 
         if (!entity_allocation::Valid(state, state.creation_budget)) return false;
         const auto star_count = reader.Read_Uint16();
-        if (star_count != state.stars.size() || !reader.Require(star_count * (sizeof(uint32_t) + sizeof(s_net_pack_star_order)))) return false;
+        if (star_count != state.stars.size() || !reader.Require(star_count * (4 + NETPROTO::STAR_ORDER_BYTES))) return false;
         auto& star_updates = orders.star_updates;
         for (uint16_t i = 0; i < star_count; ++i) {
             const game::id_star id{reader.Read_Uint32()};
             const auto star = state.stars.find(id);
             if (star == state.stars.end()) return false;
-            const auto [update, added] = star_updates.try_emplace(id);
+            const auto [update, added] = star_updates.try_emplace(id, NETPROTO::Read_Star_Order(reader));
             if (!added) return false;
-            reader.Read_Bytes(update->second.data(), update->second.size());
-            if (factions::Legacy_Code(star->second.colonize_player) == player_idx && !memchr(update->second.data() + 4, 0, sizeof(s_net_pack_star_order::name))) return false;
+            const auto& order = update->second;
+            if (factions::Legacy_Code(star->second.colonize_player) == player_idx && !memchr(order.name, 0, sizeof(order.name))) return false;
         }
 
         const auto next_id = orders.next_colony_id = reader.Read_Uint32();
@@ -1854,10 +1857,8 @@ namespace NETMOX {
         player_roster::Install(state, player_idx, orders.player);
         if (service) service();
 
-        for (const auto& [id, bytes] : orders.star_updates) {
-                const auto* update = bytes.data();
-                uint32_t flags;
-                memcpy(&flags, update, sizeof(flags));
+        for (const auto& [id, order] : orders.star_updates) {
+                const auto flags = order.flags;
                 s_star_data* star = &state.stars.at(id);
 
                 if (flags & 0x1)
@@ -1910,13 +1911,14 @@ namespace NETMOX {
                 else
                     star->has_dimensional_portal.reset_slot(player_idx);
 
-                star->officer_id[player_idx] = leader_slots::Decode(static_cast<int8_t>(update[0x13]));
+                // The legacy receiver consumed only the signed low byte.
+                star->officer_id[player_idx] = leader_slots::Decode(static_cast<int8_t>(order.officer_index));
 
                 if (factions::Legacy_Code(star->colonize_player) == player_idx) {
-                    strlcpy(star->name, (const char*)(update + 4), sizeof(star->name));
+                    strlcpy(star->name, order.name, sizeof(star->name));
                 }
 
-                star->surrender_to[player_idx] = SERIAL::Decode_Star_Surrender(static_cast<int8_t>(update[0x17]));
+                star->surrender_to[player_idx] = SERIAL::Decode_Star_Surrender(order.surrender_to);
         }
 
         if (service) service();

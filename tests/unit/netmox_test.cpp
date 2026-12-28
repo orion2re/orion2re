@@ -21,6 +21,7 @@
 #include "game/game_runtime.h"
 #include "game/build_queue.h"
 #include "game/netproto.h"
+#include "game/turn_network_serialization.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
 #include "game/antaran_serialization.h"
@@ -77,9 +78,9 @@ namespace {
         NETPROTO::Write_Player(writer, state.players[player_idx]);
         writer.Write_Uint16(static_cast<uint16_t>(state.stars.size()));
         for (const auto& [key, star] : state.stars) {
-            s_net_pack_star_order order{};
             writer.Write_Uint32(key.id);
-            writer.Write_Bytes(&order, sizeof(order));
+            const uint8_t legacy_order[24]{};
+            writer.Write_Bytes(legacy_order, sizeof(legacy_order));
         }
         writer.Write_Uint32(state.next_colony_id);
         for (int16_t colony_idx : colony_ids) {
@@ -484,7 +485,7 @@ DOCTEST_TEST_CASE("large combat payload allocations stay within the shared limit
         sizeof(uint32_t) +
         sizeof(uint8_t) +
         NETPROTO::PLAYER_BYTES +
-        sizeof(uint16_t) + MAX_STARS * (sizeof(uint32_t) + sizeof(s_net_pack_star_order)) +
+        sizeof(uint16_t) + MAX_STARS * (sizeof(uint32_t) + NETPROTO::STAR_ORDER_BYTES) +
         sizeof(uint32_t) +
         MAX_COLONIES * SERIAL::COLONY_PACKET_BYTES +
         sizeof(uint32_t) +
@@ -600,18 +601,65 @@ DOCTEST_TEST_CASE("network packet structs stay byte packed and size stable") {
     DOCTEST_CHECK(sizeof(NETMOX::s_NET_MSG_RACE) ==
                   sizeof(uint8_t) + sizeof(int8_t));
 
-    DOCTEST_CHECK(alignof(NETMOX::s_NET_MSG_SYNC_PLAYER) == 1);
-    DOCTEST_CHECK(sizeof(NETMOX::s_NET_MSG_SYNC_PLAYER) ==
-                  2 * (sizeof(int32_t) + NETPROTO::PLAYER_BYTES) + sizeof(s_net_star_surrender_wire));
-
     DOCTEST_CHECK(alignof(s_net_pack_drop_out_info) == 1);
     DOCTEST_CHECK(sizeof(s_net_pack_drop_out_info) ==
                   NETPROTO::PLAYER_BYTES + sizeof(s_net_star_surrender_wire));
 
-    DOCTEST_CHECK(alignof(s_net_pack_end_ai_diplomacy) == 1);
-    DOCTEST_CHECK(sizeof(s_net_pack_end_ai_diplomacy) ==
-                  2 * (sizeof(int32_t) + NETPROTO::PLAYER_BYTES) + sizeof(s_net_star_surrender_wire));
-    DOCTEST_CHECK(sizeof(s_net_pack_end_ai_diplomacy) <= NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+    DOCTEST_CHECK(NETPROTO::DIPLOMACY_STATE_BYTES <= NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+}
+
+DOCTEST_TEST_CASE("diplomacy and sync state preserve the legacy block offsets") {
+    static_assert(NETPROTO::PLAYER_BYTES == 14678);
+    static_assert(sizeof(s_net_star_surrender_wire::bytes) == 5122);
+    NETPROTO::s_diplomacy_state state{};
+    state.first_slot = 0x12345678;
+    state.first_player.bytes[0] = 0x11;
+    state.first_player.bytes[14677] = 0x22;
+    state.surrender_to.bytes[0] = 0x33;
+    state.surrender_to.bytes[5121] = 0x44;
+    state.second_slot = -2;
+    state.second_player.bytes[0] = 0x55;
+    state.second_player.bytes[14677] = 0x66;
+
+    std::array<uint8_t, 34486> expected{0x78, 0x56, 0x34, 0x12, 0x11};
+    expected[14681] = 0x22;
+    expected[14682] = 0x33;
+    expected[19803] = 0x44;
+    expected[19804] = 0xfe;
+    std::fill_n(expected.begin() + 19805, 3, 0xff);
+    expected[19808] = 0x55;
+    expected[34485] = 0x66;
+    DOCTEST_CHECK(std::ranges::equal(NETPROTO::Encode_Diplomacy_State(state), expected));
+
+    NETPROTO::s_diplomacy_state decoded{};
+    DOCTEST_REQUIRE(NETPROTO::Decode_Diplomacy_State(expected.data(), expected.size(), decoded));
+    DOCTEST_CHECK(decoded.first_slot == state.first_slot);
+    DOCTEST_CHECK(decoded.second_slot == state.second_slot);
+    DOCTEST_CHECK(std::ranges::equal(decoded.first_player.bytes, state.first_player.bytes));
+    DOCTEST_CHECK(std::ranges::equal(decoded.surrender_to.bytes, state.surrender_to.bytes));
+    DOCTEST_CHECK(std::ranges::equal(decoded.second_player.bytes, state.second_player.bytes));
+    DOCTEST_CHECK_FALSE(NETPROTO::Decode_Diplomacy_State(expected.data(), expected.size() - 1, decoded));
+}
+
+DOCTEST_TEST_CASE("star orders preserve the legacy 24-byte body") {
+    const NETPROTO::s_star_order order{.flags = 0x81234567, .name = "Sol", .officer_index = -2, .surrender_to = -3};
+    const std::array<uint8_t, 24> expected{
+        0x67, 0x45, 0x23, 0x81, 'S', 'o', 'l', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0xfe, 0xff, 0xff, 0xff, 0xfd,
+    };
+    std::array<uint8_t, 24> bytes{};
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "star order overflow");
+    NETPROTO::Write_Star_Order(writer, order);
+    DOCTEST_CHECK(writer.Length() == expected.size());
+    DOCTEST_CHECK(bytes == expected);
+    SERIAL::Reader_ reader(expected.data(), expected.size(), "star order underflow", true);
+    const auto decoded = NETPROTO::Read_Star_Order(reader);
+    DOCTEST_CHECK_FALSE(reader.Failed());
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(decoded.flags == order.flags);
+    DOCTEST_CHECK(std::ranges::equal(decoded.name, order.name));
+    DOCTEST_CHECK(decoded.officer_index == -2);
+    DOCTEST_CHECK(decoded.surrender_to == -3);
 }
 
 DOCTEST_TEST_CASE("star surrender deltas use keys and reject a duplicate without applying") {
@@ -1432,7 +1480,11 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
     receiver->stardate = source->stardate;
     source->players[sender.id].bc = 512;
     source->colonies.at(game::id_colony{0}).production_spent = 29;
-    source->stars.at(game::id_star{0}).ignore_combat_ships.set(sender);
+    constexpr game::id_star location{0};
+    source->stars.at(location).ignore_combat_ships.set(sender);
+    source->stars.at(location).officer_id[sender.id] = game::id_leader{7};
+    strlcpy(source->stars.at(location).name, "Sender name", sizeof(s_star_data::name));
+    const bool send_name = source->stars.at(location).colonize_player == factions::From_Player(sender);
     constexpr game::id_ship ordered{0}, other{1};
     source->ships.at(ordered).status = 4;
     std::swap(receiver->ship_slots[0], receiver->ship_slots[1]);
@@ -1444,6 +1496,11 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
     std::vector<uint8_t> bytes(65536);
     NETPROTO::Packet_Writer_ writer(bytes.data(), bytes.size(), "test orders overflow");
     DOCTEST_REQUIRE(NETMOX::Write_Game_Orders(*source, sender, writer, deassignments));
+    // Old receivers use the signed low byte even though the field is four bytes.
+    constexpr size_t officer_offset = 4 + 1 + NETPROTO::PLAYER_BYTES + 2 + 4 + 19;
+    DOCTEST_REQUIRE(writer.Length() > officer_offset + 3);
+    DOCTEST_CHECK(bytes[officer_offset] == 7);
+    bytes[officer_offset + 1] = 1;
     const auto receiver_before = std::make_unique<game::s_game_state>(*receiver);
     std::string diagnostic;
     DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(live, sender, bytes.data(), writer.Length(), &diagnostic));
@@ -1454,7 +1511,9 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
     DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(*receiver, sender, bytes.data(), writer.Length(), &diagnostic));
     DOCTEST_CHECK(receiver->players[sender.id].bc == 512);
     DOCTEST_CHECK(receiver->colonies.at(game::id_colony{0}).production_spent == 29);
-    DOCTEST_CHECK(receiver->stars.at(game::id_star{0}).ignore_combat_ships.test(sender));
+    DOCTEST_CHECK(receiver->stars.at(location).ignore_combat_ships.test(sender));
+    DOCTEST_CHECK(receiver->stars.at(location).officer_id[sender.id] == game::id_leader{7});
+    DOCTEST_CHECK(std::string_view(receiver->stars.at(location).name) == (send_name ? "Sender name" : "Jacob"));
     DOCTEST_CHECK(receiver->ship_slots[1] == ordered);
     DOCTEST_CHECK(receiver->ships.at(ordered).status == 4);
     DOCTEST_CHECK(receiver->ship_slots[0] == other);

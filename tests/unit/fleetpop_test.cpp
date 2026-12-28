@@ -181,6 +181,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "big fleet icons do not select a ship t
     test_ships::Rows(state).Swap_Rows(0, 1);
     DOCTEST_CHECK(FLT1::First_Selected_Ship() == selected);
     DOCTEST_CHECK(FLT1::Count_Selected_Ships() == 1);
+    state.ships.at(selected).status = 3;
+    DOCTEST_CHECK(FLT1::First_Selected_Ship() == selected);
+    DOCTEST_CHECK(FLT1::Count_Selected_Ships() == 1);
+    state.ships.at(selected).owner = factions::From_Legacy(1);
+    DOCTEST_CHECK(FLT1::Count_Selected_Ships() == 0);
     test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90002});
     DOCTEST_CHECK(FLT1::First_Selected_Ship() == game::NO_SHIP);
     DOCTEST_CHECK(FLT1::Count_Selected_Ships() == 0);

@@ -272,7 +272,7 @@ namespace FLT1 {
             if (!icon.selected) continue;
             const auto ship_entry = current_state.ships.find(icon.ship_key.get());
             const auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && ship->status < 3) return icon.ship_key.get();
+            if (ship) return icon.ship_key.get();
         }
         return game::NO_SHIP;
     }
@@ -977,7 +977,7 @@ namespace FLT1 {
             if (!icon.selected) continue;
             const auto ship_entry = current_state.ships.find(icon.ship_key.get());
             const auto* ship = ship_entry == current_state.ships.end() ? nullptr : &ship_entry->second;
-            if (ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() && ship->status < 3) ++selected_count;
+            if (ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot()) ++selected_count;
         }
         return selected_count;
     }
