@@ -926,36 +926,36 @@ namespace config {
         return true;
     }
 
-    bool Stage_Config_With_Mods(const s_cfg_document& base_document,
+    bool Stage_Config_With_Active_Mods(const s_cfg_document& base_document,
         const char* package_id,
         s_effective_config* candidate,
-        std::vector<std::string>* package_order,
         s_cfg_diagnostic* diagnostic,
         t_config_document_loader load_document) {
-        if (package_id == nullptr || candidate == nullptr || package_order == nullptr ||
+        if (package_id == nullptr || candidate == nullptr ||
             diagnostic == nullptr || load_document == nullptr) {
             return false;
         }
-        s_vfs_mount_transaction* mounts = vfs::Begin_Mount_Transaction();
-        if (mounts == nullptr) {
-            diagnostic->message = "unable to begin VFS mount transaction";
+        if (!Initialize_Effective_Config(candidate)) {
+            diagnostic->message = "unable to initialize configuration defaults";
             return false;
         }
-        s_package_resolver resolver;
-        resolver.mounts = mounts;
-        resolver.diagnostic = diagnostic;
-        resolver.load_document = load_document;
-        if (!Resolve_Enabled_Packages(base_document, nullptr, &resolver) ||
-            !Build_Candidate(base_document, package_id, resolver, candidate, diagnostic) ||
+        // Read settings in committed priority order without executing enable directives.
+        for (auto it = active_loaded_mods.rbegin(); it != active_loaded_mods.rend(); ++it) {
+            const auto& manifest = it->manifest;
+            const std::string entry_path = "mods/" + manifest.id + "/" + manifest.config;
+            s_cfg_document document;
+            if (!load_document(entry_path, &document, diagnostic) ||
+                !Apply_Config_Document_To_Candidate(&document, manifest.id.c_str(), candidate, diagnostic)) {
+                return false;
+            }
+        }
+        if (!Apply_Config_Document_To_Candidate(&base_document, package_id, candidate, diagnostic) ||
             !Validate_Effective_Config(candidate, diagnostic)) {
             if (diagnostic->message.empty()) {
                 diagnostic->message = "unable to validate configuration state";
             }
-            vfs::Discard_Mount_Transaction(mounts);
             return false;
         }
-        Get_Package_Order(resolver, package_order);
-        vfs::Discard_Mount_Transaction(mounts);
         return true;
     }
 

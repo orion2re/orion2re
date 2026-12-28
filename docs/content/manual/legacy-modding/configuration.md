@@ -92,7 +92,7 @@ If the error is unclear, close the game and temporarily rename the config file y
 
 On the Main, Build, and Tactical Combat screens, hold Alt and type R then E to reload the full configuration. Full reload is not allowed during multiplayer games. Hold Alt and type R then I to reload interface options; this is allowed during multiplayer games.
 
-Restarting the game is safer after changing enabled packages or gameplay rules. Reloading does not make an incompatible mod safe for an existing saved game.
+Reloading keeps the current package list and priority, including the list restored from a save or multiplayer host. It rereads settings from those packages, then applies local configuration assignments. `enable` directives do not change the active packages during reload. Restart to apply changes to the startup package selection.
 
 ## Saves and multiplayer
 

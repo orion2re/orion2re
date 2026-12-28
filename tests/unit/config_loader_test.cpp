@@ -3038,7 +3038,7 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Commit_Config_Transition(UINT32_MAX, &changed, &effective.state));
     }
 
-    DOCTEST_TEST_CASE("active reload rejects package topology changes without remounting") {
+    DOCTEST_TEST_CASE("active reload ignores changes to the startup package selection") {
         s_config_test_directory files;
         files.Write("data/orion2re.cfg", "interface scroll_interval = 2;\n");
         files.Write("resource.txt", "base");
@@ -3056,15 +3056,15 @@ DOCTEST_TEST_SUITE("configuration include loader") {
         DOCTEST_REQUIRE(config::Load_Startup_Config(
             "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
 
-        files.Write("data/orion2re.cfg", "enable added;\n");
-        DOCTEST_CHECK_FALSE(config::Reload_Active_Config_Groups(false, &diagnostic));
-        DOCTEST_CHECK(diagnostic.message ==
-            "active package order changed; restart or perform a full load");
-        DOCTEST_CHECK(COMBINIT::scroll_interval == 2);
+        files.Write("data/orion2re.cfg",
+            "enable added;\nenable not_installed;\ninterface scroll_interval = 3;\n");
+        DOCTEST_REQUIRE(config::Reload_Active_Config_Groups(false, &diagnostic));
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 3);
         DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "base");
+        DOCTEST_CHECK(config::Get_Active_Config()->package_order.empty());
     }
 
-    DOCTEST_TEST_CASE("snapshot reapplication replaces package layers and is repeatable") {
+    DOCTEST_TEST_CASE("snapshot reapplication replaces package layers and reload keeps them") {
         s_config_test_directory files;
         files.Write("data/orion2re.cfg", "enable local;\n");
         files.Write(fs::path("data") / "mods" / "local" / "mod.json5",
@@ -3111,13 +3111,22 @@ DOCTEST_TEST_SUITE("configuration include loader") {
             DOCTEST_CHECK(active->required_mods == required_mods);
         }
 
+        // Alt+RE rereads the saved mod's settings, not the unchanged launch selection.
+        files.Write("data/mods/saved/config/main.cfg",
+            "enable not_installed;\ninterface scroll_interval = 10;\n");
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
+        DOCTEST_CHECK(COMBINIT::scroll_interval == 10);
+        DOCTEST_CHECK(Read_Vfs_Text_("resource.txt") == "saved");
+        DOCTEST_CHECK(config::Get_Active_Config()->required_mods == required_mods);
+
         const std::vector<config::s_mod_requirement> no_required_mods;
         DOCTEST_REQUIRE(config::Reapply_Config_Snapshot(
             no_required_mods, &config::synchronized_config_snapshot, &snapshot_state, &diagnostic));
+        DOCTEST_REQUIRE(config::Reload_All_Active_Config_Groups(&diagnostic));
         DOCTEST_CHECK(COMBINIT::scroll_interval == 1);
         DOCTEST_CHECK(vfs::File_Exists("resource.txt") == 0);
         DOCTEST_CHECK(config::Get_Active_Config()->package_order.empty());
-        DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 3);
+        DOCTEST_CHECK(TEST_CONFIG_REFRESH::refresh_count == 5);
     }
 
     DOCTEST_TEST_CASE("snapshot reapplication preserves local Lua hash override") {
