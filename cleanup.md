@@ -367,9 +367,8 @@ this scope.
       state, production, and a pending event. Dedicated tests exercise the
       scheduled encounter, Council, and NPC tech/design paths; the short
       campaign fixture is not intended to trigger every one of those paths.
-      [`turn_benchmark`](tools/turn_benchmark.cpp) now uses the production
-      driver and its precombat checkpoint. It remains a live harness, not a
-      detached-world test.
+      The live turn benchmark and its profiling checkpoint were removed from
+      the migration changes; the campaign integration tests remain.
 
 ### Separate follow-ups when broader isolation is required
 

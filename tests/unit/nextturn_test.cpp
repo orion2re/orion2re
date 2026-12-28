@@ -52,35 +52,6 @@ DOCTEST_TEST_CASE("turn bookkeeping preserves the Council checkpoint and report 
     DOCTEST_CHECK(game::current_state.stardate == 35001);
 }
 
-DOCTEST_TEST_CASE("live profiling uses the production phases and only precombat stops before encounters") {
-    using t_phases = std::vector<std::string_view>;
-    const auto record = [](void* context, const char* name) { static_cast<t_phases*>(context)->push_back(name); };
-    const t_phases early{"prepare", "ai_data", "diplomacy", "leaders", "colony_ai", "movement_ai",
-        "colonization_research", "production_movement", "spy_colony_calculation", "apply_changes"};
-
-    TEST_NEXTTURN::Reset_();
-    t_phases phases;
-    DOCTEST_REQUIRE(NEXTTURN::Profile_Live_Turn(true, record, &phases));
-    DOCTEST_CHECK(phases == early);
-    DOCTEST_CHECK(game::current_state.stardate == 35000);
-    DOCTEST_CHECK(TEST_NEXTTURN::bookkeeping_order == std::vector<std::string>{"messages", "reports"});
-
-    TEST_NEXTTURN::Reset_();
-    const auto initial = std::make_unique<game::s_game_state>(game::current_state);
-    DOCTEST_REQUIRE(NEXTTURN::Next_Turn_Calc());
-    const auto expected = std::make_unique<game::s_game_state>(game::current_state);
-    const auto bookkeeping = TEST_NEXTTURN::bookkeeping_order;
-    TEST_NEXTTURN::Reset_();
-    game::current_state = *initial;
-    phases.clear();
-    DOCTEST_REQUIRE(NEXTTURN::Profile_Live_Turn(false, record, &phases));
-    auto all = early;
-    all.insert(all.end(), {"encounters", "events_council_finalize"});
-    DOCTEST_CHECK(phases == all);
-    DOCTEST_CHECK(game::current_state == *expected);
-    DOCTEST_CHECK(TEST_NEXTTURN::bookkeeping_order == bookkeeping);
-}
-
 DOCTEST_TEST_CASE("network population growth is scoped to the elected host calculation") {
     TEST_NEXTTURN::Reset_();
     NETMOX::net.local_net_id = 17;

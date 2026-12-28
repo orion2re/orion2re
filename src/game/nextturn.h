@@ -19,8 +19,6 @@ namespace NEXTTURN {
 
     // Live profiling only: report completed phases and optionally stop before
     // encounters. A precombat sample must be discarded, not resumed as a turn.
-    using t_phase_observer = void (*)(void*, const char*);
-    bool Profile_Live_Turn(bool precombat_only, t_phase_observer observer, void* context);
 
     struct s_detached_turn_context {
         const SHIPS::s_nonplayer_placement& placement;
