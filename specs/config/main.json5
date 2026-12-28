@@ -4434,7 +4434,7 @@
     stealth_field: {
       title: "Stealth Field for Stealthy AI races",
       description: "Allows Stealthy AI races to install a researched Stealth Field.",
-      remarks: "False preserves classic behavior, where the Stealthy Ships trait excludes Stealth Field from AI designs.",
+      remarks: "Intended for mods that have set a value for stealth_field_beam_defense which gives this tech defensive properties in combat. False preserves classic behavior, where the Stealthy Ships trait excludes Stealth Field from AI designs.",
       examples: ["ai stealth_field = true;"],
       group: "gameplay",
       namespace: "ai",
