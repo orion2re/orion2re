@@ -103,6 +103,13 @@ namespace game {
         return leader && leader->eta == 0 ? ship.officer_id : NO_LEADER;
     }
 
+    inline void Unlink_Arrived_Captain(s_game_state& state, s_ship_data& ship) {
+        if (const auto officer = Arrived_Captain(state, ship); officer != NO_LEADER) {
+            state.leaders[officer.id].Clear_Location();
+            ship.officer_id = NO_LEADER;
+        }
+    }
+
     template<class Predicate>
     inline bool Any_Ship(const s_game_state& state, Predicate matches) {
         return std::ranges::any_of(state.ships, [&](const auto& entry) { return matches(entry.second); });

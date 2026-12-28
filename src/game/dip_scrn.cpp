@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 #include "legacy_ids.h"
 
 namespace DIP_SCRN {
@@ -196,7 +197,7 @@ namespace DIP_SCRN {
                 net_diplomacy_message.arg1 = treaty_type;
                 net_diplomacy_message.msg_type = DIP_NET_MSG_BREAK_TREATY;
                 net_diplomacy_message.arg2 = response_message;
-                NETMOX::Mox_Send_Message(game::current_state.players[target_id].network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                NETPROTO::Send_Diplomacy_Message(game::current_state.players[target_id].network_player_id, net_diplomacy_message);
                 RUSS::Mox_Update();
             }
         }
@@ -271,7 +272,7 @@ namespace DIP_SCRN {
                     net_diplomacy_message.arg1 = 0;
                     net_diplomacy_message.msg_type = DIP_NET_MSG_DECLARE_WAR;
 
-                    NETMOX::Mox_Send_Message(game::current_state.players.at(target.id).network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                    NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(target.id).network_player_id, net_diplomacy_message);
                     RUSS::Mox_Update();
                 }
                 response_message = 0xA0;
@@ -317,7 +318,7 @@ namespace DIP_SCRN {
                     DIP_SCRN::net_diplomacy_message.arg1 = 0;
                     DIP_SCRN::net_diplomacy_message.msg_type = DIP_NET_MSG_SURRENDER;
 
-                    NETMOX::Mox_Send_Message(target_plr->network_player_id, DIP_NET_PACKET_MESSAGE, &DIP_SCRN::net_diplomacy_message, sizeof(DIP_SCRN::net_diplomacy_message));
+                    NETPROTO::Send_Diplomacy_Message(target_plr->network_player_id, net_diplomacy_message);
                     RUSS::Mox_Update();
                 }
             }
@@ -455,7 +456,7 @@ namespace DIP_SCRN {
         DIP_SCRN::net_diplomacy_message.msg_type = DIP_NET_MSG_TREATY_PROPOSAL;
         DIP_SCRN::net_diplomacy_message.arg2 = (int16_t)response_message;
 
-        NETMOX::Mox_Send_Message(game::current_state.players.at(target.id).network_player_id, DIP_NET_PACKET_MESSAGE, &DIP_SCRN::net_diplomacy_message, sizeof(DIP_SCRN::net_diplomacy_message));
+        NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(target.id).network_player_id, net_diplomacy_message);
         RUSS::Mox_Update();
 
         DIP_SCRN::Get_Listen_Mode_Message(target);
@@ -595,11 +596,7 @@ namespace DIP_SCRN {
                 net_diplomacy_message.arg2 = -1;
                 net_diplomacy_message.msg_type = DIP_NET_MSG_GOODBYE;
 
-                NETMOX::Mox_Send_Message(
-                    game::current_state.players.at(peer.id).network_player_id,
-                    DIP_NET_PACKET_MESSAGE,
-                    &net_diplomacy_message,
-                    sizeof(net_diplomacy_message));
+                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(peer.id).network_player_id, net_diplomacy_message);
                 RUSS::Mox_Update();
                 net_diplomacy_esc_pressed = 1;
             }
@@ -1078,7 +1075,7 @@ namespace DIP_SCRN {
                         net_diplomacy_message.target_player_id = (uint8_t)player_2;
                         net_diplomacy_message.arg1 = tech_1;
 
-                        NETMOX::Mox_Send_Message(game::current_state.players[player_2].network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                        NETPROTO::Send_Diplomacy_Message(game::current_state.players[player_2].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update();
 
                         Get_Listen_Mode_Message(second);
@@ -1109,7 +1106,7 @@ namespace DIP_SCRN {
                             net_diplomacy_message.target_player_id = (uint8_t)player_2;
                             net_diplomacy_message.arg2 = tech_2;
 
-                            NETMOX::Mox_Send_Message(game::current_state.players[player_2].network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                            NETPROTO::Send_Diplomacy_Message(game::current_state.players[player_2].network_player_id, net_diplomacy_message);
                             RUSS::Mox_Update();
 
                             if (action == -1) {
@@ -1231,7 +1228,7 @@ namespace DIP_SCRN {
                         net_diplomacy_message.msg_type = DIP_NET_MSG_BETTER_OFFER_SYSTEM;
                         net_diplomacy_message.arg2 = response_message;
 
-                        NETMOX::Mox_Send_Message(game::current_state.players[target_player_idx].network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                        NETPROTO::Send_Diplomacy_Message(game::current_state.players[target_player_idx].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update();
                         Get_Listen_Mode_Message(target);
                         net_diplomacy_message.arg2 = -1;
@@ -1282,7 +1279,7 @@ namespace DIP_SCRN {
                         net_diplomacy_message.msg_type = DIP_NET_MSG_BETTER_OFFER_TECH;
                         net_diplomacy_message.arg2 = response_message;
 
-                        NETMOX::Mox_Send_Message(game::current_state.players[target_player_idx].network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                        NETPROTO::Send_Diplomacy_Message(game::current_state.players[target_player_idx].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update();
                         net_diplomacy_message.arg2 = -1;
                         Get_Listen_Mode_Message(target);
@@ -1324,7 +1321,7 @@ namespace DIP_SCRN {
                         net_diplomacy_message.msg_type = DIP_NET_MSG_BETTER_OFFER_BC;
                         net_diplomacy_message.arg2 = response_message;
 
-                        NETMOX::Mox_Send_Message(game::current_state.players[target_player_idx].network_player_id, DIP_NET_PACKET_MESSAGE, &net_diplomacy_message, sizeof(net_diplomacy_message));
+                        NETPROTO::Send_Diplomacy_Message(game::current_state.players[target_player_idx].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update();
                         net_diplomacy_message.arg2 = -1;
                         Get_Listen_Mode_Message(target);
@@ -1724,7 +1721,7 @@ namespace DIP_SCRN {
                             net_diplomacy_message.arg2 = choice;
                             net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                             net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                            NETMOX::Mox_Send_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                            NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                             RUSS::Mox_Update();
                             response_message = 0;
                             old_response_message = 0;
@@ -1821,7 +1818,7 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = demand_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETMOX::Mox_Send_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update();
                                 Get_Listen_Mode_Message(talker_ambassador);
                                 break;
@@ -1842,7 +1839,7 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = list_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETMOX::Mox_Send_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update();
                                 response_message = 0;
                                 old_response_message = 0;
@@ -1866,7 +1863,7 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = list_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETMOX::Mox_Send_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update();
                                 response_message = 0;
                                 old_response_message = 0;
@@ -1887,7 +1884,7 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = exch_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETMOX::Mox_Send_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update();
                                 Get_Listen_Mode_Message(talker_ambassador);
                                 break;
@@ -1930,7 +1927,7 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.arg2 = list_choice;
                                 net_diplomacy_message.sender_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(talker_ambassador));
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
-                                NETMOX::Mox_Send_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                                NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update();
                                 response_message = 0;
                                 old_response_message = 0;
@@ -2028,7 +2025,7 @@ namespace DIP_SCRN {
                             net_diplomacy_message.arg2 = -1;
                             net_diplomacy_message.msg_type = 0x82;
                             done_flag = 1;
-                            NETMOX::Mox_Send_Message(game::current_state.players.at(listen_ambassador.id).network_player_id, DIP_NET_PACKET_MESSAGE, reinterpret_cast<uint8_t*>(&net_diplomacy_message), sizeof(net_diplomacy_message));
+                            NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(listen_ambassador.id).network_player_id, net_diplomacy_message);
                             RUSS::Mox_Update();
                             fields::Clear_Fields();
                             break;
@@ -2109,11 +2106,7 @@ namespace DIP_SCRN {
             net_diplomacy_message.msg_type = DIP_NET_MSG_DEMAND;
             net_diplomacy_message.arg2 = demand_arg;
 
-            NETMOX::Mox_Send_Message(
-                game::current_state.players[target_player_id].network_player_id,
-                DIP_NET_PACKET_MESSAGE,
-                &net_diplomacy_message,
-                8);
+            NETPROTO::Send_Diplomacy_Message(game::current_state.players[target_player_id].network_player_id, net_diplomacy_message);
 
             RUSS::Mox_Update();
             Get_Listen_Mode_Message(target);
@@ -2437,11 +2430,8 @@ namespace DIP_SCRN {
         DIP_SCRN::net_diplomacy_message.msg_type = DIP_NET_MSG_SWITCH_TALKER;
 
         // Send message to the new talker (who was the original listener)
-        NETMOX::Mox_Send_Message(
-            game::current_state.players.at(DIP_SCRN::talker_ambassador.id).network_player_id,
-            DIP_NET_PACKET_MESSAGE,
-            &DIP_SCRN::net_diplomacy_message,
-            sizeof(s_dipscrn_net_message));
+        NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(DIP_SCRN::talker_ambassador.id).network_player_id,
+            net_diplomacy_message);
 
         RUSS::Mox_Update();
 

@@ -1620,7 +1620,8 @@ namespace orion2re::lua {
             s_lua_result result;
             const bool invoked = Invoke_Runtime_Function_Results(
                 provider->state, reference, Build_Export_Arguments, &call, Consume_Export_Results, &call, &result,
-                Runtime_Map_World(lua_state), Runtime_Ship_World(lua_state), Runtime_Topology(lua_state));
+                Runtime_Map_World(lua_state), Runtime_Ship_World(lua_state), Runtime_Topology(lua_state),
+                Runtime_Galaxy_Generation(lua_state));
             provider->invocation_active = false;
             --cross_mod_call_depth_;
             if (!invoked) {

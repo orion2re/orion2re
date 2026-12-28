@@ -5,6 +5,7 @@
 #include "game_wire_version.h"
 #include "player_network_serialization.h"
 #include "turn_network_serialization.h"
+#include "session_packet_serialization.h"
 
 #include "config/config_snapshot.h"
 #include "game/serialization.h"
@@ -103,11 +104,11 @@ namespace MAINSCR {
         }
         switch (msg_type) {
             case NET_PACKET_START_GAME: {
-                if (payload == nullptr || payload_len < sizeof(s_net_pack_start_game)) {
+                if (payload == nullptr || payload_len < NETPROTO::SETUP_PREFIX_BYTES) {
                     exitm::Exit_With_Message("network start packet truncated");
                 }
-                s_net_pack_start_game pack;
-                memcpy(&pack, payload, sizeof(pack));
+                SERIAL::Reader_ prefix(payload, payload_len, "network start prefix underflow");
+                const auto pack = NETPROTO::Read_Setup_Prefix<s_net_pack_start_game>(prefix);
                 if (!NETPROTO::Valid_Setup_Version(pack.version_string)) {
                     exitm::Exit_With_Message("Incompatible multiplayer protocol version");
                 }
@@ -116,7 +117,7 @@ namespace MAINSCR {
                             orion2re::lua::LUA_NETWORK_SETUP_NEW_GAME,
                             payload,
                             payload_len,
-                            sizeof(pack))) {
+                            NETPROTO::SETUP_PREFIX_BYTES)) {
                         exitm::Exit_With_Message(
                             "invalid Lua network new-game commit");
                     }
@@ -124,11 +125,11 @@ namespace MAINSCR {
                     if (orion2re::lua::Network_Lua_Enabled() ||
                         orion2re::lua::Has_Lua_Network_Setup_Commit(payload,
                             payload_len,
-                            sizeof(pack))) {
+                            NETPROTO::SETUP_PREFIX_BYTES)) {
                         exitm::Exit_With_Message(
                             "Lua network setup offer is missing");
                     }
-                    Apply_Setup_Config(payload, payload_len, sizeof(pack));
+                    Apply_Setup_Config(payload, payload_len, NETPROTO::SETUP_PREFIX_BYTES);
                 }
 
                 game::current_state.player_count = pack.number_of_players;
@@ -232,8 +233,10 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_HOST_ELECTION_RANK: {
-                int8_t rank = *(int8_t*)payload;
-                int8_t hit_next = *(int8_t*)((uint8_t*)payload + 4);
+                if (!payload || payload_len < NETPROTO::ELECTION_RANK_BYTES) break;
+                SERIAL::Reader_ reader(payload, payload_len, "election rank underflow");
+                const auto rank = static_cast<int8_t>(reader.Read_Int32());
+                const auto hit_next = reader.Read_Int8();
                 NETMOX::net.host_election_player_rank[from_player_id] = rank;
                 NETMOX::net.players_hit_next_turn[from_player_id] = hit_next;
 
@@ -548,11 +551,11 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_LOAD_GAME_START: {
-                if (payload == nullptr || payload_len < sizeof(s_load_net_screen_packet)) {
+                if (payload == nullptr || payload_len < NETPROTO::SETUP_PREFIX_BYTES) {
                     exitm::Exit_With_Message("network load packet truncated");
                 }
-                s_load_net_screen_packet pack;
-                memcpy(&pack, payload, sizeof(pack));
+                SERIAL::Reader_ prefix(payload, payload_len, "network load prefix underflow");
+                const auto pack = NETPROTO::Read_Setup_Prefix<s_load_net_screen_packet>(prefix);
                 if (!NETPROTO::Valid_Setup_Version(pack.version_string)) {
                     exitm::Exit_With_Message("Incompatible multiplayer protocol version");
                 }
@@ -561,7 +564,7 @@ namespace MAINSCR {
                             orion2re::lua::LUA_NETWORK_SETUP_LOAD_GAME,
                             payload,
                             payload_len,
-                            sizeof(pack))) {
+                            NETPROTO::SETUP_PREFIX_BYTES)) {
                         exitm::Exit_With_Message(
                             "invalid Lua network load-game commit");
                     }
@@ -569,11 +572,11 @@ namespace MAINSCR {
                     if (orion2re::lua::Network_Lua_Enabled() ||
                         orion2re::lua::Has_Lua_Network_Setup_Commit(payload,
                             payload_len,
-                            sizeof(pack))) {
+                            NETPROTO::SETUP_PREFIX_BYTES)) {
                         exitm::Exit_With_Message(
                             "Lua network setup offer is missing");
                     }
-                    Apply_Setup_Config(payload, payload_len, sizeof(pack));
+                    Apply_Setup_Config(payload, payload_len, NETPROTO::SETUP_PREFIX_BYTES);
                 }
 
                 int cur_players = pack.number_of_players;
@@ -682,15 +685,15 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_NETWORK_SYNC_STATUS: {
-                s_net_pack_network_sync_status status;
-                if (payload == nullptr || payload_len != sizeof(status)) {
+                if (payload == nullptr || payload_len != NETPROTO::NETWORK_SYNC_STATUS_BYTES) {
                     exitm::Exit_With_Message("Invalid network sync status packet size");
                 }
-                memcpy(&status, payload, sizeof(status));
-                if (status.nebula_screen_available > 1) {
+                SERIAL::Reader_ reader(payload, payload_len, "network sync status underflow");
+                const auto nebula_screen_available = reader.Read_Uint32();
+                if (nebula_screen_available > 1) {
                     exitm::Exit_With_Message("Invalid network sync status value");
                 }
-                if (status.nebula_screen_available == 0) {
+                if (nebula_screen_available == 0) {
                     NETMOX::net.network_sync_complete_flag = 0;
                 }
                 break;

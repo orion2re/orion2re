@@ -55,7 +55,7 @@ namespace game {
         state.creation_budget.colony_id_floor = 0;
     }
 
-    inline std::optional<id_colony> Create_Colony(s_game_state& state, const s_colony& colony) {
+    inline std::optional<id_colony> Create_Colony(s_game_state& state, const s_colony& colony, bool reuse_first_hole = false) {
         uint64_t next = state.next_colony_id;
         if (state.creation_budget.enabled) {
             const auto peer = state.creation_budget.peer.id;
@@ -69,7 +69,7 @@ namespace game {
         const auto [it, inserted] = state.colonies.try_emplace(key, colony);
         if (!inserted) return std::nullopt;
         it->second.id = key;
-        Place_New_Colony_In_Slot(state, key);
+        Place_New_Colony_In_Slot(state, key, reuse_first_hole);
         state.next_colony_id = key.id + 1;
         if (state.creation_budget.enabled) --state.creation_budget.colonies[colony.owner.id];
         return key;
@@ -81,14 +81,16 @@ namespace game {
         state.next_planet_id = 0;
     }
 
-    inline std::optional<id_planet> Create_Planet(s_game_state& state, const s_planet_data& planet) {
+    inline std::optional<id_planet> Create_Planet(s_game_state& state, const s_planet_data& planet, bool reuse_first_hole = false) {
         const id_planet key{state.next_planet_id};
         if (state.planets.size() >= MAX_PLANETS || key == NO_PLANET) return std::nullopt;
         const auto [it, inserted] = state.planets.try_emplace(key, planet);
         if (!inserted) return std::nullopt;
         it->second.id = key;
         try {
-            state.planet_order.push_back(key);
+            const auto hole = reuse_first_hole ? std::ranges::find(state.planet_order, NO_PLANET) : state.planet_order.end();
+            if (hole != state.planet_order.end()) *hole = key;
+            else state.planet_order.push_back(key);
         } catch (...) {
             state.planets.erase(it);
             throw;
@@ -97,9 +99,10 @@ namespace game {
         return key;
     }
 
-    inline bool Erase_Planet(s_game_state& state, id_planet key) {
+    inline bool Erase_Planet(s_game_state& state, id_planet key, bool keep_draft_hole = false) {
         if (state.planets.erase(key) == 0) return false;
-        std::erase(state.planet_order, key);
+        if (keep_draft_hole) std::ranges::replace(state.planet_order, key, NO_PLANET);
+        else std::erase(state.planet_order, key);
         return true;
     }
 }

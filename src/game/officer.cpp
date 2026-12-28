@@ -3193,17 +3193,27 @@ namespace OFFICER {
 
         const auto ship_idx = game::Ship_Slot(state, id);
         if (ship_idx >= 0) {
+            const auto owner = factions::From_Player(player);
+            auto& budget = state.creation_budget;
+            const bool retired = ship_slots::At(state, ship_idx).status == 5;
+            const bool transfer_credit = budget.enabled && retired && budget.nonplayer_ships != 0;
+            if (budget.enabled && retired &&
+                (transfer_credit ? player.id >= state.player_count || budget.peer.id >= state.player_count ||
+                     entity_allocation::Ship_Count(state) >= MAX_SHIPS
+                 : !entity_allocation::Can_Create_Ship(state, owner))) return game::NO_SHIP;
+            const auto reward_key = ship_slots::Allocate_Key(state, std::nullopt);
+            if (reward_key == game::NO_SHIP) return game::NO_SHIP;
             if (!orion2re::lua::game::Advance_Ship_Generation(state, ship_idx)) return game::NO_SHIP;
             s_ship_design design;
             INITSHIP::Load_Loknar_Ship_Design(state, &design);
 
             s_ship_data new_ship;
             new_ship = {};
-            new_ship.id = id;
+            new_ship.id = reward_key;
 
             new_ship.d = design;
 
-            new_ship.d.previous_owner = new_ship.owner = factions::From_Player(player);
+            new_ship.d.previous_owner = new_ship.owner = owner;
             game::Set_Ship_Orbit_At_Row(state, new_ship.position, 0, game::ANTARES_POSITION);
             const auto& first_star = state.stars.at(game::Star_Key_At_Row(state, 0));
             new_ship.x = first_star.x;
@@ -3211,10 +3221,23 @@ namespace OFFICER {
             new_ship.status = 0;
             new_ship.officer_id = game::id_leader{0x41};
 
-            ship_slots::Put(state, ship_idx, new_ship);
+            if (transfer_credit) {
+                --budget.nonplayer_ships;
+                ++budget.ships[player.id];
+            }
+            try {
+                ship_slots::Put(state, ship_idx, new_ship);
+            } catch (...) {
+                if (transfer_credit) {
+                    ++budget.nonplayer_ships;
+                    --budget.ships[player.id];
+                }
+                throw;
+            }
+            return reward_key;
         }
 
-        return id;
+        return game::NO_SHIP;
     }
 
     int16_t __cdecl Get_Advanced_Government_Type(game::id_player player_key) {

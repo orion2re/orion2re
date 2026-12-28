@@ -70,15 +70,21 @@ TEST_CASE("Lua galaxy generator is exclusive versioned and uses ordinary game ob
     Write_Package_File_(&files,
         "asset_library",
         "main.lua",
-        "events.on('game.initialized', function() end)\n");
+        "mod.export('layout', 1, { copy_first = function()\n"
+        "  local before = #game.systems:all()\n"
+        "  game.systems:copy(game.systems:all()[1])\n"
+        "  return #game.systems:all() == before + 1\n"
+        "end })\n");
     Write_Package_File_(&files,
         "world_builder",
         "main.lua",
+        "local layout = mod.import('asset_library', 'layout')\n"
         "services.register('galaxy_generator', 1, function(...)\n"
         "  if select('#', ...) ~= 0 then error('service received arguments') end\n"
         "  local systems = game.systems:all()\n"
         "  systems[1].x = 77\n"
         "  systems[1].y = game.rng:integer(50, 90)\n"
+        "  assert(layout.copy_first())\n"
         "  storage.calls = (storage.calls or 0) + 1\n"
         "  if storage.calls ~= 1 then error('service invoked more than once') end\n"
         "end)\n");
@@ -86,15 +92,17 @@ TEST_CASE("Lua galaxy generator is exclusive versioned and uses ordinary game ob
         "rules_observer",
         "main.lua",
         "rules.modify('population.growth', function(context, value) return value end)\n");
-    const std::vector<config::s_mod_manifest> packages = {
-        Runtime_Package_("asset_library"),
+    std::vector<config::s_mod_manifest> packages = {
         Runtime_Package_("world_builder"),
+        Runtime_Package_("asset_library"),
         Runtime_Package_("rules_observer"),
     };
+    packages[0].dependencies.push_back({"asset_library", ">=1.0.0"});
     orion2re::lua::s_lua_mod_limits limits;
     orion2re::lua::s_lua_registry registry;
     orion2re::lua::s_lua_mod_runtime_set* runtimes = nullptr;
     config::s_cfg_diagnostic config_diagnostic;
+    CAPTURE(config_diagnostic.message);
     REQUIRE(orion2re::lua::Stage_Mod_Runtimes(&packages,
         &limits,
         &registry,
@@ -110,11 +118,13 @@ TEST_CASE("Lua galaxy generator is exclusive versioned and uses ordinary game ob
     CHECK(service.version == 1);
     CHECK(service.registration_source == "mods/world_builder/main.lua");
     REQUIRE(registry.runtime_packages.size() == 3);
-    const auto& world_builder_identity = registry.runtime_packages[1];
-    REQUIRE(world_builder_identity.package_id == "world_builder");
-    REQUIRE(world_builder_identity.services.size() == 1);
-    CHECK(world_builder_identity.services[0].name == "galaxy_generator");
-    CHECK(world_builder_identity.services[0].version == 1);
+    const auto world_builder_identity = std::ranges::find_if(registry.runtime_packages, [](const auto& identity) {
+        return identity.package_id == "world_builder";
+    });
+    REQUIRE(world_builder_identity != registry.runtime_packages.end());
+    REQUIRE(world_builder_identity->services.size() == 1);
+    CHECK(world_builder_identity->services[0].name == "galaxy_generator");
+    CHECK(world_builder_identity->services[0].version == 1);
 
     orion2re::lua::Commit_Mod_Runtimes(&runtimes);
     TEST_LUA_GAME::Reset_();
@@ -126,8 +136,10 @@ TEST_CASE("Lua galaxy generator is exclusive versioned and uses ordinary game ob
     game_random::Set_Random_Seed(RNG_SEED);
     bool invoked = false;
     std::string diagnostic;
+    auto generation = std::make_unique<MAPGEN::s_map_generation>();
+    TEST_LUA_GAME::Prepare_Names_(*generation);
     REQUIRE(orion2re::lua::Dispatch_Active_Galaxy_Generator(
-        &invoked, &diagnostic));
+        &invoked, &diagnostic, generation.get()));
     CHECK(invoked);
     CHECK(diagnostic.empty());
     CHECK((test_stars::Record(0).x == 77));
@@ -724,6 +736,9 @@ TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities"
     candidate.next_planet_id = 70000;
     const auto first_new = candidate.next_planet_id;
     const auto planet_count = candidate.planets.size();
+    const auto first_hole = std::ranges::find_if(candidate.planet_order, [&](auto key) {
+        return candidate.planets.at(key).star_id == test_stars::At_Position(1).id;
+    }) - candidate.planet_order.begin();
     const auto removed_planets = std::ranges::count_if(candidate.planets, [&](const auto& entry) {
         return entry.second.star_id == test_stars::At_Position(1).id;
     });
@@ -744,7 +759,7 @@ TEST_CASE("Lua galaxy structural operations preserve keyed candidate identities"
     CHECK(candidate.planets.size() == planet_count - removed_planets + 1);
     CHECK(candidate.next_planet_id == first_new + 2);
     CHECK_FALSE(candidate.planets.contains(game::id_planet{first_new}));
-    CHECK(candidate.planet_order.back() == game::id_planet{first_new + 1});
+    CHECK(candidate.planet_order.at(first_hole) == game::id_planet{first_new + 1});
     CHECK(candidate.planets.at(game::id_planet{first_new + 1}).star_id == test_stars::At_Position(1).id);
 
     TEST_LUA_GAME::Reset_();

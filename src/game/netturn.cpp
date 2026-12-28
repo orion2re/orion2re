@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 
 #include "game/savegame.h"
 #include "lua/lua_network.h"
@@ -113,7 +114,8 @@ namespace NETTURN {
             if (game::current_state.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
                 if (MOX::Legacy_Local_Player_Slot() != i) {
                     election_msg.rank = (int32_t)NETMOX::net.host_election_player_rank[MOX::Legacy_Local_Player_Slot()];
-                    NETMOX::Mox_Send_Message(game::current_state.players[i].network_player_id, NET_PACKET_HOST_ELECTION_RANK, &election_msg, sizeof(election_msg));
+                    auto bytes = NETPROTO::Encode_Election_Rank(election_msg.rank, election_msg.hit_next_turn);
+                    NETMOX::Mox_Send_Message(game::current_state.players[i].network_player_id, NET_PACKET_HOST_ELECTION_RANK, bytes.data(), bytes.size());
                 }
             }
             MULTPLAY::Chat_Box_Input_Loop();

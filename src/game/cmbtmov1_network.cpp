@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 
 namespace CMBTMOV1 {
     namespace {
@@ -40,7 +41,7 @@ namespace CMBTMOV1 {
         if (message_id >= TACTICAL_NET_PACKET_ACTION && message_id < DIP_NET_PACKET_MESSAGE) {
             switch (message_id) {
                 case TACTICAL_NET_PACKET_ACTION:
-                    if (message_size < static_cast<int32_t>(sizeof(*message)) || !Tactical_Action_Is_Valid(message)) {
+                    if (message_size < NETPROTO::TACTICAL_ACTION_BYTES || !Tactical_Action_Is_Valid(message)) {
                         NETMOX::Net_Debug_Log("tactical action dropped: invalid packet or arguments");
                         return;
                     }

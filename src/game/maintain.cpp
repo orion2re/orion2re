@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "legacy_ids.h"
 #include "msg_queue.h"
+#include "ship_ids.h"
 
 namespace maintain {
     static void Kill_Research_Buildings(game::s_game_state& state, s_player* player);
@@ -196,6 +197,8 @@ namespace maintain {
             if (state.ship_slots[i] == game::NO_SHIP) continue;
             auto& ship = ship_slots::At(state, i);
             if (ship.status == 7 || ship.status == 8) {
+                // A lost fleet did not return arrived captains to the pool.
+                if (ship.status == 8) game::Unlink_Arrived_Captain(state, ship);
                 SHIPS::Kill_Ship(state, ship);
             }
         }

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 #include "player_orders.h"
 #include "player_roster.h"
 
@@ -825,7 +826,7 @@ namespace DIP_SCRN {
             DIP_SCRN::net_diplomacy_message.msg_type = DIP_NET_MSG_GIFT_RESPONSE;
             DIP_SCRN::net_diplomacy_message.arg2 = gift_arg;
 
-            NETMOX::Mox_Send_Message(game::current_state.players.at(target.id).network_player_id, DIP_NET_PACKET_MESSAGE, &DIP_SCRN::net_diplomacy_message, sizeof(DIP_SCRN::net_diplomacy_message));
+            NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(target.id).network_player_id, DIP_SCRN::net_diplomacy_message);
             RUSS::Mox_Update();
         }
 

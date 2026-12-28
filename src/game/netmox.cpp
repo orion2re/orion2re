@@ -26,6 +26,7 @@
 #include "game/player_network_serialization.h"
 #include "game/netproto.h"
 #include "game/turn_network_serialization.h"
+#include "session_packet_serialization.h"
 #include "game/build_queue.h"
 #include "lua/lua_network.h"
 
@@ -421,9 +422,23 @@ namespace NETMOX {
         }
 
         if (packet_id >= DIP_NET_PACKET_MESSAGE) {
-            DIP_SCRN::Diplomacy_Receive_Message(net_id, packet_id, len, reinterpret_cast<s_dipscrn_net_message*>(packet));
+            if (packet_id == DIP_NET_PACKET_MESSAGE) {
+                if (packet && len >= NETPROTO::DIPLOMACY_MESSAGE_BYTES) {
+                    SERIAL::Reader_ reader(packet, len, "diplomacy message underflow");
+                    auto message = NETPROTO::Read_Diplomacy_Message(reader);
+                    DIP_SCRN::Diplomacy_Receive_Message(net_id, packet_id, len, &message);
+                }
+            } else {
+                DIP_SCRN::Diplomacy_Receive_Message(net_id, packet_id, len, reinterpret_cast<s_dipscrn_net_message*>(packet));
+            }
         } else if (packet_id >= TACTICAL_NET_PACKET_ACTION) {
-            CMBTMOV1::Tactical_Combat_Receive_Message(net_id, packet_id, len, reinterpret_cast<s_net_tactical_combat_message*>(packet));
+            const auto required = packet_id == TACTICAL_NET_PACKET_ACTION ? NETPROTO::TACTICAL_ACTION_BYTES : 2;
+            if (packet && len >= required) {
+                SERIAL::Reader_ reader(packet, len, "tactical message underflow");
+                auto message = packet_id == TACTICAL_NET_PACKET_ACTION ? NETPROTO::Read_Tactical_Action(reader)
+                    : s_net_tactical_combat_message{.viewport_x = reader.Read_Int16()};
+                CMBTMOV1::Tactical_Combat_Receive_Message(net_id, packet_id, len, &message);
+            }
         } else {
             MAINSCR::Main_Receive_Message(player, net_id, packet_id, len, packet);
         }
@@ -1281,7 +1296,8 @@ namespace NETMOX {
                     rank_msg.rank = (int32_t)local_rank;
                     rank_msg.hit_next_turn = NETMOX::net.players_hit_next_turn[player_num];
                     player_rank_sync_flags[current_player_idx] = local_rank;
-                    NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_HOST_ELECTION_RANK, &rank_msg, sizeof(rank_msg));
+                    auto bytes = NETPROTO::Encode_Election_Rank(rank_msg.rank, rank_msg.hit_next_turn);
+                    NETMOX::Mox_Send_Message(game::current_state.players[current_player_idx].network_player_id, NET_PACKET_HOST_ELECTION_RANK, bytes.data(), bytes.size());
                 }
             }
         }
@@ -1779,9 +1795,18 @@ namespace NETMOX {
             const auto& ship = ship_slots::At(state, row);
             return factions::Legacy_Code(ship.owner) == player_idx && !ordered_ids.contains(ship.id);
         };
+        std::unordered_map<game::id_ship, int> current_rows;
+        if (!ship_orders.empty()) {
+            current_rows.reserve(state.ship_slots.size());
+            for (int row = 0; row < std::ssize(state.ship_slots); ++row) {
+                const auto key = state.ship_slots[row];
+                if (key != game::NO_SHIP) current_rows.try_emplace(key, row);
+            }
+        }
         for (const auto& [sender_row, ship] : ship_orders) {
             const auto key = ship.id;
-            if (const auto row = game::Ship_Slot(state, key); row >= 0) {
+            if (const auto entry = current_rows.find(key); entry != current_rows.end()) {
+                const auto row = entry->second;
                 const auto& existing = ship_slots::At(state, row);
                 if (factions::Legacy_Code(existing.owner) != player_idx || existing.status == 5) {
                     if (diagnostic) *diagnostic = "Ship identity collision: orders overwrite a foreign or retired ship.";

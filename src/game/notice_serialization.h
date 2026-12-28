@@ -4,6 +4,7 @@
 
 #include "planet_reference.h"
 #include "exitm.h"
+#include "legacy_ship_location_codec.h"
 #include "report_data.h"
 #include "serialization.h"
 #include "star_destination_serialization.h"
@@ -454,13 +455,19 @@ namespace SERIAL {
         message->priority = reader->Read_Uint8();
         message->u = {};
         const bool star_payload = version >= KEYED_STATE_VERSION && Message_Targets_Star(message->msg_type);
-        const auto read_star = [&](bool classic_byte = false, bool unsigned_byte = false, bool allow_antares = false) -> game::s_star_destination {
+        const auto read_star = [&](bool classic_byte = false, bool unsigned_byte = false, bool allow_antares = false,
+                                   bool scrap_location = false) -> game::s_star_destination {
             if (star_payload) return Read_Star_Destination(*reader);
             const auto position = version == 0 && classic_byte
                 ? (unsigned_byte ? static_cast<int16_t>(reader->Read_Uint8()) : static_cast<int16_t>(reader->Read_Int8()))
                 : reader->Read_Int16();
             if (position < 0) return {};
             const auto count = roster ? std::ssize(roster->stars) : legacy_star_count;
+            if (scrap_location) {
+                const auto location = legacy_world::Decode_Stored_Ship_Location(position, count < 0 ? game::ANTARES_POSITION : count, version == 0);
+                if (location.kind != game::e_ship_location::at_star || location.target != game::e_ship_target::star ||
+                    (count >= 0 && position >= count)) return {};
+            }
             if (allow_antares && (position == count || position == game::ANTARES_POSITION))
                 return {game::e_star_destination::antares, game::NO_STAR};
             if (roster && position < count) return game::Destination_At_Row(*roster, position);
@@ -489,7 +496,7 @@ namespace SERIAL {
                 reader->Skip(version == 0 ? 2 : 3 - star_payload);
                 break;
             case MSG_TYPE_SCRAP_SHIP:
-                message->u.scrap_ship.destination = read_star();
+                message->u.scrap_ship.destination = read_star(false, false, false, true);
                 message->u.scrap_ship.refund_bc = reader->Read_Int16();
                 message->u.scrap_ship.ship_idx = reader->Read_Int16();
                 reader->Skip(version == 0 ? 2 : 3 - star_payload);

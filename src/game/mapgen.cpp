@@ -1390,8 +1390,6 @@ namespace MAPGEN {
                 Refresh_Configured_Planet(staged, planet);
                 colony_state_changed |= planet.colony_id != game::NO_COLONY && economy_changed;
             }
-            // These callbacks share a seed, but only their map edits are published.
-            staged.random_seed = state.random_seed;
             state = std::move(staged);
             *succeeded = true;
             return colony_state_changed;

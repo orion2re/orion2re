@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 
 namespace DIP_SCRN {
     void __cdecl Send_Diplomacy_Handshake(game::id_player peer, game::id_player other) {
@@ -7,11 +8,7 @@ namespace DIP_SCRN {
         net_diplomacy_message.arg2 = -1;
         net_diplomacy_message.msg_type = DIP_NET_MSG_HANDSHAKE;
 
-        NETMOX::Mox_Send_Message(
-            game::current_state.players.at(peer.id).network_player_id,
-            DIP_NET_PACKET_MESSAGE,
-            &net_diplomacy_message,
-            sizeof(net_diplomacy_message));
+        NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(peer.id).network_player_id, net_diplomacy_message);
         RUSS::Mox_Update();
     }
 
@@ -22,11 +19,7 @@ namespace DIP_SCRN {
         net_diplomacy_message.arg2 = -1;
         net_diplomacy_message.msg_type = 0x82;
 
-        NETMOX::Mox_Send_Message(
-            game::current_state.players.at(listener.id).network_player_id,
-            DIP_NET_PACKET_MESSAGE,
-            &net_diplomacy_message,
-            sizeof(net_diplomacy_message));
+        NETPROTO::Send_Diplomacy_Message(game::current_state.players.at(listener.id).network_player_id, net_diplomacy_message);
         RUSS::Mox_Update();
     }
 

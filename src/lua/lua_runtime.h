@@ -95,7 +95,8 @@ namespace orion2re::lua {
         t_lua_result_consumer consume_results,
         void* result_user_data,
         s_lua_result* result, ::game::s_game_state* map_world = nullptr, uint64_t ship_world = 0,
-        game::internal::s_topology_identity* topology = nullptr);
+        game::internal::s_topology_identity* topology = nullptr,
+        const MAPGEN::s_map_generation* generation = nullptr);
 
 } // namespace orion2re::lua
 

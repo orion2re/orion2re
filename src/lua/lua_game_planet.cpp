@@ -180,7 +180,7 @@ namespace orion2re::lua::game::internal {
                 return false;
             }
             world.stars.at(planet->star_id).orbit_planet_ids[planet->orbit] = NO_PLANET;
-            Erase_Planet(world, id);
+            Erase_Planet(world, id, true);
             return true;
         }
 
@@ -821,7 +821,7 @@ namespace orion2re::lua::game::internal {
             copy.star_id = system_id;
             copy.orbit = static_cast<std::int8_t>(orbit);
             copy.colony_id = NO_COLONY;
-            const auto id = Create_Planet(world, copy);
+            const auto id = Create_Planet(world, copy, true);
             if (!id) return luaL_error(lua_state, "planet capacity exceeded");
             world.stars.at(system_id).orbit_planet_ids[orbit] = *id;
             Push_Planet(lua_state, *id);

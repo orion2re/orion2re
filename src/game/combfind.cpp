@@ -904,7 +904,9 @@ namespace COMBFIND {
                     case SYSTEM_SPECIAL_SPLINTER_COLONY: {
                         const auto id = Find_Planet_At_Star_Satisfying(state, *star, Planet_Has_Splinter_Colony);
                         if (id == game::NO_PLANET) break;
-                        const auto colony_id = INITGAME::Init_Colony(state, game::NO_COLONY, id, player.id);
+                        const bool reuse_first_hole = !state.creation_budget.enabled &&
+                            (&state != &current_state || MOX::game_type == 0);
+                        const auto colony_id = INITGAME::Init_Colony(state, game::NO_COLONY, id, player.id, reuse_first_hole);
                         if (colony_id == game::NO_COLONY) break;
                         star->system_special = player_idx + 70;
                         presence.players[player_idx].colony_count = 1;

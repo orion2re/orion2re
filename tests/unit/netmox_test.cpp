@@ -21,6 +21,7 @@
 #include "game/game_runtime.h"
 #include "game/build_queue.h"
 #include "game/netproto.h"
+#include "game/session_packet_serialization.h"
 #include "game/turn_network_serialization.h"
 #include "game/creation_serialization.h"
 #include "game/history_serialization.h"
@@ -606,6 +607,36 @@ DOCTEST_TEST_CASE("network packet structs stay byte packed and size stable") {
                   NETPROTO::PLAYER_BYTES + sizeof(s_net_star_surrender_wire));
 
     DOCTEST_CHECK(NETPROTO::DIPLOMACY_STATE_BYTES <= NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES);
+}
+
+DOCTEST_TEST_CASE("session packet codecs preserve the legacy field bytes") {
+    const std::array<uint8_t, 5> rank{0x78, 0x56, 0x34, 0x12, 0xff};
+    DOCTEST_CHECK(NETPROTO::Encode_Election_Rank(0x12345678, -1) == rank);
+    const std::array<uint8_t, 8> diplomacy{2, 3, 0xfe, 0xff, 0x01, 0x02, 0, 0x10};
+    DOCTEST_CHECK(NETPROTO::Encode_Diplomacy_Message({2, 3, -2, 0x0201, 0x1000}) == diplomacy);
+    const std::array<uint8_t, 16> action{0xff, 0xff, 2, 0, 0x78, 0x56, 0x34, 0x12,
+        0x23, 0x01, 4, 0, 0xfb, 0xff, 6, 0};
+    DOCTEST_CHECK(NETPROTO::Encode_Tactical_Action({-1, 2, 0x12345678, 0x123, 4, -5, 6}) == action);
+
+    s_net_pack_start_game start{};
+    start.net_host_id = 0x12345678;
+    start.num_connected_players = 2;
+    start.net_ids[7] = -1;
+    start.number_of_players = 8;
+    start.version_string[0] = 'v';
+    std::array<uint8_t, 96> setup{0x78, 0x56, 0x34, 0x12, 2, 0};
+    std::fill_n(setup.begin() + 34, 4, 0xff);
+    setup[40] = 8;
+    setup[46] = 'v';
+    DOCTEST_CHECK(NETPROTO::Encode_Setup_Prefix(start) == setup);
+    SERIAL::Reader_ reader(setup.data(), setup.size(), "setup fixture underflow");
+    const auto load = NETPROTO::Read_Setup_Prefix<s_load_net_screen_packet>(reader);
+    DOCTEST_CHECK(load.begin_state == 0x5678);
+    DOCTEST_CHECK(load.ignored_net_host_id_upper16 == 0x1234);
+    DOCTEST_CHECK((int32_t(load.network_ids[7]) == -1));
+    DOCTEST_CHECK(load.number_of_players == 8);
+    DOCTEST_CHECK(reader.Remaining() == 0);
+    DOCTEST_CHECK(NETPROTO::Encode_Setup_Prefix(load) == setup);
 }
 
 DOCTEST_TEST_CASE("diplomacy and sync state preserve the legacy block offsets") {

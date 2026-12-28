@@ -105,6 +105,7 @@ namespace INITGAME {
      * @param player_num Owning player ID.
      */
     game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner);
+    game::id_colony Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner, bool reuse_first_hole);
 
     /** Resets colony auto-select history and computes the initial per-star selection state. */
     void __cdecl Set_Initial_Colony_Auto_Selects();

@@ -2113,6 +2113,9 @@ namespace COLBLDG {
             if (COLBLDG::Colony_Production_Is_Queued_Ship(producing_id)) {
                 if (auto* ship = game::Find_Queued_Ship(state, producing_id);
                     ship && game::Is_Queued_Hull_At_Colony(state, state.colonies.at(colony_id).planet_id, queued_owner, *ship)) {
+                    if (ship->status == 4 && queued_owner != state.colonies.at(colony_id).owner) {
+                        game::Unlink_Arrived_Captain(state, *ship);
+                    }
                     COLBLDG::Delete_Ship(state, *ship);
                 }
             }

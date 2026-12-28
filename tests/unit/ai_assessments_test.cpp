@@ -1,7 +1,40 @@
 #include "pch.h"
-#include "../fixtures/ship_rows.h"
-
+#include "doctest/doctest.h"
 #include <memory>
+
+DOCTEST_TEST_CASE("Orion replacement consumes the retired Guardian credit and gets a fresh key") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 2;
+    const auto star = game::Create_Star(*world);
+    DOCTEST_REQUIRE(star);
+    const game::id_player winner{1};
+    std::ranges::fill(world->players[winner.id].tech_applications, TECH_RESEARCH_STATUS_RESEARCHED);
+    const game::id_ship guardian{0};
+    ship_slots::Resize(*world, MAX_SHIPS);
+    for (uint32_t row = 0; row < MAX_SHIPS; ++row) {
+        s_ship_data ship{};
+        ship.id = game::id_ship{row};
+        ship.owner = row == 0 ? game::owner_slot{NONPLAYER_SHIP_TYPE_GUARDIAN} : game::owner_slot{0};
+        ship_slots::Put(*world, row, ship);
+    }
+    world->next_ship_id = MAX_SHIPS;
+    world->creation_budget.enabled = true;
+    world->creation_budget.peer = game::id_player{0};
+    world->creation_budget.ship_id_floor = MAX_SHIPS;
+    entity_allocation::Retire_Ship(*world, world->ships.at(guardian));
+    DOCTEST_REQUIRE(world->creation_budget.nonplayer_ships == 1);
+    int16_t techs[7]{};
+    int16_t count = 0;
+    OFFICER::Give_Player_Loknar_Special(*world, winner, 0, techs, &count, {});
+    const auto avenger = world->ship_slots[0];
+    DOCTEST_REQUIRE(avenger != guardian);
+    DOCTEST_CHECK_FALSE(world->ships.contains(guardian));
+    DOCTEST_CHECK(world->ships.at(avenger).owner == factions::From_Player(winner));
+    DOCTEST_CHECK(world->creation_budget.nonplayer_ships == 0);
+    DOCTEST_CHECK(world->creation_budget.ships[winner.id] == 0);
+    DOCTEST_CHECK(entity_allocation::Ship_Count(*world) == MAX_SHIPS);
+}
+#include "../fixtures/ship_rows.h"
 
 static_assert(game::player_bitmap::From_Byte(0x81).test(game::id_player{7}));
 static_assert(game::player_bitmap::From_Byte(0x81).To_Byte() == 0x81);
@@ -9,7 +42,6 @@ static_assert(game::player_bitmap::Only(game::NO_PLAYER).none());
 static_assert(game::player_bitmap::Only(game::id_player{65536}).none());
 #include "../fixtures/star_roster.h"
 
-#include "doctest/doctest.h"
 #include "game/legacy_ids.h"
 #include "game/fleet_movement.h"
 #include "game/dip_scrn.h"
@@ -2323,6 +2355,35 @@ DOCTEST_TEST_CASE("officer assignments preview and commit captain and governor c
     DOCTEST_CHECK(world.leaders[incumbent.id].star_location == game::NO_STAR);
     DOCTEST_CHECK(world.random_seed == 141);
     DOCTEST_CHECK(game::current_state == *live_before);
+}
+
+DOCTEST_TEST_CASE("lost moving fleets do not return arrived captains to the pool") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 1;
+    const game::id_ship key{90000};
+    const game::id_leader captain{0};
+    ship_slots::Resize(*world, 1);
+    s_ship_data hull{};
+    hull.id = key;
+    hull.owner = game::owner_slot{0};
+    hull.status = 8;
+    hull.officer_id = captain;
+    ship_slots::Put(*world, 0, hull);
+    auto& leader = world->leaders.at(captain.id);
+    leader.id = captain;
+    leader.type = LEADER_TYPE_SHIP;
+    leader.employer = game::id_player{0};
+    leader.status = 1;
+    leader.eta = 0;
+    game::Set_Leader_Ship(leader, hull, 0);
+
+    maintain::Make_Scrap_Ships_Dead(*world);
+
+    DOCTEST_CHECK(world->ships.at(key).status == 5);
+    DOCTEST_CHECK(world->ships.at(key).officer_id == game::NO_LEADER);
+    DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
+    DOCTEST_CHECK(leader.status == 1);
+    DOCTEST_CHECK(leader.employer == game::id_player{0});
 }
 
 DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hulls in the supplied world") {

@@ -5,6 +5,7 @@
 #include "config/config_loader.h"
 #include "game/colony_roster_serialization.h"
 #include "game/savegame.h"
+#include "game/save_sections.h"
 #include "game/game_origin.h"
 #include "game/ship_serialization.h"
 #include "game/leader_serialization.h"
@@ -84,6 +85,35 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             DOCTEST_CHECK(game_origin::state.date.month == 11);
             DOCTEST_CHECK(game_origin::state.date.day == 29);
             DOCTEST_CHECK(std::string(game_origin::state.player_names) == "_ir_tom");
+            DOCTEST_CHECK_FALSE(metadata.has_ship_slot_reservations);
+            const auto extent = game::current_state.ship_slots.size();
+            const auto tail = MAX_SHIPS - extent;
+            DOCTEST_REQUIRE(tail >= 3);
+            const uint8_t magic[]{'O', '2', 'E', 'X'};
+            const auto extension = std::find_end(bytes.begin(), bytes.end(), std::begin(magic), std::end(magic));
+            DOCTEST_REQUIRE(extension != bytes.end());
+            const auto offset = extension - bytes.begin();
+            SERIAL::Reader_ old_header(bytes.data() + offset, bytes.size() - offset, "legacy extension underflow");
+            old_header.Skip(8);
+            const auto old_size = old_header.Read_Uint32();
+            const auto old_count = old_header.Read_Uint32();
+            DOCTEST_REQUIRE(offset + SAVEGAME::EXTENSION_HEADER_SIZE + old_size == bytes.size());
+            auto with_reservations = bytes;
+            with_reservations.resize(bytes.size() + SAVEGAME::SECTION_HEADER_SIZE + tail, 0xff);
+            SERIAL::Writer_ header(with_reservations.data() + offset, SAVEGAME::EXTENSION_HEADER_SIZE, "extension header overflow");
+            SAVEGAME::Write_Extension_Header(&header, old_size - old_count * SAVEGAME::SECTION_HEADER_SIZE + tail, old_count + 1);
+            SERIAL::Writer_ reserves(with_reservations.data() + bytes.size(), SAVEGAME::SECTION_HEADER_SIZE + tail, "reservations overflow");
+            SAVEGAME::Write_Section_Header(&reserves, SAVEGAME::SECTION_TYPE_LEGACY_SHIP_RESERVATIONS, 1, 0, tail);
+            reserves.Write_Int8(1);
+            reserves.Write_Int8(NONPLAYER_SHIP_TYPE_ANTARAN);
+            SERIAL::Reader_ with_tail(with_reservations.data(), with_reservations.size(), "SSRV fixture underflow", true);
+            DOCTEST_REQUIRE_MESSAGE(FILEDEF::Read_Game_For_Play(&with_tail, &metadata, &settings, &seed, &error), error);
+            DOCTEST_CHECK(metadata.has_ship_slot_reservations);
+            DOCTEST_CHECK(ship_slots::Owner(game::current_state, extent) == game::owner_slot{1});
+            DOCTEST_CHECK(ship_slots::Owner(game::current_state, extent + 1) == game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
+            DOCTEST_CHECK(ship_slots::Owner(game::current_state, extent + 2) == game::NO_OWNER);
+            SERIAL::Reader_ without_tail(bytes.data(), bytes.size(), "v8 fixture underflow", true);
+            DOCTEST_REQUIRE_MESSAGE(SAVEGAME::Read_Game(&without_tail, &metadata, &settings, &seed, &error), error);
         }
         constexpr char description[sizeof(metadata.description)] = "Exhaustive save state";
         DOCTEST_CHECK(memcmp(metadata.description, description, sizeof(description)) == 0);

@@ -1230,6 +1230,34 @@ DOCTEST_TEST_CASE("colony reservations reuse slots without reusing IDs or moving
     }
 }
 
+DOCTEST_TEST_CASE("legacy scrap transit notices do not publish a destination key") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->next_star_id = 70000;
+    const auto dock = game::Create_Star(*world);
+    DOCTEST_REQUIRE(dock);
+    for (const uint16_t version : {0, 8}) {
+        for (const bool transit : {false, true}) {
+            const int16_t location = !transit ? 0 : version == 0 ? ORIGINAL_MAX_SHIPS : SHIP_LOCATION_MOVING_OFFSET;
+            const uint8_t legacy[19]{MSG_TYPE_SCRAP_SHIP, 0, uint8_t(location), uint8_t(location >> 8), 25, 0, 0xff, 0xff};
+            SERIAL::Reader_ reader(legacy, version == 0 ? 18 : 19, "legacy scrap fixture underflow", true);
+            s_MSG msg{};
+            SERIAL::Read_Message(&reader, &msg, version, world.get());
+            DOCTEST_CHECK_FALSE(reader.Failed());
+            const game::s_star_destination expected = transit ? game::s_star_destination{} :
+                game::s_star_destination{game::e_star_destination::star, *dock};
+            DOCTEST_CHECK(msg.u.scrap_ship.destination == expected);
+            DOCTEST_CHECK((msg.u.scrap_ship.refund_bc == 25));
+            std::array<uint8_t, SERIAL::MESSAGE_BYTES> bytes{};
+            SERIAL::Writer_ writer(bytes.data(), bytes.size(), "keyed scrap overrun");
+            SERIAL::Write_Message(&writer, &msg);
+            SERIAL::Reader_ keyed(bytes.data(), writer.Length(), "keyed scrap underflow", true);
+            SERIAL::Read_Message(&keyed, &msg);
+            DOCTEST_CHECK_FALSE(keyed.Failed());
+            DOCTEST_CHECK(msg.u.scrap_ship.destination == expected);
+        }
+    }
+}
+
 DOCTEST_TEST_CASE("colony slot recovery keeps the first occurrence and restores omitted keys") {
     auto world = std::make_unique<game::s_game_state>();
     const game::id_colony a{10}, b{20};

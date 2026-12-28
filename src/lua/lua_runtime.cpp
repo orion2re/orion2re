@@ -1674,7 +1674,7 @@ namespace orion2re::lua {
         t_lua_result_consumer consume_results,
         void* result_user_data,
         s_lua_result* result, ::game::s_game_state* map_world, uint64_t ship_world,
-        game::internal::s_topology_identity* topology) {
+        game::internal::s_topology_identity* topology, const MAPGEN::s_map_generation* generation) {
         if (runtime == nullptr || result == nullptr ||
             consume_results == nullptr || function_reference == LUA_NOREF ||
             function_reference == LUA_REFNIL) {
@@ -1690,13 +1690,16 @@ namespace orion2re::lua {
         lua_State* lua_state = runtime->lua_state;
         lua_settop(lua_state, 0);
         lua_pushcfunction(lua_state, Invoke_Reference_Results);
+        const auto* prior_generation = runtime->galaxy_generation;
         auto* prior_map_world = runtime->map_world;
         const auto prior_ship_world = runtime->ship_world;
         auto* prior_topology = runtime->topology;
         runtime->map_world = map_world;
         runtime->ship_world = ship_world;
         runtime->topology = topology;
+        runtime->galaxy_generation = generation;
         const int status = lua_pcall(lua_state, 0, 0, 0);
+        runtime->galaxy_generation = prior_generation;
         runtime->map_world = prior_map_world;
         runtime->ship_world = prior_ship_world;
         runtime->topology = prior_topology;

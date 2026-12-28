@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 #include "player_network_serialization.h"
 
 #include "config/config_loader.h"
@@ -271,12 +272,14 @@ namespace NETSTART {
             return 0;
         }
 
-        s_net_pack_network_sync_status sync_status{MOX::nebula_screen_seg != nullptr};
+        uint8_t sync_status[NETPROTO::NETWORK_SYNC_STATUS_BYTES];
+        SERIAL::Writer_ sync_writer(sync_status, sizeof(sync_status), "network sync status overflow");
+        sync_writer.Write_Uint32(MOX::nebula_screen_seg != nullptr);
         if (NETMOX::net.sync_state == NET_SYNC_STATE_CLIENT_SELECT_RACE) {
-            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, &sync_status, sizeof(sync_status));
+            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, sync_status, sizeof(sync_status));
             result = (uint8_t)NETSTART::Net_Select_Race();
         } else if (NETMOX::net.sync_state == NET_SYNC_STATE_CLIENT_PICK_POSITION) {
-            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, &sync_status, sizeof(sync_status));
+            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_NETWORK_SYNC_STATUS, sync_status, sizeof(sync_status));
             result = (uint8_t)NETSTART::Net_Pick_Position();
             if (!result) {
                 NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
@@ -414,7 +417,8 @@ namespace NETSTART {
 
         RUSS::Mox_Update();
 
-        Send_Configured_Setup_Message(NET_PACKET_START_GAME, &msg, sizeof(msg));
+        auto prefix = NETPROTO::Encode_Setup_Prefix(msg);
+        Send_Configured_Setup_Message(NET_PACKET_START_GAME, prefix.data(), prefix.size());
 
         MULTPLAY::Reload_Wait_For_Race_Info();
         MISC::Fade_Into_Screen(MULTPLAY::Draw_Generic_Net_Info_Screen, &unused, 11);
@@ -768,8 +772,8 @@ namespace NETSTART {
         }
 
         NETPROTO::Write_Setup_Version(payload.version_string);
-        Send_Configured_Setup_Message(
-            NET_PACKET_LOAD_GAME_START, &payload, sizeof(payload));
+        auto prefix = NETPROTO::Encode_Setup_Prefix(payload);
+        Send_Configured_Setup_Message(NET_PACKET_LOAD_GAME_START, prefix.data(), prefix.size());
 
         NETMOX::net.host_election_winner_id = NETMOX::net.net_host_id;
         if (orion2re::lua::Network_Lua_Enabled() &&

@@ -33,7 +33,19 @@ namespace game {
             std::views::transform([&state](id_colony key) -> auto& { return *state.colonies.find(key); });
     }
 
-    inline void Place_New_Colony_In_Slot(s_game_state& state, id_colony key) {
+    inline void Place_New_Colony_In_Slot(s_game_state& state, id_colony key, bool reuse_first_hole = false) {
+        if (reuse_first_hole) {
+            const auto row = std::ranges::find_if(state.colony_slots,
+                [&](id_colony existing) { return !state.colonies.contains(existing); });
+            if (row != state.colony_slots.end()) {
+                const auto slot = row - state.colony_slots.begin();
+                std::erase_if(state.reserved_colony_slots, [&](const auto& entry) {
+                    return entry.first == key || entry.second == slot;
+                });
+                *row = key;
+                return;
+            }
+        }
         const auto entry = state.reserved_colony_slots.find(key);
         if (entry != state.reserved_colony_slots.end() &&
             (entry->second >= state.colony_slots.size() || !state.colonies.contains(state.colony_slots[entry->second]))) {

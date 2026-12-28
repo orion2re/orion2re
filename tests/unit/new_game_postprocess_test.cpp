@@ -256,7 +256,7 @@ end)
     CHECK((world.stars.at(key).x == 101));
 }
 
-TEST_CASE("home and planet callbacks share a draft seed without publishing it") {
+TEST_CASE("home and planet callbacks publish their shared draft seed on success") {
     s_postprocess_state state;
     state.Install_Postprocessor(R"lua(
 events.on("new_game.home_system_generated", function(event)
@@ -268,16 +268,19 @@ events.on("planet.generated", function(event)
     assert(game.rng:get_seed() == 0x43)
     assert(game.rng:integer(0, 1) == 1)
     assert(game.rng:get_seed() ~= 0x43)
+    storage.expected_seed = game.rng:get_seed()
   end
 end)
 events.on("new_game.postprocess", function()
-  assert(game.rng:get_seed() == 0x12345678)
+  assert(game.rng:get_seed() == storage.expected_seed)
 end)
 )lua");
     bool succeeded = false;
     REQUIRE(MAPGEN::Finalize_Configured_New_Game(&succeeded, state.generation.get()));
     REQUIRE(succeeded);
-    CHECK(game_random::Get_Random_Seed() == 0x12345678u);
+    auto expected = uint32_t{0x43};
+    game_random::Random_From_Seed(expected, 1);
+    CHECK(game_random::Get_Random_Seed() == expected);
 }
 
 TEST_CASE("starting reveal uses the postprocessed galaxy") {

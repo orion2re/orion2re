@@ -1293,6 +1293,8 @@ namespace SAVEGAME {
         bool found_origin = false;
         game::s_multiplayer_creation_budget loaded_creation;
         bool found_creation = false;
+        const uint8_t* legacy_ship_reservations = nullptr;
+        metadata->has_ship_slot_reservations = false;
         config::s_config_snapshot snapshot;
         orion2re::lua::s_lua_save_snapshot lua_snapshot;
         const orion2re::lua::s_lua_save_snapshot* lua_snapshot_ptr = nullptr;
@@ -1373,6 +1375,18 @@ namespace SAVEGAME {
                     }
                     found_lua = true;
                     lua_snapshot_ptr = &lua_snapshot;
+                } else if (metadata->version == GAME_ORIGIN_VERSION &&
+                    section.type == SECTION_TYPE_LEGACY_SHIP_RESERVATIONS) {
+                    if (legacy_ship_reservations || section.flags != 0 ||
+                        section.size != MAX_SHIPS - world.ship_slots.size() ||
+                        !std::all_of(section.data, section.data + section.size, [](uint8_t byte) {
+                            const auto owner = static_cast<int8_t>(byte);
+                            return owner == -1 || (owner >= 0 && owner < MAX_PLAYERS) || owner == NONPLAYER_SHIP_TYPE_ANTARAN;
+                        })) {
+                        if (error_text) *error_text = "Cannot load this save: invalid or duplicate ship slot reservations.";
+                        return fail_after_native_read();
+                    }
+                    legacy_ship_reservations = section.data;
                 } else if (section.type == SECTION_TYPE_ALLOCATION) {
                     if (found_creation || metadata->version < SERIAL::KEYED_STATE_VERSION ||
                         (metadata->game_type != 2 && metadata->game_type != 3) ||
@@ -1487,12 +1501,19 @@ namespace SAVEGAME {
         if (found_creation) {
             game::current_state.creation_budget = loaded_creation;
             game::Clear_Colony_Reservations(game::current_state);
-        } else {
+        } else if (!legacy_ship_reservations || metadata->game_type == 2 || metadata->game_type == 3) {
             ship_slots::Allocate_Reservations(game::current_state, game::current_session.local_player,
                 metadata->game_type, metadata->stardate, saved_ship_extent);
             if (game::current_state.creation_budget.enabled) {
                 game::Fill_Colony_Reservations(game::current_state, game::current_state.player_count, metadata->stardate);
             }
+        }
+        if (legacy_ship_reservations) {
+            for (size_t row = saved_ship_extent; row < MAX_SHIPS; ++row) {
+                game::current_state.spare_ship_owners[row] = factions::From_Legacy(
+                    static_cast<int8_t>(legacy_ship_reservations[row - saved_ship_extent]));
+            }
+            metadata->has_ship_slot_reservations = true;
         }
         game::current_state.stardate = metadata->stardate;
         game::current_state.random_seed = *random_seed;

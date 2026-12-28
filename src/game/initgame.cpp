@@ -394,6 +394,10 @@ namespace INITGAME {
     }
 
     game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner) {
+        return Init_Colony(state, colony_id, planet_id, owner, false);
+    }
+
+    game::id_colony Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner, bool reuse_first_hole) {
         if (owner.id >= MAX_PLAYERS) return game::NO_COLONY;
         auto& planet = state.planets.at(planet_id);
         s_colony colony{.owner = owner, .planet_id = planet_id};
@@ -406,7 +410,7 @@ namespace INITGAME {
             for (const auto& ids : state.colony_reservations) {
                 if (!ids.empty()) state.next_colony_id = std::max(state.next_colony_id, ids.back().id + 1);
             }
-            const auto created = game::Create_Colony(state, colony);
+            const auto created = game::Create_Colony(state, colony, reuse_first_hole);
             if (!created) return game::NO_COLONY;
             colony_id = *created;
         } else {

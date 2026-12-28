@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 
 namespace COMBAT1 {
     int32_t __cdecl Send_Tactical_Combat_Message(game::id_player player, int16_t message_code, int16_t arg1, int16_t arg2, int16_t arg3) {
@@ -27,7 +28,8 @@ namespace COMBAT1 {
             (int)MOX::combat_turn,
             MOX::cur_ship,
             (int)MOX::cur_ptr);
-        return NETMOX::Mox_Send_Message(net_id, TACTICAL_NET_PACKET_ACTION, &combat_msg, sizeof(combat_msg));
+        auto bytes = NETPROTO::Encode_Tactical_Action(combat_msg);
+        return NETMOX::Mox_Send_Message(net_id, TACTICAL_NET_PACKET_ACTION, bytes.data(), bytes.size());
     }
 
     int32_t Send_Combat_Side_Wait_Message(game::id_player player) {
