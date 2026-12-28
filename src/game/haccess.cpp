@@ -530,7 +530,7 @@ namespace HACCESS {
     static const s_ship_data* Find_Selected_Owned_Ship(const s_ship_node& node, int16_t ship_type_filter) {
         if (!node.selected) return nullptr;
         const auto* ship = game::Find_Legacy_Ship_At_Row(game::current_state, node.ship_idx);
-        return ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() && ship->status < 3 &&
+        return ship && factions::Legacy_Code(ship->owner) == MOX::Legacy_Local_Player_Slot() &&
             (ship_type_filter == 0xFF || ship->d.ship_type == ship_type_filter) ? ship : nullptr;
     }
 

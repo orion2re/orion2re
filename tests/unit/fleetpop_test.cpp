@@ -153,6 +153,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet selection distinguishes node and
     DOCTEST_CHECK((HACCESS::Selected_Fleet_Ship_Keys(SHIP_TYPE_TRANSPORT) == std::vector{first, second}));
     DOCTEST_CHECK(HACCESS::Selected_Fleet_Ship_Keys(SHIP_TYPE_OUTPOST).empty());
     DOCTEST_CHECK((HACCESS::Selected_Stack_Ship_Keys(0) == std::vector{second, first}));
+
+    // Selection does not apply action-specific ship status rules.
+    state.ships.at(second).status = 3;
+    DOCTEST_CHECK((HACCESS::Selected_Fleet_Ship_Keys(SHIP_TYPE_TRANSPORT) == std::vector{first, second}));
+    DOCTEST_CHECK((HACCESS::Selected_Stack_Ship_Keys(0) == std::vector{second, first}));
+
     MOX::ship_node[2].next_node = 1;
     DOCTEST_CHECK(HACCESS::Selected_Stack_Ship_Keys(0).empty());
 }
