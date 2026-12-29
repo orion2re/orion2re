@@ -173,9 +173,11 @@ namespace CMBTFIR2 {
 
     int16_t __cdecl Crew_Attack_Bonus(int16_t ship_idx);
 
-    int16_t __cdecl Get_Fleet_Engineer_Bonus(game::owner_slot owner);
+    int16_t Get_Fleet_Engineer_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner);
 
     void __cdecl Repair_Combat_Ship(int16_t ship_idx, int16_t amount);
+    void Repair_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t amount, bool in_nebula);
 
     void __cdecl Clear_Internal_Space(s_combat_data* combat_data);
 

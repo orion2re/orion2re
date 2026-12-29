@@ -22,7 +22,7 @@ namespace game {
     inline std::optional<s_combat_ship_order> received_combat_order;
 
     inline const s_combat_ship_order* Received_Combat_Order(const s_game_state& state, int star_row) {
-        return &state == &current_state && received_combat_order &&
+        return received_combat_order &&
             received_combat_order->destination == Destination_At_Row(state, star_row)
             ? &*received_combat_order : nullptr;
     }

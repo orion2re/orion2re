@@ -180,10 +180,6 @@ namespace COMBAT1 {
         return winner;
     }
 
-    void Reset_Strict_Combat_Sequence() {
-        Reset_Strict_Combat_Sequence(game::current_combat);
-    }
-
     void Reset_Strict_Combat_Sequence(game::s_combat_context& combat) {
         combat.strict_wait_stage = false;
         std::ranges::fill(combat.strict_ship_waited, false);

@@ -2,10 +2,6 @@
 
 namespace CONTACT {
 
-    void __cdecl Compute_Contacts() {
-        Compute_Contacts(game::current_state);
-    }
-
     void Compute_Contacts(game::s_game_state& world) {
         uint8_t old_contacts[MAX_PLAYERS][MAX_PLAYERS];
 

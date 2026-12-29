@@ -2713,15 +2713,14 @@ DOCTEST_TEST_CASE("orbital stations and Antares defenses build from the supplied
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
-DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satellites in the supplied world") {
+DOCTEST_TEST_CASE("tactical aftermath settles ships, officers and captured satellites") {
     test::s_game_state fixture;
     constexpr game::id_player attacker{0}, defender{1};
     constexpr game::id_ship lost{90000}, survivor{90001}, enemy{90002};
     const auto captain = leader_slots::Decode(0);
     const auto attacking = factions::From_Player(attacker);
     const auto defending = factions::From_Player(defender);
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& state = *draft;
+    auto& state = game::current_state;
     state.player_count = 2;
     state.stardate = 35000;
     state.random_seed = 141;
@@ -2763,7 +2762,8 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     state.ships.at(lost).officer_id = captain;
     game::Set_Leader_Ship(officer, state.ships.at(lost), -1);
 
-    std::array<s_combat_data, 4> units{};
+    std::array<s_combat_data, 5> arena_units{};
+    auto units = std::span(arena_units).subspan<1>();
     for (auto& unit : units) unit.officer_id = game::NO_LEADER;
     units[0].ship_id = lost;
     units[0].owner = units[0].previous_owner = attacking;
@@ -2777,14 +2777,6 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     units[1].drive_max_hits = units[1].shield_max_hits = 20;
     units[1].drive_current_hits = 15;
     units[1].shield_current_hits = 10;
-    int expected_drive_damage = 25;
-    DOCTEST_SUBCASE("detached writeback preserves immobilizing drive damage") {
-        units[1].ftl_type = DRIVE_NUCLEAR_DRIVE;
-        units[1].combat_speed_base = 4;
-        units[1].current_speed = 0;
-        units[1].drive_current_hits = 10;
-        expected_drive_damage = 50;
-    }
     units[2].ship_id = enemy;
     units[2].owner = units[2].previous_owner = defending;
     units[2].unit_status = 5;
@@ -2794,23 +2786,32 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     units[3].previous_owner = defending;
     units[3].ftl_type = DRIVE_NO_DRIVE;
 
-    auto repaired = std::make_unique<game::s_game_state>(state);
-    repaired->players[attacker.id].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] = TECH_RESEARCH_STATUS_RESEARCHED;
-    auto repaired_units = units;
-    game::current_state = state;
-    game_random::Set_Random_Seed(17);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    const COMBINIT::s_tactical_aftermath aftermath{
-        .destination = {game::e_star_destination::star, *star}, .colony = colony,
-        .attacker = attacking, .defender = defending, .winner = 1, .biological_weapons = true,
-        .capture_satellites = true,
-    };
-    const auto captured = COMBINIT::Apply_Tactical_Aftermath(state, units, aftermath);
-    const auto repaired_capture = COMBINIT::Apply_Tactical_Aftermath(*repaired, repaired_units, aftermath);
+    bool repairs = false;
+    DOCTEST_SUBCASE("normal damage is written back") {}
+    DOCTEST_SUBCASE("advanced damage control repairs the survivor") {
+        state.players[attacker.id].tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] = TECH_RESEARCH_STATUS_RESEARCHED;
+        repairs = true;
+    }
+    test::s_saved_value saved_combat_data{MOX::combat_data};
+    test::s_saved_value saved_ship_count{MOX::combat_total_ship_count};
+    test::s_saved_value saved_colony{MOX::cmbt_colony_id};
+    test::s_saved_value saved_attacker{MOX::attacking_faction};
+    test::s_saved_value saved_defender{MOX::defending_faction};
+    test::s_saved_value saved_bio{MOX::bio_weapon_flag};
+    test::s_saved_value saved_real{COMBINIT::real_attack_flag};
+    test::s_saved_value saved_capture{COMBINIT::satellite_capture_enabled};
+    MOX::combat_data = arena_units.data();
+    MOX::combat_total_ship_count = arena_units.size();
+    MOX::cmbt_colony_id = colony;
+    MOX::attacking_faction = attacking;
+    MOX::defending_faction = defending;
+    MOX::bio_weapon_flag = 1;
+    COMBINIT::real_attack_flag = 0;
+    COMBINIT::satellite_capture_enabled = 1;
+    COMBINIT::Reset_Satellite_Capture();
+    COMBINIT::End_Of_Combat(game::Star_Row(state, *star), 0, 1);
 
-    DOCTEST_CHECK(captured.colony_idx == colony);
-    DOCTEST_CHECK(captured.building_idx == BUILDING_STAR_BASE);
-    DOCTEST_CHECK(repaired_capture.building_idx == captured.building_idx);
+    DOCTEST_CHECK(COMBINIT::Take_Captured_Satellite(colony) == BUILDING_STAR_BASE);
     DOCTEST_CHECK(state.colonies.at(colony).buildings[BUILDING_STAR_BASE] == 0);
     DOCTEST_CHECK(int(state.ships.at(lost).status) == 5);
     DOCTEST_CHECK(int(state.ships.at(enemy).status) == 5);
@@ -2821,17 +2822,11 @@ DOCTEST_TEST_CASE("resolved tactical outcomes settle ships, officers and satelli
     DOCTEST_CHECK(state.ships.at(survivor).crew_experience == 1);
     DOCTEST_CHECK(state.players[attacker.id].ship_war_losses[defender.id] == 2);
     DOCTEST_CHECK(state.players[defender.id].ship_war_losses[attacker.id] == 8);
-    DOCTEST_CHECK(state.ships.at(survivor).structural_damage == 3);
-    DOCTEST_CHECK(state.ships.at(survivor).drive_damage_percent == expected_drive_damage);
-    DOCTEST_CHECK(state.ships.at(survivor).shield_damage_percent == 50);
-    DOCTEST_CHECK(repaired->ships.at(survivor).structural_damage == 0);
-    DOCTEST_CHECK(repaired->ships.at(survivor).drive_damage_percent == 0);
-    DOCTEST_CHECK(repaired->ships.at(survivor).shield_damage_percent == 0);
+    DOCTEST_CHECK(state.ships.at(survivor).structural_damage == (repairs ? 0 : 3));
+    DOCTEST_CHECK(state.ships.at(survivor).drive_damage_percent == (repairs ? 0 : 25));
+    DOCTEST_CHECK(state.ships.at(survivor).shield_damage_percent == (repairs ? 0 : 50));
     DOCTEST_CHECK(state.random_seed != 141);
-    DOCTEST_CHECK(state.random_seed == repaired->random_seed);
     DOCTEST_CHECK(state.players[defender.id].relations[attacker.id] < 0);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
 DOCTEST_TEST_CASE("native starting player setup keeps identity, technology and diplomacy in the supplied world") {

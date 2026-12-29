@@ -399,7 +399,7 @@ DOCTEST_TEST_CASE("intermediate initiative maintenance applies only to TWF ships
     TEST_COMBINIT::Set_Maintenance_Ship_(2, false);
 
     COMBINIT::Recharge_Shields(true);
-    COMBINIT::Repair_All_Combat_Ships(true);
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat, true);
 
     DOCTEST_CHECK(TEST_COMBINIT::Shield_Arc_Total_(1) == 3);
     DOCTEST_CHECK(TEST_COMBINIT::Shield_Arc_Total_(2) == 0);
@@ -562,7 +562,7 @@ DOCTEST_TEST_CASE("regeneration remains disabled by default") {
     TEST_COMBAT_REPAIR::Reset_();
     TEST_COMBAT_REPAIR::Set_Special_(0, SPECIAL_REGENERATION);
 
-    COMBINIT::Repair_All_Combat_Ships();
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Count_(0) == 0);
 }
@@ -595,7 +595,7 @@ DOCTEST_TEST_CASE("working regeneration uses its configured repair rate") {
     COMBINIT::repair_rate.regen = 27;
     TEST_COMBAT_REPAIR::Set_Special_(0, SPECIAL_REGENERATION);
 
-    COMBINIT::Repair_All_Combat_Ships();
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Amount_(0) == 27);
 }
@@ -609,7 +609,7 @@ DOCTEST_TEST_CASE("regeneration is additive with other repair sources") {
     TEST_COMBAT_REPAIR::Set_Cybernetic_(0);
     TEST_COMBAT_REPAIR::Set_Engineer_Bonus_(0, 4);
 
-    COMBINIT::Repair_All_Combat_Ships();
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Amount_(0) == 35);
 }
@@ -622,7 +622,7 @@ DOCTEST_TEST_CASE("Cybernetic repair rate uses the complete unsigned byte domain
         COMBINIT::repair_rate.cyber = rate;
         TEST_COMBAT_REPAIR::Set_Cybernetic_(0);
 
-        COMBINIT::Repair_All_Combat_Ships();
+        COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
         DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Count_(0) == (rate != 0));
         if (rate != 0) {
@@ -640,7 +640,7 @@ DOCTEST_TEST_CASE("unsigned repair sources accumulate without low-word wrapping"
     TEST_COMBAT_REPAIR::Set_Cybernetic_(0);
     TEST_COMBAT_REPAIR::Set_Engineer_Bonus_(0, 4);
 
-    COMBINIT::Repair_All_Combat_Ships();
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Amount_(0) == 769);
 }
@@ -651,7 +651,7 @@ DOCTEST_TEST_CASE("repair accumulation saturates at the repair API boundary") {
     TEST_COMBAT_REPAIR::Set_Cybernetic_(0);
     TEST_COMBAT_REPAIR::Set_Engineer_Bonus_(0, INT16_MAX);
 
-    COMBINIT::Repair_All_Combat_Ships();
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Amount_(0) == INT16_MAX);
 }
@@ -662,7 +662,7 @@ DOCTEST_TEST_CASE("damaged regeneration does not repair") {
     TEST_COMBAT_REPAIR::Set_Special_(0, SPECIAL_REGENERATION);
     TEST_COMBAT_REPAIR::Damage_Special_(0, SPECIAL_REGENERATION);
 
-    COMBINIT::Repair_All_Combat_Ships();
+    COMBINIT::Repair_All_Combat_Ships(game::current_state, game::current_combat);
 
     DOCTEST_CHECK(TEST_COMBAT_REPAIR::Repair_Count_(0) == 0);
 }

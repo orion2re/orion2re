@@ -396,29 +396,28 @@ namespace council {
         return total;
     }
 
-    template<class Emit>
-    static void Cast_Automatic_Ballots(game::s_game_state& state, game::id_player local,
-        std::span<const game::id_player, 2> nominees, std::span<const game::id_player> members,
-        std::span<const int16_t> weights, std::span<const int16_t, 2> nominee_weights, Emit emit) {
+    void __cdecl Council_Votes() {
+        auto& state = game::current_state;
+        const auto local = MOX::local_player;
+        const std::span<const game::id_player, 2> nominees{council_nominee_};
+        const std::span<const game::id_player> members{council_members, council_total_members};
+        const std::span<const int16_t> weights{council_member_votes, council_total_members};
         for (size_t i = 0; i < members.size(); ++i) {
             const auto voter = members[i];
             if (voter != local && voter != nominees[0] && voter != nominees[1]) {
-                emit(voter, Choose_NPC_Ballot(state, voter, nominees), weights[i]);
+                const auto choice = Choose_NPC_Ballot(state, voter, nominees);
+                council_vote_cast = weights[i];
+                council_voter = voter;
+                Council_Vote_Result(choice, voter);
             }
         }
         for (int8_t i = 0; i < 2; ++i) {
-            if (nominees[i] != local) emit(nominees[i], nominee_weights[i] >= 1 ? i + 1 : 0, nominee_weights[i]);
+            if (nominees[i] != local) {
+                council_vote_cast = council_nominee_votes[i];
+                council_voter = nominees[i];
+                Council_Vote_Result(council_vote_cast >= 1 ? i + 1 : 0, council_voter);
+            }
         }
-    }
-
-    void __cdecl Council_Votes() {
-        Cast_Automatic_Ballots(game::current_state, MOX::local_player, council_nominee_,
-            {council_members, council_total_members}, {council_member_votes, council_total_members}, council_nominee_votes,
-            [](game::id_player voter, int8_t choice, int16_t weight) {
-                council_vote_cast = weight;
-                council_voter = voter;
-                Council_Vote_Result(choice, voter);
-            });
         Council_Player_Vote();
     }
 
@@ -581,44 +580,6 @@ namespace council {
         diplomac::Break_Tribute(state, opposition, local);
         diplomac::Break_Treaties(state, opposition, local);
         diplomac::Declare_War(state, opposition, local);
-    }
-
-    bool Run_Meeting(game::s_game_state& state, game::id_player local, const s_meeting_policy& policy,
-        const game::s_tech_grant_context& tech_grant) {
-        if (!policy.ballot || !policy.accept_ruling || state.player_count <= 0 || state.player_count > MAX_PLAYERS ||
-            local.id >= static_cast<unsigned>(state.player_count) || state.players[local.id].eliminated ||
-            !Meeting_Is_Due(state, policy.schedule)) return false;
-        const auto turn_offset = state.stardate - 35000;
-        const auto nominate = [&](game::id_player excluded) {
-            auto fallback = game::NO_PLAYER;
-            for (int16_t i = 0; i < state.player_count; ++i) {
-                if (!state.players[i].eliminated && state.players[i].id != excluded) {
-                    fallback = state.players[i].id;
-                    break;
-                }
-            }
-            return Select_Nominee(state, excluded, fallback);
-        };
-        const auto first = nominate(game::NO_PLAYER);
-        const game::id_player nominees[]{first, nominate(first)};
-        game::id_player members[MAX_PLAYERS]{};
-        int16_t weights[MAX_PLAYERS]{}, nominee_weights[2]{}, totals[2]{};
-        const auto count = Collect_Members(state, nominees, members);
-        const auto eligible_votes = Weigh_Slate(state, nominees, {members, count}, {weights, count}, nominee_weights);
-        state.council.phase = game::e_council_phase::convened;
-        Cast_Automatic_Ballots(state, local, nominees, {members, count}, {weights, count}, nominee_weights,
-            [&](game::id_player voter, int8_t choice, int16_t weight) { Record_Ballot(state, voter, choice, weight, nominees, totals); });
-        const auto weight = Get_Num_Votes(state, local);
-        const auto choice = policy.ballot(state, local, std::span<const game::id_player, 2>{nominees});
-        Record_Ballot(state, local, choice >= 0 && choice <= 2 ? choice : 0, weight, nominees, totals);
-        const auto winner = Resolve_Ballots(state, local, eligible_votes, nominees, totals);
-        if (winner >= 0) {
-            if (policy.accept_ruling(state, local, nominees[winner])) Record_Accepted_Winner(state, nominees[winner]);
-            else Settle_Rejected_Ruling(state, local, Rejection_Leader(local, nominees, winner), tech_grant);
-        }
-        state.report_progress.something_interesting_happened[local.id] = 1;
-        state.council.next_meeting_turn = static_cast<int16_t>(turn_offset + policy.schedule.meeting_interval);
-        return true;
     }
 
     void Council_Accept_Ruling() {

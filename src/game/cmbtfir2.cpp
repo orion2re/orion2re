@@ -373,19 +373,19 @@ namespace CMBTFIR2 {
         return max_bonus;
     }
 
-    int16_t __cdecl Get_Fleet_Engineer_Bonus(game::owner_slot owner) {
+    int16_t Get_Fleet_Engineer_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int16_t max_bonus = 0;
 
-        if (MOX::combat_total_ship_count <= 0) {
+        if (combat.combat_total_ship_count <= 0) {
             return max_bonus;
         }
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-            s_combat_data* ship = &MOX::combat_data[i];
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto* ship = &combat.combat_data[i];
 
             if (ship->owner == owner && ship->is_captured == 0 && ship->unit_status == 0) {
                 if (ship->officer_id != game::NO_LEADER) {
-                    int16_t current_bonus = CMBTFIR2::Engineer_Bonus(ship->officer_id);
+                    int16_t current_bonus = CMBTFIR2::Engineer_Bonus(world, ship->officer_id);
                     if (current_bonus > max_bonus) {
                         max_bonus = current_bonus;
                     }

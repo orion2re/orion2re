@@ -640,14 +640,14 @@ namespace CMBTFIR2 {
     void __cdecl Clear_Internal_Space(s_combat_data*) {
     }
 
-    int16_t __cdecl Get_Fleet_Engineer_Bonus(game::owner_slot owner) {
+    int16_t Get_Fleet_Engineer_Bonus(const game::s_game_state&, const game::s_combat_context&, game::owner_slot owner) {
         const auto player_idx = owner.code;
         return player_idx >= 0 && player_idx < MAX_PLAYERS
             ? engineer_bonus[player_idx]
             : 0;
     }
 
-    void __cdecl Repair_Combat_Ship(int16_t ship_idx, int16_t amount) {
+    void Repair_Combat_Ship(const game::s_game_state&, game::s_combat_context&, int16_t ship_idx, int16_t amount, bool) {
         repair_count[ship_idx]++;
         repair_amount[ship_idx] = amount;
     }

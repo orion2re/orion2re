@@ -119,15 +119,13 @@ namespace COMBAT {
                     int damage_roll = game_random::Random(world, (max_damage - min_damage) + 1);
                     int final_damage = min_damage + damage_roll - 1;
 
-                    if (&world == &game::current_state) {
-                        orion2re::lua::game::s_combat_beam_damage_context context;
-                        context.attacker = qships[attacker_idx].player;
-                        context.target = qships[target_idx].player;
-                        context.weapon_id = beam_weapon_id;
-                        context.beam_ordinal = static_cast<std::uint16_t>(i + 1);
-                        context.beam_count = static_cast<std::uint16_t>(beam_weapon_count);
-                        final_damage = orion2re::lua::game::Modify_Combat_Beam_Damage(&context, final_damage);
-                    }
+                    orion2re::lua::game::s_combat_beam_damage_context context;
+                    context.attacker = qships[attacker_idx].player;
+                    context.target = qships[target_idx].player;
+                    context.weapon_id = beam_weapon_id;
+                    context.beam_ordinal = static_cast<std::uint16_t>(i + 1);
+                    context.beam_count = static_cast<std::uint16_t>(beam_weapon_count);
+                    final_damage = orion2re::lua::game::Modify_Combat_Beam_Damage(&context, final_damage);
 
                     Apply_Damage_To_Qship(qships[target_idx], (int16_t)final_damage);
 

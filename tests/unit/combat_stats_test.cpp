@@ -294,7 +294,7 @@ namespace TEST_STRICT_COMBAT_SEQUENCE {
         MOX::ship_turn_order[1] = 2;
         MOX::ship_turn_order[2] = 3;
         MOX::ship_turn_order[3] = -10;
-        COMBAT1::Reset_Strict_Combat_Sequence();
+        COMBAT1::Reset_Strict_Combat_Sequence(game::current_combat);
     }
 
     void Set_Classic_() {
@@ -1311,7 +1311,7 @@ DOCTEST_TEST_CASE("strict automatic wait cost is deferred until the wait stage")
 DOCTEST_TEST_CASE("strict sequencing includes ships restored during the wait stage") {
     TEST_STRICT_COMBAT_SEQUENCE::Reset_();
     MOX::ship_turn_order[2] = -10;
-    COMBAT1::Reset_Strict_Combat_Sequence();
+    COMBAT1::Reset_Strict_Combat_Sequence(game::current_combat);
 
     DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_NONE) == 0);
     DOCTEST_REQUIRE(COMBAT1::Select_Next_Strict_Ship(COMBAT_SHIP_ACTION_WAIT) == 0);

@@ -134,7 +134,6 @@ namespace COMBAT1 {
     int16_t __cdecl Ship_Initiative_Value(int16_t ship_idx);
 
     // Resets transient state used by strict two-stage combat sequencing.
-    void Reset_Strict_Combat_Sequence();
     void Reset_Combat_Side_Waits();
 
     // Selects the next strict-mode ship without updating combat presentation.

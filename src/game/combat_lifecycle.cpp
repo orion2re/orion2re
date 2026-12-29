@@ -437,7 +437,7 @@ namespace COMBINIT {
             if (winner == 0) {
                 COMBAT1::Update_Phasing_Cloak_Timers(combat, true);
                 Recharge_Shields(true);
-                Repair_All_Combat_Ships(true);
+                Repair_All_Combat_Ships(game::current_state, combat, true);
                 Refresh_Combat_Stats(true);
                 Reactivate_Combat_Missiles_For_Pass(true);
                 RUSS::Mox_Update();
@@ -457,7 +457,7 @@ namespace COMBINIT {
     void __cdecl End_Of_Turn_Bookeeping() {
         COMBAT1::Update_Phasing_Cloak_Timers(game::current_combat, false);
         Recharge_Shields(false);
-        Repair_All_Combat_Ships(false);
+        Repair_All_Combat_Ships(current_state, game::current_combat, false);
 
         int16_t turn = MOX::combat_turn;
         if (MOX::combat_data->unit_status == 0 &&
@@ -480,43 +480,42 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Repair_All_Combat_Ships(bool time_warp_only) {
+    void Repair_All_Combat_Ships(const game::s_game_state& world, game::s_combat_context& combat, bool time_warp_only) {
         int32_t attacker_bonus;
         int32_t defender_bonus;
 
-        attacker_bonus = CMBTFIR2::Get_Fleet_Engineer_Bonus(MOX::attacking_faction);
-        defender_bonus = CMBTFIR2::Get_Fleet_Engineer_Bonus(MOX::defending_faction);
+        attacker_bonus = CMBTFIR2::Get_Fleet_Engineer_Bonus(world, combat, combat.attacking_faction);
+        defender_bonus = CMBTFIR2::Get_Fleet_Engineer_Bonus(world, combat, combat.defending_faction);
 
-        if (const auto* attacker = player_roster::Find(current_state, factions::Player(MOX::attacking_faction));
+        if (const auto* attacker = player_roster::Find(world, factions::Player(combat.attacking_faction));
             attacker && attacker->traits[TRAIT_CYBERNETIC] != 0) {
             attacker_bonus += repair_rate.cyber;
         }
 
-        if (const auto* defender = player_roster::Find(current_state, factions::Player(MOX::defending_faction));
+        if (const auto* defender = player_roster::Find(world, factions::Player(combat.defending_faction));
             defender && defender->traits[TRAIT_CYBERNETIC] != 0) {
             defender_bonus += repair_rate.cyber;
         }
 
-        for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
+        for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
+            const auto& unit = combat.combat_data[i];
             int32_t repair_amount = 0;
 
-            if (time_warp_only && Does_Combat_Ship_Have_Special(i, SPECIAL_TIME_WARP_FACILITATOR) == 0) {
+            if (time_warp_only && !Has_Operational_Combat_Special(unit, SPECIAL_TIME_WARP_FACILITATOR)) {
                 continue;
             }
 
-            if (MOX::combat_data[i].unit_status == 0 &&
-                MOX::combat_data[i].is_captured == 0 &&
-                !CMBTMOV1::Ship_Is_In_Stasis(i)) {
-                if (COMBINIT::Does_Combat_Ship_Have_Special(i, SPECIAL_AUTOMATED_REPAIR_UNIT) != 0) {
+            if (unit.unit_status == 0 && unit.is_captured == 0 && unit.stasis_source_idx == COMBAT_SHIP_NONE) {
+                if (Has_Operational_Combat_Special(unit, SPECIAL_AUTOMATED_REPAIR_UNIT)) {
                     repair_amount = repair_rate.aru;
                 }
 
                 if (amoeba_regeneration != 0 &&
-                    COMBINIT::Does_Combat_Ship_Have_Special(i, SPECIAL_REGENERATION) != 0) {
+                    Has_Operational_Combat_Special(unit, SPECIAL_REGENERATION)) {
                     repair_amount += repair_rate.regen;
                 }
 
-                if (factions::Legacy_Code(MOX::combat_data[i].owner) == MOX::attacking_faction.code) {
+                if (unit.owner == combat.attacking_faction) {
                     repair_amount += attacker_bonus;
                 } else {
                     repair_amount += defender_bonus;
@@ -526,18 +525,12 @@ namespace COMBINIT {
                     if (repair_amount > INT16_MAX) {
                         repair_amount = INT16_MAX;
                     }
-                    CMBTFIR2::Repair_Combat_Ship(i, (int16_t)repair_amount);
+                    CMBTFIR2::Repair_Combat_Ship(world, combat, i, (int16_t)repair_amount, MOX::in_nebula_flag != 0);
                 }
             }
         }
     }
     static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t live_index);
-
-    static void Change_Battle_Relations(game::s_game_state& state, int16_t change, game::id_player player,
-        game::id_player target, int16_t reason, int16_t star_idx, int16_t losses) {
-        if (&state == &current_state) NETMOX::Russ_Change_Relations(change, player, target, reason, star_idx, losses);
-        else diplomac::Change_Relations(state, change, player, target, reason, star_idx, losses);
-    }
 
     static void Apply_Bio_Weapon_Penalty(game::s_game_state& state, game::id_player player,
         int16_t star_idx, int16_t colony_pop_lost);
@@ -547,17 +540,20 @@ namespace COMBINIT {
             unit.officer_id == game::NO_LEADER;
     }
 
-    static bool Has_Detached_Engineer(const game::s_game_state& state,
-        std::span<const s_combat_data> units, game::owner_slot owner) {
-        return std::ranges::any_of(units, [&](const s_combat_data& unit) {
-            return unit.owner == owner && unit.is_captured == 0 && unit.unit_status == 0 &&
-                unit.officer_id != game::NO_LEADER && CMBTFIR2::Engineer_Bonus(state, unit.officer_id) > 0;
-        });
-    }
+    struct s_tactical_aftermath {
+        game::id_colony colony;
+        game::owner_slot attacker;
+        game::owner_slot defender;
+        int16_t population_lost;
+        int16_t winner;
+        bool biological_weapons;
+        bool real_attack;
+        bool keep_monster_captures;
+        bool capture_satellites;
+    };
 
-    static void Settle_Tactical_Battle(game::s_game_state& state, std::span<s_combat_data> units,
+    static void Settle_Tactical_Battle(game::s_game_state& state, game::s_combat_context& combat, std::span<s_combat_data> units,
         const s_tactical_aftermath& aftermath, int16_t star_idx, s_satellite_capture_state& satellites) {
-        const bool live = &state == &current_state;
         const auto attacker_faction = aftermath.attacker;
         const auto defender_faction = aftermath.defender;
         const auto colony = aftermath.colony;
@@ -581,9 +577,9 @@ namespace COMBINIT {
         const auto victor_player = factions::Player(victor);
 
         for (size_t row = 0; row < units.size(); ++row) {
-            const auto live_index = static_cast<int16_t>(row + 1);
-            if (live) COMBINIT::Init_Special_Devices(live_index);
+            const auto unit_idx = static_cast<int16_t>(row + 1);
             auto* ship = &units[row];
+            Init_Special_Devices(*ship);
 
             if (ship->ship_id == game::NO_SHIP && ship->ftl_type == DRIVE_NO_DRIVE && !Is_Antaran_Reserve(*ship) &&
                 (ship->unit_status == 5 ||
@@ -650,7 +646,7 @@ namespace COMBINIT {
                 const bool repair_unit = struct_::Read_Bit_Field(ship->special_device_flags, SPECIAL_AUTOMATED_REPAIR_UNIT) &&
                     !struct_::Read_Bit_Field(ship->special_device_damage_flags, SPECIAL_AUTOMATED_REPAIR_UNIT);
                 const auto* owner = player_roster::Find(state, factions::Player(ship->owner));
-                if (repair_unit || (live ? CMBTFIR2::Get_Fleet_Engineer_Bonus(ship->owner) > 0 : Has_Detached_Engineer(state, units, ship->owner)) ||
+                if (repair_unit || CMBTFIR2::Get_Fleet_Engineer_Bonus(state, combat, ship->owner) > 0 ||
                     (owner && (owner->tech_applications[TECH_APP_ADVANCED_DAMAGE_CONTROL] == TECH_RESEARCH_STATUS_RESEARCHED ||
                         owner->traits[TRAIT_CYBERNETIC] != 0))) {
                     CMBTFIR2::Clear_Internal_Space(ship);
@@ -673,7 +669,7 @@ namespace COMBINIT {
                     strategic->d.speed = 0;
                 }
 
-                Unload_Combat_Ship(state, *ship, live ? live_index : -1);
+                Unload_Combat_Ship(state, *ship, unit_idx);
             }
         }
 
@@ -693,9 +689,9 @@ namespace COMBINIT {
 
                 if (aftermath.real_attack) {
                     if (colony_pop_lost > 0) {
-                        Change_Battle_Relations(state, -10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
+                        NETMOX::Russ_Change_Relations(-10000, attacking_player, defending_player, 10, star_idx, colony_pop_lost);
                     }
-                    Change_Battle_Relations(state, -15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
+                    NETMOX::Russ_Change_Relations(-15 * defender_losses, attacking_player, defending_player, 11, star_idx, 0);
                 }
             }
         }
@@ -809,15 +805,6 @@ namespace COMBINIT {
         }
     }
 
-    s_satellite_capture_state Apply_Tactical_Aftermath(game::s_game_state& state,
-        std::span<s_combat_data> units, const s_tactical_aftermath& aftermath) {
-        s_satellite_capture_state satellites;
-        if (&state != &current_state) {
-            Settle_Tactical_Battle(state, units, aftermath, game::Destination_Row(state, aftermath.destination), satellites);
-        }
-        return satellites;
-    }
-
     void __cdecl End_Of_Combat(int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner) {
         const s_tactical_aftermath aftermath{
             .colony = MOX::cmbt_colony_id, .attacker = MOX::attacking_faction, .defender = MOX::defending_faction,
@@ -828,14 +815,14 @@ namespace COMBINIT {
         const auto units = MOX::combat_total_ship_count > 1
             ? std::span(MOX::combat_data + 1, static_cast<size_t>(MOX::combat_total_ship_count - 1))
             : std::span<s_combat_data>{};
-        Settle_Tactical_Battle(current_state, units, aftermath, star_idx, satellite_capture_state);
+        Settle_Tactical_Battle(current_state, game::current_combat, units, aftermath, star_idx, satellite_capture_state);
     }
 
     void __cdecl Unload_Combat_Ship(int16_t combat_ship_idx) {
         Unload_Combat_Ship(current_state, MOX::combat_data[combat_ship_idx], combat_ship_idx);
     }
 
-    static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t live_index) {
+    static void Unload_Combat_Ship(game::s_game_state& state, s_combat_data& unit, int16_t unit_idx) {
         const auto strategic_entry = state.ships.find(unit.ship_id);
         auto* strategic = strategic_entry == state.ships.end() ? nullptr : &strategic_entry->second;
         if (!strategic) return;
@@ -843,10 +830,10 @@ namespace COMBINIT {
 
         if (ship.d.combat_speed == 0) {
             unit.drive_current_hits = unit.drive_max_hits;
-        } else if (live_index >= 0) {
+        } else {
             while (unit.current_speed < 1) {
                 unit.drive_current_hits++;
-                unit.current_speed = COMBAT1::Calc_Current_Speed(live_index);
+                unit.current_speed = COMBAT1::Calc_Current_Speed(unit_idx);
             }
         }
 
@@ -888,7 +875,7 @@ namespace COMBINIT {
             const auto& other = state.players[i];
             if (other.objectives != PLAYER_OBJECTIVE_HUMAN && other.id != player) {
                 int16_t change = -(int16_t)game_random::Random(state, 10);
-                Change_Battle_Relations(state, change, player, other.id, 6, star_idx, colony_pop_lost);
+                NETMOX::Russ_Change_Relations(change, player, other.id, 6, star_idx, colony_pop_lost);
             }
         }
     }

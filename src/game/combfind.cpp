@@ -1536,9 +1536,8 @@ namespace COMBFIND {
 
     static e_search_progress Settle_Encounter(game::s_game_state& world, int16_t row, s_star_presence& presence,
         game::owner_slot attacker, game::owner_slot defender, game::id_colony colony,
-        const game::s_combat_fleets& before, s_battle_results& results, const game::s_tech_grant_context& tech_grant,
+        const game::s_combat_fleets& before, s_battle_results& results,
         s_battle_search* search = nullptr) {
-        const bool live = &world == &current_state;
         const auto attacking_player = factions::Player(attacker);
         const auto defending_player = factions::Player(defender);
         const auto combat_result = results.player_info.combat_result;
@@ -1557,8 +1556,8 @@ namespace COMBFIND {
             auto& player = world.players[winner.id];
             player.captured_orion = 1;
             OFFICER::Give_Player_Loknar_Special(world, winner, row, results.info.orion_techs, &results.info.rescued_hero_id,
-                live ? MOX::Tech_Grant_Context() : tech_grant);
-            if (live && player.objectives == PLAYER_OBJECTIVE_HUMAN &&
+                MOX::Tech_Grant_Context());
+            if (player.objectives == PLAYER_OBJECTIVE_HUMAN &&
                 (MOX::game_type == 0 || MOX::game_type == 1 || world.rules.strategic_combat_flag == 0)) {
                 ERIC::Play_Take_Orion_Flic();
                 OFFICER::Rescued_Loknar_Popup(results.info.orion_techs, results.info.rescued_hero_id);
@@ -1589,11 +1588,7 @@ namespace COMBFIND {
             auto survivors = Encounter_Fleets(world, row, attacker, defender);
             if (survivors.attacker.empty()) clear_combat_presence(attacker);
             if (colony != game::NO_COLONY && world.colonies.at(colony).owner != game::NO_PLAYER) {
-                if (live) {
-                    Do_Attacker_Beat_Colony_Stuff(survivors.attacker, attacker, colony, &results, presence, search);
-                } else {
-                    Resolve_Automated_Colony_Victory(world, survivors.attacker, attacker, colony, presence, results, tech_grant);
-                }
+                Do_Attacker_Beat_Colony_Stuff(survivors.attacker, attacker, colony, &results, presence, search);
             }
         }
         return e_search_progress::continue_search;
@@ -1674,7 +1669,7 @@ namespace COMBFIND {
         auto* presence = Current_Presence(search, received_presence);
         if (!presence) exitm::Exit_With_Message("missing combat presence");
         if (Settle_Encounter(world, star_idx, *presence, attacking_owner, defending_owner,
-                colony_idx, fleets, *result, MOX::Tech_Grant_Context(), search) == e_search_progress::stop_search && search) {
+                colony_idx, fleets, *result, search) == e_search_progress::stop_search && search) {
             for (auto& waiting : search->pending) waiting.reset();
         }
 
@@ -1821,8 +1816,7 @@ namespace COMBFIND {
         const auto owner_idx = player.id;
         const auto owner = factions::From_Player(player);
 
-        const bool live = &world == &current_state;
-        if (live && world.players[owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
+        if (world.players[owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
             MOX::game_type >= 0 && MOX::game_type <= 1) {
             GENDRAW::Message_Box(noncombat_ships_destroyed_msg);
         }
@@ -1835,7 +1829,7 @@ namespace COMBFIND {
         }
 
         presence.players[owner_idx].has_player = 0;
-        if (live) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
     }
 
     static void Determine_Retreat_Ships(game::s_game_state& world, s_star_presence& star,
@@ -1889,7 +1883,7 @@ namespace COMBFIND {
                     }
                 }
                 presence[p_idx].has_player = 0;
-                if (&world == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                MAINSCR::Update_Ship_Icons_In_Between_Turns();
                 return;
             }
         }

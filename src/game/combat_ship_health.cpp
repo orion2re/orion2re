@@ -27,8 +27,7 @@ namespace CMBTFIR2 {
             return (int32_t)wrapped;
         }
 
-        int16_t Max_Total_Internal_Space_For_Repair(int16_t ship_idx) {
-            const s_combat_data* ship = &MOX::combat_data[ship_idx];
+        int16_t Max_Total_Internal_Space_For_Repair(const s_combat_data* ship) {
             int64_t total_space =
                 Wrap_Int16(ship->drive_max_hits) / 2;
             total_space += ship->computer_max_hits;
@@ -127,7 +126,12 @@ namespace CMBTFIR2 {
     }
 
     void __cdecl Repair_Combat_Ship(int16_t ship_idx, int16_t amount) {
-        s_combat_data* ship = &MOX::combat_data[ship_idx];
+        Repair_Combat_Ship(game::current_state, game::current_combat, ship_idx, amount, MOX::in_nebula_flag != 0);
+    }
+
+    void Repair_Combat_Ship(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t ship_idx, int16_t amount, bool in_nebula) {
+        auto* ship = &combat.combat_data[ship_idx];
         int16_t armor_hits = 0;
 
         if (ship_idx == 0) {
@@ -146,27 +150,21 @@ namespace CMBTFIR2 {
             return;
         }
 
-        const auto strategic_entry = game::current_state.ships.find(ship->ship_id);
-        const auto* strategic = strategic_entry == game::current_state.ships.end() ? nullptr : &strategic_entry->second;
+        const auto strategic_entry = world.ships.find(ship->ship_id);
+        const auto* strategic = strategic_entry == world.ships.end() ? nullptr : &strategic_entry->second;
+        const int16_t hull_class = COMBINIT::Is_Combat_Satellite(ship)
+            ? COMBINIT::Combat_Satellite_Hull_Class(ship) : ship->size_class;
         if (strategic) {
             armor_hits = INITSHIP::Get_Ship_Armor_Hits(*strategic);
-        } else if (COMBINIT::Is_Combat_Satellite(ship)) {
-            const int16_t hull_class =
-                COMBINIT::Combat_Satellite_Hull_Class(ship);
-            const int16_t hull_armor = TECHDATA::hull_data[hull_class].armor_hp;
-            armor_hits = hull_armor +
-                (int16_t)((int32_t)TECHDATA::armor[ship->armor_type].ships_bonus *
-                    hull_armor / 100);
         } else {
-            const int16_t hull_armor =
-                TECHDATA::hull_data[ship->size_class].armor_hp;
+            const int16_t hull_armor = TECHDATA::hull_data[hull_class].armor_hp;
             armor_hits = hull_armor +
                 (int16_t)((int32_t)TECHDATA::armor[ship->armor_type].ships_bonus *
                     hull_armor / 100);
         }
 
         if (!strategic &&
-            COMBINIT::Does_Combat_Ship_Have_Special(ship_idx, SPECIAL_HEAVY_ARMOR)) {
+            COMBINIT::Has_Operational_Combat_Special(*ship, SPECIAL_HEAVY_ARMOR)) {
             armor_hits *= 3;
         }
 
@@ -183,7 +181,7 @@ namespace CMBTFIR2 {
         }
 
         const int32_t proportional_space =
-            (int32_t)amount * Max_Total_Internal_Space_For_Repair(ship_idx);
+            (int32_t)amount * Max_Total_Internal_Space_For_Repair(ship);
         int32_t pool = Wrap_Int32(
                            (int64_t)proportional_space * systems_repair_percent) /
             10000;
@@ -219,7 +217,7 @@ namespace CMBTFIR2 {
             int32_t needed = ship->shield_max_hits - ship->shield_current_hits;
             int32_t amt = pool < needed ? (int32_t)pool : needed;
             ship->shield_current_hits += amt;
-            ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(ship_idx);
+            ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(*ship, hull_class, in_nebula);
             pool -= amt;
         }
 
@@ -238,7 +236,7 @@ namespace CMBTFIR2 {
                 if (ship->special_hits[special_slot_idx] > 0) {
                     struct_::Clear_Bit_Field(ship->special_device_damage_flags, special_id);
                     if (special_id == SPECIAL_HARD_SHIELDS) {
-                        ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(ship_idx);
+                        ship->shield_arc_max = COMBINIT::Calc_Combat_Shield_Max(*ship, hull_class, in_nebula);
                     }
                 }
                 ++special_slot_idx;

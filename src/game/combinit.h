@@ -313,7 +313,7 @@ namespace COMBINIT {
     void __cdecl Recharge_Shields(bool time_warp_only = false);
     void Recharge_Shields(game::s_combat_context& combat, bool time_warp_only);
     // Applies end-of-turn repairs to all eligible combat ships.
-    void __cdecl Repair_All_Combat_Ships(bool time_warp_only = false);
+    void Repair_All_Combat_Ships(const game::s_game_state& world, game::s_combat_context& combat, bool time_warp_only = false);
     // Reactivates missiles only at the normal round boundary.
     void Reactivate_Combat_Missiles_For_Pass(bool time_warp_only);
     void Reactivate_Combat_Missiles_For_Pass(game::s_combat_context& combat, bool time_warp_only);
@@ -324,25 +324,6 @@ namespace COMBINIT {
     // colony_pop_lost: Population lost during the battle.
     // combat_winner: Tactical combat result code.
     void __cdecl End_Of_Combat(int16_t star_idx, int16_t colony_pop_lost, int16_t combat_winner);
-
-    struct s_tactical_aftermath {
-        game::s_star_destination destination;
-        game::id_colony colony = game::NO_COLONY;
-        game::owner_slot attacker = game::NO_OWNER;
-        game::owner_slot defender = game::NO_OWNER;
-        int16_t population_lost = 0;
-        int16_t winner = 666;
-        bool biological_weapons = false;
-        bool real_attack = false;
-        bool keep_monster_captures = false;
-        bool capture_satellites = false;
-    };
-
-    // Commit resolved tactical units to a detached world. The span excludes the arena's
-    // reserved slot zero; surviving units must already have their final drive hits.
-    // Updates casualty/officer fields in the supplied records and returns any satellite awaiting capture.
-    s_satellite_capture_state Apply_Tactical_Aftermath(game::s_game_state& state,
-        std::span<s_combat_data> units, const s_tactical_aftermath& aftermath);
 
     // Runs a tactical combat encounter and returns the result code.
     // plr1_ships and plr2_ships: ordered strategic ship keys, sorted during combat setup.

@@ -601,6 +601,65 @@ The changes keep the existing screen, settlement, and economy checkpoints.
 | 174 | `combat.h` | No signature changes to combat in this batch. |
 | 175 | `combat1.cpp` | Live tactical driver retains UI, network waits and RNG order. |
 
+### Inventory pass 5: rows 176–225
+
+Reviewed against `bb73ade5`; the inventory below is a historical snapshot.
+This batch retains one campaign and one tactical driver. Save, Lua, and peer
+packet ownership and formats remain unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 176 | `combat1.h` | Drop the implicit strict-sequence reset; callers pass the arena. |
+| 177 | `combat1_boarding.cpp` | Live boarding prompts, messages, and sequencing stay in the screen action. The filter already takes world and arena. |
+| 178 | `combat1_config.cpp` | Shared combat rule settings, not campaign state. |
+| 179 | `combat1_fields.cpp` | Tactical input, drawing, and warnings remain at the screen boundary. |
+| 180 | `combat1_missiles.cpp` | Keep live advance, draw, and impact checkpoints and their order. |
+| 181 | `combat1_turn_order.cpp` | Remove the reset wrapper; comparison and order collection already accept their inputs. |
+| 182 | `combat1_turn_order.h` | Keep the existing arena-taking reset and query declarations. |
+| 183 | `combat_attacks.cpp` | Call the real Lua beam-damage hook at each original hit checkpoint; use its existing authority checks rather than a world-address gate. |
+| 184 | `combat_config.cpp` | Shared rule config. |
+| 185 | `combat_context.h` | The arena owns combat records and turn progress; no new mode or arena added. |
+| 186 | `combat_firing.cpp` | Preserve direct firing, point defense, and the existing live presentation checkpoints. |
+| 187 | `combat_fleets.h` | Host order validity comes from the active order and destination, not the world's address. |
+| 188 | `combat_layout.cpp` | Keep live placement, grid and screen work in tactical setup. |
+| 189 | `combat_lifecycle.cpp` | Repair forwards game/arena inputs. Unload uses the original single-game recovery, engineer and relation rules; remove the detached aftermath runner. |
+| 190 | `combat_network.cpp` | Live send/receive and RNG synchronization are session operations. |
+| 191 | `combat_range.cpp` | Supplied geometry already uses record and arena inputs. Keep live adapters used by screen callers. |
+| 192 | `combat_ship_health.cpp` | Repair uses the passed ship record, strategic roster and nebula flag; retain repair sequence and arithmetic. |
+| 193 | `combat_ship_queries.cpp` | Arena queries already expose explicit inputs; live drivers use the existing convenience calls. |
+| 194 | `combat_ship_state.cpp` | Rule implementations already forward world and arena; preserve direct cloak presentation at expiry. |
+| 195 | `combat_ship_sync.h` | Wire operations use explicit state and readers/writers. |
+| 196 | `combfind.cpp` | Remove the unused alternate encounter-settlement branch. Keep original Orion rewards, colony resolution, and retreat refresh order. Older test-oriented rule paths remain separate work. |
+| 197 | `combfind.h` | Keep the actual battle driver and existing rule query APIs. |
+| 198 | `combfind_config.cpp` | Shared encounter and discovery rules. |
+| 199 | `combfind_results.cpp` | Live result screens retain their seed checkpoint and UI work. |
+| 200 | `combfind_rules.cpp` | Keep record/world rules and their actual live callers. |
+| 201 | `combinit.cpp` | Fleet loading and placement keep their existing setup service checkpoints. |
+| 202 | `combinit.h` | Remove detached aftermath API and carry explicit inputs into repair. |
+| 203 | `combinit_config.cpp` | Static battle and repair settings. |
+| 204 | `compat.cpp` | Platform and path compatibility, not gameplay-world state. |
+| 205 | `compat.h` | Platform API declarations. |
+| 206 | `config_debug.cpp` | Read-only config pane, not campaign rules. |
+| 207 | `config_refresh.cpp` | Installed config/resource refresh lifecycle; keep its side effects. |
+| 208 | `config_refresh.h` | Refresh interface, not a gameplay adapter. |
+| 209 | `consts.h` | Constants only. |
+| 210 | `contact.cpp` | Remove unused implicit-world contact wrapper. |
+| 211 | `contact.h` | Contact rules require the passed world. |
+| 212 | `council.cpp` | Remove the test-only meeting runner and injected ballot emitter. Call the ballot UI directly in the same member/nominee/player order. |
+| 213 | `council.h` | Drop the detached meeting policy; retain explicit vote and outcome rules. |
+| 214 | `council_config.cpp` | Shared Council schedule and rule defaults. |
+| 215 | `council_progression.h` | Durable Council values remain world records. |
+| 216 | `council_queries.h` | Accepted-winner query already takes supplied state. |
+| 217 | `council_serialization.h` | Council codec unchanged. |
+| 218 | `creation_serialization.h` | Creation allowance codec unchanged. |
+| 219 | `debug_entity_editors.cpp` | Live editor applies selected edits to the singleton; popup dispatch is real UI. |
+| 220 | `debug_game_editors.cpp` | Live debug tools operate on the current game, not a second campaign. |
+| 221 | `debug_game_editors.h` | Editor declarations; no world rule migration. |
+| 222 | `debug_game_widgets.cpp` | Record selection widgets and name display remain UI. |
+| 223 | `debug_game_widgets.h` | Keep live UI and existing explicit lookup helpers. |
+| 224 | `debug_overlay.cpp` | Panel registration and draw callbacks are actual overlay interfaces, not migration adapters. |
+| 225 | `debug_overlay.h` | Retain panel registration API. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

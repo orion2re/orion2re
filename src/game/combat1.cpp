@@ -297,7 +297,7 @@ namespace COMBAT1 {
             while (order_idx < MAX_COMBAT_SHIPS) {
                 MOX::ship_turn_order[order_idx++] = -1;
             }
-            Reset_Strict_Combat_Sequence();
+            Reset_Strict_Combat_Sequence(game::current_combat);
 
             RUSS::Mox_Update();
             COMBAT1::start_of_turn = 1;

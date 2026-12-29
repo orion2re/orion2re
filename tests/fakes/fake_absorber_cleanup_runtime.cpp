@@ -54,6 +54,7 @@ namespace TEST_ABSORBER_CLEANUP {
 }
 
 namespace MOX {
+    int16_t in_nebula_flag;
     uint16_t apply_damage_to_planet;
 }
 
@@ -95,7 +96,7 @@ namespace COMBINIT {
                (ship.special_device_damage_flags[special_id / 8] & mask) == 0;
     }
 
-    int16_t __cdecl Calc_Combat_Shield_Max(int16_t) {
+    int16_t Calc_Combat_Shield_Max(const s_combat_data&, int16_t, bool) {
         return 0;
     }
 }
