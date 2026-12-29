@@ -1635,7 +1635,7 @@ namespace COLBLDG {
                 TECH_RESEARCH_STATUS_RESEARCHED) {
                 game::current_state.rules.starting_civilization_level = 2;
             }
-            INITSHIP::Init_Ship_Designs(MOX::local_player);
+            INITSHIP::Init_Ship_Designs(game::current_state, MOX::local_player);
             game::current_state.rules.starting_civilization_level = saved_civilization_level;
             active_prod[0] = -1;
             field_mode = 0;

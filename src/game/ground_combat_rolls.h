@@ -10,7 +10,7 @@ namespace invasion {
 
     inline constexpr s_ground_combat_roll_caps classic_ground_combat_roll_caps{100, 100};
 
-    inline int16_t Roll_Ground_Combat_Bonus(uint8_t cap) {
-        return cap == 0 ? 0 : (int16_t)game_random::Random(cap);
+    inline int16_t Roll_Ground_Combat_Bonus(game::s_game_state& state, uint8_t cap) {
+        return cap == 0 ? 0 : (int16_t)game_random::Random(state, cap);
     }
 } // namespace invasion

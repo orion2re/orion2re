@@ -615,15 +615,15 @@ DOCTEST_TEST_CASE("ground-unit limits use configured planet-size capacity") {
         COLCALC::population_capacity.size[PLANET_SIZE_HUGE] = capacity;
 
         game::current_state.players[0].traits[TRAIT_WARLORD] = 0;
-        DOCTEST_CHECK(invasion::Colony_Infantry_Limit(colony) ==
+        DOCTEST_CHECK(invasion::Colony_Infantry_Limit(game::current_state, colony) ==
                       (capacity / 2 == 0 ? 1 : capacity / 2));
-        DOCTEST_CHECK(invasion::Colony_Tank_Limit(colony) ==
+        DOCTEST_CHECK(invasion::Colony_Tank_Limit(game::current_state, colony) ==
                       (capacity / 4 == 0 ? 1 : capacity / 4));
 
         game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
-        DOCTEST_CHECK(invasion::Colony_Infantry_Limit(colony) ==
+        DOCTEST_CHECK(invasion::Colony_Infantry_Limit(game::current_state, colony) ==
                       (capacity == 0 ? 1 : capacity));
-        DOCTEST_CHECK(invasion::Colony_Tank_Limit(colony) ==
+        DOCTEST_CHECK(invasion::Colony_Tank_Limit(game::current_state, colony) ==
                       (capacity / 2 == 0 ? 1 : capacity / 2));
     }
 

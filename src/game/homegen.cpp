@@ -193,10 +193,6 @@ namespace HOMEGEN {
         Randomize_Home_Worlds(game::current_state, home_star_ids);
     }
 
-    uint16_t Generate_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds) {
-        return Generate_Home_Worlds(game::current_state, MOX::cur_map_scale, food_worlds);
-    }
-
     uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale,
         std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star) {
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || state.stars.size() > MAX_STARS || map_scale <= 0) return 0;

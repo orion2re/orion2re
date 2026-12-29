@@ -37,15 +37,6 @@ namespace INITGAME {
     /** Initializes player records, including race traits, colors, names, and starting tech state. */
     void __cdecl Init_Players();
 
-    struct s_starting_player_names {
-        std::span<const std::string_view> races;
-        // Eight names per stock race, in race order.
-        std::span<const std::string_view> rulers;
-    };
-
-    // Initialize a detached roster using the currently configured native rule tables.
-    bool Init_Players(game::s_game_state& state, const s_starting_player_names& names);
-
     /** Repairs setup preferences without rolling Random; fallback counts must be fixed. */
     int16_t Normalize_New_Game_Player_Count(
         int16_t requested_player_count,
@@ -61,8 +52,7 @@ namespace INITGAME {
 
     // Seed encounters and leaders after native home/start placement, before Lua galaxy publication.
     void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
-        MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
-        const SHIPS::s_nonplayer_placement& placement);
+        MAPGEN::s_generation_rolls& rolls);
 
     // Initialize the native opening economy and fleets in a generated world with founded homeworlds.
     // Existing nebulas require their shared masks to be loaded.

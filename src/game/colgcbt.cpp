@@ -930,7 +930,7 @@ namespace COLGCBT {
                 } else {
                     int16_t ctr = g_ctr;
                     if ((ctr % 6) == 0 || display_fast != 0) {
-                        invasion::Ground_Combat_Round(g_attack_ptr, g_defend_ptr, invasion::settings.roll_random_bonus);
+                        invasion::Ground_Combat_Round(game::current_state, g_attack_ptr, g_defend_ptr, invasion::settings.roll_random_bonus);
                     }
 
                     if (display_fast == 0) {

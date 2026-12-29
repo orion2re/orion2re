@@ -236,9 +236,9 @@ namespace invasion {
         }
     }
 
-    static void Ground_Combat_Round(game::s_game_state& state, s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
-        int16_t roll1 = side1->unit_strengths[(uint8_t)side1->current_troop_type_idx] + (roll_caps.attacker ? (int16_t)game_random::Random(state, roll_caps.attacker) : 0);
-        int16_t roll2 = side2->unit_strengths[(uint8_t)side2->current_troop_type_idx] + (roll_caps.defender ? (int16_t)game_random::Random(state, roll_caps.defender) : 0);
+    void Ground_Combat_Round(game::s_game_state& state, s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
+        int16_t roll1 = side1->unit_strengths[(uint8_t)side1->current_troop_type_idx] + Roll_Ground_Combat_Bonus(state, roll_caps.attacker);
+        int16_t roll2 = side2->unit_strengths[(uint8_t)side2->current_troop_type_idx] + Roll_Ground_Combat_Bonus(state, roll_caps.defender);
 
         side1->round_hit_unit_type = -1;
         side1->round_killed_unit_type = -1;
@@ -279,10 +279,6 @@ namespace invasion {
                 side2->round_hit_unit_type = idx;
             }
         }
-    }
-
-    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps) {
-        Ground_Combat_Round(current_state, side1, side2, roll_caps);
     }
 
     void Resolve_Ground_Combat(game::s_game_state& state, s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps) {

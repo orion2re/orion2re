@@ -1,10 +1,6 @@
 #include "pch.h"
 
 namespace invasion {
-    int32_t __cdecl Colony_Infantry_Limit(s_colony* colony) {
-        return Colony_Infantry_Limit(game::current_state, colony);
-    }
-
     int32_t Colony_Infantry_Limit(const game::s_game_state& state, const s_colony* colony) {
         int32_t limit =
             COLCALC::population_capacity.size[state.planets.at(colony->planet_id).size];
@@ -35,10 +31,6 @@ namespace invasion {
         return count / 5;
     }
 
-    int16_t __cdecl Colony_Infantry_Barracks_Limit(s_colony* colony) {
-        return Colony_Infantry_Barracks_Limit(game::current_state, colony);
-    }
-
     int16_t Colony_Infantry_Barracks_Limit(const game::s_game_state& state, const s_colony* colony) {
         int32_t limit = (uint8_t)colony->n_pops;
 
@@ -51,10 +43,6 @@ namespace invasion {
         }
 
         return (int16_t)limit;
-    }
-
-    int __cdecl Colony_Tank_Barracks_Limit(s_colony* colony) {
-        return Colony_Tank_Barracks_Limit(game::current_state, colony);
     }
 
     int Colony_Tank_Barracks_Limit(const game::s_game_state& state, const s_colony* colony) {
@@ -72,10 +60,6 @@ namespace invasion {
         }
 
         return limit;
-    }
-
-    int32_t __cdecl Colony_Tank_Limit(s_colony* colony) {
-        return Colony_Tank_Limit(game::current_state, colony);
     }
 
     int32_t Colony_Tank_Limit(const game::s_game_state& state, const s_colony* colony) {

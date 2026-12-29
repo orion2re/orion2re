@@ -73,7 +73,7 @@ DOCTEST_TEST_CASE_FIXTURE(Ground_Combat_Fixture, "default invasion rounds match 
             side.unit_hps[UNIT_MARINES] = 1;
         }
         game_random::Set_Random_Seed(seed);
-        invasion::Ground_Combat_Round(&sides[0], &sides[1], invasion::settings.roll_random_bonus);
+        invasion::Ground_Combat_Round(game::current_state, &sides[0], &sides[1], invasion::settings.roll_random_bonus);
 
         DOCTEST_CHECK((sides[0].unit_counts[UNIT_MARINES] == (attacker_roll > defender_roll)));
         DOCTEST_CHECK((sides[1].unit_counts[UNIT_MARINES] == (defender_roll > attacker_roll)));
@@ -89,7 +89,7 @@ DOCTEST_TEST_CASE_FIXTURE(Ground_Combat_Fixture, "zero roll caps keep simultaneo
     constexpr uint32_t seed = 0x1234;
     game_random::Set_Random_Seed(seed);
 
-    invasion::Ground_Combat_Round(&sides[0], &sides[1], {0, 0});
+    invasion::Ground_Combat_Round(game::current_state, &sides[0], &sides[1], {0, 0});
 
     DOCTEST_CHECK((sides[0].current_unit_damage == 1));
     DOCTEST_CHECK((sides[1].current_unit_damage == 1));

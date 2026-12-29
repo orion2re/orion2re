@@ -354,7 +354,7 @@ DOCTEST_TEST_CASE("tactical initialization fills all six persistent designs") {
     players[kPlayer].objectives = PLAYER_OBJECTIVE_HUMAN;
     game::current_state.rules.starting_civilization_level = 2;
 
-    INITSHIP::Init_Ship_Designs(kPlayerId);
+    INITSHIP::Init_Ship_Designs(game::current_state, kPlayerId);
 
     for (int16_t design_idx = 0; design_idx < SHIP_SIZE_COUNT; ++design_idx) {
         DOCTEST_CHECK(players[kPlayer].ship_designs[design_idx].size == design_idx);

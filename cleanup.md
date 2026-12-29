@@ -776,6 +776,64 @@ geometry callers supply the existing records without introducing a second world.
 | 324 | `global.cpp` | Fixed text storage only. |
 | 325 | `global.h` | Fixed text declaration only. |
 
+### Inventory pass 8: rows 326–375
+
+Reviewed against `1e14d94d`. Keep the production setup sequence, real Lua
+publication, and the order and count of ground combat draws.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 326 | `graphics.cpp` | Window, clipping and rendering state are presentation. |
+| 327 | `graphics.h` | Rendering interfaces unchanged. |
+| 328 | `ground_combat_rolls.h` | Share the world-taking roll helper; a zero cap still consumes no draw. |
+| 329 | `ground_unit_limits.cpp` | Remove unused and test-only implicit-world wrappers; retain capacity arithmetic. |
+| 330 | `haccess.cpp` | Keep explicit roster/relocation queries and their live callers; no broad conversion of the UI helpers. |
+| 331 | `haccess.h` | Keep existing world-taking rules and live screen declarations. |
+| 332 | `harold.cpp` | Keep generation's explicit planet and wormhole queries and the live resource/dialog paths. |
+| 333 | `harold.h` | Existing explicit queries and live UI surface unchanged. |
+| 334 | `harold_queries.cpp` | Keep current-session visibility and coordinate queries with their live callers. |
+| 335 | `history_metadata.h` | Durable state record, no lookup or service gate. |
+| 336 | `history_serialization.h` | Preserve save and peer history encoding. |
+| 337 | `homegen.cpp` | Remove unused implicit generation entry point. Existing progress, resource workspace, climate retry and companion handling are not consolidated in this patch. |
+| 338 | `homegen.h` | Keep the generation API with explicit world and work inputs. |
+| 339 | `homegen_planets.cpp` | Retain placement order and shared screen scratch/companion state until their paired generation paths are consolidated. |
+| 340 | `hotpop.cpp` | Live hotseat setup owns its actual selections and prompts. |
+| 341 | `hotpop.h` | Hotseat screen interface unchanged. |
+| 342 | `info.cpp` | Keep live history and information screen behavior. |
+| 343 | `info.h` | Information screen declarations only. |
+| 344 | `info_config.cpp` | Installed screen configuration. |
+| 345 | `init.cpp` | Process startup, drivers and buffers stay at the runtime boundary. |
+| 346 | `init.h` | Initialization declarations unchanged. |
+| 347 | `initgame.cpp` | Run encounter seeding once, with original service checkpoints and reads of session preferences; keep the Lua generation handoff. |
+| 348 | `initgame.h` | Remove the detached roster API and encounter-mode inputs. |
+| 349 | `initgame_config.cpp` | Installed starting settings only. |
+| 350 | `initgame_rules.cpp` | Remove the alternate supplied-name roster path. Preserve actual naming, RNG, setup hooks and diplomatic initialization. |
+| 351 | `initship.cpp` | Keep the original tactical setup coordinate changes without checking the world's address. |
+| 352 | `initship.h` | Remove the implicit initial design entry point; callers pass the world. |
+| 353 | `initship_config.cpp` | Installed ship-rule settings. |
+| 354 | `initship_config_validation.cpp` | Validates configuration records; not a game-state path. |
+| 355 | `internal_state_debug.cpp` | Keep live debugger state and editor actions. |
+| 356 | `invasion.cpp` | Ground round uses explicit world and shared attacker/defender roll sequence. Satellite and grant-context handling unchanged. |
+| 357 | `invasion.h` | Declare the explicit ground round and retain only the world-taking limit rules. |
+| 358 | `invasion_config.cpp` | Installed combat caps and rules. |
+| 359 | `jim.cpp` | Keep localized input and text presentation dependencies at their live UI boundary. |
+| 360 | `jim.h` | Text and input interfaces unchanged. |
+| 361 | `ken.cpp` | Keep resource and live diplomacy presentation; NPC setup already accepts state. |
+| 362 | `ken.h` | Keep explicit roster setup and live screen declarations. |
+| 363 | `key.cpp` | Real input event boundary. |
+| 364 | `key.h` | Key input interface only. |
+| 365 | `lbx_types.h` | Resource layout definitions. |
+| 366 | `leader_data.h` | Durable leader record. |
+| 367 | `leader_serialization.h` | Preserve explicit codec inputs and legacy format handling. |
+| 368 | `leader_slots.h` | Typed slot conversion only. |
+| 369 | `legacy_ids.h` | Keep typed ID/legacy slot conversions. |
+| 370 | `legacy_ship_location_codec.h` | Preserve legacy positional import representation. |
+| 371 | `legacy_sort.cpp` | Keep inherited ordering and tie behavior. |
+| 372 | `legacy_sort.h` | Generic sort comparison is not a migration callback. |
+| 373 | `line.cpp` | Drawing primitives and clipping. |
+| 374 | `line.h` | Drawing interfaces only. |
+| 375 | `list.cpp` | Keep live list rendering and selection. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

@@ -423,7 +423,8 @@ namespace invasion {
         side_b->combat_modifiers.difficulty_bonus = 2;
     }
 
-    void __cdecl Ground_Combat_Round(
+    void Ground_Combat_Round(
+        game::s_game_state&,
         s_invasion_side_info* attacker,
         s_invasion_side_info* defender,
         s_ground_combat_roll_caps roll_caps) {

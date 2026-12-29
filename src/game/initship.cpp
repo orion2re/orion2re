@@ -299,10 +299,6 @@ namespace INITSHIP {
 
     static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t index, s_ship_design* design, int32_t stardate);
 
-    void __cdecl Init_Ship_Designs(game::id_player player) {
-        Init_Ship_Designs(game::current_state, player);
-    }
-
     void Init_Ship_Designs(game::s_game_state& state, game::id_player player) {
         s_player* plr = &state.players.at(player.id);
         int16_t design_flag = 0;
@@ -321,10 +317,9 @@ namespace INITSHIP {
             return;
         }
 
-        const bool live = &state == &game::current_state;
-        if (live) MOX::cur_combat_x = -1000;
+        MOX::cur_combat_x = -1000;
         aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, -1000, player, &plr->ship_designs[0], 0);
-        if (live) MOX::cur_combat_x = 0;
+        MOX::cur_combat_x = 0;
 
         for (int16_t i = 1; i < SHIP_SIZE_COUNT; ++i) {
             aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, 0, player, &plr->ship_designs[i], i - design_flag);

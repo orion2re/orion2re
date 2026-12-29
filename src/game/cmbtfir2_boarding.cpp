@@ -223,8 +223,8 @@ namespace CMBTFIR2 {
         int16_t j = 0;
         if (*raiders > 0) {
             do {
-                int16_t diff = (int16_t)(attacker_strength + invasion::Roll_Ground_Combat_Bonus(roll_caps.attacker));
-                diff -= (int16_t)(target_strength + invasion::Roll_Ground_Combat_Bonus(roll_caps.defender));
+                int16_t diff = (int16_t)(attacker_strength + invasion::Roll_Ground_Combat_Bonus(game::current_state, roll_caps.attacker));
+                diff -= (int16_t)(target_strength + invasion::Roll_Ground_Combat_Bonus(game::current_state, roll_caps.defender));
 
                 if (diff > BOARDING::boarding.raid_component_damage_margin) {
                     int16_t hits = BOARDING::boarding.raid_items_per_marine;
@@ -465,7 +465,7 @@ namespace CMBTFIR2 {
 
         if (defender_marines_start > 0) {
             while (attacker_marines > 0) {
-                invasion::Ground_Combat_Round(&side1, &side2, BOARDING::boarding.capture_roll_random_bonus);
+                invasion::Ground_Combat_Round(game::current_state, &side1, &side2, BOARDING::boarding.capture_roll_random_bonus);
                 if (side1.round_killed_unit_type > -1) {
                     attacker_marines--;
                 }

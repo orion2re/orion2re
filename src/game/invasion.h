@@ -55,7 +55,6 @@ namespace invasion {
     int Unload_Transports(game::s_game_state& state, s_colony& colony, std::span<const game::id_ship> transports);
 
     /// Returns the maximum infantry garrison the colony can support.
-    int32_t __cdecl Colony_Infantry_Limit(s_colony* colony);
     int32_t Colony_Infantry_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Computes player-wide ground combat modifiers for either the attacker or defender role.
@@ -111,22 +110,19 @@ namespace invasion {
     void __cdecl Get_Boarding_Info(game::owner_slot attacker, int16_t attacker_unit_count, int16_t attacker_additional_modifier, game::owner_slot defender, int16_t defender_unit_count, int16_t defender_additional_modifier, s_invasion_side_info* side_a, s_invasion_side_info* side_b);
 
     /// Resolves one simultaneous round of ground combat.
-    void __cdecl Ground_Combat_Round(s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps);
+    void Ground_Combat_Round(game::s_game_state& state, s_invasion_side_info* side1, s_invasion_side_info* side2, s_ground_combat_roll_caps roll_caps);
 
     /// Resolves ground combat until one side runs out of available troop types.
     void __cdecl Resolve_Ground_Combat(s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps);
     void Resolve_Ground_Combat(game::s_game_state& state, s_invasion_side_info* side_a, s_invasion_side_info* side_b, s_ground_combat_roll_caps roll_caps);
 
     /// Returns the tank cap imposed by tank-barracks-style colony limits.
-    int __cdecl Colony_Tank_Barracks_Limit(s_colony* colony);
     int Colony_Tank_Barracks_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Returns the maximum tank garrison the colony can support.
-    int32_t __cdecl Colony_Tank_Limit(s_colony* colony);
     int32_t Colony_Tank_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Returns the infantry cap imposed by infantry-barracks-style colony limits.
-    int16_t __cdecl Colony_Infantry_Barracks_Limit(s_colony* colony);
     int16_t Colony_Infantry_Barracks_Limit(const game::s_game_state& state, const s_colony* colony);
 
     /// Builds attacker and defender combat state for a colony invasion.

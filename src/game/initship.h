@@ -40,7 +40,6 @@ namespace INITSHIP {
     /** Fully repairs a ship and restores its weapon and special-device state. */
     void Repair_Ship_Full(s_ship_data& ship);
 
-    void __cdecl Init_Ship_Designs(game::id_player player);
     void Init_Ship_Designs(game::s_game_state& state, game::id_player player);
 
     /** Calculates combat attack and defense bonuses for a ship.

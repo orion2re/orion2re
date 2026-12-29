@@ -215,8 +215,7 @@ namespace INITGAME {
             exitm::Exit_With_Message("done");
         }
 
-        Seed_Galaxy_Encounters(game::current_state, food_worlds, generation->rolls,
-            MOX2::user_wants_n_space_monsters, MOX::cur_map_scale, SHIPS::Live_Nonplayer_Placement());
+        Seed_Galaxy_Encounters(game::current_state, food_worlds, generation->rolls);
 
         std::string galaxy_diagnostic;
         if (!MAPGEN::Apply_Lua_Galaxy_Generator(&galaxy_diagnostic, generation.get())) {
@@ -423,27 +422,23 @@ namespace INITGAME {
     }
 
     void Seed_Galaxy_Encounters(game::s_game_state& state, std::span<const int16_t> food_worlds,
-        MAPGEN::s_generation_rolls& rolls, uint8_t requested_monsters, int16_t map_scale,
-        const SHIPS::s_nonplayer_placement& placement) {
-        const bool live = &state == &game::current_state;
-        const auto service = [&] { if (live) RUSS::Mox_Update(); };
-        service();
-        const auto requested = HOMEGEN::Make_System_Monsters(state, food_worlds, rolls.space_monsters,
-            live ? MOX2::user_wants_n_space_monsters : requested_monsters, live ? MOX::cur_map_scale : map_scale);
-        if (live) MOX2::user_wants_n_space_monsters = requested;
-        service();
-        Make_System_Monsters_Into_Ships(state, rolls, (live ? MOX2::user_wants_n_space_monsters : requested) != 0,
-            live ? SHIPS::Live_Nonplayer_Placement() : placement);
-        service();
+        MAPGEN::s_generation_rolls& rolls) {
+        RUSS::Mox_Update();
+        MOX2::user_wants_n_space_monsters = HOMEGEN::Make_System_Monsters(state, food_worlds, rolls.space_monsters,
+            MOX2::user_wants_n_space_monsters, MOX::cur_map_scale);
+        RUSS::Mox_Update();
+        Make_System_Monsters_Into_Ships(state, rolls, MOX2::user_wants_n_space_monsters != 0,
+            SHIPS::Live_Nonplayer_Placement());
+        RUSS::Mox_Update();
         MAPGEN::Generate_Wormhole_Links(state, rolls.wormholes);
-        service();
+        RUSS::Mox_Update();
         if (state.rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
             OFFICER::Allocate_Adv_Civ_Game_Officers(state);
-            service();
+            RUSS::Mox_Update();
         }
         MAPGEN::Assign_Marooned_Heroes(state);
-        service();
-        service();
+        RUSS::Mox_Update();
+        RUSS::Mox_Update();
     }
 
 } // namespace INITGAME

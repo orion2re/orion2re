@@ -16,7 +16,6 @@ namespace HOMEGEN {
     extern const char s_Orion[8];
 
     /** Generates player home worlds and Orion, returning nonzero on success. */
-    uint16_t Generate_Home_Worlds(std::span<int16_t, MAX_PLAYERS> food_worlds);
     uint16_t Generate_Home_Worlds(game::s_game_state& state, int16_t map_scale,
         std::span<int16_t, MAX_PLAYERS> food_worlds, bool* companion_star = nullptr);
 
