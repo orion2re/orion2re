@@ -1,13 +1,7 @@
 #include "pch.h"
 #include "game/msg_queue.h"
 
-using game::current_state;
-
 namespace spy {
-    void __cdecl Compute_Spy_Bonuses(s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out) {
-        Compute_Spy_Bonuses(current_state, player, defense_bonus_out, attack_bonus_out);
-    }
-
     void Compute_Spy_Bonuses(const game::s_game_state& state, s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out) {
         int32_t telepathic_trait_bonus =
             (int8_t)player->traits[TRAIT_TELEPATHIC] * (int8_t)telepathic_bonus;
@@ -53,10 +47,6 @@ namespace spy {
 
         int32_t gov_bonus = lookup_table[player->traits[TRAIT_CURRENT_GOVERNMENT]];
         *attack_bonus_out = (int16_t)(gov_bonus + max_leader_atk_bonus + base_bonus);
-    }
-
-    void __cdecl Bring_Home_Spies_Vs(game::id_player player_key, game::id_player enemy_key) {
-        Bring_Home_Spies_Vs(current_state, player_key, enemy_key);
     }
 
     void Bring_Home_Spies_Vs(game::s_game_state& world, game::id_player player_key, game::id_player enemy_key) {

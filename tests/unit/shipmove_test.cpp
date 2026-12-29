@@ -113,10 +113,10 @@ DOCTEST_TEST_CASE("nonplayer slot reuse does not reuse a ship identity") {
     state.next_ship_id = 90000;
     test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(MAX_PLAYERS);
     test_ships::Rows(game::current_state)[0].status = 5;
-    DOCTEST_REQUIRE(SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0) == game::id_ship{90000});
+    DOCTEST_REQUIRE(SHIPMOVE::Create_Nonplayer_Ship(game::current_state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0) == game::id_ship{90000});
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].id == game::id_ship{90000});
     test_ships::Rows(game::current_state)[0].status = 5;
-    DOCTEST_REQUIRE(SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0) == game::id_ship{90001});
+    DOCTEST_REQUIRE(SHIPMOVE::Create_Nonplayer_Ship(game::current_state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0) == game::id_ship{90001});
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].id == game::id_ship{90001});
     DOCTEST_CHECK(state.next_ship_id == 90002);
 }
@@ -297,7 +297,7 @@ DOCTEST_TEST_CASE("nonplayer allocation grows through reserved holes without reo
     ship_slots::Reserve(state, 2, game::owner_slot{MAX_PLAYERS});
     ship_slots::Reserve(state, 3, game::owner_slot{MAX_PLAYERS});
 
-    const auto key = SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
+    const auto key = SHIPMOVE::Create_Nonplayer_Ship(game::current_state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(key != game::NO_SHIP);
     DOCTEST_REQUIRE(test_ships::Rows(state).size() == 3);
     DOCTEST_CHECK(state.ship_slots.size() == 3);
@@ -604,7 +604,7 @@ DOCTEST_TEST_CASE("hyperspace beasts report the lost ship and officer fate to ea
     test_ships::Rows(game::current_state)[0].status = 1;
     test_ships::Rows(game::current_state)[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(game::current_state.stars)));
     test_ships::Rows(game::current_state)[0].officer_id = game::id_leader{0};
-    SHIPMOVE::Do_Hyperspace_Beast(game::id_player{0});
+    SHIPMOVE::Do_Hyperspace_Beast(game::current_state, game::id_player{0});
     DOCTEST_CHECK(TEST_SHIPMOVE::pooled_officer == 0);
     DOCTEST_CHECK(TEST_SHIPMOVE::killed_officer == 0);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].status == 8));
@@ -633,7 +633,7 @@ DOCTEST_TEST_CASE("survival pods transfer a beast victim's officer to a matching
         test_ships::Rows(game::current_state)[i].d.ship_type = SHIP_TYPE_COMBAT;
     }
     test_ships::Rows(game::current_state)[1].officer_id = game::id_leader{0};
-    SHIPMOVE::Do_Hyperspace_Beast(game::id_player{0});
+    SHIPMOVE::Do_Hyperspace_Beast(game::current_state, game::id_player{0});
     DOCTEST_CHECK(TEST_SHIPMOVE::pooled_officer == 0);
     DOCTEST_CHECK(TEST_SHIPMOVE::killed_officer == -1);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].officer_id == game::id_leader{0}));
@@ -650,13 +650,13 @@ DOCTEST_TEST_CASE("new nonplayer ship lifetime advances Lua slot generation") {
     test_ships::Rows(game::current_state).resize(0);
     ship_slots::Reserve(game::current_state, 0, game::owner_slot{MAX_PLAYERS});
 
-    const auto first = SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
+    const auto first = SHIPMOVE::Create_Nonplayer_Ship(game::current_state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(first != game::NO_SHIP);
     DOCTEST_CHECK(game::Ship_Slot(game::current_state, first) == 0);
     DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(0) == 1);
 
     test_ships::Rows(game::current_state)[0].status = 5;
-    const auto second = SHIPMOVE::Create_Nonplayer_Ship(game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
+    const auto second = SHIPMOVE::Create_Nonplayer_Ship(game::current_state, game::owner_slot{MAX_PLAYERS}, nullptr, 0, 0);
     DOCTEST_REQUIRE(second != game::NO_SHIP);
     DOCTEST_CHECK(second != first);
     DOCTEST_CHECK(game::Ship_Slot(game::current_state, second) == 0);

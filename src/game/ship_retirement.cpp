@@ -1,10 +1,6 @@
 #include "pch.h"
 
 namespace SHIPS {
-    void Kill_Ship(s_ship_data& ship) {
-        Kill_Ship(game::current_state, ship);
-    }
-
     void Kill_Ship(game::s_game_state& state, s_ship_data& ship) {
         if (factions::Legacy_Code(ship.owner) < 0 || factions::Legacy_Code(ship.owner) > 15) {
             char message[200];
@@ -27,11 +23,11 @@ namespace SHIPS {
         entity_allocation::Retire_Ship(state, ship);
     }
 
-    bool Kill_Ship(game::id_ship key) {
-        const auto ship_entry = game::current_state.ships.find(key);
-        auto* ship = ship_entry == game::current_state.ships.end() ? nullptr : &ship_entry->second;
+    bool Kill_Ship(game::s_game_state& state, game::id_ship key) {
+        const auto ship_entry = state.ships.find(key);
+        auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
         if (!ship || ship->status == 5) return false;
-        Kill_Ship(*ship);
+        Kill_Ship(state, *ship);
         return true;
     }
 

@@ -630,7 +630,7 @@ namespace debug_game_editors {
                         .profession = static_cast<uint8_t>(g_new_population_job),
                     };
                     g_colony_operation_status = SETTLER::Add_Settler_To_Colony(
-                                                    settler, &colony) != 0
+                                                    game::current_state, settler, &colony) != 0
                         ? "Population added to draft."
                         : "The colony has no room for that population.";
                 }

@@ -78,7 +78,6 @@ namespace spy {
      * @param defense_bonus_out Receives the computed defensive bonus.
      * @param attack_bonus_out Receives the computed offensive bonus.
      */
-    void __cdecl Compute_Spy_Bonuses(s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
     void Compute_Spy_Bonuses(const game::s_game_state& state, s_player* player, int16_t* defense_bonus_out, int16_t* attack_bonus_out);
 
     /* Resolves the turn's global spy phase for all active players. */
@@ -97,7 +96,6 @@ namespace spy {
      * @param player_idx Player whose spies are being recalled.
      * @param enemy_idx Enemy player the spies are returning from.
      */
-    void __cdecl Bring_Home_Spies_Vs(game::id_player player_idx, game::id_player enemy_idx);
     void Bring_Home_Spies_Vs(game::s_game_state& world, game::id_player player, game::id_player enemy);
 
     /* Returns the roll bonus contributed by the given number of spies.

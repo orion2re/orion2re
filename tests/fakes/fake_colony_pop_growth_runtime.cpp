@@ -632,12 +632,8 @@ namespace SHIPMOVE {
 }
 
 namespace spy {
-    void __cdecl Bring_Home_Spies_Vs(game::id_player player_key, game::id_player target_key) {
+    void Bring_Home_Spies_Vs(game::s_game_state&, game::id_player player_key, game::id_player target_key) {
         TEST_COLONY_POP_GROWTH::services.spies_home.push_back({player_key, target_key});
-    }
-
-    void Bring_Home_Spies_Vs(game::s_game_state&, game::id_player player, game::id_player target) {
-        Bring_Home_Spies_Vs(player, target);
     }
 }
 

@@ -3524,7 +3524,7 @@ namespace COLCALC {
     }
 
     bool __cdecl Room_For_Another_Dude(s_colony* colony, int race_idx) {
-        return SETTLER::Room_For_Another(colony, (int16_t)race_idx, 0);
+        return SETTLER::Room_For_Another(current_state, colony, (int16_t)race_idx, 0);
     }
 
     void Compute_Total_Building_Costs(const game::s_game_state& state, int32_t* player_costs) {

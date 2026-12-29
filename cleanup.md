@@ -1069,6 +1069,65 @@ ownership are unchanged.
 | 574 | `session_state.h` | Keep session and presentation ownership separate from world data. |
 | 575 | `settings.h` | Settings interface only. |
 
+### Inventory pass 13: rows 576–625
+
+Reviewed against `410152dc`. Existing callers pass the world through settler,
+ship and spy operations. Key allocation, Lua identity, save and wire formats
+are unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 576 | `settler.cpp` | Forward world through arrival, capacity, settlement and freighter scrap eligibility; remove implicit wrappers. |
+| 577 | `settler.h` | Require state for the converted settler operations. |
+| 578 | `settler_config.cpp` | Installed transport and population settings. |
+| 579 | `settler_data.h` | Preserve settler record layout. |
+| 580 | `settler_serialization.h` | Preserve settler import and codec behavior. |
+| 581 | `setvesa.cpp` | Display setup only. |
+| 582 | `setvesa.h` | Display setup declarations unchanged. |
+| 583 | `sha256.cpp` | Hash implementation untouched; no world-state work. |
+| 584 | `sha256.h` | Hash interface untouched. |
+| 585 | `shear.cpp` | Image drawing only. |
+| 586 | `shear.h` | Drawing interfaces unchanged. |
+| 587 | `ship_config.cpp` | Installed ship balance settings. |
+| 588 | `ship_config.h` | Configuration declarations unchanged. |
+| 589 | `ship_data.h` | Preserve durable ship records. |
+| 590 | `ship_ids.h` | Existing typed allocation and projection helpers take state. |
+| 591 | `ship_location.h` | Preserve typed location representation. |
+| 592 | `ship_location_queries.h` | Location queries already receive their records and roster. |
+| 593 | `ship_reservations.cpp` | Preserve reservation order and creation budgets. |
+| 594 | `ship_retirement.cpp` | Require the world for both keyed and record retirement; preserve officer release and retired records. |
+| 595 | `ship_scrap.cpp` | Preserve explicit quote, validation and apply sequence. |
+| 596 | `ship_scrap.h` | Existing explicit scrap interfaces unchanged. |
+| 597 | `ship_serialization.h` | Preserve ship wire/save and legacy import representation. |
+| 598 | `ship_slots.h` | Existing roster/slot operations take state. |
+| 599 | `shipmove.cpp` | Remove test-only implicit nonplayer creation and beast-event entry points. Keep real creation and Lua epochs intact. |
+| 600 | `shipmove.h` | Keep explicit versions of the two migrated entry points. |
+| 601 | `shipmove_config.cpp` | Installed movement settings. |
+| 602 | `ships.cpp` | Keep nonplayer placement and legacy live callers, plus live icon presentation. |
+| 603 | `ships.h` | Require the relevant roster for retirement by record or key. |
+| 604 | `shipstak.cpp` | Keep live stack/icon construction with the screen. |
+| 605 | `shipstak.h` | Live stack declarations unchanged. |
+| 606 | `shipstak_config.cpp` | Installed stack presentation settings. |
+| 607 | `sizes.h` | Packed layout assertions unchanged. |
+| 608 | `smack.cpp` | Playback and presentation boundary. |
+| 609 | `smack.h` | Media declarations unchanged. |
+| 610 | `smacker_ffmpeg/smacker.h` | Media decoder interface unchanged. |
+| 611 | `smacker_ffmpeg/smacker_ffmpeg.cpp` | Media decoder implementation unchanged. |
+| 612 | `smckplay.cpp` | Keep playback lifecycle and presentation. |
+| 613 | `smckplay.h` | Playback declarations unchanged. |
+| 614 | `sound.cpp` | Audio device and playback boundary unchanged. |
+| 615 | `sound.h` | Audio interface unchanged. |
+| 616 | `sound_types.h` | Audio types only. |
+| 617 | `special.cpp` | Keep existing rule utilities. |
+| 618 | `special.h` | Rule declarations unchanged. |
+| 619 | `spy.cpp` | Keep explicit-world turn flow and draw order. |
+| 620 | `spy.h` | Keep world-taking spy bonuses and recall APIs; drop their implicit wrappers. |
+| 621 | `spy_actions.cpp` | Use the supplied world for recall and bonuses, including the race-screen caller. |
+| 622 | `spy_bonus.cpp` | Keep record-based technology bonus calculation. |
+| 623 | `spy_config.cpp` | Installed spy settings. |
+| 624 | `spy_config_validation.cpp` | Spy configuration validation unchanged. |
+| 625 | `star_data.h` | Preserve durable star records. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

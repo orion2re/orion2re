@@ -142,17 +142,17 @@ DOCTEST_TEST_CASE("keyed retirement pools the inbound officer of the reordered s
     game::Set_Leader_Ship(leader, test_ships::Rows(state)[0], 0);
     test_ships::Rows(state).Swap_Rows(0, 1);
 
-    DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(game::id_ship{89999}));
-    DOCTEST_REQUIRE(SHIPS::Kill_Ship(original));
+    DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(game::current_state, game::id_ship{89999}));
+    DOCTEST_REQUIRE(SHIPS::Kill_Ship(game::current_state, original));
     DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
     DOCTEST_CHECK((test_ships::Rows(state)[1].status == 5));
     DOCTEST_CHECK(test_ships::Rows(state)[1].position.Get() == game::NO_SHIP_LOCATION);
     DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);
     DOCTEST_CHECK(leader.eta == 0);
-    DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(original));
+    DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(game::current_state, original));
 
     test_ships::Rows(state).Replace_Row(1, s_ship_data{.id = game::id_ship{90002}});
-    DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(original));
+    DOCTEST_CHECK_FALSE(SHIPS::Kill_Ship(game::current_state, original));
     DOCTEST_CHECK((test_ships::Rows(state)[1].status == 0));
 }
 

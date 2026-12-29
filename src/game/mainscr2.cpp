@@ -256,7 +256,7 @@ namespace MAINSCR2 {
         char message_text[200];
 
         int16_t selected_box = MOVEBOX::Moveable_Box_Selected(2);
-        int16_t scrap_amount = SETTLER::N_Freighters_Player_Can_Scrap(MOX::local_player);
+        int16_t scrap_amount = SETTLER::N_Freighters_Player_Can_Scrap(game::current_state, MOX::local_player);
 
         if (scrap_amount <= 0) {
             strlcpy(message_text, HAROLD::H_Message(HESTR_0EC_ALL_FREIGHTERS_ARE_CUR), sizeof(message_text));

@@ -23,7 +23,7 @@ namespace SETTLER {
      * Returns how many freighters the player can scrap without stranding settlers already in transit.
      * @param player_idx Player index to inspect.
      */
-    int32_t __cdecl N_Freighters_Player_Can_Scrap(game::id_player player_idx);
+    int32_t N_Freighters_Player_Can_Scrap(const game::s_game_state& state, game::id_player player_idx);
 
     /**
      * Checks whether the colony can accept one more pop of the specified race.
@@ -31,7 +31,6 @@ namespace SETTLER {
      * @param race_idx Race index of the incoming pop.
      * @param include_freighters Nonzero to count settlers already heading to the colony.
      */
-    bool __cdecl Room_For_Another(const s_colony* colony, int16_t race_idx, int8_t include_freighters);
     bool Room_For_Another(const game::s_game_state& state, const s_colony* colony, int16_t race_idx, int8_t include_freighters);
 
     /**
@@ -39,12 +38,11 @@ namespace SETTLER {
      * @param settler The settler joining the colony.
      * @param colony Destination colony receiving the pop.
      */
-    int8_t __cdecl Add_Settler_To_Colony(const s_settler_info& settler, s_colony* colony);
+    int8_t Add_Settler_To_Colony(const game::s_game_state& state, const s_settler_info& settler, s_colony* colony);
 
     /**
      * Advances all in-transit settlers by one turn and resolves arrivals.
      */
-    void __cdecl Move_Settlers();
     void Move_Settlers(game::s_game_state& state);
 
     /** Reports remaining transports, grouped by destination and ETA. */
@@ -81,7 +79,5 @@ namespace SETTLER {
      */
     // Apply a previously approved settlement to the supplied world.
     void Settle_Pop(game::s_game_state& state, game::id_colony source_id,
-        int16_t pop_index, game::id_colony destination_id);
-    void __cdecl Settle_Pop(game::id_colony source_id,
         int16_t pop_index, game::id_colony destination_id);
 } // namespace SETTLER

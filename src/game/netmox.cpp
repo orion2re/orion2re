@@ -2481,7 +2481,7 @@ namespace NETMOX {
                     if (const auto ship_entry = ship_state.ships.find(key); ship_entry != ship_state.ships.end()) {
                         auto* ship = &ship_entry->second;
                         ship->officer_id = game::NO_LEADER;
-                        SHIPS::Kill_Ship(*ship);
+                        SHIPS::Kill_Ship(ship_state, *ship);
                     }
                 }
                 combat_ship_sync::Apply_Batch(ship_state, survivors);

@@ -221,7 +221,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         }
         DOCTEST_REQUIRE(first < MAX_SHIPS);
         const auto& star = game_state.stars.at(game_state.star_order.front());
-        const auto spawned = SHIPMOVE::Create_Nonplayer_Ship(antaran, nullptr, star.x, star.y);
+        const auto spawned = SHIPMOVE::Create_Nonplayer_Ship(game::current_state, antaran, nullptr, star.x, star.y);
         DOCTEST_REQUIRE(spawned != game::NO_SHIP);
         DOCTEST_CHECK(game_state.ships.at(spawned).owner == antaran);
         DOCTEST_CHECK(game_state.ship_slots[first] == spawned);

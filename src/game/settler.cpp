@@ -26,7 +26,7 @@ namespace SETTLER {
         pop_counts[race_idx]++;
     }
 
-    static int8_t Add_Settler_To_Colony(const game::s_game_state& state,
+    int8_t Add_Settler_To_Colony(const game::s_game_state& state,
         const s_settler_info& settler, s_colony* colony) {
         bool is_full = false;
         const int16_t race_idx = settler.race;
@@ -74,18 +74,10 @@ namespace SETTLER {
         return !is_full;
     }
 
-    int8_t __cdecl Add_Settler_To_Colony(const s_settler_info& settler, s_colony* colony) {
-        return Add_Settler_To_Colony(game::current_state, settler, colony);
-    }
-
-    int32_t __cdecl N_Freighters_Player_Can_Scrap(game::id_player player_key) {
+    int32_t N_Freighters_Player_Can_Scrap(const game::s_game_state& state, game::id_player player_key) {
         if (player_key.id >= MAX_PLAYERS) return 0;
-        const auto& player = game::current_state.players[player_key.id];
+        const auto& player = state.players[player_key.id];
         return player.n_freighters - player.settlers_freighted * 5;
-    }
-
-    bool __cdecl Room_For_Another(const s_colony* colony, int16_t race_idx, int8_t include_freighters) {
-        return Room_For_Another(game::current_state, colony, race_idx, include_freighters);
     }
 
     bool Room_For_Another(const game::s_game_state& state, const s_colony* colony, int16_t race_idx, int8_t include_freighters) {
@@ -148,10 +140,6 @@ namespace SETTLER {
         }
 
         return true;
-    }
-
-    void __cdecl Move_Settlers() {
-        Move_Settlers(game::current_state);
     }
 
     void Move_Settlers(game::s_game_state& state) {
@@ -349,11 +337,6 @@ namespace SETTLER {
 
         result->eta_turns = (uint8_t)Settler_ETA(*player, source_star, dest_star);
         result->can_settle = 1;
-    }
-
-    void __cdecl Settle_Pop(game::id_colony source_id,
-        int16_t pop_index, game::id_colony destination_id) {
-        Settle_Pop(game::current_state, source_id, pop_index, destination_id);
     }
 
     void Settle_Pop(game::s_game_state& state, game::id_colony source_id,

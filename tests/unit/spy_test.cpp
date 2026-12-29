@@ -36,16 +36,16 @@ DOCTEST_TEST_CASE("returning spies preserves the home count cap and clears the f
     auto& world = game::current_state;
     BILL::Set_Their_Spy_Number(world, player, player, 10);
     BILL::Set_Their_Spy_Number(world, player, enemy, 5);
-    spy::Bring_Home_Spies_Vs(game::id_player{0}, game::id_player{1});
+    spy::Bring_Home_Spies_Vs(game::current_state, game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(world, player, player) == 15);
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(world, player, enemy) == 0);
 
     BILL::Set_Their_Spy_Number(world, player, player, 50);
     BILL::Set_Their_Spy_Number(world, player, enemy, 20);
-    spy::Bring_Home_Spies_Vs(game::id_player{0}, game::id_player{1});
+    spy::Bring_Home_Spies_Vs(game::current_state, game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(world, player, player) == spy::MAX_SPIES_PER_TARGET);
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(world, player, enemy) == 0);
-    spy::Bring_Home_Spies_Vs(game::id_player{0}, game::id_player{1});
+    spy::Bring_Home_Spies_Vs(game::current_state, game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK(BILL::Get_Their_Spy_Number(world, player, player) == spy::MAX_SPIES_PER_TARGET);
     DOCTEST_CHECK(TEST_SPY::Random_Call_Count_() == 0);
 }
@@ -139,12 +139,12 @@ DOCTEST_TEST_CASE("Telepathic spying bonus uses signed immediate-byte semantics"
 
         int16_t defense = 0;
         int16_t attack = 0;
-        spy::Compute_Spy_Bonuses(player, &defense, &attack);
+        spy::Compute_Spy_Bonuses(game::current_state, player, &defense, &attack);
         DOCTEST_CHECK(defense == 0);
         DOCTEST_CHECK(attack == 0);
 
         player->traits[TRAIT_TELEPATHIC] = 1;
-        spy::Compute_Spy_Bonuses(player, &defense, &attack);
+        spy::Compute_Spy_Bonuses(game::current_state, player, &defense, &attack);
         DOCTEST_CHECK(defense == test_case.expected);
         DOCTEST_CHECK(attack == test_case.expected);
     }

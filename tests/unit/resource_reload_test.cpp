@@ -1199,7 +1199,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         ship_slots::Resize(world, 1);
         ship_slots::Put(world, 0, hull);
         if (refitting) COLBLDG::Delete_From_Colony_Queue(world, *colony_id, 0);
-        else DOCTEST_REQUIRE(SHIPS::Kill_Ship(refit));
+        else DOCTEST_REQUIRE(SHIPS::Kill_Ship(game::current_state, refit));
         DOCTEST_CHECK(world.ships.at(refit).status == 5);
         DOCTEST_CHECK(world.ships.at(refit).officer_id == game::NO_LEADER);
         DOCTEST_CHECK(leader.ship_location == game::NO_SHIP);

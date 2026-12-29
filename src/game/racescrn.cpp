@@ -216,7 +216,7 @@ namespace RACESCRN {
         }
 
         fonts::Set_Font_Style(3, &race_normal_color);
-        spy::Compute_Spy_Bonuses(&game::current_state.players.at(MOX::local_player.id), &spy_bonus, &agent_bonus);
+        spy::Compute_Spy_Bonuses(game::current_state, &game::current_state.players.at(MOX::local_player.id), &spy_bonus, &agent_bonus);
 
         const char* spy_sign = (spy_bonus < 0) ? "" : "+";
         snprintf(treaty_segment_buffer, sizeof(treaty_segment_buffer), "%s%s%hi", spy_bonus_str, spy_sign, spy_bonus);

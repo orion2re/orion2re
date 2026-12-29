@@ -446,10 +446,6 @@ namespace SHIPMOVE {
      * @param x Initial x-coordinate.
      * @param y Initial y-coordinate.
      */
-    game::id_ship Create_Nonplayer_Ship(game::owner_slot owner, const s_ship_design* design, int16_t x, int16_t y) {
-        return Create_Nonplayer_Ship(current_state, owner, design, x, y);
-    }
-
     game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot owner,
         const s_ship_design* design, int16_t x, int16_t y) {
         const auto i = ship_slots::First_Available_Reservation(state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
@@ -1407,10 +1403,6 @@ namespace SHIPMOVE {
      * Resolves the Hyperspace Beast event for one player's moving ships.
      * @param player_idx Owning player to search, or -1 for no eligible ship.
      */
-    void __cdecl Do_Hyperspace_Beast(game::id_player player_key) {
-        Do_Hyperspace_Beast(current_state, player_key);
-    }
-
     void Do_Hyperspace_Beast(game::s_game_state& state, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         s_MSG msg;
