@@ -1165,11 +1165,16 @@ namespace CMBTMIS {
         Initialize_Flyer_Launch(world, combat, index, source_idx, target_idx, weapon_slot,
             targets_flyer, launch.initiative, geometry);
         const auto limit = Prepare_Launch_Flight(combat.missile[index]);
-        Run_Launch_Flight(combat, index, target_idx, targets_flyer, limit,
-            [&](int16_t step) {
-                return Move_Missile(world, combat, loadout, index, geometry.target_x, geometry.target_y, step, environment);
-            }, [](int16_t, bool) {}, [&] { Retarget_Missile(world, combat, index); },
-            [&] { Resolve_Supplied_Arrival(world, combat, loadout, index, geometry.target_x, geometry.target_y, environment); });
+        for (int16_t distance = 0; distance < limit; distance += LAUNCH_STEP) {
+            const bool hit = Move_Missile(world, combat, loadout, index,
+                geometry.target_x, geometry.target_y, LAUNCH_STEP << 2, environment) != 0;
+            if (Launch_Target_Lost(combat, index, target_idx, targets_flyer)) {
+                Retarget_Missile(world, combat, index);
+            } else if (hit) {
+                Resolve_Supplied_Arrival(world, combat, loadout, index, geometry.target_x, geometry.target_y, environment);
+                break;
+            }
+        }
         Merge_Missile(world, combat, index, true);
     }
 

@@ -112,6 +112,8 @@ namespace COLMOVE {
             return e_stop::complete;
         }
 
+        bool Confirm_Transfer(const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning);
+
         void Show_Job_Error(e_stop error) {
             switch (error) {
                 case e_stop::native_locked:
@@ -129,7 +131,7 @@ namespace COLMOVE {
 
     s_population_order_result Apply_Population_Order(game::s_game_state& world,
         game::id_colony source, game::id_colony destination, std::span<const int16_t> rows,
-        int16_t requested_job, s_settler_settle_result& last_transfer, t_confirm_transfer confirm, void* context) {
+        int16_t requested_job, s_settler_settle_result& last_transfer) {
         last_transfer = {};
         auto from = world.colonies.find(source);
         auto to = world.colonies.find(destination);
@@ -144,6 +146,7 @@ namespace COLMOVE {
         }
 
         const bool transfer = source != destination;
+        int last_warning = 0;
         s_population_order_result result;
         for (int16_t row = 0; pending.any(); ) {
             if (!pending.test(row)) { ++row; continue; }
@@ -156,11 +159,11 @@ namespace COLMOVE {
                 SETTLER::Pop_Tries_To_Settle(world, source, row, destination, &last_transfer);
                 if (!last_transfer.can_settle) { result.stop = e_stop::transfer_blocked; break; }
                 if (last_transfer.eta_turns || last_transfer.no_room_at_destination) {
-                    if (!confirm) { result.stop = e_stop::declined; break; }
+                    if (&world != &game::current_state) { result.stop = e_stop::declined; break; }
                     const auto source_before = colony;
                     const auto destination_before = to->second;
                     const auto date = world.stardate;
-                    if (!confirm(last_transfer, result.processed, static_cast<int16_t>(pending.count()), context)) {
+                    if (!Confirm_Transfer(last_transfer, result.processed, static_cast<int16_t>(pending.count()), last_warning)) {
                         last_transfer.can_settle = 0;
                         result.stop = e_stop::declined;
                         break;
@@ -207,12 +210,7 @@ namespace COLMOVE {
     }
 
     namespace {
-        struct s_live_transfer_confirmation {
-            int warning = 0;
-        };
-
-        bool Confirm_Transfer(const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, void* context) {
-            auto& last_warning = static_cast<s_live_transfer_confirmation*>(context)->warning;
+        bool Confirm_Transfer(const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning) {
             const int warning = transfer.eta_turns ? (transfer.no_room_at_destination ? 3 : 1) : 2;
             if (last_warning == warning) return true;
             last_warning = warning;
@@ -301,12 +299,11 @@ namespace COLMOVE {
             if (!colony.pop[i].assigned) rows[count++] = i;
         }
 
-        s_live_transfer_confirmation confirmation;
         s_settler_settle_result transfer{};
         char pop_string[52]{};
         if (count) Colony_Pop_String(source, rows.front(), pop_string, sizeof(pop_string));
         const auto result = Apply_Population_Order(world, source, colony_idx, std::span(rows).first(count),
-            requested_job, transfer, Confirm_Transfer, &confirmation);
+            requested_job, transfer);
         switch (result.stop) {
             case e_stop::complete: break;
             case e_stop::transfer_blocked:

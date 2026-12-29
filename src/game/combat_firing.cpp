@@ -1,6 +1,38 @@
 #include "pch.h"
 #include "tactical_final_fire.h"
-#include "tactical_firing.h"
+
+namespace {
+    bool Source_Destroyed(const s_combat_data& ship, int16_t source) {
+        return source != 0 && CMBTFIRE::Combat_Ship_Death_Type(ship) != 0;
+    }
+
+    bool Slot_Ready(const s_combat_weapon_slot& weapon, uint8_t arc_mask, int16_t type) {
+        return weapon.active == 1 && (arc_mask & weapon.arc) != 0 &&
+            (type == WEAPON_TYPE_TORPEDO ? weapon.ammo == 0 : weapon.ammo != 0);
+    }
+
+    void Prepare_Weapon_Slot(const game::s_game_state& world, game::s_combat_context& combat,
+        int16_t source, s_combat_weapon_slot& weapon, bool draw_cloak) {
+        auto& ship = combat.combat_data[source];
+        if (weapon.shots_left == 0 && weapon.status == 1) {
+            weapon.shots_left = weapon.count;
+            weapon.status = 0;
+        }
+        if (ship.special_status_flag == 1) {
+            if (draw_cloak) CMBTSPEC::Draw_Cloak(source, 2);
+            ship.special_status_flag = 2;
+            COMBAT1::Recalculate_Combat_Ship(world, combat, source);
+        } else if (ship.special_status_flag == 4) {
+            if (draw_cloak) CMBTSPEC::Draw_Cloak(source, 5);
+            ship.special_status_flag = 6;
+        }
+    }
+
+    void Finish_Weapon_Slot(s_combat_data& ship) {
+        if (ship.special_status_flag == 3) ship.special_status_flag = 2;
+        if (ship.special_status_flag == 7) ship.special_status_flag = 6;
+    }
+}
 
 namespace CMBTFIR2 {
     void Final_Beam_Fire(game::s_game_state& world, game::s_combat_context& combat,
@@ -19,20 +51,20 @@ namespace CMBTFIR2 {
             const auto bearing = CMBTDRW1::Relative_Bearing_From_Center(defender, offset_x, offset_y, flyer.x, flyer.y);
             const auto arc_mask = CMBTDRW1::Get_Weapon_Arc(bearing);
             const auto range = CMBTAI::Range_To_XY_With_Offset(defender, flyer.x, flyer.y, offset_x, offset_y);
-            int16_t pending_kills = 0;
-            CMBTFIRE::Run_Weapon_Slots(world, combat, ship_idx, arc_mask,
-                [&](int16_t slot, int16_t type) {
-                    const auto& weapon = defender.weapons[slot];
-                    return type == WEAPON_TYPE_BEAM && CMBTFIRE::Weapon_Within_Range(defender, false,
-                        weapon.weapon_id, weapon.specials, range) &&
-                        CMBTFIRE::Flyer_Is_Legal_For_Weapon(flyer.type, weapon.weapon_id, weapon.specials);
-                }, [](int16_t) {}, [](int16_t) {},
-                [&](int16_t slot, int16_t) {
-                    pending_kills += CMBTFIRE::Fire_Flyer_Beam_Shot(world, combat, ship_idx, slot,
+            if (!Source_Destroyed(defender, ship_idx) && Slot_Ready(weapon, arc_mask, WEAPON_TYPE_BEAM) &&
+                CMBTFIRE::Weapon_Within_Range(defender, false, weapon.weapon_id, weapon.specials, range) &&
+                CMBTFIRE::Flyer_Is_Legal_For_Weapon(flyer.type, weapon.weapon_id, weapon.specials)) {
+                Prepare_Weapon_Slot(world, combat, ship_idx, weapon, false);
+                int16_t pending_kills = 0;
+                while (weapon.shots_left > 0 && !Source_Destroyed(defender, ship_idx)) {
+                    pending_kills += CMBTFIRE::Fire_Flyer_Beam_Shot(world, combat, ship_idx, i,
                         missile_idx, range, loadout.ordnance);
-                    return true;
-                }, [&]() -> int16_t { return flyer.quantity <= pending_kills || flyer.type == WEAPON_NO_WEAPONS; },
-                [&](int16_t, int16_t, bool) { CMBTMIS::Apply_Flyer_Kills(world, combat, missile_idx, pending_kills); });
+                    if (weapon.status == 2) weapon.status = 0;
+                    if (flyer.quantity <= pending_kills || flyer.type == WEAPON_NO_WEAPONS) break;
+                }
+                Finish_Weapon_Slot(defender);
+                CMBTMIS::Apply_Flyer_Kills(world, combat, missile_idx, pending_kills);
+            }
             weapon.active = -1;
         }
         Restore_Final_Fire_Slots(defender, saved_active);
@@ -252,23 +284,34 @@ namespace CMBTFIRE {
         s_firing_action_result result;
         const bool blocked = flag != TARGET_TYPE_MISSILE && CMBTMOV1::Ship_Is_In_Stasis(target_ship_idx) != 0;
         if (!blocked && (ship_target ? Is_Combat_Ship_Dead(target_ship_idx) == 0 : MOX::missile[target_ship_idx].quantity > 0)) {
-            result = Run_Weapon_Slots(game::current_state, game::current_combat, source_ship_idx, target_arc_mask,
-                [&](int16_t slot, int16_t) {
-                    const auto& weapon = MOX::combat_data[source_ship_idx].weapons[slot];
-                    return Weapon_In_Range(slot, source_ship_idx, target_ship_idx, flag, 0) != 0 &&
-                        Target_Is_Legal_For_Weapon(weapon.weapon_id, weapon.specials, target_ship_idx, flag) != 0;
-                },
-                [&](int16_t mode) {
-                    if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                        CMBTSPEC::Draw_Cloak(source_ship_idx, mode);
+            auto& ship = game::current_combat.combat_data[source_ship_idx];
+            for (int16_t slot = 0; slot < 8 && result.target_death == 0 && !Source_Destroyed(ship, source_ship_idx); ++slot) {
+                auto& weapon = ship.weapons[slot];
+                if (weapon.weapon_id == WEAPON_NO_WEAPONS) continue;
+                result.last_slot_fired = false;
+                const auto type = TECHDATA::weapons[weapon.weapon_id].type;
+                if (!Slot_Ready(weapon, target_arc_mask, type) ||
+                    !Weapon_In_Range(slot, source_ship_idx, target_ship_idx, flag, 0) ||
+                    !Target_Is_Legal_For_Weapon(weapon.weapon_id, weapon.specials, target_ship_idx, flag)) continue;
+
+                Prepare_Weapon_Slot(game::current_state, game::current_combat, source_ship_idx, weapon,
+                    MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0);
+                begin_slot(type);
+                while (weapon.shots_left > 0 && !Source_Destroyed(ship, source_ship_idx)) {
+                    const bool repeat = fire(slot, type);
+                    result.last_slot_fired = true;
+                    if (weapon.status == 2) weapon.status = 0;
+                    if (ship_target) result.target_death = Is_Combat_Ship_Dead(target_ship_idx);
+                    else {
+                        const auto& missile = MOX::missile[target_ship_idx];
+                        const int16_t remaining = missile.quantity - total_hits_on_target;
+                        result.target_death = remaining <= 0 || missile.type == 0;
                     }
-                }, begin_slot, fire,
-                [&]() -> int16_t {
-                    if (ship_target) return Is_Combat_Ship_Dead(target_ship_idx);
-                    const auto& missile = MOX::missile[target_ship_idx];
-                    const int16_t remaining = missile.quantity - total_hits_on_target;
-                    return remaining <= 0 || missile.type == 0;
-                }, end_slot);
+                    if (result.target_death != 0 || !repeat) break;
+                }
+                Finish_Weapon_Slot(ship);
+                end_slot(slot, type, result.last_slot_fired);
+            }
         }
         flush_beams();
 
@@ -293,24 +336,35 @@ namespace CMBTFIRE {
         const auto& defender = combat.combat_data[target];
         if (defender.stasis_source_idx != COMBAT_SHIP_NONE || Combat_Ship_Death_Type(defender) != 0) return {};
 
-        return Run_Weapon_Slots(world, combat, source, target_arc_mask,
-            [&](int16_t slot, int16_t type) {
-                const auto& weapon = attacker.weapons[slot];
-                const bool supported = type == WEAPON_TYPE_BEAM || (launch &&
-                    (type == WEAPON_TYPE_MISSILE || type == WEAPON_TYPE_TORPEDO || type == WEAPON_TYPE_FIGHTER));
-                return supported && Weapon_Within_Range(attacker, false,
-                    weapon.weapon_id, weapon.specials, geometry.range) &&
-                    Unit_Is_Legal_For_Weapon(defender, false, weapon.weapon_id);
-            }, [](int16_t) {}, [](int16_t) {},
-            [&](int16_t slot, int16_t type) {
+        s_firing_action_result result;
+        for (int16_t slot = 0; slot < 8 && result.target_death == 0 && !Source_Destroyed(attacker, source); ++slot) {
+            auto& weapon = attacker.weapons[slot];
+            if (weapon.weapon_id == WEAPON_NO_WEAPONS) continue;
+            result.last_slot_fired = false;
+            const auto type = TECHDATA::weapons[weapon.weapon_id].type;
+            const bool supported = type == WEAPON_TYPE_BEAM || (launch &&
+                (type == WEAPON_TYPE_MISSILE || type == WEAPON_TYPE_TORPEDO || type == WEAPON_TYPE_FIGHTER));
+            if (!Slot_Ready(weapon, target_arc_mask, type) || !supported ||
+                !Weapon_Within_Range(attacker, false, weapon.weapon_id, weapon.specials, geometry.range) ||
+                !Unit_Is_Legal_For_Weapon(defender, false, weapon.weapon_id)) continue;
+
+            Prepare_Weapon_Slot(world, combat, source, weapon, false);
+            while (weapon.shots_left > 0 && !Source_Destroyed(attacker, source)) {
                 if (type == WEAPON_TYPE_BEAM) {
                     Fire_Unit_Beam_Shot(world, combat, source, slot, target, geometry, ordnance, environment);
                 } else {
                     CMBTMIS::Launch_Flyer(world, combat, source, target, slot, 0, *flyer_loadout, *launch, environment);
-                    Spend_Flyer_Shot(attacker.weapons[slot], type);
+                    Spend_Flyer_Shot(weapon, type);
                 }
-                return true;
-            }, [&] { return Combat_Ship_Death_Type(defender); }, [](int16_t, int16_t, bool) {});
+                ++result.shots_fired;
+                result.last_slot_fired = true;
+                if (weapon.status == 2) weapon.status = 0;
+                result.target_death = Combat_Ship_Death_Type(defender);
+                if (result.target_death != 0) break;
+            }
+            Finish_Weapon_Slot(attacker);
+        }
+        return result;
     }
 
     s_firing_action_result Fire_Unit_Beams(game::s_game_state& world, game::s_combat_context& combat,

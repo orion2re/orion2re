@@ -767,9 +767,8 @@ namespace FLT2 {
             SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ships, destination, &MOX::g_ship_move_info);
 
             if (MOX::g_ship_move_info.moving != 0) {
-                if (!SHIPMOVE::Apply_Player_Movement_Order(
-                        ships, destination,
-                        &MOX::g_ship_move_info)) {
+                if (SHIPMOVE::Apply_Player_Movement_Order(current_state, ships, destination,
+                        MOX::g_ship_move_info) != SHIPMOVE::e_fleet_order_result::applied) {
                     return;
                 }
                 SHIPS::Build_Ship_Icons();

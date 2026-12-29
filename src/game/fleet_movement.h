@@ -20,7 +20,6 @@ namespace SHIPMOVE {
     };
 
     enum class e_fleet_warning : uint8_t { none, black_hole, delayed };
-    enum class e_fleet_order_side : uint8_t { destination, remainder };
     enum class e_fleet_order_result : uint8_t { applied, invalid_input, blocked, declined, changed };
 
     struct s_fleet_warning {
@@ -38,8 +37,6 @@ namespace SHIPMOVE {
 
         bool operator==(const s_player_movement_effects&) const = default;
     };
-
-    using t_confirm_fleet_order = bool (*)(e_fleet_order_side, s_fleet_warning, void*);
 
     struct s_officer_route_warnings {
         s_fleet_warning source;
@@ -78,8 +75,5 @@ namespace SHIPMOVE {
     // Commit both fleets, or neither. A warning needs explicit approval; a change to the
     // plan during approval invalidates the order. Route is written only on commit.
     e_fleet_order_result Apply_Player_Movement_Order(game::s_game_state& world, std::span<const game::id_ship> ships,
-        game::s_star_destination destination, s_ship_move_info& route,
-        t_confirm_fleet_order confirm = nullptr, void* context = nullptr);
-    bool Apply_Player_Movement_Order(std::span<const game::id_ship> ships,
-        game::s_star_destination destination, s_ship_move_info* result);
+        game::s_star_destination destination, s_ship_move_info& route);
 } // namespace SHIPMOVE

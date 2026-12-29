@@ -165,7 +165,7 @@ namespace SHIPMOVE {
             return delay > 0 ? s_fleet_warning{e_fleet_warning::delayed, delay} : s_fleet_warning{};
         }
 
-        bool Confirm_Fleet_Warning(e_fleet_order_side, s_fleet_warning warning, void*) {
+        bool Confirm_Fleet_Warning(s_fleet_warning warning) {
             if (warning.reason == e_fleet_warning::none) return true;
 
             if (warning.reason == e_fleet_warning::black_hole) {
@@ -710,7 +710,7 @@ namespace SHIPMOVE {
     }
 
     e_fleet_order_result Apply_Player_Movement_Order(game::s_game_state& world, std::span<const game::id_ship> keys,
-        game::s_star_destination destination, s_ship_move_info& route, t_confirm_fleet_order confirm, void* context) {
+        game::s_star_destination destination, s_ship_move_info& route) {
         using result = e_fleet_order_result;
         s_player_movement_plan plan;
         const auto evaluation = Plan_Player_Movement_Order(world, keys, destination, plan);
@@ -720,17 +720,16 @@ namespace SHIPMOVE {
         const auto target_warning = plan.effects.destination_warning;
         const auto remainder_warning = plan.effects.remainder_warning;
         if (target_warning.reason != e_fleet_warning::none || remainder_warning.reason != e_fleet_warning::none) {
-            if (!confirm) return result::declined;
+            if (&world != &current_state) return result::declined;
             const std::vector<game::id_ship> selection(keys.begin(), keys.end());
             const auto target_before = Capture_Fleet(plan.target);
             const auto remainder_before = Capture_Fleet(plan.remainder);
             const auto date = world.stardate;
-            if ((target_warning.reason != e_fleet_warning::none && !confirm(e_fleet_order_side::destination, target_warning, context)) ||
-                (remainder_warning.reason != e_fleet_warning::none && !confirm(e_fleet_order_side::remainder, remainder_warning, context))) {
+            if (!Confirm_Fleet_Warning(target_warning) || !Confirm_Fleet_Warning(remainder_warning)) {
                 return result::declined;
             }
 
-            // A modal callback can pump updates. Rebuild membership and routes without using old pointers.
+            // The dialog can pump updates. Rebuild membership and routes without using old pointers.
             s_player_movement_plan refreshed;
             if (world.stardate != date || Plan_Player_Movement_Order(world, selection, destination, refreshed) != e_fleet_evaluation::can_move ||
                 refreshed.target_route != plan.target_route || refreshed.remainder_route != plan.remainder_route ||
@@ -747,11 +746,6 @@ namespace SHIPMOVE {
         Apply_Movement_Result(world, remainder, plan.remainder_destination, plan.remainder_route);
         route = plan.target_route;
         return result::applied;
-    }
-
-    bool Apply_Player_Movement_Order(std::span<const game::id_ship> keys, game::s_star_destination destination, s_ship_move_info* result) {
-        auto& world = current_state;
-        return result && Apply_Player_Movement_Order(world, keys, destination, *result, Confirm_Fleet_Warning) == e_fleet_order_result::applied;
     }
 
     /**
@@ -1220,8 +1214,7 @@ namespace SHIPMOVE {
     }
 
     bool Confirm_Officer_Routes(const s_officer_route_warnings& warnings) {
-        return Confirm_Fleet_Warning(e_fleet_order_side::remainder, warnings.source, nullptr) &&
-            Confirm_Fleet_Warning(e_fleet_order_side::destination, warnings.target, nullptr);
+        return Confirm_Fleet_Warning(warnings.source) && Confirm_Fleet_Warning(warnings.target);
     }
 
     bool Confirm_Officer_Change(game::id_leader key, s_ship_data* target, int8_t target_eta) {

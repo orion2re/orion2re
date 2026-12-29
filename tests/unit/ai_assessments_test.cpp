@@ -2629,44 +2629,10 @@ DOCTEST_TEST_CASE("population orders apply jobs, arrivals and partial freight to
         DOCTEST_CHECK(player.settlers_freighted == 0);
     }
 
-    DOCTEST_SUBCASE("freight is charged in row order after compaction and can stop partway through") {
-        auto limited = std::make_unique<game::s_game_state>(*initial);
-        limited->players[owner.id].n_freighters = 5;
-        constexpr std::array<int16_t, 3> pick{2, 0, 2};
-        const auto approve = [](const s_settler_settle_result& result, int16_t, int16_t, void*) { return result.eta_turns > 0; };
-        const auto partial = COLMOVE::Apply_Population_Order(*limited, source, destination, pick, ECON_FOOD, route, approve);
-        DOCTEST_CHECK(partial.stop == stop::transfer_blocked);
-        DOCTEST_CHECK(partial.processed == 1);
-        DOCTEST_CHECK(route.insufficient_freighters);
-        DOCTEST_CHECK(limited->colonies.at(source).pop[0].group == 1);
-        DOCTEST_REQUIRE(limited->players[owner.id].settlers_freighted == 1);
-        DOCTEST_CHECK(limited->players[owner.id].settlers[0].race == 0);
-        DOCTEST_CHECK(residents.n_pops == 3);
-
-        const auto complete = COLMOVE::Apply_Population_Order(*initial, source, destination, pick, ECON_FOOD, route, approve);
-        DOCTEST_CHECK(complete.stop == stop::complete);
-        DOCTEST_REQUIRE(complete.processed == 2);
-        DOCTEST_CHECK(residents.n_pops == 1);
-        DOCTEST_CHECK(residents.pop[0].profession == POP::PROF_FARMER);
-        DOCTEST_REQUIRE(player.settlers_freighted == 2);
-        DOCTEST_CHECK(player.settlers[0].race == 0);
-        DOCTEST_CHECK(player.settlers[1].race == 1);
-        for (const auto& settler : std::span(player.settlers).first(2)) {
-            DOCTEST_CHECK(settler.source_colony == source);
-            DOCTEST_CHECK(settler.destination == initial->colonies.at(destination).planet_id);
-            DOCTEST_CHECK(settler.profession == POP::PROF_FARMER);
-            DOCTEST_CHECK(settler.eta > 0);
-        }
-    }
-
-    DOCTEST_SUBCASE("an unapproved order or a changed world cannot commit the pending transfer") {
+    DOCTEST_SUBCASE("a detached world cannot prompt for or commit a delayed transfer") {
         constexpr std::array<int16_t, 1> pick{0};
         DOCTEST_CHECK(COLMOVE::Apply_Population_Order(*initial, source, destination, pick, -1, route).stop == stop::declined);
-        const auto advance_date = [](const s_settler_settle_result&, int16_t, int16_t, void* arg) {
-            ++static_cast<game::s_game_state*>(arg)->stardate;
-            return true;
-        };
-        DOCTEST_CHECK(COLMOVE::Apply_Population_Order(*initial, source, destination, pick, -1, route, advance_date, initial.get()).stop == stop::changed);
+        DOCTEST_CHECK(route.eta_turns > 0);
         DOCTEST_CHECK(residents.n_pops == 3);
         DOCTEST_CHECK(player.settlers_freighted == 0);
     }

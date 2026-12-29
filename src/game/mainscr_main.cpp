@@ -255,8 +255,8 @@ namespace MAINSCR {
                             } else {
                                 const bool moves_whole_stack = FLEETPOP::Fleet_Buttons_Chosen() == MOX::fleet_box.count;
                                 const auto focus = HACCESS::Fleet_Movement_Ship_Key(moves_whole_stack ? 0 : FLEETPOP::First_Unselected_Icon());
-                                if (!SHIPMOVE::Apply_Player_Movement_Order(
-                                        ships, destination, &MOX::g_ship_move_info)) {
+                                if (SHIPMOVE::Apply_Player_Movement_Order(game::current_state,
+                                        ships, destination, MOX::g_ship_move_info) != SHIPMOVE::e_fleet_order_result::applied) {
                                     continue;
                                 }
                                 MOX::eta_star_id = game::NO_STAR;

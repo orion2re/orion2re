@@ -2,7 +2,6 @@
 
 #include "doctest/doctest.h"
 #include "../fixtures/game_state.h"
-#include "game/tactical_motion.h"
 
 namespace {
     struct s_combat_state : test::s_game_state {
@@ -209,7 +208,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation probe keeps the last sa
     DOCTEST_CHECK(game::current_combat.incoming_valid[3]);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "rotation presents all moved pursuers before resolving impacts") {
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live rotation moves and resolves both direct pursuers") {
     Set_Target_Stack(1);
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].type = WEAPON_TYPE_MISSILE;
     TECHDATA::weapons[WEAPON_NUCLEAR_MISSILE].max_damage = 20;
@@ -223,13 +222,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "rotation presents all moved pursuers 
     missiles[3].speed = 10;
     missiles[3].travel_dist = 20;
     missiles[6] = missiles[3];
-    int frames = 0;
-    CMBTMOV1::Rotate_Live_Unit(1, 0, 210, 210, [] {}, [&] {
-        ++frames;
-        DOCTEST_CHECK((missiles[3].x == 220 && missiles[6].x == 220));
-        DOCTEST_CHECK((combat[1].armor_remaining == 1000));
-    });
-    DOCTEST_CHECK(frames == 1);
+    CMBTMOV1::Rotate_Ship(1, 0, 200, 200);
     DOCTEST_CHECK((combat[1].facing_dir == 0));
     DOCTEST_CHECK((combat[1].armor_remaining == 960));
     DOCTEST_CHECK((missiles[3].type == WEAPON_NO_WEAPONS && missiles[6].type == WEAPON_NO_WEAPONS));
@@ -279,17 +272,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied flyer travel resolves a real
     DOCTEST_CHECK(game::current_combat.incoming_valid[0] == live_bearing);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "translation rolls defensive fire on step one and every third step thereafter") {
-    std::vector<int16_t> frames;
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "one-tile translation rolls defensive fire on steps one, four, seven, and ten") {
     combat[2].x = 12;
-    const auto one_roll = Seed_After_Rolls(1);
-    const auto two_rolls = Seed_After_Rolls(2);
-    CMBTMOV1::Translate_Live_Unit(1, 200, 200, 210, 200, 10, 10,
-        [&](int16_t x, int16_t, int16_t, bool) {
-            frames.push_back(x);
-            DOCTEST_CHECK(game_random::Get_Random_Seed() == (x == 202 ? 42 : x <= 208 ? one_roll : two_rolls));
-        });
-    DOCTEST_CHECK(frames == std::vector<int16_t>{202, 204, 206, 208, 210});
+    combat[1].facing_dir = static_cast<int8_t>(CMBTMOV1::Get_Facing(10, 10, 11, 10));
+    MOX::combat_grid[11][10] = 2000;
+    const auto expected = Seed_After_Rolls(4);
+    DOCTEST_CHECK(CMBTMOV1::Move_Ship(1, 11, 10, 0) == 1);
+    DOCTEST_CHECK((combat[1].x == 11));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected);
 }
 
 DOCTEST_TEST_CASE("rejected movement preserves display state and rules RNG in every mode") {

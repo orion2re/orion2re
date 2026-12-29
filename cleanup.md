@@ -18,6 +18,16 @@ genuinely unconverted path explicitly live rather than presenting it as a
 detached implementation. Keep named legacy data, operation results, and actual
 human decisions; do not introduce substitute state for rules or UI scratch.
 
+**Technical callbacks are forbidden as migration adapters.** Do not add or
+retain function pointers, type-erased callables, callback bundles, or injected
+services to bridge partially migrated gameplay or presentation code. Migrate
+the callers together and pass the existing world, arena, and operation inputs
+explicitly; call the real rules or dialogs directly. If a path has not been
+migrated, leave it explicitly live. Use singleton identity to guard the scope
+of live effects (for example, only `&world == &game::current_state` may open
+these dialogs); do not rebind the singleton to run a supplied world. This does
+not remove actual player decisions or existing external event interfaces.
+
 - [x] **C01 — Direct rule calls.** Remove Antaran/event spawn callbacks and
       the retarget callbacks in flyer retirement, landing, merging, beam
       accounting, and retreat completion. Exercise allocation failure,
@@ -245,8 +255,8 @@ map, and is not evidence of fresh setup, UI, or live multiplayer parity.
 | Score icon fallback | Keep the first valid matching population icon as fallback if all matches were used. The fork compared the output pointer to `-1` rather than checking whether it found a match; don't restore that check or index a missing colony. |
 | Failed-retreat attribution | Keep the captured pre-retirement location. Reading the retired ship's cleared location can put the report in the preceding player's last bucket. Do not change the retreat outcome or officer fate to restore a misattributed notice. |
 | Colony layout seeding | Restore the previous colony's projected row as the build popup's visual seed; keep its existing rules-seed restore checkpoint. |
-| Firing, launch and motion runners | Keep the motion presentation/lifecycle callbacks. Firing and launch still contain rule-affecting callables, so they are not purely UI adapters. Replacing them needs live/supplied parity cases for eligibility, interception, retargeting, pending kills and slot cleanup; the existing two live tactical probes don't cover that matrix. Don't replace them wholesale as part of these boundary fixes. |
-| Fleet and population confirmation contexts | Keep genuine prompts and revalidation. The population context holds warning deduplication, not a substitute settlement rule. Replacing `void*` alone would not close a state leak. The spectral getter and post-warp grant adapter were removed in the preceding slice. |
+| Firing, launch and motion runners | Replaced with direct weapon-slot, launch-flight, rotation, and translation loops. Live presentation stays at its original checkpoints; supplied combat does not enter live presentation. Two paired live battles against `c2e0eed4` matched round traces, RNG, and aftermath saves. |
+| Fleet and population confirmation contexts | Removed the confirmation callbacks entirely. Fleet screen and main map callers pass the live world explicitly. Fleet and population orders call their legacy dialogs directly only for the live singleton, preserving warning order, deduplication, decline behavior, and stale-order revalidation. Supplied detached worlds do not prompt. The spectral getter and post-warp grant adapter were removed in the preceding slice. |
 | Hire timer and movement validation | Assert timer transitions through real `OFFICER::Apply_Hire`, and invalid/blocked/applied orders through real `SHIPMOVE::Apply_Player_Movement_Order`. The popup fake is for interaction, not rule parity. |
 | Post-popup hotseat creation | Passed on macOS with the original assets and dummy audio/video. The debugger supplied menu choices, while the real `HOTPOP::Hotseat_Screen` handled race and banner selection, popup teardown, and `INITGAME::Init_New_Game`. It reached player selection with two humans and three AI players and wrote the opening autosave. [Receipt](out/oracle-validation/hotseat-live-99is7ysk/driver.log). |
 | v7/v8 scrap counts, keyed fakes and singleton-mutating strength fixture | Covered by the preceding boundary patch and included in the same worktree. |
@@ -265,6 +275,14 @@ on `471ef282` and the working build; both persisted postprocess seed
 every generated map. All 15 focused targets, all 135 macOS ASan/UBSan targets,
 and all 2,000 pinned strategic turns passed. The pinned files were unchanged.
 [Validation receipt](out/oracle-validation/migration-expanded-validation-kkl1fdnv/).
+
+Direct-call follow-up: all 10 focused targets and all 135 macOS ASan/UBSan
+targets passed, and all 2,000 pinned strategic turns matched unchanged reference
+files. The separately instrumented live probes exercised real tactical combat
+with flyers in classic and strict-initiative modes. Deployment and two round
+snapshots per battle, RNG, and aftermath saves matched against `c2e0eed4`.
+[Test and replay receipt](out/oracle-validation/direct-tactical-first-cvimx4pj/),
+[live comparison receipt](out/oracle-validation/direct-tactical-live-jjcj48si/results.json).
 
 ## Follow-up: game world and arena propagation audit
 
@@ -1213,7 +1231,7 @@ Lua galaxy candidate binding (X03): it has a concrete live-state swap to remove.
           and start-of-turn preparation. Use arena data for cloak timers,
           movement and turning costs, and pending retreat eligibility.
     - [x] Keep live rotation and straight-line steps in order via
-          [`tactical_motion.h`](src/game/tactical_motion.h), without injected
+          [`cmbtmov1.cpp`](src/game/cmbtmov1.cpp), without injected
           motion or defense rules. Apply retreat status and clear continuing
           links in the supplied arena after the live post-rotation recheck.
     - [x] Advance flyers in the supplied arena and compute launch speed from

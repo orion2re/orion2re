@@ -34,6 +34,8 @@ namespace TEST_SHIPMOVE {
     int16_t best_warp[MAX_PLAYERS], ftl_speed[MAX_PLAYERS];
     int drive_queries, speed_queries;
     void (*on_confirmation)();
+    std::vector<std::string> confirmation_messages;
+    size_t decline_confirmation;
     std::vector<s_MSG> messages;
     std::vector<int16_t> message_players;
 
@@ -50,6 +52,8 @@ namespace TEST_SHIPMOVE {
         icon_refresh_count = drive_queries = speed_queries = 0;
         pooled_officer = killed_officer = -1;
         on_confirmation = nullptr;
+        confirmation_messages.clear();
+        decline_confirmation = 0;
         messages.clear();
         message_players.clear();
 
@@ -224,9 +228,9 @@ namespace OFFICER {
 
 namespace GENDRAW {
     int16_t __cdecl Confirmation_Box(const char* message) {
-        (void)message;
+        TEST_SHIPMOVE::confirmation_messages.emplace_back(message);
         if (TEST_SHIPMOVE::on_confirmation) TEST_SHIPMOVE::on_confirmation();
-        return 1;
+        return TEST_SHIPMOVE::confirmation_messages.size() != TEST_SHIPMOVE::decline_confirmation;
     }
 } // namespace GENDRAW
 

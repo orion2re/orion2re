@@ -942,16 +942,22 @@ namespace CMBTSPEC {
             }
         }
 
-        CMBTMIS::Run_Launch_Flight(game::current_combat, missile_idx, target_unit_idx, is_targeting_missile, limit,
-            [&](int16_t distance) { return CMBTMIS::Move_Missile(missile_idx, tx, ty, distance); },
-            [&](int16_t frame, bool hit) {
-                if (MOX::super_fast_flag == 0 && (frame % draw_interval == 0 || hit)) {
-                    video::Set_Page_Off();
-                    CMBTDRW1::Draw_Main_Combat_Screen();
-                    RUSS::Mox_Sync_Update();
-                }
-            }, [&] { CMBTMIS::Retarget_Missile(missile_idx); },
-            [&] { CMBTMIS::Resolve_Missile(missile_idx, tx, ty); });
+        int16_t frame = 0;
+        for (int16_t distance = 0; distance < limit; distance += CMBTMIS::LAUNCH_STEP) {
+            const bool hit = CMBTMIS::Move_Missile(missile_idx, tx, ty, CMBTMIS::LAUNCH_STEP << 2) != 0;
+            ++frame;
+            if (MOX::super_fast_flag == 0 && (frame % draw_interval == 0 || hit)) {
+                video::Set_Page_Off();
+                CMBTDRW1::Draw_Main_Combat_Screen();
+                RUSS::Mox_Sync_Update();
+            }
+            if (CMBTMIS::Launch_Target_Lost(game::current_combat, missile_idx, target_unit_idx, is_targeting_missile)) {
+                CMBTMIS::Retarget_Missile(missile_idx);
+            } else if (hit) {
+                CMBTMIS::Resolve_Missile(missile_idx, tx, ty);
+                break;
+            }
+        }
     }
 
     void __cdecl Stellar_Converter(int16_t attacker_idx, int16_t target_idx, int16_t num_shots) {
