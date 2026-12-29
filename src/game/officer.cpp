@@ -2612,8 +2612,8 @@ namespace OFFICER {
         leader->eta = 0;
         leader->Clear_Location();
 
-        if (&state == &current_state && leader->type == LEADER_TYPE_COLONY) {
-            COLCALC::Do_Player_Colony_Calculations(leader->employer);
+        if (leader->type == LEADER_TYPE_COLONY) {
+            COLCALC::Do_Player_Colony_Calculations(state, leader->employer);
         }
     }
 
@@ -2681,11 +2681,10 @@ namespace OFFICER {
         leader.eta = 0;
         leader.Clear_Location();
 
-        if (&state != &current_state) return;
         if (leader.type == LEADER_TYPE_COLONY) {
-            COLCALC::Do_Player_Colony_Calculations(leader.employer);
+            COLCALC::Do_Player_Colony_Calculations(state, leader.employer);
         } else {
-            SHIPMOVE::Recalculate_Moving_Fleet(ship);
+            SHIPMOVE::Recalculate_Moving_Fleet(state, ship);
         }
     }
 

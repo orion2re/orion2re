@@ -188,7 +188,7 @@ namespace diplomac {
 }
 
 namespace npcdiplo {
-    void NPC_Diplomacy(game::s_game_state&, const game::s_tech_grant_context&) {}
+    void NPC_Diplomacy(game::s_game_state&) {}
 }
 
 namespace aileader {

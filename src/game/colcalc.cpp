@@ -2751,11 +2751,6 @@ namespace COLCALC {
 
         if (const auto officer = star.officer_id[old_owner]; officer != game::NO_LEADER) {
             OFFICER::Move_Officer_To_Pool(state, officer);
-            // The pool helper refreshes colony totals only for the live game.
-            if (&state != &current_state && officer.id < state.leaders.size()) {
-                const auto& leader = state.leaders[officer.id];
-                if (leader.type == LEADER_TYPE_COLONY) Do_Player_Colony_Calculations(state, leader.employer);
-            }
             star.officer_id[old_owner] = game::NO_LEADER;
         }
 

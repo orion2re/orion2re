@@ -172,12 +172,8 @@ namespace COLCALC {
 
 namespace newtech {
     s_research_context Installed_Research_Context() { return {}; }
-    int16_t __cdecl Choose_Tech_Application(game::id_player) {
+    int16_t Choose_Tech_Application(game::s_game_state&, game::id_player, const s_research_context&) {
         return 1;
-    }
-
-    int16_t Choose_Tech_Application(game::s_game_state&, game::id_player player, const s_research_context&) {
-        return Choose_Tech_Application(player);
     }
 } // namespace newtech
 

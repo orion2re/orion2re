@@ -370,18 +370,13 @@ namespace npcdiplo {
         }
     }
 
-    static void NPC_Tech_Exchange(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+    static void NPC_Tech_Exchange(game::s_game_state& state) {
         const auto count = state.player_count;
         if (count <= 0) {
             return;
         }
         const auto may_get = [&](const s_player* player, int16_t app) {
             return COLCALC::Player_May_Get_Tech_App(player, app, state.rules.strategic_combat_flag != 0, state.rules.xenons_exist != 0);
-        };
-        const auto grant = [&](s_player* player, int16_t app) {
-            // A live design rebuild may change the tactical coordinate between grants.
-            COLCALC::Player_Gets_Tech_App(state, player, app,
-                &state == &game::current_state ? MOX::Tech_Grant_Context() : tech_grant);
         };
 
         for (int16_t p1_idx = 0; p1_idx < count; ++p1_idx) {
@@ -434,8 +429,9 @@ namespace npcdiplo {
                                     }
 
                                     if (best_tech_for_p1 != -1 && best_tech_for_p2 != -1) {
-                                        grant(p1, best_tech_for_p1);
-                                        grant(p2, best_tech_for_p2);
+                                        // The first grant can change the design context for the second.
+                                        COLCALC::Player_Gets_Tech_App(state, p1, best_tech_for_p1, MOX::Tech_Grant_Context());
+                                        COLCALC::Player_Gets_Tech_App(state, p2, best_tech_for_p2, MOX::Tech_Grant_Context());
                                     }
                                 }
                             }
@@ -739,14 +735,14 @@ namespace npcdiplo {
         Eliminate_NPC_Treaty_Conflicts(state);
     }
 
-    void NPC_Diplomacy(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+    void NPC_Diplomacy(game::s_game_state& state) {
         diplomac::NPC_Sneak_Attacks(state);
         NPC_Diplomacy_Buildup_Penalties(state);
         NPC_Threats(state);
         NPC_To_NPC_Treaty_Negotiations(state);
         NPC_Declarations_Of_War(state);
         NPC_Peace_Negotiations(state);
-        NPC_Tech_Exchange(state, tech_grant);
+        NPC_Tech_Exchange(state);
     }
 
     /**

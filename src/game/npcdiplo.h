@@ -55,7 +55,7 @@ namespace npcdiplo {
     void NPC_Tech_Exchange_Check(game::s_game_state& state, game::id_player player, game::id_player target);
 
     /// Runs the main NPC diplomacy turn pipeline.
-    void NPC_Diplomacy(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
+    void NPC_Diplomacy(game::s_game_state& state);
 
     /// Checks whether an NPC should surrender and selects a surrender target when possible.
     /// @param player_idx Player being evaluated for surrender.

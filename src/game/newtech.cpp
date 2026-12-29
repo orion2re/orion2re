@@ -408,10 +408,6 @@ namespace newtech {
         return 0;
     }
 
-    int32_t __cdecl Choose_Hyper_Advanced_Tech() {
-        return Choose_Hyper_Advanced_Tech(game::current_state);
-    }
-
     int32_t Choose_Hyper_Advanced_Tech(game::s_game_state& world) {
         const auto rand_val = game_random::Random(world, 0x14);
 
@@ -447,10 +443,6 @@ namespace newtech {
             default:
                 return -1;
         }
-    }
-
-    int16_t __cdecl Choose_Tech_Application(game::id_player player_id) {
-        return Choose_Tech_Application(game::current_state, player_id, Installed_Research_Context());
     }
 
     int32_t __cdecl Calc_Tech_Value(game::id_player player_id, int16_t tech_app_idx) {

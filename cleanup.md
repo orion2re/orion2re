@@ -892,6 +892,65 @@ Lua candidate processing, actual UI and network servicing remain in place.
 | 424 | `mox2_config.cpp` | Installed exit-message setting. |
 | 425 | `msg.cpp` | Keep explicit queue, notice and diplomacy rules alongside live rendering and input. |
 
+### Inventory pass 10: rows 426–475
+
+Reviewed against `bec48154`. Pass the existing world into research, turn
+validation, and officer refreshes. Transport, codecs, and the keyed handshake
+are unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 426 | `msg.h` | Keep explicit notice rules and live message-screen entry points. |
+| 427 | `msg_queue.cpp` | Queue allocation and insertion already take the world. |
+| 428 | `msg_queue.h` | Explicit queue interface unchanged. |
+| 429 | `multplay.cpp` | Keep live peer screens, input, and session transitions. |
+| 430 | `multplay.h` | Keep actual multiplayer UI and runtime callbacks. |
+| 431 | `multplay_config.cpp` | Installed multiplayer screen settings. |
+| 432 | `multplay_fields.cpp` | Keep live player and field rendering. |
+| 433 | `namestar.cpp` | Rename already forwards the current world; keep its live dialog timing. |
+| 434 | `namestar.h` | Keep name-entry UI declarations. |
+| 435 | `nebula_serialization.h` | Preserve the world geometry codec. |
+| 436 | `net_host_selection.cpp` | Host selection is a session operation. |
+| 437 | `netadapter.cpp` | Transport implementation, not gameplay state. |
+| 438 | `netadapter.h` | Preserve transport interfaces. |
+| 439 | `netcode.cpp` | Keep transport servicing, including the real wait predicate. |
+| 440 | `netcode.h` | Network lifecycle and transport declarations unchanged. |
+| 441 | `netcode_bootstrap.cpp` | Live network bootstrap unchanged. |
+| 442 | `netcode_bootstrap.h` | Network bootstrap interface unchanged. |
+| 443 | `netmox.cpp` | Retain explicit codecs and active session servicing with their separate ownership. |
+| 444 | `netmox.h` | Keep snapshot/order transaction and session APIs. |
+| 445 | `netproto.cpp` | Packet protocol implementation unchanged. |
+| 446 | `netproto.h` | Keep established protocol declarations. |
+| 447 | `netstart.cpp` | Keep live host/join setup and race/roster UI checkpoints. |
+| 448 | `netstart.h` | Network setup declarations unchanged. |
+| 449 | `netstart_position.cpp` | Keep actual selection, send/wait, and snapshot installation order. |
+| 450 | `netstart_roster.h` | Keep roster setup data and interface. |
+| 451 | `netstrat.cpp` | Keep live network strategic-screen state. |
+| 452 | `netstrat.h` | Network strategic-screen declarations unchanged. |
+| 453 | `netturn.cpp` | Keep host/guest turn and recovery checkpoints. |
+| 454 | `netturn.h` | Live peer turn interface unchanged. |
+| 455 | `newgame.cpp` | Keep the real new-game screen and its setting commits. |
+| 456 | `newgame.h` | New-game UI declarations unchanged. |
+| 457 | `newgame_options.cpp` | Keep installed option settings and their live application. |
+| 458 | `newgame_options.h` | Option API unchanged. |
+| 459 | `newpup.cpp` | Keep new-game popup input and presentation. |
+| 460 | `newpup.h` | Popup interface unchanged. |
+| 461 | `newtech.cpp` | Remove unused implicit hyper-tech and test-only application chooser wrappers. Preserve installed research inputs and draws. |
+| 462 | `newtech.h` | Keep the world-taking chooser APIs and existing live scoring callers. |
+| 463 | `newtech_config.cpp` | Installed research weights and priorities. |
+| 464 | `nextturn.cpp` | Validate the passed world and clear its caller-supplied AI cache on failure. Invoke NPC diplomacy at the original checkpoint. |
+| 465 | `nextturn.h` | Require the matching AI cache when validating a turn. |
+| 466 | `nextturn_runtime.cpp` | Forward the authoritative world and AI cache before the original autosave checkpoint. |
+| 467 | `notice_serialization.h` | Preserve versioned notice payloads and import rules. |
+| 468 | `npcdiplo.cpp` | Drop the alternate tech-grant path. Read the design context for each grant separately in the original exchange order. |
+| 469 | `npcdiplo.h` | Remove the fallback grant-context input from the NPC turn entry point. |
+| 470 | `npcdiplo_rules.cpp` | Trade and proposal rules already receive the world. |
+| 471 | `object_ids.h` | Keep typed ID definitions and hashes. |
+| 472 | `ocpolpup.cpp` | Keep the actual occupation-policy prompt. |
+| 473 | `ocpolpup.h` | Occupation-policy UI interface unchanged. |
+| 474 | `officer.cpp` | Refresh colony and fleet rules after officer removal using the supplied world. Keep notification, previous-assignment snapshot, and encounter paths for separate review. |
+| 475 | `officer.h` | Existing world-taking pool and kill signatures suffice. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

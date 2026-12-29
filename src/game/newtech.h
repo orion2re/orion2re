@@ -47,14 +47,12 @@ namespace newtech {
     int8_t __cdecl All_Gray_Boxes_Researched(const s_player* player);
 
     /** Randomly selects a fallback hyper-advanced technology application. */
-    int32_t __cdecl Choose_Hyper_Advanced_Tech();
     int32_t Choose_Hyper_Advanced_Tech(game::s_game_state& world);
 
     /**
      * Chooses the next technology application for the player to research.
      * @param player_id Player whose available research choices are being evaluated.
      */
-    int16_t __cdecl Choose_Tech_Application(game::id_player player_id);
     struct s_research_context {
         const s_tech_app_data* applications = nullptr;
         const s_tech_field_data* fields = nullptr;

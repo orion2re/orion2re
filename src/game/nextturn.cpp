@@ -8,7 +8,7 @@
 
 namespace NEXTTURN {
 
-    static bool Validate_Turn_Inputs(const game::s_game_state& world, AIDATA::s_state& ai) {
+    bool Validate_Turn_Inputs(const game::s_game_state& world, AIDATA::s_state& ai) {
         if (const char* reason = AIDATA::Validate_Inputs(world)) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot calculate next turn: %s", reason);
             AIDATA::Reset(&ai);
@@ -17,10 +17,6 @@ namespace NEXTTURN {
         return true;
     }
 
-
-    bool Validate_Turn_Inputs(const game::s_game_state& world) {
-        return Validate_Turn_Inputs(world, AIDATA::state);
-    }
 
     bool Next_Turn_Calc() {
         auto& world = game::current_state;
@@ -41,7 +37,7 @@ namespace NEXTTURN {
         RUSS::Mox_Update();
         if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
         diplomac::Prepare_Turn_Diplomacy(world, ai);
-        npcdiplo::NPC_Diplomacy(world, MOX::Tech_Grant_Context());
+        npcdiplo::NPC_Diplomacy(world);
         diplomac::Diplomacy_Growth(world, ai);
         aileader::Do_AI_Leaders(&ai, world, MOX::Tech_Grant_Context());
         aidudes::Run_Colony_AI(world, ai, MOX::cur_combat_x);

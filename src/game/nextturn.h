@@ -3,8 +3,10 @@
 #include "ship_ids.h"
 #include "combfind.h"
 
+namespace AIDATA { struct s_state; }
+
 namespace NEXTTURN {
-    bool Validate_Turn_Inputs(const game::s_game_state& world);
+    bool Validate_Turn_Inputs(const game::s_game_state& world, AIDATA::s_state& ai);
     /** Advances the game to the next turn and handles any end-of-game transitions. */
     void __cdecl Next_Turn();
     /** Writes the periodic autosave slot when autosaving is enabled for the current game mode. */
