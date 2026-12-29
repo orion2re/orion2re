@@ -399,6 +399,10 @@ callers outside the 25 rows are limited to the affected call sites.
 | 24 | `aidudes.cpp` | Colony AI, resource estimates, and RNG forward the supplied world, including in sort contexts. |
 | 25 | `aidudes.h` | Declarations and colony work context already carry the necessary state. |
 
+**Oracle validation (`74f2cb26`):** all 2,000 strategic turns matched the
+pinned `471ef282` histories (seeds 141–160, 100 turns each). Reference
+checksums were unchanged. See the [local replay receipt](out/oracle-validation/oracle-74f2cb26-k5hjmsbc/replays.json).
+
 ### Per-file inventory (`963a0530`)
 
 <details>
