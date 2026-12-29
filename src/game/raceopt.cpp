@@ -381,9 +381,8 @@ namespace raceopt {
         MISC::Fade_Into_Screen(MAINSCR::Draw_Mini_Main_Screen, &MOX::draw_main_screen_to_back, 0);
     }
 
-    int16_t __cdecl Player_Score_Modifier(game::id_player player) {
+    int16_t Player_Score_Modifier(const s_player& record) {
         int16_t score_modifier = 100;
-        auto& record = game::current_state.players.at(player.id);
 
         Convert_Player_To_Flags_EM(record.traits);
         Calculate_Picks();
@@ -896,7 +895,7 @@ namespace raceopt {
         fonts::Set_Font_Style_Shadow_Down(4, &color_opt);
     }
 
-    void __cdecl Convert_Player_To_Flags_EM(int8_t* player_flags) {
+    void __cdecl Convert_Player_To_Flags_EM(const int8_t* player_flags) {
         button_variable[9] = Government_Pick_From_Value(player_flags[0]);
 
         for (int16_t i = 0; i < 9; ++i) {

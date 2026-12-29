@@ -151,7 +151,7 @@ namespace raceopt {
      * Converts an EM trait buffer into the race-option UI state.
      * @param player_flags Trait buffer to decode.
      */
-    void __cdecl Convert_Player_To_Flags_EM(int8_t* player_flags);
+    void __cdecl Convert_Player_To_Flags_EM(const int8_t* player_flags);
 
     /**
      * Serializes the current EM race-option UI state into a trait buffer.
@@ -185,7 +185,7 @@ namespace raceopt {
      * Calculates the score modifier implied by a player's current race picks.
      * @param player_idx Index of the player to score.
      */
-    int16_t __cdecl Player_Score_Modifier(game::id_player player);
+    int16_t Player_Score_Modifier(const s_player& record);
 
     /** Recalculates picks for the EM flow, including its fixed bonus picks. */
     void __cdecl Calculate_EM_Picks();

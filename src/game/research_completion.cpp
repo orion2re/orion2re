@@ -15,10 +15,6 @@ namespace COLCALC {
             : 0;
     }
 
-    void __cdecl Check_For_Research_Breakthrough(s_player* player) {
-        Check_For_Research_Breakthrough(game::current_state, player, MOX::Tech_Grant_Context());
-    }
-
     void Check_For_Research_Breakthrough(game::s_game_state& state, s_player* player, const game::s_tech_grant_context& context) {
         uint8_t field = (uint8_t)player->current_research_field;
 

@@ -633,7 +633,6 @@ namespace COLCALC {
 
     void __cdecl Apply_All_Player_Changes();
 
-    void __cdecl Check_For_Research_Breakthrough(s_player* player);
     void Check_For_Research_Breakthrough(game::s_game_state& state, s_player* player, const game::s_tech_grant_context& context);
 
     void __cdecl Resolve_Research_Completion(s_player* player, bool keep_points, int64_t points_spent);

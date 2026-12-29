@@ -489,10 +489,6 @@ namespace REPORT {
         Reset_Report_Progress(state);
     }
 
-    void __cdecl Initialize_Reports() {
-        Initialize_Reports(game::current_state);
-    }
-
     void Initialize_Reports(game::s_game_state& state) {
         state.report_count = 0;
         std::ranges::fill(state.report_progress.something_interesting_happened, 0);

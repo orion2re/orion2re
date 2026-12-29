@@ -171,7 +171,7 @@ namespace SCORE {
     void __cdecl Init_Hi_Score(game::id_player player);
 
     /** Returns the total colony population owned by the specified player. */
-    int16_t __cdecl Get_Total_Population(game::id_player player);
+    int16_t Get_Total_Population(const game::s_game_state& world, game::id_player player);
 
     /** Chooses population icon race/icon pairs for the player's score report. */
     void __cdecl Set_Hi_Score_Pop_Icon_Ids(game::id_player player);
@@ -202,47 +202,11 @@ namespace SCORE {
     int16_t __cdecl Do_Calculate_Hi_Score(game::id_player player);
 
     /** Calculates and stores all high-score components for the specified player. */
-    void __cdecl Calculate_Hi_Scores(game::id_player player);
-
-    /** Returns the elimination score for the specified player. */
-    int16_t __cdecl Get_Elimination_Score(game::id_player player);
-
-    /** Returns the technology score for the specified player. */
-    int16_t __cdecl Get_Technology_Score(game::id_player player);
-
-    /** Counts researched technologies and hyper technologies for a player. */
-    void __cdecl Get_Technology(game::id_player player, int16_t* tech_count, int16_t* hyper_tech_count);
-
-    /** Returns non-zero if the player captured Antares. */
-    int8_t __cdecl Captured_Antares(game::id_player player);
-
-    /** Returns the Antares bonus score for the specified player. */
-    int16_t __cdecl Get_Antares_Score(game::id_player player);
-
-    /** Returns non-zero if the player captured Orion. */
-    int8_t __cdecl Captured_Orion(game::id_player player);
-
-    /** Returns the Orion bonus score for the specified player. */
-    int16_t __cdecl Get_Orion_Score(game::id_player player);
-
-    /** Returns the captured-colonist score for the specified player. */
-    int32_t __cdecl Get_Captured_Colonist_Score(game::id_player player);
-
-    /** Returns and stores the total population score for the specified player. */
-    int16_t __cdecl Get_Population_Score(game::id_player player);
-
-    /** Returns the time-based score component for the current game state. */
-    int16_t __cdecl Get_Time_Score();
+    void Calculate_Hi_Scores(const game::s_game_state& world, game::id_player player, s_hiscore& score);
 
     /** No-op callback used by field automation. */
     void __cdecl nullsub();
 
-    /** Returns non-zero if the player won the council vote. */
-    int8_t __cdecl Won_Council_Vote(game::id_player player);
-
-    /** Returns the council-victory bonus score for the specified player. */
-    int16_t __cdecl Get_Won_Council_Score(game::id_player player);
-
     /** Returns the fully calculated score for the specified player. */
-    int16_t __cdecl Player_Score(game::id_player player);
+    int16_t Player_Score(const game::s_game_state& world, game::id_player player);
 } // namespace SCORE

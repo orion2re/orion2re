@@ -12,7 +12,6 @@ namespace REPORT {
     void Client_Initialize_Reports(game::s_game_state& state);
 
     /** Clears report storage and per-turn report state. */
-    void __cdecl Initialize_Reports();
     void Initialize_Reports(game::s_game_state& state);
     /** Appends a report when there is remaining report capacity. */
     void Add_Report(game::s_game_state& state, const s_report& report);

@@ -18,8 +18,8 @@ namespace MOX {
 } // namespace MOX
 
 namespace raceopt {
-    int16_t __cdecl Player_Score_Modifier(game::id_player player) {
-        DOCTEST_CHECK(SCORE::hi->player == player);
+    int16_t Player_Score_Modifier(const s_player& player) {
+        DOCTEST_CHECK(SCORE::hi->player == player.id);
         return 100;
     }
 } // namespace raceopt
@@ -50,7 +50,7 @@ DOCTEST_TEST_CASE("hotseat player scores align temporary state and restore the s
 
         for (int16_t player_idx : {1, 0, 1}) {
             const auto player = game::current_state.players[player_idx].id;
-            DOCTEST_CHECK(SCORE::Player_Score(player) == (player_idx == 1 ? 59 : 0));
+            DOCTEST_CHECK(SCORE::Player_Score(game::current_state, player) == (player_idx == 1 ? 59 : 0));
             DOCTEST_CHECK(SCORE::hi->player == player);
             DOCTEST_CHECK((uintptr_t)SCORE::hi % alignof(s_hiscore) == 0);
             DOCTEST_CHECK(allocate::Get_Max_Block_Space(SCORE::hi) == sizeof(s_hiscore));

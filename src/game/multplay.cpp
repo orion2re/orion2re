@@ -2039,7 +2039,7 @@ namespace MULTPLAY {
         const int16_t row_offset = static_cast<int16_t>(row_idx * 0x24);
         const int16_t print_x = static_cast<int16_t>(MOX::mp_screen->screen_x + 0x74);
         const int16_t print_y = static_cast<int16_t>(MOX::mp_screen->screen_y + row_offset + 0x48);
-        const int16_t score = SCORE::Player_Score(player->id);
+        const int16_t score = SCORE::Player_Score(game::current_state, player->id);
         const char* const score_text = MISC::Get_Comma_String(score);
 
         strlcpy(message_format, HAROLD::H_Message(0xFC), sizeof(message_format));

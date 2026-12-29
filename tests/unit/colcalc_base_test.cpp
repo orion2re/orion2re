@@ -200,7 +200,7 @@ DOCTEST_TEST_CASE("research production is banked when no field is selected") {
         player.research_accumulated = test_case.accumulated;
         player.research_produced = test_case.produced;
 
-        COLCALC::Check_For_Research_Breakthrough(&player);
+        COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
         DOCTEST_CHECK((player.research_accumulated == test_case.expected));
     }
@@ -233,7 +233,7 @@ DOCTEST_TEST_CASE("configured breakthroughs retain research above twice the fiel
     player.research_accumulated = 250;
     player.research_produced = 25;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 75));
@@ -250,7 +250,7 @@ DOCTEST_TEST_CASE("high-cost breakthroughs clamp retained research without overf
     player.research_accumulated = 1211975000;
     player.research_produced = 25000;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
@@ -266,7 +266,7 @@ DOCTEST_TEST_CASE("classic breakthroughs spend all accumulated research") {
     player.research_accumulated = 250;
     player.research_produced = 25;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
@@ -282,14 +282,14 @@ DOCTEST_TEST_CASE("fixed research cost completes only at twice the field cost") 
     player.research_accumulated = 174;
     player.research_produced = 25;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 0);
     DOCTEST_CHECK((player.research_accumulated == 199));
     DOCTEST_CHECK(TEST_COLCALC_BASE::Give_Player_Field_Calls_() == 0);
 
     player.research_produced = 1;
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 0));
@@ -307,7 +307,7 @@ DOCTEST_TEST_CASE("pending research selection survives turns without a breakthro
     player.research_accumulated = 25;
     player.research_produced = 5;
 
-    COLCALC::Check_For_Research_Breakthrough(&player);
+    COLCALC::Check_For_Research_Breakthrough(game::current_state, &player, MOX::Tech_Grant_Context());
 
     DOCTEST_CHECK(player.research_breakthrough == 1);
     DOCTEST_CHECK((player.research_accumulated == 30));

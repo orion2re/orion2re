@@ -141,9 +141,9 @@ DOCTEST_TEST_CASE("government upgrades preserve the race score modifier") {
     for (const auto& test : cases) {
         DOCTEST_CAPTURE(test.upgraded);
         player.traits[TRAIT_CURRENT_GOVERNMENT] = test.base;
-        DOCTEST_CHECK(raceopt::Player_Score_Modifier(game::id_player{0}) == test.modifier);
+        DOCTEST_CHECK(raceopt::Player_Score_Modifier(game::current_state.players[0]) == test.modifier);
         player.traits[TRAIT_CURRENT_GOVERNMENT] = test.upgraded;
-        DOCTEST_CHECK(raceopt::Player_Score_Modifier(game::id_player{0}) == test.modifier);
+        DOCTEST_CHECK(raceopt::Player_Score_Modifier(game::current_state.players[0]) == test.modifier);
     }
 
     player.traits[TRAIT_CURRENT_GOVERNMENT] = saved_government;

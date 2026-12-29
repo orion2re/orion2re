@@ -78,7 +78,7 @@ namespace TEST_REPORT {
         MOX::local_player = game::id_player{0};
         game::current_state.stardate = 35000;
         MOX::game_type = 0;
-        REPORT::Initialize_Reports();
+        REPORT::Initialize_Reports(game::current_state);
         REPORT::your_spy_steals_fmt = spy_steals_fmt;
         REPORT::your_spy_destroys_fmt = spy_destroys_fmt;
         REPORT::you_framed_fmt = framed_fmt;

@@ -44,7 +44,7 @@ namespace RUSS {
     /** Returns the display name for a star index, or a fallback name when out of range.
      * @param star_index Star table index to resolve.
      */
-    char* __cdecl Star_Name(int16_t star_index);
+    const char* Star_Name(const game::s_game_state& world, int16_t star_index);
 
     /** Maps a star index to its monster group identifier.
      * @param star_index Star table index to classify.

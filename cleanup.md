@@ -1010,6 +1010,65 @@ officer and race wrappers. The O2P5 byte layout and keyed handshake are unchange
 | 524 | `racesel.cpp` | Keep live race selection, naming RNG and flag presentation checkpoints. |
 | 525 | `racesel.h` | Race picker and popup declarations unchanged. |
 
+### Inventory pass 12: rows 526–575
+
+Reviewed against `2b4ccbf2`. Score rules take explicit inputs while their
+callers keep the existing presentation and arena. Save codecs and transaction
+ownership are unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 526 | `racesel_config.cpp` | Installed race-selection settings. |
+| 527 | `random.cpp` | Keep the established rules and cosmetic seed streams unchanged. |
+| 528 | `random.h` | Keep the existing draw and shuffle order; removing the address dispatch needs a separate migration of scripted RNG fixtures. |
+| 529 | `reduce.cpp` | Image reduction only. |
+| 530 | `reduce.h` | Reduction interfaces unchanged. |
+| 531 | `refit_order.cpp` | Keep explicit world inputs and quote/install sequencing. |
+| 532 | `refit_order.h` | Keep existing refit transaction inputs. |
+| 533 | `regions.cpp` | Rendering regions, not world records. |
+| 534 | `regions.h` | Region interface unchanged. |
+| 535 | `remap.cpp` | Keep presentation remapping. |
+| 536 | `remap.h` | Remapping interface unchanged. |
+| 537 | `replace.cpp` | Keep text replacement and formatting. |
+| 538 | `replace.h` | Text replacement interface unchanged. |
+| 539 | `report.cpp` | Remove the fixture-only report initialization wrapper; preserve live report prompts, acknowledgment, and save checkpoints. |
+| 540 | `report.h` | Keep world-taking initialization and the existing report UI APIs. |
+| 541 | `report_config.cpp` | Installed report settings. |
+| 542 | `report_data.h` | Durable report records unchanged. |
+| 543 | `research_completion.cpp` | Tests use the explicit breakthrough entry point; preserve chance, accumulation and grant order. |
+| 544 | `resource_refresh.cpp` | Keep refresh of installed resources at its runtime boundary. |
+| 545 | `runtime_snoops_debug.cpp` | Live debug inspection of runtime and session state. |
+| 546 | `russ.cpp` | Resolve a combat notice's star name using the supplied roster; preserve the Antares fallback and existing runtime service paths. |
+| 547 | `russ.h` | Require a world for the star-name lookup. |
+| 548 | `save_load_smoke.cpp` | Keep the real save/load integration flow. |
+| 549 | `save_load_smoke.h` | Smoke-test interface unchanged. |
+| 550 | `save_sections.cpp` | Preserve section framing and validation. |
+| 551 | `save_sections.h` | Section codec interface unchanged. |
+| 552 | `savegame.cpp` | Preserve codec layout, staged reads and explicit Lua/save ownership. |
+| 553 | `savegame.h` | Preserve explicit-game codec entry points and real live wrappers. |
+| 554 | `savegame_config.cpp` | Save configuration only. |
+| 555 | `scalers/CMakeLists.txt` | Keep scaler build configuration. |
+| 556 | `scalers/dirty_regions.cpp` | Render buffer dirty-region tracking. |
+| 557 | `scalers/dirty_regions.h` | Render region interface unchanged. |
+| 558 | `scalers/hqx.cpp` | Pixel scaler only. |
+| 559 | `scalers/hqx.h` | Pixel scaler declarations. |
+| 560 | `scalers/mmpx.cpp` | Pixel scaler only. |
+| 561 | `scalers/mmpx.h` | Pixel scaler declarations. |
+| 562 | `scalers/scaler.cpp` | Keep rendering pipeline and buffers. |
+| 563 | `scalers/scaler.h` | Render scaling interface unchanged. |
+| 564 | `science.cpp` | Keep the live research screen, asset loading and animation/input checkpoints. |
+| 565 | `science.h` | Live science-room interfaces unchanged. |
+| 566 | `score.cpp` | Pass the world and existing score record into calculation; keep score display and arena sequencing. |
+| 567 | `score.h` | Expose explicit score/population inputs and remove calculation-only declarations. |
+| 568 | `score_calculation.cpp` | Read the passed world and player record; preserve component order, narrow arithmetic and modifier calculation. |
+| 569 | `score_config.cpp` | Installed bonus settings. |
+| 570 | `scroll.cpp` | Live scrolling and screen presentation. |
+| 571 | `scroll.h` | Scrolling interfaces unchanged. |
+| 572 | `serialization.cpp` | Preserve the binary I/O primitives. |
+| 573 | `serialization.h` | Codec declarations unchanged. |
+| 574 | `session_state.h` | Keep session and presentation ownership separate from world data. |
+| 575 | `settings.h` | Settings interface only. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

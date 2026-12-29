@@ -1635,9 +1635,9 @@ namespace COMBFIND {
                 search->current_row = star_idx;
             }
             if (MOX::Legacy_Local_Player_Slot() == plr1_idx && current_state.rules.strategic_combat_flag == 0) {
-                char* star_or_planet_name;
+                const char* star_or_planet_name;
                 if (planet_idx == game::NO_PLANET) {
-                    star_or_planet_name = RUSS::Star_Name(star_idx);
+                    star_or_planet_name = RUSS::Star_Name(current_state, star_idx);
                 } else {
                     star_or_planet_name = HACCESS::Get_Planet_Name(current_state, planet_idx);
                 }

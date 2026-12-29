@@ -223,11 +223,11 @@ namespace RUSS {
         return (int16_t)(star_index % 5 + 1);
     }
 
-    char* __cdecl Star_Name(int16_t star_index) {
-        if (star_index < std::ssize(game::current_state.stars)) {
-            return game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index)).name;
+    const char* Star_Name(const game::s_game_state& world, int16_t star_index) {
+        if (star_index < std::ssize(world.stars)) {
+            return world.stars.at(game::Star_Key_At_Row(world, star_index)).name;
         }
-        return (char*)"Antares";
+        return "Antares";
     }
 
     void __cdecl Shuffle(void* buffer, int16_t element_size, int16_t num_elements) {
