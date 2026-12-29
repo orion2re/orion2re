@@ -60,12 +60,12 @@ DOCTEST_TEST_CASE("AI spends a colony ship even if the legacy save omitted its r
     ship.d.ship_type = SHIP_TYPE_COLONY;
     ship.position.Set({game::e_ship_location::at_star, star.id});
 
-    COLONIZE::Find_Colonize_Players();
+    COLONIZE::Find_Colonize_Players(game::current_state);
     DOCTEST_REQUIRE(star.colonize_player == game::owner_slot{0});
-    COLONIZE::AI_Colonize(game::id_player{0});
+    COLONIZE::AI_Colonize(game::current_state, game::id_player{0});
     DOCTEST_CHECK(planet.colony_id == game::NO_COLONY);
     DOCTEST_CHECK(ship.status == 5);
-    COLONIZE::Find_Colonize_Players();
+    COLONIZE::Find_Colonize_Players(game::current_state);
     DOCTEST_CHECK(star.colonize_player == game::NO_OWNER);
 }
 
@@ -80,7 +80,7 @@ DOCTEST_TEST_CASE("scrapping a colony base refunds half its cost and posts the s
     state.players[1].bc = 10;
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 200;
 
-    COLONIZE::Scrap_Colony_Base(&colony);
+    COLONIZE::Scrap_Colony_Base(state, colony);
 
     DOCTEST_CHECK((colony.buildings[BUILDING_COLONY_BASE] == 0));
     DOCTEST_CHECK((state.players[1].bc == 110));
@@ -110,7 +110,7 @@ DOCTEST_TEST_CASE("a colony base with no planet left at its star is scrapped wit
     colony.buildings[BUILDING_COLONY_BASE] = 1;
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 100;
 
-    COLONIZE::Find_Colonize_Players();
+    COLONIZE::Find_Colonize_Players(game::current_state);
 
     DOCTEST_CHECK((colony.buildings[BUILDING_COLONY_BASE] == 0));
     DOCTEST_CHECK((state.players[0].bc == 50));
@@ -135,7 +135,7 @@ DOCTEST_TEST_CASE("same-owner outpost ship does not suppress colony ship priorit
     test_ships::Rows(game::current_state)[1].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, -1));
     test_ships::Rows(game::current_state)[1].d.ship_type = SHIP_TYPE_COLONY;
 
-    COLONIZE::Find_Colonize_Players();
+    COLONIZE::Find_Colonize_Players(game::current_state);
 
     DOCTEST_CHECK((factions::Legacy_Code(test_stars::Record(0).colonize_player) == 0));
 }
@@ -168,7 +168,7 @@ DOCTEST_TEST_CASE("same-owner outpost ship does not suppress colony base priorit
 
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 100;
 
-    COLONIZE::Find_Colonize_Players();
+    COLONIZE::Find_Colonize_Players(game::current_state);
 
     DOCTEST_CHECK((factions::Legacy_Code(test_stars::Record(0).colonize_player) == 0));
     DOCTEST_CHECK((test_colonies::Record(0).buildings[BUILDING_COLONY_BASE] == 1));
@@ -182,7 +182,7 @@ DOCTEST_TEST_CASE("outpost on non-planet body uses barren climate") {
     test_planets::Record(0).planet_type = PLANET_TYPE_ASTEROID;
     test_planets::Record(0).climate = PLANET_CLIMATE_GAIA;
 
-    COLONIZE::Make_New_Outpost(game::id_planet{0}, game::id_player{0});
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, game::id_player{0}, true);
 
     DOCTEST_CHECK((test_colonies::Record(0).climate == PLANET_CLIMATE_BARREN));
 }
@@ -194,7 +194,7 @@ DOCTEST_TEST_CASE("outpost on planet preserves planet climate") {
     test_planets::Record(0).planet_type = PLANET_TYPE_PLANET;
     test_planets::Record(0).climate = PLANET_CLIMATE_OCEAN;
 
-    COLONIZE::Make_New_Outpost(game::id_planet{0}, game::id_player{0});
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, game::id_player{0}, true);
 
     DOCTEST_CHECK((test_colonies::Record(0).climate == PLANET_CLIMATE_OCEAN));
 }
@@ -208,7 +208,7 @@ DOCTEST_TEST_CASE("outpost founding consumes a reserved key below the high-water
     state.next_colony_id = 80001;
     state.colony_reservations[0] = {reserved, game::id_colony{80002}};
 
-    DOCTEST_REQUIRE(COLONIZE::Make_New_Outpost(site, game::id_player{0}));
+    DOCTEST_REQUIRE(COLONIZE::Found_Settlement(game::current_state, site, game::id_player{0}, true));
     DOCTEST_CHECK(state.planets.at(site).colony_id == reserved);
     DOCTEST_CHECK(state.colonies.at(reserved).outpost_flag == 1);
     DOCTEST_CHECK(state.next_colony_id == 80001);
@@ -239,14 +239,14 @@ DOCTEST_TEST_CASE("founding consumes the chosen ship key but not its row replace
         ship.id = replacement;
         test_ships::Rows(state).Replace_Row(0, ship);
 
-        DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(chosen, source, site, game::id_player{0}, outpost));
+        DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(game::current_state, chosen, source, site, game::id_player{0}, outpost));
         DOCTEST_CHECK(state.planets.at(site).colony_id == game::NO_COLONY);
         DOCTEST_CHECK(state.colony_reservations[0] == std::vector{reserved});
         DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
 
         test_ships::Rows(state).Set_Key_At_Row(0, chosen);
         test_ships::Rows(state).Swap_Rows(0, 1);
-        DOCTEST_REQUIRE(COLONIZE::Found_From_Ship(chosen, source, site, game::id_player{0}, outpost));
+        DOCTEST_REQUIRE(COLONIZE::Found_From_Ship(game::current_state, chosen, source, site, game::id_player{0}, outpost));
         DOCTEST_CHECK(state.planets.at(site).colony_id == reserved);
         DOCTEST_CHECK((state.colonies.at(reserved).outpost_flag == outpost));
         DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
@@ -259,7 +259,7 @@ DOCTEST_TEST_CASE("first colony after losing the homeworld becomes the new home"
     game::current_state.players[0].home_planet_id = game::NO_PLANET;
     test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
 
-    COLONIZE::Make_New_Colony(game::id_planet{0}, game::id_player{0});
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, game::id_player{0}, false);
 
     DOCTEST_CHECK(game::current_state.players[0].home_planet_id == game::id_planet{0});
 }
@@ -269,7 +269,7 @@ DOCTEST_TEST_CASE("new outpost does not become the homeworld") {
     game::current_state.players[0].home_planet_id = game::NO_PLANET;
     test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
 
-    COLONIZE::Make_New_Outpost(game::id_planet{0}, game::id_player{0});
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, game::id_player{0}, true);
 
     DOCTEST_CHECK(game::current_state.players[0].home_planet_id == game::NO_PLANET);
 }
@@ -282,12 +282,12 @@ DOCTEST_TEST_CASE("orbit queries and colony creation use a wide planet ID") {
     star.orbit_planet_ids[0] = id;
     game::current_state.players[0].home_planet_id = game::NO_PLANET;
 
-    DOCTEST_CHECK(COLONIZE::Star_N_Colonizable_Planets_For_Player(&star, game::id_player{0}) == 1);
-    DOCTEST_CHECK(COLONIZE::Star_N_Outpostable_Planets(&star) == 1);
-    COLONIZE::Make_New_Colony(id, game::id_player{0});
+    DOCTEST_CHECK(COLONIZE::Star_N_Colonizable_Planets_For_Player(game::current_state, star, game::id_player{0}) == 1);
+    DOCTEST_CHECK(COLONIZE::Star_N_Uncolonized_Planets(game::current_state, star) == 1);
+    COLONIZE::Found_Settlement(game::current_state, id, game::id_player{0}, false);
     DOCTEST_CHECK(test_colonies::Record(0).planet_id == id);
     DOCTEST_CHECK(game::current_state.players[0].home_planet_id == id);
-    DOCTEST_CHECK(COLONIZE::Star_N_Uncolonized_Planets(&star) == 0);
+    DOCTEST_CHECK(COLONIZE::Star_N_Uncolonized_Planets(game::current_state, star) == 0);
 }
 
 DOCTEST_TEST_CASE("first colony population uses the configured worker rule") {
@@ -296,7 +296,7 @@ DOCTEST_TEST_CASE("first colony population uses the configured worker rule") {
     test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(0)};
     test_planets::Record(0).food_per_farmer = 2;
 
-    COLONIZE::Make_New_Colony(game::id_planet{0}, game::id_player{0});
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, game::id_player{0}, false);
 
     DOCTEST_CHECK(test_colonies::Record(0).pop[0].profession == POP::PROF_FARMER);
 
@@ -305,7 +305,7 @@ DOCTEST_TEST_CASE("first colony population uses the configured worker rule") {
     test_planets::Record(0).food_per_farmer = 2;
     COLONIZE::first_pop_to_production = 1;
 
-    COLONIZE::Make_New_Colony(game::id_planet{0}, game::id_player{0});
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, game::id_player{0}, false);
 
     DOCTEST_CHECK(test_colonies::Record(0).pop[0].profession == POP::PROF_WORKER);
 }
@@ -317,8 +317,8 @@ DOCTEST_TEST_CASE("founding rejects a player ID whose low bits name an existing 
     test_planets::Record(planet.id).star_id = game::id_star{0};
     const auto previous_colony = state.planets.at(planet).colony_id;
     const auto previous_reservations = state.colony_reservations[0];
-    DOCTEST_CHECK_FALSE(COLONIZE::Make_New_Colony(planet, game::id_player{65536}));
-    DOCTEST_CHECK_FALSE(COLONIZE::Make_New_Outpost(planet, game::id_player{65536}));
+    DOCTEST_CHECK_FALSE(COLONIZE::Found_Settlement(game::current_state, planet, game::id_player{65536}, false));
+    DOCTEST_CHECK_FALSE(COLONIZE::Found_Settlement(game::current_state, planet, game::id_player{65536}, true));
     DOCTEST_CHECK(state.planets.at(planet).colony_id == previous_colony);
     DOCTEST_CHECK(state.colony_reservations[0] == previous_reservations);
 }
@@ -358,7 +358,7 @@ DOCTEST_TEST_CASE("online founding uses a creation allowance rather than a reser
         valid = false;
     }
     const auto before = std::make_unique<game::s_game_state>(state);
-    DOCTEST_CHECK(COLONIZE::Found_From_Ship(hull, star, site, game::id_player{1}, true) == valid);
+    DOCTEST_CHECK(COLONIZE::Found_From_Ship(game::current_state, hull, star, site, game::id_player{1}, true) == valid);
     if (!valid) {
         DOCTEST_CHECK(state == *before);
         return;
@@ -368,7 +368,7 @@ DOCTEST_TEST_CASE("online founding uses a creation allowance rather than a reser
     DOCTEST_CHECK(state.creation_budget.ships[1] == 1);
     DOCTEST_CHECK(state.ships.at(hull).status == 5);
     DOCTEST_CHECK(state.colony_reservations[1].empty());
-    DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(hull, star, site, game::id_player{1}, true));
+    DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(game::current_state, hull, star, site, game::id_player{1}, true));
     DOCTEST_CHECK(state.creation_budget.ships[1] == 1);
 }
 
@@ -380,7 +380,7 @@ DOCTEST_TEST_CASE("new colony populations use semantic identity and assignment f
     test_planets::Record(0).food_per_farmer = 2;
     test_planets::Record(0).planet_special = SYSTEM_SPECIAL_NATIVES;
 
-    COLONIZE::Make_New_Colony(game::id_planet{0}, player);
+    COLONIZE::Found_Settlement(game::current_state, game::id_planet{0}, player, false);
 
     DOCTEST_CHECK(POP::Group_Player(test_colonies::Record(0).pop[0]) == player);
     DOCTEST_CHECK(test_colonies::Record(0).pop[0].original_owner == player);

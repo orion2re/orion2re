@@ -238,7 +238,7 @@ namespace COLONY {
 
     int16_t __cdecl Calculate_Colony_Turn_Count_From_Scrap_For_Prod(game::id_colony colony_idx, game::colony_product product_id);
 
-    int16_t __cdecl Calculate_Current_Production_Turn_Count(game::id_colony colony_idx);
+    int16_t Calculate_Current_Production_Turn_Count(game::s_game_state& world, game::id_colony colony_idx);
 
     void __cdecl Clear_Colony_Buidlings();
     void __cdecl Clear_Satellite_Array();
@@ -349,10 +349,10 @@ namespace COLONY {
 
     void __cdecl Do_Informational_And_Decision_Popups();
 
-    bool __cdecl Colony_Has_Natives(game::id_colony colony_idx);
+    bool Colony_Has_Natives(const s_colony& colony);
 
     /** Returns whether a pending occupation policy has eligible populations. */
-    bool __cdecl Colony_Needs_Occupation_Policy(game::id_colony colony_idx);
+    bool Colony_Needs_Occupation_Policy(const s_colony& colony);
 
     /** Returns whether an occupation policy may annihilate a population unit. */
     bool __cdecl Colony_Pop_Is_Annihilation_Target(const s_colony* colony, const s_colony_pop& pop);

@@ -1149,7 +1149,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
             DOCTEST_REQUIRE(world.colony_reservations[0].size() == 1);
             DOCTEST_CHECK(world.colony_reservations[0].front() == saved_hotseat_reservation);
         }
-        DOCTEST_REQUIRE(COLONIZE::Make_New_Colony(game::id_planet{1}, game::id_player{0}));
+        DOCTEST_REQUIRE(COLONIZE::Found_Settlement(world, game::id_planet{1}, game::id_player{0}, false));
         const auto founded = test_planets::Record(1).colony_id;
         if (from_popup) DOCTEST_CHECK(founded == saved_hotseat_reservation);
         DOCTEST_REQUIRE(world.colonies.contains(founded));

@@ -1149,9 +1149,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured research bonuses drive
     game::current_state.players[0].tech_applications[TECH_APP_HEIGHTENED_INTELLIGENCE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(
-        colony, game::id_player{0}, 0, nullptr) == 44);
+        game::current_state, colony, game::id_player{0}, 0, nullptr) == 44);
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Research_Produced(
-        colony, game::id_player{0}, 8, nullptr) == 38);
+        game::current_state, colony, game::id_player{0}, 8, nullptr) == 38);
 
     s_potential_colony_info info = {};
     planet->planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
@@ -1348,11 +1348,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured worker production stay
 
     colony->industry_per_worker = 255;
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
-        colony, game::id_player{0}, 0, nullptr) == 255);
+        game::current_state, colony, game::id_player{0}, 0, nullptr) == 255);
 
     colony->industry_per_worker = 6;
     DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
-        colony, game::id_player{0}, 8, nullptr) == 13);
+        game::current_state, colony, game::id_player{0}, 8, nullptr) == 13);
 
     s_potential_colony_info potential = {};
     COLCALC::Compute_Potential_Colony_Info(
@@ -1381,7 +1381,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "worker production cache preserves
 
         DOCTEST_CHECK(colony->industry_per_worker == value);
         DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
-            colony, game::id_player{0}, 0, nullptr) == value);
+            game::current_state, colony, game::id_player{0}, 0, nullptr) == value);
     }
 
     TEST_GOVERNMENT_BONUS::Cleanup_();

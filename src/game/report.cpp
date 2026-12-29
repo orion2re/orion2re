@@ -276,7 +276,7 @@ namespace REPORT {
                     const auto colony_key = select_ship_key(SHIP_TYPE_COLONY);
                     const auto outpost_key = no_outpost_prompt ? game::NO_SHIP : select_ship_key(SHIP_TYPE_OUTPOST);
                     const bool prompt_colony = Find_Eligible_Founding_Ship(state, colony_key, player_idx, SHIP_TYPE_COLONY, star_id_) &&
-                            (!no_outpost_prompt || COLONIZE::Star_N_Colonizable_Planets_For_Player(&star_record, player_key) != 0);
+                            (!no_outpost_prompt || COLONIZE::Star_N_Colonizable_Planets_For_Player(state, star_record, player_key) != 0);
                     const bool has_ships = prompt_colony || Find_Eligible_Founding_Ship(state, outpost_key, player_idx, SHIP_TYPE_OUTPOST, star_id_);
 
                     if (colony_base_id != game::NO_COLONY || (has_ships && (star_record.ignore_colony_ships.test_slot(player_idx)) == 0)) {
@@ -819,7 +819,7 @@ namespace REPORT {
             s_colony* colony = &roster_colony;
 
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)player_idx &&
-                COLONY::Colony_Needs_Occupation_Policy(roster_id)) {
+                COLONY::Colony_Needs_Occupation_Policy(*colony)) {
                 if (show_screen != 0) {
                     MOVEBOX::Remove_Box_Check();
                     MOX::current_screen = SCREEN_COLONY;

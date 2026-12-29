@@ -1066,7 +1066,8 @@ namespace debug_game_editors {
                     const game::id_colony colony_index = g_pending_outpost_colony;
                     const auto planet_index = game::current_state.colonies.at(colony_index).planet_id;
                     const int8_t owner = legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_index).owner);
-                    COLONIZE::Make_New_Colony(game::current_state.colonies.at(colony_index).planet_id, legacy_world::Decode_Player_Slot(owner));
+                    COLONIZE::Found_Settlement(game::current_state, game::current_state.colonies.at(colony_index).planet_id,
+                        legacy_world::Decode_Player_Slot(owner), false);
                     Refresh_Colony_State_();
                     Load_Colony_(colony_index);
                     g_colony_operation_status = "Outpost converted to a colony.";

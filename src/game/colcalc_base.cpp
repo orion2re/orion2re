@@ -10,10 +10,6 @@ namespace COLCALC {
             food2 % 2 != 0 ? ".5" : "");
     }
 
-    int16_t __cdecl Colony_Empire_Base_Food2_Produced(const s_colony* colony, game::id_player tech_owner, int16_t population_group, s_colony_job_production* out) {
-        return Colony_Empire_Base_Food2_Produced(game::current_state, colony, tech_owner, population_group, out);
-    }
-
     int16_t Colony_Empire_Base_Food2_Produced(const game::s_game_state& world, const s_colony* colony, game::id_player tech_owner, int16_t population_group, s_colony_job_production* out) {
         const auto idx = population_group;
         int16_t food_per_farmer;
@@ -59,10 +55,6 @@ namespace COLCALC {
         return food_per_farmer + trait_bonus + (int16_t)extra_food;
     }
 
-    int16_t __cdecl Colony_Empire_Base_Industry_Produced(const s_colony* colony, game::id_player tech_owner, int16_t population_group, s_colony_job_production* out) {
-        return Colony_Empire_Base_Industry_Produced(game::current_state, colony, tech_owner, population_group, out);
-    }
-
     int16_t Colony_Empire_Base_Industry_Produced(const game::s_game_state& world, const s_colony* colony, game::id_player tech_owner, int16_t population_group, s_colony_job_production* out) {
         int16_t base_industry;
 
@@ -87,10 +79,6 @@ namespace COLCALC {
         }
 
         return base_industry + bonus;
-    }
-
-    int16_t __cdecl Colony_Empire_Base_Research_Produced(const s_colony* colony, game::id_player tech_owner, int16_t population_group, s_colony_job_production* out) {
-        return Colony_Empire_Base_Research_Produced(game::current_state, colony, tech_owner, population_group, out);
     }
 
     int16_t Colony_Empire_Base_Research_Produced(const game::s_game_state& world, const s_colony* colony, game::id_player tech_owner, int16_t population_group, s_colony_job_production* out) {

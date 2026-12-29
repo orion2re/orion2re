@@ -519,6 +519,64 @@ rules and redundant singleton wrappers. The historical inventory is unchanged.
 | 124 | `colbldg.h` | Construction interfaces require world state explicitly. |
 | 125 | `colbldg_config.cpp` | Static construction configuration. |
 
+### Inventory pass 4: rows 126–175
+
+Reviewed against `ea32dca7`; the inventory below remains a historical snapshot.
+The changes keep the existing screen, settlement, and economy checkpoints.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 126 | `colbomb.cpp` | Live bombardment popup; retain messages and screen effects. |
+| 127 | `colbomb.h` | Live popup interface, not a rule adapter. |
+| 128 | `colcalc.cpp` | Call homeworld setup updates and economy refresh directly at their existing checkpoints. Keep the per-grant live combat-coordinate read, which can change during a turn. |
+| 129 | `colcalc.h` | Drop test-only implicit base-production declarations. |
+| 130 | `colcalc_base.cpp` | Base food, industry, and research now have only the explicit world APIs already used in production. |
+| 131 | `colcalc_config.cpp` | Shared economy rules, not campaign state. |
+| 132 | `colcalc_main.cpp` | Economy rules forward supplied world; record visitors are traversal, not injected rules. Keep live tech/UI boundaries. |
+| 133 | `coldraw.cpp` | Live layout and rendering; keep decoration RNG and checkpoint order. |
+| 134 | `coldraw.h` | Drawing interfaces stay live. |
+| 135 | `colgcbt.cpp` | Ground battle presentation keeps its real input loop and seed restoration. |
+| 136 | `colgcbt.h` | Live ground battle screen and data declarations. |
+| 137 | `colland.cpp` | Landing screen passes its colony record to the occupation query. |
+| 138 | `colland.h` | Landing screen entry points remain live. |
+| 139 | `colmove.cpp` | Population rules already take the world and call the real dialog directly. No migration callback. |
+| 140 | `colmove.h` | Retain the explicit population order API. |
+| 141 | `colmove_config.cpp` | Native transfer permission is a shared rule setting. |
+| 142 | `colonize.cpp` | Drop implicit-world settlement, counting, reservation and AI wrappers. Keep founding and reservation order and the debug-only entry point. |
+| 143 | `colonize.h` | Settlement callers pass the world, including live setup, report, and map actions. |
+| 144 | `colonize_config.cpp` | Shared first-population rule remains configuration. |
+| 145 | `colony.cpp` | Production ETA uses the supplied world; occupation query uses the colony record. Screen drawing and dialogs stay live. |
+| 146 | `colony.h` | Expose explicit ETA and record-based occupation queries. |
+| 147 | `colony_config.cpp` | Shared colony policy defaults. |
+| 148 | `colony_data.h` | Data records; keep field layout and semantics. |
+| 149 | `colony_lifecycle.cpp` | Destruction and leader handling already take the world. |
+| 150 | `colony_main.cpp` | Live colony screen orchestration; explicit queue operations already receive the world. |
+| 151 | `colony_military_display.cpp` | Live animation selection remains presentation. |
+| 152 | `colony_policy.cpp` | Native and occupation queries read the passed colony instead of looking it up globally. |
+| 153 | `colony_pop.h` | Population value records. |
+| 154 | `colony_pop_serialization.h` | Population codec unchanged. |
+| 155 | `colony_product.h` | Product codes and value helpers. |
+| 156 | `colony_production_display.cpp` | Live rendering of colony production. |
+| 157 | `colony_queue.h` | Queue/refund values already receive world or records. |
+| 158 | `colony_reference.h` | Serialization reference type. |
+| 159 | `colony_reservations.h` | Reservation allocation uses the passed world. |
+| 160 | `colony_roster_serialization.h` | Explicit roster, slots and reservation codec unchanged. |
+| 161 | `colony_serialization.h` | Colony save and packet codecs unchanged. |
+| 162 | `colony_slots.h` | Slot helpers work on supplied data. |
+| 163 | `colrefit.cpp` | Keep live refit UI, prompts and screen selection at their existing checkpoints. |
+| 164 | `colrefit.h` | Refit screen interfaces remain live. |
+| 165 | `colsum.cpp` | Screen supplies world, list, mode, and existing display colony to sorting. |
+| 166 | `colsum.h` | Sort inputs explicit; internal comparisons no longer need public singleton wrappers. |
+| 167 | `colsum_config.cpp` | Research display setting only. |
+| 168 | `colsum_details.cpp` | Sort comparisons, name lookup and ETA forward supplied inputs. Preserve legacy traversal, ties, empty markers and display name formatting. |
+| 169 | `colsysdi.cpp` | Live system display and localized summaries. |
+| 170 | `colsysdi.h` | Live system display interface. |
+| 171 | `colxport.cpp` | Keep live transport list and count cache paired with its popup; not a supplied-world rule. |
+| 172 | `colxport.h` | Transport UI and its live list interface. |
+| 173 | `combat.cpp` | Existing strategic paths use direct rules and live notification calls, not injected callbacks. Keep battle order and side effects. |
+| 174 | `combat.h` | No signature changes to combat in this batch. |
+| 175 | `combat1.cpp` | Live tactical driver retains UI, network waits and RNG order. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

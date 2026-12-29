@@ -904,17 +904,23 @@ namespace COLBLDG {
         }
     }
 
+    static char* Option_String(game::s_game_state& world, game::id_colony design_colony, int16_t option_id);
+
     char* __cdecl Selection_Name(game::colony_product id) {
+        return Selection_Name(game::current_state, COLONY::colony_handle, id);
+    }
+
+    char* Selection_Name(game::s_game_state& world, game::id_colony design_colony, game::colony_product id) {
         if (COLBLDG::Colony_Production_Is_Building(id)) {
             return COLONY::Real_Building_Name(production::Code_Or(id));
         }
 
         if (!COLBLDG::Colony_Production_Is_Queued_Ship(id)) {
-            return Option_String(production::Code_Or(id));
+            return Option_String(world, design_colony, production::Code_Or(id));
         }
 
-        auto* ship = game::Find_Queued_Ship(game::current_state, id);
-        if (!ship) return Option_String(COLONY_PRODUCTION_NONE);
+        auto* ship = game::Find_Queued_Ship(world, id);
+        if (!ship) return Option_String(world, design_colony, COLONY_PRODUCTION_NONE);
 
         if (ship->status != 4) {
             return ship->d.name;
@@ -923,7 +929,7 @@ namespace COLBLDG {
         last_setting = -1;
         last_app = -1;
 
-        char* opt_str = Option_String(COLONY_PRODUCTION_REFIT);
+        char* opt_str = Option_String(world, design_colony, COLONY_PRODUCTION_REFIT);
         char* format = ESTRINGS::E_Strings(45);
         snprintf(g_msg, sizeof(g_msg), format, opt_str, ship->d.name);
 
@@ -1255,7 +1261,7 @@ namespace COLBLDG {
 
         // 4. Draw Turns Left if currently producing
         if (game::current_state.colonies.at(colony_idx).producing[0] == product_idx) {
-            int16_t turns_left = COLONY::Calculate_Current_Production_Turn_Count(colony_idx);
+            int16_t turns_left = COLONY::Calculate_Current_Production_Turn_Count(game::current_state, colony_idx);
             format_str = ESTRINGS::E_Strings(ESTR_TURNS_LEFT_D);
             snprintf(buffer, sizeof(buffer), format_str, (int32_t)turns_left);
 
@@ -2521,6 +2527,10 @@ namespace COLBLDG {
     }
 
     char* __cdecl Option_String(int16_t option_id) {
+        return Option_String(game::current_state, COLONY::colony_handle, option_id);
+    }
+
+    static char* Option_String(game::s_game_state& world, game::id_colony design_colony, int16_t option_id) {
         switch (option_id) {
             case COLONY_PRODUCTION_OUTPOST_SHIP:
                 return ESTRINGS::E_Strings(0x195);
@@ -2559,9 +2569,9 @@ namespace COLBLDG {
         }
 
         if (COLBLDG::Colony_Production_Is_Ship_Design(option_id)) {
-            const int32_t colony_owner = (int32_t)legacy_world::Encode_Player_Slot(game::current_state.colonies.at(COLONY::colony_handle).owner);
+            const int32_t colony_owner = (int32_t)legacy_world::Encode_Player_Slot(world.colonies.at(design_colony).owner);
             const int32_t ship_design_index = COLBLDG::Colony_Production_Ship_Design_Index(option_id);
-            return game::current_state.players[colony_owner].ship_designs[ship_design_index].name;
+            return world.players[colony_owner].ship_designs[ship_design_index].name;
         }
 
         RUSS::PFMT(0, 0, ESTRINGS::E_Strings(248 /* 0xF8 */), option_id);

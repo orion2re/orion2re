@@ -220,32 +220,18 @@ namespace COLCALC {
 }
 
 namespace COLONIZE {
-    bool __cdecl Make_New_Colony(game::id_planet id, game::id_player) {
-        ++TEST_REPORT::founding_attempts;
-        if (!TEST_REPORT::founding_succeeds) return false;
-        TEST_REPORT::colonized_planet = id;
-        return true;
-    }
-
-    bool __cdecl Make_New_Outpost(game::id_planet, game::id_player) {
-        ++TEST_REPORT::founding_attempts;
-        return TEST_REPORT::founding_succeeds;
-    }
-
-    int16_t Star_N_Colonizable_Planets_For_Player(s_star_data*, game::id_player) {
-        return TEST_REPORT::colonizable_planet_count;
-    }
-
-    void Scrap_Colony_Base(s_colony* colony) {
-        colony->buildings[BUILDING_COLONY_BASE] = 0;
+    void Scrap_Colony_Base(game::s_game_state&, s_colony& colony) {
+        colony.buildings[BUILDING_COLONY_BASE] = 0;
         ++TEST_REPORT::scrapped_bases;
     }
-    void Scrap_Colony_Base(game::s_game_state&, s_colony& colony) { Scrap_Colony_Base(&colony); }
     int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state&, const s_star_data&, game::id_player) {
         return TEST_REPORT::colonizable_planet_count;
     }
-    bool Found_Settlement(game::s_game_state&, game::id_planet site, game::id_player player, bool outpost) {
-        return outpost ? Make_New_Outpost(site, player) : Make_New_Colony(site, player);
+    bool Found_Settlement(game::s_game_state&, game::id_planet site, game::id_player, bool outpost) {
+        ++TEST_REPORT::founding_attempts;
+        if (!TEST_REPORT::founding_succeeds) return false;
+        if (!outpost) TEST_REPORT::colonized_planet = site;
+        return true;
     }
 }
 
@@ -255,8 +241,8 @@ namespace COLONY {
     void __cdecl Colony_Screen() {
     }
 
-    bool __cdecl Colony_Needs_Occupation_Policy(game::id_colony colony_idx) {
-        const s_colony* colony = &test_colonies::Record(colony_idx.id);
+    bool Colony_Needs_Occupation_Policy(const s_colony& record) {
+        const auto* colony = &record;
         if (colony->occupation_policy != 4) {
             return false;
         }

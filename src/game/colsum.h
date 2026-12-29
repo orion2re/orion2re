@@ -2,6 +2,7 @@
 
 #include "colony_product.h"
 #include <cstdint>
+#include <span>
 
 struct s_animation_header;
 struct s_colsum_col_pop_ref;
@@ -66,25 +67,11 @@ namespace COLSUM {
 
     bool __cdecl Event_Good(int16_t event_id);
 
-    void __cdecl Sort_Col_List();
+    void Sort_Col_List(game::s_game_state& world, std::span<game::id_colony> list, int16_t mode,
+        game::id_colony design_colony);
 
-    int16_t __cdecl cmp(int16_t lhs, int16_t rhs);
-
-    int16_t __cdecl cmp_Alpha(game::id_colony colony_idx_1, game::id_colony colony_idx_2);
-
-    int16_t __cdecl cmp_Pops(game::id_colony colony_idx1, game::id_colony colony_idx2);
-
-    int16_t __cdecl cmp_Food(game::id_colony colony_idx1, game::id_colony colony_idx2);
-
-    int16_t __cdecl cmp_Industry(game::id_colony colony_idx_1, game::id_colony colony_idx_2);
-
-    int16_t __cdecl cmp_Research(game::id_colony colony_idx_1, game::id_colony colony_idx_2);
-
-    int16_t __cdecl cmp_Prod(game::id_colony colony_idx_1, game::id_colony colony_idx_2);
-
-    int16_t __cdecl cmp_BC(game::id_colony colony_idx_1, game::id_colony colony_idx_2);
-
-    int16_t __cdecl Switched_cmp(game::id_colony a1, game::id_colony a2);
+    int16_t Switched_cmp(game::s_game_state& world, int16_t mode, game::id_colony design_colony,
+        game::id_colony a1, game::id_colony a2);
 
     void __cdecl Draw_Colony_Summary_Screen();
 
@@ -135,8 +122,6 @@ namespace COLSUM {
     void __cdecl Colony_Summary_Screen();
 
     game::id_planet __cdecl Pick_Best_Planet_To_Goto_At_Star(int16_t star_idx);
-
-    int16_t __cdecl Prod_To_Sort_Type(game::colony_product production_id);
 
     void __cdecl Draw_Colony_Scan_Info();
 } // namespace COLSUM

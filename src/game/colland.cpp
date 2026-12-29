@@ -191,7 +191,7 @@ namespace COLLAND {
         ERIC::Fast_Fade_In();
         video::Set_Refresh_Stencil();
 
-        if (COLONY::Colony_Needs_Occupation_Policy(COLONY::colony_handle)) {
+        if (COLONY::Colony_Needs_Occupation_Policy(game::current_state.colonies.at(COLONY::colony_handle))) {
             OCPOLPUP::Occupation_Policy_Popup(COLONY::colony_handle);
             COLONY::Col_Calc_Wrapper(COLONY::colony_handle);
         }

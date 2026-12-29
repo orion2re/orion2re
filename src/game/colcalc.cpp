@@ -194,22 +194,18 @@ namespace COLCALC {
 
     void Twiddle_Initial_Homeworlds(game::s_game_state& state) {
         const bool live = &state == &current_state;
-        const auto service = [&] { if (live) RUSS::Mox_Update(); };
-        const auto refresh_economy = [&] {
-            if (live) RUSS::Assert_Settings();
-            Refresh_Colony_Economy(state);
-        };
         int min_command_points = 30000;
 
         CONTACT::Compute_Contacts(state);
-        service();
+        if (live) RUSS::Mox_Update();
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             Twiddle_Initial_Homeworld(state, roster_id, roster_colony);
         }
 
         SHIPMOVE::Update_All_Ship_Ranges(state);
-        refresh_economy();
+        if (live) RUSS::Assert_Settings();
+        Refresh_Colony_Economy(state);
 
         for (int i = 0; i < state.player_count; ++i) {
             const auto& player = state.players[i];
@@ -226,7 +222,7 @@ namespace COLCALC {
 
             for (int i = 0; i < state.player_count; ++i) {
                 auto* player = &state.players[i];
-                service();
+                if (live) RUSS::Mox_Update();
 
                 state.stars.at(state.planets.at(player->home_planet_id).star_id).colonize_player = factions::From_Player(player->id);
 
@@ -275,7 +271,7 @@ namespace COLCALC {
                 }
 
                 for (;;) {
-                    service();
+                    if (live) RUSS::Mox_Update();
                     if (pool_remaining == 0 || first_colony == game::NO_COLONY) {
                         break;
                     }
@@ -294,7 +290,8 @@ namespace COLCALC {
                     pool_remaining -= (max_design_idx + 1);
                 }
             }
-            refresh_economy();
+            if (live) RUSS::Assert_Settings();
+            Refresh_Colony_Economy(state);
         }
     }
 

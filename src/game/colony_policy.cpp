@@ -14,12 +14,12 @@ namespace COLONY {
         ++colony->buildings_scrapped_this_turn;
     }
 
-    bool __cdecl Colony_Has_Natives(game::id_colony colony_idx) {
-        uint8_t n_pops = game::current_state.colonies.at(colony_idx).n_pops;
+    bool Colony_Has_Natives(const s_colony& colony) {
+        uint8_t n_pops = colony.n_pops;
 
         if (n_pops != 0) {
             for (int16_t i = 0; i < (int16_t)n_pops; i++) {
-                if (POP::Is_Native(game::current_state.colonies.at(colony_idx).pop[i])) {
+                if (POP::Is_Native(colony.pop[i])) {
                     return true;
                 }
             }
@@ -28,15 +28,14 @@ namespace COLONY {
         return false;
     }
 
-    bool __cdecl Colony_Needs_Occupation_Policy(game::id_colony colony_idx) {
-        const s_colony* colony = &game::current_state.colonies.at(colony_idx);
-        if (colony->occupation_policy != 4) {
+    bool Colony_Needs_Occupation_Policy(const s_colony& colony) {
+        if (colony.occupation_policy != 4) {
             return false;
         }
 
-        for (int16_t i = 0; i < colony->n_pops; ++i) {
-            if (colony->pop[i].conquered ||
-                (allow_native_annihilation != 0 && POP::Is_Native(colony->pop[i]))) {
+        for (int16_t i = 0; i < colony.n_pops; ++i) {
+            if (colony.pop[i].conquered ||
+                (allow_native_annihilation != 0 && POP::Is_Native(colony.pop[i]))) {
                 return true;
             }
         }

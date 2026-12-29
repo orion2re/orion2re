@@ -281,6 +281,7 @@ namespace COLBLDG {
     void __cdecl Draw_Active_Prod();
 
     char* __cdecl Selection_Name(game::colony_product id);
+    char* Selection_Name(game::s_game_state& world, game::id_colony design_colony, game::colony_product id);
 
     extern s_mouse_list mouse_list_to[4];
     extern s_mouse_list mouse_list_what;

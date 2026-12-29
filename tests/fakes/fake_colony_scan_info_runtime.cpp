@@ -86,7 +86,7 @@ namespace MOX {
 namespace COLONY {
     game::id_colony g_colony_n;
 
-    int16_t __cdecl Calculate_Current_Production_Turn_Count(game::id_colony) {
+    int16_t Calculate_Current_Production_Turn_Count(game::s_game_state&, game::id_colony) {
         return 0;
     }
 
@@ -112,7 +112,7 @@ namespace HACCESS {
 }
 
 namespace COLBLDG {
-    char* __cdecl Selection_Name(game::colony_product) {
+    char* Selection_Name(game::s_game_state&, game::id_colony, game::colony_product) {
         return size_medium;
     }
 }

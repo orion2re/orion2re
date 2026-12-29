@@ -148,7 +148,7 @@ namespace COLSUM {
         COLSUM::Load_Colsum_Strings();
         COLONY::Allocate_Mini_Planet_Cache();
         COLXPORT::Build_Global_Colony_List();
-        COLSUM::Sort_Col_List();
+        COLSUM::Sort_Col_List(game::current_state, {COLXPORT::g_colony_list_ptr, MAX_COLONIES}, g_sort_index, COLONY::colony_handle);
         COLSUM::Restore_List_Scroll();
         COLSUM::Update_Col_List();
 
@@ -566,7 +566,7 @@ namespace COLSUM {
             fonts::Set_Font_Style_Shadow_Down(0, &COLONY::font_color_array);
             Draw_Info_Pop_For(list_idx);
 
-            int16_t turn_count = COLONY::Calculate_Current_Production_Turn_Count(colony_idx);
+            int16_t turn_count = COLONY::Calculate_Current_Production_Turn_Count(game::current_state, colony_idx);
             COLONY::Set_Colony_Font_To(1);
 
             game::colony_product item_producing = colony->producing[0];
@@ -848,7 +848,7 @@ namespace COLSUM {
             if (field == stored_production_hotkey) {
                 g_sort_index = 7;
             }
-            Sort_Col_List();
+            Sort_Col_List(game::current_state, {COLXPORT::g_colony_list_ptr, MAX_COLONIES}, g_sort_index, COLONY::colony_handle);
             Clear_List_Col_Array();
             first = 0;
             Decrement_First(10);

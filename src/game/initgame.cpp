@@ -250,7 +250,7 @@ namespace INITGAME {
         if (MOX::game_type == 2 || MOX::game_type == 3) {
             game::current_state.creation_budget.enabled = true;
             game::current_state.creation_budget.peer = MOX::local_player;
-            COLONIZE::Allocate_New_Colony_Slots();
+            COLONIZE::Allocate_New_Colony_Slots(game::current_state);
             SHIPMOVE::Allocate_New_Ship_Slots();
         }
         game_origin::state = game_origin::Capture(game::current_state.players.data(), game::current_state.player_count, game_origin::Local_Date());

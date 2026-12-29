@@ -7,7 +7,7 @@ namespace COLONIZE {
     static bool Make_New_Colony_Or_Outpost(game::s_game_state& state, game::id_planet planet_id,
         game::id_player owner, bool is_outpost, bool require_reservation = true);
 
-    static int16_t Star_N_Uncolonized_Planets(const game::s_game_state& state, const s_star_data& star) {
+    int16_t Star_N_Uncolonized_Planets(const game::s_game_state& state, const s_star_data& star) {
         int16_t uncolonized_count = 0;
 
         for (const auto& link : star.orbit_planet_ids) {
@@ -18,14 +18,6 @@ namespace COLONIZE {
         }
 
         return uncolonized_count;
-    }
-
-    int16_t Star_N_Uncolonized_Planets(s_star_data* star) {
-        return Star_N_Uncolonized_Planets(game::current_state, *star);
-    }
-
-    int16_t Star_N_Outpostable_Planets(s_star_data* star) {
-        return Star_N_Uncolonized_Planets(star);
     }
 
     int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state& state, const s_star_data& star, game::id_player player_key) {
@@ -51,14 +43,6 @@ namespace COLONIZE {
         }
 
         return colonizable_count;
-    }
-
-    int16_t Star_N_Colonizable_Planets_For_Player(s_star_data* star, game::id_player player_key) {
-        return Star_N_Colonizable_Planets_For_Player(game::current_state, *star, player_key);
-    }
-
-    void Find_Colonize_Players() {
-        Find_Colonize_Players(game::current_state);
     }
 
     void Find_Colonize_Players(game::s_game_state& state) {
@@ -185,10 +169,6 @@ namespace COLONIZE {
         }
     }
 
-    void Scrap_Colony_Base(s_colony* colony) {
-        Scrap_Colony_Base(game::current_state, *colony);
-    }
-
     void Scrap_Colony_Base(game::s_game_state& state, s_colony& colony) {
         const int16_t owner = legacy_world::Encode_Player_Slot(colony.owner);
         const int32_t refund = TECHDATA::buildings[BUILDING_COLONY_BASE].cost / 2;
@@ -204,20 +184,12 @@ namespace COLONIZE {
         MSG_QUEUE::Add(state, colony.owner, msg);
     }
 
-    void Allocate_New_Colony_Slots() {
-        Allocate_New_Colony_Slots(game::current_state);
-    }
-
     void Allocate_New_Colony_Slots(game::s_game_state& state) {
         Find_Colonize_Players(state);
         for (auto& [id, colony] : state.colonies) {
             colony.allocated_to = legacy_world::Decode_Player_Slot(-1);
         }
         game::Reserve_Colony_Ids(state, state.player_count, state.stardate);
-    }
-
-    void __cdecl AI_Colonize(game::id_player player_key) {
-        AI_Colonize(game::current_state, player_key);
     }
 
     void AI_Colonize(game::s_game_state& state, game::id_player player_key) {
@@ -291,10 +263,6 @@ namespace COLONIZE {
                 }
             }
         }
-    }
-
-    void __cdecl All_AI_Colonize() {
-        All_AI_Colonize(game::current_state);
     }
 
     void All_AI_Colonize(game::s_game_state& state) {
@@ -384,14 +352,6 @@ namespace COLONIZE {
         return true;
     }
 
-    bool __cdecl Make_New_Colony(game::id_planet planet_id, game::id_player player_key) {
-        return Make_New_Colony_Or_Outpost(game::current_state, planet_id, player_key, false);
-    }
-
-    bool __cdecl Make_New_Outpost(game::id_planet planet_id, game::id_player player_key) {
-        return Make_New_Colony_Or_Outpost(game::current_state, planet_id, player_key, true);
-    }
-
     bool Found_Settlement(game::s_game_state& world, game::id_planet site, game::id_player player, bool outpost) {
         return Make_New_Colony_Or_Outpost(world, site, player, outpost);
     }
@@ -407,10 +367,6 @@ namespace COLONIZE {
         if (!SHIPMOVE::Order_Fleet_Move(world, keys, {game::e_star_destination::star, planet->second.star_id}, &route)) return false;
         ship->second.colonization_target = site;
         return true;
-    }
-
-    bool Found_From_Ship(game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_key, bool outpost) {
-        return Found_From_Ship(game::current_state, key, source, site, player_key, outpost);
     }
 
     bool Found_From_Ship(game::s_game_state& state, game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_key, bool outpost) {

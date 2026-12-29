@@ -400,10 +400,11 @@ namespace COLONY {
         return (remaining_cost / net_production) + 1;
     }
 
-    int16_t __cdecl Calculate_Current_Production_Turn_Count(game::id_colony colony_idx) {
-        int16_t turns = COLCALC::Colony_N_Turns_To_Produce(&game::current_state.colonies.at(colony_idx));
+    int16_t Calculate_Current_Production_Turn_Count(game::s_game_state& world, game::id_colony colony_idx) {
+        auto& colony = world.colonies.at(colony_idx);
+        int16_t turns = COLCALC::Colony_N_Turns_To_Produce(world, &colony);
 
-        if (game::current_state.colonies.at(colony_idx).bought_outright != 0) {
+        if (colony.bought_outright != 0) {
             return 1;
         }
 
@@ -926,7 +927,7 @@ namespace COLONY {
 
     void __cdecl Draw_Turn_Count() {
         s_colony& colony = game::current_state.colonies.at(colony_handle);
-        const int32_t turns = Calculate_Current_Production_Turn_Count(colony_handle);
+        const int32_t turns = Calculate_Current_Production_Turn_Count(game::current_state, colony_handle);
         const int32_t product_cost = COLCALC::Colony_Producing_Product_Cost(&colony);
         const int32_t total_production =
             (int32_t)colony.production_spent + colony.bought_outright;
@@ -953,7 +954,7 @@ namespace COLONY {
         char buffer[500];
         s_colony* colony = &game::current_state.colonies.at(COLONY::colony_handle);
 
-        if (Colony_Needs_Occupation_Policy(COLONY::colony_handle)) {
+        if (Colony_Needs_Occupation_Policy(game::current_state.colonies.at(COLONY::colony_handle))) {
             OCPOLPUP::Occupation_Policy_Popup(COLONY::colony_handle);
             Col_Calc_Wrapper(COLONY::colony_handle);
             Show_Colony_Screen();

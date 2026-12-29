@@ -47,18 +47,17 @@ namespace {
 
 DOCTEST_TEST_CASE("stored production comparison is descending and ignores purchased production") {
     TEST_COLONY_SCAN_INFO::Reset_();
-    COLSUM::g_sort_index = 7;
     test_colonies::Record(0).production_spent = 32767;
     test_colonies::Record(1).production_spent = 0;
     test_colonies::Record(1).bought_outright = 32767;
 
-    DOCTEST_CHECK(COLSUM::Switched_cmp(game::id_colony{0}, game::id_colony{1}) < 0);
-    DOCTEST_CHECK(COLSUM::Switched_cmp(game::id_colony{1}, game::id_colony{0}) > 0);
-    DOCTEST_CHECK(COLSUM::Switched_cmp(game::id_colony{0}, game::id_colony{0}) == 0);
-    DOCTEST_CHECK(COLSUM::Switched_cmp(game::NO_COLONY, game::id_colony{0}) == 0);
-    DOCTEST_CHECK(COLSUM::Switched_cmp(game::id_colony{0}, game::NO_COLONY) == 0);
-
-    COLSUM::g_sort_index = 0;
+    auto& world = game::current_state;
+    constexpr game::id_colony a{0}, b{1};
+    DOCTEST_CHECK(COLSUM::Switched_cmp(world, 7, game::NO_COLONY, a, b) < 0);
+    DOCTEST_CHECK(COLSUM::Switched_cmp(world, 7, game::NO_COLONY, b, a) > 0);
+    DOCTEST_CHECK(COLSUM::Switched_cmp(world, 7, game::NO_COLONY, a, a) == 0);
+    DOCTEST_CHECK(COLSUM::Switched_cmp(world, 7, game::NO_COLONY, game::NO_COLONY, a) == 0);
+    DOCTEST_CHECK(COLSUM::Switched_cmp(world, 7, game::NO_COLONY, a, game::NO_COLONY) == 0);
 }
 
 DOCTEST_TEST_CASE("stored production sort keeps ties stable and allows switching to industry") {
@@ -75,10 +74,7 @@ DOCTEST_TEST_CASE("stored production sort keeps ties stable and allows switching
     test_colonies::Record(3).production_spent = 100;
     test_colonies::Record(0).bought_outright = 32767;
 
-    game::id_colony* saved_list = COLXPORT::g_colony_list_ptr;
-    COLXPORT::g_colony_list_ptr = colony_list;
-    COLSUM::g_sort_index = 7;
-    COLSUM::Sort_Col_List();
+    COLSUM::Sort_Col_List(game::current_state, colony_list, 7, game::NO_COLONY);
 
     DOCTEST_CHECK(colony_list[0] == game::id_colony{2});
     DOCTEST_CHECK(colony_list[1] == game::id_colony{1});
@@ -88,14 +84,11 @@ DOCTEST_TEST_CASE("stored production sort keeps ties stable and allows switching
         DOCTEST_CHECK(colony_list[i] == game::NO_COLONY);
     }
 
-    COLSUM::g_sort_index = 3;
-    COLSUM::Sort_Col_List();
+    COLSUM::Sort_Col_List(game::current_state, colony_list, 3, game::NO_COLONY);
     for (int i = 0; i < 4; ++i) {
         DOCTEST_CHECK(colony_list[i] == game::id_colony{static_cast<uint32_t>(3 - i)});
     }
 
-    COLXPORT::g_colony_list_ptr = saved_list;
-    COLSUM::g_sort_index = 0;
 }
 
 DOCTEST_TEST_CASE("colony summary displays inbound population and production details") {

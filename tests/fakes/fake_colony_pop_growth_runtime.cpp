@@ -481,9 +481,6 @@ namespace INITSHIP {
 }
 
 namespace COLCALC {
-    int16_t Colony_Empire_Base_Food2_Produced(const game::s_game_state&, const s_colony* c, game::id_player p, int16_t g, s_colony_job_production* out) { return Colony_Empire_Base_Food2_Produced(c, p, g, out); }
-    int16_t Colony_Empire_Base_Industry_Produced(const game::s_game_state&, const s_colony* c, game::id_player p, int16_t g, s_colony_job_production* out) { return Colony_Empire_Base_Industry_Produced(c, p, g, out); }
-    int16_t Colony_Empire_Base_Research_Produced(const game::s_game_state&, const s_colony* c, game::id_player p, int16_t g, s_colony_job_production* out) { return Colony_Empire_Base_Research_Produced(c, p, g, out); }
     void Colony_Morale(const game::s_game_state&, s_colony* c, STRBUILD::s_builder* out) { Colony_Morale(c, out); }
     void Colony_Industry_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out) { Colony_Industry_Production(id, c, out); }
     void Colony_Industry_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Industry_Production(id, c, out); }
@@ -517,18 +514,18 @@ namespace COLCALC {
         Player_Gets_Tech_App(player, tech_app_id);
     }
 
-    int16_t __cdecl Colony_Empire_Base_Food2_Produced(
-        const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
+    int16_t Colony_Empire_Base_Food2_Produced(
+        const game::s_game_state&, const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 8;
     }
 
-    int16_t __cdecl Colony_Empire_Base_Industry_Produced(
-        const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
+    int16_t Colony_Empire_Base_Industry_Produced(
+        const game::s_game_state&, const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 6;
     }
 
-    int16_t __cdecl Colony_Empire_Base_Research_Produced(
-        const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
+    int16_t Colony_Empire_Base_Research_Produced(
+        const game::s_game_state&, const s_colony*, game::id_player, int16_t, s_colony_job_production*) {
         return 4;
     }
 

@@ -214,10 +214,10 @@ DOCTEST_TEST_CASE("native colony detection excludes androids") {
     colony->pop[0].group = POP::RACE_ANDROID;
     colony->pop[1].group = 0;
 
-    DOCTEST_CHECK_FALSE(COLONY::Colony_Has_Natives(game::id_colony{0}));
+    DOCTEST_CHECK_FALSE(COLONY::Colony_Has_Natives(*colony));
 
     colony->pop[1].group = POP::RACE_NATIVE;
-    DOCTEST_CHECK(COLONY::Colony_Has_Natives(game::id_colony{0}));
+    DOCTEST_CHECK(COLONY::Colony_Has_Natives(*colony));
 }
 
 DOCTEST_TEST_CASE("native occupation policy follows the gameplay setting") {
@@ -229,13 +229,13 @@ DOCTEST_TEST_CASE("native occupation policy follows the gameplay setting") {
     colony->pop[0].assigned = true;
 
     COLONY::allow_native_annihilation = 0;
-    DOCTEST_CHECK_FALSE(COLONY::Colony_Needs_Occupation_Policy(game::id_colony{0}));
+    DOCTEST_CHECK_FALSE(COLONY::Colony_Needs_Occupation_Policy(*colony));
 
     COLONY::allow_native_annihilation = 1;
-    DOCTEST_CHECK(COLONY::Colony_Needs_Occupation_Policy(game::id_colony{0}));
+    DOCTEST_CHECK(COLONY::Colony_Needs_Occupation_Policy(*colony));
 
     colony->occupation_policy = 3;
-    DOCTEST_CHECK_FALSE(COLONY::Colony_Needs_Occupation_Policy(game::id_colony{0}));
+    DOCTEST_CHECK_FALSE(COLONY::Colony_Needs_Occupation_Policy(*colony));
 }
 
 DOCTEST_TEST_CASE("native annihilation follows the gameplay setting") {
