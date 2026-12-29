@@ -633,7 +633,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reser
     design.ship_type = SHIP_TYPE_OUTPOST;
 
     const auto key =
-        COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
+        COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
+            game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0);
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
     const auto ship_idx = game::Ship_Slot(game::current_state, key);
@@ -660,7 +661,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "single-player creation respects res
     ship_slots::Reserve(state, 2, game::owner_slot{1});
     s_ship_design design{};
     design.ship_type = SHIP_TYPE_OUTPOST;
-    const auto key = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
+    const auto key = COLBLDG::Create_Ship_From_Design(state, game::id_player{1}, &design,
+        game::id_colony{0}, state.rules.strategic_combat_flag != 0);
     DOCTEST_REQUIRE(key != game::NO_SHIP);
     DOCTEST_CHECK(game::Ship_Slot(state, key) == 2);
     DOCTEST_CHECK(state.ship_slots.size() == 3);
@@ -687,7 +689,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders al
         state = *reserved;
         state.creation_budget.peer = game::id_player{static_cast<uint32_t>(player)};
         for (int q = 0; q < 2; ++q) {
-            allocated[player - 1][q] = COLBLDG::Create_Ship_From_Design(game::id_player{static_cast<uint32_t>(player)}, &design, game::id_colony{0});
+            allocated[player - 1][q] = COLBLDG::Create_Ship_From_Design(state,
+                game::id_player{static_cast<uint32_t>(player)}, &design, game::id_colony{0}, state.rules.strategic_combat_flag != 0);
             DOCTEST_REQUIRE(allocated[player - 1][q] != game::NO_SHIP);
             DOCTEST_CHECK(allocated[player - 1][q].id % MAX_PLAYERS == player);
         }
@@ -709,7 +712,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation reuses only an owne
     s_ship_design design = {};
 
     const auto key =
-        COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
+        COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
+            game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0);
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
     const auto ship_idx = game::Ship_Slot(game::current_state, key);
@@ -730,7 +734,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation fails when capacity
     }
     s_ship_design design = {};
 
-    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0}) == game::NO_SHIP);
+    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
+        game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0) == game::NO_SHIP);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == MAX_SHIPS);
 }
 

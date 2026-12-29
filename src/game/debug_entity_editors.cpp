@@ -757,6 +757,7 @@ namespace debug_game_editors {
                 ImGui::BeginDisabled(live_colony.bought_outright == 0);
                 if (ImGui::Button("Unbuy current product")) {
                     BUILD_QUEUE::Unbuy_Product(
+                        game::current_state,
                         &game::current_state.colonies.at(g_colony_editor.index));
                     g_colony_operation_status = "Current product purchase refunded.";
                     Refresh_Colony_State_();
@@ -770,6 +771,7 @@ namespace debug_game_editors {
                     g_autobuild_preset >= BUILD_QUEUE::PRESET_COUNT);
                 if (ImGui::Button("Apply preset")) {
                     g_colony_operation_status = BUILD_QUEUE::Apply_Preset_To_Colony(
+                                                    game::current_state,
                                                     g_colony_editor.index,
                                                     g_autobuild_preset)
                         ? "Autobuild preset applied."

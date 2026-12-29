@@ -70,7 +70,7 @@ namespace COLONY {
             }
             if (selected >= 0) {
                 colony.auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(selected);
-                BUILD_QUEUE::Apply_Custom_Autobuild(colony_idx);
+                BUILD_QUEUE::Apply_Custom_Autobuild(game::current_state, colony_idx);
                 return true;
             }
             GENDRAW::Help(invalid);

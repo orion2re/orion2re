@@ -779,14 +779,14 @@ namespace COLSUM {
         for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
             if (field == colony_build_queue_hotkeys[preset] &&
                 COLONY::g_colony_n != game::NO_COLONY) {
-                BUILD_QUEUE::Apply_Preset_To_Colony(COLONY::g_colony_n, preset);
+                BUILD_QUEUE::Apply_Preset_To_Colony(game::current_state, COLONY::g_colony_n, preset);
                 Update_Col_List();
                 COLONY::full_draw = 1;
                 *field_ptr = 0;
                 return true;
             }
             if (field == empire_build_queue_hotkeys[preset]) {
-                BUILD_QUEUE::Apply_Preset_To_Empire(MOX::local_player, preset);
+                BUILD_QUEUE::Apply_Preset_To_Empire(game::current_state, MOX::local_player, preset);
                 Update_Col_List();
                 COLONY::full_draw = 1;
                 *field_ptr = 0;

@@ -103,12 +103,6 @@ namespace COLBLDG {
     void __cdecl Delete_From_Colony_Queue(game::s_game_state&, game::id_colony, int16_t) {}
     void __cdecl Delete_Prod_From_Colony_Queue(game::s_game_state&, game::id_colony, game::colony_product) {}
 
-    game::id_ship Create_Ship_From_Design(game::id_player player,
-                                             const s_ship_design* design,
-                                             game::id_colony colony) {
-        return Create_Ship_From_Design(game::current_state, player, design, colony, false);
-    }
-
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player,
         const s_ship_design* design, game::id_colony, bool) {
         int16_t ship_idx = 0;
@@ -130,13 +124,6 @@ namespace COLBLDG {
         const game::id_ship key{world.next_ship_id++};
         test_ships::Rows(world).Set_Key_At_Row(ship_idx, key);
         return key;
-    }
-
-    game::id_ship Create_Ship(game::id_player player, int16_t design_idx,
-                                 game::id_colony colony_idx) {
-        return Create_Ship_From_Design(
-            player, &game::current_state.players.at(player.id).ship_designs[design_idx],
-            colony_idx);
     }
 
     game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony) {

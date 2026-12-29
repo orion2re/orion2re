@@ -204,7 +204,6 @@ namespace CMBTFIR2 {
     void __cdecl Kill_Crew(int16_t combat_data_idx, int16_t kill_count);
     void Kill_Crew(s_combat_data& ship, int16_t kill_count);
 
-    void __cdecl Select_Internal(int16_t ship_idx, int16_t* hit_type, int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only);
     void Select_Internal(game::s_game_state& world, const s_combat_data& ship,
         int16_t* hit_type, int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only);
 

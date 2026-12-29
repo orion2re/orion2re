@@ -105,7 +105,8 @@ namespace CMBTMOV1 {
      * @param target_x Destination X position in pixels.
      * @param target_y Destination Y position in pixels.
      */
-    int16_t __cdecl Ship_In_Legal_Square(int16_t ship_idx, int16_t x, int16_t y, int16_t target_x, int16_t target_y);
+    int16_t Ship_In_Legal_Square(const game::s_combat_context& combat, int16_t ship_idx,
+        int16_t x, int16_t y, int16_t target_x, int16_t target_y);
 
     /**
      * @brief Simulates movement until impact to clamp a path to the last legal safe position.

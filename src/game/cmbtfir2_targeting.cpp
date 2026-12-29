@@ -24,11 +24,6 @@ namespace CMBTFIR2 {
         return total;
     }
 
-    void __cdecl Select_Internal(int16_t ship_idx, int16_t* hit_type, int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only) {
-        Select_Internal(game::current_state, MOX::combat_data[ship_idx], hit_type, target_idx,
-            heavy_hit, direct_hit, armor_piercing, internal_only);
-    }
-
     void Select_Internal(game::s_game_state& world, const s_combat_data& ship, int16_t* hit_type,
         int16_t* target_idx, int16_t heavy_hit, int16_t direct_hit, int16_t armor_piercing, int16_t internal_only) {
         int16_t random_roll;

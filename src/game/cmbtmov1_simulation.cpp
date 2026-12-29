@@ -28,8 +28,6 @@ namespace CMBTMOV1 {
             }
         };
 
-        int16_t Ship_In_Legal_Square(const game::s_combat_context& combat, int16_t ship_idx,
-            int16_t x, int16_t y, int16_t target_x, int16_t target_y);
     }
     int8_t __cdecl Ship_Is_In_Stasis(int16_t ship_idx) {
         const int16_t stasis_source_idx = MOX::combat_data[ship_idx].stasis_source_idx == COMBAT_SHIP_NONE
@@ -213,11 +211,6 @@ namespace CMBTMOV1 {
         return time_spent;
     }
 
-    int16_t __cdecl Ship_In_Legal_Square(int16_t ship_idx, int16_t x, int16_t y, int16_t target_x, int16_t target_y) {
-        return Ship_In_Legal_Square(game::current_combat, ship_idx, x, y, target_x, target_y);
-    }
-
-    namespace {
     int16_t Ship_In_Legal_Square(const game::s_combat_context& combat, int16_t ship_idx,
         int16_t x, int16_t y, int16_t target_x, int16_t target_y) {
         int16_t grid_x;
@@ -249,6 +242,5 @@ namespace CMBTMOV1 {
         }
 
         return 0;
-    }
     }
 } // namespace CMBTMOV1

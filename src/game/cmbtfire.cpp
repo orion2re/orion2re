@@ -714,10 +714,27 @@ namespace CMBTFIRE {
 
     static int16_t Accumulate_Flyer_Damage(s_missile& missile, int16_t damage, int16_t max_hits);
 
-    template<class Apply_Unit>
+    template<bool live>
+    static void Apply_Fighter_Hit(game::s_game_state& world, game::s_combat_context& combat,
+        int16_t target, int16_t& damage, int16_t& shield, int16_t arc, uint16_t specials, uint16_t flags,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
+        if constexpr (live) {
+            if (target == 0) {
+                shield = 0;
+                Apply_Damage_To_Planet(&damage, specials, flags);
+                return;
+            }
+            Apply_Unit_Damage(world, combat, target, &damage, &shield, arc, specials, flags, 0, 0, 0,
+                CMBTFIR2::Live_Damage_Environment());
+        } else {
+            Apply_Unit_Damage(world, combat, target, &damage, &shield, arc, specials, flags, 0, 0, 0, environment);
+        }
+    }
+
+    template<bool live>
     static CMBTMIS::s_ordnance_damage Fire_Fighter_Beam_In_Arena(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile,
-        const CMBTAI::s_flyer_loadout& loadout, Apply_Unit apply_unit) {
+        const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment) {
         int16_t struct_damage = 0;
         CMBTMIS::s_ordnance_damage total{};
         const auto& fighter = combat.missile[missile_idx];
@@ -814,7 +831,8 @@ namespace CMBTFIRE {
                         damage_done /= 2;
                     }
 
-                    apply_unit(target_idx, damage_done, struct_damage, shield_arc, specials, weapon_flags);
+                    Apply_Fighter_Hit<live>(world, combat, target_idx, damage_done, struct_damage, shield_arc,
+                        specials, weapon_flags, environment);
                     total.absorbed += damage_done;
                     total.internal += struct_damage;
                 } else {
@@ -854,9 +872,10 @@ namespace CMBTFIRE {
         *damage_io = Accumulate_Flyer_Damage(missile, *damage_io, max_hits);
     }
 
-    template<class Apply_Unit>
+    template<bool live>
     static CMBTMIS::s_ordnance_damage Fire_Fighter_Bomb_In_Arena(game::s_game_state& world, game::s_combat_context& combat,
-        int16_t missile_idx, int16_t damage_modifier, const CMBTAI::s_flyer_loadout& loadout, Apply_Unit apply_unit) {
+        int16_t missile_idx, int16_t damage_modifier, const CMBTAI::s_flyer_loadout& loadout,
+        const CMBTFIR2::s_tactical_damage_environment& environment) {
         int16_t target_unit_idx;
         int16_t source_unit_idx;
         int16_t weapon_id;
@@ -902,7 +921,8 @@ namespace CMBTFIRE {
                     damage = min_damage;
                 }
 
-                apply_unit(target_unit_idx, damage, internal_damage, damage_modifier, damage_special_flags, weapon_flags);
+                Apply_Fighter_Hit<live>(world, combat, target_unit_idx, damage, internal_damage, damage_modifier,
+                    damage_special_flags, weapon_flags, environment);
                 total.absorbed += damage;
                 total.internal += internal_damage;
             }
@@ -910,38 +930,33 @@ namespace CMBTFIRE {
         return total;
     }
 
-    static void Apply_Live_Fighter_Hit(int16_t target, int16_t& damage, int16_t& shield, int16_t arc,
-        uint16_t specials, uint16_t flags) {
-        Apply_Ship_Damage(target, &damage, &shield, arc, specials, flags, 0, 0, 0);
-    }
-
     void __cdecl Fire_Fighter_Beam(int16_t missile_idx, int16_t shield_arc, int16_t target_is_missile,
         int16_t* total_damage, int16_t* total_struct_damage) {
-        const auto total = Fire_Fighter_Beam_In_Arena(game::current_state, game::current_combat, missile_idx,
-            shield_arc, target_is_missile, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, Apply_Live_Fighter_Hit);
+        const auto total = Fire_Fighter_Beam_In_Arena<true>(game::current_state, game::current_combat, missile_idx,
+            shield_arc, target_is_missile, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {});
         *total_damage = total.absorbed;
         *total_struct_damage = total.internal;
     }
 
     void __cdecl Fire_Fighter_Bomb(int16_t missile_idx, int16_t shield_arc, int16_t* total_damage, int16_t* total_internal_damage) {
-        const auto total = Fire_Fighter_Bomb_In_Arena(game::current_state, game::current_combat, missile_idx,
-            shield_arc, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, Apply_Live_Fighter_Hit);
+        const auto total = Fire_Fighter_Bomb_In_Arena<true>(game::current_state, game::current_combat, missile_idx,
+            shield_arc, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {});
         *total_damage = total.absorbed;
         *total_internal_damage = total.internal;
     }
 
-    template<class Apply_Unit>
+    template<bool live>
     static CMBTMIS::s_ordnance_damage Run_Fighter_Strike(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, int16_t type, int16_t shield_arc, int16_t targets_flyer,
-        const CMBTAI::s_flyer_loadout& loadout, Apply_Unit apply_unit) {
+        const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment) {
         auto& fighter = combat.missile[missile_idx];
         CMBTMIS::s_ordnance_damage total{};
         if (type != WEAPON_BOMBER) {
-            total = Fire_Fighter_Beam_In_Arena(world, combat, missile_idx, shield_arc, targets_flyer, loadout, apply_unit);
+            total = Fire_Fighter_Beam_In_Arena<live>(world, combat, missile_idx, shield_arc, targets_flyer, loadout, environment);
             if (type == WEAPON_INTERCEPTOR || targets_flyer != 0) --fighter.fighter_count;
         }
         if (fighter.fighter_count != 0 && type != WEAPON_INTERCEPTOR && targets_flyer == 0) {
-            const auto bombs = Fire_Fighter_Bomb_In_Arena(world, combat, missile_idx, shield_arc, loadout, apply_unit);
+            const auto bombs = Fire_Fighter_Bomb_In_Arena<live>(world, combat, missile_idx, shield_arc, loadout, environment);
             --fighter.fighter_count;
             total.absorbed += bombs.absorbed;
             total.internal += bombs.internal;
@@ -951,17 +966,14 @@ namespace CMBTFIRE {
 
     CMBTMIS::s_ordnance_damage Fire_Live_Fighter_Strike(int16_t missile_idx, int16_t type,
         int16_t shield_arc, int16_t targets_flyer) {
-        return Run_Fighter_Strike(game::current_state, game::current_combat, missile_idx, type, shield_arc, targets_flyer,
-            {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, Apply_Live_Fighter_Hit);
+        return Run_Fighter_Strike<true>(game::current_state, game::current_combat, missile_idx, type, shield_arc, targets_flyer,
+            {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type}, {});
     }
 
     CMBTMIS::s_ordnance_damage Fire_Fighter_Strike(game::s_game_state& world, game::s_combat_context& combat,
         int16_t missile_idx, int16_t type, int16_t shield_arc, int16_t targets_flyer,
         const CMBTAI::s_flyer_loadout& loadout, const CMBTFIR2::s_tactical_damage_environment& environment) {
-        return Run_Fighter_Strike(world, combat, missile_idx, type, shield_arc, targets_flyer, loadout,
-            [&](int16_t target, int16_t& damage, int16_t& shield, int16_t arc, uint16_t specials, uint16_t flags) {
-                Apply_Unit_Damage(world, combat, target, &damage, &shield, arc, specials, flags, 0, 0, 0, environment);
-            });
+        return Run_Fighter_Strike<false>(world, combat, missile_idx, type, shield_arc, targets_flyer, loadout, environment);
     }
 
     uint16_t __cdecl Apply_Ship_Damage(
@@ -1296,10 +1308,18 @@ namespace CMBTFIRE {
     static void Beam_Weapon_Modifiers(bool rangemaster, bool focus, int16_t range, uint16_t wpn_modifier_flags,
         int16_t wpn_idx, int32_t* hit_bonus_out, int32_t* dmg_mod_out);
 
-    template<class Displacement, class Impact>
-    static void Roll_Beam_Trigger(game::s_game_state& world, int16_t weapon_id, uint16_t specials,
-        int16_t range, bool rangemaster, bool focus, int64_t hit_chance, int16_t ordnance,
-        Displacement has_displacement, Impact impact) {
+    struct s_beam_trigger {
+        int16_t shots;
+        uint16_t specials;
+        uint16_t flags;
+        int16_t min_damage;
+        int16_t max_damage;
+        int32_t threshold;
+        int64_t hit_chance;
+    };
+
+    static s_beam_trigger Prepare_Beam_Trigger(int16_t weapon_id, uint16_t specials,
+        int16_t range, bool rangemaster, bool focus, int64_t hit_chance, int16_t ordnance) {
         int32_t weapon_dmg_bonus = 0;
 
         uint16_t weapon_flags_00 = TECHDATA::weapons[weapon_id].natural_mods;
@@ -1345,8 +1365,6 @@ namespace CMBTFIRE {
         }
         max_damage = Saturate_Int16(max_dmg_calc);
 
-        int16_t damage_variance = max_damage - min_damage;
-
         int32_t range_modifier = hit_threshold_fixed_value;
         if (simplified_beam_formula != 0) {
             hit_chance += hit_modifier;
@@ -1357,41 +1375,30 @@ namespace CMBTFIRE {
             range_modifier = 95;
         }
 
-        for (int16_t loop_counter = 0; loop_counter < total_shots; ++loop_counter) {
-            int64_t roll = game_random::Random(world, 100);
-            if ((weapon_flags_00 & WEAPON_NATURAL_FLAG_ALWAYS_HITS) != 0) {
-                roll = 100;
-            }
+        return {total_shots, specials, weapon_flags_00, min_damage, max_damage, range_modifier, hit_chance};
+    }
 
-            if (roll > 95) {
-                roll = 100;
-            } else {
-                roll += hit_chance;
-                if (roll > 100) roll = 100;
-            }
-
-            if (has_displacement()) {
-                if (game_random::Random(world, 100) <=
-                    CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent) {
-                    roll = -1000;
-                }
-            }
-
-            if (roll < range_modifier) continue;
-
-            int64_t current_damage_calc = min_damage;
-            if (damage_variance > 0) {
-                current_damage_calc =
-                    ((int64_t)(roll - range_modifier) *
-                        (damage_variance + 1)) /
-                        (100 - range_modifier) +
-                    min_damage;
-            }
-            if (current_damage_calc > max_damage) {
-                current_damage_calc = max_damage;
-            }
-            if (!impact(static_cast<int16_t>(current_damage_calc), specials, weapon_flags_00)) break;
+    static std::optional<int16_t> Roll_Beam_Shot(game::s_game_state& world, const s_beam_trigger& trigger,
+        const s_combat_data* defender) {
+        int64_t roll = game_random::Random(world, 100);
+        if ((trigger.flags & WEAPON_NATURAL_FLAG_ALWAYS_HITS) != 0 || roll > 95) {
+            roll = 100;
+        } else {
+            roll = std::min<int64_t>(100, roll + trigger.hit_chance);
         }
+
+        if (defender && COMBINIT::Has_Operational_Combat_Special(*defender, SPECIAL_DISPLACEMENT_DEVICE) &&
+            game_random::Random(world, 100) <= CMBTFIR2::combat_bonus.displacement_device_beam_miss_percent) {
+            roll = -1000;
+        }
+        if (roll < trigger.threshold) return std::nullopt;
+
+        const int16_t damage_variance = trigger.max_damage - trigger.min_damage;
+        int64_t damage = trigger.min_damage;
+        if (damage_variance > 0) {
+            damage += (roll - trigger.threshold) * (damage_variance + 1) / (100 - trigger.threshold);
+        }
+        return static_cast<int16_t>(std::min<int64_t>(damage, trigger.max_damage));
     }
 
     struct s_unit_beam_trigger {
@@ -1408,53 +1415,53 @@ namespace CMBTFIRE {
         const auto& defender = combat.combat_data[target];
         const auto has_special = COMBINIT::Has_Operational_Combat_Special;
         s_unit_beam_trigger result;
-        Roll_Beam_Trigger(world, weapon_id, modifiers, range,
+        const auto trigger = Prepare_Beam_Trigger(weapon_id, modifiers, range,
             has_special(attacker, SPECIAL_RANGEMASTER_UNIT), has_special(attacker, SPECIAL_HIGH_ENERGY_FOCUS),
-            attacker.tac_val_attack - defender.tac_val_defense, ordnance,
-            [&] { return has_special(defender, SPECIAL_DISPLACEMENT_DEVICE); },
-            [&](int16_t damage, uint16_t specials, uint16_t flags) {
-                if (has_special(defender, SPECIAL_REFLECTION_FIELD) &&
-                    static_cast<int>(game_random::Random(world, damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > damage) {
-                    result.reflected += damage;
-                    return true;
-                }
-                if (damage <= 0) return true;
-                const auto apply = [&](int16_t arc) {
-                    int16_t hull = damage;
-                    int16_t shield = 0;
-                    result.flags |= Apply_Unit_Damage(world, combat, target, &hull, &shield, arc, specials, flags,
-                        has_special(attacker, SPECIAL_STRUCTURAL_ANALYZER),
-                        has_special(attacker, SPECIAL_ACHILLES_TARGETING_UNIT), 0, environment);
-                    result.damage += hull;
-                    result.shield_damage += shield;
-                };
-                if (specials & WEAPON_MOD_FLAG_ENVELOPING) {
-                    for (int16_t arc = 0; arc < 4; ++arc) apply(arc);
-                } else {
-                    apply(shield_arc);
-                }
-                return true;
-            });
+            attacker.tac_val_attack - defender.tac_val_defense, ordnance);
+        for (int16_t shot = 0; shot < trigger.shots; ++shot) {
+            const auto damage = Roll_Beam_Shot(world, trigger, &defender);
+            if (!damage) continue;
+            if (has_special(defender, SPECIAL_REFLECTION_FIELD) &&
+                static_cast<int>(game_random::Random(world, *damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > *damage) {
+                result.reflected += *damage;
+                continue;
+            }
+            if (*damage <= 0) continue;
+            const bool enveloping = trigger.specials & WEAPON_MOD_FLAG_ENVELOPING;
+            const int16_t arcs = enveloping ? 4 : 1;
+            for (int16_t i = 0; i < arcs; ++i) {
+                int16_t hull = *damage;
+                int16_t shield = 0;
+                result.flags |= Apply_Unit_Damage(world, combat, target, &hull, &shield,
+                    enveloping ? i : shield_arc, trigger.specials, trigger.flags,
+                    has_special(attacker, SPECIAL_STRUCTURAL_ANALYZER),
+                    has_special(attacker, SPECIAL_ACHILLES_TARGETING_UNIT), 0, environment);
+                result.damage += hull;
+                result.shield_damage += shield;
+            }
+        }
         return result;
     }
 
     struct s_flyer_beam_result { int16_t flags = 0; int16_t kills = 0; };
 
-    template<class Hit_Points>
     static s_flyer_beam_result Resolve_Flyer_Beam_Trigger(game::s_game_state& world, const s_combat_data& attacker,
         s_missile& flyer, int16_t weapon_id, uint16_t specials, int16_t range, int16_t ordnance,
-        int64_t defense, bool rangemaster, bool focus, Hit_Points hit_points) {
+        int64_t defense, bool rangemaster, bool focus) {
         s_flyer_beam_result result;
-        Roll_Beam_Trigger(world, weapon_id, specials, range, rangemaster, focus,
-            attacker.tac_val_attack - defense, ordnance, [] { return false; },
-            [&](int16_t damage, uint16_t modifiers, uint16_t) {
-                result.flags = 2;
-                const int hits = (modifiers & WEAPON_MOD_FLAG_ENVELOPING) ? 4 : 1;
-                for (int i = 0; i < hits; ++i) {
-                    result.kills += Accumulate_Flyer_Damage(flyer, damage, hit_points());
-                }
-                return flyer.quantity > 0 && flyer.type != WEAPON_NO_WEAPONS;
-            });
+        const auto trigger = Prepare_Beam_Trigger(weapon_id, specials, range, rangemaster, focus,
+            attacker.tac_val_attack - defense, ordnance);
+        for (int16_t shot = 0; shot < trigger.shots; ++shot) {
+            const auto damage = Roll_Beam_Shot(world, trigger, nullptr);
+            if (!damage) continue;
+            result.flags = 2;
+            const int hits = (trigger.specials & WEAPON_MOD_FLAG_ENVELOPING) ? 4 : 1;
+            for (int i = 0; i < hits; ++i) {
+                const auto hp = CMBTMIS::Get_Missile_Hits(world, flyer.type, flyer.owner.get(), flyer.specials);
+                result.kills += Accumulate_Flyer_Damage(flyer, *damage, static_cast<int16_t>(hp));
+            }
+            if (flyer.quantity <= 0 || flyer.type == WEAPON_NO_WEAPONS) break;
+        }
         return result;
     }
 
@@ -1466,8 +1473,7 @@ namespace CMBTFIRE {
         const auto result = Resolve_Flyer_Beam_Trigger(world, attacker, flyer, weapon.weapon_id, weapon.specials,
             range, ordnance[attacker.owner.code], CMBTMIS::Missile_Dcv(world, combat, flyer.type, combat.combat_data[flyer.source_unit_idx].owner),
             COMBINIT::Has_Operational_Combat_Special(attacker, SPECIAL_RANGEMASTER_UNIT),
-            COMBINIT::Has_Operational_Combat_Special(attacker, SPECIAL_HIGH_ENERGY_FOCUS),
-            [&] { return static_cast<int16_t>(CMBTMIS::Get_Missile_Hits(world, flyer.type, flyer.owner.get(), flyer.specials)); });
+            COMBINIT::Has_Operational_Combat_Special(attacker, SPECIAL_HIGH_ENERGY_FOCUS));
         --weapon.shots_left;
         return result.kills;
     }
@@ -1492,35 +1498,34 @@ namespace CMBTFIRE {
             const auto result = Resolve_Flyer_Beam_Trigger(game::current_state, MOX::combat_data[source], flyer,
                 weapon_id, specials, range, ordnance, CMBTMIS::Missile_Dcv(flyer.type, MOX::combat_data[flyer.source_unit_idx].owner),
                 COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
-                COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0,
-                [&] { return static_cast<int16_t>(CMBTMIS::Get_Missile_Hits(flyer.type, flyer.owner.get().code, flyer.specials)); });
+                COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0);
             *hit_x = result.kills;
             return result.flags;
         }
-        Roll_Beam_Trigger(game::current_state, weapon_id, specials, range,
+        auto& world = game::current_state;
+        const auto& defender = MOX::combat_data[target];
+        const auto trigger = Prepare_Beam_Trigger(weapon_id, specials, range,
             COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_RANGEMASTER_UNIT) == 1,
             COMBINIT::Does_Combat_Ship_Have_Special(source, SPECIAL_HIGH_ENERGY_FOCUS) != 0,
-            MOX::combat_data[source].tac_val_attack - MOX::combat_data[target].tac_val_defense,
-            ordnance,
-            [&] { return COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_DISPLACEMENT_DEVICE); },
-            [&](int16_t current_damage, uint16_t specials, uint16_t weapon_flags_00) {
-                current_damage /= 2;
-                if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_REFLECTION_FIELD) &&
-                    static_cast<int>(game_random::Random(
-                        current_damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > current_damage) {
-                    *damage += current_damage;
-                    return true;
-                }
-                if (current_damage > 0) {
-                    const int hits = (specials & WEAPON_MOD_FLAG_ENVELOPING) && Enveloping_Applies_To_Target(target) ? 4 : 1;
-                    for (int i = 0; i < hits; ++i) {
-                        int16_t hull = current_damage;
-                        return_flags |= Apply_Damage_To_Planet(&hull, specials, weapon_flags_00);
-                        *hit_x += hull;
-                    }
-                }
-                return true;
-            });
+            MOX::combat_data[source].tac_val_attack - defender.tac_val_defense, ordnance);
+        for (int16_t shot = 0; shot < trigger.shots; ++shot) {
+            const auto hit = Roll_Beam_Shot(world, trigger, &defender);
+            if (!hit) continue;
+            const int16_t current_damage = *hit / 2;
+            if (COMBINIT::Does_Combat_Ship_Have_Special(target, SPECIAL_REFLECTION_FIELD) &&
+                static_cast<int>(game_random::Random(world,
+                    current_damage + CMBTFIR2::combat_bonus.reflection_field_strength)) > current_damage) {
+                *damage += current_damage;
+                continue;
+            }
+            if (current_damage <= 0) continue;
+            const int hits = (trigger.specials & WEAPON_MOD_FLAG_ENVELOPING) && Enveloping_Applies_To_Target(target) ? 4 : 1;
+            for (int i = 0; i < hits; ++i) {
+                int16_t hull = current_damage;
+                return_flags |= Apply_Damage_To_Planet(&hull, trigger.specials, trigger.flags);
+                *hit_x += hull;
+            }
+        }
 
         return (int16_t)return_flags;
     }

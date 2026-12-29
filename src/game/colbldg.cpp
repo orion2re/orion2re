@@ -465,7 +465,7 @@ namespace COLBLDG {
                 continue;
             }
             Do_Exit_Screen_Cleanup();
-            if (BUILD_QUEUE::Apply_Preset_To_Colony(COLONY::colony_handle, preset)) {
+            if (BUILD_QUEUE::Apply_Preset_To_Colony(game::current_state, COLONY::colony_handle, preset)) {
                 memcpy(current_item, game::current_state.colonies.at(COLONY::colony_handle).producing, sizeof(current_item));
                 active_prod[0] = -1;
                 field_mode = 0;
@@ -480,10 +480,6 @@ namespace COLBLDG {
     void __cdecl Build_Arrays() {
         Calculate_Building_Array();
         Calculate_Military_Array();
-    }
-
-    game::id_ship Create_Ship_From_Design(game::id_player player, const s_ship_design* design, game::id_colony colony_idx) {
-        return Create_Ship_From_Design(game::current_state, player, design, colony_idx, game::current_state.rules.strategic_combat_flag != 0);
     }
 
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic_combat) {
@@ -561,10 +557,6 @@ namespace COLBLDG {
         ship_slots::Put(world, ship_idx, new_ship);
         if (replaced) Return_Queued_Captain(world, *replaced);
         return id;
-    }
-
-    game::id_ship Create_Ship(game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
-        return Create_Ship(game::current_state, player, design_idx, colony_idx);
     }
 
     game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx) {

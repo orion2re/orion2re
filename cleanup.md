@@ -461,6 +461,64 @@ Only the affected callers and fixtures outside the slice were changed.
 | 74 | `bomb.cpp` | Remove singleton wrappers; unconverted live callers pass the singleton at the existing hit and commit checkpoints. Strategic callers already forward their world. |
 | 75 | `bomb.h` | Keep the explicit bombardment interfaces only. |
 
+### Inventory pass 3: rows 76–125
+
+Reviewed against `3f6e7dbe`. This pass removes injected beam and fighter
+rules and redundant singleton wrappers. The historical inventory is unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 76 | `bomb_config.cpp` | Static bombardment rules, not world state. |
+| 77 | `buffer.cpp` | Resource-buffer management; does not operate on gameplay state. |
+| 78 | `buffer.h` | Resource-buffer interfaces; the unused legacy context is not an injected rule. |
+| 79 | `build_queue.cpp` | Remove implicit-world preset, autobuild, and refund wrappers; keep the supplied-world rules. |
+| 80 | `build_queue.h` | Expose only the explicit forms of those queue operations. |
+| 81 | `build_queue_config.cpp` | Static autobuild and preset configuration. |
+| 82 | `build_queue_validation.cpp` | Validates queues against supplied colony and ship records. |
+| 83 | `capture.cpp` | Screen and animation capture remain presentation infrastructure. |
+| 84 | `capture.h` | No gameplay world required by the capture API. |
+| 85 | `chat.cpp` | Live messaging uses live recipients, UI, and transport; no supplied-world rules. |
+| 86 | `chat.h` | Live chat interface stays at its existing boundary. |
+| 87 | `clipped.cpp` | Drawing and clipping utilities use presentation inputs. |
+| 88 | `clipped.h` | No gameplay world required for clipping. |
+| 89 | `cmbtai.cpp` | Keep the live tactical AI driver; it executes actions against the live arena. |
+| 90 | `cmbtai.h` | Keep distinct live driver and explicit geometry/scoring interfaces. |
+| 91 | `cmbtai_boarding.cpp` | Live AI boarding calls the explicit boarding filter with the live world and arena. |
+| 92 | `cmbtai_damage.cpp` | Keep live weapon scoring separate from supplied missile evaluation. |
+| 93 | `cmbtai_targets.cpp` | Live tactical target selection, not a supplied-world simulation. |
+| 94 | `cmbtdrw1.cpp` | Live renderer, with drawing resources and screen checkpoints intact. |
+| 95 | `cmbtdrw1.h` | Rendering APIs remain live; the existing explicit bearing helper is separate. |
+| 96 | `cmbtdrw1_geometry.cpp` | Explicit relative bearing already uses the supplied world and arena; keep live draw offsets with presentation. |
+| 97 | `cmbtdrw1_hud.cpp` | HUD reports live ship, planet, and action state. |
+| 98 | `cmbtfir2.cpp` | Context-taking combat math and internal damage already use supplied inputs; retain live entry points used by the tactical driver. |
+| 99 | `cmbtfir2.h` | Drop the unused implicit-world internal-target selector; keep the explicit API. |
+| 100 | `cmbtfir2_boarding.cpp` | Live boarding and capture keep their UI, damage and networking order; capacity already takes the defender record. |
+| 101 | `cmbtfir2_config.cpp` | Static rule flags. |
+| 102 | `cmbtfir2_defensive_fire.cpp` | Keep the live defensive-fire checkpoint in the movement driver. |
+| 103 | `cmbtfir2_missile_defense.cpp` | Keep live final-fire presentation and Artemis RNG save/restore. |
+| 104 | `cmbtfir2_targeting.cpp` | Remove the unused live wrapper; internal targeting uses supplied world RNG and the unit record. |
+| 105 | `cmbtfire.cpp` | Replace fighter damage injection with direct live or supplied calls. Prepare beam parameters once, then roll and resolve each sub-shot directly before the next draw. |
+| 106 | `cmbtfire.h` | Keep callers' existing live and supplied firing contracts; no injected rule API. |
+| 107 | `cmbtfire_config.cpp` | Static fire configuration. |
+| 108 | `cmbtmis.cpp` | Supplied arrival forwards its arena and environment to fighter strikes; retain distinct live arrival and presentation. |
+| 109 | `cmbtmis.h` | Missile rules already expose explicit arena inputs where converted. |
+| 110 | `cmbtmis_config.cpp` | Static ordnance configuration. |
+| 111 | `cmbtmov1.cpp` | Live movement driver; preserve pursuer advance, drawing, and resolution order. |
+| 112 | `cmbtmov1.h` | Square-legality tests now call the explicit arena query. |
+| 113 | `cmbtmov1_config.cpp` | Static movement configuration. |
+| 114 | `cmbtmov1_cost.cpp` | Costs already have record/arena implementations; legacy entries have live callers. |
+| 115 | `cmbtmov1_geometry.h` | Coordinate-only calculation. |
+| 116 | `cmbtmov1_network.cpp` | Live tactical synchronization and action dispatch stay live. |
+| 117 | `cmbtmov1_simulation.cpp` | Remove the test-only implicit square check. Leave the live probe and its partial flyer restore unchanged. |
+| 118 | `cmbtspec.cpp` | Supplied spherical impacts already take combat inputs explicitly; preserve live effects and their checkpoints. |
+| 119 | `cmbtspec.h` | Separate supplied-rule APIs from live effects. |
+| 120 | `cmbtspec_config.cpp` | Static special-effect rules. |
+| 121 | `colbcach.cpp` | Live building-art cache; no world rules. |
+| 122 | `colbcach.h` | Cache API uses drawing and resource inputs. |
+| 123 | `colbldg.cpp` | Pass the live world to preset application; remove implicit ship creation wrappers. Keep local network identity and names at their existing boundaries. |
+| 124 | `colbldg.h` | Construction interfaces require world state explicitly. |
+| 125 | `colbldg_config.cpp` | Static construction configuration. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

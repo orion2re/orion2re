@@ -364,6 +364,21 @@ DOCTEST_TEST_CASE("beam attacks accept missile slots beyond the combat ship arra
     DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
 }
 
+DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "flyer autofire returns pending kills without retiring the flyer between sub-shots") {
+    Set_Target_Stack(1);
+    Set_Beam(0, 1);
+    test::s_saved_value hits{CMBTMIS::flyer_hit_points};
+    CMBTMIS::flyer_hit_points.nuclear_missile = 1;
+    const auto expected_seed = Seed_After_Rolls(3);
+    int16_t kills{}, shield{}, reflected{};
+
+    DOCTEST_CHECK(CMBTFIRE::Fire_Beam_Weapon(1, 3, WEAPON_LASER_CANNON,
+        WEAPON_MOD_FLAG_AUTO_FIRE, TARGET_TYPE_MISSILE, &kills, &shield, &reflected) == 2);
+    DOCTEST_CHECK(kills == 3);
+    DOCTEST_CHECK((missiles[3].quantity == 1));
+    DOCTEST_CHECK(game_random::Get_Random_Seed() == expected_seed);
+}
+
 DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "supplied beam shot matches live enveloping and reflected autofire") {
     Set_Beam(0, 1);
     auto& weapon = combat[1].weapons[0];

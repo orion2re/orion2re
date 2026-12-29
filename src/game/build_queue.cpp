@@ -508,10 +508,6 @@ namespace BUILD_QUEUE {
         }
     } // namespace
 
-    bool Unbuy_Product(s_colony* colony) {
-        return Unbuy_Product(game::current_state, colony);
-    }
-
     bool Unbuy_Product(game::s_game_state& state, s_colony* colony) {
         if (colony == nullptr || colony->bought_outright == 0) {
             return true;
@@ -534,17 +530,9 @@ namespace BUILD_QUEUE {
         return preset >= 0 ? preset : -2;
     }
 
-    bool Apply_Preset_To_Colony(game::id_colony colony_idx, int preset_idx) {
-        return Apply_Preset_To_Colony(game::current_state, colony_idx, preset_idx);
-    }
-
     bool Apply_Preset_To_Colony(game::s_game_state& world, game::id_colony colony_idx, int preset_idx) {
         return preset_idx >= 0 && preset_idx < PRESET_COUNT &&
             Apply(world, colony_idx, presets[preset_idx], true);
-    }
-
-    void Apply_Preset_To_Empire(game::id_player player, int preset_idx) {
-        Apply_Preset_To_Empire(game::current_state, player, preset_idx);
     }
 
     void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx) {
@@ -559,10 +547,6 @@ namespace BUILD_QUEUE {
             }
         }
         COLCALC::Do_Player_Colony_Calculations(world, player);
-    }
-
-    bool Apply_Custom_Autobuild(game::id_colony colony_idx) {
-        return Apply_Custom_Autobuild(game::current_state, colony_idx);
     }
 
     bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx) {

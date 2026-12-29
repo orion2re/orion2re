@@ -214,13 +214,14 @@ DOCTEST_TEST_CASE("ship legality rejects coordinates outside the combat grid") {
     MOX::combat_grid[0][0] = 2000;
     MOX::combat_grid[MOX::combat_grid_width - 1][MOX::combat_grid_height - 1] = 2000;
 
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, 0, 0, 0, 0) == 1);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, 20, 0, 20, 0) == 0);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, max_x, max_y, max_x, max_y) == 1);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, max_x, max_y, max_x, max_y - 1) == 0);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, max_x, 0, max_x - 1, 0) == 0);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, -20, 0, 0, 0) == 0);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(1, 0, -20, 0, 0) == 0);
+    const auto& arena = game::current_combat;
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, 0, 0, 0, 0) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, 20, 0, 20, 0) == 0);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, max_x, max_y, max_x, max_y) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, max_x, max_y, max_x, max_y - 1) == 0);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, max_x, 0, max_x - 1, 0) == 0);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, -20, 0, 0, 0) == 0);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(arena, 1, 0, -20, 0, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("strict initiative reset uses only the supplied combat context") {
@@ -1765,8 +1766,8 @@ DOCTEST_TEST_CASE("large battlefield movement does not overflow or cap distance 
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(0, 80, 339) == 349);
     memset(MOX::combat_grid, -1, sizeof(MOX::combat_grid));
     MOX::combat_grid[80][339] = 2000;
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(0, 1600, 6780, 1600, 6780) == 1);
-    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(0, 1600, 6800, 1600, 6800) == 0);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(game::current_combat, 0, 1600, 6780, 1600, 6780) == 1);
+    DOCTEST_CHECK(CMBTMOV1::Ship_In_Legal_Square(game::current_combat, 0, 1600, 6800, 1600, 6800) == 0);
     MOX::combat_grid_height = ORIGINAL_COMBAT_GRID_HEIGHT;
 }
 

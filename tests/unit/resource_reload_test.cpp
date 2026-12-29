@@ -1129,7 +1129,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         s_ship_design design{};
         design.ship_type = SHIP_TYPE_COLONY;
         if (!from_popup) world.creation_budget.peer = game::id_player{1};
-        const auto first_ship = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
+        const auto first_ship = COLBLDG::Create_Ship_From_Design(world, game::id_player{1}, &design,
+            game::id_colony{0}, world.rules.strategic_combat_flag != 0);
         DOCTEST_REQUIRE(first_ship != game::NO_SHIP);
         DOCTEST_CHECK(world.ships.at(first_ship).owner == game::owner_slot{1});
         if (!from_popup) {
@@ -1137,7 +1138,8 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
             world = *reservations;
             world.creation_budget.peer = game::id_player{2};
         }
-        const auto second_ship = COLBLDG::Create_Ship_From_Design(game::id_player{2}, &design, game::id_colony{0});
+        const auto second_ship = COLBLDG::Create_Ship_From_Design(world, game::id_player{2}, &design,
+            game::id_colony{0}, world.rules.strategic_combat_flag != 0);
         DOCTEST_REQUIRE(second_ship != game::NO_SHIP);
         DOCTEST_CHECK(world.ships.at(second_ship).owner == game::owner_slot{2});
         if (!from_popup) DOCTEST_CHECK(second_ship.id % MAX_PLAYERS == 2);

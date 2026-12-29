@@ -131,11 +131,9 @@ namespace COLBLDG {
      * @param design_idx Ship design slot to copy.
      * @param colony_idx Colony that supplies the ship location.
      */
-    game::id_ship Create_Ship(game::id_player player, int16_t design_idx, game::id_colony colony_idx);
     game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx);
 
     /** Creates a queued ship instance from the supplied design at a colony. */
-    game::id_ship Create_Ship_From_Design(game::id_player player, const s_ship_design* design, game::id_colony colony_idx);
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic_combat);
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
         game::id_colony colony_idx, bool strategic_combat, game::id_ship replacement_candidate);
