@@ -43,7 +43,7 @@ colony android_morale = all_droids;
 
 An assignment before `enable` can be overridden by that mod. A package activates only once per configuration evaluation, including when loaded as a dependency; repeating `enable` does not reapply its settings or change its priority. To reset a value, assign it explicitly.
 
-This replaces the older behavior where all mod settings overrode main/user settings regardless of statement position. Later independent `enable` lines now also have higher resource priority, instead of the first one winning. When upgrading an existing multi-mod configuration, review its order; reverse independent `enable` lines to retain their previous resource priority, and move settings before `enable` if the mod should override them.
+This replaces the older behavior where all mod settings overrode main/user settings regardless of statement position. When upgrading an existing multi-mod configuration, review its order and move settings before `enable` if the mod should override them. For ordinary assets, later independent `enable` lines now win within the same format, instead of the first one winning. Reversing those lines can restore the previous order within that format, but [directory mods still outrank ZIP mods](../../authoring-mods/vfs-and-assets.md#resolution-order).
 
 The [configuration reference](../../generated/configuration/index.md) lists current setting names, effects, accepted values, and built-in defaults. Copy the configuration path and example from the relevant entry rather than relying on a 1.50 parameter name.
 

@@ -121,9 +121,9 @@ enable overhaul;
 enable compatibility_patch;
 ```
 
-Asset and Lua priority is the reverse of package activation-completion order:
+Package priority is the reverse of package activation-completion order:
 
-- VFS searches highest to lowest priority, so `compatibility_patch` supplies a colliding asset in this example.
+- Ordinary public asset lookup searches directory packages before ZIP packages, in priority order within each format. If all three packages use the same format, `compatibility_patch` supplies a colliding asset. See [VFS resolution order](vfs-and-assets.md#resolution-order).
 - Lua `main.lua` setup runs lowest to highest priority, so `compatibility_patch` runs last in this example.
 - Lua callbacks run in setup order, then registration order within each `main.lua`.
 - A package has higher priority than its newly activated dependencies and packages enabled within its CFG.

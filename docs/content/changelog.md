@@ -184,7 +184,7 @@ Happy 30th anniversary, MOO2!
 ### Modding and configuration
 
 - Added optional `data/user.cfg`, loaded after the main configuration, for personal settings and build queue presets. Linux XDG installations can use `user.cfg` in their [user configuration directory](manual/overview/file-locations.md#configuration-and-mods).
-- Configuration now runs from top to bottom: `enable` applies a package's dependencies and then the package's settings at that point. Put personal overrides after the relevant `enable`. Each package is applied once, and later independent enables now have higher asset and Lua priority instead of the first enable winning. See [Configuration overrides](authoring-mods/configuration-overrides.md#package-order-and-collision-behavior).
+- Configuration now runs from top to bottom: `enable` applies a package's dependencies and then the package's settings at that point. Put personal overrides after the relevant `enable`. Each package is applied once, and later independent enables now have higher package priority instead of the first enable winning. This affects Lua setup and ordinary asset collisions within the same package format. See [Configuration overrides](authoring-mods/configuration-overrides.md#package-order-and-collision-behavior).
 - Corrected the `enemy_presence` and `allied_presence` metrics for custom AI production rules to count hostile players and treaty partners, respectively, without changing the built-in threat weights.
 - Improved Lua's integer-only script validation, including checks for unsupported operations in compiled scripts and more accurate error locations.
 
