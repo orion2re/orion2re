@@ -8,6 +8,7 @@ namespace DESIGN {
     static void Calculate_Template_Costs(const game::s_game_state& state, game::id_player player, s_current_design* design);
     static void Calculate_Template_Space(const game::s_game_state& state, game::id_player player, s_current_design* design);
     static int32_t Used_Space(const s_current_design& design);
+    static void Calculate_Design_Data(const game::s_game_state& state, game::id_player player, s_current_design& design);
     static const s_weapon_arc_cost_and_space* Weapon_Arc_Modifier(int16_t flags);
 
     int16_t repeat_count;
@@ -125,14 +126,9 @@ namespace DESIGN {
 
     int16_t Calculate_Design(const game::s_game_state& state, game::id_player player_id, s_ship_design* ship_design, uint8_t* combat_speed) {
         const auto& player = state.players.at(player_id.id);
-        const bool live = &state == &game::current_state;
-        s_current_design* previous_design = MOX::design;
-
         s_current_design current_design;
 
         struct_::Clear_Structure(&current_design, sizeof(current_design));
-
-        if (live) MOX::design = &current_design;
 
         strlcpy(current_design.name, ship_design->name, sizeof(current_design.name));
 
@@ -174,23 +170,13 @@ namespace DESIGN {
             }
         }
 
-        if (live) {
-            Update_Calculated_Design_Data(player_id);
-        } else {
-            if (Current_Design_Has_Special_System(&current_design, SPECIAL_DAMPER_FIELD)) current_design.shield = SHIELD_NO_SHIELD;
-            Calculate_Template_Costs(state, player_id, &current_design);
-            Calculate_Template_Space(state, player_id, &current_design);
-            current_design.total_cost = Total_Design_Cost_For(player, current_design);
-            current_design.space_used = Used_Space(current_design);
-        }
+        Calculate_Design_Data(state, player_id, current_design);
         current_design.base_combat_speed = Current_Design_Base_Combat_Speed(&current_design);
         if (combat_speed != nullptr) {
             *combat_speed = (uint8_t)current_design.base_combat_speed;
         }
 
-        int16_t cost = static_cast<int16_t>(current_design.total_cost);
-        if (live) MOX::design = previous_design;
-        return cost;
+        return static_cast<int16_t>(current_design.total_cost);
     }
 
     uint8_t __cdecl Current_Design_Size(game::id_player player, int16_t design_idx) {
@@ -335,29 +321,33 @@ namespace DESIGN {
     }
 
     void __cdecl Update_Calculated_Design_Data(game::id_player player) {
-        const auto& record = game::current_state.players.at(player.id);
-        Has_Damper_Field();
-        Current_Design_Shield();
-        Design_Template_Costs(player);
-        Design_Template_Space_Requirements(player);
-
-        MOX::design->total_cost = Total_Design_Cost_For(record, *MOX::design);
-        MOX::design->space_used = Total_Space_Used();
-        MOX::design->hull_space = Total_Design_Space_For(record, MOX::design->ship_size);
-
-        MOX::n_weapons_loaded = Count_Weapons_Loaded();
-        MOX::n_special_systems = Count_Special_Devices();
-
-        printed_space_avail = MOX::design->hull_space - MOX::design->space_used;
-        printed_cost = MOX::design->total_cost;
-
-        Update_N_Spec_Systems_In_Design();
-        Update_Weapon_Count();
+        Calculate_Design_Data(game::current_state, player, *MOX::design);
 
         if (MOX::design->show_help != 0) {
             EVANHELP::Set_Design_Screen_Help_List(MOX::design->num_weapon_slots, MOX::design->num_special_slots);
             MOX::design->show_help = 0;
         }
+    }
+
+    static void Calculate_Design_Data(const game::s_game_state& state, game::id_player player, s_current_design& design) {
+        const auto& record = state.players.at(player.id);
+        if (Current_Design_Has_Special_System(&design, SPECIAL_DAMPER_FIELD)) design.shield = SHIELD_NO_SHIELD;
+        Calculate_Template_Costs(state, player, &design);
+        Calculate_Template_Space(state, player, &design);
+        design.total_cost = Total_Design_Cost_For(record, design);
+        design.space_used = Used_Space(design);
+        design.hull_space = Total_Design_Space_For(record, design.ship_size);
+
+        MOX::n_weapons_loaded = 0;
+        MOX::n_special_systems = 0;
+        for (int i = 0; i < 8; ++i) {
+            if (design.weapon_type[i] > 0) ++MOX::n_weapons_loaded;
+            if (design.special_devices[i] > 0) ++MOX::n_special_systems;
+        }
+        printed_space_avail = design.hull_space - design.space_used;
+        printed_cost = design.total_cost;
+        design.num_special_slots = MOX::n_special_systems;
+        design.num_weapon_slots = MOX::n_weapons_loaded;
     }
 
     void __cdecl Design_Template_Costs(game::id_player player) {

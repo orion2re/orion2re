@@ -140,7 +140,6 @@ namespace diplomac {
      * @param difficulty_mod Baseline difficulty adjustment applied before treaty modifiers.
      * @param treaty_type Treaty modifier bucket to include in the score.
      */
-    int16_t __cdecl Diplomacy_Test(game::id_player evaluator_idx, game::id_player proposer_idx, int16_t difficulty_mod, int16_t treaty_type);
 
     /**
      * Clears the caller's draft and chooses a tribute, tech, gold, or system demand.
@@ -177,7 +176,7 @@ namespace diplomac {
 
     int16_t __cdecl Find_Worst_Modifier(game::id_player player_idx, game::id_player target_idx);
 
-    int16_t Valid_Treaty_Proposal(game::id_player player_idx, game::id_player target_idx, int16_t treaty_type);
+    int16_t Valid_Treaty_Proposal(const game::s_game_state& world, game::id_player player_idx, game::id_player target_idx, int16_t treaty_type);
 
     /**
      * Evaluates a treaty proposal and fills any resulting counter-demand details.
@@ -191,7 +190,7 @@ namespace diplomac {
      * @param demand_system Receives the demanded system id when applicable.
      * @param demand_tribute Receives the demanded tribute level when applicable.
      */
-    int16_t __cdecl Check_Treaty_Proposal(game::id_player player_idx, game::id_player target_idx, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute, s_conversation* conversation);
+    int16_t Check_Treaty_Proposal(game::s_game_state& world, game::id_player player_idx, game::id_player target_idx, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute, s_conversation* conversation);
 
     void __cdecl Get_Gift_Response(game::id_player plr_a, game::id_player plr_b, int16_t gift_type, int16_t gift_data, int16_t* response_code, s_conversation* conversation);
 

@@ -84,7 +84,7 @@ namespace RUSS {
 namespace COLONY {
     uint8_t debug_flag = 0;
 
-    void __cdecl Set_Colony_Globals(game::id_colony) {}
+    void Set_Colony_Globals(const game::s_game_state&, game::id_colony) {}
 }
 
 namespace INITGAME {

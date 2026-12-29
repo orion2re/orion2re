@@ -4,10 +4,6 @@
 
 namespace DIP_SCRN {
     t_system_demand_prompt system_demand_prompt = nullptr;
-    bool Commit_System_Offer(game::id_star selected, game::id_player giver, game::id_player receiver) {
-        return Commit_System_Offer(game::current_state, selected, giver, receiver);
-    }
-
     bool Commit_System_Offer(game::s_game_state& world, game::id_star selected, game::id_player giver, game::id_player receiver) {
         if (!COLCALC::May_Surrender_Star(world, selected, giver, receiver)) return false;
         COLCALC::Surrender_Star(world, selected, giver, receiver);
@@ -1219,7 +1215,7 @@ namespace DIP_SCRN {
                         if (offered_slot < 0) return 0;
                         confirm = Diplomacy_Generic_System_List(offered_slot, player, target, 0);
                         if (confirm != -1) {
-                            result = Commit_System_Offer(offered_star, player, target) ? 1 : 0;
+                            result = Commit_System_Offer(game::current_state, offered_star, player, target) ? 1 : 0;
                         }
                     } else {
                         net_diplomacy_message.sender_player_id = (uint8_t)player_idx;
@@ -1243,7 +1239,7 @@ namespace DIP_SCRN {
 
                         result = net_diplomacy_message.arg2;
                         if (result == 1) {
-                            result = Commit_System_Offer(offered_star, player, target) ? 1 : 0;
+                            result = Commit_System_Offer(game::current_state, offered_star, player, target) ? 1 : 0;
                         }
                     }
                 }
@@ -1794,7 +1790,7 @@ namespace DIP_SCRN {
                                         COLCALC::Player_Gets_Tech_App(&game::current_state.players.at(listen_ambassador.id), net_diplomacy_message.arg2);
                                         break;
                                     case 4:
-                                        Commit_System_Offer(gift_star, talker_ambassador, listen_ambassador);
+                                        Commit_System_Offer(game::current_state, gift_star, talker_ambassador, listen_ambassador);
                                         break;
                                 }
                                 break;
@@ -1832,7 +1828,7 @@ namespace DIP_SCRN {
                                     Get_Listen_Mode_Message(talker_ambassador);
                                     list_choice = 0;
                                 } else {
-                                    list_choice = Commit_System_Offer(selected, talker_ambassador, listen_ambassador) ? 1 : 0;
+                                    list_choice = Commit_System_Offer(game::current_state, selected, talker_ambassador, listen_ambassador) ? 1 : 0;
                                     if (list_choice == 1) Start_Net_Treaty();
                                 }
                                 net_diplomacy_message.msg_type = response_message;
@@ -2172,7 +2168,7 @@ namespace DIP_SCRN {
                 break;
 
             case 7:
-                Commit_System_Offer(selected_system, giver, asker);
+                Commit_System_Offer(game::current_state, selected_system, giver, asker);
                 break;
 
             case 8: {

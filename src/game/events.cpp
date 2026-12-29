@@ -151,7 +151,7 @@ namespace EVENTS {
 
     void Init_Events(game::s_game_state& state, uint32_t stardate) {
         state.events = {.last_event_stardate = stardate};
-        if (&state == &game::current_state) deferred_monster_event_target.reset();
+        deferred_monster_event_target.reset();
     }
 
     int16_t Event_Check_Space_Anomaly(const game::s_game_state& state, game::id_colony colony_id) {

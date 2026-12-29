@@ -10,7 +10,6 @@ namespace diplomac { struct s_conversation; }
 namespace DIP_SCRN {
     using t_system_demand_prompt = int16_t (*)(game::id_star, game::id_player, game::id_player);
     extern t_system_demand_prompt system_demand_prompt;
-    bool Commit_System_Offer(game::id_star selected, game::id_player giver, game::id_player receiver);
     bool Commit_System_Offer(game::s_game_state& world, game::id_star selected, game::id_player giver, game::id_player receiver);
     extern s_mouse_list diplomacy_hand_mouse;
     extern s_mouse_list diplomacy_blank_mouse;

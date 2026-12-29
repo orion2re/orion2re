@@ -31,7 +31,6 @@ namespace ERICNET {
      * @param player_idx Owning player index.
      * @param is_homeworld Nonzero to apply homeworld-only starting bonuses.
      */
-    void __cdecl Init_Homeworld_Colony2(game::id_planet planet_id, game::id_player player_idx, uint8_t is_homeworld);
     void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet, game::id_player player, uint8_t is_homeworld);
 
     /**

@@ -103,6 +103,7 @@ namespace COLONY {
      * @param colony_idx Index of the colony to expose through the colony globals.
      */
     void __cdecl Set_Colony_Globals(game::id_colony colony_idx);
+    void Set_Colony_Globals(const game::s_game_state& world, game::id_colony colony_idx);
 
     extern uint8_t debug_flag;
     extern uint8_t using_colony_screen_palette;

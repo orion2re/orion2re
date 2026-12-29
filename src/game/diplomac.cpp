@@ -2585,10 +2585,11 @@ namespace diplomac {
      * @param treaty_type The type of treaty being proposed.
      * @return int8_t 1 if the proposal is valid, 0 otherwise.
      */
-    int16_t Valid_Treaty_Proposal(game::id_player player_key, game::id_player target_key, int16_t treaty_type) {
+    int16_t Valid_Treaty_Proposal(const game::s_game_state& world, game::id_player player_key, game::id_player target_key, int16_t treaty_type) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
-        int8_t current_treaty = game::current_state.players[player_idx].treaty[target_idx];
+        const auto& player = world.players[player_idx];
+        int8_t current_treaty = player.treaty[target_idx];
 
         // If the proposed treaty is already in effect, it's not a valid proposal.
         if (current_treaty == (int8_t)treaty_type) {
@@ -2619,14 +2620,14 @@ namespace diplomac {
 
             case 7: /* Trade Treaty */
                 // Cannot propose trade if treaty status is too high (>= 4) or if a trade treaty is already active.
-                if (current_treaty >= 4 || game::current_state.players[player_idx].trade_treaty[target_idx] == 1) {
+                if (current_treaty >= 4 || player.trade_treaty[target_idx] == 1) {
                     return 0;
                 }
                 break;
 
             case 8: /* Research Treaty */
                 // Cannot propose research if treaty status is too high (>= 4) or if a research treaty is already active.
-                if (current_treaty >= 4 || game::current_state.players[player_idx].research_treaty[target_idx] == 1) {
+                if (current_treaty >= 4 || player.research_treaty[target_idx] == 1) {
                     return 0;
                 }
                 break;
@@ -3323,9 +3324,24 @@ namespace diplomac {
         return 0;
     }
 
-    int16_t __cdecl Check_Treaty_Proposal(game::id_player player_key, game::id_player target_key, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute, s_conversation* conversation) {
+    static int16_t Diplomacy_Test(game::s_game_state& world, game::id_player evaluator_key,
+        game::id_player proposer_key, int16_t difficulty_mod, int16_t treaty_type);
+
+    static int16_t Treaty_Rejection_Response(game::s_game_state& world, const s_player& player, int target_idx) {
+        if (game_random::Random(world, 4) == 1 && player.last_broken_treaty[target_idx] != '\0') return 0x8B;
+        if (game_random::Random(world, 4) == 1 && player.personality == PLAYER_PERSONALITY_HONORABLE &&
+            player.dishonored_flag[target_idx] != '\0') return 0x8C;
+        if (game_random::Random(world, 4) == 1 && player.trust_worthiness[target_idx] != '\0') return 0x8D;
+        if (game_random::Random(world, 4) == 1 && player.last_bad_diplomatic_incident[target_idx] != 0) {
+            return static_cast<uint8_t>(player.last_bad_diplomatic_incident[target_idx]) + 0x8D;
+        }
+        return 0x8A;
+    }
+
+    int16_t Check_Treaty_Proposal(game::s_game_state& world, game::id_player player_key, game::id_player target_key, int16_t proposal_type, int16_t* response, int16_t* demand_type, int16_t* demand_tech, int16_t* demand_gold, int16_t* demand_system, int16_t* demand_tribute, s_conversation* conversation) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         int target_idx = legacy_world::Encode_Player_Slot(target_key);
+        const auto& player = world.players[player_idx];
         int16_t result = 0;
         int16_t demand_category = 0;
 
@@ -3340,7 +3356,7 @@ namespace diplomac {
                 *demand_type = 1;
                 *demand_gold = draft.gold;
             }
-            if (const auto position = game::Star_Row(game::current_state, draft.system); position >= 0) {
+            if (const auto position = game::Star_Row(world, draft.system); position >= 0) {
                 *demand_type = 2;
                 *demand_system = position;
             }
@@ -3350,33 +3366,23 @@ namespace diplomac {
             }
             if (*demand_type != 0) {
                 *response = 0xAA;
-                Set_Demands(player_key, target_key, draft);
+                Set_Demands(world, player_key, target_key, draft);
             }
         };
 
         switch (proposal_type) {
             case 1: {
-                result = Diplomacy_Test(player_key, target_key, 0x4B, 0);
+                result = Diplomacy_Test(world, player_key, target_key, 0x4B, 0);
                 demand_category = 4;
                 switch (result) {
                     case 0:
-                        if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_broken_treaty[target_idx] != '\0') {
-                            *response = 0x8B;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_HONORABLE && game::current_state.players[player_idx].dishonored_flag[target_idx] != '\0') {
-                            *response = 0x8C;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].trust_worthiness[target_idx] != '\0') {
-                            *response = 0x8D;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] != 0) {
-                            *response = (uint8_t)game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] + 0x8D;
-                        } else {
-                            *response = 0x8A;
-                        }
+                        *response = Treaty_Rejection_Response(world, player, target_idx);
                         break;
                     case 2:
                         demand_category = 8;
                         // fallthrough
                     case 1:
-                        if (game_random::Random(2) == 1 && Get_Demands(player_key, target_key, demand_category, 0, 1, 1, 0, draft) == 1) {
+                        if (game_random::Random(world, 2) == 1 && Get_Demands(world, player_key, target_key, demand_category, 0, 1, 1, 0, draft) == 1) {
                             publish_counter_demand();
                         } else {
                             result = 0;
@@ -3384,9 +3390,9 @@ namespace diplomac {
                         }
                         break;
                     case 3:
-                        if (game_random::Random(3) == 1 && game::current_state.players[player_idx].treaty[target_idx] == 2) {
+                        if (game_random::Random(world, 3) == 1 && player.treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
+                        } else if (game_random::Random(world, 4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x83;
@@ -3396,30 +3402,20 @@ namespace diplomac {
                 break;
             }
             case 2: {
-                result = Diplomacy_Test(player_key, target_key, game::current_state.players[player_idx].broken_treaties_modifier[target_idx] + 0x7D, 0);
-                if (game::current_state.players[player_idx].relations[target_idx] < 50) {
+                result = Diplomacy_Test(world, player_key, target_key, player.broken_treaties_modifier[target_idx] + 0x7D, 0);
+                if (player.relations[target_idx] < 50) {
                     result = 0;
                 }
                 demand_category = 4;
                 switch (result) {
                     case 0:
-                        if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_broken_treaty[target_idx] != '\0') {
-                            *response = 0x8B;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_HONORABLE && game::current_state.players[player_idx].dishonored_flag[target_idx] != '\0') {
-                            *response = 0x8C;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].trust_worthiness[target_idx] != '\0') {
-                            *response = 0x8D;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] != 0) {
-                            *response = (uint8_t)game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] + 0x8D;
-                        } else {
-                            *response = 0x8A;
-                        }
+                        *response = Treaty_Rejection_Response(world, player, target_idx);
                         break;
                     case 2:
                         demand_category = 8;
                         // fallthrough
                     case 1:
-                        if (game_random::Random(4) == 1 && Get_Demands(player_key, target_key, demand_category, 0, 1, 1, 0, draft) == 1) {
+                        if (game_random::Random(world, 4) == 1 && Get_Demands(world, player_key, target_key, demand_category, 0, 1, 1, 0, draft) == 1) {
                             publish_counter_demand();
                         } else {
                             result = 0;
@@ -3427,7 +3423,7 @@ namespace diplomac {
                         }
                         break;
                     case 3:
-                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
+                        if (game_random::Random(world, 4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x84;
@@ -3437,47 +3433,37 @@ namespace diplomac {
                 break;
             }
             case 3: {
-                int attacks_out = AIMOVE::Number_Of_Attacks_Underway(&game::current_state, player_key, target_key);
-                int attacks_in = AIMOVE::Number_Of_Attacks_Underway(&game::current_state, target_key, player_key);
-                int16_t war_count_out = Get_War_Count(player_key, target_key);
-                int16_t war_count_in = Get_War_Count(target_key, player_key);
-                int fleet_cmp = Fleet_Strength_Comparison(player_key, target_key);
-                int16_t war_loss_cmp = Total_War_Loss_Comparison(player_key, target_key);
+                int attacks_out = AIMOVE::Number_Of_Attacks_Underway(&world, player_key, target_key);
+                int attacks_in = AIMOVE::Number_Of_Attacks_Underway(&world, target_key, player_key);
+                int16_t war_count_out = Get_War_Count(world, player_key, target_key);
+                int16_t war_count_in = Get_War_Count(world, target_key, player_key);
+                int fleet_cmp = Fleet_Strength_Comparison(world, player_key, target_key);
+                int16_t war_loss_cmp = Total_War_Loss_Comparison(world, player_key, target_key);
 
-                int16_t test_val = (9 - (int16_t)(uint8_t)game::current_state.players[player_idx].time_since_last_attack[target_idx]) +
+                int16_t test_val = (9 - (int16_t)(uint8_t)player.time_since_last_attack[target_idx]) +
                     ((((attacks_out * 2 + 2 - attacks_in) * 2 - war_count_out) + war_count_in) * 25 +
                         ((fleet_cmp - 100) / 2) - war_loss_cmp) -
-                    game::current_state.players[player_idx].broken_treaties_modifier[target_idx] -
-                    game::current_state.players[player_idx].trust_worthiness[target_idx] +
-                    game::current_state.players[player_idx].relations[target_idx];
+                    player.broken_treaties_modifier[target_idx] -
+                    player.trust_worthiness[target_idx] +
+                    player.relations[target_idx];
 
                 result = Diplomacy_Test(
-                    player_key, target_key, test_val, alternate_diplomacy != 0 ? 3 : 0);
+                    world, player_key, target_key, test_val, alternate_diplomacy != 0 ? 3 : 0);
 
-                if ((uint8_t)game::current_state.players[player_idx].time_since_last_attack[target_idx] < 10) {
+                if ((uint8_t)player.time_since_last_attack[target_idx] < 10) {
                     result = 0;
                 }
 
                 demand_category = 4;
                 switch (result) {
                     case 0:
-                        if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_broken_treaty[target_idx] != '\0') {
-                            *response = 0x8B;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_HONORABLE && game::current_state.players[player_idx].dishonored_flag[target_idx] != '\0') {
-                            *response = 0x8C;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].trust_worthiness[target_idx] != '\0') {
-                            *response = 0x8D;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] != 0) {
-                            *response = (uint8_t)game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] + 0x8D;
-                        } else {
-                            *response = 0x8A;
-                        }
+                        *response = Treaty_Rejection_Response(world, player, target_idx);
                         break;
                     case 2:
                         demand_category = 8;
                         // fallthrough
                     case 1:
-                        if (Get_Demands(player_key, target_key, demand_category, 1, 1, 1, 1, draft) == 1) {
+                        if (Get_Demands(world, player_key, target_key, demand_category, 1, 1, 1, 1, draft) == 1) {
                             publish_counter_demand();
                         } else {
                             result = 0;
@@ -3485,7 +3471,7 @@ namespace diplomac {
                         }
                         break;
                     case 3:
-                        if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
+                        if (game_random::Random(world, 4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x87;
@@ -3496,29 +3482,19 @@ namespace diplomac {
             }
             case 7: {
                 result = Diplomacy_Test(
-                    player_key, target_key, 0x3C, alternate_diplomacy != 0 ? 1 : 0);
+                    world, player_key, target_key, 0x3C, alternate_diplomacy != 0 ? 1 : 0);
                 switch (result) {
                     case 0:
-                        if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_broken_treaty[target_idx] != '\0') {
-                            *response = 0x8B;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_HONORABLE && game::current_state.players[player_idx].dishonored_flag[target_idx] != '\0') {
-                            *response = 0x8C;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].trust_worthiness[target_idx] != '\0') {
-                            *response = 0x8D;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] != 0) {
-                            *response = (uint8_t)game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] + 0x8D;
-                        } else {
-                            *response = 0x8A;
-                        }
+                        *response = Treaty_Rejection_Response(world, player, target_idx);
                         break;
                     case 1:
                     case 2:
                         result = 0;
                         break;
                     case 3:
-                        if (game_random::Random(3) == 1 && game::current_state.players[player_idx].treaty[target_idx] == 2) {
+                        if (game_random::Random(world, 3) == 1 && player.treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
+                        } else if (game_random::Random(world, 4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x85;
@@ -3529,20 +3505,10 @@ namespace diplomac {
             }
             case 8: {
                 result = Diplomacy_Test(
-                    player_key, target_key, 0x28, alternate_diplomacy != 0 ? 1 : 0);
+                    world, player_key, target_key, 0x28, alternate_diplomacy != 0 ? 1 : 0);
                 switch (result) {
                     case 0:
-                        if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_broken_treaty[target_idx] != '\0') {
-                            *response = 0x8B;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].personality == PLAYER_PERSONALITY_HONORABLE && game::current_state.players[player_idx].dishonored_flag[target_idx] != '\0') {
-                            *response = 0x8C;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].trust_worthiness[target_idx] != '\0') {
-                            *response = 0x8D;
-                        } else if (game_random::Random(4) == 1 && game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] != 0) {
-                            *response = (uint8_t)game::current_state.players[player_idx].last_bad_diplomatic_incident[target_idx] + 0x8D;
-                        } else {
-                            *response = 0x8A;
-                        }
+                        *response = Treaty_Rejection_Response(world, player, target_idx);
                         break;
                     case 1:
                     case 2:
@@ -3550,9 +3516,9 @@ namespace diplomac {
                         *response = 0x8A;
                         break;
                     case 3:
-                        if (game_random::Random(3) == 1 && game::current_state.players[player_idx].treaty[target_idx] == 2) {
+                        if (game_random::Random(world, 3) == 1 && player.treaty[target_idx] == 2) {
                             *response = 0x88;
-                        } else if (game_random::Random(4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
+                        } else if (game_random::Random(world, 4) == 1 && Consume_Treaty_Gift_Acknowledgment(conversation, player_key, target_key)) {
                             *response = 0x89;
                         } else {
                             *response = 0x86;
@@ -3622,79 +3588,81 @@ namespace diplomac {
         return (int32_t)game_random::Random((uint32_t)diff_percent);
     }
 
-    int16_t __cdecl Diplomacy_Test(game::id_player evaluator_key, game::id_player proposer_key, int16_t difficulty_mod, int16_t treaty_type) {
+    static int16_t Diplomacy_Test(game::s_game_state& world, game::id_player evaluator_key, game::id_player proposer_key, int16_t difficulty_mod, int16_t treaty_type) {
         int evaluator_idx = legacy_world::Encode_Player_Slot(evaluator_key);
         int proposer_idx = legacy_world::Encode_Player_Slot(proposer_key);
-        int16_t score = (int16_t)game::current_state.players[evaluator_idx].broken_treaties_modifier[proposer_idx] +
-            (int16_t)game::current_state.players[evaluator_idx].relations[proposer_idx] +
-            (int16_t)game::current_state.players[evaluator_idx].trust_worthiness[proposer_idx];
+        auto& evaluator = world.players[evaluator_idx];
+        const auto& proposer = world.players[proposer_idx];
+        int16_t score = (int16_t)evaluator.broken_treaties_modifier[proposer_idx] +
+            (int16_t)evaluator.relations[proposer_idx] +
+            (int16_t)evaluator.trust_worthiness[proposer_idx];
 
         int16_t modifier;
-        if (game::current_state.players[evaluator_idx].personality == PLAYER_PERSONALITY_HONORABLE) {
-            score += (int16_t)game::current_state.players[evaluator_idx].trust_worthiness[proposer_idx];
-            if (game::current_state.players[evaluator_idx].dishonored_flag[proposer_idx] == 1) {
+        if (evaluator.personality == PLAYER_PERSONALITY_HONORABLE) {
+            score += (int16_t)evaluator.trust_worthiness[proposer_idx];
+            if (evaluator.dishonored_flag[proposer_idx] == 1) {
                 modifier = diplodef::personality_relation_modifiers[PLAYER_PERSONALITY_DISHONORED];
             } else {
-                modifier = diplodef::personality_relation_modifiers[game::current_state.players[evaluator_idx].personality];
+                modifier = diplodef::personality_relation_modifiers[evaluator.personality];
             }
         } else {
-            modifier = diplodef::personality_relation_modifiers[game::current_state.players[evaluator_idx].personality];
+            modifier = diplodef::personality_relation_modifiers[evaluator.personality];
         }
 
         score -= (difficulty_mod - modifier);
-        score += (int16_t)game_random::Random(100);
+        score += (int16_t)game_random::Random(world, 100);
 
         switch (treaty_type) {
             case 0:
-                score += game::current_state.players[evaluator_idx].treaty_modifier[proposer_idx];
+                score += evaluator.treaty_modifier[proposer_idx];
                 break;
             case 1:
-                score += game::current_state.players[evaluator_idx].trade_modifier[proposer_idx];
+                score += evaluator.trade_modifier[proposer_idx];
                 break;
             case 2:
-                score += game::current_state.players[evaluator_idx].tech_exchange_modifier[proposer_idx];
+                score += evaluator.tech_exchange_modifier[proposer_idx];
                 break;
             case 3:
-                score += game::current_state.players[evaluator_idx].peace_modifier[proposer_idx];
+                score += evaluator.peace_modifier[proposer_idx];
                 break;
             default:
                 break;
         }
 
-        Adjust_Diplomat_Modifiers(evaluator_key, proposer_key);
+        Adjust_Diplomat_Modifiers(world, evaluator_key, proposer_key);
 
         switch (treaty_type) {
             case 0:
-                game::current_state.players[evaluator_idx].treaty_modifier[proposer_idx] -= (int16_t)(game_random::Random(30) + 20);
+                evaluator.treaty_modifier[proposer_idx] -= (int16_t)(game_random::Random(world, 30) + 20);
                 break;
             case 1:
-                game::current_state.players[evaluator_idx].trade_modifier[proposer_idx] -= (int16_t)(game_random::Random(30) + 20);
+                evaluator.trade_modifier[proposer_idx] -= (int16_t)(game_random::Random(world, 30) + 20);
                 break;
             case 2:
-                game::current_state.players[evaluator_idx].tech_exchange_modifier[proposer_idx] -= (int16_t)(game_random::Random(50) + 20);
+                evaluator.tech_exchange_modifier[proposer_idx] -= (int16_t)(game_random::Random(world, 50) + 20);
                 break;
             case 3:
-                game::current_state.players[evaluator_idx].peace_modifier[proposer_idx] -= (int16_t)(game_random::Random(50) + 50);
+                evaluator.peace_modifier[proposer_idx] -= (int16_t)(game_random::Random(world, 50) + 50);
                 break;
             default:
                 break;
         }
 
-        if (game::current_state.players[proposer_idx].traits[TRAIT_CHARISMATIC] != 0) {
+        if (proposer.traits[TRAIT_CHARISMATIC] != 0) {
             score += 50;
-        } else if (game::current_state.players[proposer_idx].traits[TRAIT_REPULSIVE] != 0) {
+        } else if (proposer.traits[TRAIT_REPULSIVE] != 0) {
             score -= 50;
         }
 
-        if (game::current_state.players[proposer_idx].traits[TRAIT_TELEPATHIC] != 0) {
+        if (proposer.traits[TRAIT_TELEPATHIC] != 0) {
             score += 25;
         }
 
-        if (game::current_state.players[proposer_idx].tech_applications[TECH_APP_XENO_PSYCHOLOGY] == TECH_RESEARCH_STATUS_RESEARCHED) {
+        if (proposer.tech_applications[TECH_APP_XENO_PSYCHOLOGY] == TECH_RESEARCH_STATUS_RESEARCHED) {
             score += 30;
         }
 
-        score += COLCALC::Best_Leader_Diplomat_Bonus(proposer_key);
+        score += COLCALC::Best_Leader_Diplomat_Bonus(world, proposer_key);
 
         if (score < -75) {
             return 0;

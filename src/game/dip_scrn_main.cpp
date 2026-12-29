@@ -39,7 +39,7 @@ namespace DIP_SCRN {
         if (game::current_state.players[target_idx].objectives == PLAYER_OBJECTIVE_HUMAN) {
             proposal_result = Check_Human_Treaty_Proposal(proposer, target, treaty_type);
         } else {
-            proposal_result = diplomac::Check_Treaty_Proposal(target, proposer, treaty_type, &response_message,
+            proposal_result = diplomac::Check_Treaty_Proposal(game::current_state, target, proposer, treaty_type, &response_message,
                 &offer_type, &offered_tech_app, &offered_bc, &offered_star_idx, &offered_tribute, conversation);
         }
 
@@ -421,7 +421,7 @@ namespace DIP_SCRN {
                         Get_Human_Gift_Response(player, target, 4, system_idx);
                     }
 
-                    Commit_System_Offer(selected, player, target);
+                    Commit_System_Offer(game::current_state, selected, player, target);
                 }
                 break;
             }
@@ -1528,11 +1528,11 @@ namespace DIP_SCRN {
             options[1] = 1;
         }
 
-        if (diplomac::Valid_Treaty_Proposal(player, target, 7) == 0 &&
-            diplomac::Valid_Treaty_Proposal(player, target, 8) == 0 &&
-            diplomac::Valid_Treaty_Proposal(player, target, 3) == 0 &&
-            diplomac::Valid_Treaty_Proposal(player, target, 1) == 0 &&
-            diplomac::Valid_Treaty_Proposal(player, target, 2) == 0) {
+        if (diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 7) == 0 &&
+            diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 8) == 0 &&
+            diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 3) == 0 &&
+            diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 1) == 0 &&
+            diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 2) == 0) {
             options[0] = 0;
         }
 
@@ -1863,11 +1863,11 @@ namespace DIP_SCRN {
         valid_treaties[5] = 1;
         valid_treaties[6] = 1;
 
-        valid_treaties[0] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(player, target, 7));
-        valid_treaties[1] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(player, target, 8));
-        valid_treaties[2] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(player, target, 3));
-        valid_treaties[3] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(player, target, 1));
-        valid_treaties[4] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(player, target, 2));
+        valid_treaties[0] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 7));
+        valid_treaties[1] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 8));
+        valid_treaties[2] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 3));
+        valid_treaties[3] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 1));
+        valid_treaties[4] = static_cast<uint8_t>(diplomac::Valid_Treaty_Proposal(game::current_state, player, target, 2));
 
         fields::Assign_Auto_Function(Draw_Diplomacy_Synch_Mode, 2);
         fields::Set_Input_Delay(1);

@@ -660,6 +660,64 @@ packet ownership and formats remain unchanged.
 | 224 | `debug_overlay.cpp` | Panel registration and draw callbacks are actual overlay interfaces, not migration adapters. |
 | 225 | `debug_overlay.h` | Retain panel registration API. |
 
+### Inventory pass 6: rows 226–275
+
+Reviewed against `39daa145`. The inventory below remains a historical snapshot.
+This pass preserves the single-game design, diplomacy, and setup checkpoints.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 226 | `debug_player_editors.cpp` | Live editor applies changes to the current game; retain UI dispatch. |
+| 227 | `debug_tactical_editor.cpp` | Live arena editor; retain its actual screen and tactical actions. |
+| 228 | `debug_widgets.cpp` | Generic presentation widgets; no world dependency. |
+| 229 | `debug_widgets.h` | Widget interfaces only. |
+| 230 | `deps.h` | Dependency declarations only. |
+| 231 | `desbox.cpp` | Live design editor owns its controls and selected template. |
+| 232 | `desbox.h` | Live editor interfaces unchanged. |
+| 233 | `design.cpp` | Price and update designs through one world-and-record calculation. Retain calculated counters without swapping the editor's template or checking the world address. |
+| 234 | `design.h` | Keep existing calculation signatures for their actual callers. |
+| 235 | `design_config.cpp` | Installed design-rule configuration. |
+| 236 | `design_config.h` | Configuration types and declarations. |
+| 237 | `design_defaults_config.cpp` | Shared defaults, not runtime campaign state. |
+| 238 | `design_main.cpp` | Live design-screen orchestration and reconfiguration checkpoints. |
+| 239 | `design_specials.cpp` | Current-template design-screen rules; retain their editor boundary. |
+| 240 | `dip_scrn.cpp` | Pass the existing world to system-offer commits; keep consent and screen flow. |
+| 241 | `dip_scrn.h` | Remove the implicit-world system-offer overload. |
+| 242 | `dip_scrn_main.cpp` | Forward the current world to treaty checks and offer commits without altering the human or network path. |
+| 243 | `dip_scrn_network.cpp` | Live peer messaging and surrender dispatch remain session operations. |
+| 244 | `diplodef.cpp` | Eligibility and personality table storage. |
+| 245 | `diplodef.h` | Diplomacy table declarations. |
+| 246 | `diplomac.cpp` | Treaty eligibility, scoring, modifiers, and counter-demands use the passed world. Share the rejection sequence without changing short-circuit draws. |
+| 247 | `diplomac.h` | Expose explicit treaty-check inputs; keep the scoring helper internal. |
+| 248 | `dos.cpp` | File and path utilities, independent of gameplay. |
+| 249 | `dos.h` | File utility interfaces only. |
+| 250 | `draw.cpp` | Rendering primitives use presentation inputs. |
+| 251 | `draw.h` | Drawing API only. |
+| 252 | `entity_allocation.h` | Key and credit validation already operate on supplied records; no policy or format change. |
+| 253 | `eric.cpp` | Live cinematics stay live; existing explicit mind-control rule stays separate. |
+| 254 | `eric.h` | Keep rule and presentation declarations for their actual callers. |
+| 255 | `eric_config.cpp` | Shared rule settings. |
+| 256 | `erichelp.cpp` | Help UI list state and restoration are presentation. |
+| 257 | `erichelp.h` | Help UI interfaces only. |
+| 258 | `ericnet.cpp` | Homeworld setup forwards the same world to colony selection and no longer selects setup behavior by address. Keep placement, resource, and ship order. |
+| 259 | `ericnet.h` | Remove the redundant implicit homeworld setup overload. |
+| 260 | `ericnet_config.cpp` | Installed setup/experience rule configuration. |
+| 261 | `ericnet_config_validation.cpp` | Validates configuration records, not a campaign. |
+| 262 | `estrings.cpp` | Localized string resources and language selection. |
+| 263 | `estrings.h` | Resource lookup declarations. |
+| 264 | `evanhelp.cpp` | Live help lists and editor presentation, not campaign rules. |
+| 265 | `evanhelp.h` | Help screen declarations. |
+| 266 | `event_progression.h` | Durable event values already belong to the world. |
+| 267 | `event_serialization.h` | Event codecs already receive their state; retain wire and save formats. |
+| 268 | `events.cpp` | Reset the deferred event target at the existing initialization checkpoint without a world-address condition. |
+| 269 | `events.h` | Retain explicit event rule APIs and their real live presentation entry points. |
+| 270 | `events_config.cpp` | Shared event rule configuration. |
+| 271 | `exitm.cpp` | Process-level cleanup and exit. |
+| 272 | `exitm.h` | Process exit API only. |
+| 273 | `faction_ids.h` | Stateless typed ID conversions. |
+| 274 | `fade.cpp` | Live presentation fade state, not game rules. |
+| 275 | `fade.h` | Fade declarations only. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

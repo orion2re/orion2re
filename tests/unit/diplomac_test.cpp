@@ -53,7 +53,7 @@ namespace {
         int16_t demand_system = 0;
         int16_t demand_tribute = 0;
         return diplomac::Check_Treaty_Proposal(
-            game::id_player{0}, game::id_player{1}, proposal_type, response, &demand_type, &demand_tech,
+            game::current_state, game::id_player{0}, game::id_player{1}, proposal_type, response, &demand_type, &demand_tech,
             &demand_gold, &demand_system, &demand_tribute, conversation);
     }
 }

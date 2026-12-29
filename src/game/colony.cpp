@@ -2033,10 +2033,15 @@ namespace COLONY {
     }
 
     void __cdecl Set_Colony_Globals(game::id_colony colony_idx) {
+        Set_Colony_Globals(game::current_state, colony_idx);
+    }
+
+    void Set_Colony_Globals(const game::s_game_state& world, game::id_colony colony_idx) {
         colony_handle = colony_idx;
-        planet_handle = game::current_state.colonies.at(colony_idx).planet_id;
-        star_handle = game::current_state.planets.at(planet_handle).star_id;
-        orbit_n = game::current_state.planets.at(planet_handle).orbit;
+        planet_handle = world.colonies.at(colony_idx).planet_id;
+        const auto& planet = world.planets.at(planet_handle);
+        star_handle = planet.star_id;
+        orbit_n = planet.orbit;
     }
 
     s_animation_header* __cdecl Load_Govt_Anim(int16_t govt_anim_id) {

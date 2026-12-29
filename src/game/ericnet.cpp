@@ -69,12 +69,7 @@ namespace ERICNET {
         BUILDING_NO_BUILDING,
     };
 
-    void __cdecl Init_Homeworld_Colony2(game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld) {
-        Init_Homeworld_Colony2(game::current_state, planet_id, player_key, is_homeworld);
-    }
-
     void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld) {
-        const bool live = &state == &game::current_state;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         const uint8_t civilization_level = Starting_Civilization_Level_For_Classic_Rules_(
             state.rules.starting_civilization_level);
@@ -84,12 +79,12 @@ namespace ERICNET {
         auto& colony = state.colonies.at(colony_id);
         const auto& player = state.players[player_idx];
 
-        if (live && COLONY::debug_flag) {
+        if (COLONY::debug_flag) {
             RUSS::PFMT(0, 0, "INITING HOMEWORLD ph:%u pl:%d num:%d", planet_id.id, (int)player_idx, (int)state.colonies.size());
             key::Wait_For_Key();
         }
 
-        if (live) COLONY::Set_Colony_Globals(colony_idx);
+        COLONY::Set_Colony_Globals(state, colony_idx);
 
         state.stars.at(state.planets.at(planet_id).star_id).visited.set_slot(player_idx);
 
@@ -224,13 +219,13 @@ namespace ERICNET {
 
     void __cdecl Init_Homeworld_Colony(game::id_planet planet_id, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        Init_Homeworld_Colony2(planet_id, player_key, 1);
+        Init_Homeworld_Colony2(game::current_state, planet_id, player_key, 1);
     }
 
     void __cdecl Init_Non_Homeworld_Colony(game::id_planet planet_id, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         if (!game::current_state.planets.contains(planet_id)) return;
-        Init_Homeworld_Colony2(planet_id, player_key, 0);
+        Init_Homeworld_Colony2(game::current_state, planet_id, player_key, 0);
     }
 
     int __cdecl Mox_Play_Sound(int16_t sound_id) {

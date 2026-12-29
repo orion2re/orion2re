@@ -935,7 +935,7 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     DOCTEST_CHECK(COMBFIND::Closest_Other_Colony_Star(world, game::id_player{0}, game::NO_STAR) == game::NO_STAR);
     DOCTEST_CHECK(HACCESS::Player_Has_Colony_In_System(world, game::id_player{0}, selection));
     DOCTEST_CHECK_FALSE(HACCESS::Player_Has_Colony_In_System(world, game::id_player{0}, game::NO_STAR));
-    DOCTEST_REQUIRE(DIP_SCRN::Commit_System_Offer(selection, game::id_player{0}, game::id_player{1}));
+    DOCTEST_REQUIRE(DIP_SCRN::Commit_System_Offer(game::current_state, selection, game::id_player{0}, game::id_player{1}));
     DOCTEST_CHECK(world.stars.at(selection).surrender_to[0].Ordered_Recipient() == game::id_player{1});
     DOCTEST_CHECK(world.stars.at(*keeper).surrender_to[0].Is_None());
     const auto selected_slot = game::Star_Slot(world, selection);
@@ -944,7 +944,7 @@ DOCTEST_TEST_CASE("system offers and strategic queries retain sparse star keys a
     std::ranges::fill(world.stars.at(*replacement).surrender_to, game::star_surrender_order::None());
     world.stars.at(*replacement).has_colony.set_slot(0);
     DOCTEST_REQUIRE(COLCALC::May_Surrender_Star(world, *replacement, game::id_player{0}, game::id_player{1}));
-    DOCTEST_CHECK_FALSE(DIP_SCRN::Commit_System_Offer(selection, game::id_player{0}, game::id_player{1}));
+    DOCTEST_CHECK_FALSE(DIP_SCRN::Commit_System_Offer(game::current_state, selection, game::id_player{0}, game::id_player{1}));
     DOCTEST_CHECK(world.stars.at(*replacement).surrender_to[0].Is_None());
 
     game::owner_bitmap pending[MAX_STARS + 1]{};
@@ -1535,12 +1535,16 @@ DOCTEST_TEST_CASE("Dragon popup captures a star key at selection before roster o
     DOCTEST_CHECK(accepted == 1);
 }
 
-DOCTEST_TEST_CASE("detached ship prices use the priced hull without a live editor") {
+DOCTEST_TEST_CASE("ship pricing uses the priced hull without changing the editor template") {
     test::s_game_state fixture;
-    auto world = std::make_unique<game::s_game_state>();
-    world->player_count = 1;
-    const auto player = world->players[0].id;
-    world->players[0].traits[TRAIT_CURRENT_GOVERNMENT] = -1;
+    auto& world = game::current_state;
+    world.player_count = 1;
+    const auto player = world.players[0].id;
+    world.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = -1;
+    test::s_saved_value cost{DESIGN::printed_cost};
+    test::s_saved_value space{DESIGN::printed_space_avail};
+    test::s_saved_value weapons{MOX::n_weapons_loaded};
+    test::s_saved_value specials{MOX::n_special_systems};
     auto& small = TECHDATA::hull_data[SHIP_SIZE_SMALL];
     auto& shield = TECHDATA::shields[SHIELD_CLASS_I_SHIELD];
     auto& computer = TECHDATA::computers[COMPUTER_ELECTRONIC_COMPUTER];
@@ -1566,11 +1570,14 @@ DOCTEST_TEST_CASE("detached ship prices use the priced hull without a live edito
     design.computer_type = COMPUTER_ELECTRONIC_COMPUTER;
     MOX::design->ship_size = SHIP_SIZE_LARGE;
 
-    const auto price = DESIGN::Calculate_Design(*world, player, &design, nullptr);
+    const auto* editor = MOX::design;
+    const auto price = DESIGN::Calculate_Design(world, player, &design, nullptr);
     DOCTEST_REQUIRE(price == 121);
+    DOCTEST_CHECK(MOX::design == editor);
+    DOCTEST_CHECK(DESIGN::printed_cost == price);
     DOCTEST_CHECK(static_cast<int>(MOX::design->ship_size) == SHIP_SIZE_LARGE);
     MOX::design = nullptr;
-    DOCTEST_CHECK(DESIGN::Calculate_Design(*world, player, &design, nullptr) == price);
+    DOCTEST_CHECK(DESIGN::Calculate_Design(world, player, &design, nullptr) == price);
     DOCTEST_CHECK(MOX::design == nullptr);
 }
 
