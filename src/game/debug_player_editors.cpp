@@ -1055,7 +1055,7 @@ namespace debug_game_editors {
             ImGui::Text("Next offensive size: %d", (int)antarans::Next_Antaran_Ship_Size(fleet));
             ImGui::Text(
                 "Should attack: %s",
-                antarans::Antarans_Should_Attack(fleet) ? "yes" : "no");
+                antarans::Antarans_Should_Attack(game::current_state) ? "yes" : "no");
         }
 
         void Draw_Antaran_Editor_() {

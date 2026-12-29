@@ -996,7 +996,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
                    AIPOWER::Base_Generic_Dcv(AI_World_(), legacy_world::Player_Id(0)) + 100;
     if (accuracy < 10) accuracy = 10;
     if (accuracy > 100) accuracy = 100;
-    const int shield = AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, game::owner_slot{0});
+    const int shield = AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::owner_slot{0});
     const int heavy_damage = 15 - shield > 0 ? 15 - shield : 0;
     const int normal_damage = 10 - shield > 0 ? 10 - shield : 0;
     const int missile_damage = 10 - shield > 0 ? 10 - shield : 0;
@@ -1143,9 +1143,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon space for NPC owners does not 
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "AI shield estimates distinguish NPC factions and unowned ships") {
-    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, game::owner_slot{8}) == 6);
-    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, game::owner_slot{9}) == 8);
-    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, game::NO_OWNER) == 0);
+    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::owner_slot{8}) == 6);
+    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::owner_slot{9}) == 8);
+    DOCTEST_CHECK(AIPOWER::Get_Best_Ship_Shield_Value(game::current_state, TECHDATA::shields, game::NO_OWNER) == 0);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "shield capacity uses configured hull multipliers") {

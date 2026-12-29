@@ -1486,7 +1486,7 @@ namespace MAINPUPS {
                 *state = 3;
             } else {
                 if (*bio_hits == 0) {
-                    int32_t hits_processed = BOMB::Resolve_Bomb_Hit(colony, bomb, *bomb_hits);
+                    int32_t hits_processed = BOMB::Resolve_Bomb_Hit(game::current_state, colony, bomb, *bomb_hits);
                     if (hits_processed == 0) {
                         *bomb_hits = 0;
                     } else {
@@ -1524,7 +1524,7 @@ namespace MAINPUPS {
                         }
                     }
                 } else {
-                    BOMB::Resolve_Biological_Hit(colony, bomb);
+                    BOMB::Resolve_Biological_Hit(game::current_state, colony, bomb);
                     (*bio_hits)--;
                     g_data_ptr->bombardment_result--;
 

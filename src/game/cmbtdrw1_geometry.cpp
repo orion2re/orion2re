@@ -2,25 +2,30 @@
 
 namespace CMBTDRW1 {
     int16_t __cdecl Relative_Bearing(int16_t ship_a_idx, int16_t ship_b_idx) {
+        return Relative_Bearing(game::current_state, game::current_combat, ship_a_idx, ship_b_idx);
+    }
+
+    int16_t Relative_Bearing(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship_a_idx, int16_t ship_b_idx) {
         int16_t x1, y1;
         int16_t x2, y2;
         int16_t bearing;
         int8_t facing;
 
         // Get coordinates for ship A
-        COMBINIT::Ship_Center_Offsets(ship_a_idx, &x1, &y1);
-        x1 += MOX::combat_data[ship_a_idx].x * 20;
-        y1 += MOX::combat_data[ship_a_idx].y * 20;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship_a_idx, &x1, &y1);
+        x1 += combat.combat_data[ship_a_idx].x * 20;
+        y1 += combat.combat_data[ship_a_idx].y * 20;
 
         // Get coordinates for ship B
-        COMBINIT::Ship_Center_Offsets(ship_b_idx, &x2, &y2);
-        x2 += MOX::combat_data[ship_b_idx].x * 20;
-        y2 += MOX::combat_data[ship_b_idx].y * 20;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship_b_idx, &x2, &y2);
+        x2 += combat.combat_data[ship_b_idx].x * 20;
+        y2 += combat.combat_data[ship_b_idx].y * 20;
 
         // Calculate angle between ships. Y-axis is inverted in screen space calculation here.
         bearing = angle::Get_Angle(x2 - x1, y1 - y2);
 
-        facing = MOX::combat_data[ship_a_idx].facing_dir;
+        facing = combat.combat_data[ship_a_idx].facing_dir;
 
         // Subtract ship A's heading from the absolute bearing.
         // Heading is in 16 discrete directions (0-15), where each unit is 22.5 degrees.

@@ -498,6 +498,10 @@ namespace CMBTDRW1 {
         return 0;
     }
 
+    int16_t Relative_Bearing(const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t) {
+        return 0;
+    }
+
     int16_t __cdecl Board_Popup(int16_t, int16_t, char*, int16_t* marines) {
         boarding_init_count++;
         *marines = boarding_popup_marines;

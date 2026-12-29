@@ -22,7 +22,7 @@ namespace CMBTAI {
         if (factions::Legacy_Code(MOX::combat_data[target_idx].owner) > 8 ||
             attacker_owner > 8 ||
             !COMBAT1::Combat_Ship_Is_Functional(target_idx) ||
-            BOARDING::Filter_Boarding(attacker_idx, target_idx) !=
+            BOARDING::Filter_Boarding(game::current_state, game::current_combat, attacker_idx, target_idx) !=
                 BOARDING::e_boarding_filter::allowed ||
             MOX::combat_data[target_idx].special_status_flag == 4 ||
             CMBTFIR2::Already_Boarded(attacker_idx) != 0 ||

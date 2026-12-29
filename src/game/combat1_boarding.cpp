@@ -13,7 +13,7 @@ namespace COMBAT1 {
         int msg_idx = 0;
 
         const BOARDING::e_boarding_filter boarding_filter =
-            BOARDING::Filter_Boarding(attacker_idx, defender_idx);
+            BOARDING::Filter_Boarding(game::current_state, game::current_combat, attacker_idx, defender_idx);
         if (boarding_filter != BOARDING::e_boarding_filter::allowed) {
             can_board = false;
             const char* warning = nullptr;

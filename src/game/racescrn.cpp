@@ -546,7 +546,7 @@ namespace RACESCRN {
             RACESCRN::Draw_Icon_Group(&display->spy_icons_group);
 
             if (display->is_eliminated == 0) {
-                int16_t spy_count = BILL::Get_Their_Spy_Number(display->player, MOX::local_player);
+                int16_t spy_count = BILL::Get_Their_Spy_Number(game::current_state, display->player, MOX::local_player);
                 if (spy_count > 0) {
                     fonts::Set_Font_Style_Outline(2, &RACESCRN::race_high_color);
                     const STRBUILD::s_named_argument argument = STRBUILD::Named_Argument("SPIES", spy_count);

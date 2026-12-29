@@ -403,6 +403,64 @@ callers outside the 25 rows are limited to the affected call sites.
 pinned `471ef282` histories (seeds 141–160, 100 turns each). Reference
 checksums were unchanged. See the [local replay receipt](out/oracle-validation/oracle-74f2cb26-k5hjmsbc/replays.json).
 
+### Inventory pass 2: rows 26–75
+
+Reviewed against `d9927a79`. The inventory below remains a historical snapshot.
+Only the affected callers and fixtures outside the slice were changed.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 26 | `aidudes_ship_upgrades.cpp` | Upgrades and RNG already use the world carried by the colony work context. |
+| 27 | `aileader.cpp` | Hiring, assignments, and leader lookups use supplied state. |
+| 28 | `aileader.h` | Leader APIs already expose world and AI work inputs. |
+| 29 | `aileader_reassignment.cpp` | Reassignment uses supplied world and leader data. |
+| 30 | `aimove.cpp` | Movement and both shuffles use the supplied world; the shuffle leaks were fixed earlier. |
+| 31 | `aimove.h` | World and movement inputs are already explicit. |
+| 32 | `aimove_config.cpp` | Movement configuration defaults, not world state. |
+| 33 | `aimove_fleet.cpp` | Route evaluation forwards the world and the existing planning inputs. |
+| 34 | `aimove_npc.cpp` | NPC fleet movement and target selection use supplied state. |
+| 35 | `aipower.cpp` | Ship power calculations already pass the supplied world to shield lookup. |
+| 36 | `aipower.h` | Remove the test-only implicit-world shield declaration. |
+| 37 | `aipower_ground.cpp` | Remove the test-only shield wrapper; production already passed the world. |
+| 38 | `aistage.cpp` | Staging uses the supplied star roster and records. |
+| 39 | `aistage.h` | Staging already takes the world. |
+| 40 | `aitech.cpp` | Research selection forwards world and research inputs; draws use that world's RNG. |
+| 41 | `aitech.h` | Research interfaces already carry their state inputs. |
+| 42 | `allocate.cpp` | Allocator and memory pools do not need the game world. |
+| 43 | `allocate.h` | Allocator API and bookkeeping only. |
+| 44 | `angle.cpp` | Geometry from explicit coordinates or angles. |
+| 45 | `angle.h` | Geometry declarations, no world dependency. |
+| 46 | `animate.cpp` | Live drawing and animation buffers remain presentation state. |
+| 47 | `animate.h` | Animation/resource API; no game-world input needed. |
+| 48 | `animation_frames.cpp` | Animation frame handling does not read gameplay state. |
+| 49 | `antaran_progression.h` | Progression records already belong to the world. |
+| 50 | `antaran_serialization.h` | Codec operates on supplied records; no wire change. |
+| 51 | `antarans.cpp` | Remove singleton wrappers. Growth, construction, and attack pressure use one supplied world for timing, fleet and RNG. Turn processing passes its world and placement; the live editor still passes the live world. |
+| 52 | `antarans.h` | Keep explicit progression operations and difficulty inputs; drop unused live wrappers. |
+| 53 | `antarans_config.cpp` | Static rule defaults; no world dependency. |
+| 54 | `antaroom.cpp` | Keep live room presentation and its existing message-selection draw. No RNG stream change. |
+| 55 | `antaroom.h` | Live room entry points, not supplied-world operations. |
+| 56 | `arena.cpp` | Storage allocation and handle management, not gameplay arena ownership. |
+| 57 | `arena.h` | Storage API needs no game world. |
+| 58 | `auto_backup.cpp` | File rotation and backup infrastructure. |
+| 59 | `auto_backup.h` | Backup API, no game-world lookup. |
+| 60 | `battle_results_serialization.h` | Codec consumes supplied combat results; no additional world input. |
+| 61 | `beams.cpp` | Keep the live beam presentation and firing boundary. Preserve the beam effects' seed save/restore and live update timing; do not detach the renderer. |
+| 62 | `beams.h` | Live beam interfaces remain unchanged. |
+| 63 | `bill.cpp` | Spy rules use only the explicit APIs; live race screens pass the singleton. History was already explicit. Keep local-player UI selection and asset naming live. |
+| 64 | `bill.h` | Remove implicit-world spy-rule overloads; retain the local-player UI interface. |
+| 65 | `billhelp.cpp` | Help-list selection and presentation do not need game-world state. |
+| 66 | `billhelp.h` | Help UI declarations only. |
+| 67 | `bitmap.cpp` | Bitmap processing stays presentation-only; retain the existing seed checkpoint in jumble effects. |
+| 68 | `bitmap.h` | Bitmap API does not need the game world. |
+| 69 | `boarding.cpp` | Filter uses supplied world and arena for speed, range, and bearing. Capture capacity reads the supplied defender record. Keep the live prompts, rolls, and networking in their existing callers. |
+| 70 | `boarding.h` | Expose explicit filter inputs and the defender record instead of an implicit live index. |
+| 71 | `boarding_config.cpp` | Static boarding rules, not per-world runtime state. |
+| 72 | `bolt.cpp` | Rendering and cosmetic draws remain presentation-only. |
+| 73 | `bolt.h` | Rendering declarations only. |
+| 74 | `bomb.cpp` | Remove singleton wrappers; unconverted live callers pass the singleton at the existing hit and commit checkpoints. Strategic callers already forward their world. |
+| 75 | `bomb.h` | Keep the explicit bombardment interfaces only. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

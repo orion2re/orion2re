@@ -71,6 +71,8 @@ namespace CMBTAI {
 
     /** Returns ship edge-to-edge distance in tactical squares. */
     int16_t __cdecl Range_To_Ship_Squares(int16_t ship1_idx, int16_t ship2_idx);
+    int16_t Range_To_Ship_Squares(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship1_idx, int16_t ship2_idx);
 
     int16_t __cdecl Range_To_Ship(int16_t ship1_idx, int16_t ship2_idx);
 

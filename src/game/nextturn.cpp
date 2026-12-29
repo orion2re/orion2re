@@ -37,8 +37,7 @@ namespace NEXTTURN {
         MSG_::Allocate_Msg_Slots(world);
 
         if (rules.xenons_exist != 0 && world.antarans.invasion_check_suppressed == 0) {
-            if (detached) antarans::Antaran_Invasion_Check(world, detached->placement);
-            else antarans::Antaran_Invasion_Check();
+            antarans::Antaran_Invasion_Check(world, detached ? detached->placement : SHIPS::Live_Nonplayer_Placement());
         }
 
         if (!detached) RUSS::Mox_Update();

@@ -10,15 +10,20 @@ namespace CMBTAI {
     }
 
     int16_t __cdecl Range_To_Ship_Squares(int16_t ship1_idx, int16_t ship2_idx) {
+        return Range_To_Ship_Squares(game::current_state, game::current_combat, ship1_idx, ship2_idx);
+    }
+
+    int16_t Range_To_Ship_Squares(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship1_idx, int16_t ship2_idx) {
         int16_t w1, h1, w2, h2;
         int32_t is_large1 = 0;
         int32_t is_huge1 = 0;
         int32_t is_large2 = 0;
         int32_t is_huge2 = 0;
 
-        COMBINIT::Ship_Center_Offsets(ship1_idx, &w1, &h1);
-        int16_t x1 = MOX::combat_data[ship1_idx].x;
-        int16_t y1 = MOX::combat_data[ship1_idx].y;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship1_idx, &w1, &h1);
+        int16_t x1 = combat.combat_data[ship1_idx].x;
+        int16_t y1 = combat.combat_data[ship1_idx].y;
 
         if (w1 > 10) {
             is_large1 = 1;
@@ -29,9 +34,9 @@ namespace CMBTAI {
             y1++;
         }
 
-        COMBINIT::Ship_Center_Offsets(ship2_idx, &w2, &h2);
-        int16_t x2 = MOX::combat_data[ship2_idx].x;
-        int16_t y2 = MOX::combat_data[ship2_idx].y;
+        COMBINIT::Ship_Center_Offsets(world, combat, ship2_idx, &w2, &h2);
+        int16_t x2 = combat.combat_data[ship2_idx].x;
+        int16_t y2 = combat.combat_data[ship2_idx].y;
 
         if (w2 > 10) {
             is_large2 = 1;

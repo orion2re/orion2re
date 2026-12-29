@@ -1193,7 +1193,7 @@ namespace CMBTFIRE {
                     MOX::combat_bomb_result.is_bio_weapon = 1;
 
                     if (MOX::apply_damage_to_planet != 0 && MOX::cmbt_colony_id != game::NO_COLONY) {
-                        BOMB::Apply_Bomb_Hits(&bomb_stats);
+                        BOMB::Apply_Bomb_Hits(game::current_state, bomb_stats);
                     }
                 }
             }
@@ -1260,7 +1260,7 @@ namespace CMBTFIRE {
                         bomb_stats.bomb_hits_remaining = MOX::combat_data->structure_max / civilian_armor_hits;
 
                         if (MOX::apply_damage_to_planet != 0 && MOX::cmbt_colony_id != game::NO_COLONY) {
-                            BOMB::Apply_Bomb_Hits(&bomb_stats);
+                            BOMB::Apply_Bomb_Hits(game::current_state, bomb_stats);
 
                             if (bomb_stats.buildings_destroyed[BUILDING_RADIATION_SHIELD] != 0) {
                                 MOX::combat_data->shield_type = 0;

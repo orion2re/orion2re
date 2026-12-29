@@ -78,40 +78,22 @@ namespace antarans {
     extern e_offensive_crew offensive_crew;
 
     /// Processes Antaran resource growth, fleet production, and any invasion launch.
-    void __cdecl Antaran_Invasion_Check();
     void Antaran_Invasion_Check(game::s_game_state& state, const SHIPS::s_nonplayer_placement& placement);
 
     /// Returns one deployed Antaran ship of the given size to the reserve pool.
     /// @param ship_type_idx Antaran ship size slot to restock.
-    void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx);
     void Restock_Antaran_Ship(game::s_game_state& state, int16_t ship_type_idx);
 
     /// Removes one ship of the given size from the defensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.
-    void __cdecl Kill_Antaran_Defensive_Ship(int16_t ship_idx);
     void Kill_Antaran_Defensive_Ship(game::s_game_state& state, int16_t ship_idx);
 
     /// Removes one ship of the given size from the offensive fleet.
     /// @param ship_idx Antaran ship size slot to reduce.
-    void __cdecl Kill_Antaran_Offensive_Ship(int16_t ship_idx);
     void Kill_Antaran_Offensive_Ship(game::s_game_state& state, int16_t ship_idx);
 
-    /// Returns the number of stardate ticks since the Antaran timeline baseline.
-    int32_t __cdecl Delta_Stardate();
-
     /// Returns the initial stardate delay before Antaran growth begins.
-    uint16_t __cdecl Antaran_Delay();
-
-    /// Compatibility wrapper for Antaran_Delay().
-    inline uint16_t __cdecl Delay() {
-        return Antaran_Delay();
-    }
-
-    /// Returns the defensive resource growth bonus from the current difficulty.
-    int16_t __cdecl Antarans_Defensive_Resource_Bonus();
-
-    /// Returns the offensive resource growth bonus from the current difficulty.
-    int16_t __cdecl Antarans_Offensive_Resource_Bonus();
+    uint16_t Antaran_Delay(const game::s_game_state& state);
 
     /// Returns the largest undeployed offensive ship size currently available.
     int16_t Next_Antaran_Ship_Size(const game::s_antaran_progression& fleet);
@@ -120,18 +102,18 @@ namespace antarans {
     bool Antaran_Defensive_Force_At_Maximum(const game::s_antaran_progression& fleet);
 
     /// Advances Antaran resource pools when the current stardate reaches a growth interval.
-    void Increment_Antaran_Resource_Level(game::s_antaran_progression& fleet);
+    void Increment_Antaran_Resource_Level(game::s_game_state& state);
 
     /// Returns the last turn on which small Antaran ships may still be built.
-    int16_t __cdecl No_Small_Ships_After_N_Turns();
+    int16_t No_Small_Ships_After_N_Turns(int16_t difficulty);
 
     /// Returns the last turn on which medium Antaran ships may still be built.
-    int16_t __cdecl No_Medium_Ships_After_N_Turns();
+    int16_t No_Medium_Ships_After_N_Turns(int16_t difficulty);
 
     /// Spends an Antaran resource pool to build ships up to the configured caps.
-    /// @param fleet Progression whose resources, ships, and limit history are updated.
+    /// @param state World whose Antaran resources, ships, and limit history are updated.
     /// @param is_offensive Selects the offensive rather than defensive fleet.
-    void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive);
+    void Build_Antaran_Ships(game::s_game_state& state, bool is_offensive);
 
     /// Returns the total Antaran resources including ship value and stored reserves.
     int16_t Antaran_Total_Resources(const game::s_antaran_progression& fleet);
@@ -143,5 +125,5 @@ namespace antarans {
     int16_t Antaran_Defensive_Force(const game::s_antaran_progression& fleet);
 
     /// Returns whether the current offensive pressure is high enough to trigger an attack.
-    bool Antarans_Should_Attack(game::s_antaran_progression& fleet);
+    bool Antarans_Should_Attack(game::s_game_state& state);
 } // namespace antarans

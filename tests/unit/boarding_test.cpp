@@ -77,7 +77,7 @@ DOCTEST_TEST_CASE("boarding rejects targets in stasis") {
     MOX::combat_data[1].stasis_source_idx = 0;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(0, 1) ==
+        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::target_in_stasis);
 }
 
@@ -87,7 +87,7 @@ DOCTEST_TEST_CASE("classic boarding permits black-hole affected ships") {
     MOX::combat_data[1].black_hole_source_idx = 0;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(0, 1) ==
+        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::allowed);
 }
 
@@ -97,13 +97,13 @@ DOCTEST_TEST_CASE("disabled black-hole boarding filters both participants") {
     MOX::combat_data[1].black_hole_source_idx = 0;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(0, 1) ==
+        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::target_in_black_hole);
 
     MOX::combat_data[1].black_hole_source_idx = COMBAT_SHIP_NONE;
     MOX::combat_data[0].black_hole_source_idx = 1;
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(0, 1) ==
+        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::attacker_in_black_hole);
 }
 
@@ -112,8 +112,28 @@ DOCTEST_TEST_CASE("boarding rejects phased-out targets") {
     MOX::combat_data[1].special_status_flag = 4;
 
     DOCTEST_CHECK(
-        BOARDING::Filter_Boarding(0, 1) ==
+        BOARDING::Filter_Boarding(game::current_state, game::current_combat, 0, 1) ==
         BOARDING::e_boarding_filter::target_phased_out);
+}
+
+DOCTEST_TEST_CASE("boarding filter uses the supplied arena for range and operability") {
+    TEST_BOARDING::Reset_();
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array units{game::current_combat.combat_data[0], game::current_combat.combat_data[1]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = 2;
+    const auto& world = game::current_state;
+    units[1].special_status_flag = 4;
+    units[1].x = BOARDING::board_range.normal + 1;
+    const auto filter = [&] { return BOARDING::Filter_Boarding(world, *arena, 0, 1); };
+    DOCTEST_CHECK(filter() == BOARDING::e_boarding_filter::allowed);
+    struct_::Set_Bit_Field(units[0].special_device_flags, SPECIAL_TRANSPORTERS);
+    DOCTEST_CHECK(filter() == BOARDING::e_boarding_filter::target_phased_out);
+    struct_::Set_Bit_Field(units[0].special_device_damage_flags, SPECIAL_TRANSPORTERS);
+    DOCTEST_CHECK(filter() == BOARDING::e_boarding_filter::allowed);
+    units[1].x = 0;
+    DOCTEST_CHECK(filter() == BOARDING::e_boarding_filter::target_phased_out);
+    DOCTEST_CHECK((game::current_combat.combat_data[1].special_status_flag == 0));
 }
 
 DOCTEST_TEST_CASE("manual boarding warns when the target is phased out") {
@@ -281,7 +301,7 @@ DOCTEST_TEST_CASE("classic captures retain marines above hull capacity") {
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
 
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 20) == 20);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 20) == 20);
 }
 
 DOCTEST_TEST_CASE("enabled capture limits account for working troop pods") {
@@ -292,15 +312,15 @@ DOCTEST_TEST_CASE("enabled capture limits account for working troop pods") {
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
 
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 12);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 
     struct_::Set_Bit_Field(
         MOX::combat_data[1].special_device_flags, SPECIAL_TROOP_PODS);
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 24);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 24);
 
     struct_::Set_Bit_Field(
         MOX::combat_data[1].special_device_damage_flags, SPECIAL_TROOP_PODS);
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 12);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 }
 
 DOCTEST_TEST_CASE("captured bases use orbital hull marine capacity") {
@@ -311,7 +331,7 @@ DOCTEST_TEST_CASE("captured bases use orbital hull marine capacity") {
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_STAR_BASE].marines = 20;
 
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 20);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 20);
 }
 
 DOCTEST_TEST_CASE("persistent driveless ships use their own marine capacity") {
@@ -323,7 +343,7 @@ DOCTEST_TEST_CASE("persistent driveless ships use their own marine capacity") {
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
     TECHDATA::hull_data[HULL_STAR_BASE].marines = 20;
 
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 12);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 }
 
 DOCTEST_TEST_CASE("capture limits preserve unsigned hull marine capacities") {
@@ -334,11 +354,11 @@ DOCTEST_TEST_CASE("capture limits preserve unsigned hull marine capacities") {
     MOX::combat_data[1].size_class = HULL_CRUISER;
     TECHDATA::hull_data[HULL_CRUISER].marines = UINT16_MAX;
 
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 30);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 30);
 
     struct_::Set_Bit_Field(
         MOX::combat_data[1].special_device_flags, SPECIAL_TROOP_PODS);
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 30);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 30);
 }
 
 DOCTEST_TEST_CASE("generated Antaran ships use normal hull marine capacity") {
@@ -350,7 +370,7 @@ DOCTEST_TEST_CASE("generated Antaran ships use normal hull marine capacity") {
     TECHDATA::hull_data[HULL_CRUISER].marines = 12;
     TECHDATA::hull_data[HULL_STAR_BASE].marines = 20;
 
-    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(1, 30) == 12);
+    DOCTEST_CHECK(BOARDING::Captured_Marine_Count(MOX::combat_data[1], 30) == 12);
 }
 
 DOCTEST_TEST_CASE("capture includes both ships' crew experience bonuses") {

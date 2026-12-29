@@ -62,11 +62,7 @@ namespace antarans {
         }
     } // namespace
 
-    int32_t __cdecl Delta_Stardate() {
-        return game::current_state.stardate - 35000;
-    }
-
-    static uint16_t Antaran_Delay(const game::s_game_state& state) {
+    uint16_t Antaran_Delay(const game::s_game_state& state) {
         uint8_t level = Starting_Civilization_Level_For_Classic_Rules_(
             state.rules.starting_civilization_level);
 
@@ -81,18 +77,6 @@ namespace antarans {
         }
     }
 
-    uint16_t __cdecl Antaran_Delay() { return Antaran_Delay(game::current_state); }
-
-    int16_t __cdecl Antarans_Defensive_Resource_Bonus() {
-        return (int16_t)fleet_config.resource_growth
-            .defensive_multiplier[Difficulty_Band(game::current_state.rules.game_difficulty)];
-    }
-
-    int16_t __cdecl Antarans_Offensive_Resource_Bonus() {
-        return (int16_t)fleet_config.resource_growth
-            .offensive_multiplier[Difficulty_Band(game::current_state.rules.game_difficulty)];
-    }
-
     static int16_t Retirement_Turn(int16_t difficulty, const s_antaran_retirement_policy& policy, int32_t numerator) {
         if (difficulty < GAME_DIFFICULTY_HARD) {
             return (int16_t)policy.normal_turn_limit;
@@ -100,12 +84,12 @@ namespace antarans {
         return (int16_t)(numerator / (int32_t)policy.divisor[Difficulty_Band(difficulty)]);
     }
 
-    int16_t __cdecl No_Small_Ships_After_N_Turns() {
-        return Retirement_Turn(game::current_state.rules.game_difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER], 12500);
+    int16_t No_Small_Ships_After_N_Turns(int16_t difficulty) {
+        return Retirement_Turn(difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER], 12500);
     }
 
-    int16_t __cdecl No_Medium_Ships_After_N_Turns() {
-        return Retirement_Turn(game::current_state.rules.game_difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER], 20000);
+    int16_t No_Medium_Ships_After_N_Turns(int16_t difficulty) {
+        return Retirement_Turn(difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER], 20000);
     }
 
     int16_t Next_Antaran_Ship_Size(const game::s_antaran_progression& fleet) {
@@ -141,7 +125,8 @@ namespace antarans {
         return true;
     }
 
-    static void Increment_Antaran_Resource_Level(const game::s_game_state& state, game::s_antaran_progression& fleet) {
+    void Increment_Antaran_Resource_Level(game::s_game_state& state) {
+        auto& fleet = state.antarans;
         int32_t delta_stardate = state.stardate - 35000;
         uint16_t antaran_delay = Antaran_Delay(state);
         int32_t diff_stardate = delta_stardate - (int32_t)antaran_delay;
@@ -168,11 +153,8 @@ namespace antarans {
         }
     }
 
-    void Increment_Antaran_Resource_Level(game::s_antaran_progression& fleet) {
-        Increment_Antaran_Resource_Level(game::current_state, fleet);
-    }
-
-    static void Build_Antaran_Ships(const game::s_game_state& state, game::s_antaran_progression& fleet, bool is_offensive) {
+    void Build_Antaran_Ships(game::s_game_state& state, bool is_offensive) {
+        auto& fleet = state.antarans;
         auto* resources = is_offensive ? &fleet.resource_offensive : &fleet.resource_defensive;
         auto& ships = is_offensive ? fleet.offensive_ships : fleet.defensive_ships;
         const auto& max_ships = is_offensive ? fleet_config.ship_limit.offensive : fleet_config.ship_limit.defensive;
@@ -195,11 +177,11 @@ namespace antarans {
             for (uint16_t size = starting_size; size < ANTARAN_SHIP_CLASS_COUNT; ++size) {
                 bool is_allowed_by_time = false;
                 if (size == SHIP_SIZE_SMALL) {
-                    if (Retirement_Turn(difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_RAIDER], 12500) >= time_ref) {
+                    if (No_Small_Ships_After_N_Turns(difficulty) >= time_ref) {
                         is_allowed_by_time = true;
                     }
                 } else if (size == SHIP_SIZE_MEDIUM) {
-                    if (Retirement_Turn(difficulty, fleet_config.retirement[ANTARAN_RETIREMENT_MARAUDER], 20000) >= time_ref) {
+                    if (No_Medium_Ships_After_N_Turns(difficulty) >= time_ref) {
                         is_allowed_by_time = true;
                     }
                 } else {
@@ -245,10 +227,6 @@ namespace antarans {
         }
     }
 
-    void Build_Antaran_Ships(game::s_antaran_progression& fleet, bool is_offensive) {
-        Build_Antaran_Ships(game::current_state, fleet, is_offensive);
-    }
-
     static game::id_star Choose_Target_Star(game::s_game_state& state, game::id_player player) {
         std::array<game::id_star, MAX_STARS> candidates;
         int16_t count = 0;
@@ -269,20 +247,15 @@ namespace antarans {
         return target;
     }
 
-    static bool Antarans_Should_Attack(game::s_game_state& state, game::s_antaran_progression& fleet);
     static bool Deploy_Antaran_Ships(game::s_game_state& state, game::id_star target, const SHIPS::s_nonplayer_placement& placement);
-
-    void __cdecl Antaran_Invasion_Check() {
-        Antaran_Invasion_Check(game::current_state, SHIPS::Live_Nonplayer_Placement());
-    }
 
     void Antaran_Invasion_Check(game::s_game_state& state, const SHIPS::s_nonplayer_placement& placement) {
         auto& fleet = state.antarans;
-        Increment_Antaran_Resource_Level(state, fleet);
-        Build_Antaran_Ships(state, fleet, true);
-        Build_Antaran_Ships(state, fleet, false);
+        Increment_Antaran_Resource_Level(state);
+        Build_Antaran_Ships(state, true);
+        Build_Antaran_Ships(state, false);
 
-        if (Antarans_Should_Attack(state, fleet)) {
+        if (Antarans_Should_Attack(state)) {
             fleet.attack_pressure = 0;
 
             const auto victim = EVENTS::Get_Antaran_Victim(state);
@@ -366,10 +339,6 @@ namespace antarans {
         return total_force;
     }
 
-    void __cdecl Kill_Antaran_Defensive_Ship(int16_t ship_idx) {
-        Kill_Antaran_Defensive_Ship(game::current_state, ship_idx);
-    }
-
     void Kill_Antaran_Defensive_Ship(game::s_game_state& state, int16_t ship_idx) {
         auto& fleet = state.antarans;
         int32_t defensive_count = (int32_t)fleet.defensive_ships[ship_idx] - 1;
@@ -392,10 +361,6 @@ namespace antarans {
         }
     }
 
-    void __cdecl Kill_Antaran_Offensive_Ship(int16_t ship_idx) {
-        Kill_Antaran_Offensive_Ship(game::current_state, ship_idx);
-    }
-
     void Kill_Antaran_Offensive_Ship(game::s_game_state& state, int16_t ship_idx) {
         auto& ships = state.antarans.offensive_ships;
         int32_t count = (int32_t)ships[ship_idx] - 1;
@@ -409,10 +374,6 @@ namespace antarans {
         Restock_Antaran_Ship(state, ship_idx);
     }
 
-    void __cdecl Restock_Antaran_Ship(int16_t ship_type_idx) {
-        Restock_Antaran_Ship(game::current_state, ship_type_idx);
-    }
-
     void Restock_Antaran_Ship(game::s_game_state& state, int16_t ship_type_idx) {
         auto& deployed = state.antarans.offensive_deployed;
         int32_t count = (int32_t)deployed[ship_type_idx] - 1;
@@ -424,7 +385,8 @@ namespace antarans {
         deployed[ship_type_idx] = (int16_t)count;
     }
 
-    static bool Antarans_Should_Attack(game::s_game_state& state, game::s_antaran_progression& fleet) {
+    bool Antarans_Should_Attack(game::s_game_state& state) {
+        auto& fleet = state.antarans;
         bool should_attack = false;
 
         int16_t total_resources = Antaran_Total_Resources(fleet);
@@ -466,7 +428,4 @@ namespace antarans {
         return should_attack;
     }
 
-    bool Antarans_Should_Attack(game::s_antaran_progression& fleet) {
-        return Antarans_Should_Attack(game::current_state, fleet);
-    }
 } // namespace antarans

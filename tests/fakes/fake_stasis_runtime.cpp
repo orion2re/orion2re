@@ -500,7 +500,7 @@ namespace INITSHIP {
 }
 
 namespace BOMB {
-    void __cdecl Apply_Bomb_Hits(s_combat_bomb_result*) {
+    void Apply_Bomb_Hits(game::s_game_state&, s_combat_bomb_result&) {
     }
 }
 

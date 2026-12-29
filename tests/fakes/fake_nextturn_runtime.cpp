@@ -156,8 +156,11 @@ namespace MSG_ {
 }
 
 namespace antarans {
-    void __cdecl Antaran_Invasion_Check() {}
     void Antaran_Invasion_Check(game::s_game_state&, const SHIPS::s_nonplayer_placement&) {}
+}
+
+namespace SHIPS {
+    s_nonplayer_placement Live_Nonplayer_Placement() { return {}; }
 }
 
 namespace AIDATA {

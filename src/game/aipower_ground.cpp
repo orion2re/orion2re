@@ -4,10 +4,6 @@
 #include "ship_ids.h"
 
 namespace AIPOWER {
-    int16_t Get_Best_Ship_Shield_Value(const s_tech_shield_data* shields, game::owner_slot owner) {
-        return Get_Best_Ship_Shield_Value(game::current_state, shields, owner);
-    }
-
     int16_t Get_Best_Ship_Shield_Value(game::s_game_state& world, const s_tech_shield_data* shields, game::owner_slot owner) {
         if (factions::Player(owner) == game::NO_PLAYER) {
             switch (owner.code) {

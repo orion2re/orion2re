@@ -73,6 +73,8 @@ namespace CMBTDRW1 {
         int16_t target_x, int16_t target_y);
 
     int16_t __cdecl Relative_Bearing(int16_t ship_a_idx, int16_t ship_b_idx);
+    int16_t Relative_Bearing(const game::s_game_state& world, const game::s_combat_context& combat,
+        int16_t ship_a_idx, int16_t ship_b_idx);
 
     int16_t __cdecl Ship_On_Screen(int16_t ship_idx);
 

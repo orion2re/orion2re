@@ -41,7 +41,7 @@ namespace RACERPRT {
             RUSS::Mox_Update();
         }
 
-        int16_t spy_count = BILL::Get_Their_Spy_Number(player, MOX::local_player);
+        int16_t spy_count = BILL::Get_Their_Spy_Number(game::current_state, player, MOX::local_player);
         RACESCRN::Setup_Icon_Group_Data(&spy_icon_group, &RACERPRT::spy_group_data, spy_count, spy_icon_sprite, nullptr);
 
         int16_t num_wars = 0;

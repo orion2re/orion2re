@@ -26,9 +26,7 @@ namespace BILL {
         return spies & 0x3F;
     }
 
-    int16_t __cdecl Get_Their_Spy_Number(game::id_player player, game::id_player target);
     int16_t Get_Their_Spy_Number(const game::s_game_state& state, game::id_player player, game::id_player target);
-    void __cdecl Set_Their_Spy_Number(game::id_player player, game::id_player target, int16_t count);
     void Set_Their_Spy_Number(game::s_game_state& state, game::id_player player, game::id_player target, int16_t count);
 
     void __cdecl Squeeze_Print(int16_t x, int16_t y, const char* text, int16_t max_width);
@@ -72,10 +70,8 @@ namespace BILL {
 
     int8_t __cdecl Get_My_Spy_Mission(game::id_player target);
 
-    int16_t __cdecl Get_Their_Spy_Mission(game::id_player player, game::id_player target);
     int16_t Get_Their_Spy_Mission(const game::s_game_state& state, game::id_player player, game::id_player target);
 
-    void __cdecl Set_Their_Spy_Mission(game::id_player player, game::id_player target, int8_t mission);
     void Set_Their_Spy_Mission(game::s_game_state& state, game::id_player player, game::id_player target, int8_t mission);
 
     int16_t __cdecl Get_My_Agent_Number();
@@ -142,7 +138,6 @@ namespace BILL {
 
     void __cdecl Set_Plyr_Info_Btns(int16_t btn_val);
 
-    int16_t __cdecl Add_Their_Spy(game::id_player player, game::id_player target);
     int16_t Add_Their_Spy(game::s_game_state& state, game::id_player player, game::id_player target);
 
     extern char dest_file_name[32];

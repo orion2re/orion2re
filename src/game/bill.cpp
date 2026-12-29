@@ -42,17 +42,9 @@ namespace BILL {
         return BILL::dest_file_name;
     }
 
-    int16_t __cdecl Get_Their_Spy_Number(game::id_player player, game::id_player target) {
-        return Get_Their_Spy_Number(game::current_state, player, target);
-    }
-
     int16_t Get_Their_Spy_Number(const game::s_game_state& state, game::id_player player, game::id_player target) {
         if (player.id >= MAX_PLAYERS || target.id >= MAX_PLAYERS) return 0;
         return Decode_Spy_Count(state.players[player.id].spies[target.id]);
-    }
-
-    int16_t __cdecl Add_Their_Spy(game::id_player player, game::id_player target) {
-        return Add_Their_Spy(game::current_state, player, target);
     }
 
     int16_t Add_Their_Spy(game::s_game_state& state, game::id_player player, game::id_player target) {
@@ -68,11 +60,7 @@ namespace BILL {
     }
 
     int16_t __cdecl Get_My_Spy_Number(game::id_player target) {
-        return Get_Their_Spy_Number(MOX::local_player, target);
-    }
-
-    void __cdecl Set_Their_Spy_Number(game::id_player player, game::id_player target, int16_t count) {
-        Set_Their_Spy_Number(game::current_state, player, target, count);
+        return Get_Their_Spy_Number(game::current_state, MOX::local_player, target);
     }
 
     void Set_Their_Spy_Number(game::s_game_state& state, game::id_player player, game::id_player target, int16_t count) {
@@ -351,11 +339,7 @@ namespace BILL {
     }
 
     int8_t __cdecl Get_My_Spy_Mission(game::id_player target) {
-        return Get_Their_Spy_Mission(MOX::local_player, target);
-    }
-
-    void __cdecl Set_Their_Spy_Mission(game::id_player player, game::id_player target, int8_t mission) {
-        Set_Their_Spy_Mission(game::current_state, player, target, mission);
+        return Get_Their_Spy_Mission(game::current_state, MOX::local_player, target);
     }
 
     void Set_Their_Spy_Mission(game::s_game_state& state, game::id_player player, game::id_player target, int8_t mission) {
@@ -365,11 +349,7 @@ namespace BILL {
     }
 
     int16_t __cdecl Get_My_Agent_Number() {
-        return Get_Their_Spy_Number(MOX::local_player, MOX::local_player);
-    }
-
-    int16_t __cdecl Get_Their_Spy_Mission(game::id_player player, game::id_player target) {
-        return Get_Their_Spy_Mission(game::current_state, player, target);
+        return Get_Their_Spy_Number(game::current_state, MOX::local_player, MOX::local_player);
     }
 
     int16_t Get_Their_Spy_Mission(const game::s_game_state& state, game::id_player player, game::id_player target) {

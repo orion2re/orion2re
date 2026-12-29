@@ -6,7 +6,6 @@
 
 namespace AIPOWER {
     /** Returns the best available ship shield class for the given player or special faction index. */
-    int16_t Get_Best_Ship_Shield_Value(const s_tech_shield_data* shields, game::owner_slot owner);
     int16_t Get_Best_Ship_Shield_Value(game::s_game_state& world, const s_tech_shield_data* shields, game::owner_slot owner);
 
     /**

@@ -141,10 +141,6 @@ namespace BOMB {
         return result_code;
     }
 
-    int32_t __cdecl Resolve_Bomb_Hit(s_colony* colony, s_combat_bomb_result* result, int32_t strength) {
-        return Resolve_Bomb_Hit(game::current_state, colony, result, strength);
-    }
-
     void Resolve_Biological_Hit(game::s_game_state& state, s_colony* colony, s_combat_bomb_result* bomb_result) {
         int32_t target_pop_idx = -1;
         int32_t non_android_count = 0;
@@ -234,10 +230,6 @@ namespace BOMB {
         }
     }
 
-    void __cdecl Resolve_Biological_Hit(s_colony* colony, s_combat_bomb_result* result) {
-        Resolve_Biological_Hit(game::current_state, colony, result);
-    }
-
     void Apply_Bomb_Hits(game::s_game_state& state, s_combat_bomb_result& result) {
         int32_t bio_hits = result.bio_hits_remaining;
         int32_t bomb_hits = result.bomb_hits_remaining;
@@ -259,10 +251,6 @@ namespace BOMB {
                 }
             }
         }
-    }
-
-    void __cdecl Apply_Bomb_Hits(s_combat_bomb_result* result) {
-        Apply_Bomb_Hits(game::current_state, *result);
     }
 
     s_combat_bomb_result Apply_Planetary_Impact(game::s_game_state& state, game::id_colony colony_id,

@@ -17,7 +17,7 @@ DOCTEST_TEST_CASE("zero-population colony defenses are valid bomb targets") {
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
     result.attacker = factions::From_Legacy(0);
 
-    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(game::current_state, colony, &result, 1) == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_MISSILE_BASE] == 0);
     DOCTEST_CHECK(result.buildings_destroyed[BUILDING_MISSILE_BASE] == 1);
     DOCTEST_CHECK(result.colony_wiped_out == 0);
@@ -32,7 +32,7 @@ DOCTEST_TEST_CASE("bombing the final building destroys a zero-population colony"
     s_combat_bomb_result result{.colony_id = game::id_colony{0}};
     result.attacker = factions::From_Legacy(0);
 
-    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(game::current_state, colony, &result, 1) == 1);
     DOCTEST_CHECK(result.damage_occurred == 1);
     DOCTEST_CHECK(result.buildings_destroyed[BUILDING_ROBOTIC_FACTORY] == 1);
     DOCTEST_CHECK(result.colony_wiped_out == 1);
@@ -68,9 +68,9 @@ DOCTEST_TEST_CASE("bombing records war losses only for player attackers") {
             }
 
             if (biological) {
-                BOMB::Resolve_Biological_Hit(colony, &result);
+                BOMB::Resolve_Biological_Hit(game::current_state, colony, &result);
             } else {
-                DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+                DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(game::current_state, colony, &result, 1) == 1);
             }
 
             DOCTEST_CHECK(result.damage_occurred == 1);
@@ -101,11 +101,11 @@ DOCTEST_TEST_CASE("Capitol bombardment follows the configured vulnerability") {
     result.attacker = factions::From_Legacy(0);
 
     BOMB::capitol_can_be_bombed = false;
-    DOCTEST_CHECK(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 0);
+    DOCTEST_CHECK(BOMB::Resolve_Bomb_Hit(game::current_state, colony, &result, 1) == 0);
     DOCTEST_CHECK(colony->buildings[BUILDING_CAPITOL] == 1);
 
     BOMB::capitol_can_be_bombed = true;
-    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(colony, &result, 1) == 1);
+    DOCTEST_REQUIRE(BOMB::Resolve_Bomb_Hit(game::current_state, colony, &result, 1) == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_CAPITOL] == 0);
     DOCTEST_CHECK(result.buildings_destroyed[BUILDING_CAPITOL] == 1);
     DOCTEST_CHECK(result.colony_wiped_out == 1);
