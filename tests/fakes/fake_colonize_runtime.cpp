@@ -80,8 +80,9 @@ namespace INITGAME {
         }
         if (colony_id == game::NO_COLONY) colony_id = game::id_colony{state.next_colony_id};
         const auto colony_idx = colony_id.id;
-        test_colonies::Record(colony_idx).owner = player;
-        test_colonies::Record(colony_idx).planet_id = id;
+        auto& colony = test_colonies::Record(colony_idx, state);
+        colony.owner = player;
+        colony.planet_id = id;
         state.planets.at(id).colony_id = colony_id;
         return colony_id;
     }

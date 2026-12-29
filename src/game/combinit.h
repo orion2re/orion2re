@@ -209,8 +209,7 @@ namespace COMBINIT {
     // Sort the requested keys in legacy order and append eligible ships to caller-owned storage.
     void Append_Tactical_Fleet(const game::s_game_state& world, std::span<game::id_ship> keys,
         game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
-        std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features,
-        void (*service)() = nullptr);
+        std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features);
 
     // Load the ground unit (slot zero), without names, art, or an orbital station.
     void Load_Ground_Defenses(const game::s_game_state& world, game::id_colony colony,

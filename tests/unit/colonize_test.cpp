@@ -21,6 +21,29 @@ namespace TEST_COLONIZE {
     extern uint32_t planet_worth;
 }
 
+DOCTEST_TEST_CASE("founding in a supplied world links both records without changing the live roster") {
+    TEST_COLONIZE::Reset_();
+    auto& live = game::current_state;
+    const game::id_player owner{0};
+    auto& star = test_stars::Record(0);
+    auto& planet = test_planets::Record(0);
+    star.orbit_planet_ids[0] = planet.id;
+    planet.star_id = star.id;
+    planet.planet_type = PLANET_TYPE_PLANET;
+    planet.colony_id = game::NO_COLONY;
+    const auto site = planet.id;
+    auto draft = std::make_unique<game::s_game_state>(live);
+    const game::id_colony reserved{70000};
+    draft->colony_reservations[owner.id] = {reserved};
+    const auto initial = std::make_unique<game::s_game_state>(live);
+    DOCTEST_REQUIRE(COLONIZE::Found_Settlement(*draft, site, owner, false));
+    DOCTEST_CHECK(draft->planets.at(site).colony_id == reserved);
+    DOCTEST_REQUIRE(draft->colonies.contains(reserved));
+    DOCTEST_CHECK(draft->colonies.at(reserved).planet_id == site);
+    DOCTEST_CHECK(draft->colonies.at(reserved).owner == owner);
+    DOCTEST_CHECK(live == *initial);
+}
+
 DOCTEST_TEST_CASE("AI spends a colony ship even if the legacy save omitted its reservation") {
     TEST_COLONIZE::Reset_();
     auto& state = game::current_state;

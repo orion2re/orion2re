@@ -74,14 +74,8 @@ namespace COMBAT1 {
         MOX::combat_data[ship_idx].special_status_flag = 1;
     }
 
-    void __cdecl Update_Phasing_Cloak_Timers(bool time_warp_only) {
-        Update_Phasing_Cloak_Timers(game::current_combat, time_warp_only, [](int16_t idx) {
-            CMBTSPEC::Draw_Cloak(idx, 5);
-            CMBTSPEC::Draw_Cloak(idx, 1);
-        });
-    }
-
-    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only, void (*draw_cloak)(int16_t)) {
+    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only) {
+        const bool live = &combat == &game::current_combat;
         for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
             auto* ship = &combat.combat_data[i];
             if (!Combat_Ship_Participates_In_Pass(*ship, time_warp_only) || ship->special_status_flag != 4 ||
@@ -94,7 +88,10 @@ namespace COMBAT1 {
             }
 
             if (ship->special_status_timer == 0) {
-                if (draw_cloak) draw_cloak(i);
+                if (live) {
+                    CMBTSPEC::Draw_Cloak(i, 5);
+                    CMBTSPEC::Draw_Cloak(i, 1);
+                }
                 ship->special_status_flag = 1;
             }
         }

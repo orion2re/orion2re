@@ -364,8 +364,9 @@ namespace COMBINIT {
 
     void Append_Tactical_Fleet(const game::s_game_state& world, std::span<game::id_ship> keys,
         game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
-        std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features, void (*service)()) {
+        std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features) {
         game::Sort_Combat_Ship_Keys(world, keys);
+        const bool live = &world == &game::current_state && units.data() == game::current_combat.combat_data;
         int16_t loaded = 0;
         for (const auto key : keys) {
             if (loaded < max_ships_per_side && count >= 0 && count < INT16_MAX && count < std::ssize(units)) {
@@ -387,7 +388,7 @@ namespace COMBINIT {
                     ++loaded;
                 }
             }
-            if (service) service();
+            if (live) RUSS::Mox_Update();
         }
     }
 
@@ -490,7 +491,7 @@ namespace COMBINIT {
 
         const auto units = std::span(combat.combat_data, MAX_COMBAT_SHIPS);
         Append_Tactical_Fleet(world, plr1_ships, destination, MOX::attacking_faction, true, MOX::in_nebula_flag != 0,
-            units, combat.combat_total_ship_count, features, RUSS::Mox_Update);
+            units, combat.combat_total_ship_count, features);
         COMBINIT::real_attack_flag = features.real_attack;
 
         if (MOX::defending_faction.code < MAX_PLAYERS && !antares) {
@@ -666,7 +667,7 @@ namespace COMBINIT {
                 Load_Antaran_Planet();
             } else {
                 Append_Tactical_Fleet(world, plr2_ships, destination, MOX::defending_faction, false, MOX::in_nebula_flag != 0,
-                    units, combat.combat_total_ship_count, features, RUSS::Mox_Update);
+                    units, combat.combat_total_ship_count, features);
                 Load_Colony_Defense(colony_idx);
             }
 

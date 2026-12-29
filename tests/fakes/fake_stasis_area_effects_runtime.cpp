@@ -102,8 +102,11 @@ namespace TEST_STASIS_AREA_EFFECTS {
 } // namespace TEST_STASIS_AREA_EFFECTS
 
 namespace TEST_COMBAT1 {
+    std::vector<std::array<int16_t, 3>> cloak_draws;
+
     void Reset_() {
         TEST_STASIS_AREA_EFFECTS::Reset_();
+        cloak_draws.clear();
     }
 
     int Retarget_Count_() {
@@ -270,8 +273,9 @@ namespace CMBTAI {
 } // namespace CMBTAI
 
 namespace CMBTSPEC {
-    void __cdecl Draw_Cloak(int16_t, int16_t) {
+    void __cdecl Draw_Cloak(int16_t ship, int16_t mode) {
         cloak_draw_count++;
+        TEST_COMBAT1::cloak_draws.push_back({ship, mode, MOX::combat_data[ship].special_status_flag});
     }
 } // namespace CMBTSPEC
 

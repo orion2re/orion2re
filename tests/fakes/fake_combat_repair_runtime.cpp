@@ -530,7 +530,7 @@ namespace COMBAT1 {
         return 0;
     }
 
-    void __cdecl Update_Phasing_Cloak_Timers(bool warp) {
+    void Update_Phasing_Cloak_Timers(game::s_combat_context&, bool warp) {
         Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(MOX::combat_turn));
     }
 

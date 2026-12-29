@@ -6,6 +6,7 @@
 #include "../fixtures/planet_roster.h"
 
 #include "doctest/doctest.h"
+#include "game/colony_reservations.h"
 #include "game/config_refresh.h"
 #include "game/debug_game_editors.h"
 #include "game/fleet_movement.h"
@@ -1035,6 +1036,12 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         expect_warning = true;
         from_popup = true;
     }
+    auto saved_hotseat_reservation = game::NO_COLONY;
+    if (from_popup) {
+        game::Reserve_Colony_Ids(world, world.player_count, world.stardate);
+        DOCTEST_REQUIRE(world.colony_reservations[0].size() == 1);
+        saved_hotseat_reservation = world.colony_reservations[0].front();
+    }
     const auto saved_ship = ship_slots::At(world, 0);
     const std::vector<game::colony_product> saved_queue(std::begin(colony.producing), std::end(colony.producing));
     for (int zoom = 0; zoom < 4; ++zoom) {
@@ -1116,23 +1123,36 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     DOCTEST_CHECK(world.players[0].bc == saved_bc);
     DOCTEST_CHECK(world.colonies.size() == 1);
     DOCTEST_CHECK(test_planets::Record(1).colony_id == game::NO_COLONY);
-    if (!from_popup) {
+    {
         const auto reservations = std::make_unique<game::s_game_state>(world);
+        DOCTEST_CHECK(world.creation_budget.enabled == !from_popup);
         s_ship_design design{};
         design.ship_type = SHIP_TYPE_COLONY;
-        world.creation_budget.peer = game::id_player{1};
+        if (!from_popup) world.creation_budget.peer = game::id_player{1};
         const auto first_ship = COLBLDG::Create_Ship_From_Design(game::id_player{1}, &design, game::id_colony{0});
         DOCTEST_REQUIRE(first_ship != game::NO_SHIP);
-        DOCTEST_CHECK(first_ship.id % MAX_PLAYERS == 1);
-        world = *reservations;
-        world.creation_budget.peer = game::id_player{2};
+        DOCTEST_CHECK(world.ships.at(first_ship).owner == game::owner_slot{1});
+        if (!from_popup) {
+            DOCTEST_CHECK(first_ship.id % MAX_PLAYERS == 1);
+            world = *reservations;
+            world.creation_budget.peer = game::id_player{2};
+        }
         const auto second_ship = COLBLDG::Create_Ship_From_Design(game::id_player{2}, &design, game::id_colony{0});
         DOCTEST_REQUIRE(second_ship != game::NO_SHIP);
-        DOCTEST_CHECK(second_ship.id % MAX_PLAYERS == 2);
+        DOCTEST_CHECK(world.ships.at(second_ship).owner == game::owner_slot{2});
+        if (!from_popup) DOCTEST_CHECK(second_ship.id % MAX_PLAYERS == 2);
         DOCTEST_CHECK(first_ship != second_ship);
         world = *reservations;
+        if (from_popup) {
+            DOCTEST_REQUIRE(world.colony_reservations[0].size() == 1);
+            DOCTEST_CHECK(world.colony_reservations[0].front() == saved_hotseat_reservation);
+        }
         DOCTEST_REQUIRE(COLONIZE::Make_New_Colony(game::id_planet{1}, game::id_player{0}));
-        DOCTEST_CHECK(test_planets::Record(1).colony_id != game::NO_COLONY);
+        const auto founded = test_planets::Record(1).colony_id;
+        if (from_popup) DOCTEST_CHECK(founded == saved_hotseat_reservation);
+        DOCTEST_REQUIRE(world.colonies.contains(founded));
+        DOCTEST_CHECK(world.colonies.at(founded).planet_id == game::id_planet{1});
+        DOCTEST_CHECK(world.colonies.at(founded).owner == game::id_player{0});
     }
     DOCTEST_CHECK(CONFIG_REFRESH::Resource_Reload_Pending());
     CONFIG_REFRESH::Reload_Resources_Between_Screens();

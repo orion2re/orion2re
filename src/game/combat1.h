@@ -196,9 +196,7 @@ namespace COMBAT1 {
     // ship_idx: combat ship index whose ordinary cloak state should be maintained.
     void Update_Ordinary_Cloak(int16_t ship_idx);
     // Applies end-of-round phasing-cloak timer countdown and reversion for all combat ships.
-    void __cdecl Update_Phasing_Cloak_Timers(bool time_warp_only = false);
-    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only,
-        void (*draw_cloak)(int16_t) = nullptr);
+    void Update_Phasing_Cloak_Timers(game::s_combat_context& combat, bool time_warp_only);
     int16_t __cdecl Check_For_Winner();
     int16_t __cdecl Calc_Current_Speed(int16_t ship_idx);
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);

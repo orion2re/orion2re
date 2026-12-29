@@ -435,7 +435,7 @@ namespace COMBINIT {
             Plasma_Web_Damage(game::NO_OWNER, false);
             winner = COMBAT1::Check_For_Winner();
             if (winner == 0) {
-                COMBAT1::Update_Phasing_Cloak_Timers(true);
+                COMBAT1::Update_Phasing_Cloak_Timers(combat, true);
                 Recharge_Shields(true);
                 Repair_All_Combat_Ships(true);
                 Refresh_Combat_Stats(true);
@@ -455,7 +455,7 @@ namespace COMBINIT {
     }
 
     void __cdecl End_Of_Turn_Bookeeping() {
-        COMBAT1::Update_Phasing_Cloak_Timers(false);
+        COMBAT1::Update_Phasing_Cloak_Timers(game::current_combat, false);
         Recharge_Shields(false);
         Repair_All_Combat_Ships(false);
 

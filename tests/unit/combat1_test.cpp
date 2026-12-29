@@ -18,6 +18,7 @@ namespace TEST_COMBAT1 {
         bool damaged = false);
     int8_t Cloak_State_(int16_t ship_idx);
     int Cloak_Draw_Count_();
+    extern std::vector<std::array<int16_t, 3>> cloak_draws;
 } // namespace TEST_COMBAT1
 
 namespace TEST_STASIS_AREA_EFFECTS {
@@ -87,10 +88,31 @@ DOCTEST_TEST_CASE("intermediate initiative cloak maintenance applies only to TWF
     TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
     TEST_COMBAT1::Set_Phasing_Cloak_(1, false);
 
-    COMBAT1::Update_Phasing_Cloak_Timers(true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_combat, true);
 
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(0) == 1);
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(1) == 2);
+}
+
+DOCTEST_TEST_CASE("only live phasing cloak expiry draws, in legacy order before changing state") {
+    TEST_COMBAT1::Reset_();
+    TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
+    auto& live = game::current_combat;
+    auto arena = std::make_unique<game::s_combat_context>();
+    std::array units{live.combat_data[0]};
+    arena->combat_data = units.data();
+    arena->combat_total_ship_count = 1;
+    COMBAT1::Update_Phasing_Cloak_Timers(*arena, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(*arena, true);
+    DOCTEST_CHECK((units[0].special_status_flag == 1));
+    DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(0) == 2);
+    DOCTEST_CHECK(TEST_COMBAT1::cloak_draws.empty());
+
+    COMBAT1::Update_Phasing_Cloak_Timers(live, true);
+    DOCTEST_CHECK(TEST_COMBAT1::cloak_draws.empty());
+    COMBAT1::Update_Phasing_Cloak_Timers(live, true);
+    DOCTEST_CHECK((TEST_COMBAT1::cloak_draws == std::vector<std::array<int16_t, 3>>{{0, 5, 4}, {0, 1, 4}}));
+    DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
 }
 
 DOCTEST_TEST_CASE("ordinary recloaking accepts every enabled working cloak") {
