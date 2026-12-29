@@ -1,10 +1,14 @@
 #include "pch.h"
+#include "session_packet_serialization.h"
 
 namespace NETSTART {
     int8_t __cdecl Net_Pick_Position() {
         uint8_t connected_players[MAX_PLAYERS] = {};
         int16_t selection;
-        int32_t message_buffer;
+        const auto send_result = [](int32_t slot) {
+            auto bytes = NETPROTO::Encode_Position_Result(slot);
+            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_PICK_YOUR_POSITION_RESULT, bytes.data(), bytes.size());
+        };
 
         const int16_t player_count = std::clamp<int16_t>(game::current_state.player_count, 0, MAX_PLAYERS);
         for (int16_t i = 0; i < player_count; ++i) {
@@ -12,8 +16,7 @@ namespace NETSTART {
         }
 
         if (MULTPLAY::Choose_Network_Plyrs_Screen(&selection, connected_players, false, true) == -1) {
-            message_buffer = -1;
-            NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_PICK_YOUR_POSITION_RESULT, &message_buffer, sizeof(message_buffer));
+            send_result(-1);
             return 0;
         }
 
@@ -21,8 +24,7 @@ namespace NETSTART {
         fields::Add_Hidden_Field(0, 0, 639, 479, "", 0);
 
         NETMOX::net.network_data_ptr = nullptr;
-        message_buffer = (int32_t)selection;
-        NETMOX::Mox_Send_Message(NETMOX::net.host_election_id, NET_PACKET_PICK_YOUR_POSITION_RESULT, &message_buffer, sizeof(message_buffer));
+        send_result(selection);
 
         fields::Assign_Auto_Function(MULTPLAY::Draw_SendGet_Net_Info_Screen, 2);
         MULTPLAY::Reload_Getting_Data_Info();

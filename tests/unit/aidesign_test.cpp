@@ -217,9 +217,9 @@ namespace KEN {
 }
 
 namespace AIPOWER {
-    int16_t Get_Best_Ship_Shield_Value(const s_tech_shield_data*, game::owner_slot owner) {
+    int16_t Get_Best_Ship_Shield_Value(game::s_game_state& world, const s_tech_shield_data*, game::owner_slot owner) {
         const auto player = factions::Player(owner);
-        return player.id < MAX_PLAYERS && players[player.id].tech_applications[TECH_APP_CLASS_X_SHIELD] ==
+        return player.id < MAX_PLAYERS && world.players[player.id].tech_applications[TECH_APP_CLASS_X_SHIELD] ==
             TECH_RESEARCH_STATUS_RESEARCHED ? 10 : 1;
     }
 }

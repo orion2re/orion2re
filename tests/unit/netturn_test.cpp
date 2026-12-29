@@ -117,6 +117,33 @@ namespace {
     };
 
 #ifdef TEST_REAL_MAIN_RECEIVE
+    DOCTEST_TEST_CASE_FIXTURE(Network_Flags_Fixture_, "position result preserves its signed slot and cancellation sentinel") {
+        test::s_game_state game;
+        auto& world = game::current_state;
+        world.player_count = 2;
+        world.players[0].network_player_id = 100;
+        world.players[1].network_player_id = -1;
+        NETMOX::net.joining_net_id = 101;
+        std::array<uint8_t, 4> slot{1, 0, 0, 0};
+        const auto receive = [](auto& bytes, uint32_t len) {
+            MAINSCR::Main_Receive_Message(game::NO_PLAYER, 101, NET_PACKET_PICK_YOUR_POSITION_RESULT, len, bytes.data());
+        };
+        receive(slot, 3);
+        std::array<uint8_t, 4> unavailable{2, 0, 0, 0};
+        receive(unavailable, unavailable.size());
+        DOCTEST_CHECK(world.players[1].network_player_id == -1);
+        DOCTEST_CHECK((NETMOX::net.joining_net_id == 101));
+        std::array<uint8_t, 4> cancel{255, 255, 255, 255};
+        receive(cancel, cancel.size());
+        DOCTEST_CHECK(world.players[0].network_player_id == 100);
+        DOCTEST_CHECK(world.players[1].network_player_id == -1);
+        DOCTEST_CHECK((NETMOX::net.joining_net_id == -1));
+        NETMOX::net.joining_net_id = 101;
+        receive(slot, slot.size());
+        DOCTEST_CHECK(world.players[1].network_player_id == 101);
+        DOCTEST_CHECK((NETMOX::net.joining_net_id == -1));
+    }
+
     DOCTEST_TEST_CASE_FIXTURE(Network_Flags_Fixture_, "new and loaded multiplayer setup reject older compatibility timestamps") {
         test::s_saved_value lua_enabled(TEST_LUA_NETWORK::network_lua_enabled);
         TEST_LUA_NETWORK::Set_Network_Lua_Enabled_(false);

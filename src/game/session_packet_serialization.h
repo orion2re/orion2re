@@ -12,6 +12,14 @@ namespace NETPROTO {
     inline constexpr uint32_t DIPLOMACY_MESSAGE_BYTES = 8;
     inline constexpr uint32_t TACTICAL_ACTION_BYTES = 16;
     inline constexpr uint32_t SETUP_PREFIX_BYTES = 96;
+    inline constexpr uint32_t POSITION_RESULT_BYTES = 4;
+
+    inline auto Encode_Position_Result(int32_t slot) {
+        std::array<uint8_t, POSITION_RESULT_BYTES> bytes;
+        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "position result overflow");
+        writer.Write_Int32(slot);
+        return bytes;
+    }
 
     inline auto Encode_Election_Rank(int32_t rank, int8_t hit_next) {
         std::array<uint8_t, ELECTION_RANK_BYTES> bytes;

@@ -58,7 +58,7 @@ DOCTEST_TEST_CASE("system summaries count linked ship roles and clamp oversized 
     DOCTEST_CHECK(sizes[SHIP_SIZE_DOOM_STAR] == 1);
 }
 
-DOCTEST_TEST_CASE("AI defense pricing uses the candidate, not the smallest live colony key") {
+DOCTEST_TEST_CASE("AI defense pricing uses classic roster row zero, not the candidate or smallest key") {
     TEST_ORBITAL_DEFENSE::Reset_(7, false);
     auto& state = game::current_state;
     const auto candidate = state.colonies.at(game::id_colony{0});
@@ -66,12 +66,21 @@ DOCTEST_TEST_CASE("AI defense pricing uses the candidate, not the smallest live 
     test_colonies::Record(1).owner = legacy_world::Decode_Player_Slot(1);
     test_colonies::Record(1).buildings[BUILDING_STAR_BASE] = 1;
     const auto& evaluated = test_colonies::Set(70000, candidate);
+    const auto& first_row = test_colonies::Set(80000, test_colonies::Record(1));
+    state.colony_slots = {game::id_colony{80000}, game::id_colony{1}, game::id_colony{70000}};
+    const s_colony* expected_price_colony = &first_row;
+    DOCTEST_SUBCASE("occupied first row") {}
+    DOCTEST_SUBCASE("vacant first row uses the evaluated colony") {
+        state.colonies.erase(game::id_colony{80000});
+        state.colony_slots[0] = game::NO_COLONY;
+        expected_price_colony = &evaluated;
+    }
 
     aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), TEST_ORBITAL_DEFENSE::World_(), MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
 
     const auto& priced = TEST_ORBITAL_DEFENSE::priced_colonies;
     DOCTEST_REQUIRE_FALSE(priced.empty());
-    DOCTEST_CHECK(std::all_of(priced.begin(), priced.end(), [&](auto* colony) { return colony == &evaluated; }));
+    DOCTEST_CHECK(std::all_of(priced.begin(), priced.end(), [&](auto* colony) { return colony == expected_price_colony; }));
 }
 
 DOCTEST_TEST_CASE("system summary display records sort by vertical position") {

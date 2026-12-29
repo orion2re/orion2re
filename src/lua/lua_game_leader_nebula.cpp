@@ -253,7 +253,9 @@ namespace orion2re::lua::game::internal {
                     "leader copy requires a marooned source, unused target, and valid system");
             }
             Advance_Leader_Generation_(lua_state, target->leader_id);
+            const auto target_id = target_leader.id;
             target_leader = source_leader;
+            target_leader.id = target_id;
             target_leader.Set_Star_Location(Star_Key_At_Row(world, system_id));
             target_leader.employer = ::game::NO_PLAYER;
             Push_Leader_(lua_state, target->leader_id);

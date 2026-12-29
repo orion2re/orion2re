@@ -487,6 +487,13 @@ namespace COLBLDG {
     }
 
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic_combat) {
+        return Create_Ship_From_Design(world, player, design, colony_idx, strategic_combat, game::NO_SHIP);
+    }
+
+    static void Return_Queued_Captain(game::s_game_state& world, const s_ship_data& ship);
+
+    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
+        game::id_colony colony_idx, bool strategic_combat, game::id_ship replacement_candidate) {
         if (player.id >= MAX_PLAYERS) return game::NO_SHIP;
         const auto owner = factions::From_Player(player);
         int16_t ship_idx = 0;
@@ -505,8 +512,14 @@ namespace COLBLDG {
             ship_idx++;
         }
 
+        std::optional<s_ship_data> replaced;
         if (ship_idx < 0 || ship_idx >= MAX_SHIPS) {
-            return game::NO_SHIP;
+            const auto row = game::Ship_Slot(world, replacement_candidate);
+            if (row < 0) return game::NO_SHIP;
+            const auto& old = ship_slots::At(world, row);
+            if (!game::Can_Complete_Queued_Hull(world, world.colonies.at(colony_idx), old)) return game::NO_SHIP;
+            replaced = old;
+            ship_idx = static_cast<int16_t>(row);
         }
         const auto id = ship_slots::Allocate_Key(world,
             live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
@@ -546,6 +559,7 @@ namespace COLBLDG {
 
         ship_slots::Grow(world, ship_idx + 1);
         ship_slots::Put(world, ship_idx, new_ship);
+        if (replaced) Return_Queued_Captain(world, *replaced);
         return id;
     }
 
@@ -581,7 +595,9 @@ namespace COLBLDG {
             MOX::current_screen = MOX::return_screen;
             return;
         }
-        game_random::Set_Random_Seed(previous_colony.id);
+        const auto slots = game::Colony_Slots(game::current_state);
+        const auto previous_row = previous_colony == game::NO_COLONY ? slots.end() : std::ranges::find(slots, previous_colony);
+        game_random::Set_Random_Seed(previous_row == slots.end() ? UINT32_MAX : static_cast<uint32_t>(previous_row - slots.begin()));
         const auto planet_idx = COLONY::planet_handle;
         const auto colony_idx = COLONY::colony_handle;
         COLBLDG::last_app = -1;
@@ -2052,7 +2068,7 @@ namespace COLBLDG {
         }
     }
 
-    void Delete_Ship(game::s_game_state& state, s_ship_data& ship) {
+    static void Return_Queued_Captain(game::s_game_state& state, const s_ship_data& ship) {
         const auto captain = ship.officer_id;
         if (captain.id < state.leaders.size()) {
             const auto& leader = state.leaders.at(captain.id);
@@ -2060,6 +2076,10 @@ namespace COLBLDG {
                 OFFICER::Move_Officer_To_Pool(state, captain);
             }
         }
+    }
+
+    void Delete_Ship(game::s_game_state& state, s_ship_data& ship) {
+        Return_Queued_Captain(state, ship);
         ship.officer_id = game::NO_LEADER;
         entity_allocation::Retire_Ship(state, ship);
         ship.position.Set(game::NO_SHIP_LOCATION);

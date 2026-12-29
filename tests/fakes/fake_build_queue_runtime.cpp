@@ -63,11 +63,11 @@ namespace MOX {
 }
 
 namespace COLBLDG {
-    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool) {
-        if (TEST_BUILD_QUEUE::next_ship < 0 || TEST_BUILD_QUEUE::next_ship >= 16) {
-            return game::NO_SHIP;
-        }
-        const int16_t ship_idx = TEST_BUILD_QUEUE::next_ship++;
+    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
+        game::id_colony colony_idx, bool, game::id_ship replacement_candidate) {
+        if (TEST_BUILD_QUEUE::next_ship < 0) return game::NO_SHIP;
+        const auto ship_idx = TEST_BUILD_QUEUE::next_ship < 16 ? TEST_BUILD_QUEUE::next_ship++ : game::Ship_Slot(world, replacement_candidate);
+        if (ship_idx < 0) return game::NO_SHIP;
         s_ship_data ship{.d = *design, .owner = factions::From_Player(player)};
         ship.position.Set({game::e_ship_location::at_star, world.planets.at(world.colonies.at(colony_idx).planet_id).star_id});
         ship_slots::Resize(world, std::max<int16_t>(static_cast<int16_t>(world.ship_slots.size()), ship_idx + 1));
@@ -75,6 +75,10 @@ namespace COLBLDG {
         ship.id = key;
         test_ships::Rows(world).Replace_Row(ship_idx, ship);
         return key;
+    }
+
+    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic) {
+        return Create_Ship_From_Design(world, player, design, colony_idx, strategic, game::NO_SHIP);
     }
 
     game::id_ship Create_Ship(game::s_game_state& world, game::id_player player, int16_t design_idx, game::id_colony colony_idx) {

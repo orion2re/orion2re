@@ -210,8 +210,10 @@ orion2re_add_unit_test(test_netstart_pick_position
         tests/unit/netstart_test.cpp
     PRODUCTION_SOURCES
         src/game/netstart_position.cpp
+        src/game/serialization.cpp
     FAKE_SOURCES
         tests/fakes/fake_netstart_runtime.cpp
+        tests/fakes/fake_serializer_exit.cpp
     LINK_SDL
 )
 

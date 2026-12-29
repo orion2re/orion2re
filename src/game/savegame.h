@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <array>
 #include <string>
 
 #include "game/serialization.h"
@@ -15,6 +16,12 @@ namespace SAVEGAME {
     inline constexpr uint16_t CURRENT_VERSION = SERIAL::KEYED_STATE_VERSION;
     inline constexpr std::size_t LEGACY_UNUSED_ANTARAN_BYTES = 2 * sizeof(uint16_t);
     inline constexpr uint32_t BUFFER_CAPACITY = 4 * 1024 * 1024;
+    inline constexpr size_t SETTINGS_BYTES = 0x229;
+    inline constexpr size_t SESSION_SETTINGS_PREFIX_BYTES = 211;
+    using t_settings_bytes = std::array<uint8_t, SETTINGS_BYTES>;
+
+    t_settings_bytes Encode_Settings(const s_settings& settings);
+    void Decode_Settings(const t_settings_bytes& bytes, s_settings& settings);
     extern bool loaded_config_prompt;
     extern bool auto_backup;
     extern bool auto_backup_player_names;

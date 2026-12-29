@@ -38,7 +38,7 @@ DOCTEST_TEST_CASE("advanced homeworld initialization updates contacts ranges and
     DOCTEST_CHECK((services.homeworlds == std::vector<int16_t>{0}));
     DOCTEST_CHECK((services.designs == std::vector<int16_t>{0, 0}));
     DOCTEST_REQUIRE(services.creations.size() == 2);
-    DOCTEST_CHECK((services.creations[0] == std::array<int16_t, 3>{0, 0, 0}));
+    DOCTEST_CHECK((services.creations[0] == std::array<int64_t, 3>{0, 0, 0}));
     DOCTEST_CHECK((services.normal_ranges == std::vector<std::array<int16_t, 2>>{{0, 0}, {1, 0}}));
     DOCTEST_CHECK(test_stars::Record(0).visited.test(game::id_player{0}));
     DOCTEST_CHECK((game::current_state.players[0].bc == 200));
@@ -225,7 +225,8 @@ DOCTEST_TEST_CASE("empire surrender transfers assets caps spies and recalculates
     DOCTEST_CHECK((legacy_world::Encode_Player_Slot(test_colonies::Record(0).owner) == 1));
     DOCTEST_CHECK((test_colonies::Record(0).buildings[BUILDING_CAPITOL] == 0));
     DOCTEST_CHECK((test_colonies::Record(0).n_turns_existed == 0));
-    DOCTEST_CHECK((services.queues == std::vector<int16_t>{0}));
+    DOCTEST_CHECK((services.queues == std::vector{game::id_colony{0}}));
+    DOCTEST_CHECK((services.queue_owners == std::vector{game::id_player{1}}));
     DOCTEST_CHECK((services.population_limits == std::vector<int16_t>{0}));
     DOCTEST_CHECK((services.fleet_etas == std::vector<int16_t>{-1}));
     DOCTEST_CHECK((services.spy_reads == std::vector<std::array<int16_t, 2>>{{1, 1}, {0, 0}, {0, 1}}));
@@ -246,6 +247,7 @@ DOCTEST_TEST_CASE("star surrender returns the old colony leader to the pool") {
     leader.type = LEADER_TYPE_COLONY;
     leader.location = 0;
     COLCALC::Do_Surrender_Star(0, game::id_player{0}, game::id_player{1});
+    DOCTEST_CHECK((TEST_COLONY_POP_GROWTH::services.queue_owners == std::vector{game::id_player{0}}));
     DOCTEST_CHECK((services.pooled == std::vector<int16_t>{1}));
     DOCTEST_CHECK((test_stars::Record(0).officer_id[0] == game::NO_LEADER));
     DOCTEST_CHECK(test_stars::Record(0).surrender_to[0].Is_None());

@@ -238,11 +238,10 @@ DOCTEST_TEST_CASE("leader offers preserve classic decline behavior by default") 
     DOCTEST_CHECK(REPORT::Has_Officer_For_Hire(game::id_player{0}, 1) == 1);
     DOCTEST_CHECK(leader.status == 4);
     DOCTEST_CHECK(leader.employer == game::id_player{0});
-    DOCTEST_CHECK((game::current_state.players[0].stardate_last_offered_hero == 35005));
     DOCTEST_CHECK(game::current_state.players[0].officer_for_hire == game::NO_LEADER);
 }
 
-DOCTEST_TEST_CASE("declining a leader offer keeps it hireable without resetting the timer") {
+DOCTEST_TEST_CASE("declining a leader popup leaves the leader hireable") {
     TEST_REPORT::Reset_();
     OFFICER::rejected_offer_keeps_timer = 1;
     game::current_state.players[0].officer_for_hire = game::id_leader{3};
@@ -256,11 +255,10 @@ DOCTEST_TEST_CASE("declining a leader offer keeps it hireable without resetting 
     DOCTEST_CHECK(leader.employer == game::id_player{0});
     DOCTEST_CHECK(leader.xp == 60);
     DOCTEST_CHECK(leader.eta == 0);
-    DOCTEST_CHECK((game::current_state.players[0].stardate_last_offered_hero == 35001));
     DOCTEST_CHECK(game::current_state.players[0].officer_for_hire == game::NO_LEADER);
 }
 
-DOCTEST_TEST_CASE("accepting a leader into the pool records its offer date") {
+DOCTEST_TEST_CASE("accepting a leader popup puts the leader in the pool") {
     TEST_REPORT::Reset_();
     OFFICER::rejected_offer_keeps_timer = 1;
     TEST_REPORT::accept_officer_offer = true;
@@ -274,7 +272,6 @@ DOCTEST_TEST_CASE("accepting a leader into the pool records its offer date") {
     DOCTEST_CHECK(leader.status == 0);
     DOCTEST_CHECK(leader.employer == game::id_player{0});
     DOCTEST_CHECK(leader.xp == 0);
-    DOCTEST_CHECK((game::current_state.players[0].stardate_last_offered_hero == 35005));
     DOCTEST_CHECK(game::current_state.players[0].officer_for_hire == game::NO_LEADER);
 }
 

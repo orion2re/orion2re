@@ -631,7 +631,7 @@ namespace AIMOVE {
             return;
         }
 
-        game_random::Shuffle<game::id_ship>({ship_indices.data(), (size_t)num_ships});
+        game_random::Shuffle<game::id_ship>(*world, {ship_indices.data(), (size_t)num_ships});
 
         while (num_ships > 0 && num_stage_points > 0) {
             int32_t best_sp_idx = -1;
@@ -1195,7 +1195,7 @@ namespace AIMOVE {
             }
 
             for (uint32_t i = 0; i < my_colony_ships.size(); i++) {
-                game_random::Shuffle<game::id_star>({candidate_stars.data(), (size_t)num_candidates});
+                game_random::Shuffle<game::id_star>(*world, {candidate_stars.data(), (size_t)num_candidates});
 
                 s_candidate_sort_context sort{&ai->stars, ctx->player_idx, (int16_t)world->player_count};
                 qsort(candidate_stars.data(), num_candidates, sizeof(id_star), AIMOVE::Sort_candidate_stars, &sort);

@@ -3690,10 +3690,12 @@ namespace MAINSCR {
 
     void __cdecl Wrapper_For_Normal_System_Fields() {
         s_movable_box& box = MOX::moveable_box[0];
+        const auto row = game::Star_Row(game::current_state, box.star_id.get());
+        if (row < 0) return;
 
-        SYS::Init_System_Display(box.id);
+        SYS::Init_System_Display(row);
         SYS::Add_System_Display_Popup_Fields(
-            box.id,
+            row,
             box.x,
             box.y,
             box.content_offset_x,

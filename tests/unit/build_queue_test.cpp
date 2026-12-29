@@ -309,6 +309,7 @@ DOCTEST_TEST_CASE("merge retires a queued hull only after its replacement succee
     const auto bc = static_cast<int32_t>(world.players[0].bc);
 
     bool succeeds = false;
+    bool reuses_row = false;
     DOCTEST_SUBCASE("unavailable replacement") {
         TEST_BUILD_QUEUE::rejected_product = COLBLDG::Colony_Production_From_Ship_Design_Index(0);
     }
@@ -319,11 +320,20 @@ DOCTEST_TEST_CASE("merge retires a queued hull only after its replacement succee
         TEST_BUILD_QUEUE::next_ship = 1;
         succeeds = true;
     }
+    DOCTEST_SUBCASE("replacement at capacity reuses the retiring row") {
+        TEST_BUILD_QUEUE::next_ship = 16;
+        succeeds = reuses_row = true;
+    }
     Set_List_(2, {BUILD_QUEUE::INSTRUCTION_MERGE, BUILD_QUEUE::INSTRUCTION_DESIGN1,
         BUILD_QUEUE::INSTRUCTION_HOUSING, BUILD_QUEUE::INSTRUCTION_END});
     DOCTEST_REQUIRE(BUILD_QUEUE::Apply_Preset_To_Colony(game::id_colony{0}, 2));
     if (succeeds) {
-        DOCTEST_CHECK(world.ships.at(old_key).status == 5);
+        if (reuses_row) {
+            DOCTEST_CHECK_FALSE(world.ships.contains(old_key));
+            DOCTEST_CHECK(world.ship_slots[0] == game::id_ship{90001});
+        } else {
+            DOCTEST_CHECK(world.ships.at(old_key).status == 5);
+        }
         DOCTEST_CHECK(game::Queued_Ship_Key(colony.producing[0]) == game::id_ship{90001});
         DOCTEST_CHECK(colony.producing[1] == COLONY_PRODUCTION_HOUSING);
         DOCTEST_CHECK(colony.producing[2] == BUILDING_SPACEPORT);

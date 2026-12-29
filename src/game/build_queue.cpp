@@ -143,7 +143,8 @@ namespace BUILD_QUEUE {
             return true;
         }
 
-        game::colony_product Product_For_Instruction(game::s_game_state& world, game::id_colony colony_idx, uint8_t instruction, const game::colony_product* queue) {
+        game::colony_product Product_For_Instruction(game::s_game_state& world, game::id_colony colony_idx, uint8_t instruction,
+            const game::colony_product* queue, game::id_ship replacement_candidate) {
             s_colony& colony = world.colonies.at(colony_idx);
             game::colony_product product = COLONY_PRODUCTION_NONE;
             if (Is_Building(instruction)) {
@@ -216,9 +217,9 @@ namespace BUILD_QUEUE {
                            world, &colony, COLBLDG::Colony_Production_From_Ship_Design_Index(design_idx)) != 1) {
                 return COLONY_PRODUCTION_NONE;
             }
-            const auto key = design != nullptr
-                ? COLBLDG::Create_Ship_From_Design(world, colony.owner, design, colony_idx, world.rules.strategic_combat_flag != 0)
-                : COLBLDG::Create_Ship(world, colony.owner, design_idx, colony_idx);
+            if (!design) design = &world.players.at(colony.owner.id).ship_designs[design_idx];
+            const auto key = COLBLDG::Create_Ship_From_Design(world, colony.owner, design, colony_idx,
+                world.rules.strategic_combat_flag != 0, replacement_candidate);
             const auto ship_entry = world.ships.find(key);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) {
@@ -257,7 +258,8 @@ namespace BUILD_QUEUE {
                 ship->status == 6;
         }
 
-        bool Insert_At(game::s_game_state& world, game::id_colony colony_idx, game::colony_product* queue, uint8_t instruction, int position, int previous_position) {
+        bool Insert_At(game::s_game_state& world, game::id_colony colony_idx, game::colony_product* queue, uint8_t instruction,
+            int position, int previous_position, game::id_ship replacement_candidate = game::NO_SHIP) {
             if (position < 0 || position >= QUEUE_CAPACITY ||
                 queue[position] != COLONY_PRODUCTION_NONE) {
                 return false;
@@ -269,7 +271,7 @@ namespace BUILD_QUEUE {
                 queue[position] = COLONY_PRODUCTION_REPEAT;
                 return true;
             }
-            const game::colony_product product = Product_For_Instruction(world, colony_idx, instruction, queue);
+            const game::colony_product product = Product_For_Instruction(world, colony_idx, instruction, queue, replacement_candidate);
             if (product == COLONY_PRODUCTION_NONE) {
                 return false;
             }
@@ -474,9 +476,12 @@ namespace BUILD_QUEUE {
                             }
                         }
                     }
-                    auto* retire = Remove_Order_At(world, colony, proposed, insertion_position, false);
-                    if (Insert_At(world, colony_idx, proposed, instruction, insertion_position, insertion_position - 1)) {
-                        if (retire) COLBLDG::Delete_Ship(world, *retire);
+                    const auto* retire = Remove_Order_At(world, colony, proposed, insertion_position, false);
+                    const auto retired_key = retire && !std::ranges::any_of(proposed, [&](auto product) {
+                        return game::Find_Queued_Ship(world, product) == retire;
+                    }) ? retire->id : game::NO_SHIP;
+                    if (Insert_At(world, colony_idx, proposed, instruction, insertion_position, insertion_position - 1, retired_key)) {
+                        if (auto old = world.ships.find(retired_key); old != world.ships.end()) COLBLDG::Delete_Ship(world, old->second);
                         std::ranges::copy(proposed, queue);
                         ++insertion_position;
                     } else if (queue[insertion_position] != COLONY_PRODUCTION_NONE) {

@@ -228,6 +228,44 @@ human decisions; do not introduce substitute state for rules or UI scratch.
       Receipt and exact source diff:
       `out/oracle-validation/scoped-callback-verified-wqifacec/`.
 
+## Disposition of the `471ef282`–`9a362a3d` migration review
+
+The priority identity, queue, supplied-world and bounded robustness fixes are
+in the follow-up patch. The pinned strategic replay starts from a generated
+map, and is not evidence of fresh setup, UI, or live multiplayer parity.
+
+| Remaining report item | Disposition |
+| --- | --- |
+| Government technology reprices queued ships and templates | Restore the fork: granting a government changes the trait but does not immediately overwrite existing design prices or refit charges. |
+| AI star base, battlestation and fortress scoring | Restore row-zero pricing and queue-ordinal arrivals through the supplied roster projection. For a vacant row, use the evaluated colony's price or zero arrivals rather than treating a non-record as a colony. Other scoring inputs and draw order are unchanged. |
+| Remembered orbit and owner | Keep. The fork's `Last_Colony_Selected` also reads the remembered orbit and checks ownership; in sparse rosters a missing colony must take the fallback, not be indexed. |
+| Lua colony deletion order | Restore swap-with-last in the slot projection only. Do not rename the surviving colony or change its planet link. |
+| Sabotage incident location | Keep the target planet in the report and its parent system in diplomacy. The fork passed a planet ordinal as a system ordinal; recreating that mismatch would point diplomacy at an unrelated or absent system. Penalty and random draws are not changed here. |
+| Automatic course lines | Limit the typed location predicate to the two legacy transit kinds, with a resolvable destination row. Leave color, enemy visibility, and ETA rules alone. |
+| Score icon fallback | Keep the first valid matching population icon as fallback if all matches were used. The fork compared the output pointer to `-1` rather than checking whether it found a match; don't restore that check or index a missing colony. |
+| Failed-retreat attribution | Keep the captured pre-retirement location. Reading the retired ship's cleared location can put the report in the preceding player's last bucket. Do not change the retreat outcome or officer fate to restore a misattributed notice. |
+| Colony layout seeding | Restore the previous colony's projected row as the build popup's visual seed; keep its existing rules-seed restore checkpoint. |
+| Firing, launch and motion runners | Keep the motion presentation/lifecycle callbacks. Firing and launch still contain rule-affecting callables, so they are not purely UI adapters. Replacing them needs live/supplied parity cases for eligibility, interception, retargeting, pending kills and slot cleanup; the existing two live tactical probes don't cover that matrix. Don't replace them wholesale as part of these boundary fixes. |
+| Fleet and population confirmation contexts | Keep genuine prompts and revalidation. The population context holds warning deduplication, not a substitute settlement rule. Replacing `void*` alone would not close a state leak. The spectral getter and post-warp grant adapter were removed in the preceding slice. |
+| Hire timer and movement validation | Assert timer transitions through real `OFFICER::Apply_Hire`, and invalid/blocked/applied orders through real `SHIPMOVE::Apply_Player_Movement_Order`. The popup fake is for interaction, not rule parity. |
+| Post-popup hotseat creation | Passed on macOS with the original assets and dummy audio/video. The debugger supplied menu choices, while the real `HOTPOP::Hotseat_Screen` handled race and banner selection, popup teardown, and `INITGAME::Init_New_Game`. It reached player selection with two humans and three AI players and wrote the opening autosave. [Receipt](out/oracle-validation/hotseat-live-99is7ysk/driver.log). |
+| v7/v8 scrap counts, keyed fakes and singleton-mutating strength fixture | Covered by the preceding boundary patch and included in the same worktree. |
+| Position-result packet | Encode/decode its four-byte signed result, including cancellation with no roster write; the separate position roster packet is unchanged. |
+| Settings persistence | Use the established save settings codec for named fields. Keep the 549-byte legacy record, 211-byte prefix update, and opaque byte blocks. Removing the packed reserved-byte representation itself would require a separate schema change and is not needed to eliminate direct file I/O of native scalar fields. |
+| Old/new multiplayer | No compatibility target between positional and keyed protocols; version checks deliberately reject positional peers. Two same-build macOS game processes discovered and joined the embedded LAN router, loaded the map in distinct player slots, and both completed the turn from 35000 to 35001. The debugger supplied UI choices only; both processes used dummy audio/video. [Receipt](out/oracle-validation/peers-live-ayk6m4i4/). |
+| macOS LAN discovery | On the test Mac the production router replied to UDP on loopback but not to limited broadcast, directed broadcast, or the host's own LAN address in a same-machine probe. The browser now sends loopback and IPv4 subnet broadcasts in addition to the existing limited broadcast, and tests require a real UDP reply without a preconfigured TCP endpoint. Same-machine discovery and play are verified. Broadcast between two physical devices is not verified; the single-address discovery code predates the migration. |
+
+Expanded verification: the postprocess test now loads a real Lua mod, copies a
+leader and ship in the draft, then saves and reloads twice through `SAVEGAME`.
+The copied leader keeps its catalog slot, and `game.loaded` checks that the
+retained draft handle stays expired while the copied hull remains accessible by
+its key. A separate fresh-generation run at seed 141 used the same RNG probe mod
+on `471ef282` and the working build; both persisted postprocess seed
+`0x60edcabc`. This establishes parity for the tested callback sequence, not for
+every generated map. All 15 focused targets, all 135 macOS ASan/UBSan targets,
+and all 2,000 pinned strategic turns passed. The pinned files were unchanged.
+[Validation receipt](out/oracle-validation/migration-expanded-validation-kkl1fdnv/).
+
 ## Follow-up: game world and arena propagation audit
 
 Audit basis: `963a0530`. The static inventory covers all 693 tracked files in

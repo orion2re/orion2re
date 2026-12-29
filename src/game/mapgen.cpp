@@ -193,8 +193,8 @@ namespace MAPGEN {
      * @param orbit The orbit index (0 being closest to the star).
      * @return The generated satellite type identifier.
      */
-    template<class SpectralClass>
-    static uint8_t Generate_Satellite_Type_For(game::s_game_state& state, SpectralClass spectral_class, int8_t orbit, bool& companion_star) {
+    static uint8_t Generate_Satellite_Type_For(game::s_game_state& state, const s_star_data* star,
+        game::id_star star_key, int8_t orbit, bool& companion_star) {
         if (orbit < 0 || orbit >= 5) return MAPGEN_SATELLITE_ASTEROID;
         if (orbit == 0) {
             bool valid_type_exists = false;
@@ -221,7 +221,7 @@ namespace MAPGEN {
                 // If the roll is specific and it's the inner-most orbit, try to spawn a binary companion
                 if (roll == 1 && chance < 11 && orbit == 0) {
                     companion_star = true;
-                    int8_t spectral = spectral_class();
+                    const auto spectral = (star ? *star : state.stars.at(star_key)).spectral_class;
 
                     if (spectral == STAR_CLASS_B) {
                         satellite_type = 5;
@@ -242,13 +242,11 @@ namespace MAPGEN {
     }
 
     uint8_t Generate_Satellite_Type(int16_t star_idx, int8_t orbit, bool& companion_star) {
-        return Generate_Satellite_Type_For(current_state, [&] {
-            return current_state.stars.at(game::Star_Key_At_Slot(current_state, star_idx)).spectral_class;
-        }, orbit, companion_star);
+        return Generate_Satellite_Type_For(current_state, nullptr, game::Star_Key_At_Slot(current_state, star_idx), orbit, companion_star);
     }
 
     uint8_t Generate_Satellite_Type(const s_star_data& star, int8_t orbit, bool& companion_star) {
-        return Generate_Satellite_Type_For(current_state, [&] { return star.spectral_class; }, orbit, companion_star);
+        return Generate_Satellite_Type_For(current_state, &star, game::NO_STAR, orbit, companion_star);
     }
 
     /**
@@ -729,7 +727,7 @@ namespace MAPGEN {
         s_planet_data planet{};
         int16_t orbit_res = Generate_Orbit(state, star);
         int8_t orbit = (int8_t)orbit_res;
-        int16_t type = Generate_Satellite_Type_For(state, [&] { return star.spectral_class; }, orbit, companion_star);
+        int16_t type = Generate_Satellite_Type_For(state, &star, game::NO_STAR, orbit, companion_star);
 
         if (type == MAPGEN_SATELLITE_ASTEROID || type == MAPGEN_SATELLITE_GAS_GIANT || type == MAPGEN_SATELLITE_PLANET) {
             planet.orbit = orbit;

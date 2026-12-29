@@ -570,12 +570,15 @@ DOCTEST_TEST_CASE("adapter refresh hides games closed to new players") {
     DOCTEST_CHECK(run_result == 0);
 }
 
-DOCTEST_TEST_CASE("adapter LAN discovery does not use localhost fallback") {
+DOCTEST_TEST_CASE("adapter LAN discovery lists a local router only when it answers UDP") {
     s_router_config service_config;
     Router_Copy_String(service_config.listen_host, sizeof(service_config.listen_host), "127.0.0.1");
     service_config.tcp_port = 0;
     service_config.discovery_port = 0;
-    service_config.enable_discovery = true;
+    bool discovery = false;
+    DOCTEST_SUBCASE("UDP discovery enabled") { discovery = true; }
+    DOCTEST_SUBCASE("TCP listener alone is not discovered") {}
+    service_config.enable_discovery = discovery;
     service_config.enable_signal_handlers = false;
 
     s_router_service service;
@@ -584,7 +587,7 @@ DOCTEST_TEST_CASE("adapter LAN discovery does not use localhost fallback") {
     std::thread service_thread;
     Service_Thread_Guard_ service_guard{&service, &service_thread};
     DOCTEST_REQUIRE(Start_Test_Service_(&service, &service_thread, &run_result));
-    DOCTEST_REQUIRE(Router_Service_Bound_Discovery_Port(&service) != 0);
+    if (discovery) DOCTEST_REQUIRE(Router_Service_Bound_Discovery_Port(&service) != 0);
 
     netadapter::s_adapter host;
     netadapter::s_config host_config = Make_Config_(Router_Service_Bound_Tcp_Port(&service), "host");
@@ -597,14 +600,15 @@ DOCTEST_TEST_CASE("adapter LAN discovery does not use localhost fallback") {
     netadapter::s_adapter browser;
     netadapter::s_config browser_config = Make_Config_(0, "browser");
     browser_config.bootstrap_mode = netadapter::BOOTSTRAP_LAN_DISCOVERY;
-    browser_config.discovery_port = Router_Service_Bound_Discovery_Port(&service);
+    browser_config.discovery_port = discovery ? Router_Service_Bound_Discovery_Port(&service) : Router_Service_Bound_Tcp_Port(&service);
     browser_config.discovery_timeout_ms = 500;
     netadapter::Init(&browser, &browser_config);
 
     DOCTEST_REQUIRE(netadapter::Connect(&browser));
     DOCTEST_REQUIRE(netadapter::Refresh_Game_List(&browser));
     DOCTEST_REQUIRE(Wait_For_Game_List_Revision_(&browser, 0));
-    DOCTEST_CHECK(netadapter::Game_Count(&browser) == 0);
+    DOCTEST_CHECK(netadapter::Game_Count(&browser) == (discovery ? 1 : 0));
+    if (discovery) DOCTEST_CHECK(std::string_view(netadapter::Game_Name(&browser, 0)) == "Discovered");
     DOCTEST_CHECK_FALSE(netadapter::Is_Connected(&browser));
 
     netadapter::Shutdown(&browser);

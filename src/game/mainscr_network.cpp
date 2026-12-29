@@ -494,9 +494,13 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_PICK_YOUR_POSITION_RESULT: {
-                int32_t target_id;
-                memcpy(&target_id, payload, sizeof(target_id));
-                game::current_state.players[target_id].network_player_id = sender_net_id_or_host_id;
+                if (!payload || payload_len != NETPROTO::POSITION_RESULT_BYTES) break;
+                SERIAL::Reader_ reader(payload, payload_len, "position result underflow");
+                const auto target_id = reader.Read_Int32();
+                if (target_id != -1) {
+                    if (target_id < 0 || target_id >= game::current_state.player_count || target_id >= MAX_PLAYERS) break;
+                    game::current_state.players[target_id].network_player_id = sender_net_id_or_host_id;
+                }
                 NETMOX::net.joining_net_id = -1;
                 break;
             }

@@ -92,7 +92,7 @@ namespace SYS {
         reduce::Clear_Reduced_Palette_Groups();
         RUSS::Mox_Update();
 
-        MOX::sys_disp = (s_sys_disp*)allocate::Allocate_Next_Block((void*)SYS::sys_data_buffer, 0x46);
+        MOX::sys_disp = (s_sys_disp*)allocate::Allocate_Next_Block((void*)SYS::sys_data_buffer, 5 * sizeof(s_sys_disp));
 
         s_animation_header* background_pic = (s_animation_header*)buffer::Buffer_Reload("BUFFER0.LBX", 0x49, (void*)MOX::global_cache_seg);
         MOX::moveable_box[0].width = animate::Get_Width(background_pic);

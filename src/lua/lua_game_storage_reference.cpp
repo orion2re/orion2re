@@ -44,7 +44,7 @@ namespace orion2re::lua::game::internal {
                 return true;
             }
             if (reference->kind == REFERENCE_SHIP_KEY && reference->generation == 0 &&
-                reference->id >= 0 && reference->id < UINT32_MAX) {
+                reference->id >= 0 && reference->id <= UINT32_MAX) {
                 Push_Stored_Ship(lua_state, id_ship{static_cast<uint32_t>(reference->id)});
                 return true;
             }

@@ -487,6 +487,30 @@ DOCTEST_TEST_CASE("fleet movement reads and writes the supplied world") {
     DOCTEST_CHECK(*[&] { const auto entry = game::current_state.ships.find(key); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }() == before);
 }
 
+DOCTEST_TEST_CASE("real fleet order distinguishes invalid, blocked and accepted moves") {
+    TEST_SHIPMOVE::Reset_();
+    const std::array ships{Bind_Test_Ship(0)};
+    const auto destination = Destination(1);
+    auto& world = game::current_state;
+    auto draft = std::make_unique<game::s_game_state>(world);
+    s_ship_move_info route{};
+    using result = SHIPMOVE::e_fleet_order_result;
+    auto apply = [&](auto keys, game::s_star_destination target) {
+        return SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, target, route, nullptr);
+    };
+    const auto old_ship = draft->ships.at(ships[0]);
+    DOCTEST_CHECK(apply(std::array{game::id_ship{123456}}, destination) == result::invalid_input);
+    DOCTEST_CHECK(apply(ships, {game::e_star_destination::star, game::id_star{123456}}) == result::invalid_input);
+    TEST_SHIPMOVE::Set_Hyperspace_Flux_(true);
+    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(world, ships, destination, route, nullptr) == result::blocked);
+    DOCTEST_CHECK(world.ships.at(ships[0]) == old_ship);
+    DOCTEST_CHECK(draft->ships.at(ships[0]) == old_ship);
+    TEST_SHIPMOVE::Set_Hyperspace_Flux_(false);
+    DOCTEST_CHECK(apply(ships, destination) == result::applied);
+    DOCTEST_CHECK(draft->ships.at(ships[0]).position.star_id == destination.star_id);
+    DOCTEST_CHECK(world.ships.at(ships[0]) == old_ship);
+}
+
 DOCTEST_TEST_CASE("a player order is cancelled when confirmation replaces the selected ship") {
     TEST_SHIPMOVE::Reset_();
     auto& state = game::current_state;

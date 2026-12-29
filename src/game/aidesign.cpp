@@ -210,7 +210,7 @@ namespace aidesign {
             target_shield_value = 1;
             target_defense = TECHDATA::drives[DRIVE_FUSION_DRIVE].combat_speed_min[HULL_CRUISER] + 20;
         } else {
-            target_shield_value = AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, factions::From_Player(world->players[first_living_player].id));
+            target_shield_value = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(world->players[first_living_player].id));
             int16_t best_drive = INITSHIP::Best_Warp_Drive(*world, factions::From_Legacy(first_living_player));
             target_defense = world->players[first_living_player].traits[TRAIT_SHIP_DEFENSE] + TECHDATA::drives[best_drive].combat_speed_min[2] * 5;
         }
@@ -1200,7 +1200,7 @@ namespace aidesign {
             competitor_idx++;
         }
 
-        int16_t max_shield = AIPOWER::Get_Best_Ship_Shield_Value(TECHDATA::shields, factions::From_Player(world->players[competitor_idx].id));
+        int16_t max_shield = AIPOWER::Get_Best_Ship_Shield_Value(*world, TECHDATA::shields, factions::From_Player(world->players[competitor_idx].id));
         int16_t comp_tech = (int16_t)Get_Competition_Player_Tech_Values(&world->players[0], 0x1C);
 
         if (count > 0) {

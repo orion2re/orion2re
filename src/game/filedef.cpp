@@ -18,10 +18,12 @@ namespace FILEDEF {
 
         FILE* file = fopen_case(GAME_SETTINGS_FILENAME, "rb");
         if (file != nullptr) {
-            s_settings loaded_settings;
-            const bool loaded = fread(&loaded_settings, sizeof(loaded_settings), 1, file) == 1;
+            SAVEGAME::t_settings_bytes bytes;
+            const bool loaded = fread(bytes.data(), bytes.size(), 1, file) == 1;
             fclose(file);
             if (loaded) {
+                s_settings loaded_settings{};
+                SAVEGAME::Decode_Settings(bytes, loaded_settings);
                 loaded_settings.number_of_players = (int8_t)INITGAME::Normalize_New_Game_Player_Count(
                     loaded_settings.number_of_players, NEW_GAME_DEFAULT_PLAYER_COUNT);
                 MOX::settings = loaded_settings;
@@ -40,7 +42,8 @@ namespace FILEDEF {
             return false;
         }
 
-        const bool written = fwrite(&MOX::settings, sizeof(MOX::settings), 1, file) == 1;
+        const auto bytes = SAVEGAME::Encode_Settings(MOX::settings);
+        const bool written = fwrite(bytes.data(), bytes.size(), 1, file) == 1;
         const bool closed = fclose(file) == 0;
 
         RUSS::Assert_Settings();

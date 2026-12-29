@@ -1510,6 +1510,12 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
     ++source->stardate;
     receiver->stardate = source->stardate;
     source->players[sender.id].bc = 512;
+    source->next_star_id = receiver->next_star_id = 90000;
+    const auto stagepoint = game::Create_Star(*source);
+    DOCTEST_REQUIRE(stagepoint);
+    DOCTEST_REQUIRE(game::Create_Star(*receiver) == stagepoint);
+    DOCTEST_CHECK_FALSE(live.stars.contains(*stagepoint));
+    source->players[sender.id].offensive_stagepoint = *stagepoint;
     source->colonies.at(game::id_colony{0}).production_spent = 29;
     constexpr game::id_star location{0};
     source->stars.at(location).ignore_combat_ships.set(sender);
@@ -1541,6 +1547,7 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
     DOCTEST_CHECK(*receiver == *receiver_before);
     DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(*receiver, sender, bytes.data(), writer.Length(), &diagnostic));
     DOCTEST_CHECK(receiver->players[sender.id].bc == 512);
+    DOCTEST_CHECK(receiver->players[sender.id].offensive_stagepoint == *stagepoint);
     DOCTEST_CHECK(receiver->colonies.at(game::id_colony{0}).production_spent == 29);
     DOCTEST_CHECK(receiver->stars.at(location).ignore_combat_ships.test(sender));
     DOCTEST_CHECK(receiver->stars.at(location).officer_id[sender.id] == game::id_leader{7});

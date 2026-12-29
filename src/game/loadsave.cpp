@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "savegame.h"
 
 namespace LOADSAVE {
     char months[12][6];
@@ -974,26 +975,24 @@ namespace LOADSAVE {
     }
 
     void __cdecl Save_Session_Related_Settings() {
-        uint8_t file_buffer[sizeof(MOX::settings)];
+        SAVEGAME::t_settings_bytes file_buffer;
 
         FILE* file = fopen_case(GAME_SETTINGS_FILENAME, "rb");
         if (file != nullptr) {
-            const bool loaded = fread(file_buffer, sizeof(file_buffer), 1, file) == 1;
+            const bool loaded = fread(file_buffer.data(), file_buffer.size(), 1, file) == 1;
             fclose(file);
 
             if (loaded) {
                 RUSS::Assert_Settings();
 
-                // Update the session-related portion of the settings (211 bytes)
-                for (int i = 0; i < 211; ++i) {
-                    file_buffer[i] = ((uint8_t*)&MOX::settings)[i];
-                }
+                const auto bytes = SAVEGAME::Encode_Settings(MOX::settings);
+                std::copy_n(bytes.begin(), SAVEGAME::SESSION_SETTINGS_PREFIX_BYTES, file_buffer.begin());
 
                 RUSS::Assert_Settings();
 
                 file = fopen_case(GAME_SETTINGS_FILENAME, "wb");
                 if (file != nullptr) {
-                    const bool written = fwrite(file_buffer, sizeof(file_buffer), 1, file) == 1;
+                    const bool written = fwrite(file_buffer.data(), file_buffer.size(), 1, file) == 1;
                     const bool closed = fclose(file) == 0;
                     if (written && closed) return;
                 }

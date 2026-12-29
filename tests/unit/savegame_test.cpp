@@ -1107,6 +1107,19 @@ DOCTEST_TEST_CASE("new ship locations encode state and target separately") {
     }
 }
 
+DOCTEST_TEST_CASE("v7 and v8 colony records restore explicit scrap counts, not the older fallback") {
+    std::array<uint8_t, SERIAL::LEGACY_COLONY_BYTES> record{};
+    for (const uint16_t version : {7, 8}) {
+        record.back() = static_cast<uint8_t>(version - 4);
+        SERIAL::Reader_ reader(record.data(), record.size(), "legacy colony underflow", true);
+        s_colony colony{};
+        SERIAL::Read_Colony_With_Id(reader, colony, game::id_colony{0}, version);
+        DOCTEST_REQUIRE_FALSE(reader.Failed());
+        DOCTEST_CHECK(reader.Remaining() == 0);
+        DOCTEST_CHECK(colony.buildings_scrapped_this_turn == version - 4);
+    }
+}
+
 DOCTEST_TEST_CASE("colony codec preserves wide keys and decodes historical planet links") {
     constexpr game::id_planet wide_id{70000};
     s_colony colony{};

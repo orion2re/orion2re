@@ -243,6 +243,7 @@ namespace aidudes {
             }
         }
 
+        const auto colony_slots = game::Colony_Slots(*world);
         while (colony_queue_count > 0) {
             int prev_count = colony_queue_count;
             int i = colony_queue_count - 1;
@@ -359,6 +360,12 @@ namespace aidudes {
                         const auto& colony_planet = world->planets.at(temp_colony->planet_id);
                         const auto& system = ai->stars[colony_planet.star_id];
                         const auto& pressure = system.neighborhood.per_player[player_idx];
+                        // Classic station scoring prices from roster row zero and
+                        // samples arrivals at the queue ordinal, not at its colony.
+                        const auto first = world->colonies.find(colony_slots.front());
+                        auto* price_colony = first == world->colonies.end() ? temp_colony : &first->second;
+                        const auto arrivals_at_row = ai->colonies.find(colony_slots.at(i));
+                        const auto arrivals = arrivals_at_row == ai->colonies.end() ? 0 : arrivals_at_row->second.other_player_arrivals;
                         if (p->surplus_bc > 5 && p->bc > 50) {
                             ind_worth += special::isqrt(special::isqrt(p->bc)) + special::isqrt(p->surplus_bc);
                         }
@@ -374,10 +381,10 @@ namespace aidudes {
 
                                 if (temp_colony->buildings[BUILDING_STAR_FORTRESS] == 0) {
                                     if (p->tech_applications[TECH_APP_STAR_FORTRESS] == TECH_RESEARCH_STATUS_RESEARCHED &&
-                                        COLCALC::Colony_Product_Cost(*world, temp_colony, BUILDING_STAR_FORTRESS) <= (war_level * 2 + 31) * ind_worth) {
+                                        COLCALC::Colony_Product_Cost(*world, price_colony, BUILDING_STAR_FORTRESS) <= (war_level * 2 + 31) * ind_worth) {
                                         star_fortress_candidate = true;
                                         ship_weights[8] = (uint16_t)((pressure.neutral_players_in_range + 2 +
-                                                                         (ai->colonies[current_colony_idx].other_player_arrivals + pressure.hostile_players_in_range) * 2) *
+                                                                         (arrivals + pressure.hostile_players_in_range) * 2) *
                                                                   2 +
                                                               pressure.treaty_partners_in_range) *
                                             2;
@@ -391,9 +398,9 @@ namespace aidudes {
                                 if (temp_colony->buildings[BUILDING_STAR_FORTRESS] == 0 &&
                                     temp_colony->buildings[BUILDING_BATTLESTATION] == 0) {
                                     if (p->tech_applications[TECH_APP_BATTLESTATION] == TECH_RESEARCH_STATUS_RESEARCHED &&
-                                        COLCALC::Colony_Product_Cost(*world, temp_colony, BUILDING_BATTLESTATION) <= cost_threshold_1) {
+                                        COLCALC::Colony_Product_Cost(*world, price_colony, BUILDING_BATTLESTATION) <= cost_threshold_1) {
                                         battlestation_candidate = true;
-                                        ship_weights[7] = (uint16_t)((ai->colonies[current_colony_idx].other_player_arrivals + pressure.hostile_players_in_range) * 2 +
+                                        ship_weights[7] = (uint16_t)((arrivals + pressure.hostile_players_in_range) * 2 +
                                                               pressure.neutral_players_in_range + 2) *
                                                 5 +
                                             pressure.treaty_partners_in_range * 3;
@@ -404,9 +411,9 @@ namespace aidudes {
 
                                     if (temp_colony->buildings[BUILDING_STAR_BASE] == 0) {
                                         if (p->tech_applications[TECH_APP_STAR_BASE] == TECH_RESEARCH_STATUS_RESEARCHED &&
-                                            COLCALC::Colony_Product_Cost(*world, temp_colony, BUILDING_STAR_BASE) <= (war_level * 2 + 35) * ind_worth) {
+                                            COLCALC::Colony_Product_Cost(*world, price_colony, BUILDING_STAR_BASE) <= (war_level * 2 + 35) * ind_worth) {
                                             star_base_candidate = true;
-                                            ship_weights[6] = (uint16_t)(ai->colonies[current_colony_idx].other_player_arrivals + pressure.hostile_players_in_range) * 10 +
+                                            ship_weights[6] = (uint16_t)(arrivals + pressure.hostile_players_in_range) * 10 +
                                                 pressure.treaty_partners_in_range * 4 + 12 +
                                                 pressure.neutral_players_in_range * 6;
                                             if (p->command_points < p->command_points_used) {

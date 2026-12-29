@@ -46,7 +46,7 @@ namespace {
     bool strategic_ship_killed;
     int scroll_draw_count;
     bool satellite_building_removed;
-    int16_t removed_colony_idx;
+    game::id_colony removed_colony_idx = game::NO_COLONY;
     int16_t removed_building_idx;
     bool record_round;
     int16_t round_winner;
@@ -89,7 +89,7 @@ namespace TEST_COMBAT_REPAIR {
         strategic_ship_killed = false;
         scroll_draw_count = 0;
         satellite_building_removed = false;
-        removed_colony_idx = -1;
+        removed_colony_idx = game::NO_COLONY;
         removed_building_idx = -1;
         record_round = false;
         round_trace.clear();
@@ -360,7 +360,7 @@ namespace TEST_COMBINIT {
     bool Satellite_Building_Removed_(
         game::id_colony colony_idx, int16_t building_idx) {
         return satellite_building_removed &&
-            removed_colony_idx == static_cast<int16_t>(colony_idx.id) &&
+            removed_colony_idx == colony_idx &&
             removed_building_idx == building_idx &&
             colonies[colony_idx.id].buildings[building_idx] == 0;
     }
@@ -669,12 +669,11 @@ namespace COMBINIT {
 }
 
 namespace ERICNET {
-    void __cdecl Remove_Building(game::s_game_state&, game::id_colony id, int16_t building_idx) {
-        const auto colony_idx = static_cast<int16_t>(id.id);
+    void __cdecl Remove_Building(game::s_game_state& world, game::id_colony id, int16_t building_idx) {
         satellite_building_removed = true;
-        removed_colony_idx = colony_idx;
+        removed_colony_idx = id;
         removed_building_idx = building_idx;
-        colonies[colony_idx].buildings[building_idx] = 0;
+        world.colonies.at(id).buildings[building_idx] = 0;
     }
 }
 

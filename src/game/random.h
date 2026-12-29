@@ -47,11 +47,16 @@ namespace game_random {
      */
     uint32_t __cdecl Cosmetic_Random(uint32_t max_val);
     template <class T>
-    void Shuffle(std::span<T> values) {
+    void Shuffle(game::s_game_state& world, std::span<T> values) {
         for (uint32_t i = 0; i < values.size(); ++i) {
-            const auto target = i + Random(static_cast<uint32_t>(values.size()) - i) - 1;
+            const auto target = i + Random(world, static_cast<uint32_t>(values.size()) - i) - 1;
             std::swap(values[i], values[target]);
         }
+    }
+
+    template <class T>
+    void Shuffle(std::span<T> values) {
+        Shuffle(game::current_state, values);
     }
 
 } // namespace game_random

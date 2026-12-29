@@ -191,7 +191,7 @@ namespace SHIPS {
                 final_y_scaled = star_height_half + 22;
             } else {
                 int16_t scaled_map_max_y = (int16_t)((int32_t)state.geometry.max_y * 10 / map_scale);
-                if (final_y_scaled > (scaled_map_max_y - (int16_t)MOX::star_height)) {
+                if (final_y_scaled > (scaled_map_max_y - (int16_t)placement.star_height)) {
                     final_y_scaled = scaled_map_max_y - placement.star_height;
                 }
             }
@@ -457,9 +457,9 @@ namespace SHIPS {
 
             if (is_player_ship_moving || show_enemy_move || is_selected) {
                 const auto& position = ship_slots::At(game::current_state, ship_id).position;
-                if (position.kind != game::e_ship_location::at_star) {
-                    int16_t abs_loc = game::Ship_Target_Row(game::current_state, position);
-                    if (abs_loc != game::ANTARES_POSITION) {
+                if (position.kind == game::e_ship_location::in_flight || position.kind == game::e_ship_location::in_wormhole) {
+                    const auto abs_loc = game::Ship_Target_Row(game::current_state, position);
+                    if (abs_loc >= 0 && abs_loc != game::ANTARES_POSITION) {
                         int16_t star_x, star_y;
                         int16_t ship_x, ship_y;
 

@@ -12,7 +12,8 @@ using game::current_state;
 
 namespace COLCALC {
     static void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id);
-    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony, game::id_player new_owner);
+    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony,
+        game::id_player new_owner, game::id_player queued_owner);
     static void Do_Surrender_Star(game::s_game_state& state, game::id_star star, game::id_player old_owner, game::id_player new_owner);
     static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrendering, game::id_player recipient,
         const game::s_tech_grant_context& tech_grant);
@@ -2265,7 +2266,7 @@ namespace COLCALC {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)surrender_id) {
-                Do_Surrender_Colony(state, roster_id, *colony, receiver_key);
+                Do_Surrender_Colony(state, roster_id, *colony, receiver_key, receiver_key);
                 Compute_Star_Colony_Stuff(state, state.stars.at(state.planets.at(colony->planet_id).star_id));
             }
         }
@@ -2692,7 +2693,8 @@ namespace COLCALC {
         });
     }
 
-    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony, game::id_player new_owner_key) {
+    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony,
+        game::id_player new_owner_key, game::id_player queued_owner) {
         const auto old_owner = colony.owner;
 
         // Check for Capitol building and remove it upon surrender
@@ -2715,7 +2717,7 @@ namespace COLCALC {
         Colony_Environmental_Stuff(state, colony);
         invasion::Enforce_Population_Limits_At_Colony(state, colony);
 
-        COLBLDG::Clear_Colony_Queue(state, colony_id);
+        COLBLDG::Clear_Colony_Queue(state, colony_id, queued_owner);
         Recalculate_Colony_And_Player(state, colony_id);
 
         colony.n_turns_existed = 0;
@@ -2740,7 +2742,7 @@ namespace COLCALC {
                 if (colony_idx != game::NO_COLONY) {
                     s_colony& colony = state.colonies.at(colony_idx);
                     if (legacy_world::Encode_Player_Slot(colony.owner) == (int8_t)old_owner) {
-                        Do_Surrender_Colony(state, colony_idx, colony, new_owner_key);
+                        Do_Surrender_Colony(state, colony_idx, colony, new_owner_key, old_owner_key);
                     }
                 }
             }

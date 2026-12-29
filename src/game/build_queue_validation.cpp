@@ -15,7 +15,7 @@ namespace BUILD_QUEUE {
         const auto planet = world->planets.find(colony->planet_id);
         if (planet != world->planets.end()) {
             const auto star = world->stars.find(planet->second.star_id);
-            if (star != world->stars.end() && planet->second.orbit < 5) {
+            if (star != world->stars.end() && planet->second.orbit >= 0 && planet->second.orbit < 5) {
                 static const char* numerals[] = {"I", "II", "III", "IV", "V"};
                 const auto& record = star->second;
                 const std::string star_name(record.name, std::find(record.name, record.name + sizeof(record.name), '\0'));

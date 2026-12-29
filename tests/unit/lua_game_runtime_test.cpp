@@ -22,6 +22,7 @@
 #include "lua/lua_game_internal.h"
 #include "lua/lua_game_setup.h"
 #include "lua/lua_game_ship_identity.h"
+#include "lua/lua_storage.h"
 #include "lua/lua_game_storage_reference.h"
 #include "lua/lua_game_traits.h"
 #include "lua/lua_registry.h"
@@ -1554,7 +1555,20 @@ TEST_CASE("Lua ship handles expire on committed world replacement but not rollba
     CHECK_FALSE(valid(2));
     CHECK_FALSE(lua_compare(lua, 1, 3, LUA_OPEQ));
     REQUIRE(valid(3));
-    CHECK(adapter->read(lua, 1, &saved, &diagnostic) != orion2re::lua::LUA_STORAGE_REFERENCE_OK);
+    REQUIRE(adapter->read(lua, 1, &saved, &diagnostic) == orion2re::lua::LUA_STORAGE_REFERENCE_OK);
+    CHECK(saved.id == game::NO_SHIP.id);
+    CHECK(saved.generation == 0);
+    lua_newtable(lua);
+    lua_pushvalue(lua, 1);
+    lua_setfield(lua, -2, "expired");
+    const orion2re::lua::s_lua_storage_limits limits;
+    std::vector<uint8_t> bytes;
+    REQUIRE(orion2re::lua::Serialize_Storage_With_References(lua, -1, &limits, adapter, &bytes, &diagnostic));
+    lua_pop(lua, 1);
+    REQUIRE(orion2re::lua::Deserialize_Storage_With_References(lua, bytes.data(), bytes.size(), &limits, adapter, &diagnostic));
+    lua_getfield(lua, -1, "expired");
+    CHECK_FALSE(valid(lua_gettop(lua)));
+    CHECK(valid(3)); // The live hull has the same key as the expired handle originally had.
     test_ships::Rows(state).Set_Key_At_Row(0, game::id_ship{90001});
     CHECK_FALSE(valid(3));
 }

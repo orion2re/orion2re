@@ -174,7 +174,7 @@ namespace SAVEGAME {
             writer->Write_Int16(settings->music_driver_id);
             writer->Write_Uint16(settings->version);
             writer->Write_Bytes(reinterpret_cast<const uint8_t*>(settings) + SETTINGS_RESERVED_OFFSET,
-                sizeof(*settings) - SETTINGS_RESERVED_OFFSET);
+                SETTINGS_BYTES - SETTINGS_RESERVED_OFFSET);
         }
 
         void Read_Settings(SERIAL::Reader_* reader, s_settings* settings) {
@@ -227,7 +227,7 @@ namespace SAVEGAME {
             settings->music_driver_id = reader->Read_Int16();
             settings->version = reader->Read_Uint16();
             reader->Read_Bytes(reinterpret_cast<uint8_t*>(settings) + SETTINGS_RESERVED_OFFSET,
-                sizeof(*settings) - SETTINGS_RESERVED_OFFSET);
+                SETTINGS_BYTES - SETTINGS_RESERVED_OFFSET);
         }
 
         void Write_Player(SERIAL::Writer_* writer, const s_player* player, const game::s_game_state& state) {
@@ -1021,6 +1021,18 @@ namespace SAVEGAME {
             return !reader->Failed();
         }
     } // namespace
+
+    t_settings_bytes Encode_Settings(const s_settings& settings) {
+        t_settings_bytes bytes;
+        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "settings overflow");
+        Write_Settings(&writer, &settings);
+        return bytes;
+    }
+
+    void Decode_Settings(const t_settings_bytes& bytes, s_settings& settings) {
+        SERIAL::Reader_ reader(bytes.data(), bytes.size(), "settings underflow");
+        Read_Settings(&reader, &settings);
+    }
 
     std::string Consume_Loaded_Config_Message() {
         if (!pending_loaded_config_message) return {};

@@ -1372,7 +1372,7 @@ namespace NETMOX {
 
         writer.Write_Int32(world.stardate);
         writer.Write_Uint8(static_cast<uint8_t>(sender.id));
-        NETPROTO::Write_Player(writer, world.players.at(sender.id));
+        NETPROTO::Write_Player(writer, world.players.at(sender.id), world);
         if (service) service();
 
         writer.Write_Uint16(static_cast<uint16_t>(world.stars.size()));
@@ -1716,7 +1716,7 @@ namespace NETMOX {
         if (!reader.Require(NETPROTO::PLAYER_BYTES + sizeof(uint16_t))) return false;
 
         auto& player = orders.player;
-        if (!NETPROTO::Read_Player(reader, player)) return false;
+        if (!NETPROTO::Read_Player(reader, player, state)) return false;
 
         const int32_t freight_count = player.settlers_freighted;
         if (freight_count < 0 ||

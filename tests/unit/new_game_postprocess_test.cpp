@@ -2,10 +2,15 @@
 
 #include "doctest/doctest.h"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 
+#include "config/config_loader.h"
 #include "config/mod_manifest.h"
+#include "game/game_origin.h"
+#include "game/leader_serialization.h"
+#include "game/savegame.h"
 #include "game/vfs.h"
 #include "lua/lua_mod_runtime.h"
 #include "lua/lua_registry.h"
@@ -24,14 +29,17 @@ namespace {
         test::s_saved_value<uint8_t> reveal{MAPGEN::starting_reveal_radius};
         test::s_saved_value<int8_t> game_type{MOX::game_type};
         fs::path root;
+        bool config_loaded = false;
         std::unique_ptr<MAPGEN::s_map_generation> generation = std::make_unique<MAPGEN::s_map_generation>();
 
-        s_postprocess_state() {
-            MAPGEN::special_generation_config = {};
-            MAPGEN::planet_generation_config = {};
-            MAPGEN::home_system_config = {};
-            MAPGEN::monster_generation_config = {};
-            MAPGEN::starting_reveal_radius = 0;
+        explicit s_postprocess_state(bool neutral_generation = true) {
+            if (neutral_generation) {
+                MAPGEN::special_generation_config = {};
+                MAPGEN::planet_generation_config = {};
+                MAPGEN::home_system_config = {};
+                MAPGEN::monster_generation_config = {};
+                MAPGEN::starting_reveal_radius = 0;
+            }
             MOX::game_type = 0;
             auto& world = game::current_state;
             world.geometry.max_x = 506;
@@ -98,16 +106,16 @@ namespace {
 
         ~s_postprocess_state() {
             orion2re::lua::Reset_Mod_Runtimes();
+            if (config_loaded) config::Shutdown_Config_Loader();
             vfs::Shutdown();
             std::error_code error;
             fs::remove_all(root, error);
         }
 
-        void Install_Postprocessor(const char* script = nullptr) {
+        void Install_Postprocessor(const char* script = nullptr, bool load_config = false) {
             const std::string id = "postprocess_probe";
-            static unsigned int next_id;
             root = fs::temp_directory_path() /
-                ("orion2re-postprocess-" + std::to_string(next_id++));
+                ("orion2re-postprocess-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
             const fs::path package_dir = root / "data" / "mods" / id;
             fs::create_directories(package_dir);
             {
@@ -127,6 +135,23 @@ end)
                 REQUIRE(file.good());
             }
             REQUIRE(vfs::Init(root.string().c_str()) == 1);
+            if (load_config) {
+                const auto write = [](const fs::path& path, const char* text) {
+                    std::ofstream file(path);
+                    file << text;
+                    REQUIRE(file.good());
+                };
+                write(package_dir / "mod.json5", R"({id:'postprocess_probe',name:'Postprocess probe',version:'1.0.0',
+                    requires:{engine:'>=2.0.0'},config:'main.cfg',lua:{api:1,storage_version:1}})");
+                write(package_dir / "main.cfg", "");
+                write(root / "data/orion2re.cfg", "enable postprocess_probe;\n");
+                config::s_effective_config effective;
+                config::s_cfg_diagnostic diagnostic;
+                bool loaded = false;
+                config_loaded = true;
+                REQUIRE_MESSAGE(config::Load_Startup_Config("orion2re.cfg", "base_game", &effective, &loaded, &diagnostic), diagnostic.message);
+                return;
+            }
             auto* transaction = vfs::Begin_Mount_Transaction();
             REQUIRE(transaction != nullptr);
             std::string diagnostic;
@@ -152,6 +177,67 @@ end)
         }
     };
 } // namespace
+
+TEST_CASE("postprocess leader copies and expired draft ship handles survive a full save and reload") {
+    s_postprocess_state fixture(false);
+    test::s_saved_value saved_map(game::current_session.map);
+    test::s_saved_value saved_origin(game_origin::state);
+    auto& world = game::current_state;
+    game::current_session.map.cur_map_scale = game::current_session.map.max_map_scale = 1;
+    const game::id_ship source_key{90000};
+    s_ship_data source{};
+    source.id = source_key;
+    source.owner = factions::From_Player(game::id_player{0});
+    source.position.Set({game::e_ship_location::at_star, game::id_star{0}});
+    ship_slots::Resize(world, 1);
+    ship_slots::Put(world, 0, source);
+    world.next_ship_id = source_key.id + 1;
+    fixture.Install_Postprocessor(R"lua(
+events.on("new_game.postprocess", function()
+  local original = game.systems:get(2)
+  local system = game.systems:copy(original)
+  for _, planet in ipairs(original.planets:all()) do
+    game.planets:copy(planet, system, planet.orbit)
+  end
+  local hero = game.leaders:copy(game.leaders:get(34), game.leaders:get(19), system)
+  assert(hero.valid and hero.id == 19)
+  local ship = game.ships:copy(game.ships:get(90000), system)
+  assert(ship.valid)
+  storage.draft_ship = ship
+  storage.ship_key = ship.id
+end)
+events.on("game.loaded", function()
+  assert(storage.draft_ship ~= nil and not storage.draft_ship.valid)
+  assert(game.ships:get(storage.ship_key).valid)
+end)
+)lua", true);
+    bool invoked = false;
+    std::string diagnostic;
+    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, fixture.generation.get()), diagnostic);
+    REQUIRE(invoked);
+    REQUIRE(world.leaders[19].id == game::id_leader{19});
+    REQUIRE(world.leaders[19].status == 5);
+    const auto copied_leader = world.leaders[19];
+    const game::id_ship copied_ship{source_key.id + 1};
+    REQUIRE(world.ships.contains(copied_ship));
+
+    const auto round_trip = [&] {
+        std::vector<uint8_t> bytes(SAVEGAME::BUFFER_CAPACITY);
+        SERIAL::Writer_ writer(bytes.data(), bytes.size(), "postprocess save overflow");
+        constexpr char description[sizeof(SAVEGAME::s_metadata::description)] = "Postprocess round trip";
+        REQUIRE_MESSAGE(SAVEGAME::Write_Game(&writer, description, world.random_seed, &diagnostic), diagnostic);
+        SERIAL::Reader_ reader(bytes.data(), writer.Length(), "postprocess save underflow", true);
+        SAVEGAME::s_metadata metadata{};
+        s_settings settings{};
+        uint32_t seed = 0;
+        REQUIRE_MESSAGE(SAVEGAME::Read_Game(&reader, &metadata, &settings, &seed, &diagnostic), diagnostic);
+        CHECK(reader.Remaining() == 0);
+        CHECK(world.leaders[19] == copied_leader);
+        CHECK(world.ships.contains(copied_ship));
+    };
+    round_trip();
+    round_trip(); // A restored expired proxy must itself remain serializable.
+}
 
 TEST_CASE("postprocessing copies finalized systems without duplicating removed heroes") {
     for (bool remove_heroes : {false, true}) {
@@ -195,6 +281,19 @@ TEST_CASE("postprocessing copies finalized systems without duplicating removed h
         CHECK(source_hero_count == (remove_heroes ? 1 : 2));
         CHECK(marooned_count == (remove_heroes ? 0 : 2));
         CHECK(cache_count == (remove_heroes ? 2 : 0));
+        if (!remove_heroes) {
+            const game::id_leader copied{19};
+            REQUIRE(world.leaders.at(copied.id).id == copied);
+            REQUIRE(world.leaders.at(copied.id).status == 5);
+            std::array<uint8_t, MAX_LEADERS * SERIAL::LEADER_BYTES> bytes{};
+            SERIAL::Writer_ writer(bytes.data(), bytes.size(), "leader save overflow");
+            SERIAL::Write_Leader_State(world, writer);
+            SERIAL::Reader_ reader(bytes.data(), writer.Length(), "leader save underflow", true);
+            auto restored = std::make_unique<game::s_game_state>();
+            REQUIRE(SERIAL::Read_Leader_State(*restored, reader));
+            CHECK(restored->leaders.at(copied.id) == world.leaders.at(copied.id));
+            CHECK(reader.Remaining() == 0);
+        }
         if (remove_heroes) {
             CHECK(game::current_state.leaders[34].status == -1);
             CHECK(game::current_state.leaders[34].employer == game::NO_PLAYER);
@@ -220,6 +319,33 @@ end)
     std::string diagnostic;
     REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()), diagnostic);
     CHECK(invoked);
+}
+
+TEST_CASE("Lua colony deletion moves the last slot without changing survivor identities") {
+    s_postprocess_state state;
+    auto& world = game::current_state;
+    const game::id_planet removed_planet{2};
+    const auto removed = game::Create_Colony(world, {.owner = game::id_player{0}, .planet_id = removed_planet});
+    REQUIRE(removed == game::id_colony{2});
+    world.planets.at(removed_planet).colony_id = *removed;
+    world.colony_slots = {game::id_colony{2}, game::id_colony{0}, game::id_colony{1}};
+    state.Install_Postprocessor(R"lua(
+events.on("new_game.postprocess", function()
+  local colonies = game.colonies:all()
+  local first, middle, last = colonies[1], colonies[2], colonies[3]
+  first.planet:delete()
+  local remaining = game.colonies:all()
+  assert(#remaining == 2 and remaining[1] == last and remaining[2] == middle)
+  assert(not first.valid and last.id == 1 and middle.id == 0)
+end)
+)lua");
+    bool invoked = false;
+    std::string diagnostic;
+    REQUIRE_MESSAGE(MAPGEN::Apply_Lua_New_Game_Postprocess(&invoked, &diagnostic, state.generation.get()), diagnostic);
+    CHECK(invoked);
+    CHECK_FALSE(world.colonies.contains(*removed));
+    CHECK((world.colony_slots == std::vector{game::id_colony{1}, game::id_colony{0}}));
+    CHECK(world.planets.at(game::id_planet{1}).colony_id == game::id_colony{1});
 }
 
 TEST_CASE("a retried galaxy draft cannot reuse a rejected topology handle") {

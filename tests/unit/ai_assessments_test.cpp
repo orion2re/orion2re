@@ -849,7 +849,7 @@ DOCTEST_TEST_CASE("system demand choice and acceptance retain identity across mo
     }
 }
 
-DOCTEST_TEST_CASE("government grants reprice templates without redesigning or changing refit charges") {
+DOCTEST_TEST_CASE("government grants leave existing templates, builds and refits priced as before") {
     test::s_game_state fixture;
     test::s_saved_array saved_hulls{TECHDATA::hull_data};
     test::s_saved_array saved_drives{TECHDATA::drives};
@@ -892,10 +892,8 @@ DOCTEST_TEST_CASE("government grants reprice templates without redesigning or ch
             const auto seed = game_random::Get_Random_Seed();
             const auto live_player = game::current_state.players[0];
             COLCALC::Player_Gets_Tech_App(*world, &player, app, {.combat_x = -1000});
-            auto expected = before;
-            expected.cost = strategic ? 150 : 100;
-            DOCTEST_CHECK(design == expected);
-            DOCTEST_CHECK(world->ships.at(building).d == expected);
+            DOCTEST_CHECK(design == before);
+            DOCTEST_CHECK(world->ships.at(building).d == before);
             DOCTEST_CHECK(world->ships.at(refitting).d.cost == 17);
             DOCTEST_CHECK(player.ship_designs[1] == s_ship_design{});
             DOCTEST_CHECK(player.traits[TRAIT_CURRENT_GOVERNMENT] == government);
@@ -2181,6 +2179,8 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
 
 DOCTEST_TEST_CASE("officer offers accept, decline and release only against the approved world") {
     test::s_game_state fixture;
+    test::s_saved_value keep_timer{OFFICER::rejected_offer_keeps_timer};
+    OFFICER::rejected_offer_keeps_timer = 1;
     auto world = std::make_unique<game::s_game_state>();
     constexpr game::id_player owner{0};
     constexpr game::id_leader captain{1};
@@ -2193,6 +2193,7 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     leader.status = -1;
     player.bc = 10000;
     player.officer_for_hire = captain;
+    player.stardate_last_offered_hero = 35004;
     const auto live = std::make_unique<game::s_game_state>(game::current_state);
     const auto quote = OFFICER::Plan_Hire(*world, owner, captain, true);
     DOCTEST_REQUIRE(quote);
@@ -2201,6 +2202,12 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     DOCTEST_REQUIRE(OFFICER::Apply_Hire(*declined, *quote, false, context));
     DOCTEST_CHECK(declined->players[owner.id].bc == 10000);
     DOCTEST_CHECK(declined->leaders[captain.id].status == 4);
+    DOCTEST_CHECK((declined->players[owner.id].stardate_last_offered_hero == 35004));
+    auto legacy_accept = std::make_unique<game::s_game_state>(*world);
+    OFFICER::rejected_offer_keeps_timer = 0;
+    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*legacy_accept, *quote, true, context));
+    DOCTEST_CHECK((legacy_accept->players[owner.id].stardate_last_offered_hero == 35004));
+    OFFICER::rejected_offer_keeps_timer = 1;
     ++leader.xp;
     DOCTEST_CHECK_FALSE(OFFICER::Apply_Hire(*world, *quote, true, context));
     DOCTEST_CHECK(player.officer_for_hire == captain);
@@ -2208,6 +2215,7 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     DOCTEST_REQUIRE(OFFICER::Apply_Hire(*world, *quote, true, context));
     DOCTEST_CHECK(player.bc == 10000 - quote->cost);
     DOCTEST_CHECK(player.officer_for_hire == game::NO_LEADER);
+    DOCTEST_CHECK((player.stardate_last_offered_hero == 35011));
     const auto release = OFFICER::Plan_Release(*world, captain);
     DOCTEST_REQUIRE(release);
     DOCTEST_REQUIRE(OFFICER::Apply_Release(*world, *release, true, false));
@@ -3367,7 +3375,43 @@ DOCTEST_TEST_CASE("star assessments name treaty partners and hostile players by 
     DOCTEST_CHECK(assessment.covering_colony_count == 1);
 }
 
+DOCTEST_TEST_CASE("queued hull exchange at the ship cap uses a fresh key without extra credit") {
+    auto world = std::make_unique<game::s_game_state>();
+    world->player_count = 2;
+    const game::id_player owner{0};
+    const auto star = game::Create_Star(*world);
+    DOCTEST_REQUIRE(star);
+    const auto planet = game::Create_Planet(*world, {.star_id = *star});
+    DOCTEST_REQUIRE(planet);
+    const auto colony = game::Create_Colony(*world, {.owner = owner, .planet_id = *planet});
+    DOCTEST_REQUIRE(colony);
+    ship_slots::Resize(*world, MAX_SHIPS);
+    for (uint32_t row = 0; row < MAX_SHIPS; ++row) {
+        s_ship_data hull{};
+        hull.id = game::id_ship{row};
+        hull.owner = factions::From_Player(owner);
+        hull.status = row == 0 ? 6 : 0;
+        hull.position.Set({game::e_ship_location::at_star, *star});
+        ship_slots::Put(*world, row, hull);
+    }
+    world->creation_budget.enabled = true;
+    world->creation_budget.peer = owner;
+    world->creation_budget.ship_id_floor = world->next_ship_id = MAX_SHIPS;
+    const game::id_ship old{0};
+    const s_ship_design design{};
+    DOCTEST_CHECK(COLBLDG::Create_Ship_From_Design(*world, owner, &design, *colony, false) == game::NO_SHIP);
+    const auto replacement = COLBLDG::Create_Ship_From_Design(*world, owner, &design, *colony, false, old);
+    DOCTEST_REQUIRE(replacement != game::NO_SHIP);
+    DOCTEST_CHECK(replacement != old);
+    DOCTEST_CHECK(world->ship_slots.front() == replacement);
+    DOCTEST_CHECK_FALSE(world->ships.contains(old));
+    DOCTEST_CHECK(entity_allocation::Ship_Count(*world) == MAX_SHIPS);
+    DOCTEST_CHECK(world->creation_budget.ships[owner.id] == 0);
+    DOCTEST_CHECK(entity_allocation::Valid(*world, world->creation_budget));
+}
+
 DOCTEST_TEST_CASE("AI strength lookup does not narrow a ship identity to a legacy index") {
+    test::s_game_state fixture;
     AIDATA::s_state ai;
     constexpr id_ship ship_id = Ship_Id(0x12345678u);
     ai.ships[ship_id].strengths[1] = 123;

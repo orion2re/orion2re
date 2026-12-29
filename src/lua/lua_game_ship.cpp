@@ -65,7 +65,7 @@ namespace orion2re::lua::game::internal {
 
         s_ship_data* Resolve_Ship_(lua_State* lua_state, const s_ship_proxy* proxy) {
             auto& world = Map_Invocation_World(lua_state);
-            if (!proxy || proxy->world != Ship_World_For_Invocation(lua_state) || !Ship_Roster_Valid_(world)) return nullptr;
+            if (!proxy || proxy->key == NO_SHIP || proxy->world != Ship_World_For_Invocation(lua_state) || !Ship_Roster_Valid_(world)) return nullptr;
             const auto ship_entry = world.ships.find(proxy->key);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             return ship && Ship_Active_(*ship) ? ship : nullptr;
@@ -587,11 +587,13 @@ namespace orion2re::lua::game::internal {
         s_lua_storage_reference* reference) {
         const auto* proxy = static_cast<s_ship_proxy*>(
             luaL_testudata(lua_state, index, SHIP_METATABLE_));
-        if (proxy == nullptr || reference == nullptr || proxy->world != Ship_World_For_Invocation(lua_state) ||
-            (proxy->key == NO_SHIP && proxy->generation == 0)) {
-            return false;
+        if (!proxy || !reference) return false;
+        if (proxy->world != Ship_World_For_Invocation(lua_state)) {
+            reference->id = NO_SHIP.id;
+            reference->generation = 0;
+            return true;
         }
-        reference->id = proxy->key == NO_SHIP ? int64_t{proxy->legacy_row} : int64_t{proxy->key.id};
+        reference->id = proxy->key == NO_SHIP && proxy->generation != 0 ? int64_t{proxy->legacy_row} : int64_t{proxy->key.id};
         reference->generation = proxy->generation;
         return true;
     }

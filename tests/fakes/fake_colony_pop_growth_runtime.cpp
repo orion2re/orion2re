@@ -418,16 +418,14 @@ namespace BUILD_QUEUE {
 }
 
 namespace COLBLDG {
-    void __cdecl Clear_Colony_Queue(game::s_game_state&, game::id_colony id, game::id_player) {
-        const auto colony = static_cast<int16_t>(id.id);
-        TEST_COLONY_POP_GROWTH::services.queues.push_back(colony);
-        for (int slot = 0; slot < 7; ++slot) {
-            test_colonies::Record(colony).producing[slot] = COLONY_PRODUCTION_NONE;
-        }
+    void __cdecl Clear_Colony_Queue(game::s_game_state& world, game::id_colony id, game::id_player owner) {
+        TEST_COLONY_POP_GROWTH::services.queues.push_back(id);
+        TEST_COLONY_POP_GROWTH::services.queue_owners.push_back(owner);
+        std::ranges::fill(world.colonies.at(id).producing, COLONY_PRODUCTION_NONE);
     }
 
     game::id_ship Create_Ship(game::id_player player, int16_t design, game::id_colony colony) {
-        TEST_COLONY_POP_GROWTH::services.creations.push_back({static_cast<int16_t>(player.id), design, static_cast<int16_t>(colony.id)});
+        TEST_COLONY_POP_GROWTH::services.creations.push_back({player.id, design, colony.id});
         return game::NO_SHIP;
     }
 

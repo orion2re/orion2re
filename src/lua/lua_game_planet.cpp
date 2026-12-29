@@ -159,8 +159,17 @@ namespace orion2re::lua::game::internal {
                     officer = ::game::NO_LEADER;
                 }
             }
+            // Preserve the legacy swap-with-last traversal without moving any
+            // surviving colony's identity or planet link.
+            auto slots = ::game::Colony_Slots(world);
+            const auto removed = std::ranges::find(slots, colony_id);
+            const auto last = std::find_if(slots.rbegin(), slots.rend(), [](id_colony key) { return key != NO_COLONY; });
             planet->colony_id = NO_COLONY;
             entity_allocation::Erase_Colony(world, colony_id);
+            *removed = *last;
+            *last = NO_COLONY;
+            if (last == slots.rbegin()) slots.pop_back();
+            world.colony_slots = std::move(slots);
             return true;
         }
 

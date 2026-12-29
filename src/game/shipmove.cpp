@@ -1172,10 +1172,20 @@ namespace SHIPMOVE {
 
         auto* leader = &world.leaders.at(key.id);
         auto* source = game::Find_Leader_Ship(world, *leader);
-        const auto source_officer = source ? source->officer_id : game::NO_LEADER;
-        const auto target_officer = target ? target->officer_id : game::NO_LEADER;
-
-        const auto prior_leader = *leader;
+        const struct s_restore_assignment {
+            s_leader_data& leader;
+            s_leader_data prior_leader;
+            s_ship_data* source;
+            s_ship_data* target;
+            game::id_leader source_officer;
+            game::id_leader target_officer;
+            ~s_restore_assignment() {
+                if (source) source->officer_id = source_officer;
+                if (target) target->officer_id = target_officer;
+                leader = prior_leader;
+            }
+        } restore{*leader, *leader, source, target, source ? source->officer_id : game::NO_LEADER,
+            target ? target->officer_id : game::NO_LEADER};
         if (source) source->officer_id = game::NO_LEADER;
         if (target) {
             target->officer_id = key;
@@ -1202,10 +1212,6 @@ namespace SHIPMOVE {
                 Evaluate_Ship_Movement(world, target_list, destination, &target_info, nullptr);
             }
         }
-
-        if (source) source->officer_id = source_officer;
-        if (target) target->officer_id = target_officer;
-        *leader = prior_leader;
 
         return {
             Fleet_Route_Warning(source_list.empty() ? nullptr : source_list.front(), source_info),
