@@ -132,7 +132,6 @@ namespace CMBTMIS {
     void Retarget_Missile(const game::s_game_state& world, game::s_combat_context& combat, int16_t missile_idx);
 
     /** Clears transient pursuit observations at the start of a tactical battle. */
-    void Reset_Fighter_Pursuit_History();
 
     /** Observes pursuit progress and reconsiders a sortie once per combat round. */
     void Reconsider_Fighter_Target(int16_t missile_idx);

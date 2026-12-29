@@ -31,7 +31,7 @@ namespace TEST_FIGHTER_RETARGETING {
         players = ::player_roster::Make_Roster();
         memset(TECHDATA::weapons, 0, sizeof(TECHDATA::weapons));
         memset(target_ranges, 0, sizeof(target_ranges));
-        CMBTMIS::Reset_Fighter_Pursuit_History();
+        CMBTMIS::Reset_Fighter_Pursuit_History(game::current_combat);
         MOX::combat_turn = 0;
         MOX::apply_damage_to_planet = 1;
         CMBTMIS::missile_cross_round_merge = true;
@@ -1051,7 +1051,7 @@ DOCTEST_TEST_CASE("pursuit observations reset for a new battle") {
         CMBTMIS::Reconsider_Fighter_Target(0);
     }
     DOCTEST_CHECK(MOX::missile[0].target_unit_idx == 1);
-    CMBTMIS::Reset_Fighter_Pursuit_History();
+    CMBTMIS::Reset_Fighter_Pursuit_History(game::current_combat);
     MOX::combat_turn = 0;
     MOX::missile[0].target_unit_idx = 2;
     CMBTMIS::Reconsider_Fighter_Target(0);

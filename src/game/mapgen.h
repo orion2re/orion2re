@@ -32,8 +32,6 @@ namespace MAPGEN {
         int16_t scale;
         int16_t star_width = 37;
         int16_t star_height = 37;
-        int16_t name_width = 40;
-        bool allow_monster_specials = true;
     };
 
     struct s_galaxy_preset {
@@ -46,12 +44,6 @@ namespace MAPGEN {
     };
 
     std::optional<s_galaxy_preset> Resolve_Galaxy_Preset(int16_t galaxy_size);
-
-    // One native layout attempt using existing bounds, nebula records and prepared names.
-    // If nebulas are present their shared mask assets must already be loaded.
-    // On failure the draft may be partial; the caller can discard it or retry.
-    bool Generate_Galaxy_Layout(game::s_game_state& state, s_map_generation& generation,
-        const s_layout_parameters& parameters);
 
 
     uint8_t Generate_Max_Farms(const s_planet_data& planet, const s_star_data& star);
@@ -67,15 +59,6 @@ namespace MAPGEN {
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age, std::span<const s_nebula> nebulas,
         bool* companion_star = nullptr);
     constexpr int32_t STAR_NAME_COUNT = 829;
-    using s_star_vocabulary = std::array<std::array<char, 15>, STAR_NAME_COUNT>;
-
-    struct s_nebula_extent { int16_t width; int16_t height; };
-
-    // Prepare the bounds, shuffled names and optional nebulas before fitting a detached layout.
-    // The extent is the type-zero base sprite size used by classic placement. The probe masks
-    // must already be loaded when nebula generation is requested. Failure leaves the inputs intact.
-    std::optional<s_galaxy_preset> Prepare_Native_Galaxy(game::s_game_state& state, s_map_generation& generation,
-        const s_star_vocabulary& vocabulary, std::optional<s_nebula_extent> nebula_extent = std::nullopt);
     struct s_map_layout {
         uint8_t automatic;
         uint16_t width;
@@ -220,7 +203,7 @@ namespace MAPGEN {
     void Generate_Star_Special(game::s_game_state& state, int16_t star_idx, s_generation_rolls& rolls);
     // Populate one already laid-out, empty system. This does not assign homeworlds.
     void Populate_Planetary_System(game::s_game_state& state, int16_t row, s_generation_rolls& rolls,
-        bool allow_monster_specials, bool live_generation);
+        bool allow_monster_specials);
     /** Re-rolls black holes that overlap nebulae into habitable stars. */
     void Black_Hole_Fix(game::s_game_state& state, int16_t galaxy_age);
 
@@ -243,8 +226,6 @@ namespace MAPGEN {
 
     /** Applies configured transformations that require a completed new-game galaxy. */
     bool __cdecl Finalize_Configured_New_Game(bool* succeeded = nullptr, const s_map_generation* generation = nullptr);
-    // Apply native configured transformations and starting reveal without invoking Lua.
-    bool Finalize_Native_Galaxy(game::s_game_state& state);
 
     /** Runs the selected galaxy generator over disposable construction state. */
     bool __cdecl Apply_Lua_Galaxy_Generator(

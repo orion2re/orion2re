@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "combat_fleets.h"
 #include "legacy_ids.h"
+#include "missile_tracking.h"
 #include "player_roster.h"
 #include "ship_location_queries.h"
 #include "string_overrides.h"
@@ -542,7 +543,7 @@ namespace COMBINIT {
 
             MOX::missile = (s_missile*)allocate::Allocate_Next_Block(MOX::screen_seg, kCombatMissileBytes);
             struct_::Clear_Structure(MOX::missile, kCombatMissileBytes);
-            CMBTMIS::Reset_Fighter_Pursuit_History();
+            CMBTMIS::Reset_Fighter_Pursuit_History(combat);
             RUSS::Mox_Update();
 
             MOX::level_symbol_seg = farload::Far_Reload_Next("combat.lbx", 0x2A, MOX::screen_seg);

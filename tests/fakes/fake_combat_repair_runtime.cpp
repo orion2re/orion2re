@@ -5,7 +5,7 @@
 #include "../fixtures/planet_roster.h"
 
 namespace CMBTMIS {
-    void Reset_Fighter_Pursuit_History() {}
+    void Reset_Fighter_Pursuit_History(game::s_combat_context&) {}
 } // namespace CMBTMIS
 
 void Legacy_Qsort(void* base, size_t count, size_t width, legacy_qsort_compare compare) {

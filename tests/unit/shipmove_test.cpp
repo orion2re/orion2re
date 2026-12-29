@@ -426,7 +426,7 @@ DOCTEST_TEST_CASE("Antares portal orders survive ETA updates, arrival and live-s
     test_stars::Record(0).ignore_combat_ships = game::player_bitmap::From_Byte(1);
     SHIPMOVE::Reset_Needless_Ignore_Combat_Ships_Flags(state);
     DOCTEST_CHECK(test_stars::Record(0).ignore_combat_ships.none());
-    lostship::Lose_Out_Of_Range_Ships();
+    lostship::Lose_Out_Of_Range_Ships(game::current_state);
     DOCTEST_CHECK((ship.status == 0));
 }
 

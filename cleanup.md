@@ -834,6 +834,64 @@ publication, and the order and count of ground combat draws.
 | 374 | `line.h` | Drawing interfaces only. |
 | 375 | `list.cpp` | Keep live list rendering and selection. |
 
+### Inventory pass 9: rows 376–425
+
+Reviewed against `96c4679d`. Native layout follows the production setup path;
+Lua candidate processing, actual UI and network servicing remain in place.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 376 | `list.h` | List rendering and selection interface. |
+| 377 | `loader.cpp` | Keep resource loading, buffer lifetimes and startup service calls. |
+| 378 | `loader.h` | Resource loader declarations unchanged. |
+| 379 | `loadsave.cpp` | Keep live file, settings and save/load popup orchestration. |
+| 380 | `loadsave.h` | Save/load screen interface unchanged. |
+| 381 | `loadsave_config.cpp` | Installed popup configuration. |
+| 382 | `lostship.cpp` | Remove the test-only implicit loss wrapper; next turn already passes its world. |
+| 383 | `lostship.h` | Keep the world-taking loss operation. |
+| 384 | `mainmenu.cpp` | Keep menu, input, animation and dialog checkpoints. |
+| 385 | `mainmenu.h` | Menu UI interface unchanged. |
+| 386 | `mainmenu_config.cpp` | Menu resource settings. |
+| 387 | `mainpups.cpp` | Keep live dialogs, combat displays and screen restoration. |
+| 388 | `mainpups.h` | Live popup and display interfaces unchanged. |
+| 389 | `mainscr.cpp` | Retain map rendering, input and actual order orchestration. |
+| 390 | `mainscr.h` | Keep live map and session interfaces. |
+| 391 | `mainscr2.cpp` | Map presentation and existing explicit distance query unchanged. |
+| 392 | `mainscr2.h` | Map screen declarations only. |
+| 393 | `mainscr_config.cpp` | Installed map presentation settings. |
+| 394 | `mainscr_debug.cpp` | Debug display of the authoritative game. |
+| 395 | `mainscr_hotkeys.cpp` | Keep live keyboard actions. |
+| 396 | `mainscr_hud.cpp` | Live player/status presentation. |
+| 397 | `mainscr_main.cpp` | Keep input, saves, session transitions and redraw checkpoints. |
+| 398 | `mainscr_network.cpp` | Keep packet/session dispatch and existing cache-resource check. |
+| 399 | `mainscr_view.cpp` | Keep camera, zoom and map handoff state at the screen. |
+| 400 | `maintain.cpp` | Use direct building eligibility rules for the three existing scrap phases; retain scans, ties and refunds. |
+| 401 | `maintain.h` | Maintenance rules already take the relevant game state. |
+| 402 | `maintain_config.cpp` | Installed maintenance settings. |
+| 403 | `map_scale.h` | Preserve scale, rounding and coordinate helpers. |
+| 404 | `mapgen.cpp` | Remove unused native-only finalization and the alternate per-system service switch. Keep Lua candidate transforms and shared planet rules. |
+| 405 | `mapgen.h` | Remove detached layout and finalization APIs; retain production setup, rule and Lua interfaces. |
+| 406 | `mapgen_config.cpp` | Keep installed generation settings and validation. |
+| 407 | `mapgen_layout.cpp` | Remove the test-only alternate generator and nullable UI workspace. Service nebula placement directly and retain existing live retries, font measurements and draw order. |
+| 408 | `mapgen_names.cpp` | Keep shuffled name data and its Lua lookup. |
+| 409 | `message_data.h` | Durable message records, not a driver. |
+| 410 | `misc.cpp` | Keep real rendering callbacks and transition timing. |
+| 411 | `misc.h` | Live presentation/runtime interfaces unchanged. |
+| 412 | `missile_rules.cpp` | Keep explicit combat calculations and their existing tactical callers. |
+| 413 | `missile_tracking.cpp` | Drop implicit fighter-history clear/reset wrappers; preserve pursuit, retargeting, and motion. |
+| 414 | `missile_tracking.h` | History operations take the combat arena. |
+| 415 | `mouse.cpp` | Live pointer input and cursor presentation. |
+| 416 | `mouse.h` | Real input and cursor API unchanged. |
+| 417 | `mouse_wheel.cpp` | Keep platform event buffering. |
+| 418 | `movebox.cpp` | Keep live map/fleet box hit testing and drawing. |
+| 419 | `movebox.h` | Map box UI interface unchanged. |
+| 420 | `mox.cpp` | Storage for runtime and presentation state. |
+| 421 | `mox.h` | Retain compatibility aliases to the single session and arena. |
+| 422 | `mox2.cpp` | Keep application, resource, seed setup and real UI update callbacks. |
+| 423 | `mox2.h` | Keep runtime and UI lifecycle interfaces. |
+| 424 | `mox2_config.cpp` | Installed exit-message setting. |
+| 425 | `msg.cpp` | Keep explicit queue, notice and diplomacy rules alongside live rendering and input. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

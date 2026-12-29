@@ -4,12 +4,12 @@
 #include "ship_ids.h"
 
 namespace maintain {
+    enum class e_building_scrap_phase { nonessential, upkeep, all_but_capitol };
+
     static void Kill_Research_Buildings(game::s_game_state& state, s_player* player);
-    static void Kill_Buildings(game::s_game_state& state, s_player* player, bool(*can_scrap)(int16_t));
+    static void Kill_Buildings(game::s_game_state& state, s_player* player, e_building_scrap_phase phase);
     static void Kill_Spy(game::s_game_state& state, s_player* player);
     static void Kill_Leaders(game::s_game_state& state, s_player* player);
-    static bool Phase2_Building(int16_t building_idx);
-    static bool All_But_Capitol(int16_t building_idx);
 
     uint8_t research_building_table[4] = {
         BUILDING_AUTOLAB,
@@ -111,7 +111,7 @@ namespace maintain {
             kill_ships(0, 1, SHIP_TYPE_COMBAT);
         }
 
-        Kill_Buildings(state, player, Phase1_Building);
+        Kill_Buildings(state, player, e_building_scrap_phase::nonessential);
         kill_ships(1, 1, SHIP_TYPE_OUTPOST);
         kill_ships(1, 0, SHIP_TYPE_OUTPOST);
         kill_ships(0, 1, SHIP_TYPE_OUTPOST);
@@ -120,7 +120,7 @@ namespace maintain {
         kill_ships(1, 1, SHIP_TYPE_COMBAT);
         kill_ships(0, 1, SHIP_TYPE_TRANSPORT);
         kill_ships(0, 1, SHIP_TYPE_COMBAT);
-        Kill_Buildings(state, player, Phase2_Building);
+        Kill_Buildings(state, player, e_building_scrap_phase::upkeep);
         kill_ships(1, 0, SHIP_TYPE_TRANSPORT);
         kill_ships(0, 0, SHIP_TYPE_TRANSPORT);
         kill_ships(1, 1, SHIP_TYPE_COLONY);
@@ -131,16 +131,17 @@ namespace maintain {
         kill_ships(1, 0, SHIP_TYPE_COMBAT);
         kill_ships(0, 0, SHIP_TYPE_COMBAT);
         Kill_Leaders(state, player);
-        Kill_Buildings(state, player, All_But_Capitol);
+        Kill_Buildings(state, player, e_building_scrap_phase::all_but_capitol);
 
     }
 
-    static bool Phase2_Building(int16_t building_idx) {
-        return TECHDATA::buildings[building_idx].maintenance > 0;
-    }
-
-    static bool All_But_Capitol(int16_t building_idx) {
-        return building_idx != BUILDING_CAPITOL;
+    static bool Can_Scrap_Building(int16_t building_idx, e_building_scrap_phase phase) {
+        switch (phase) {
+            case e_building_scrap_phase::nonessential: return Phase1_Building(building_idx);
+            case e_building_scrap_phase::upkeep: return TECHDATA::buildings[building_idx].maintenance > 0;
+            case e_building_scrap_phase::all_but_capitol: return building_idx != BUILDING_CAPITOL;
+        }
+        return false;
     }
 
     /**
@@ -329,7 +330,7 @@ namespace maintain {
         return worth;
     }
 
-    static void Kill_Buildings(game::s_game_state& state, s_player* player, bool(*can_scrap)(int16_t)) {
+    static void Kill_Buildings(game::s_game_state& state, s_player* player, e_building_scrap_phase phase) {
         int16_t player_idx = (int16_t)(player->id.id);
         bool no_more_buildings = false;
 
@@ -343,7 +344,7 @@ namespace maintain {
                 s_colony* col = &roster_colony;
                 if (legacy_world::Encode_Player_Slot(col->owner) == (int8_t)player_idx) {
                     for (int32_t building_idx = 0; building_idx < (int32_t)(sizeof(col->buildings) / sizeof(col->buildings[0])); ++building_idx) {
-                        if (col->buildings[building_idx] != 0 && can_scrap((int16_t)building_idx)) {
+                        if (col->buildings[building_idx] != 0 && Can_Scrap_Building((int16_t)building_idx, phase)) {
                             int32_t worth = Building_Worth(state, col, (int16_t)building_idx);
                             if (worth < min_worth) {
                                 min_worth = worth;

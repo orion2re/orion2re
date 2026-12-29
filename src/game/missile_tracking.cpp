@@ -45,10 +45,6 @@ namespace CMBTMIS {
         if (entry->failures < 2) ++entry->failures;
     }
 
-    void Clear_Fighter_Slot_History(int16_t missile_idx) {
-        Clear_Fighter_Slot_History(game::current_combat, missile_idx);
-    }
-
     void Clear_Fighter_Slot_History(game::s_combat_context& combat, int16_t missile_idx) {
         combat.fighter_pursuit[missile_idx] = {};
         std::ranges::fill(combat.failed_fighter_targets[missile_idx], game::s_failed_fighter_target{});
@@ -61,10 +57,6 @@ namespace CMBTMIS {
                 history = {};
             }
         }
-    }
-
-    void Reset_Fighter_Pursuit_History() {
-        Reset_Fighter_Pursuit_History(game::current_combat);
     }
 
     void Reset_Fighter_Pursuit_History(game::s_combat_context& combat) {

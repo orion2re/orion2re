@@ -342,7 +342,7 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     const auto populate = [](game::s_game_state& world, int orbit, int climate) {
         MAPGEN::s_generation_rolls rolls{};
         for (int16_t row = 0; row < 3; ++row) {
-            MAPGEN::Populate_Planetary_System(world, row, rolls, false, false);
+            MAPGEN::Populate_Planetary_System(world, row, rolls, false);
             const auto& star = world.stars.at(world.star_order[row]);
             const auto key = star.orbit_planet_ids[orbit];
             DOCTEST_REQUIRE(key == game::id_planet{71000u + static_cast<unsigned>(row)});
@@ -373,128 +373,25 @@ DOCTEST_TEST_CASE("planetary population and pruning use the supplied layout, age
     DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
 }
 
-DOCTEST_TEST_CASE("native galaxy preparation shuffles names and places preset nebulas without binding live state") {
-    test::s_game_state fixture;
-    s_saved_table masks{MOX::nebula_pict_seg};
-    test::s_saved_array counts{MAPGEN::nebula_count};
-    test::s_saved_value enabled{MAPGEN::special_generation_config.generate_nebulas};
+DOCTEST_TEST_CASE("classic and automatic maximum galaxy presets retain their grids and dimensions") {
     test::s_saved_value maximum{MAPGEN::maximum_star_count};
     test::s_saved_value auto_layout{MAPGEN::layout[GALAXY_SIZE_MAXIMUM].automatic};
-    test::s_saved_value live_scale{MOX::cur_map_scale};
-    MAPGEN::special_generation_config.generate_nebulas = 1;
     MAPGEN::maximum_star_count = 80;
     MAPGEN::layout[GALAXY_SIZE_MAXIMUM].automatic = 1;
-    MOX::cur_map_scale = 20;
-    // Only preparation is exercised here; the mask pointers are not sampled until layout.
-    s_animation_header mask{};
-    for (auto& frames : MOX::nebula_pict_seg) frames[3] = &mask;
-
-    auto draft = std::make_unique<game::s_game_state>();
-    draft->rules.galaxy_size = GALAXY_SIZE_SMALL;
-    draft->random_seed = 141;
-    DOCTEST_SUBCASE("classic candidate-point placement") {}
-    DOCTEST_SUBCASE("extended placement uses the automatic grid and the planned star count") {
-        draft->rules.galaxy_size = GALAXY_SIZE_MAXIMUM;
-    }
-    const bool extended = draft->rules.galaxy_size == GALAXY_SIZE_MAXIMUM;
-    MAPGEN::nebula_count[draft->rules.galaxy_size] = {2, 2, static_cast<uint8_t>(extended)};
-    auto twin = std::make_unique<game::s_game_state>(*draft);
-    auto vocabulary = std::make_unique<MAPGEN::s_star_vocabulary>();
-    for (int i = 0; i < MAPGEN::STAR_NAME_COUNT; ++i) {
-        snprintf((*vocabulary)[i].data(), (*vocabulary)[i].size(), "Name %d", i);
-    }
-    auto generation = std::make_unique<MAPGEN::s_map_generation>();
-    auto repeated = std::make_unique<MAPGEN::s_map_generation>();
-    auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    const MAPGEN::s_nebula_extent extent{55, 43};
-
-    MOX::nebula_pict_seg[11][3] = nullptr;
-    DOCTEST_CHECK_FALSE(MAPGEN::Prepare_Native_Galaxy(*draft, *generation, *vocabulary, extent));
-    DOCTEST_CHECK(*draft == *twin);
-    DOCTEST_CHECK_FALSE(generation->names_ready);
-    MOX::nebula_pict_seg[11][3] = &mask;
-    const auto preset = MAPGEN::Prepare_Native_Galaxy(*draft, *generation, *vocabulary, extent);
-    DOCTEST_REQUIRE(preset);
-    DOCTEST_REQUIRE(MAPGEN::Prepare_Native_Galaxy(*twin, *repeated, *vocabulary, extent));
-    DOCTEST_CHECK(*draft == *twin);
-    DOCTEST_CHECK(generation->names == repeated->names);
-    DOCTEST_CHECK(generation->names_ready);
-    DOCTEST_CHECK(generation->names.front() != vocabulary->front());
-    DOCTEST_CHECK(draft->random_seed != 141);
-    DOCTEST_CHECK(draft->stars.empty());
-    DOCTEST_CHECK(preset->layout.star_count == (extended ? 80 : 20));
-    DOCTEST_CHECK(preset->layout.columns == (extended ? 10 : 5));
-    DOCTEST_CHECK(preset->layout.rows == (extended ? 8 : 4));
-    DOCTEST_CHECK(draft->geometry.max_x == (extended ? 1500 : 506));
-    DOCTEST_CHECK(draft->geometry.max_y == (extended ? 1200 : 400));
-    DOCTEST_REQUIRE(draft->geometry.nebula_count == 2);
-    const auto nebulas = GEO::Session_Nebulas_For(*draft);
-    DOCTEST_CHECK((nebulas[0].x != nebulas[1].x || nebulas[0].y != nebulas[1].y));
-    for (const auto& nebula : nebulas) {
-        DOCTEST_CHECK(nebula.x > 0);
-        DOCTEST_CHECK(nebula.x < draft->geometry.max_x);
-        DOCTEST_CHECK(nebula.y > 0);
-        DOCTEST_CHECK(nebula.y < draft->geometry.max_y);
-        DOCTEST_CHECK(nebula.type >= 0);
-        DOCTEST_CHECK(nebula.type < 12);
-    }
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(MOX::cur_map_scale == 20);
-}
-
-DOCTEST_TEST_CASE("native layout builds a connected planetary map without binding the live world") {
-    test::s_game_state fixture;
-    s_saved_table counts{MOX::class_to_num_satellites};
-    s_saved_table types{MOX::orbit_to_satellite_type};
-    test::s_saved_value black_holes{MAPGEN::special_generation_config.generate_black_holes};
-    test::s_saved_value scale{MOX::cur_map_scale};
-    for (auto& row : MOX::class_to_num_satellites) std::ranges::fill(row, 1);
-    for (auto& row : MOX::orbit_to_satellite_type) std::ranges::fill(row, MAPGEN_SATELLITE_PLANET);
-    MAPGEN::special_generation_config.generate_black_holes = 0;
-    MOX::cur_map_scale = 30; // Different from the detached layout's scale.
-
-    auto draft = std::make_unique<game::s_game_state>();
-    draft->geometry.max_x = 640;
-    draft->geometry.max_y = 300;
-    draft->rules.galaxy_age = GALAXY_AGE_AVERAGE;
-    draft->rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-    draft->random_seed = 141;
-    auto repeat = std::make_unique<game::s_game_state>(*draft);
-    auto too_small = std::make_unique<game::s_game_state>(*draft);
-    too_small->geometry.max_x = 30;
-    MAPGEN::s_map_generation generation{};
-    for (int i = 0; i < 4; ++i) snprintf(generation.names[i].data(), generation.names[i].size(), "System %d", i);
-    generation.names_ready = true;
-    auto repeat_generation = generation;
-    const MAPGEN::s_layout_parameters parameters{.star_count = 4, .columns = 4, .rows = 1, .scale = 15,
-        .name_width = 31, .allow_monster_specials = false};
-
-    game_random::Set_Random_Seed(17);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    DOCTEST_CHECK_FALSE(MAPGEN::Generate_Galaxy_Layout(game::current_state, generation, parameters));
-    DOCTEST_CHECK_FALSE(MAPGEN::Generate_Galaxy_Layout(*too_small, generation, parameters));
-    DOCTEST_CHECK(too_small->random_seed == 141);
-    DOCTEST_REQUIRE(MAPGEN::Generate_Galaxy_Layout(*draft, generation, parameters));
-    DOCTEST_REQUIRE(MAPGEN::Generate_Galaxy_Layout(*repeat, repeat_generation, parameters));
-    DOCTEST_CHECK(*repeat == *draft);
-    DOCTEST_CHECK(draft->random_seed != 141);
-    DOCTEST_REQUIRE(draft->star_order.size() == 4);
-    DOCTEST_REQUIRE(draft->planets.size() == 4);
-    for (size_t row = 0; row < draft->star_order.size(); ++row) {
-        const auto& star = draft->stars.at(draft->star_order[row]);
-        DOCTEST_CHECK(std::string_view(star.name) == generation.names[row].data());
-        DOCTEST_CHECK(star.x > 0);
-        DOCTEST_CHECK(star.y > 0);
-        DOCTEST_CHECK(star.x < draft->geometry.max_x);
-        DOCTEST_CHECK(star.y < draft->geometry.max_y);
-        DOCTEST_CHECK(HAROLD::N_Planets_In_System(*draft, static_cast<int16_t>(row)) == 1);
-    }
-    const auto before_connectivity = draft->random_seed;
-    DOCTEST_CHECK(GEO::Map_Is_Connected(*draft));
-    DOCTEST_CHECK(draft->random_seed != before_connectivity);
-    DOCTEST_CHECK(game::current_state == *live_before);
-    DOCTEST_CHECK(game_random::Get_Random_Seed() == 17);
-    DOCTEST_CHECK(MOX::cur_map_scale == 30);
+    const auto small = MAPGEN::Resolve_Galaxy_Preset(GALAXY_SIZE_SMALL);
+    DOCTEST_REQUIRE(small);
+    DOCTEST_CHECK(small->layout.star_count == 20);
+    DOCTEST_CHECK(small->layout.columns == 5);
+    DOCTEST_CHECK(small->layout.rows == 4);
+    DOCTEST_CHECK(small->width == 506);
+    DOCTEST_CHECK(small->height == 400);
+    const auto maximum_preset = MAPGEN::Resolve_Galaxy_Preset(GALAXY_SIZE_MAXIMUM);
+    DOCTEST_REQUIRE(maximum_preset);
+    DOCTEST_CHECK(maximum_preset->layout.star_count == 80);
+    DOCTEST_CHECK(maximum_preset->layout.columns == 10);
+    DOCTEST_CHECK(maximum_preset->layout.rows == 8);
+    DOCTEST_CHECK(maximum_preset->width == 1500);
+    DOCTEST_CHECK(maximum_preset->height == 1200);
 }
 
 DOCTEST_TEST_CASE("layout connectivity recomputes lane blocks and draws only for new component joins") {
