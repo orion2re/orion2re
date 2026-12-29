@@ -129,8 +129,13 @@ namespace ERIC {
     void __cdecl Play_Loose_Flic() {}
 } // namespace ERIC
 
+namespace TEST_NETMOX_UI {
+    int mox_update_count;
+}
+
 namespace RUSS {
     void __cdecl Mox_Update() {
+        ++TEST_NETMOX_UI::mox_update_count;
         sound::Sound_Update();
         NETMOX::Mox_Net_Update();
     }

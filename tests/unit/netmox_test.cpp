@@ -61,6 +61,7 @@ namespace TEST_LUA_NETWORK {
 namespace TEST_NETMOX_UI {
     extern int ship_icon_refresh_count;
     extern int32_t last_refresh_sync_state;
+    extern int mox_update_count;
 }
 
 namespace {
@@ -1501,6 +1502,7 @@ DOCTEST_TEST_CASE("client snapshots retain host creation allowances regardless o
 
 DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a live world") {
     Scoped_Netmox_Roundtrip_State_ scope;
+    const auto updates_before = TEST_NETMOX_UI::mox_update_count;
     Prepare_Ship_Orders_State_();
     constexpr game::id_player sender{1};
     const auto& live = game::current_state;
@@ -1559,6 +1561,7 @@ DOCTEST_TEST_CASE("peer orders encode, validate and commit without binding a liv
     DOCTEST_CHECK(receiver->leaders[3].employer == game::NO_PLAYER);
     DOCTEST_CHECK(receiver->leaders[3].xp == 65);
     DOCTEST_CHECK(live == *live_before);
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == updates_before);
 }
 
 DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing either colony queue") {
@@ -1706,6 +1709,53 @@ DOCTEST_TEST_CASE("game orders preflight rejects truncated and duplicate records
     DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(duplicate_colonies.data(), duplicate_colonies.size(), &diagnostic));
     DOCTEST_CHECK(ship_slots::At(game::current_state, 0).status == 6);
     DOCTEST_CHECK(test_colonies::Record(0).producing[0] == game::Queued_Ship_Product(game::id_ship{0}));
+}
+
+DOCTEST_TEST_CASE("only live peer-order entry points service the game, including each committed colony") {
+    Scoped_Netmox_Roundtrip_State_ scope;
+    Prepare_Ship_Orders_State_();
+    auto& world = game::current_state;
+    constexpr game::id_player sender{1};
+    MOX::local_player = sender;
+    world.colonies.at(game::id_colony{1}).owner = sender;
+    world.ships.at(game::id_ship{1}).owner = factions::From_Player(sender);
+    world.colonies.at(game::id_colony{0}).production_spent = 10;
+    world.colonies.at(game::id_colony{1}).production_spent = 20;
+    MOX::screen_seg = static_cast<s_animation_header*>(allocate::Allocate_Space(
+        NETMOX::NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES + sizeof(s_alloc_header)));
+    NETMOX::net.is_network_active = 1;
+    NETMOX::net.net_host_id = 101;
+    NETMOX::net.local_net_id = 202;
+    NETMOX::Clear_Leader_Deassignments();
+
+    const auto before = TEST_NETMOX_UI::mox_update_count;
+    std::vector<uint8_t> bytes(65536);
+    SERIAL::Writer_ writer(bytes.data(), bytes.size(), "test game orders overflow");
+    DOCTEST_REQUIRE(NETMOX::Write_Game_Orders(world, sender, writer));
+    bytes.resize(writer.Length());
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == before);
+
+    g_game_orders_payload.clear();
+    netcode::g_net_send_hook = &Capture_Game_Orders_;
+    NETMOX::Send_Game_Orders();
+    netcode::g_net_send_hook = nullptr;
+    DOCTEST_REQUIRE(g_game_orders_payload == bytes);
+    // Player, star, colony, and ship sections, plus the pre-send update.
+    const auto after_send = TEST_NETMOX_UI::mox_update_count;
+    DOCTEST_CHECK(after_send - before == 5);
+
+    DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(world, sender, bytes.data(), bytes.size(), nullptr));
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
+    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(bytes.data(), bytes.size() - 1, sender));
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
+
+    world.colonies.at(game::id_colony{0}).production_spent = 0;
+    world.colonies.at(game::id_colony{1}).production_spent = 0;
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(bytes.data(), bytes.size(), sender));
+    // Five section boundaries and one update per colony.
+    DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count - after_send == 7);
+    DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).production_spent == 10));
+    DOCTEST_CHECK((world.colonies.at(game::id_colony{1}).production_spent == 20));
 }
 
 DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
