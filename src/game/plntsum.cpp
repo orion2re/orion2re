@@ -126,7 +126,7 @@ namespace PLNTSUM {
                 char* gravity_str = MOX::planet_gravity_string[gravity_class];
                 fonts::Set_Font_Style(2, &font_colors);
                 int16_t gravity_h = fonts::Get_Font_Height();
-                int16_t penalty = Productivity_Penalty(MOX::local_player, gravity_class);
+                int16_t penalty = Productivity_Penalty(game::current_state.players.at(MOX::local_player.id), gravity_class);
                 int16_t y_gravity;
 
                 if (penalty == 0) {

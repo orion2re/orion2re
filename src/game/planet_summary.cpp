@@ -111,27 +111,6 @@ namespace PLNTSUM {
         return SHIPMOVE::Star_In_Extended_Range_Of_Player(game::current_state, *star, MOX::local_player);
     }
 
-    bool __cdecl Planet_Has_Adverse_Gravity(game::id_planet planet_idx, game::id_player player) {
-        int16_t gravity_class = static_cast<int16_t>(game::current_state.planets.at(planet_idx).gravity_class);
-
-        // Productivity_Penalty returns a positive value if there is an adverse effect
-        int16_t penalty = Productivity_Penalty(player, gravity_class);
-
-        return penalty > 0;
-    }
-
-    bool __cdecl Planet_Is_Mineral_Scarce(game::id_planet planet_idx) {
-        if (game::current_state.planets.at(planet_idx).mineral_class == MINERAL_RESOURCE_POOR ||
-            game::current_state.planets.at(planet_idx).mineral_class == MINERAL_RESOURCE_ULTRA_POOR) {
-            return true;
-        }
-        return false;
-    }
-
-    bool __cdecl Planet_Has_Hostile_Environment(game::id_planet planet_idx) {
-        return game::current_state.planets.at(planet_idx).food_per_farmer <= 0;
-    }
-
     bool __cdecl Planet_Is_Enemy_Controlled(game::id_planet planet_idx, game::id_player player) {
         bool result = false;
         const auto owner = factions::From_Player(player);
@@ -668,16 +647,18 @@ namespace PLNTSUM {
                 if (PLNTSUM::filter_out_planets_out_of_range != 0 && !Planet_In_Range_Of_A_Colony(id)) {
                     passes_filter = false;
                 }
-                if (passes_filter && PLNTSUM::filter_out_adverse_gravity_planets != 0 && Planet_Has_Adverse_Gravity(id, MOX::local_player)) {
+                if (passes_filter && PLNTSUM::filter_out_adverse_gravity_planets != 0 &&
+                    Productivity_Penalty(game::current_state.players.at(MOX::local_player.id), planet.gravity_class) > 0) {
                     passes_filter = false;
                 }
                 if (passes_filter && PLNTSUM::filter_out_enemy_controlled_planets != 0 && Planet_Is_Enemy_Controlled(id, MOX::local_player)) {
                     passes_filter = false;
                 }
-                if (passes_filter && PLNTSUM::filter_out_hostile_environment_planets != 0 && Planet_Has_Hostile_Environment(id)) {
+                if (passes_filter && PLNTSUM::filter_out_hostile_environment_planets != 0 && planet.food_per_farmer <= 0) {
                     passes_filter = false;
                 }
-                if (passes_filter && PLNTSUM::filter_out_mineral_scarcity_planets != 0 && Planet_Is_Mineral_Scarce(id)) {
+                if (passes_filter && PLNTSUM::filter_out_mineral_scarcity_planets != 0 &&
+                    (planet.mineral_class == MINERAL_RESOURCE_POOR || planet.mineral_class == MINERAL_RESOURCE_ULTRA_POOR)) {
                     passes_filter = false;
                 }
             }

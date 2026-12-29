@@ -875,7 +875,7 @@ DOCTEST_TEST_CASE("leader XP advancement ignores the effective Warlord bonus") {
     for (const s_advance_case& test_case : cases) {
         s_leader_data* leader = test_ground_commando_runtime::Leader_(0);
         leader->xp = test_case.initial_xp;
-        OFFICER::Increase_Officer_Level_By_One(0);
+        OFFICER::Increase_Officer_Level_By_One(*leader);
         DOCTEST_CHECK(leader->xp == test_case.expected_xp);
     }
     OFFICER::leader_warlord_bonus = saved_warlord_bonus;
@@ -888,22 +888,22 @@ DOCTEST_TEST_CASE("forced leader XP advancement observes nonclassic natural caps
 
     OFFICER::progression.max_level = 6;
     leader->xp = 500;
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 1000);
     DOCTEST_CHECK(OFFICER::Get_Officer_Level(0) == 5);
     leader->xp = 1001;
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 1001);
 
     OFFICER::progression.max_level = 3;
     leader->xp = 150;
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 150);
     DOCTEST_CHECK(OFFICER::Get_Officer_Base_Level(1000, 0) == 2);
 
     OFFICER::progression.max_level = 1;
     leader->xp = 0;
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 0);
     DOCTEST_CHECK(OFFICER::Get_Officer_Base_Level(1000, 0) == 0);
 
@@ -917,7 +917,7 @@ DOCTEST_TEST_CASE("leader XP advancement does not narrow unreachable thresholds"
     leader->xp = 500;
     OFFICER::progression.experience_thresholds[4] = 65535;
 
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
 
     DOCTEST_CHECK(leader->xp == 500);
     OFFICER::progression = saved_progression;
@@ -932,11 +932,11 @@ DOCTEST_TEST_CASE("forced leader XP advancement uses the configured ceiling") {
     leader->xp = 0;
 
     OFFICER::xp_cap = 30000;
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 0);
 
     OFFICER::xp_cap = 30001;
-    OFFICER::Increase_Officer_Level_By_One(0);
+    OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 30001);
 
     OFFICER::progression = saved_progression;

@@ -77,7 +77,7 @@ namespace {
         writer.Write_Int32(game::current_state.stardate);
         writer.Write_Uint8(player_idx);
         const auto& state = game::current_state;
-        NETPROTO::Write_Player(writer, state.players[player_idx]);
+        NETPROTO::Write_Player(writer, state.players[player_idx], state);
         writer.Write_Uint16(static_cast<uint16_t>(state.stars.size()));
         for (const auto& [key, star] : state.stars) {
             writer.Write_Uint32(key.id);
@@ -846,19 +846,24 @@ DOCTEST_TEST_CASE("pick-position packet preserves expanded freight storage") {
 }
 
 DOCTEST_TEST_CASE("player wire records do not encode or overwrite the destination slot ID") {
+    auto state_storage = std::make_unique<game::s_game_state>();
+    auto& state = *state_storage;
+    state.next_star_id = 70000;
+    const auto star = game::Create_Star(state);
+    DOCTEST_REQUIRE(star);
     s_player source{};
     source.bc = 123;
     source.id = game::id_player{1};
-    const auto wire = NETPROTO::Encode_Player(source);
+    source.diplomacy_system[0] = *star;
+    const auto wire = NETPROTO::Encode_Player(source, state);
     source.id = game::id_player{7};
-    const auto other = NETPROTO::Encode_Player(source);
+    const auto other = NETPROTO::Encode_Player(source, state);
     DOCTEST_CHECK(std::memcmp(wire.bytes, other.bytes, sizeof(wire.bytes)) == 0);
 
-    auto state_storage = std::make_unique<game::s_game_state>();
-    auto& state = *state_storage;
-    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), state.players[2]));
+    DOCTEST_REQUIRE(NETPROTO::Decode_Player(wire.bytes, sizeof(wire.bytes), state.players[2], state));
     DOCTEST_CHECK(state.players[2].id == game::id_player{2});
     DOCTEST_CHECK(state.players[2].bc == 123);
+    DOCTEST_CHECK(state.players[2].diplomacy_system[0] == *star);
 }
 
 DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized game state") {
@@ -998,8 +1003,8 @@ DOCTEST_TEST_CASE("broadcast snapshot encode and decode round trip serialized ga
     DOCTEST_CHECK(game::current_state.next_colony_id == expected_next_colony_id);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == expected_num_ships);
     for (int i = 0; i < MAX_PLAYERS; ++i) {
-        const auto expected = NETPROTO::Encode_Player(expected_players[i]);
-        const auto actual = NETPROTO::Encode_Player(game::current_state.players[i]);
+        const auto expected = NETPROTO::Encode_Player(expected_players[i], game::current_state);
+        const auto actual = NETPROTO::Encode_Player(game::current_state.players[i], game::current_state);
         DOCTEST_CHECK(game::current_state.players[i].id == game::id_player{static_cast<uint32_t>(i)});
         DOCTEST_CHECK(std::memcmp(expected.bytes, actual.bytes, sizeof(expected.bytes)) == 0);
     }
@@ -1234,8 +1239,8 @@ DOCTEST_TEST_CASE("Lua state extends the current native snapshot") {
         sizeof(uint32_t));
     DOCTEST_REQUIRE(native.Read_Int16() == game::current_state.player_count);
     std::array<s_player, 3> transferred_players = {};
-    for (auto& player : transferred_players) DOCTEST_REQUIRE(NETPROTO::Read_Player(native, player));
     const auto& state = game::current_state;
+    for (auto& player : transferred_players) DOCTEST_REQUIRE(NETPROTO::Read_Player(native, player, state));
     DOCTEST_CHECK(native.Read_Uint16() == state.stars.size());
     DOCTEST_CHECK(native.Read_Uint32() == state.next_star_id);
     native.Skip(state.stars.size() * SERIAL::KEYED_STAR_BYTES + SERIAL::STAR_BYTES);
@@ -1384,8 +1389,8 @@ DOCTEST_TEST_CASE("broadcast differential decode round trips against cached prio
     DOCTEST_CHECK(game::current_state.next_colony_id == expected_num_colonies);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == expected_num_ships);
     for (int i = 0; i < MAX_PLAYERS; ++i) {
-        const auto expected = NETPROTO::Encode_Player(expected_players[i]);
-        const auto actual = NETPROTO::Encode_Player(game::current_state.players[i]);
+        const auto expected = NETPROTO::Encode_Player(expected_players[i], game::current_state);
+        const auto actual = NETPROTO::Encode_Player(game::current_state.players[i], game::current_state);
         DOCTEST_CHECK(std::memcmp(expected.bytes, actual.bytes, sizeof(expected.bytes)) == 0);
     }
     DOCTEST_CHECK(game::current_state.stars == expected_stars);

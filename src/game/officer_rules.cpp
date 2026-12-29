@@ -173,10 +173,6 @@ namespace OFFICER {
         return 3;
     }
 
-    void __cdecl Increase_Officer_Level_By_One(int16_t leader_index) {
-        Increase_Officer_Level_By_One(current_state.leaders.at(leader_index));
-    }
-
     void Increase_Officer_Level_By_One(s_leader_data& leader) {
         int16_t current_level = Get_Officer_Base_Level(leader.xp, 0);
 

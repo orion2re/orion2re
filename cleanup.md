@@ -951,6 +951,65 @@ are unchanged.
 | 474 | `officer.cpp` | Refresh colony and fleet rules after officer removal using the supplied world. Keep notification, previous-assignment snapshot, and encounter paths for separate review. |
 | 475 | `officer.h` | Existing world-taking pool and kill signatures suffice. |
 
+### Inventory pass 11: rows 476–525
+
+Reviewed against `2d0f9693`. The changes remove implicit lookups from
+player packet encoding and planet environment checks, and retire test-only
+officer and race wrappers. The O2P5 byte layout and keyed handshake are unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 476 | `officer_config.cpp` | Installed officer progression and hiring settings. |
+| 477 | `officer_orders.h` | Keep explicit-world order inputs and stale-order checks. |
+| 478 | `officer_roster.h` | Preserve typed roster access. |
+| 479 | `officer_rules.cpp` | Drop the test-only slot-based XP advance wrapper; use the leader record. |
+| 480 | `orion2.h` | Preserve shared records and layout. |
+| 481 | `orion2_consts.h` | Constants only. |
+| 482 | `orion2_str.h` | String resource IDs only. |
+| 483 | `palette.cpp` | Live palette and rendering operations. |
+| 484 | `palette.h` | Palette interface unchanged. |
+| 485 | `palstore.cpp` | Keep palette storage and restoration with presentation. |
+| 486 | `palstore.h` | Palette storage declarations. |
+| 487 | `paragrph.cpp` | Presentation text state. |
+| 488 | `paragrph.h` | Paragraph declarations only. |
+| 489 | `planet_data.h` | Durable planet record; keep layout. |
+| 490 | `planet_environment.cpp` | Environment calculations already use supplied records. |
+| 491 | `planet_pruning.h` | Keep explicit pruning API and its inputs. |
+| 492 | `planet_reference.h` | Planet reference types only. |
+| 493 | `planet_serialization.h` | Preserve keyed and legacy import layouts. |
+| 494 | `planet_summary.cpp` | Use the current planet record for gravity, mineral and food filters; preserve filter and service order. |
+| 495 | `planning_context.h` | Preserve existing planning inputs. |
+| 496 | `platform.cpp` | Platform input and presentation lifecycle. |
+| 497 | `platform.h` | Platform API unchanged. |
+| 498 | `player_bitmap.h` | State-free typed membership operations. |
+| 499 | `player_data.h` | Durable player record unchanged. |
+| 500 | `player_network_serialization.h` | Require the caller's world for all player codecs, including packet helpers; preserve field order, slot projection and wire size. |
+| 501 | `player_orders.h` | Orders already receive the world and their action inputs. |
+| 502 | `player_roster.h` | Roster lookup already takes state. |
+| 503 | `plntsum.cpp` | Pass the player record when displaying the gravity penalty; leave screen sequencing in place. |
+| 504 | `plntsum.h` | Declare the record-taking gravity calculation; drop internal filter wrappers. |
+| 505 | `plntsum_environment.cpp` | Calculate gravity penalty from the supplied player record without a singleton lookup. |
+| 506 | `pop.h` | Population record and typed helpers. |
+| 507 | `production_orders.cpp` | Keep explicit-world quote, queue, purchase and scrap behavior. |
+| 508 | `production_orders.h` | Keep the existing action inputs and quote surface. |
+| 509 | `production_rules.cpp` | Rule evaluation already uses provided contexts and candidates. |
+| 510 | `production_rules.h` | Keep the existing rule types and weights. |
+| 511 | `race_display.cpp` | Live race rendering and text. |
+| 512 | `racecust.cpp` | Remove the test-only implicit-world wrapper; keep difficulty, variant draw and trait update order. |
+| 513 | `racecust.h` | Keep only the explicit customization signature. |
+| 514 | `racecust_config.cpp` | Installed customization settings. |
+| 515 | `racecust_config_validation.cpp` | Configuration validation unchanged. |
+| 516 | `raceopt.cpp` | Keep race picker state, scoring and acceptance UI. |
+| 517 | `raceopt.h` | Race-option interfaces unchanged. |
+| 518 | `raceopt_config.cpp` | Installed pick and trait settings. |
+| 519 | `raceopt_display.cpp` | Race-option presentation only. |
+| 520 | `racerprt.cpp` | Keep the live race report and rendering. |
+| 521 | `racerprt.h` | Report screen API unchanged. |
+| 522 | `racescrn.cpp` | Keep live diplomacy, spy actions and dialogs in their existing order. |
+| 523 | `racescrn.h` | Screen records and interfaces unchanged. |
+| 524 | `racesel.cpp` | Keep live race selection, naming RNG and flag presentation checkpoints. |
+| 525 | `racesel.h` | Race picker and popup declarations unchanged. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

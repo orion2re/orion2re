@@ -420,7 +420,7 @@ namespace {
             "Invalid multiplayer player setup packet. Make sure all players use compatible game versions.");
         DOCTEST_CHECK(NETMOX::net.player_connected_flags[1] == 0);
 
-        auto packet = NETPROTO::Encode_Player(player);
+        auto packet = NETPROTO::Encode_Player(player, game::current_state);
         MAINSCR::Main_Receive_Message(game::id_player{1}, 101, NET_PACKET_PLAYER_SETUP, sizeof(packet), &packet);
         DOCTEST_CHECK(NETMOX::net.player_connected_flags[1] == 1);
     }

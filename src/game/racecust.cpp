@@ -278,10 +278,6 @@ namespace RACECUST {
 
     s_variants variants = Default_Variants();
 
-    void __cdecl Race_Customization(s_player& player) {
-        Race_Customization(game::current_state, player, MOX::settings.game_difficulty);
-    }
-
     void Race_Customization(game::s_game_state& state, s_player& player, int16_t difficulty) {
         // Only applies on Hard (3) or Impossible (4) difficulties
         if (difficulty > GAME_DIFFICULTY_AVERAGE) {

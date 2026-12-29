@@ -166,7 +166,7 @@ namespace NETMOX {
             game::current_state.players[player_idx].network_player_id = -1;
             RUSS::Make_Player_Into_AI(player);
 
-            packet->player_data = NETPROTO::Encode_Player(game::current_state.players[player_idx]);
+            packet->player_data = NETPROTO::Encode_Player(game::current_state.players[player_idx], game::current_state);
 
             NETPROTO::Write_Star_Surrender(packet->star_surrender_to, game::current_state, player);
         }
@@ -178,7 +178,7 @@ namespace NETMOX {
             const auto player_idx = player.id;
 
             s_player decoded;
-            if (!NETPROTO::Decode_Player(&drop_out_info->player_data, sizeof(drop_out_info->player_data), decoded)) return;
+            if (!NETPROTO::Decode_Player(&drop_out_info->player_data, sizeof(drop_out_info->player_data), decoded, game::current_state)) return;
             NETPROTO::star_surrender_updates surrender;
             if (!NETPROTO::Read_Star_Surrender(drop_out_info->star_surrender_to, game::current_state, surrender)) return;
             int16_t disconnected_network_id = game::current_state.players[player_idx].network_player_id;
@@ -354,10 +354,10 @@ namespace NETMOX {
             if (!target_record || !local_record) return;
             const auto target_player_id = target.id;
             msg.first_slot = target_player_id;
-            msg.first_player = NETPROTO::Encode_Player(*target_record);
+            msg.first_player = NETPROTO::Encode_Player(*target_record, game::current_state);
 
             msg.second_slot = MOX::local_player.id;
-            msg.second_player = NETPROTO::Encode_Player(*local_record);
+            msg.second_player = NETPROTO::Encode_Player(*local_record, game::current_state);
 
             NETPROTO::Write_Star_Surrender(msg.surrender_to, game::current_state, target);
 
@@ -598,7 +598,7 @@ namespace NETMOX {
         net.diplomacy_active_flag = 1;
         net.is_diplomacy_initiator = 0;
 
-        auto player_packet = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id));
+        auto player_packet = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id), game::current_state);
         Mox_Send_Message(
             game::current_state.players[player.id].network_player_id,
             NET_PACKET_ACCEPT_HUMAN_DIPLOMACY,
@@ -673,7 +673,7 @@ namespace NETMOX {
 
         packet->num_players = game::current_state.player_count;
 
-        for (int i = 0; i < num_players; ++i) packet->players[i] = NETPROTO::Encode_Player(game::current_state.players[i]);
+        for (int i = 0; i < num_players; ++i) packet->players[i] = NETPROTO::Encode_Player(game::current_state.players[i], game::current_state);
 
         uint32_t msg_size = (uint32_t)sizeof(packet->num_players) +
             (uint32_t)num_players * (uint32_t)sizeof(packet->players[0]);
@@ -1227,7 +1227,7 @@ namespace NETMOX {
                 NETPROTO::s_diplomacy_state sync_pkt{};
 
                 sync_pkt.first_slot = i;
-                sync_pkt.first_player = NETPROTO::Encode_Player(game::current_state.players[i]);
+                sync_pkt.first_player = NETPROTO::Encode_Player(game::current_state.players[i], game::current_state);
 
                 NETPROTO::Write_Star_Surrender(sync_pkt.surrender_to, game::current_state, game::current_state.players[i].id);
 
@@ -1239,7 +1239,7 @@ namespace NETMOX {
                 }
                 const auto sync_target_idx = target.id;
                 sync_pkt.second_slot = sync_target_idx;
-                sync_pkt.second_player = NETPROTO::Encode_Player(*record);
+                sync_pkt.second_player = NETPROTO::Encode_Player(*record, game::current_state);
 
                 if (MOX::Legacy_Local_Player_Slot() != current_player_idx && sync_target_idx != current_player_idx) {
                     if (game::current_state.players[current_player_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
@@ -1355,7 +1355,7 @@ namespace NETMOX {
                 const auto* local = player_roster::Find(game::current_state, MOX::local_player);
                 NETMOX::net.diplomacy_initiator_id = game::NO_PLAYER;
                 if (target && local) {
-                    auto packet = NETPROTO::Encode_Player(*local);
+                    auto packet = NETPROTO::Encode_Player(*local, game::current_state);
                     NETMOX::Mox_Send_Message(target->network_player_id, NET_PACKET_HUMAN_DIPLOMACY_READY_DATA, &packet, sizeof(packet));
                 }
             }
@@ -1478,7 +1478,7 @@ namespace NETMOX {
         game::current_state.players[player_idx].network_player_id = -1;
         RUSS::Make_Player_Into_AI(player);
 
-        packet.player_data = NETPROTO::Encode_Player(game::current_state.players[player_idx]);
+        packet.player_data = NETPROTO::Encode_Player(game::current_state.players[player_idx], game::current_state);
 
         NETPROTO::Write_Star_Surrender(packet.star_surrender_to, game::current_state, player);
 
@@ -1666,7 +1666,7 @@ namespace NETMOX {
             net.human_diplomacy_request_mask &= mask;
             net.is_diplomacy_initiator = 0;
 
-            auto player_packet = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id));
+            auto player_packet = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id), game::current_state);
             Mox_Send_Message(
                 game::current_state.players[target_player_id].network_player_id,
                 NET_PACKET_ACCEPT_HUMAN_DIPLOMACY,
@@ -1679,7 +1679,7 @@ namespace NETMOX {
             if (Human_Hit_Next_Turn(player) == 0) {
                 s_net_pack_req_human_diplomacy packet{};
 
-                packet.player = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id));
+                packet.player = NETPROTO::Encode_Player(game::current_state.players.at(MOX::local_player.id), game::current_state);
 
                 NETPROTO::Write_Star_Surrender(packet.surrender_to, game::current_state, MOX::local_player);
 
@@ -2355,7 +2355,7 @@ namespace NETMOX {
 
         std::array<s_player, MAX_PLAYERS> players;
         for (int i = 0; i < num_players; ++i) {
-            if (!NETPROTO::Decode_Player(&packet->players[i], sizeof(packet->players[i]), players[i])) return;
+            if (!NETPROTO::Decode_Player(&packet->players[i], sizeof(packet->players[i]), players[i], game::current_state)) return;
         }
         game::current_state.player_count = (int16_t)num_players;
         for (int i = 0; i < num_players; ++i) ::player_roster::Install(game::current_state, i, players[i]);

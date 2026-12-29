@@ -124,7 +124,6 @@ namespace OFFICER {
 
     void __cdecl Get_Random_Skills(uint32_t* primary_mask, uint32_t* secondary_mask, int16_t skill_class, int16_t count, int8_t randomize_class);
 
-    void __cdecl Increase_Officer_Level_By_One(int16_t leader_idx);
     void Increase_Officer_Level_By_One(s_leader_data& leader);
 
     void __cdecl Officers_Screen();

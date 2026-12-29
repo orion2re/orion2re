@@ -275,27 +275,27 @@ namespace NETPROTO {
         }
     }
 
-    inline void Write_Player(SERIAL::Writer_& writer, const s_player& player, const game::s_game_state& state = game::current_state) {
+    inline void Write_Player(SERIAL::Writer_& writer, const s_player& player, const game::s_game_state& state) {
         writer.Write_Uint32(PLAYER_TAG);
         Player_Wire_Fields(player, [&](const auto& field) { Write_Player_Field(writer, field, state); });
     }
 
-    inline bool Read_Player(SERIAL::Reader_& reader, s_player& player, const game::s_game_state& state = game::current_state) {
+    inline bool Read_Player(SERIAL::Reader_& reader, s_player& player, const game::s_game_state& state) {
         if (!reader.Require(PLAYER_BYTES) || reader.Read_Uint32() != PLAYER_TAG) return false;
         Player_Wire_Fields(player, [&](auto& field) { Read_Player_Field(reader, field, state); });
         return !reader.Failed();
     }
 
-    inline s_net_player_wire Encode_Player(const s_player& player) {
+    inline s_net_player_wire Encode_Player(const s_player& player, const game::s_game_state& state) {
         s_net_player_wire wire;
         SERIAL::Writer_ writer(wire.bytes, PLAYER_BYTES, "player packet overflow");
-        Write_Player(writer, player);
+        Write_Player(writer, player, state);
         return wire;
     }
 
-    inline bool Decode_Player(const void* bytes, uint32_t length, s_player& player) {
+    inline bool Decode_Player(const void* bytes, uint32_t length, s_player& player, const game::s_game_state& state) {
         if (bytes == nullptr || length != PLAYER_BYTES) return false;
         SERIAL::Reader_ reader(bytes, length, "invalid player packet", true);
-        return Read_Player(reader, player);
+        return Read_Player(reader, player, state);
     }
 } // namespace NETPROTO

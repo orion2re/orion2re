@@ -24,6 +24,5 @@ namespace RACECUST {
      * Applies the difficulty-selected race customization and evolutionary trait overrides for one player.
      * @param player Player whose trait arrays are updated.
      */
-    void __cdecl Race_Customization(s_player& player);
     void Race_Customization(game::s_game_state& state, s_player& player, int16_t difficulty);
 } // namespace RACECUST

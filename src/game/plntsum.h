@@ -92,7 +92,7 @@ namespace PLNTSUM {
     bool __cdecl Planet_Has_Been_Visited(game::id_planet planet_index);
     bool __cdecl Planet_In_Range_Of_A_Colony(game::id_planet planet_idx);
 
-    int16_t __cdecl Productivity_Penalty(game::id_player player, int16_t planet_gravity);
+    int16_t Productivity_Penalty(const s_player& player, int16_t planet_gravity);
 
     int16_t __cdecl First_Planet_In_Summary_List(int16_t star_index);
 
@@ -102,11 +102,8 @@ namespace PLNTSUM {
 
     void __cdecl Set_Planet_Explored_Flags();
 
-    bool __cdecl Planet_Has_Adverse_Gravity(game::id_planet planet_idx, game::id_player player);
     bool __cdecl Planet_Is_Enemy_Controlled(game::id_planet planet_idx, game::id_player player);
-    bool __cdecl Planet_Has_Hostile_Environment(game::id_planet planet_idx);
 
-    bool __cdecl Planet_Is_Mineral_Scarce(game::id_planet planet_idx);
     game::id_planet Colony_Ship_Auto_Colonization(const s_ship_data* ship);
     bool __cdecl Ship_Is_Not_Colonizing(s_ship_data* ship);
 

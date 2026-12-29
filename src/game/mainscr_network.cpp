@@ -169,7 +169,7 @@ namespace MAINSCR {
             case NET_PACKET_PLAYER_SETUP: {
                 if (NETMOX::net.sync_state != NET_SYNC_STATE_HOST_WAITING_FOR_PLAYER_SETUP ||
                     from_player_id >= MAX_PLAYERS || std::cmp_greater_equal(from_player_id, game::current_state.player_count)) break;
-                if (!NETPROTO::Decode_Player(payload, payload_len, game::current_state.players[from_player_id])) {
+                if (!NETPROTO::Decode_Player(payload, payload_len, game::current_state.players[from_player_id], game::current_state)) {
                     exitm::Exit_With_Message("Invalid multiplayer player setup packet. Make sure all players use compatible game versions.");
                 }
                 NETMOX::net.player_connected_flags[from_player_id] = 1;
@@ -304,8 +304,8 @@ namespace MAINSCR {
                 s_player target, sender;
                 NETPROTO::star_surrender_updates surrender;
                 if (remote_id < 0 || remote_id >= game::current_state.player_count ||
-                    !NETPROTO::Decode_Player(pack.first_player.bytes, NETPROTO::PLAYER_BYTES, target) ||
-                    !NETPROTO::Decode_Player(pack.second_player.bytes, NETPROTO::PLAYER_BYTES, sender) ||
+                    !NETPROTO::Decode_Player(pack.first_player.bytes, NETPROTO::PLAYER_BYTES, target, game::current_state) ||
+                    !NETPROTO::Decode_Player(pack.second_player.bytes, NETPROTO::PLAYER_BYTES, sender, game::current_state) ||
                     !NETPROTO::Read_Star_Surrender(pack.surrender_to, game::current_state, surrender)) break;
                 player_roster::Install(game::current_state, remote_id, target);
                 player_roster::Install(game::current_state, from_player_id, sender);
@@ -424,7 +424,7 @@ namespace MAINSCR {
                 if (NETMOX::net.players_hit_next_turn[MOX::Legacy_Local_Player_Slot()] == 0) {
                     NETPROTO::star_surrender_updates surrender;
                     if (!NETPROTO::Read_Star_Surrender(pack->surrender_to, game::current_state, surrender) ||
-                        !NETPROTO::Decode_Player(&pack->player, sizeof(pack->player), game::current_state.players[from_player_id])) break;
+                        !NETPROTO::Decode_Player(&pack->player, sizeof(pack->player), game::current_state.players[from_player_id], game::current_state)) break;
                     NETPROTO::Apply_Star_Surrender(game::current_state, sender_key, surrender);
 
                     if (NETMOX::net.sync_state == NET_SYNC_STATE_HUMAN_DIPLOMACY_REQUESTED && NETMOX::net.diplomacy_target_id.get() == sender_key) {
@@ -445,7 +445,7 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_ACCEPT_HUMAN_DIPLOMACY: {
-                if (!NETPROTO::Decode_Player(payload, payload_len, game::current_state.players[from_player_id])) break;
+                if (!NETPROTO::Decode_Player(payload, payload_len, game::current_state.players[from_player_id], game::current_state)) break;
 
                 if (NETMOX::net.sync_state == NET_SYNC_STATE_HUMAN_DIPLOMACY_REQUESTED && NETMOX::net.diplomacy_target_id.get() == sender_key) {
                     const auto mask = ~game::player_bitmap::Only_Slot(from_player_id & 0x1F);
@@ -514,8 +514,8 @@ namespace MAINSCR {
                 NETPROTO::star_surrender_updates surrender;
                 if (target_id < 0 || target_id >= game::current_state.player_count ||
                     pack.second_slot < 0 || pack.second_slot >= game::current_state.player_count ||
-                    !NETPROTO::Decode_Player(pack.first_player.bytes, NETPROTO::PLAYER_BYTES, target) ||
-                    !NETPROTO::Decode_Player(pack.second_player.bytes, NETPROTO::PLAYER_BYTES, sender) ||
+                    !NETPROTO::Decode_Player(pack.first_player.bytes, NETPROTO::PLAYER_BYTES, target, game::current_state) ||
+                    !NETPROTO::Decode_Player(pack.second_player.bytes, NETPROTO::PLAYER_BYTES, sender, game::current_state) ||
                     !NETPROTO::Read_Star_Surrender(pack.surrender_to, game::current_state, surrender)) break;
                 player_roster::Install(game::current_state, target_id, target);
                 player_roster::Install(game::current_state, pack.second_slot, sender);
@@ -717,7 +717,7 @@ namespace MAINSCR {
                 break;
             }
             case NET_PACKET_HUMAN_DIPLOMACY_READY_DATA: {
-                if (!NETPROTO::Decode_Player(payload, payload_len, game::current_state.players[from_player_id])) break;
+                if (!NETPROTO::Decode_Player(payload, payload_len, game::current_state.players[from_player_id], game::current_state)) break;
                 if (NETMOX::net.sync_state == NET_SYNC_STATE_HUMAN_DIPLOMACY_CONNECTING && NETMOX::net.diplomacy_target_id.get() == sender_key) {
                     const auto mask = ~game::player_bitmap::Only_Slot(from_player_id & 0x1F);
                     NETMOX::net.sync_state = NET_SYNC_STATE_HUMAN_DIPLOMACY_READY;

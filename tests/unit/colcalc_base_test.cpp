@@ -117,7 +117,7 @@ DOCTEST_TEST_CASE("planet summary gravity penalties match colony production rule
         game::current_state.players[0].traits[TRAIT_HEAVY_G_WORLD] = test_case.heavy_g_trait;
 
         DOCTEST_CHECK(
-            PLNTSUM::Productivity_Penalty(game::id_player{0}, test_case.planet_gravity) ==
+            PLNTSUM::Productivity_Penalty(game::current_state.players[0], test_case.planet_gravity) ==
             test_case.expected_penalty);
     }
 }
