@@ -18,6 +18,14 @@ genuinely unconverted path explicitly live rather than presenting it as a
 detached implementation. Keep named legacy data, operation results, and actual
 human decisions; do not introduce substitute state for rules or UI scratch.
 
+**One game state, one world during the transition.** The live game always has
+one authoritative world, `game::current_state`. An unconverted live caller
+passes that existing singleton directly when calling a converted function.
+A converted caller forwards the world it received rather than looking up the
+singleton again. Passing state explicitly changes how callers access the same
+world, not how many worlds the game runs. Do not introduce a second live world,
+an active-world selector, or an adapter just to bridge the two call styles.
+
 **Technical callbacks are forbidden as migration adapters.** Do not add or
 retain function pointers, type-erased callables, callback bundles, or injected
 services to bridge partially migrated gameplay or presentation code. Migrate
@@ -356,6 +364,40 @@ rules. [`Ship_Destination_Star`](src/game/shipmove.cpp#L438) has only test
 callers; prefer retiring that adapter over adding another overload. Preserve
 RNG draw order, iteration and tie order, and the existing save and wire
 formats. The audit was read-only; no tests were run for these proposed changes.
+
+### Inventory pass 1: rows 1–25
+
+Reviewed against `b53bdff9`. The table below records the disposition of each
+row; the inventory itself remains the original `963a0530` snapshot. Changes to
+callers outside the 25 rows are limited to the affected call sites.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 1 | `advciv.cpp` | Use the supplied monster-special preference and keep direct live updates at the same five checkpoints. Keep the live trace reset. Remove the starting-ship loop: its per-player function was empty in both this tree and `471ef282`. |
+| 2 | `advciv.h` | Remove declarations for the no-op fleet setup; the colony setup already takes the world and generation inputs. |
+| 3 | `ai_constants.h` | Constants only; no world to pass. |
+| 4 | `ai_empire_production.cpp` | Production and RNG use the supplied world. Ship-name resources remain a separate caller-chain item; do not move localization data into game state. |
+| 5 | `ai_planet_values.cpp` | Valuation uses supplied records and world. `Has_Player_Colony` and `Has_Other_Colonies` read only the given star bitmap. |
+| 6 | `ai_population.cpp` | Blockade and assignment use the supplied colony records and world; comparator inputs are already supplied. |
+| 7 | `ai_snoops_debug.cpp` | Intentional live debugger. It shows the live roster and its AI cache and passes the singleton to converted helpers. |
+| 8 | `aibomb.cpp` | Invasion estimates forward the supplied world to ground-combat calculations. |
+| 9 | `aibomb.h` | Invasion API already takes the world. |
+| 10 | `aibuild.cpp` | Production, purchase, and weighted-choice calls already use supplied state. Record-only capacity and cost helpers do not need another argument. |
+| 11 | `aibuild.h` | Existing interfaces expose world and AI inputs where needed. |
+| 12 | `aibuild_config.cpp` | Static production-rule defaults; not game-world state. |
+| 13 | `aidata.cpp` | AI calculations use supplied world, cache, and planning inputs. `RUSS::Assert_Settings()` is currently empty, not a live-state read. |
+| 14 | `aidata.h` | AI query and assessment APIs already receive their inputs. |
+| 15 | `aidata_config.cpp` | Static planet-valuation defaults; not game-world state. |
+| 16 | `aidata_routes.cpp` | Route calculations forward supplied world and cache. |
+| 17 | `aidata_state.cpp` | Keep the existing live AI cache; lifecycle helpers already operate on the cache they receive. |
+| 18 | `aidata_state.h` | Cache data and record-based helpers; no world lookup to propagate. |
+| 19 | `aidesign.cpp` | Shield, drive, design, and RNG calculations use supplied state. Keep the guarded live Doom Star text lookup and its existing non-live resource path. |
+| 20 | `aidesign.h` | State-taking design APIs already expose their world inputs. |
+| 21 | `aidesign_config.cpp` | Static design-rule defaults; not game-world state. |
+| 22 | `aidesign_config_validation.cpp` | Validates the supplied configuration, not a live game world. |
+| 23 | `aidesign_specials.cpp` | Design legality uses only the supplied design and special records. |
+| 24 | `aidudes.cpp` | Colony AI, resource estimates, and RNG forward the supplied world, including in sort contexts. |
+| 25 | `aidudes.h` | Declarations and colony work context already carry the necessary state. |
 
 ### Per-file inventory (`963a0530`)
 

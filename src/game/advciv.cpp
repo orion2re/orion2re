@@ -22,16 +22,6 @@ namespace ADVCIV {
     static int8_t Twiddle_Planet(game::s_game_state& state, s_planet_data& planet, uint8_t* upgrade_weights);
     static int16_t Num_Adv_Civ_Planets(const game::s_game_state& state);
 
-    void __cdecl Init_Advanced_Civilization_Fleet(game::id_player) {
-        return;
-    }
-
-    void __cdecl Assign_Advanced_Civilization_Starting_Ships() {
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            Init_Advanced_Civilization_Fleet(game::current_state.players[i].id);
-        }
-    }
-
     int __cdecl qsort_planet_worth(const void* left_record, const void* right_record) {
         const auto* left_planet = (const s_adv_civ_player_planet*)left_record;
         const auto* right_planet = (const s_adv_civ_player_planet*)right_record;
@@ -355,20 +345,18 @@ namespace ADVCIV {
         }
 
         const bool live = &state == &game::current_state;
-        const auto service = [&] { if (live) RUSS::Mox_Update(); };
         state.random_seed = state.rules.start_of_game_seed;
-        service();
+        if (live) RUSS::Mox_Update();
         Build_Parsec_Star_Distances(state, plan->distances);
-        service();
+        if (live) RUSS::Mox_Update();
         Choose_Adv_Civ_Planets(state, *plan);
-        service();
-        Twiddle_Selected_Adv_Civ_Planets(state, *plan, rolls,
-            live ? MOX2::user_wants_n_space_monsters != 0 : allow_monster_specials);
-        service();
+        if (live) RUSS::Mox_Update();
+        Twiddle_Selected_Adv_Civ_Planets(state, *plan, rolls, allow_monster_specials);
+        if (live) RUSS::Mox_Update();
         for (const auto& [planet, owner] : plan->selected) {
             ERICNET::Init_Homeworld_Colony2(state, planet, owner, 0);
         }
-        service();
+        if (live) RUSS::Mox_Update();
     }
 
     /**

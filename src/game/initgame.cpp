@@ -184,7 +184,6 @@ namespace INITGAME {
                     STARTING_CIVILIZATION_LEVEL_ADVANCED) {
                     ADVCIV::Advanced_Civilization_Colonies(game::current_state, generation->rolls,
                         MOX2::user_wants_n_space_monsters != 0);
-                    ADVCIV::Assign_Advanced_Civilization_Starting_Ships();
                 }
             }
 

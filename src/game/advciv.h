@@ -18,14 +18,6 @@ namespace ADVCIV {
     void Advanced_Civilization_Colonies(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,
         bool allow_monster_specials);
 
-    /** Placeholder for per-player advanced-civilization fleet setup.
-     * @param player Player whose starting fleet is initialized.
-     */
-    void __cdecl Init_Advanced_Civilization_Fleet(game::id_player player);
-
-    /** Invokes the advanced-civilization fleet setup placeholder for each player. */
-    void __cdecl Assign_Advanced_Civilization_Starting_Ships();
-
     /** Appends new candidates from this player's reachable stars. */
     void Build_Adv_Civ_Planet_List(const game::s_game_state& state, s_adv_civ_player& player,
         std::unordered_set<game::id_planet>& seen);
