@@ -75,7 +75,7 @@ namespace MAINSCR2 {
                             MAINSCR::Get_Star_Draw_Coords(star_idx, &x1, &y1);
                             MAINSCR::Get_Star_Draw_Coords(target, &x2, &y2);
 
-                            int32_t distance = GEO::Parsecs_Between_Stars(star_idx, target);
+                            int32_t distance = GEO::Parsecs_Between_Stars(game::current_state, star_idx, target);
 
                             char distance_text[80];
                             fonts::Set_Outline_Color(0, 0);

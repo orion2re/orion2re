@@ -718,6 +718,64 @@ This pass preserves the single-game design, diplomacy, and setup checkpoints.
 | 274 | `fade.cpp` | Live presentation fade state, not game rules. |
 | 275 | `fade.h` | Fade declarations only. |
 
+### Inventory pass 7: rows 276–325
+
+Reviewed against `aff6a098`. Fleet orders retain their live screen checkpoints;
+geometry callers supply the existing records without introducing a second world.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 276 | `fakebuts.cpp` | Keep live button and field rendering. |
+| 277 | `fakebuts.h` | Button and field UI interface only. |
+| 278 | `farload.cpp` | Keep LBX loading, resource buffers, and error handling. |
+| 279 | `farload.h` | Resource loading declarations, not game state. |
+| 280 | `fields.cpp` | Keep real field input, drawing and auto-function timing. |
+| 281 | `fields.h` | Keep field scheduling and UI callbacks. |
+| 282 | `fieldsav.cpp` | Preserve nested screen field save and restore. |
+| 283 | `fieldsav.h` | Field stack interface, not a game codec. |
+| 284 | `file_ani.cpp` | Keep animation/frame state and the real draw callback. |
+| 285 | `file_ani.h` | Animation resource and presentation interface. |
+| 286 | `file_io.h` | Paths and file utilities have no world input. |
+| 287 | `filedef.cpp` | Retain authoritative load, legacy reservation migration, and UI/resource setup. |
+| 288 | `filedef.h` | Save/load orchestration declarations unchanged. |
+| 289 | `firepts.cpp` | Keep live beam drawing offsets and color-based sprite selection. |
+| 290 | `firepts.h` | Fire point tables and visual geometry interface. |
+| 291 | `flcqueue.cpp` | FLIC presentation queue and timing unchanged. |
+| 292 | `flcqueue.h` | Animation queue interface only. |
+| 293 | `fleet_maintenance.cpp` | Maintenance already forwards the world and refreshes icons at the real checkpoint. |
+| 294 | `fleet_movement.h` | Keep existing world-taking preview and order rules. |
+| 295 | `fleet_summary.cpp` | Scrap the supplied selection in the existing world; remove the test-only salvage wrapper and keep real confirmation and revalidation. |
+| 296 | `fleetpop.cpp` | Keep popup and map selection state, order and eligibility together. |
+| 297 | `fleetpop.h` | Popup and selection interface unchanged. |
+| 298 | `flt.cpp` | Keep screen icon placement and rendering. |
+| 299 | `flt.h` | Fleet drawing interface only. |
+| 300 | `flt1.cpp` | Pass the existing world into fleet move and scrap actions. |
+| 301 | `flt1.h` | Declare the explicit scrap action; drop the test-only salvage API. |
+| 302 | `flt1_config.cpp` | Fleet screen resource binding. |
+| 303 | `flt2.cpp` | Resolve the destination, evaluate, and commit against the passed world; keep selection collection, warnings, and redraw timing. |
+| 304 | `flt2.h` | Require the world at the move action boundary. |
+| 305 | `fmtpara.cpp` | Text layout, measurement, and drawing remain presentation. |
+| 306 | `fmtpara.h` | Text formatting interface only. |
+| 307 | `fontdraw.cpp` | Glyph rendering has no world dependency. |
+| 308 | `fontdraw.h` | Glyph drawing declarations. |
+| 309 | `fonts.cpp` | Keep font resource and style state in presentation. |
+| 310 | `fonts.h` | Font and style API only. |
+| 311 | `galaxy_geometry.h` | World owns the active nebula records and map dimensions. |
+| 312 | `game_origin.cpp` | Preserve explicit player/date inputs and save/network origin validation. |
+| 313 | `game_origin.h` | Keep origin metadata and codec interfaces. |
+| 314 | `game_overview_debug.cpp` | Live debug pane reads the current campaign. |
+| 315 | `game_rules.h` | Durable rules already belong to the world. |
+| 316 | `game_runtime.h` | Keep runtime and Lua ownership separate from persisted records. |
+| 317 | `game_state.h` | Keep the authoritative singleton and existing transaction storage. |
+| 318 | `game_state_ops.h` | Roster and allocation operations already take the relevant world. |
+| 319 | `game_wire_version.h` | Keep the keyed handshake and wire version unchanged. |
+| 320 | `gendraw.cpp` | Keep the real live dialogs, input and display restoration. |
+| 321 | `gendraw.h` | Live confirmation and warning interface unchanged. |
+| 322 | `geo.cpp` | Share the first-match nebula scan over explicit records, remove unused global adapters and union scratch, and preserve mask math, route ordering and union draws. |
+| 323 | `geo.h` | Require geometry inputs for nebula, distance and connectivity rules; retain live orbit display entry points. |
+| 324 | `global.cpp` | Fixed text storage only. |
+| 325 | `global.h` | Fixed text declaration only. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

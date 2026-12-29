@@ -95,15 +95,7 @@ namespace FLT1 {
         return message;
     }
 
-    void __cdecl Get_Technology_From_Scrapped_Ship(s_ship_data* ship, game::id_player player, uint8_t show_msg) {
-        if (const auto salvage = ship_scrap::Recover_Technology(game::current_state, *ship, player, MOX::Tech_Grant_Context())) {
-            const auto message = Salvage_Message(*salvage);
-            if (show_msg) HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, message.c_str(), 2);
-        }
-    }
-
-    bool Scrap_Ships(game::id_player player, std::span<const game::id_ship> keys, bool interactive) {
-        auto& world = game::current_state;
+    bool Scrap_Ships(game::s_game_state& world, game::id_player player, std::span<const game::id_ship> keys, bool interactive) {
         const auto plan = ship_scrap::Prepare(world, player, keys);
         if (!plan) return false;
         const auto& selection = plan->ships;

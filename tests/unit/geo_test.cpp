@@ -59,11 +59,12 @@ DOCTEST_TEST_CASE("nebula check rejects coordinates truncated onto the first pix
     animation.padding[0] = 6;
     animation.pixels[0] = 6;
 
-    DOCTEST_CHECK(GEO::Point_Is_In_Nebula_N(100, 200, 0));
-    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula_N(99, 200, 0));
-    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula_N(98, 200, 0));
-    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula_N(100, 199, 0));
-    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula_N(100, 198, 0));
+    const auto& nebula = *test_geo_runtime::Nebula_(0);
+    DOCTEST_CHECK(GEO::Point_Is_In_Nebula(100, 200, nebula));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula(99, 200, nebula));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula(98, 200, nebula));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula(100, 199, nebula));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula(100, 198, nebula));
 }
 
 DOCTEST_TEST_CASE("nebula check uses the first animation frame offset") {
@@ -72,7 +73,7 @@ DOCTEST_TEST_CASE("nebula check uses the first animation frame offset") {
     Prepare_Nebula_(&animation);
     animation.pixels[0] = 6;
 
-    DOCTEST_CHECK(GEO::Point_Is_In_Nebula_N(100, 200, 0));
+    DOCTEST_CHECK(GEO::Point_Is_In_Nebula(100, 200, *test_geo_runtime::Nebula_(0)));
 }
 
 DOCTEST_TEST_CASE("nebula check rejects pixels beyond the image dimensions") {
@@ -81,7 +82,24 @@ DOCTEST_TEST_CASE("nebula check rejects pixels beyond the image dimensions") {
     Prepare_Nebula_(&animation);
     std::memset(animation.pixels, 6, sizeof(animation.pixels));
 
-    DOCTEST_CHECK(GEO::Point_Is_In_Nebula_N(108, 205, 0));
-    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula_N(109, 200, 0));
-    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula_N(100, 206, 0));
+    const auto& nebula = *test_geo_runtime::Nebula_(0);
+    DOCTEST_CHECK(GEO::Point_Is_In_Nebula(108, 205, nebula));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula(109, 200, nebula));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Nebula(100, 206, nebula));
+}
+
+DOCTEST_TEST_CASE("nebula scan uses the active geometry in map order") {
+    s_nebula_runtime_scope runtime_scope;
+    s_nebula_animation animation = {};
+    Prepare_Nebula_(&animation);
+    animation.pixels[0] = 6;
+
+    auto& world = game::current_state;
+    world.geometry.nebulas[1] = world.geometry.nebulas[0];
+    world.geometry.nebulas[0].x = 130;
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Some_Nebula(100, 200, GEO::Session_Nebulas_For(world)));
+    world.geometry.nebula_count = 2;
+    DOCTEST_CHECK(GEO::Point_Is_In_Some_Nebula(100, 200, GEO::Session_Nebulas_For(world)));
+    DOCTEST_CHECK(GEO::Point_Is_In_Some_Nebula(130, 200, GEO::Session_Nebulas_For(world)));
+    DOCTEST_CHECK_FALSE(GEO::Point_Is_In_Some_Nebula(100, 199, GEO::Session_Nebulas_For(world)));
 }

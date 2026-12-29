@@ -757,17 +757,17 @@ namespace FLT2 {
         return MOX::temp_string;
     }
 
-    void __cdecl Fltscrn_Move_Ships(int16_t target_star) {
+    void Fltscrn_Move_Ships(game::s_game_state& world, int16_t target_star) {
         char msg_buf[200];
         char msg_buf2[88];
 
         const auto ships = Selected_Ship_Keys();
-        const auto destination = game::Destination_At_Row(current_state, target_star);
+        const auto destination = game::Destination_At_Row(world, target_star);
         if (!ships.empty()) {
-            SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ships, destination, &MOX::g_ship_move_info);
+            SHIPMOVE::Evaluate_Fleet_Move(world, ships, destination, &MOX::g_ship_move_info);
 
             if (MOX::g_ship_move_info.moving != 0) {
-                if (SHIPMOVE::Apply_Player_Movement_Order(current_state, ships, destination,
+                if (SHIPMOVE::Apply_Player_Movement_Order(world, ships, destination,
                         MOX::g_ship_move_info) != SHIPMOVE::e_fleet_order_result::applied) {
                     return;
                 }
@@ -781,7 +781,7 @@ namespace FLT2 {
 
             if (MOX::g_ship_move_info.blackhole_blocks != 0) {
                 strlcpy(msg_buf2, HAROLD::H_Message(0x21), sizeof(msg_buf2));
-                snprintf(msg_buf, sizeof(msg_buf), "%s to %s", msg_buf2, game::current_state.stars.at(game::Star_Key_At_Row(current_state, target_star)).name);
+                snprintf(msg_buf, sizeof(msg_buf), "%s to %s", msg_buf2, world.stars.at(game::Star_Key_At_Row(world, target_star)).name);
                 HAROLD::User_Box(&MOX::draw_fleet_screen_to_back, msg_buf, 3);
                 return;
             }
@@ -789,7 +789,7 @@ namespace FLT2 {
             if (MOX::g_ship_move_info.out_of_range != 0) {
                 if (HAROLD::Player_Has_Visited(MOX::local_player, target_star) ||
                     HAROLD::Player_Is_Omniscient(MOX::local_player)) {
-                    snprintf(msg_buf, sizeof(msg_buf), HAROLD::H_Message(0x90), game::current_state.stars.at(game::Star_Key_At_Row(current_state, target_star)).name);
+                    snprintf(msg_buf, sizeof(msg_buf), HAROLD::H_Message(0x90), world.stars.at(game::Star_Key_At_Row(world, target_star)).name);
                 } else {
                     strlcpy(msg_buf, HAROLD::H_Message(0x91), sizeof(msg_buf));
                 }

@@ -56,7 +56,7 @@ namespace FLT2 {
 
     /// Attempts to move the currently selected ships to the target star.
     /// @param target_star Destination star index.
-    void __cdecl Fltscrn_Move_Ships(int16_t target_star);
+    void Fltscrn_Move_Ships(game::s_game_state& world, int16_t target_star);
 
     /// Returns the current fleet-screen ship filter mode.
     int16_t __cdecl Get_Filter_Button_Status();

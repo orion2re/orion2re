@@ -264,7 +264,7 @@ namespace INITGAME {
     void Bootstrap_Generated_World(game::s_game_state& state) {
         GEO::Initialize_Black_Hole_Blocks(state, 45);
         RUSS::Mox_Update();
-        GEO::Initialize_Star_In_Nebula_Info();
+        GEO::Initialize_Star_In_Nebula_Info(state);
         RUSS::Mox_Update();
 
         MOX2::Init_Map_Defaults();

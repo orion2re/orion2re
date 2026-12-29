@@ -485,7 +485,7 @@ namespace COMBINIT {
             MOX::in_nebula_flag = 0;
         } else {
             const auto& star = state.stars.at(destination.star_id.get());
-            MOX::in_nebula_flag = GEO::Point_Is_In_Some_Nebula(star.x, star.y) ? 1 : 0;
+            MOX::in_nebula_flag = GEO::Point_Is_In_Some_Nebula(star.x, star.y, GEO::Session_Nebulas_For(state)) ? 1 : 0;
         }
 
         const auto units = std::span(combat.combat_data, MAX_COMBAT_SHIPS);

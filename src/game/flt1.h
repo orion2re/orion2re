@@ -97,14 +97,13 @@ namespace FLT1 {
     void __cdecl Set_Fltscrn_Big_Icons(int16_t select_flag);
 
     /** Scraps the selected ship keys in order, optionally prompting and awarding BC/tech. */
-    bool Scrap_Ships(game::id_player player, std::span<const game::id_ship> keys, bool interactive);
+    bool Scrap_Ships(game::s_game_state& world, game::id_player player, std::span<const game::id_ship> keys, bool interactive);
 
     /** Attempts to award technology recovered from a scrapped ship.
      * @param ship Scrapped ship to inspect.
      * @param player_id Player receiving technology.
      * @param show_msg Nonzero to show the recovered-technology message.
      */
-    void __cdecl Get_Technology_From_Scrapped_Ship(s_ship_data* ship, game::id_player player, uint8_t show_msg);
 
     int16_t __cdecl N_Fltscrn_Ships_Selected();
 

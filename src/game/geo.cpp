@@ -3,8 +3,7 @@
 #include "ship_ids.h"
 
 namespace GEO {
-    int16_t* dads;
-    static bool Join_Components(game::s_game_state& state, int16_t* parents, int16_t node1, int16_t node2, bool do_union);
+    static void Join_Components(game::s_game_state& state, int16_t* parents, int16_t node1, int16_t node2);
     static int16_t Collect_Black_Holes(const game::s_game_state& state, int16_t* indices);
     int16_t orbit_consts[7][2] = {
         {225, 118},
@@ -15,10 +14,6 @@ namespace GEO {
         {1423, 751},
         {1650, 873},
     };
-
-    void __cdecl Initialize_Black_Hole_Blocks(int16_t distance) {
-        Initialize_Black_Hole_Blocks(game::current_state, distance);
-    }
 
     void Initialize_Black_Hole_Blocks(game::s_game_state& state, int16_t distance) {
         int16_t black_hole_indices[MAX_STARS];
@@ -65,12 +60,6 @@ namespace GEO {
     /**
      * @brief Iterates through all stars and updates their nebula status.
      */
-    void __cdecl Initialize_Star_In_Nebula_Info() {
-        for (auto& [id, star] : game::current_state.stars) {
-            star.in_nebula = Point_Is_In_Some_Nebula(star.x, star.y);
-        }
-    }
-
     void Initialize_Star_In_Nebula_Info(game::s_game_state& state) {
         const auto nebulas = Session_Nebulas_For(state);
         for (auto& [id, star] : state.stars) {
@@ -81,10 +70,6 @@ namespace GEO {
     /**
      * Calculates the distance in parsecs between two stars in the galaxy map.
      */
-    int32_t __cdecl Parsecs_Between_Stars(int16_t star_idx_1, int16_t star_idx_2) {
-        return Parsecs_Between_Stars(game::current_state, star_idx_1, star_idx_2);
-    }
-
     int32_t Parsecs_Between_Stars(const game::s_game_state& state, int16_t star_idx_1, int16_t star_idx_2) {
         const auto& first = game::Destination_Record_At_Row(state, star_idx_1);
         const auto& second = game::Destination_Record_At_Row(state, star_idx_2);
@@ -115,29 +100,20 @@ namespace GEO {
     }
 
     /**
-     * Checks if a specific star is located within a nebula.
-     * @param star_index The index into the global star array.
-     */
-    uint8_t __cdecl Star_Is_In_Some_Nebula(int16_t star_index) {
-        const auto& star = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_index));
-        return Point_Is_In_Some_Nebula(star.x, star.y);
-    }
-
-    /**
      * Checks if a point (x, y) is within the opaque portion of a nebula's graphical representation.
      * The nebula is selected by index, and the coordinates are transformed relative to the nebula's
      * world position before being scaled down and checked against the animation frame data.
      */
-    static bool Point_Is_In_Nebula(int16_t x, int16_t y, const s_nebula* nebula) {
-        if (x < nebula->x || y < nebula->y) {
+    bool Point_Is_In_Nebula(int16_t x, int16_t y, const s_nebula& nebula) {
+        if (x < nebula.x || y < nebula.y) {
             return false;
         }
 
-        const int32_t rel_x = ((int32_t)x - nebula->x) / 3;
-        const int32_t rel_y = ((int32_t)y - nebula->y) / 3;
+        const int32_t rel_x = ((int32_t)x - nebula.x) / 3;
+        const int32_t rel_y = ((int32_t)y - nebula.y) / 3;
 
         // Access the 4th variant of the nebula animation
-        const s_animation_header* anim = MOX::nebula_pict_seg[(uint8_t)nebula->type % 12][3];
+        const s_animation_header* anim = MOX::nebula_pict_seg[(uint8_t)nebula.type % 12][3];
 
         if (rel_x >= (int32_t)anim->width || rel_y >= (int32_t)anim->height) {
             return false;
@@ -147,48 +123,16 @@ namespace GEO {
         return pixel_data[rel_y * anim->width + rel_x] > 5;
     }
 
-    bool __cdecl Point_Is_In_Nebula_N(int16_t x, int16_t y, int16_t nebula_idx) {
-        return Point_Is_In_Nebula(x, y, &game::current_state.geometry.nebulas[nebula_idx]);
-    }
-
     std::span<const s_nebula> Session_Nebulas_For(const game::s_game_state& world) {
         const auto& geometry = world.geometry;
         return std::span(geometry.nebulas).first(geometry.nebula_count);
     }
 
     bool Point_Is_In_Some_Nebula(int16_t x, int16_t y, std::span<const s_nebula> nebulas) {
-        bool found = false;
-        for (const auto& nebula : nebulas) found |= Point_Is_In_Nebula(x, y, &nebula);
-        return found;
-    }
-
-    bool __cdecl Point_Is_In_Some_Nebula(int16_t x, int16_t y) {
-        bool in_any_nebula = false;
-        int16_t i = 0;
-
-        while (true) {
-            // Check if current index is within the number of active nebulas
-            if (game::current_state.geometry.nebula_count <= i) {
-                return in_any_nebula;
-            }
-
-            if (Point_Is_In_Nebula_N(x, y, i)) {
-                in_any_nebula = true;
-            }
-
-            i++;
-
-            // If we found the point is in a nebula, break and return
-            if (in_any_nebula) {
-                break;
-            }
+        for (const auto& nebula : nebulas) {
+            if (Point_Is_In_Nebula(x, y, nebula)) return true;
         }
-
-        return in_any_nebula;
-    }
-
-    bool __cdecl Map_Is_Connected() {
-        return Map_Is_Connected(game::current_state);
+        return false;
     }
 
     bool Map_Is_Connected(game::s_game_state& state) {
@@ -203,7 +147,7 @@ namespace GEO {
                         // Check if star 'i' is blocked from star 'j' by a black hole
                         if (!struct_::Read_Bit_Field(star_record.black_hole_blocks, j)) {
                             if (Parsecs_Between_Stars(state, i, j) <= 8) {
-                                Join_Components(state, parents, i, j, true);
+                                Join_Components(state, parents, i, j);
                             }
                         }
                     }
@@ -234,10 +178,6 @@ namespace GEO {
                 Point_Within_D_Of_Seg(star.x, star.y, 45, x1, y1, x2, y2)) return true;
         }
         return false;
-    }
-
-    int16_t __cdecl Collect_Black_Holes(int16_t* black_hole_indices) {
-        return Collect_Black_Holes(game::current_state, black_hole_indices);
     }
 
     static int16_t Collect_Black_Holes(const game::s_game_state& state, int16_t* black_hole_indices) {
@@ -367,11 +307,6 @@ namespace GEO {
      * Calculates the movement of a player's fleet towards a target star for one turn or multiple turns, 
      * accounting for movement speed (30 units/turn), nebula entry, and warp interdictors.
      */
-    void Move_Player_1_Turn_To_Star(game::owner_slot faction, int16_t start_x, int16_t start_y, const s_star_data& target, int16_t max_turns, int16_t* out_x, int16_t* out_y, int8_t* nebula_flag, int8_t* interdictor_flag) {
-        Move_Player_1_Turn_To_Star(faction, start_x, start_y, target, max_turns, out_x, out_y,
-            nebula_flag, interdictor_flag, Session_Nebulas_For(game::current_state));
-    }
-
     void Move_Player_1_Turn_To_Star(game::owner_slot faction, int16_t start_x, int16_t start_y, const s_star_data& target,
         int16_t max_turns, int16_t* out_x, int16_t* out_y, int8_t* nebula_flag, int8_t* interdictor_flag, std::span<const s_nebula> nebulas) {
         int16_t target_x = target.x;
@@ -431,7 +366,7 @@ namespace GEO {
             // Check if current position is inside a nebula
             if (nebula_flag != nullptr) {
                 if (std::ranges::any_of(nebulas, [&](const s_nebula& nebula) {
-                    return Point_Is_In_Nebula(*out_x, *out_y, &nebula);
+                    return Point_Is_In_Nebula(*out_x, *out_y, nebula);
                 })) {
                     in_nebula = true;
                     turn++;
@@ -620,11 +555,7 @@ namespace GEO {
         }
     }
 
-    bool __cdecl Union_Find(int16_t node1, int16_t node2, bool do_union) {
-        return Join_Components(game::current_state, dads, node1, node2, do_union);
-    }
-
-    static bool Join_Components(game::s_game_state& state, int16_t* parents, int16_t node1, int16_t node2, bool do_union) {
+    static void Join_Components(game::s_game_state& state, int16_t* parents, int16_t node1, int16_t node2) {
         int16_t root1 = node1;
         int16_t parent1 = parents[node1];
         if (parent1 >= 0) {
@@ -658,14 +589,12 @@ namespace GEO {
             } while (parents[curr2] >= 0);
         }
 
-        if (do_union && root2 != root1) {
+        if (root2 != root1) {
             if (game_random::Random(state, 2) == 1) {
                 parents[root1] = root2;
             } else {
                 parents[root2] = root1;
             }
         }
-
-        return root2 == root1;
     }
 } // namespace GEO

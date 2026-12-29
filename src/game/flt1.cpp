@@ -576,7 +576,7 @@ namespace FLT1 {
                         if (const auto first_ship_entry = current_state.ships.find(First_Selected_Ship()); first_ship_entry != current_state.ships.end()) {
                             auto* first_ship = &first_ship_entry->second;
                             if (HACCESS::Player_Can_Order_Ship(MOX::local_player, first_ship)) {
-                                FLT2::Fltscrn_Move_Ships(clicked_star_id);
+                                FLT2::Fltscrn_Move_Ships(current_state, clicked_star_id);
                             } else {
                                 Cant_Order_Ship_Message(first_ship);
                             }
@@ -629,7 +629,7 @@ namespace FLT1 {
                     const auto& icon = MOX::fltscrn_big_icon[i];
                     if (icon.selected) selected.push_back(icon.ship_key.get());
                 }
-                const bool scrapped = Scrap_Ships(MOX::local_player, selected, true);
+                const bool scrapped = Scrap_Ships(current_state, MOX::local_player, selected, true);
                 scan_val.full = (scan_val.full & 0xFFFFFF00) | scrapped;
 
                 int16_t selected_count = N_Fltscrn_Ships_Selected();
