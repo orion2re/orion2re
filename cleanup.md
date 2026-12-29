@@ -1128,6 +1128,65 @@ are unchanged.
 | 624 | `spy_config_validation.cpp` | Spy configuration validation unchanged. |
 | 625 | `star_data.h` | Preserve durable star records. |
 
+### Inventory pass 14: rows 626–675
+
+Reviewed against `7117eac3`. System summaries, starting technology, and treaty
+starts now receive their relevant records explicitly. Layouts, networking, and
+the replay comparator and references are unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 626 | `star_destination.h` | Preserve typed star and Antares destinations. |
+| 627 | `star_destination_serialization.h` | Preserve destination codec and legacy projection. |
+| 628 | `star_queries.h` | Star lookups already use the supplied roster. |
+| 629 | `star_serialization.h` | Preserve star fields and codec order. |
+| 630 | `star_surrender.h` | Keep typed surrender orders. |
+| 631 | `star_surrender_codec.h` | Keep surrender value conversions unchanged. |
+| 632 | `star_surrender_serialization.h` | Preserve wire/save handling and explicit state. |
+| 633 | `strbuild.cpp` | Text building only. |
+| 634 | `strbuild.h` | Text building interface unchanged. |
+| 635 | `string.cpp` | Text and memory utilities only. |
+| 636 | `string.h` | Utility declarations unchanged. |
+| 637 | `string_overrides.cpp` | Preserve installed text resources and their lifetimes. |
+| 638 | `string_overrides.h` | Resource override interface unchanged. |
+| 639 | `strings.cpp` | String tables and resources. |
+| 640 | `strings.h` | String declarations unchanged. |
+| 641 | `struct.cpp` | Preserve record and bit-field primitives. |
+| 642 | `struct.h` | Record utility interfaces unchanged. |
+| 643 | `sys.cpp` | Pass the current roster, stack nodes and existing colony record into summary helpers. Keep drawing and selection flow. |
+| 644 | `sys.h` | Declare the explicit stack-count and building summary inputs. |
+| 645 | `sysfont.cpp` | System-font rendering only. |
+| 646 | `sysfont.h` | Font interface unchanged. |
+| 647 | `sysfont_font_pixel_data.inc` | Font pixel data untouched. |
+| 648 | `system_summary.cpp` | Count the supplied linked stack and read the supplied colony's buildings. Preserve traversal, hull clamp, and measure/draw order. |
+| 649 | `tactical_final_fire.h` | Keep temporary weapon-slot state and final-fire eligibility. |
+| 650 | `tactical_firing.h` | Already removed; direct tactical firing is implemented at its callers. |
+| 651 | `tactical_launch.h` | Preserve explicit launch and target checks. |
+| 652 | `tactical_motion.h` | Already removed; retain the direct motion/preview paths. |
+| 653 | `tech.cpp` | Keep real research-screen input, display and selection commits. |
+| 654 | `tech.h` | Research UI interface unchanged. |
+| 655 | `tech_config.cpp` | Installed research-screen settings. |
+| 656 | `tech_grant_context.h` | Keep the shared per-grant design input. |
+| 657 | `tech_selection.cpp` | Preserve world-taking research rules and live commit behavior. |
+| 658 | `techdata.cpp` | Installed technology tables. |
+| 659 | `techdata.h` | Technology record and table declarations unchanged. |
+| 660 | `techinit.cpp` | Remove idle singleton wrappers and the alternate cached postwarp context. Read the design context separately at each original grant. |
+| 661 | `techinit.h` | Expose only the world-taking starting tech and eligibility operations. |
+| 662 | `techinit_config.cpp` | Installed starting technology settings. |
+| 663 | `text_format.cpp` | Text formatting only. |
+| 664 | `text_format.h` | Text formatting interface unchanged. |
+| 665 | `text_format_config.cpp` | Installed formatting settings. |
+| 666 | `textbox.cpp` | Keep modal rendering, input and restoration. |
+| 667 | `textbox.h` | Live text box interface unchanged. |
+| 668 | `time.cpp` | Platform timing utilities. |
+| 669 | `time.h` | Timing declarations unchanged. |
+| 670 | `timer.cpp` | Runtime timer ownership unchanged. |
+| 671 | `timer.h` | Timer interface unchanged. |
+| 672 | `trade.cpp` | Pass the world to trade and research starts and their stat refreshes. Remove the unused implicit processing entry point. |
+| 673 | `trade.h` | Require explicit world inputs for agreement starts and processing. |
+| 674 | `turn_network_serialization.h` | Preserve turn packet codecs and wire formats. |
+| 675 | `turn_oracle.cpp` | Leave the live replay driver and reference comparison unchanged. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

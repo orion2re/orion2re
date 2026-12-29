@@ -32,7 +32,7 @@ namespace TECHINIT {
         }
     } // namespace
 
-    static void Grant_Postwarp_Applications(game::s_game_state& state, const game::s_tech_grant_context* context) {
+    void Grant_Postwarp_Technologies(game::s_game_state& state) {
         const int16_t first_tech_idx =
             state.rules.strategic_combat_flag == 1
             ? POSTWARP_TACTICAL_ONLY_TECH_COUNT
@@ -45,19 +45,10 @@ namespace TECHINIT {
                 const int16_t tech_app_id = postwarp_tech[tech_idx];
                 if (tech_app_id >= 0 && tech_app_id < TECH_APP_COUNT) {
                     auto& player = state.players[player_idx];
-                    if (context) COLCALC::Player_Gets_Tech_App(state, &player, tech_app_id, *context);
-                    else COLCALC::Player_Gets_Tech_App(&player, tech_app_id);
+                    COLCALC::Player_Gets_Tech_App(state, &player, tech_app_id, MOX::Tech_Grant_Context());
                 }
             }
         }
-    }
-
-    void __cdecl Grant_Postwarp_Technologies() {
-        Grant_Postwarp_Applications(game::current_state, nullptr);
-    }
-
-    void Grant_Postwarp_Technologies(game::s_game_state& state, const game::s_tech_grant_context& context) {
-        Grant_Postwarp_Applications(state, &context);
     }
 
     void __cdecl Load_Tech_Names() {
@@ -183,10 +174,6 @@ namespace TECHINIT {
         CONFIG_REFRESH::Tech_Names_Loaded();
     }
 
-    int16_t __cdecl Tech_Is_Legal_For_Player(game::id_player player_key, int16_t tech_id) {
-        return Tech_Is_Legal_For_Player(game::current_state, player_key, tech_id);
-    }
-
     int16_t Tech_Is_Legal_For_Player(const game::s_game_state& state, game::id_player player_key, int16_t tech_id) {
         const auto& traits = state.players[player_key.id].traits;
         int16_t is_legal = 1;
@@ -241,10 +228,6 @@ namespace TECHINIT {
         }
 
         return is_legal;
-    }
-
-    void __cdecl Init_Player_Tech(game::id_player player_key) {
-        Init_Player_Tech(game::current_state, player_key);
     }
 
     void Init_Player_Tech(game::s_game_state& state, game::id_player player_key) {

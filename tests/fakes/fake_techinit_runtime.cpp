@@ -13,6 +13,7 @@ namespace {
     int resource_request_count;
     uint32_t random_count;
     int16_t granted_apps[TECHINIT::POSTWARP_TECH_COUNT];
+    int16_t grant_coordinates[TECHINIT::POSTWARP_TECH_COUNT];
     int grant_count;
 }
 
@@ -44,6 +45,10 @@ namespace TEST_TECHINIT {
         return granted_apps[index];
     }
 
+    int16_t Grant_Coordinate_(int index) {
+        return grant_coordinates[index];
+    }
+
     void Reset_() {
         if (string_arena != nullptr) {
             arena::Release(string_arena);
@@ -54,6 +59,7 @@ namespace TEST_TECHINIT {
         resource_request_count = 0;
         random_count = 0;
         grant_count = 0;
+        MOX::cur_combat_x = 0;
         memset(granted_apps, 0, sizeof(granted_apps));
         players = ::player_roster::Make_Roster();
         memset(&MOX::settings, 0, sizeof(MOX::settings));
@@ -128,6 +134,7 @@ namespace INITSHIP {
 
 
 namespace MOX {
+    int16_t cur_combat_x;
     int16_t first_field_in_group[10] = {
         0, 18, 55, 57, 29, 7, 22, 28, 10, 74};
 
@@ -152,13 +159,11 @@ namespace COLCALC {
         return 0;
     }
 
-    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app_id) {
+    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context& context) {
+        grant_coordinates[grant_count] = context.combat_x;
         granted_apps[grant_count++] = tech_app_id;
         player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
         player->got_new_app = 1;
-    }
-
-    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
-        Player_Gets_Tech_App(player, tech_app_id);
+        ++MOX::cur_combat_x;
     }
 } // namespace COLCALC

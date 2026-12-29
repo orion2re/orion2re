@@ -119,6 +119,7 @@ namespace TEST_LUA_GAME {
 } // namespace TEST_LUA_GAME
 
 namespace MOX {
+    int16_t cur_combat_x;
     int16_t first_field_in_group[10] = {
         0, 18, 55, 57, 29, 7, 22, 28, 10, 74};
     uint8_t food_per_farmer_table[PLANET_CLIMATE_COUNT] =

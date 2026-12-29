@@ -63,10 +63,6 @@ namespace TRADE {
         player->current_trade_agreement_level[other_player_idx] = current_level;
     }
 
-    void __cdecl Process_Trade_And_Research_Agreements() {
-        Process_Trade_And_Research_Agreements(game::current_state);
-    }
-
     void Process_Trade_And_Research_Agreements(game::s_game_state& world) {
         for (int32_t i = 0; i < world.player_count; ++i) {
             s_player* current_player = &world.players[i];
@@ -200,8 +196,7 @@ namespace TRADE {
         }
     }
 
-    void __cdecl Start_Trade_Agreement(s_player* player, game::id_player other) {
-        auto& world = game::current_state;
+    void Start_Trade_Agreement(game::s_game_state& world, s_player* player, game::id_player other) {
         int16_t base_goal = Base_Trade_Agreement_Goal(world, player, other);
         const auto player_idx = player->id.id;
         const auto other_player_idx = other.id;
@@ -215,12 +210,11 @@ namespace TRADE {
         other_player->current_trade_agreement_level[player_idx] = -base_goal;
         other_player->trade_agreement_goal[player_idx] = Trade_Agreement_Goal(world, other_player, player->id);
 
-        COLCALC::Update_Player_Stats(player);
-        COLCALC::Update_Player_Stats(other_player);
+        COLCALC::Update_Player_Stats(world, player);
+        COLCALC::Update_Player_Stats(world, other_player);
     }
 
-    void __cdecl Start_Research_Agreement(s_player* player, game::id_player other) {
-        auto& world = game::current_state;
+    void Start_Research_Agreement(game::s_game_state& world, s_player* player, game::id_player other) {
         const auto combined_points = (int16_t)Get_Combined_Research_Points(world, player, other);
         const auto player_idx = player->id.id;
         const auto other_player_idx = other.id;
@@ -237,7 +231,7 @@ namespace TRADE {
 
         other_player->research_agreement_goal[player_idx] = Research_Agreement_Goal(world, other_player, player->id);
 
-        COLCALC::Update_Player_Stats(player);
-        COLCALC::Update_Player_Stats(other_player);
+        COLCALC::Update_Player_Stats(world, player);
+        COLCALC::Update_Player_Stats(world, other_player);
     }
 } // namespace TRADE

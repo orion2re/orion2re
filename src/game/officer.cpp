@@ -2139,7 +2139,8 @@ namespace OFFICER {
             int16_t n_unknown, n_colony_ships, n_outposts, n_transports;
             int16_t hull_counts[6];
 
-            SYS::N_Ships_By_Type_In_Stack(ship_stack_head_node_idx, &n_unknown, &n_colony_ships, &n_outposts, &n_transports, hull_counts);
+            SYS::N_Ships_By_Type_In_Stack(current_state, MOX::ship_node, ship_stack_head_node_idx,
+                &n_unknown, &n_colony_ships, &n_outposts, &n_transports, hull_counts);
 
             uint8_t player_palette_color = 0x49; // 'I'
             if (owner < MAX_PLAYERS) {

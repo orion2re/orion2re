@@ -16,6 +16,7 @@ namespace TEST_TECHINIT {
     int Resource_Request_Count_();
     int Grant_Count_();
     int16_t Granted_App_(int index);
+    int16_t Grant_Coordinate_(int index);
 }
 
 namespace {
@@ -220,10 +221,10 @@ DOCTEST_TEST_CASE("cybernetic races cannot receive advanced damage control") {
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 0);
+            game::current_state, game::id_player{0}, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_ADAMANTIUM_ARMOR) == 1);
+            game::current_state, game::id_player{0}, TECH_APP_ADAMANTIUM_ARMOR) == 1);
 }
 
 DOCTEST_TEST_CASE("non-cybernetic races may receive advanced damage control") {
@@ -231,7 +232,7 @@ DOCTEST_TEST_CASE("non-cybernetic races may receive advanced damage control") {
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 1);
+            game::current_state, game::id_player{0}, TECH_APP_ADVANCED_DAMAGE_CONTROL) == 1);
 }
 
 DOCTEST_TEST_CASE("Lithovore Biomorphic Fungi setting changes only that technology") {
@@ -239,15 +240,15 @@ DOCTEST_TEST_CASE("Lithovore Biomorphic Fungi setting changes only that technolo
     game::current_state.players[0].traits[TRAIT_EATS_MINERALS] = 1;
 
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        game::id_player{0}, TECH_APP_BIOMORPHIC_FUNGI) == 0);
+        game::current_state, game::id_player{0}, TECH_APP_BIOMORPHIC_FUNGI) == 0);
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        game::id_player{0}, TECH_APP_HYDROPONIC_FARM) == 0);
+        game::current_state, game::id_player{0}, TECH_APP_HYDROPONIC_FARM) == 0);
 
     TECHINIT::lithovore_allows_biomorphic_fungi = 1;
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        game::id_player{0}, TECH_APP_BIOMORPHIC_FUNGI) == 1);
+        game::current_state, game::id_player{0}, TECH_APP_BIOMORPHIC_FUNGI) == 1);
     DOCTEST_CHECK(TECHINIT::Tech_Is_Legal_For_Player(
-        game::id_player{0}, TECH_APP_HYDROPONIC_FARM) == 0);
+        game::current_state, game::id_player{0}, TECH_APP_HYDROPONIC_FARM) == 0);
 }
 
 DOCTEST_TEST_CASE("strategic combat uses the corrected technology tree") {
@@ -256,19 +257,19 @@ DOCTEST_TEST_CASE("strategic combat uses the corrected technology tree") {
 
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_ANTI_MISSILE_ROCKETS) == 0);
+            game::current_state, game::id_player{0}, TECH_APP_ANTI_MISSILE_ROCKETS) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_ENERGY_ABSORBER) == 0);
+            game::current_state, game::id_player{0}, TECH_APP_ENERGY_ABSORBER) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_SECURITY_STATIONS) == 0);
+            game::current_state, game::id_player{0}, TECH_APP_SECURITY_STATIONS) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_WARP_DISSIPATER) == 0);
+            game::current_state, game::id_player{0}, TECH_APP_WARP_DISSIPATER) == 0);
     DOCTEST_CHECK(
         TECHINIT::Tech_Is_Legal_For_Player(
-            game::id_player{0}, TECH_APP_WARP_INTERDICTOR) == 1);
+            game::current_state, game::id_player{0}, TECH_APP_WARP_INTERDICTOR) == 1);
 }
 
 DOCTEST_TEST_CASE("Uncreative races retain applications in modded gray-box fields") {
@@ -282,7 +283,7 @@ DOCTEST_TEST_CASE("Uncreative races retain applications in modded gray-box field
     field.cost = original_cost + 1;
     game::current_state.players[0].traits[TRAIT_UNCREATIVE] = 1;
 
-    TECHINIT::Init_Player_Tech(game::id_player{0});
+    TECHINIT::Init_Player_Tech(game::current_state, game::id_player{0});
 
     DOCTEST_CHECK(
         game::current_state.players[0].tech_applications[TECH_APP_NUCLEAR_MISSILE] ==
@@ -302,7 +303,7 @@ DOCTEST_TEST_CASE("technology initialization tolerates empty configured fields")
     std::memset(field.tech, 0, sizeof(field.tech));
     game::current_state.players[0].traits[TRAIT_UNCREATIVE] = 1;
 
-    TECHINIT::Init_Player_Tech(game::id_player{0});
+    TECHINIT::Init_Player_Tech(game::current_state, game::id_player{0});
 
     DOCTEST_CHECK(
         game::current_state.players[0].tech_applications[TECH_APP_NO_TECH] ==
@@ -326,7 +327,7 @@ DOCTEST_TEST_CASE("Uncreative initialization falls back when a field has no lega
     game::current_state.players[0].traits[TRAIT_UNCREATIVE] = 1;
     game::current_state.players[0].traits[TRAIT_EATS_MINERALS] = 1;
 
-    TECHINIT::Init_Player_Tech(game::id_player{0});
+    TECHINIT::Init_Player_Tech(game::current_state, game::id_player{0});
 
     DOCTEST_CHECK(
         game::current_state.players[0].tech_applications[TECH_APP_ANDROID_FARMERS] ==
@@ -363,7 +364,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
     game::current_state.rules.starting_civilization_level =
         STARTING_CIVILIZATION_LEVEL_PRE_WARP;
     TECHDATA::starting_tech_field_ids[0] = TECH_FIELD_STARTING_TECH;
-    TECHINIT::Init_Player_Tech(game::id_player{0});
+    TECHINIT::Init_Player_Tech(game::current_state, game::id_player{0});
     DOCTEST_CHECK(game::current_state.players[0].tech_fields[TECH_FIELD_STARTING_TECH] == 2);
     DOCTEST_CHECK(game::current_state.players[0].tech_fields[TECH_FIELD_ENGINEERING] == 2);
 
@@ -373,7 +374,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
     TECHDATA::starting_tech_field_ids[0] = TECH_FIELD_CHEMISTRY;
     TECHDATA::starting_tech_field_ids[1] = TECH_FIELD_STARTING_TECH;
     TECHDATA::starting_tech_field_ids[5] = TECH_FIELD_STARTING_TECH;
-    TECHINIT::Init_Player_Tech(game::id_player{0});
+    TECHINIT::Init_Player_Tech(game::current_state, game::id_player{0});
     DOCTEST_CHECK(game::current_state.players[0].tech_fields[TECH_FIELD_CHEMISTRY] == 3);
     DOCTEST_CHECK(game::current_state.players[0].tech_fields[TECH_FIELD_STARTING_TECH] == 2);
     DOCTEST_CHECK(game::current_state.players[0].tech_fields[TECH_FIELD_NUCLEAR_FISSION] == 2);
@@ -387,7 +388,7 @@ DOCTEST_TEST_CASE("Pre-Warp and Average Technology process every configured star
 DOCTEST_TEST_CASE("Post-warp tactical games grant tactical-only and common technologies") {
     TEST_TECHINIT::Reset_();
 
-    TECHINIT::Grant_Postwarp_Technologies();
+    TECHINIT::Grant_Postwarp_Technologies(game::current_state);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() == TECHINIT::POSTWARP_TECH_COUNT);
     for (int16_t tech_idx = 0;
@@ -415,7 +416,7 @@ DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured ta
     TECHINIT::postwarp_tech[TECHINIT::POSTWARP_TACTICAL_ONLY_TECH_COUNT + 2] =
         TECH_APP_AUTOMATED_FACTORIES;
 
-    TECHINIT::Grant_Postwarp_Technologies();
+    TECHINIT::Grant_Postwarp_Technologies(game::current_state);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() ==
         TECHINIT::POSTWARP_TECH_COUNT -
@@ -423,6 +424,9 @@ DOCTEST_TEST_CASE("Post-warp grants application zero and preserves configured ta
     DOCTEST_CHECK(TEST_TECHINIT::Granted_App_(0) == 0);
     DOCTEST_CHECK(TEST_TECHINIT::Granted_App_(1) == 211);
     DOCTEST_CHECK(TEST_TECHINIT::Granted_App_(2) == TECH_APP_AUTOMATED_FACTORIES);
+    DOCTEST_CHECK(TEST_TECHINIT::Grant_Coordinate_(0) == 0);
+    DOCTEST_CHECK(TEST_TECHINIT::Grant_Coordinate_(1) == 1);
+    DOCTEST_CHECK(TEST_TECHINIT::Grant_Coordinate_(2) == 2);
     DOCTEST_CHECK(game::current_state.players[0].tech_applications[0] ==
                   TECH_RESEARCH_STATUS_RESEARCHED);
     DOCTEST_CHECK(game::current_state.players[0].tech_applications[211] ==
@@ -436,7 +440,7 @@ DOCTEST_TEST_CASE("Post-warp strategic games grant only common technologies") {
     TEST_TECHINIT::Reset_();
     game::current_state.rules.strategic_combat_flag = 1;
 
-    TECHINIT::Grant_Postwarp_Technologies();
+    TECHINIT::Grant_Postwarp_Technologies(game::current_state);
 
     DOCTEST_CHECK(TEST_TECHINIT::Grant_Count_() ==
         TECHINIT::POSTWARP_TECH_COUNT -

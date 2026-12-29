@@ -325,6 +325,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_fleet_state, "fleet summary counts only ships linked
     int16_t ship_sizes[SHIP_SIZE_DOOM_STAR + 1];
 
     SYS::N_Ships_By_Type_In_Stack(
+        game::current_state, MOX::ship_node,
         0,
         &total_count,
         &colony_ships_count,

@@ -1136,6 +1136,7 @@ namespace SYS {
                 static_cast<int8_t>(static_cast<uint8_t>(fonts::Get_Font_Height()) + 1);
 
             SYS::N_Ships_By_Type_In_Stack(
+                game::current_state, MOX::ship_node,
                 node,
                 &unknown_count,
                 &group_a_count,
@@ -1437,7 +1438,7 @@ namespace SYS {
 
             if ((colony != nullptr) && can_show_special_buildings) {
                 special_building_data_height = SYS::Print_Special_Building_Data(
-                    colony_idx,
+                    *colony,
                     text_x,
                     &current_y,
                     max_width,

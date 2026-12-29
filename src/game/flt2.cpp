@@ -162,7 +162,8 @@ namespace FLT2 {
         int16_t transports_count;
         int16_t ship_sizes[6];
 
-        SYS::N_Ships_By_Type_In_Stack(ship_stack_head_node_idx, &total_ships, &colony_ships_count, &outposts_count, &transports_count, ship_sizes);
+        SYS::N_Ships_By_Type_In_Stack(current_state, MOX::ship_node, ship_stack_head_node_idx,
+            &total_ships, &colony_ships_count, &outposts_count, &transports_count, ship_sizes);
 
         int16_t filter_status = FLT2::Get_Filter_Button_Status();
 

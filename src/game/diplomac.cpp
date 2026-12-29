@@ -2802,7 +2802,7 @@ namespace diplomac {
         bonus = (int8_t)personality_peace_duration[personality];
         game::current_state.players[target_player_idx].peace_duration[player_idx] += bonus;
 
-        TRADE::Start_Trade_Agreement(&game::current_state.players[player_idx], target_player_key);
+        TRADE::Start_Trade_Agreement(game::current_state, &game::current_state.players[player_idx], target_player_key);
     }
 
     void __cdecl Start_Research_Treaty(game::id_player player_key, game::id_player other_key) {
@@ -2817,7 +2817,7 @@ namespace diplomac {
         personality_b = Get_Player_Diplomacy_Personality(other_key, player_key);
         game::current_state.players[other_idx].peace_duration[player_idx] += (int8_t)personality_peace_duration[personality_b];
 
-        TRADE::Start_Research_Agreement(&game::current_state.players[player_idx], other_key);
+        TRADE::Start_Research_Agreement(game::current_state, &game::current_state.players[player_idx], other_key);
     }
 
     int16_t __cdecl Find_Worst_Modifier(game::id_player player_key, game::id_player target_key) {

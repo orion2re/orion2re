@@ -23,14 +23,15 @@ namespace {
     const char* station_names[] = {"Star Base", "Battlestation", "Star Fortress"};
 
     void Check_Popup(game::id_colony colony, const std::vector<std::string>& expected) {
+        const auto& record = game::current_state.colonies.at(colony);
         TEST_ORBITAL_DEFENSE::printed.clear();
         int16_t line = 0, width = 0, height = 0;
-        int16_t measured_count = SYS::Print_Special_Building_Data(colony, 0, &line, &width, &height, 10, false);
+        int16_t measured_count = SYS::Print_Special_Building_Data(record, 0, &line, &width, &height, 10, false);
         DOCTEST_CHECK(TEST_ORBITAL_DEFENSE::printed.empty());
         DOCTEST_CHECK(measured_count == expected.size());
         const int16_t measured_line = line;
         line = 0;
-        int16_t drawn_count = SYS::Print_Special_Building_Data(colony, 0, &line, &width, &height, 10, true);
+        int16_t drawn_count = SYS::Print_Special_Building_Data(record, 0, &line, &width, &height, 10, true);
         DOCTEST_CHECK(drawn_count == measured_count);
         DOCTEST_CHECK(line == measured_line);
         DOCTEST_CHECK(TEST_ORBITAL_DEFENSE::printed == expected);
@@ -49,7 +50,7 @@ DOCTEST_TEST_CASE("system summaries count linked ship roles and clamp oversized 
     test_ships::Rows(game::current_state)[4].d.size = INT8_MAX;
     int16_t total, colonies, outposts, transports;
     int16_t sizes[SHIP_SIZE_DOOM_STAR + 1];
-    SYS::N_Ships_By_Type_In_Stack(0, &total, &colonies, &outposts, &transports, sizes);
+    SYS::N_Ships_By_Type_In_Stack(game::current_state, MOX::ship_node, 0, &total, &colonies, &outposts, &transports, sizes);
     DOCTEST_CHECK(total == 5);
     DOCTEST_CHECK(colonies == 1);
     DOCTEST_CHECK(outposts == 1);

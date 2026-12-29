@@ -57,7 +57,8 @@ namespace SYS {
      * Counts ships reachable from a fleet's stack-head node.
      * @param ship_node_idx First node in the visible ship stack.
      */
-    void __cdecl N_Ships_By_Type_In_Stack(int16_t ship_node_idx, int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes);
+    void N_Ships_By_Type_In_Stack(const game::s_game_state& world, const s_ship_node* nodes, int16_t ship_node_idx,
+        int16_t* total_count, int16_t* colony_ships_count, int16_t* outposts_count, int16_t* transports_count, int16_t* ship_sizes);
 
     /**
      * Fills the system-display area when the current system should be hidden.
@@ -95,8 +96,8 @@ namespace SYS {
 
     void __cdecl Print_Planet_Info_Short(game::id_planet planet_idx, int16_t* box_width, int16_t* box_height);
 
-    int16_t __cdecl Print_Special_Building_Data(
-        game::id_colony colony_idx,
+    int16_t Print_Special_Building_Data(
+        const s_colony& colony,
         int16_t x,
         int16_t* line_pos,
         int16_t* max_text_width,
