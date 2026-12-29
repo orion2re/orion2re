@@ -1000,7 +1000,7 @@ DOCTEST_TEST_CASE("communications relay ranges use configured parsec limits") {
     SHIPMOVE::ship_communication_range = {3, 6};
 }
 
-DOCTEST_TEST_CASE("live fleet orders confirm a split and merge without prompting from a detached world") {
+DOCTEST_TEST_CASE("fleet orders confirm a split and merge and reject stale approvals") {
     TEST_SHIPMOVE::Reset_();
     auto& live = game::current_state;
     ship_slots::Resize(live, 4);
@@ -1012,9 +1012,8 @@ DOCTEST_TEST_CASE("live fleet orders confirm a split and merge without prompting
     const auto remaining = Bind_Test_Ship(1);
     const auto joined = Bind_Test_Ship(2);
     const auto outsider = Bind_Test_Ship(3);
-    auto draft = std::make_unique<game::s_game_state>(live);
     for (const auto id : {selected, remaining, joined, outsider}) {
-        auto& ship = draft->ships.at(id);
+        auto& ship = live.ships.at(id);
         ship.owner = factions::From_Player(game::id_player{0});
         ship.x = id == outsider ? 60 : 30;
         ship.status = 1;
@@ -1028,24 +1027,19 @@ DOCTEST_TEST_CASE("live fleet orders confirm a split and merge without prompting
     using result = SHIPMOVE::e_fleet_order_result;
     using warning = SHIPMOVE::e_fleet_warning;
 
-    const auto before = std::make_unique<game::s_game_state>(*draft);
-    const auto live_before = std::make_unique<game::s_game_state>(live);
+    const auto before = std::make_unique<game::s_game_state>(live);
     const std::array keys{selected, selected};
     s_ship_move_info forecast{};
     SHIPMOVE::s_player_movement_effects effects;
-    DOCTEST_REQUIRE(SHIPMOVE::Preview_Player_Movement_Order(*draft, keys, destination, forecast, effects) == SHIPMOVE::e_fleet_evaluation::can_move);
+    DOCTEST_REQUIRE(SHIPMOVE::Preview_Player_Movement_Order(live, keys, destination, forecast, effects) == SHIPMOVE::e_fleet_evaluation::can_move);
     DOCTEST_CHECK(effects.destination_count == 2);
     DOCTEST_CHECK(effects.remainder_count == 1);
     DOCTEST_CHECK(effects.destination_warning.reason == warning::delayed);
     DOCTEST_CHECK(effects.remainder_warning.reason == warning::delayed);
-    DOCTEST_CHECK(*draft == *before);
+    DOCTEST_CHECK(live == *before);
 
     s_ship_move_info route{};
-    DOCTEST_CHECK(SHIPMOVE::Apply_Player_Movement_Order(*draft, keys, destination, route) == result::declined);
-    DOCTEST_CHECK(*draft == *before);
     DOCTEST_CHECK(TEST_SHIPMOVE::confirmation_messages.empty());
-    DOCTEST_CHECK(live == *live_before);
-    live = *draft;
 
     DOCTEST_SUBCASE("approval commits both routes and leaves other fleets alone") {
         DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(live, keys, destination, route) == result::applied);
@@ -1085,7 +1079,6 @@ DOCTEST_TEST_CASE("live fleet orders confirm a split and merge without prompting
     };
     DOCTEST_CHECK((TEST_SHIPMOVE::confirmation_messages == std::vector{
         warning_text(effects.destination_warning.delay), warning_text(effects.remainder_warning.delay)}));
-    DOCTEST_CHECK(*draft == *before);
     TEST_SHIPMOVE::on_confirmation = nullptr;
 }
 

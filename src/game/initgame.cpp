@@ -225,7 +225,7 @@ namespace INITGAME {
             exitm::Exit_With_Message(message.c_str());
         }
 
-        Bootstrap_Generated_World(game::current_state, MOX::local_player);
+        Bootstrap_Generated_World(game::current_state);
 
         FILEDEF::Save_Game_Settings();
         RUSS::Mox_Update();
@@ -261,135 +261,36 @@ namespace INITGAME {
         return true;
     }
 
-    bool Generate_Native_Campaign(game::s_game_state& state, const s_native_campaign_setup& setup) {
-        const auto& rules = state.rules;
-        if (&state == &game::current_state || state.player_count < 2 || state.player_count > MAX_PLAYERS ||
-            !state.stars.empty() || !state.planets.empty() || !state.colonies.empty() || !state.ships.empty() ||
-            rules.strategic_combat_flag != 1 || rules.starting_civilization_level < 0 ||
-            rules.starting_civilization_level >= STARTING_CIVILIZATION_LEVEL_COUNT ||
-            rules.galaxy_size < 0 || rules.galaxy_size >= GALAXY_SIZE_COUNT ||
-            setup.layout.star_count <= state.player_count || setup.max_attempts == 0 ||
-            setup.placement.map_scale <= 0 || setup.placement.star_width <= 0 || setup.placement.star_height <= 0 ||
-            (setup.viewer != game::NO_PLAYER && setup.viewer.id >= state.player_count)) return false;
-
-        auto initial = std::make_unique<game::s_game_state>();
-        initial->rules = rules;
-        initial->geometry = state.geometry;
-        initial->player_count = state.player_count;
-        initial->players = state.players;
-        initial->leaders = state.leaders;
-        initial->stardate = 35000;
-        initial->random_seed = rules.start_of_game_seed;
-        if (!Init_Players(*initial, setup.player_names)) return false;
-        MSG_::Allocate_Msg_Slots(*initial);
-
-        auto generation = std::make_unique<MAPGEN::s_map_generation>(setup.star_names);
-        auto layout = setup.layout;
-        layout.allow_monster_specials &= setup.requested_monsters != 0;
-        auto draft = std::make_unique<game::s_game_state>();
-        auto& world = *draft;
-        // Match the setup phase boundary: player rolls do not consume the layout stream.
-        auto layout_seed = rules.start_of_game_seed;
-        for (int attempt = 0; attempt < setup.max_attempts; ++attempt) {
-            world = *initial;
-            world.random_seed = layout_seed;
-            std::array<int16_t, MAX_PLAYERS> food_worlds;
-            if (!MAPGEN::Generate_Galaxy_Layout(world, *generation, layout) ||
-                !HOMEGEN::Generate_Home_Worlds(world, layout.scale, food_worlds)) {
-                layout_seed = world.random_seed;
-                continue;
-            }
-
-            const auto players = std::span(world.players).first(world.player_count);
-            if (!std::ranges::all_of(players, [&](const s_player& player) {
-                const auto home = world.planets.find(player.home_planet_id);
-                if (home == world.planets.end()) return false;
-                const auto colony = world.colonies.find(home->second.colony_id);
-                return colony != world.colonies.end() && colony->second.owner == player.id;
-            })) return false;
-
-            MAPGEN::Enforce_Configured_Planet_Max(world, food_worlds);
-            MAPGEN::Set_Black_Hole_Visited_Flags(world);
-            if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_ADVANCED) {
-                ADVCIV::Advanced_Civilization_Colonies(world, generation->rolls, layout.allow_monster_specials);
-            }
-            Seed_Galaxy_Encounters(world, food_worlds, generation->rolls, setup.requested_monsters,
-                layout.scale, setup.placement);
-            Bootstrap_Generated_World(world, setup.viewer);
-            if (rules.starting_civilization_level == STARTING_CIVILIZATION_LEVEL_POST_WARP) {
-                TECHINIT::Grant_Postwarp_Technologies(world, {});
-            }
-            if (MAPGEN::Finalize_Native_Galaxy(world)) {
-                COLCALC::Compute_All_Star_Colony_Stuff(world);
-                COLCALC::Refresh_Colony_Economy(world);
-            }
-            world.random_seed = rules.start_of_game_seed;
-            state = std::move(world);
-            return true;
-        }
-        return false;
-    }
-
-    std::optional<SHIPS::s_nonplayer_placement> Generate_Native_Campaign_From_Preset(
-        game::s_game_state& state, const s_native_campaign_preset& setup) {
-        if (&state == &game::current_state || !state.stars.empty() || !state.planets.empty() ||
-            !state.colonies.empty() || !state.ships.empty()) return std::nullopt;
-        auto draft = std::make_unique<game::s_game_state>(state);
-        auto generation = std::make_unique<MAPGEN::s_map_generation>();
-        // Name and nebula preparation is independent of the roster and layout streams.
-        draft->random_seed = draft->rules.start_of_game_seed;
-        auto preset = MAPGEN::Prepare_Native_Galaxy(*draft, *generation, setup.vocabulary, setup.nebula_extent);
-        if (!preset) return std::nullopt;
-        preset->layout.name_width = setup.name_width;
-        const SHIPS::s_nonplayer_placement placement{preset->maximum_display_scale,
-            preset->layout.star_width, preset->layout.star_height};
-        if (!Generate_Native_Campaign(*draft, {setup.player_names, *generation, preset->layout, placement,
-                setup.viewer, setup.requested_monsters, setup.max_attempts})) return std::nullopt;
-        state = std::move(*draft);
-        return placement;
-    }
-
-    void Bootstrap_Generated_World(game::s_game_state& state, game::id_player local_player) {
-        const bool live = &state == &game::current_state;
-        const auto service = [&] { if (live) RUSS::Mox_Update(); };
-        const auto reserve_locally = [&] { return !live || (MOX::game_type != 2 && MOX::game_type != 3); };
-
+    void Bootstrap_Generated_World(game::s_game_state& state) {
         GEO::Initialize_Black_Hole_Blocks(state, 45);
-        service();
-        if (live) GEO::Initialize_Star_In_Nebula_Info();
-        else GEO::Initialize_Star_In_Nebula_Info(state);
-        service();
+        RUSS::Mox_Update();
+        GEO::Initialize_Star_In_Nebula_Info();
+        RUSS::Mox_Update();
 
-        if (live) {
-            MOX2::Init_Map_Defaults();
-            KEN::Ken_Init();
-            HAROLD::Harold_Init();
-            ERIC::Eric_Init();
-        }
+        MOX2::Init_Map_Defaults();
+        KEN::Ken_Init();
+        HAROLD::Harold_Init();
+        ERIC::Eric_Init();
         BILL::Bill_Init(state);
-        if (live) MAINSCR::Update_Star_Owners();
-        else for (auto& [key, star] : state.stars) star.owner = factions::From_Player(HAROLD::Star_Owner(state, key, local_player));
-        service();
-        if (reserve_locally()) COLONIZE::Allocate_New_Colony_Slots(state);
-        service();
+        MAINSCR::Update_Star_Owners();
+        RUSS::Mox_Update();
+        if (MOX::game_type != 2 && MOX::game_type != 3) COLONIZE::Allocate_New_Colony_Slots(state);
+        RUSS::Mox_Update();
         COLCALC::Twiddle_Initial_Homeworlds(state);
-        service();
-        if (reserve_locally()) {
-            if (live) SHIPMOVE::Allocate_New_Ship_Slots();
-            else ship_slots::Allocate_Reservations(state, local_player, 0, state.stardate);
-        }
-        service();
+        RUSS::Mox_Update();
+        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
+        RUSS::Mox_Update();
         COLCALC::Compute_All_Star_Colony_Stuff(state);
-        service();
+        RUSS::Mox_Update();
         TRADE::Process_Trade_And_Research_Agreements(state);
-        service();
-        if (live && MOX::settings.auto_select_colony != 0) Set_Initial_Colony_Auto_Selects();
-        service();
+        RUSS::Mox_Update();
+        if (MOX::settings.auto_select_colony != 0) Set_Initial_Colony_Auto_Selects();
+        RUSS::Mox_Update();
         REPORT::Initialize_Reports(state);
-        service();
+        RUSS::Mox_Update();
         COLCALC::Init_Surrenders(state);
-        service();
-        service();
+        RUSS::Mox_Update();
+        RUSS::Mox_Update();
     }
 
     game::id_colony __cdecl Init_Colony(game::s_game_state& state, game::id_colony colony_id, game::id_planet planet_id, game::id_player owner) {

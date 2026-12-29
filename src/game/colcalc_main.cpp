@@ -134,7 +134,7 @@ namespace COLCALC {
         s_colony_pop* p_pop_end = &p_pop[colony->n_pops];
         s_colony_pop* last_adjusted_pop = nullptr;
 
-        if (&state == &current_state) RUSS::Mox_Update();
+        RUSS::Mox_Update();
 
         // Convert all initial population to Scientists
         for (auto* p = p_pop; p < p_pop_end; ++p) {
@@ -589,7 +589,6 @@ namespace COLCALC {
 
     void Player_Gets_Tech_App(game::s_game_state& state, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context) {
         if (plr == nullptr || tech_app_id < 0 || tech_app_id >= TECH_APP_COUNT) return;
-        const bool live = &state == &current_state;
         plr->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
         plr->got_new_app = 1;
 
@@ -616,8 +615,7 @@ namespace COLCALC {
             case TECH_APP_TACHYON_COMMUNICATIONS:
             case TECH_APP_JUMP_GATE:
             case TECH_APP_STAR_GATE:
-                if (live) Compute_All_Star_Colony_Stuff();
-                else for (auto& [id, star] : state.stars) Compute_Star_Colony_Stuff(state, star);
+                Compute_All_Star_Colony_Stuff(state);
                 break;
             default:
                 INITSHIP::Update_Player_Ship_Designs(state, plr->id, context);

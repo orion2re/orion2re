@@ -159,7 +159,6 @@ namespace COLMOVE {
                 SETTLER::Pop_Tries_To_Settle(world, source, row, destination, &last_transfer);
                 if (!last_transfer.can_settle) { result.stop = e_stop::transfer_blocked; break; }
                 if (last_transfer.eta_turns || last_transfer.no_room_at_destination) {
-                    if (&world != &game::current_state) { result.stop = e_stop::declined; break; }
                     const auto source_before = colony;
                     const auto destination_before = to->second;
                     const auto date = world.stardate;

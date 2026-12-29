@@ -61,69 +61,47 @@ DOCTEST_TEST_CASE("research ignores missing and unoccupied player IDs") {
     DOCTEST_CHECK(Choose_Weight_() == 15);
 }
 
-DOCTEST_TEST_CASE("AI research selects and scores technologies in the supplied world") {
+DOCTEST_TEST_CASE("AI research uses the game's eligibility and scores the selected technology") {
     Prepare_Choice_();
-    auto world = std::make_unique<game::s_game_state>(game::current_state);
-    world->random_seed = 0;
-    const auto live_seed = game::current_state.random_seed;
-    constexpr game::id_player player{0};
-    auto& candidate = world->players[player.id];
-    auto& live = game::current_state.players[player.id];
-    constexpr int16_t live_app = 2;
-    TECHDATA::technology_applications[live_app] = TECHDATA::technology_applications[kApplication];
-    live.tech_applications[kApplication] = TECH_RESEARCH_STATUS_UNAVAILABLE;
-    live.tech_applications[live_app] = TECH_RESEARCH_STATUS_AVAILABLE;
-    live.research_produced = 1;
-
-    DOCTEST_SUBCASE("conflicting live player") {}
-    DOCTEST_SUBCASE("no live player") { game::current_state.player_count = 0; }
-
+    auto& world = game::current_state;
+    world.random_seed = 0;
+    auto& candidate = world.players[0];
     candidate.got_new_app = 1;
-    game::current_state.rules.strategic_combat_flag = 1;
+    world.rules.strategic_combat_flag = 0;
     TECHDATA::technology_applications[kApplication].in_strategic = 0;
-    const auto before = live;
     const auto context = newtech::Installed_Research_Context();
-    world->rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
-    world->stardate = 35000;
-    world->rules.xenons_exist = 1;
-    aitech::AI_Tech_Select(*world, &candidate, context);
+    world.rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
+    world.stardate = 35000;
+    world.rules.xenons_exist = 1;
+    aitech::AI_Tech_Select(world, &candidate, context);
     DOCTEST_CHECK(candidate.current_research_application == kApplication);
-    DOCTEST_CHECK(world->random_seed == 12345u);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
+    DOCTEST_CHECK(world.random_seed == 12345u);
     DOCTEST_CHECK(candidate.current_research_field == kField);
-    DOCTEST_CHECK(TEST_NEWTECH_CHOOSE::Selected_Weight_() == 0);
-    DOCTEST_CHECK(live == before);
+    DOCTEST_CHECK(TEST_NEWTECH_CHOOSE::Selected_Weight_() == 15);
 }
 
-DOCTEST_TEST_CASE("detached research uses its own catalog instead of the live bindings") {
+DOCTEST_TEST_CASE("strategic research obeys eligibility in the selected catalog") {
     Prepare_Choice_();
     constexpr int16_t other = 2;
     constexpr game::id_player player{0};
     TECHDATA::technology_applications[other] = TECHDATA::technology_applications[kApplication];
-    auto first = std::make_unique<game::s_game_state>(game::current_state);
-    first->players[0].tech_applications[other] = TECH_RESEARCH_STATUS_AVAILABLE;
-    first->random_seed = 0;
-    auto second = std::make_unique<game::s_game_state>(*first);
-    s_tech_app_data first_apps[TECH_APP_COUNT];
-    s_tech_app_data second_apps[TECH_APP_COUNT];
-    std::ranges::copy(TECHDATA::technology_applications, first_apps);
-    std::ranges::copy(TECHDATA::technology_applications, second_apps);
-    first_apps[kApplication].in_strategic = 1;
-    second_apps[other].in_strategic = 1;
-    first->rules.strategic_combat_flag = second->rules.strategic_combat_flag = 1;
-    auto first_rules = newtech::Installed_Research_Context();
-    first_rules.applications = first_apps;
-    auto second_rules = first_rules;
-    second_rules.applications = second_apps;
-    const auto live_seed = game::current_state.random_seed;
-
-    DOCTEST_CHECK(newtech::Choose_Tech_Application(*first, player, first_rules) == kApplication);
-    DOCTEST_CHECK(second->random_seed == 0);
-    DOCTEST_CHECK(newtech::Choose_Tech_Application(*second, player, second_rules) == other);
-    DOCTEST_CHECK(first->random_seed == 12345u);
-    DOCTEST_CHECK(second->random_seed == 12345u);
-    DOCTEST_CHECK(game::current_state.random_seed == live_seed);
-    DOCTEST_CHECK(TEST_NEWTECH_CHOOSE::Selected_Weight_() == 0);
+    auto& world = game::current_state;
+    world.players[0].tech_applications[other] = TECH_RESEARCH_STATUS_AVAILABLE;
+    world.random_seed = 0;
+    world.rules.strategic_combat_flag = 1;
+    s_tech_app_data apps[TECH_APP_COUNT];
+    std::ranges::copy(TECHDATA::technology_applications, apps);
+    apps[kApplication].in_strategic = 1;
+    apps[other].in_strategic = 0;
+    auto rules = newtech::Installed_Research_Context();
+    rules.applications = apps;
+    DOCTEST_CHECK(newtech::Choose_Tech_Application(world, player, rules) == kApplication);
+    DOCTEST_CHECK(world.random_seed == 12345u);
+    apps[kApplication].in_strategic = 0;
+    apps[other].in_strategic = 1;
+    world.random_seed = 0;
+    DOCTEST_CHECK(newtech::Choose_Tech_Application(world, player, rules) == other);
+    DOCTEST_CHECK(world.random_seed == 12345u);
 }
 
 DOCTEST_TEST_CASE("priority selectors apply independently and stack in runtime order") {

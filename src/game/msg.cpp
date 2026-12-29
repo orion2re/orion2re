@@ -568,18 +568,16 @@ namespace MSG_ {
                 broadcast(msg);
             }
         }
-    }
-
-    void __cdecl Add_Ongoing_Event_Msgs() {
-        Add_Ongoing_Event_Msgs(current_state);
-        if (current_state.stardate == 35023) {
+        if (state.stardate == 35023) {
             time_t current_time = time(NULL);
             const tm* time_info = localtime(&current_time);
 
             if (time_info && time_info->tm_mon == 3 /* April */ && time_info->tm_mday == 1) {
                 s_MSG msg{};
                 msg.msg_type = MSG_TYPE_APRIL1;
-                Add_Msg_All(msg);
+                for (int16_t i = 0; i < state.player_count; ++i) {
+                    MSG_QUEUE::Add(state, state.players[i].id, msg);
+                }
             }
         }
     }

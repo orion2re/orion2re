@@ -69,6 +69,7 @@ namespace MAINSCR {
     }
 
     void __cdecl Update_Ship_Icons_In_Between_Turns() {
+        if (!MOX::global_data_seg) return;
         Update_Star_Owners();
         SHIPS::Build_Ship_Icons();
         SHIPS::Set_Ship_Icon_XYs();

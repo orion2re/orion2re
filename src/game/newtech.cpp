@@ -590,16 +590,7 @@ namespace newtech {
         }
 
         if (max_weighted_choice != 0) {
-            if (&world == &game::current_state) return RUSS::Get_Weighted_Choice_Int(weighted_choices, tech_choice_count);
-            uint32_t total = 0;
-            for (const auto weight : weighted_choices) total += weight;
-            if (total == 0) return -1;
-            auto roll = game_random::Random(world, total);
-            for (int16_t i = 0; i < tech_choice_count; ++i) {
-                if (roll <= weighted_choices[i]) return i;
-                roll -= weighted_choices[i];
-            }
-            return -1;
+            return RUSS::Get_Weighted_Choice_Int(world, weighted_choices, tech_choice_count);
         }
 
         return Choose_Hyper_Advanced_Tech(world);

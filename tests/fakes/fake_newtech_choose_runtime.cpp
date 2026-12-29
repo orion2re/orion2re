@@ -51,9 +51,17 @@ bool Player_May_Get_Tech_App(const s_player*, int, bool strategic, bool, const s
 }
 
 namespace RUSS {
-int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count) {
+int16_t Get_Weighted_Choice_Int(game::s_game_state& world, const uint32_t* weights, int16_t count) {
     selected_weight = count > 1 ? weights[1] : 0;
-    return 1;
+    uint32_t total = 0;
+    for (int16_t i = 0; i < count; ++i) total += weights[i];
+    if (!total) return -1;
+    auto roll = game_random::Random_From_Seed(world.random_seed, total);
+    for (int16_t i = 0; i < count; ++i) {
+        if (roll <= weights[i]) return i;
+        roll -= weights[i];
+    }
+    return -1;
 }
 }
 

@@ -94,20 +94,10 @@ DOCTEST_TEST_CASE("intermediate initiative cloak maintenance applies only to TWF
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(1) == 2);
 }
 
-DOCTEST_TEST_CASE("only live phasing cloak expiry draws, in legacy order before changing state") {
+DOCTEST_TEST_CASE("phasing cloak expiry draws in legacy order before changing state") {
     TEST_COMBAT1::Reset_();
     TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
     auto& live = game::current_combat;
-    auto arena = std::make_unique<game::s_combat_context>();
-    std::array units{live.combat_data[0]};
-    arena->combat_data = units.data();
-    arena->combat_total_ship_count = 1;
-    COMBAT1::Update_Phasing_Cloak_Timers(*arena, true);
-    COMBAT1::Update_Phasing_Cloak_Timers(*arena, true);
-    DOCTEST_CHECK((units[0].special_status_flag == 1));
-    DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(0) == 2);
-    DOCTEST_CHECK(TEST_COMBAT1::cloak_draws.empty());
-
     COMBAT1::Update_Phasing_Cloak_Timers(live, true);
     DOCTEST_CHECK(TEST_COMBAT1::cloak_draws.empty());
     COMBAT1::Update_Phasing_Cloak_Timers(live, true);

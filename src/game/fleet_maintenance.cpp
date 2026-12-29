@@ -105,7 +105,7 @@ namespace maintain {
                     cheapest_ship->officer_id = game::NO_LEADER;
                 }
 
-                if (&state == &game::current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                MAINSCR::Update_Ship_Icons_In_Between_Turns();
             }
         }
     }

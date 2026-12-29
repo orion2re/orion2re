@@ -193,18 +193,17 @@ namespace COLCALC {
     }
 
     void Twiddle_Initial_Homeworlds(game::s_game_state& state) {
-        const bool live = &state == &current_state;
         int min_command_points = 30000;
 
         CONTACT::Compute_Contacts(state);
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             Twiddle_Initial_Homeworld(state, roster_id, roster_colony);
         }
 
         SHIPMOVE::Update_All_Ship_Ranges(state);
-        if (live) RUSS::Assert_Settings();
+        RUSS::Assert_Settings();
         Refresh_Colony_Economy(state);
 
         for (int i = 0; i < state.player_count; ++i) {
@@ -222,7 +221,7 @@ namespace COLCALC {
 
             for (int i = 0; i < state.player_count; ++i) {
                 auto* player = &state.players[i];
-                if (live) RUSS::Mox_Update();
+                RUSS::Mox_Update();
 
                 state.stars.at(state.planets.at(player->home_planet_id).star_id).colonize_player = factions::From_Player(player->id);
 
@@ -271,7 +270,7 @@ namespace COLCALC {
                 }
 
                 for (;;) {
-                    if (live) RUSS::Mox_Update();
+                    RUSS::Mox_Update();
                     if (pool_remaining == 0 || first_colony == game::NO_COLONY) {
                         break;
                     }
@@ -283,14 +282,13 @@ namespace COLCALC {
                     if (state.ship_slots.size() < MAX_SHIPS) {
                         ship_slots::Reserve(state, state.ship_slots.size(), factions::From_Player(player->id));
                     }
-                    const auto grant = live ? MOX::Tech_Grant_Context() : game::s_tech_grant_context{};
-                    INITSHIP::Update_Player_Ship_Designs(state, player->id, grant);
+                    INITSHIP::Update_Player_Ship_Designs(state, player->id, MOX::Tech_Grant_Context());
                     COLBLDG::Create_Ship(state, player->id, (int16_t)max_design_idx, first_colony);
 
                     pool_remaining -= (max_design_idx + 1);
                 }
             }
-            if (live) RUSS::Assert_Settings();
+            RUSS::Assert_Settings();
             Refresh_Colony_Economy(state);
         }
     }
@@ -862,7 +860,6 @@ namespace COLCALC {
 
 
     static void Pop_Grows(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
-        const bool live = &world == &current_state;
         int total_pops = static_cast<uint8_t>(colony->n_pops);
         if (total_pops == 0) {
             for (int i = 0; i < COLONY_POP_RACE_COUNT; ++i) {
@@ -1048,8 +1045,7 @@ namespace COLCALC {
             const int64_t growth =
                 static_cast<int64_t>(colony->pop_growth[i]) +
                 native_growth;
-            colony->pop_growth[i] =
-                live ? orion2re::lua::game::Modify_Population_Growth(&context, growth) : growth;
+            colony->pop_growth[i] = orion2re::lua::game::Modify_Population_Growth(&context, growth);
         }
     }
 
@@ -1512,19 +1508,18 @@ namespace COLCALC {
 
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
         if (player_key.id >= MAX_PLAYERS) return;
-        const bool live = &world == &current_state;
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
             auto* colony = &roster_colony;
             if (colony->owner == player_key && colony->outpost_flag == 0) {
                 Pre_Import_Computing(world, roster_id, colony, difficulty);
-                if (live) RUSS::Mox_Update();
+                RUSS::Mox_Update();
             }
         }
 
         Do_Player_Colony_Post_Production(world, player_key, difficulty);
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
     }
 
     void __cdecl Do_Player_Colony_Post_Production(game::id_player player_key) {
@@ -1543,7 +1538,7 @@ namespace COLCALC {
             auto* colony = &roster_colony;
             if (colony->owner == player_key && colony->outpost_flag == 0) {
                 Post_Import_Computing(world, roster_id, colony, difficulty);
-                if (&world == &current_state) RUSS::Mox_Update();
+                RUSS::Mox_Update();
             }
         }
 
@@ -2249,7 +2244,7 @@ namespace COLCALC {
             }
         }
 
-        if (&state == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
 
         for (int i = TECH_APP_ZORTRIUM_ARMOR; i >= 0; --i) {
             if (surrender_plr->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -3127,7 +3122,7 @@ namespace COLCALC {
             }
         }
 
-        if (&state == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
 
         // Clean up diplomatic relations and spies for/against this player
         for (int i = 0; i < (int)state.player_count; ++i) {

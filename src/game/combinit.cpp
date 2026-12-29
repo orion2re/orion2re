@@ -366,7 +366,6 @@ namespace COMBINIT {
         game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
         std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features) {
         game::Sort_Combat_Ship_Keys(world, keys);
-        const bool live = &world == &game::current_state && units.data() == game::current_combat.combat_data;
         int16_t loaded = 0;
         for (const auto key : keys) {
             if (loaded < max_ships_per_side && count >= 0 && count < INT16_MAX && count < std::ssize(units)) {
@@ -388,7 +387,7 @@ namespace COMBINIT {
                     ++loaded;
                 }
             }
-            if (live) RUSS::Mox_Update();
+            RUSS::Mox_Update();
         }
     }
 

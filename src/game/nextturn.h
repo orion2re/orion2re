@@ -3,10 +3,6 @@
 #include "ship_ids.h"
 #include "combfind.h"
 
-namespace SHIPS { struct s_nonplayer_placement; }
-namespace newtech { struct s_research_context; }
-namespace council { struct s_meeting_policy; }
-
 namespace NEXTTURN {
     bool Validate_Turn_Inputs(const game::s_game_state& world);
     /** Advances the game to the next turn and handles any end-of-game transitions. */
@@ -16,22 +12,6 @@ namespace NEXTTURN {
 
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
     bool Next_Turn_Calc();
-
-    // Live profiling only: report completed phases and optionally stop before
-    // encounters. A precombat sample must be discarded, not resumed as a turn.
-
-    struct s_detached_turn_context {
-        const SHIPS::s_nonplayer_placement& placement;
-        const newtech::s_research_context& research;
-        game::id_player viewer = game::NO_PLAYER;
-        uint8_t forced_event = 0;
-        int16_t combat_x = 0;
-        const council::s_meeting_policy* council_policy = nullptr;
-    };
-
-    // Runs the native single-player turn without binding the live session or Lua.
-    // Human-initiated encounters are skipped. Only strategic combat is supported.
-    bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context);
 
     // Reconcile the world after events, before the live Council checkpoint.
     void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type);

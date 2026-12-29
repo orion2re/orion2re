@@ -344,19 +344,18 @@ namespace ADVCIV {
             plan->owners[home_star] = player.id;
         }
 
-        const bool live = &state == &game::current_state;
         state.random_seed = state.rules.start_of_game_seed;
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
         Build_Parsec_Star_Distances(state, plan->distances);
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
         Choose_Adv_Civ_Planets(state, *plan);
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
         Twiddle_Selected_Adv_Civ_Planets(state, *plan, rolls, allow_monster_specials);
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
         for (const auto& [planet, owner] : plan->selected) {
             ERICNET::Init_Homeworld_Colony2(state, planet, owner, 0);
         }
-        if (live) RUSS::Mox_Update();
+        RUSS::Mox_Update();
     }
 
     /**
@@ -365,7 +364,7 @@ namespace ADVCIV {
      */
     static void Twiddle_Selected_Adv_Civ_Planets(game::s_game_state& state, const s_colony_plan& plan,
         MAPGEN::s_generation_rolls& rolls, bool allow_monster_specials) {
-        if (&state == &game::current_state) MAPGEN::MAPGEN_TRACE = 0;
+        MAPGEN::MAPGEN_TRACE = 0;
         int16_t player_special_count[MAX_PLAYERS] = {0};
         int32_t max_worthiness = 0;
         int16_t best_player_idx = 0;

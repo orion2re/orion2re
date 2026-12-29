@@ -41,6 +41,7 @@ namespace MOX {
     int8_t previous_screen = 0;
     int16_t current_screen = 0;
     s_animation_header* screen_seg = nullptr;
+    void* global_data_seg = nullptr;
     char temp_string[512] = {};
     int16_t cur_combat_x = 0;
 

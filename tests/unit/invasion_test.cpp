@@ -80,9 +80,9 @@ DOCTEST_TEST_CASE("unopposed invasion saves its seed and refreshes icons after c
     test_ships::Rows(state).Set_Key_At_Row(1, game::id_ship{90001});
     const game::id_ship ships[] = {game::id_ship{70000}, transport};
     test_ships::Rows(state).Swap_Rows(0, 1);
+    state.random_seed = random_seed;
     s_battle_results_info results = {};
     DOCTEST_REQUIRE(invasion::Invade(game::id_player{1}, ships, game::id_colony{0}, &results));
-    DOCTEST_CHECK(seed_queries == 1);
     DOCTEST_CHECK((results.ground_defense_strength == (int32_t)random_seed));
     DOCTEST_CHECK(results.attacker_invasion.faction.get() == game::owner_slot{1});
     DOCTEST_CHECK(results.defender_invasion.faction.get() == game::owner_slot{0});

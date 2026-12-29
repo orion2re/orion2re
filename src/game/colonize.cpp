@@ -250,7 +250,7 @@ namespace COLONIZE {
                                     }
                                 }
                                 SHIPS::Kill_Ship(state, *colony_ship_ptr);
-                                if (&state == &game::current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+                                MAINSCR::Update_Ship_Icons_In_Between_Turns();
                             } else {
                                 // Consumed an existing colony base building
                                 ERICNET::Remove_Building(state, colony_base_id, BUILDING_COLONY_BASE);

@@ -52,7 +52,7 @@ namespace COMBFIND {
         game::s_star_destination destination, game::owner_slot attacker,
         const s_battle_search& search, const s_combfind_target& candidates);
     static bool Pick_Encounter(game::s_game_state& world, s_battle_search& search, s_combfind_target& candidates,
-        int16_t& row, game::owner_slot& attacker, bool live = false);
+        int16_t& row, game::owner_slot& attacker);
     static void Update_Pending_Attackers(s_battle_search& search, int16_t row, game::owner_slot first, game::owner_slot second);
     static bool Some_Star_Player_Is_Busy(const s_star_presence& presence);
     static void Pick_Live_Encounter(s_battle_search& search, s_combfind_target& targets,
@@ -67,8 +67,6 @@ namespace COMBFIND {
     static s_star_presence* Current_Presence(s_battle_search* search, s_star_presence* received) {
         return search && search->current_row >= 0 ? &search->stars[search->current_row] : received;
     }
-    static e_search_progress Resolve_Strategic_Encounter(game::s_game_state& world, const s_scheduled_encounter& encounter,
-        s_star_presence& presence, const game::s_tech_grant_context& tech_grant);
 
     static void Scan_System_Presence(const game::s_game_state& state, s_battle_search& search) {
         for (const auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
@@ -140,38 +138,6 @@ namespace COMBFIND {
         return {destination, attacker, defender, target.colony, target.sneak_attack};
     }
 
-    void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
-        const game::s_tech_grant_context& tech_grant) {
-        if (&world == &current_state || world.rules.strategic_combat_flag != 1) return;
-
-        s_battle_search search;
-        Scan_System_Presence(world, search);
-        Order_Battle_Stars(world, search);
-        s_combfind_target candidates{};
-        int16_t row;
-        auto attacker = game::NO_OWNER;
-        while (Pick_Encounter(world, search, candidates, row, attacker)) {
-            const auto player = factions::Player(attacker);
-            if (player != game::NO_PLAYER && world.players[player.id].objectives == PLAYER_OBJECTIVE_HUMAN) continue;
-            const auto destination = game::Destination_At_Row(world, row);
-            const auto target = Choose_Automated_Target(world, ai, destination, attacker, search, candidates);
-            const auto encounter = Prepare_Encounter(world, destination, attacker, target);
-            if (encounter.defender == game::NO_OWNER) continue;
-            game::Destination_Record_At_Row(world, row).ignore_combat_ships.reset();
-            const auto defender = factions::Player(encounter.defender);
-            if (player != game::NO_PLAYER && defender != game::NO_PLAYER) {
-                world.players[player.id].time_since_last_attack[defender.id] = 0;
-            }
-            auto& presence = search.stars[row];
-            const auto progress = Resolve_Strategic_Encounter(world, encounter, presence, tech_grant);
-            if (progress == e_search_progress::stop_search) break;
-            Update_Pending_Attackers(search, row, attacker, encounter.defender);
-        }
-
-        Process_Retreating_Ships(world);
-        Resolve_System_Discoveries(world, search, tech_grant);
-        COLCALC::Check_For_Eliminated_Players(world);
-    }
 
     static void Run_Battle_Search() {
         auto& world = current_state;
@@ -786,21 +752,21 @@ namespace COMBFIND {
 
     static void Pick_Live_Encounter(s_battle_search& search, s_combfind_target& targets,
         int16_t& row, game::owner_slot& attacker) {
-        Pick_Encounter(current_state, search, targets, row, attacker, true);
+        Pick_Encounter(current_state, search, targets, row, attacker);
     }
 
     static bool Pick_Encounter(game::s_game_state& world, s_battle_search& search, s_combfind_target& candidates,
-        int16_t& row, game::owner_slot& attacker, bool live) {
+        int16_t& row, game::owner_slot& attacker) {
         int16_t star_list_idx = search.count - 1;
         row = -1;
         attacker = game::NO_OWNER;
 
         while (star_list_idx >= 0) {
-            if (live) RUSS::Mox_Update();
+            RUSS::Mox_Update();
 
             row = search.battle_stars[star_list_idx];
 
-            if (live && (MOX::game_type == 2 || MOX::game_type == 3) && Some_Star_Player_Is_Busy(search.stars[row])) {
+            if ((MOX::game_type == 2 || MOX::game_type == 3) && Some_Star_Player_Is_Busy(search.stars[row])) {
                 // Skip star if player logic is currently busy (e.g. multiplayer/hotseat)
                 star_list_idx--;
                 row = -1;
@@ -1631,21 +1597,6 @@ namespace COMBFIND {
             }
         }
         return e_search_progress::continue_search;
-    }
-
-    static e_search_progress Resolve_Strategic_Encounter(game::s_game_state& world, const s_scheduled_encounter& encounter,
-        s_star_presence& presence, const game::s_tech_grant_context& tech_grant) {
-        const int row = game::Destination_Row(world, encounter.destination);
-        const auto planet = encounter.colony == game::NO_COLONY ? game::NO_PLANET : world.colonies.at(encounter.colony).planet_id;
-        const auto fleets = Encounter_Fleets(world, row, encounter.attacker, encounter.defender);
-        s_battle_results results{};
-        if (Can_Fight(fleets, row, encounter.colony)) {
-            Mark_Encounter_Reports(world, encounter.attacker, encounter.defender);
-            const auto outcome = COMBAT::Strategic_Combat(world, fleets.attacker, fleets.defender, encounter.destination, encounter.colony);
-            results.player_info.combat_result = (outcome > 0) - (outcome < 0);
-        }
-        return Settle_Encounter(world, row, presence, encounter.attacker, encounter.defender,
-            Target_Planet_To_Colony(world, planet), fleets, results, tech_grant);
     }
 
     static int16_t Do_1_Combat(s_battle_search* search, game::s_star_destination destination, game::owner_slot attacking_owner,

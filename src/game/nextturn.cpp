@@ -22,14 +22,12 @@ namespace NEXTTURN {
         return Validate_Turn_Inputs(world, AIDATA::state);
     }
 
-    static bool Run_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context* detached) {
+    bool Next_Turn_Calc() {
+        auto& world = game::current_state;
+        auto& ai = AIDATA::state;
         const auto& rules = world.rules;
         if (!Validate_Turn_Inputs(world, ai)) return false;
-        const auto tech_grant = [&]() -> game::s_tech_grant_context {
-            if (!detached) return MOX::Tech_Grant_Context();
-            return {.combat_x = detached->combat_x};
-        };
-        if (!detached && MOX::game_type >= 0 && MOX::game_type <= 1) {
+        if (MOX::game_type >= 0 && MOX::game_type <= 1) {
             EVENTS::Clear_Deferred_Monster_Event_Target();
             fields::Assign_Auto_Function(SCORE::nullsub, 1);
         }
@@ -37,33 +35,27 @@ namespace NEXTTURN {
         MSG_::Allocate_Msg_Slots(world);
 
         if (rules.xenons_exist != 0 && world.antarans.invasion_check_suppressed == 0) {
-            antarans::Antaran_Invasion_Check(world, detached ? detached->placement : SHIPS::Live_Nonplayer_Placement());
+            antarans::Antaran_Invasion_Check(world, SHIPS::Live_Nonplayer_Placement());
         }
 
-        if (!detached) RUSS::Mox_Update();
+        RUSS::Mox_Update();
         if (!AIDATA::Compute_AI_Data(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate)) return false;
         diplomac::Prepare_Turn_Diplomacy(world, ai);
-        npcdiplo::NPC_Diplomacy(world, tech_grant());
+        npcdiplo::NPC_Diplomacy(world, MOX::Tech_Grant_Context());
         diplomac::Diplomacy_Growth(world, ai);
-        aileader::Do_AI_Leaders(&ai, world, tech_grant());
-        aidudes::Run_Colony_AI(world, ai, detached ? detached->combat_x : MOX::cur_combat_x);
+        aileader::Do_AI_Leaders(&ai, world, MOX::Tech_Grant_Context());
+        aidudes::Run_Colony_AI(world, ai, MOX::cur_combat_x);
         AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag);
         COLONIZE::All_AI_Colonize(world);
-        if (detached) {
-            aitech::All_AI_Tech_Select(&ai, world, detached->research);
-        } else {
-            aitech::All_AI_Tech_Select(&ai, world, newtech::Installed_Research_Context());
-            RUSS::Mox_Update();
-        }
+        aitech::All_AI_Tech_Select(&ai, world, newtech::Installed_Research_Context());
+        RUSS::Mox_Update();
         maintain::Make_Scrap_Ships_Dead(world);
         REPORT::Initialize_Reports(world);
         TRADE::Process_Trade_And_Research_Agreements(world);
-        SHIPMOVE::Move_All_Ships_Toward_Stars(world, !detached && MOX::game_type >= 2 && MOX::game_type <= 3);
-        if (!detached) MAINSCR::Update_Ship_Icons_In_Between_Turns();
-        spy::Resolve_Spies(world, ai.players.data(), tech_grant());
-        if (detached) {
-            COLCALC::Refresh_Colony_Economy(world);
-        } else {
+        SHIPMOVE::Move_All_Ships_Toward_Stars(world, MOX::game_type >= 2 && MOX::game_type <= 3);
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        spy::Resolve_Spies(world, ai.players.data(), MOX::Tech_Grant_Context());
+        {
             orion2re::lua::game::s_authoritative_population_growth_scope
                 population_growth_scope(
                     MOX::game_type != 2 && MOX::game_type != 3 ||
@@ -72,42 +64,25 @@ namespace NEXTTURN {
                             NETMOX::net.net_host_id);
             COLCALC::Refresh_Colony_Economy(world);
         }
-        COLCALC::Apply_All_Player_Changes(world, tech_grant());
+        COLCALC::Apply_All_Player_Changes(world, MOX::Tech_Grant_Context());
         COLCALC::Apply_All_Colony_Changes(world, ai);
-        COLCALC::Do_Surrenders(world, tech_grant());
+        COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
         AIDATA::Complete_Turn(&ai);
-        if (detached) COMBFIND::Resolve_Automated_Battles(world, ai, tech_grant());
-        else COMBFIND::Search_For_Battles();
+        COMBFIND::Search_For_Battles();
         aitech::Apply_Evolutionary_Upgrades(world);
-        EVENTS::Determine_Event(world, detached ? detached->forced_event : EVENTS::force_event_type);
+        EVENTS::Determine_Event(world, EVENTS::force_event_type);
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
-        if (detached) {
-            EVENTS::Event_Twiddle(world, tech_grant(), detached->placement);
-            Reconcile_After_Events(world, detached->viewer, 0);
-            if (detached->council_policy) council::Run_Meeting(world, detached->viewer, *detached->council_policy, tech_grant());
-        } else {
-            EVENTS::Event_Twiddle();
-            Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
-            if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting();
-        }
+        EVENTS::Event_Twiddle();
+        Reconcile_After_Events(world, MOX::local_player, MOX::game_type);
+        if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting();
 
         Finalize_Turn(world);
 
-        if (!detached && MAINSCR::in_auto_next_turn_mode == 0) {
+        if (MAINSCR::in_auto_next_turn_mode == 0) {
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         }
         return true;
-    }
-
-    bool Next_Turn_Calc() {
-        return Run_Turn(game::current_state, AIDATA::state, nullptr);
-    }
-
-    bool Run_Detached_Turn(game::s_game_state& world, AIDATA::s_state& ai, const s_detached_turn_context& context) {
-        if (&world == &game::current_state || &ai == &AIDATA::state ||
-            world.rules.strategic_combat_flag != 1) return false;
-        return Run_Turn(world, ai, &context);
     }
 
     void Reconcile_After_Events(game::s_game_state& world, game::id_player local_player, int game_type) {
@@ -154,13 +129,11 @@ namespace NEXTTURN {
             }
         }
 
-        const bool live = &world == &game::current_state;
-        if (live) MSG_::Add_Ongoing_Event_Msgs(); // Includes the local calendar notice.
-        else MSG_::Add_Ongoing_Event_Msgs(world);
+        MSG_::Add_Ongoing_Event_Msgs(world);
         // Queue routine transit updates last so other reports get space first.
         SETTLER::Add_Enroute_Msgs(world);
 
-        if (live && capture::Check_Release_Version() == 0) {
+        if (capture::Check_Release_Version() == 0) {
             OFFICER::Assert_Marooned_Leaders();
         }
 

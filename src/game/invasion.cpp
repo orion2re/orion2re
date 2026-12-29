@@ -878,10 +878,8 @@ namespace invasion {
         results.attacker_invasion = local_attacker;
         results.defender_invasion = local_defender;
 
-        const bool live = &world == &current_state;
-        const auto random_seed = live ? game_random::Get_Random_Seed() : world.random_seed;
         results.captured_tech_id = 0;
-        results.ground_defense_strength = (int32_t)random_seed;
+        results.ground_defense_strength = (int32_t)world.random_seed;
 
         Resolve_Ground_Combat(world, &local_attacker, &local_defender, settings.roll_random_bonus);
 
@@ -899,7 +897,7 @@ namespace invasion {
             }
         }
 
-        if (live) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+        MAINSCR::Update_Ship_Icons_In_Between_Turns();
         return true;
     }
 

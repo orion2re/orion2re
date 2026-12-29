@@ -85,11 +85,6 @@ namespace COMBFIND {
     };
 
     enum class e_search_progress { continue_search, stop_search };
-    // Detached strategic search: human attackers are skipped. Stopping ends
-    // encounter selection, but still runs retreat, discovery, and elimination.
-    void Resolve_Automated_Battles(game::s_game_state& world, AIDATA::s_state& ai,
-        const game::s_tech_grant_context& tech_grant);
-
     void __cdecl Process_Retreating_Ships();
     void Process_Retreating_Ships(game::s_game_state& world);
 

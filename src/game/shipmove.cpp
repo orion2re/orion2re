@@ -720,7 +720,6 @@ namespace SHIPMOVE {
         const auto target_warning = plan.effects.destination_warning;
         const auto remainder_warning = plan.effects.remainder_warning;
         if (target_warning.reason != e_fleet_warning::none || remainder_warning.reason != e_fleet_warning::none) {
-            if (&world != &current_state) return result::declined;
             const std::vector<game::id_ship> selection(keys.begin(), keys.end());
             const auto target_before = Capture_Fleet(plan.target);
             const auto remainder_before = Capture_Fleet(plan.remainder);
@@ -1501,7 +1500,7 @@ namespace SHIPMOVE {
                 }
             }
 
-            if (&state == &current_state) MAINSCR::Update_Ship_Icons_In_Between_Turns();
+            MAINSCR::Update_Ship_Icons_In_Between_Turns();
             selected_ship->status = 8;
         }
 

@@ -30,11 +30,35 @@ an active-world selector, or an adapter just to bridge the two call styles.
 retain function pointers, type-erased callables, callback bundles, or injected
 services to bridge partially migrated gameplay or presentation code. Migrate
 the callers together and pass the existing world, arena, and operation inputs
-explicitly; call the real rules or dialogs directly. If a path has not been
-migrated, leave it explicitly live. Use singleton identity to guard the scope
-of live effects (for example, only `&world == &game::current_state` may open
-these dialogs); do not rebind the singleton to run a supplied world. This does
-not remove actual player decisions or existing external event interfaces.
+explicitly; call the real rules or dialogs directly. Do not add an identity
+check to choose a second gameplay or service path for a supplied world.
+Keep existing presentation and network work at its real operation checkpoints,
+not behind a world-address test. Do not rebind the singleton. This does not
+remove actual player decisions, external events, or ownership checks for save,
+network, and Lua transactions.
+
+The alternate native campaign initializer, detached whole-turn driver, and
+detached battle-search runner were removed together with their dedicated tests.
+This does not remove normal setup, turns, battle search, or transactional
+save/Lua paths. Explicit rule parameters still forward the one world and let
+tests exercise individual rules.
+
+The first single-world cleanup also removes address-gated order prompts,
+tactical loading and cloak checkpoints, bootstrap and economy service calls,
+and duplicate research and invasion seed paths. It keeps codec operations free
+of network servicing without testing the world's address. Turn, colony and
+invasion icon refreshes check the actual icon-cache arena at the refresh
+boundary rather than selecting a world by address. All 19 focused and 135
+sanitizer targets passed; all 2,000 reference turns matched, and a fresh seeded
+game initialized and completed its first turn with dummy audio/video.
+[Local receipt](out/oracle-validation/single-world-icon-final-nyuohf1u/).
+
+This does not close the repository-wide unwind. Remaining address-selected
+paths include generation and encounter setup, strategic combat and aftermath,
+officer administration, and ship creation/design. Resolve each at its actual
+operation boundary rather than moving presentation into staged or rule-only
+paths. Keep Lua/save ownership and rollback checks; do not change live rules
+for a fixture.
 
 - [x] **C01 — Direct rule calls.** Remove Antaran/event spawn callbacks and
       the retarget callbacks in flyer retirement, landing, merging, beam
