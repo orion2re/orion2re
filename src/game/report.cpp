@@ -96,7 +96,7 @@ namespace REPORT {
         }
     }
 
-    void Order_Turn_Summary_Messages(uint8_t* indices, int16_t first_idx, int16_t count, bool serious_first) {
+    void Order_Turn_Summary_Messages(const game::s_game_state& world, uint8_t* indices, int16_t first_idx, int16_t count, bool serious_first) {
         if (indices == nullptr || count <= 0) {
             return;
         }
@@ -104,13 +104,13 @@ namespace REPORT {
         int16_t output = 0;
         if (serious_first) {
             for (int16_t i = 0; i < count; ++i) {
-                if (Is_Serious_Msg(game::current_state.messages[first_idx + i].View())) {
+                if (Is_Serious_Msg(world.messages[first_idx + i].View())) {
                     indices[output++] = (uint8_t)(first_idx + i);
                 }
             }
         }
         for (int16_t i = 0; i < count; ++i) {
-            if (!serious_first || !Is_Serious_Msg(game::current_state.messages[first_idx + i].View())) {
+            if (!serious_first || !Is_Serious_Msg(world.messages[first_idx + i].View())) {
                 indices[output++] = (uint8_t)(first_idx + i);
             }
         }
@@ -122,10 +122,10 @@ namespace REPORT {
 
         // Check if the summary for this player hasn't been displayed yet
         if (!REPORT::displayed_msgs.test(player_key)) {
-            int16_t num_msgs = MSG_::N_Msgs_For_Player(player_key);
+            int16_t num_msgs = MSG_::N_Msgs_For_Player(game::current_state, player_key);
 
             if (num_msgs > 0 && MOX::settings.end_of_turn_summary != 0) {
-                int16_t first_idx = MSG_::First_Msg_For_Player(player_key);
+                int16_t first_idx = MSG_::First_Msg_For_Player(game::current_state, player_key);
                 bool should_show = false;
 
                 // Scan messages backwards from newest to oldest

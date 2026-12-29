@@ -220,9 +220,7 @@ namespace INFO {
 
     void __cdecl Draw_Turn_Summary_Subscreen();
 
-    void __cdecl _Init_Turn_Summary_List(s_list_state* state, int16_t num_items, int16_t font_style, int16_t font_lf);
-
-    void __cdecl Init_Turn_Summary_List(s_list_state* state, int16_t val);
+    void Init_Turn_Summary_List(const game::s_game_state& world, s_list_state* state, int16_t num_items);
 
     int16_t __cdecl Turn_Summary_Subscreen(s_animation_header** anim_data, int16_t min_field);
 

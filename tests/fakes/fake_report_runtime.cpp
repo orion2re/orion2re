@@ -149,12 +149,12 @@ namespace TEST_REPORT {
 
 namespace MSG_ {
 
-    int16_t __cdecl N_Msgs_For_Player(game::id_player player) {
-        return player.id < MAX_PLAYERS ? game::current_state.message_count[player.id] : 0;
+    int16_t N_Msgs_For_Player(const game::s_game_state& world, game::id_player player) {
+        return player.id < MAX_PLAYERS ? world.message_count[player.id] : 0;
     }
 
-    int16_t __cdecl First_Msg_For_Player(game::id_player player) {
-        return player.id < MAX_PLAYERS ? game::current_state.first_message[player.id] : -1;
+    int16_t First_Msg_For_Player(const game::s_game_state& world, game::id_player player) {
+        return player.id < MAX_PLAYERS ? world.first_message[player.id] : -1;
     }
 }
 

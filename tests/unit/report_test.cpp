@@ -326,11 +326,11 @@ DOCTEST_TEST_CASE("serious-first summary order preserves queue order within each
     game::current_state.messages[9] = s_message(s_MSG{.msg_type = MSG_TYPE_LOST_DEFENDING_SPY});
 
     uint8_t order[5] = {};
-    REPORT::Order_Turn_Summary_Messages(order, 5, 5, false);
+    REPORT::Order_Turn_Summary_Messages(game::current_state, order, 5, 5, false);
     const uint8_t original[] = {5, 6, 7, 8, 9};
     for (int i = 0; i < 5; ++i) DOCTEST_CHECK(order[i] == original[i]);
 
-    REPORT::Order_Turn_Summary_Messages(order, 5, 5, true);
+    REPORT::Order_Turn_Summary_Messages(game::current_state, order, 5, 5, true);
     const uint8_t sorted[] = {6, 7, 9, 5, 8};
     for (int i = 0; i < 5; ++i) DOCTEST_CHECK(order[i] == sorted[i]);
 }
@@ -385,7 +385,9 @@ DOCTEST_TEST_CASE("enroute reports remain available when they do not trigger the
     DOCTEST_CHECK(REPORT::Has_Msg(player, 1) == 0);
 
     uint8_t order[] = {0xff};
-    REPORT::Order_Turn_Summary_Messages(order, MSG_::First_Msg_For_Player(player), MSG_::N_Msgs_For_Player(player), true);
+    const auto& world = game::current_state;
+    REPORT::Order_Turn_Summary_Messages(world, order, MSG_::First_Msg_For_Player(world, player),
+        MSG_::N_Msgs_For_Player(world, player), true);
     DOCTEST_CHECK(order[0] == 0);
 
     MOX::settings.only_show_serious_turn_summary_reports = 0;

@@ -4,11 +4,11 @@ namespace MSG_ {
 
     void __cdecl Allocate_Msg_Slots();
     void Allocate_Msg_Slots(game::s_game_state& state);
-    int16_t __cdecl N_Msgs_For_Player(game::id_player player);
+    int16_t N_Msgs_For_Player(const game::s_game_state& world, game::id_player player);
 
     void __cdecl Add_Msg(s_MSG msg, game::id_player recipient);
 
-    int16_t __cdecl First_Msg_For_Player(game::id_player player);
+    int16_t First_Msg_For_Player(const game::s_game_state& world, game::id_player player);
 
     char* __cdecl Load_Msg_Strings(char* native_msg);
 
@@ -96,11 +96,11 @@ namespace MSG_ {
 
     void __cdecl Add_Msg_All(s_MSG msg);
 
-    int8_t __cdecl Goto_Msg_Colony(s_MSG* msg);
+    int8_t Goto_Msg_Colony(const game::s_game_state& world, const s_MSG* msg);
 
-    inline int8_t Goto_Msg_Colony(const s_message* msg) {
+    inline int8_t Goto_Msg_Colony(const game::s_game_state& world, const s_message* msg) {
         auto view = msg->View();
-        return Goto_Msg_Colony(&view);
+        return Goto_Msg_Colony(world, &view);
     }
 
 } // namespace MSG_

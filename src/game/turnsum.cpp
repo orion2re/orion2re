@@ -105,13 +105,13 @@ namespace TURNSUM {
         g_turn_sum_header.group_colors[0] = &turn_sum_normal_color;
     }
 
-    void __cdecl Turn_Summary_Popup() {
+    void Turn_Summary_Popup(const game::s_game_state& world) {
         int16_t num_msgs;
         MOX2::action_func_t auto_func;
         s_list_item list_items[100];
 
         MOX::current_screen = SCREEN_MAIN;
-        num_msgs = MSG_::N_Msgs_For_Player(MOX::local_player);
+        num_msgs = MSG_::N_Msgs_For_Player(world, MOX::local_player);
 
         if (num_msgs <= 0) {
             if (MOX::current_screen == SCREEN_MAIN) {
@@ -148,7 +148,7 @@ namespace TURNSUM {
             int16_t field_btn_down = fields::Add_Button_Field(0x1B9, 0x161, "", scroll_down_button_image, "", 0);
 
             g_turn_sum_header.items = list_items;
-            INFO::Init_Turn_Summary_List(&g_turn_sum_header, num_msgs);
+            INFO::Init_Turn_Summary_List(world, &g_turn_sum_header, num_msgs);
 
             if (MOX::return_screen == SCREEN_REPORTS &&
                 REPORT::sort_serious_turn_summary_first) {
@@ -189,7 +189,7 @@ namespace TURNSUM {
 
                     if (input_field >= INFO::g_first_list_field && input_field <= INFO::g_last_list_field) {
                         uint8_t msg_idx = g_selected_msg_p->group_id;
-                        if (MSG_::Goto_Msg_Colony(&game::current_state.messages[msg_idx]) != 0) {
+                        if (MSG_::Goto_Msg_Colony(world, &world.messages[msg_idx]) != 0) {
                             input_field = field_hidden_bg;
                             MOX::current_screen = SCREEN_COLONY;
                             MOX::return_screen = SCREEN_TURN_SUMMARY;

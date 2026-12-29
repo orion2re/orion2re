@@ -95,16 +95,16 @@ namespace MSG_ {
     char* msg_colony_1_settler_arrived_fmt;
     char* msg_colony_d_settlers_arrived_over_limit_fmt;
 
-    int16_t __cdecl N_Msgs_For_Player(game::id_player player) {
-        return player.id < MAX_PLAYERS ? current_state.message_count[player.id] : 0;
+    int16_t N_Msgs_For_Player(const game::s_game_state& world, game::id_player player) {
+        return player.id < MAX_PLAYERS ? world.message_count[player.id] : 0;
     }
 
     void __cdecl Add_Msg(s_MSG msg, game::id_player recipient) {
         MSG_QUEUE::Add(current_state, recipient, msg);
     }
 
-    int16_t __cdecl First_Msg_For_Player(game::id_player player) {
-        return player.id < MAX_PLAYERS ? current_state.first_message[player.id] : -1;
+    int16_t First_Msg_For_Player(const game::s_game_state& world, game::id_player player) {
+        return player.id < MAX_PLAYERS ? world.first_message[player.id] : -1;
     }
 
     /** Calculates and allocates message pool slices for all active players. */
@@ -641,20 +641,19 @@ namespace MSG_ {
      * If the message is of type MSG_TYPE_COLONY and the player owns the colony,
      * this function updates the screen state to navigate to that colony's management view.
      */
-    int8_t __cdecl Goto_Msg_Colony(s_MSG* msg) {
+    int8_t Goto_Msg_Colony(const game::s_game_state& world, const s_MSG* msg) {
         if (msg->msg_type == MSG_TYPE_COLONY) {
-            const auto planet = current_state.planets.find(msg->u.colony.planet_id.get());
-            const auto colony_idx = planet == current_state.planets.end() ? game::NO_COLONY : planet->second.colony_id;
+            const auto planet = world.planets.find(msg->u.colony.planet_id.get());
+            const auto colony_idx = planet == world.planets.end() ? game::NO_COLONY : planet->second.colony_id;
 
             if (colony_idx != game::NO_COLONY) {
-                s_colony* colony = &game::current_state.colonies.at(colony_idx);
+                const auto& colony = world.colonies.at(colony_idx);
 
-                if (legacy_world::Encode_Player_Slot(colony->owner) == MOX::Legacy_Local_Player_Slot()) {
+                if (legacy_world::Encode_Player_Slot(colony.owner) == MOX::Legacy_Local_Player_Slot()) {
                     MOX::return_screen = SCREEN_INFO;
                     MOX::current_screen = SCREEN_COLONY;
 
-                    s_planet_data* planet = &current_state.planets.at(colony->planet_id);
-                    MOX::screen_star_id = planet->star_id;
+                    MOX::screen_star_id = world.planets.at(colony.planet_id).star_id;
                     COLONY::screen_colony_id = colony_idx;
 
                     return 1;

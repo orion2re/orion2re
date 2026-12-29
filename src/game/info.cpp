@@ -1959,15 +1959,16 @@ namespace INFO {
         return 0;
     }
 
-    void __cdecl _Init_Turn_Summary_List(s_list_state* state, int16_t num_items, int16_t font_style, int16_t font_lf) {
+    void Init_Turn_Summary_List(const game::s_game_state& world, s_list_state* state, int16_t num_items) {
+        constexpr int16_t font_lf = 10;
         if (num_items != 0) {
             state->num_items = (uint8_t)num_items;
 
-            int16_t msg_idx = MSG_::First_Msg_For_Player(MOX::local_player);
+            int16_t msg_idx = MSG_::First_Msg_For_Player(world, MOX::local_player);
             uint8_t message_order[MAX_MESSAGES];
-            REPORT::Order_Turn_Summary_Messages(message_order, msg_idx, num_items, REPORT::sort_serious_turn_summary_first);
+            REPORT::Order_Turn_Summary_Messages(world, message_order, msg_idx, num_items, REPORT::sort_serious_turn_summary_first);
 
-            fonts::Set_Font_Style(font_style, &INFO::info_normal_color);
+            fonts::Set_Font_Style(4, &INFO::info_normal_color);
             fonts::Set_Font_LF(font_lf);
 
             s_list_item* item = state->items;
@@ -1980,7 +1981,7 @@ namespace INFO {
                 item->group_color_index = 0;
                 item->tech_app_ids[0] = (uint8_t)msg_idx;
 
-                MSG_::sprintf_msg(buffer, sizeof(buffer), &game::current_state.messages[msg_idx]);
+                MSG_::sprintf_msg(buffer, sizeof(buffer), &world.messages[msg_idx]);
 
                 int16_t height = FMTPARA::Get_Formatted_Paragraph_Max_Height(state->item_width, buffer);
                 item->app_count = (uint8_t)(height / font_lf);
@@ -1998,10 +1999,6 @@ namespace INFO {
 
             LIST::Init_List_Data(state);
         }
-    }
-
-    void __cdecl Init_Turn_Summary_List(s_list_state* state, int16_t val) {
-        INFO::_Init_Turn_Summary_List(state, val, 4, 10);
     }
 
     void __cdecl Draw_Reference_Main_Subscreen() {
@@ -2030,7 +2027,8 @@ namespace INFO {
         JIM::Get_Text_Message("billtext.lbx", 0x1a, str_date, 60);
         JIM::Decode_Text_Year(str_date, 60);
 
-        int16_t msg_count = MSG_::N_Msgs_For_Player(MOX::local_player);
+        const auto& world = game::current_state;
+        int16_t msg_count = MSG_::N_Msgs_For_Player(world, MOX::local_player);
         int16_t up_button;
         int16_t down_button = 0;
 
@@ -2039,7 +2037,7 @@ namespace INFO {
             down_button = fields::Add_Button_Field(0x250, 0x18b, "", anim_data[0xf], "\x1B", '(');
 
             g_turn_header.items = list_items;
-            Init_Turn_Summary_List(&g_turn_header, msg_count);
+            Init_Turn_Summary_List(world, &g_turn_header, msg_count);
             if (MOX::return_screen == SCREEN_MAIN &&
                 REPORT::sort_serious_turn_summary_first) {
                 g_turn_message_ix = list_items[0].group_id;
@@ -2098,7 +2096,7 @@ namespace INFO {
                 }
 
                 if (input_field >= g_first_list_field && input_field <= g_last_list_field) {
-                    if (MSG_::Goto_Msg_Colony(&game::current_state.messages[g_selected_msg_p->group_id])) {
+                    if (MSG_::Goto_Msg_Colony(world, &world.messages[g_selected_msg_p->group_id])) {
                         g_turn_message_ix = g_selected_msg_p->group_id;
                         MOX::current_screen = SCREEN_COLONY;
                         MOX::return_screen = SCREEN_INFO;

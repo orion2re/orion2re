@@ -1187,6 +1187,35 @@ the replay comparator and references are unchanged.
 | 674 | `turn_network_serialization.h` | Preserve turn packet codecs and wire formats. |
 | 675 | `turn_oracle.cpp` | Leave the live replay driver and reference comparison unchanged. |
 
+### Inventory pass 15: rows 676–693
+
+Reviewed against `ae16778e`. This final 18-file batch completes the historical
+693-row inventory. It does not close the remaining repository-wide single-world
+work noted above. The popup and full turn summary use explicit message inputs
+and a shared list initializer. Existing live draw callbacks and paging stay in
+place. Replay history and comparison are unchanged.
+
+| Row | File under `src/game/` | Disposition |
+| ---: | --- | --- |
+| 676 | `turn_oracle.h` | Keep the replay-driver interface unchanged. |
+| 677 | `turn_oracle_history.cpp` | Keep history I/O and comparison behavior unchanged; no reference or normalization edits. |
+| 678 | `turn_oracle_history.h` | History API unchanged. |
+| 679 | `turnsum.cpp` | Forward the current world into message count, list construction and colony navigation; preserve draw, paging and screen restoration. |
+| 680 | `turnsum.h` | Require the world at the popup entry point; keep the actual UI callback. |
+| 681 | `types.h` | Shared type declarations only. |
+| 682 | `user_paths.cpp` | Keep path routing and output protections unchanged. |
+| 683 | `user_paths.h` | Path API unchanged. |
+| 684 | `vfs.cpp` | Keep VFS lifecycle, layering and package ownership. |
+| 685 | `vfs.h` | Public VFS interface unchanged. |
+| 686 | `vfs_detail.h` | Preserve internal VFS interfaces and storage. |
+| 687 | `vfs_file.cpp` | Preserve file read and seek behavior. |
+| 688 | `vfs_lbx.cpp` | Keep LBX slicing and overrides at the resource boundary. |
+| 689 | `vfs_path.cpp` | Preserve routing, normalization and resolution. |
+| 690 | `vfs_zip.cpp` | Preserve archive entry and stream behavior. |
+| 691 | `video.cpp` | Keep rendering and presentation lifecycle. |
+| 692 | `video.h` | Video interface unchanged. |
+| 693 | `video_scan_bounds.h` | Keep scan bounds and clipping helpers unchanged. |
+
 ### Per-file inventory (`963a0530`)
 
 <details>

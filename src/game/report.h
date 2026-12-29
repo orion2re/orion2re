@@ -53,7 +53,7 @@ namespace REPORT {
     /** Returns whether a message triggers a serious-only turn summary. */
     bool Is_Serious_Msg(const s_MSG& msg);
     /** Produces display indices, keeping queue order within each severity group. */
-    void Order_Turn_Summary_Messages(uint8_t* indices, int16_t first_idx, int16_t count, bool serious_first);
+    void Order_Turn_Summary_Messages(const game::s_game_state& world, uint8_t* indices, int16_t first_idx, int16_t count, bool serious_first);
     /**
      * Checks whether the Antaran notification flow should run this turn.
      * @param unused_player_idx Unused caller-supplied player index.

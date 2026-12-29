@@ -4,6 +4,7 @@
 struct s_list_state;
 struct s_list_item;
 struct s_colors;
+namespace game { struct s_game_state; }
 
 namespace TURNSUM {
     extern s_colors turn_sum_normal_color;
@@ -22,5 +23,5 @@ namespace TURNSUM {
     /**
      * Opens the turn summary popup, handles paging and message selection, and restores the caller's screen state.
      */
-    void __cdecl Turn_Summary_Popup();
+    void Turn_Summary_Popup(const game::s_game_state& world);
 } // namespace TURNSUM

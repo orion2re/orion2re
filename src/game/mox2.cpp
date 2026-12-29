@@ -203,7 +203,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_REPORTS;
                     break;
                 case SCREEN_TURN_SUMMARY:
-                    TURNSUM::Turn_Summary_Popup();
+                    TURNSUM::Turn_Summary_Popup(game::current_state);
                     MOX::previous_screen = SCREEN_TURN_SUMMARY;
                     break;
                 case SCREEN_LOAD_NET:
