@@ -29,7 +29,7 @@ namespace DIP_SCRN {
         }
         response_message = 0;
         old_response_message = 0;
-        Get_Human_Surrender_Message(owner.world, speaker);
+        Get_Human_Surrender_Message(owner, speaker);
         Diplomacy_Display_Response(owner);
     }
 } // namespace DIP_SCRN

@@ -98,7 +98,7 @@ namespace DIP_SCRN {
 
     int16_t Check_Better_Offer_Available(const game::s_game_state& world, game::id_player player, game::id_player other);
 
-    void __cdecl Get_Human_Propose_Treaty_Message(int16_t treaty_type);
+    void Get_Human_Propose_Treaty_Message(game::s_game& owner, int16_t treaty_type);
 
 
     void Diplomacy_Screen(game::s_game& owner, game::id_player player);
@@ -140,12 +140,12 @@ namespace DIP_SCRN {
 
     int16_t Diplomacy_Surrender(game::s_game& owner, game::id_player sender, game::id_player target);
 
-    void Get_Human_Surrender_Message(const game::s_game_state& world, game::id_player player);
+    void Get_Human_Surrender_Message(game::s_game& owner, game::id_player player);
 
 
     void Diplomacy_Mouse_Init(game::s_game& owner, game::id_player ambassador);
 
-    void Get_Diplomacy_Statement(game::s_game_state& world, int16_t statement_id, game::id_player speaker, game::id_player listener, char* out_text, size_t out_text_size);
+    void Get_Diplomacy_Statement(game::s_game& owner, int16_t statement_id, game::id_player speaker, game::id_player listener, char* out_text, size_t out_text_size);
 
     void Setup_Back_Page(const game::s_game_state& world);
 
@@ -174,7 +174,7 @@ namespace DIP_SCRN {
 
     void Diplomacy_Net_Switcheroo(game::s_game& owner);
 
-    void Get_Human_Demand_Message(const game::s_game_state& world, game::id_player player, int16_t demand_type, int16_t item_idx);
+    void Get_Human_Demand_Message(game::s_game& owner, game::id_player player, int16_t demand_type, int16_t item_idx);
 
     int16_t Get_Human_Demand_Choice(game::s_game& owner, game::id_player player, game::id_player other, int16_t demand_type, game::id_star selected_system);
 
@@ -199,7 +199,7 @@ namespace DIP_SCRN {
 
     int16_t Get_Human_Treaty_Choice(game::s_game& owner, game::id_player player_a, game::id_player player_b, int16_t treaty_type);
 
-    void Get_Listen_Mode_Message(const game::s_game_state& world, game::id_player peer);
+    void Get_Listen_Mode_Message(game::s_game& owner, game::id_player peer);
 
     void Diplomacy_Listen_Mode(game::s_game& owner, game::id_player peer, game::id_player other);
 
@@ -207,9 +207,9 @@ namespace DIP_SCRN {
 
     int16_t Diplomacy_Human_Need_Better_Offer(game::s_game& owner, game::id_player player, game::id_player target);
 
-    void __cdecl Get_Human_Form_Treaty_Message(int16_t treaty_type, int16_t msg_type);
+    void Get_Human_Form_Treaty_Message(game::s_game& owner, int16_t treaty_type, int16_t msg_type);
 
-    void Get_Human_Declare_War_Message(const game::s_game_state& world, game::id_player player);
+    void Get_Human_Declare_War_Message(game::s_game& owner, game::id_player player);
 
     void Get_Diplomacy_Demand_Treaty_List(const game::s_game_state& world, game::id_player first, game::id_player second, int16_t treaty_type, int16_t* out_count, game::id_player* out_list);
 
@@ -258,19 +258,19 @@ namespace DIP_SCRN {
 
     bool Check_Surrender_System(const game::s_game_state& world, game::id_player player_a, game::id_player player_b);
 
-    void Get_Human_Offer_Gift_Message(const game::s_game_state& world, game::id_player player, int16_t offer_type, int16_t value);
+    void Get_Human_Offer_Gift_Message(game::s_game& owner, game::id_player player, int16_t offer_type, int16_t value);
 
     void Diplomacy_Load_New_Ambassador(game::s_game& owner, game::id_player player);
 
-    void Get_Human_Tech_Exchange_First_Message(const game::s_game_state& world, game::id_player first, game::id_player second, int16_t tech_id);
+    void Get_Human_Tech_Exchange_First_Message(game::s_game& owner, game::id_player first, game::id_player second, int16_t tech_id);
 
-    void Get_Human_Tech_Exchange_Message(const game::s_game_state& world, game::id_player second, game::id_player first, int16_t tech_1, int16_t tech_2);
+    void Get_Human_Tech_Exchange_Message(game::s_game& owner, game::id_player second, game::id_player first, int16_t tech_1, int16_t tech_2);
 
-    void __cdecl Get_Human_Tech_Exchange_Accept_Message();
+    void Get_Human_Tech_Exchange_Accept_Message(game::s_game& owner);
 
-    void __cdecl Get_Human_Tech_Exchange_Decline_Message();
+    void Get_Human_Tech_Exchange_Decline_Message(game::s_game& owner);
 
-    void Get_Human_Break_Treaty_Message(const game::s_game_state& world, game::id_player player, int16_t treaty_type);
+    void Get_Human_Break_Treaty_Message(game::s_game& owner, game::id_player player, int16_t treaty_type);
 
     void Get_Human_Gift_Response(game::s_game& owner, game::id_player sender, game::id_player target, int16_t gift_type, int16_t gift_arg);
 

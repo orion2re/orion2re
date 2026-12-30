@@ -145,15 +145,16 @@ namespace DIP_SCRN {
      * @param offer_type The type of gift (1: BC, 2: Peace/Treaty, 3: Tech, 4: System).
      * @param value The amount of BC, tech index, or star system index.
      */
-    void Get_Human_Offer_Gift_Message(const game::s_game_state& world, game::id_player player, int16_t offer_type, int16_t value) {
+    void Get_Human_Offer_Gift_Message(game::s_game& owner, game::id_player player, int16_t offer_type, int16_t value) {
+        const auto& world = owner.world;
         switch (offer_type) {
             case 1:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 18 /* 0x12 */, diplomacy_message, sizeof(diplomacy_message));
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 18 /* 0x12 */, diplomacy_message, sizeof(diplomacy_message));
                 JIM::Decode_Text_Name_And_Stat(world, diplomacy_message, player, value, 250);
                 break;
 
             case 2:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 15 /* 0x0F */, diplomacy_message, sizeof(diplomacy_message));
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 15 /* 0x0F */, diplomacy_message, sizeof(diplomacy_message));
                 if (value == 1) {
                     JIM::Decode_Text_Name_And_Stat(world, diplomacy_message, player, 5, 250);
                 } else {
@@ -162,12 +163,12 @@ namespace DIP_SCRN {
                 break;
 
             case 3:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 16 /* 0x10 */, diplomacy_message, sizeof(diplomacy_message));
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 16 /* 0x10 */, diplomacy_message, sizeof(diplomacy_message));
                 JIM::Decode_Text_Name_And_Tech(world, diplomacy_message, player, value, 250);
                 break;
 
             case 4:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 17 /* 0x11 */, diplomacy_message, sizeof(diplomacy_message));
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 17 /* 0x11 */, diplomacy_message, sizeof(diplomacy_message));
                 JIM::Decode_Text_Name_And_System(world, diplomacy_message, player, value, 250);
                 break;
 
@@ -183,7 +184,7 @@ namespace DIP_SCRN {
         if (world.players[target_id].objectives == PLAYER_OBJECTIVE_HUMAN) {
             if (MOX::game_type == 1) {
                 Diplomacy_Load_New_Ambassador(owner, sender);
-                Get_Human_Break_Treaty_Message(owner.world, target, treaty_type);
+                Get_Human_Break_Treaty_Message(owner, target, treaty_type);
                 response_message = 0;
                 old_response_message = 0;
                 Diplomacy_Display_Response(owner);
@@ -250,8 +251,8 @@ namespace DIP_SCRN {
 
         Setup_Full_Screen_Diplomacy_Help(owner.world, 0x266);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x3B, buffer1, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x3C, buffer2, 0x50);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x3B, buffer1, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x3C, buffer2, 0x50);
 
         if (Diplomacy_Generic_List(owner, 1, buffer1, 1, buffer2) != -1) {
             result = 1;
@@ -259,7 +260,7 @@ namespace DIP_SCRN {
             if (owner.world.players.at(target.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
                 if (MOX::game_type == 1) {
                     Diplomacy_Load_New_Ambassador(owner, sender);
-                    Get_Human_Declare_War_Message(owner.world, sender);
+                    Get_Human_Declare_War_Message(owner, sender);
                     Diplomacy_Display_Response(owner);
                     Diplomacy_Load_New_Ambassador(owner, target);
                 } else {
@@ -291,8 +292,8 @@ namespace DIP_SCRN {
 
         Setup_Full_Screen_Diplomacy_Help(owner.world, 612);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 6, msg6_buffer, 40);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 7, msg7_buffer, 80);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 6, msg6_buffer, 40);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 7, msg7_buffer, 80);
 
         if (DIP_SCRN::Diplomacy_Generic_List(owner, 1, msg6_buffer, 1, msg7_buffer) != -1) {
             if (COLCALC::May_Surrender_Empire(owner.world, sender, target)) {
@@ -305,7 +306,7 @@ namespace DIP_SCRN {
             if (target_plr->objectives == PLAYER_OBJECTIVE_HUMAN) {
                 if (MOX::game_type == 1) {
                     DIP_SCRN::Diplomacy_Load_New_Ambassador(owner, sender);
-                    DIP_SCRN::Get_Human_Surrender_Message(owner.world, sender);
+                    DIP_SCRN::Get_Human_Surrender_Message(owner, sender);
                     DIP_SCRN::Diplomacy_Display_Response(owner);
                     DIP_SCRN::Diplomacy_Load_New_Ambassador(owner, target);
                 } else {
@@ -456,7 +457,7 @@ namespace DIP_SCRN {
         NETPROTO::Send_Diplomacy_Message(owner, owner.world.players.at(target.id).network_player_id, net_diplomacy_message);
         RUSS::Mox_Update(owner);
 
-        DIP_SCRN::Get_Listen_Mode_Message(owner.world, target);
+        DIP_SCRN::Get_Listen_Mode_Message(owner, target);
         DIP_SCRN::net_diplomacy_message.arg2 = -1;
 
         do {
@@ -514,23 +515,23 @@ namespace DIP_SCRN {
         int16_t selected_idx;
         int16_t result = 0;
 
-        JIM::Get_Text_Message("jimtext.lbx", 0x4F, choice_text[0], 40);
-        JIM::Get_Text_Message("jimtext.lbx", 0x50, choice_text[1], 40);
+        JIM::Get_Text_Message(owner, "jimtext.lbx", 0x4F, choice_text[0], 40);
+        JIM::Get_Text_Message(owner, "jimtext.lbx", 0x50, choice_text[1], 40);
 
         choice_text[2][0] = DIP_SCRN::s_empty[0];
 
         if (DIP_SCRN::Check_Better_Offer_Available(owner.world, player_a, player_b) == 1) {
             num_choices = 3;
-            JIM::Get_Text_Message("jimtext.lbx", 0x52, choice_text[2], 40);
+            JIM::Get_Text_Message(owner, "jimtext.lbx", 0x52, choice_text[2], 40);
         }
 
         DIP_SCRN::response_message = 0;
         DIP_SCRN::old_response_message = 0;
 
-        DIP_SCRN::Get_Human_Propose_Treaty_Message(treaty_type);
+        DIP_SCRN::Get_Human_Propose_Treaty_Message(owner, treaty_type);
         fields::Deactivate_Help_List();
 
-        JIM::Get_Text_Message("jimtext.lbx", 0x4A, title_text, 40);
+        JIM::Get_Text_Message(owner, "jimtext.lbx", 0x4A, title_text, 40);
 
         selected_idx = DIP_SCRN::Diplomacy_Generic_List(owner, num_choices, (char*)choice_text, 0, title_text);
 
@@ -560,11 +561,12 @@ namespace DIP_SCRN {
         return result;
     }
 
-    void Get_Listen_Mode_Message(const game::s_game_state& world, game::id_player peer) {
+    void Get_Listen_Mode_Message(game::s_game& owner, game::id_player peer) {
+        const auto& world = owner.world;
         response_message = 0;
         old_response_message = 0;
 
-        JIM::Get_Text_Message(s_jimtext2_lbx, 12, diplomacy_message, 250);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx, 12, diplomacy_message, 250);
         JIM::Decode_Text_Race(world, diplomacy_message, peer, 250);
     }
 
@@ -621,32 +623,34 @@ namespace DIP_SCRN {
         fields::Assign_Auto_Function(Draw_Diplomacy_Synch_Mode, 2);
     }
 
-    void Get_Human_Declare_War_Message(const game::s_game_state& world, game::id_player player) {
-        JIM::Get_Text_Message(s_jimtext2_lbx, 14, diplomacy_message, 250);
+    void Get_Human_Declare_War_Message(game::s_game& owner, game::id_player player) {
+        const auto& world = owner.world;
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx, 14, diplomacy_message, 250);
         JIM::Decode_Text_Race(world, diplomacy_message, player, 250);
     }
 
-    void Get_Human_Break_Treaty_Message(const game::s_game_state& world, game::id_player player, int16_t treaty_type) {
+    void Get_Human_Break_Treaty_Message(game::s_game& owner, game::id_player player, int16_t treaty_type) {
+        const auto& world = owner.world;
         switch (treaty_type) {
             case 1:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 30, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 30, diplomacy_message, 250);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 250);
                 break;
             case 2:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 31, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 31, diplomacy_message, 250);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 250);
                 break;
             case 7:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 27, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 27, diplomacy_message, 250);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 250);
                 break;
             case 8:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 28, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 28, diplomacy_message, 250);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 250);
                 break;
             case 9:
             case 10:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 29, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 29, diplomacy_message, 250);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 250);
                 break;
             default:
@@ -654,34 +658,35 @@ namespace DIP_SCRN {
         }
     }
 
-    void __cdecl Get_Human_Propose_Treaty_Message(int16_t treaty_type) {
+    void Get_Human_Propose_Treaty_Message(game::s_game& owner, int16_t treaty_type) {
         switch (treaty_type) {
             case 1:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 45, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 45, diplomacy_message, 250);
                 break;
             case 2:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 46, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 46, diplomacy_message, 250);
                 break;
             case 3:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 66, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 66, diplomacy_message, 250);
                 break;
             case 7:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 42, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 42, diplomacy_message, 250);
                 break;
             case 8:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 43, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 43, diplomacy_message, 250);
                 break;
             case 9:
             case 10:
-                JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 44, diplomacy_message, 250);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 44, diplomacy_message, 250);
                 break;
             default:
                 break;
         }
     }
 
-    void Get_Human_Surrender_Message(const game::s_game_state& world, game::id_player player) {
-        JIM::Get_Text_Message(DIP_SCRN::s_jimtext2_lbx, 13, DIP_SCRN::diplomacy_message, 250);
+    void Get_Human_Surrender_Message(game::s_game& owner, game::id_player player) {
+        const auto& world = owner.world;
+        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext2_lbx, 13, DIP_SCRN::diplomacy_message, 250);
         JIM::Decode_Text_Race(world, DIP_SCRN::diplomacy_message, player, 250);
     }
 
@@ -733,7 +738,7 @@ namespace DIP_SCRN {
         fields::Assign_Auto_Function(DIP_SCRN::Draw_Diplomacy_System_Display, 2);
 
         int16_t text_msg_idx = (display_mode == 1) ? 0x3F : 0x37;
-        JIM::Get_Text_Message(DIP_SCRN::s_jimtext2_lbx, text_msg_idx, DIP_SCRN::diplomacy_message, 0xFA);
+        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext2_lbx, text_msg_idx, DIP_SCRN::diplomacy_message, 0xFA);
         JIM::Decode_Text_Name_And_Name(owner.world, DIP_SCRN::diplomacy_message, receiver, giver, 0xFA);
 
         DIP_SCRN::diplomacy_scan_input_flag = -1;
@@ -764,9 +769,9 @@ namespace DIP_SCRN {
                     if (DIP_SCRN::Diplomacy_System_Scan(world, star, giver, &DIP_SCRN::diplomacy_system_capitol, &DIP_SCRN::diplomacy_system_planet_count, DIP_SCRN::diplomacy_system_planet_list) == factions::From_Player(giver)) {
                         MOX::galaxy_map_scanned_star = star;
                         DIP_SCRN::diplomacy_system_population = COLCALC::Get_System_Population(world, giver, position);
-                        JIM::Get_Text_Message(DIP_SCRN::s_jimtext2_lbx, 0x38, DIP_SCRN::system_million_colonists_buffer, 0x1E);
+                        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext2_lbx, 0x38, DIP_SCRN::system_million_colonists_buffer, 0x1E);
                         JIM::Decode_Text_Stat(owner.world, DIP_SCRN::system_million_colonists_buffer, DIP_SCRN::diplomacy_system_population, 0x1E);
-                        JIM::Get_Text_Message(DIP_SCRN::s_jimtext2_lbx, 0x3A, DIP_SCRN::system_x_star_system_buffer, 0x23);
+                        JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext2_lbx, 0x3A, DIP_SCRN::system_x_star_system_buffer, 0x23);
                         JIM::Decode_Text_System(owner.world, DIP_SCRN::system_x_star_system_buffer, position, 0x23);
                     } else {
                         DIP_SCRN::diplomacy_scan_input_flag = -1;
@@ -863,21 +868,21 @@ namespace DIP_SCRN {
 
     void Load_Diplomacy_Text_Messages(game::s_game& owner) {
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x1E, main_diplomacy_title, 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x1F, main_diplomacy_list[0], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x20, main_diplomacy_list[1], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x1E, main_diplomacy_title, 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x1F, main_diplomacy_list[0], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x20, main_diplomacy_list[1], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x21, main_diplomacy_list[2], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x22, main_diplomacy_list[3], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x21, main_diplomacy_list[2], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x22, main_diplomacy_list[3], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x23, main_diplomacy_list[4], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x24, main_diplomacy_list[5], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x23, main_diplomacy_list[4], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x24, main_diplomacy_list[5], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x25, main_diplomacy_list[6], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x26, main_diplomacy_list[7], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x25, main_diplomacy_list[6], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x26, main_diplomacy_list[7], 0x1E);
 
         *main_diplomacy_list[8] = *s__00551100;
         RUSS::Mox_Update(owner);
@@ -890,13 +895,13 @@ namespace DIP_SCRN {
         strlcpy(main_net_diplomacy_list[5], main_diplomacy_list[5], DIP_SCRN_MAIN_LIST_CAPACITY);
         strlcpy(main_net_diplomacy_list[6], main_diplomacy_list[6], DIP_SCRN_MAIN_LIST_CAPACITY);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x41, main_net_diplomacy_list[7], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x27, main_net_diplomacy_list[8], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x41, main_net_diplomacy_list[7], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x27, main_net_diplomacy_list[8], 0x28);
 
         strlcpy(main_net_diplomacy_list[9], main_diplomacy_list[7], DIP_SCRN_MAIN_LIST_CAPACITY);
         *main_net_diplomacy_list[10] = *s__00551100;
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2B, main_repulsive_diplomacy_list[0], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2B, main_repulsive_diplomacy_list[0], 0x1E);
 
         strlcpy(main_repulsive_diplomacy_list[1], main_diplomacy_list[5], DIP_SCRN_SMALL_LIST_CAPACITY);
         strlcpy(main_repulsive_diplomacy_list[2], main_diplomacy_list[6], DIP_SCRN_SMALL_LIST_CAPACITY);
@@ -914,103 +919,103 @@ namespace DIP_SCRN {
         *main_net_repulsive_diplomacy_list[5] = *s__00551100;
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x28, propose_treaty_title, 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x29, propose_treaty_diplomacy_list[0], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2A, propose_treaty_diplomacy_list[1], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x28, propose_treaty_title, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x29, propose_treaty_diplomacy_list[0], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2A, propose_treaty_diplomacy_list[1], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2B, propose_treaty_diplomacy_list[2], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2C, propose_treaty_diplomacy_list[3], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2B, propose_treaty_diplomacy_list[2], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2C, propose_treaty_diplomacy_list[3], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2D, propose_treaty_diplomacy_list[4], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2E, propose_treaty_diplomacy_list[5], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2D, propose_treaty_diplomacy_list[4], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2E, propose_treaty_diplomacy_list[5], 0x1E);
 
         *propose_treaty_diplomacy_list[6] = *s__00551100;
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2F, break_treaty_title, 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2F, break_treaty_title, 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x30, break_treaty_diplomacy_list[0], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x31, break_treaty_diplomacy_list[1], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x30, break_treaty_diplomacy_list[0], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x31, break_treaty_diplomacy_list[1], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x32, break_treaty_diplomacy_list[2], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x33, break_treaty_diplomacy_list[3], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x32, break_treaty_diplomacy_list[2], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x33, break_treaty_diplomacy_list[3], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x34, break_treaty_diplomacy_list[4], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2E, break_treaty_diplomacy_list[5], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x34, break_treaty_diplomacy_list[4], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2E, break_treaty_diplomacy_list[5], 0x28);
 
         *break_treaty_diplomacy_list[6] = *s__00551100;
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x35, demand_title, 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x35, demand_title, 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x36, demand_diplomacy_list[0], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x37, demand_diplomacy_list[1], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x36, demand_diplomacy_list[0], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x37, demand_diplomacy_list[1], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x38, demand_diplomacy_list[2], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x38, demand_diplomacy_list[2], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x39, demand_diplomacy_list[3], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x3A, demand_diplomacy_list[4], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x39, demand_diplomacy_list[3], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x3A, demand_diplomacy_list[4], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x3B, demand_diplomacy_list[5], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x3C, demand_diplomacy_list[6], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x3B, demand_diplomacy_list[5], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x3C, demand_diplomacy_list[6], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x3D, demand_diplomacy_list[7], 0x28);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x3E, demand_diplomacy_list[8], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x3D, demand_diplomacy_list[7], 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x3E, demand_diplomacy_list[8], 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2E, demand_diplomacy_list[9], 0x23);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2E, demand_diplomacy_list[9], 0x23);
         *demand_diplomacy_list[10] = *s__00551100;
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x3F, offer_title, 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x40, offer_diplomacy_list[0], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x3F, offer_title, 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x40, offer_diplomacy_list[0], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x41, offer_diplomacy_list[1], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x42, offer_diplomacy_list[2], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x41, offer_diplomacy_list[1], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x42, offer_diplomacy_list[2], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x43, offer_diplomacy_list[3], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x43, offer_diplomacy_list[3], 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x44, offer_diplomacy_list[4], 0x1E);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2E, offer_diplomacy_list[5], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x44, offer_diplomacy_list[4], 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2E, offer_diplomacy_list[5], 0x1E);
         *offer_diplomacy_list[6] = *s__00551100;
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x45, agree_diplomacy_list[0], DIP_SCRN_MAIN_LIST_CAPACITY);
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x46, agree_diplomacy_list[1], DIP_SCRN_MAIN_LIST_CAPACITY);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x45, agree_diplomacy_list[0], DIP_SCRN_MAIN_LIST_CAPACITY);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x46, agree_diplomacy_list[1], DIP_SCRN_MAIN_LIST_CAPACITY);
         *agree_diplomacy_list[2] = *s__00551100;
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x02, choose_a_system_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x02, choose_a_system_buffer, 0x28);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x2E, system_cancel_buffer, 0x14);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x38, system_million_colonists_buffer, 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x2E, system_cancel_buffer, 0x14);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x38, system_million_colonists_buffer, 0x1E);
         RUSS::Mox_Update(owner);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x39, system_homeworld_buffer, 0x1E);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x3A, system_x_star_system_buffer, 0x23);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x43, player_number_name_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x44, player_name_ambassador_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x45, you_were_framed_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x46, system_unsurrenderable_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x47, enter_your_message_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x48, percent_tribute_treaty_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x49, statement_trade_treaty_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x4A, statement_research_treaty_buffer, 0x28);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x0A, net_listen_mode_option_buffer, 0x14);
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x0B, net_listen_mode_good_bye_buffer, 0x14);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x39, system_homeworld_buffer, 0x1E);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x3A, system_x_star_system_buffer, 0x23);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x43, player_number_name_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x44, player_name_ambassador_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x45, you_were_framed_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x46, system_unsurrenderable_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x47, enter_your_message_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x48, percent_tribute_treaty_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x49, statement_trade_treaty_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x4A, statement_research_treaty_buffer, 0x28);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x0A, net_listen_mode_option_buffer, 0x14);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x0B, net_listen_mode_good_bye_buffer, 0x14);
         RUSS::Mox_Update(owner);
     }
 
@@ -1028,7 +1033,7 @@ namespace DIP_SCRN {
 
         if (exchange_tech_count > 0) {
             char text_msg[40];
-            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 3, text_msg, 40);
+            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 3, text_msg, 40);
 
             int16_t selected_tech_idx = Diplomacy_Generic_Exchange_Tech_List(
                 owner, first, text_msg, target_tech_list, exchange_tech_count, 0);
@@ -1040,8 +1045,8 @@ namespace DIP_SCRN {
                 if (world.players[player_2].objectives == PLAYER_OBJECTIVE_HUMAN) {
                     if (MOX::game_type == 1) {
                         Diplomacy_Load_New_Ambassador(owner, first);
-                        Get_Human_Tech_Exchange_First_Message(owner.world, first, second, tech_1);
-                        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 4, text_msg, 40);
+                        Get_Human_Tech_Exchange_First_Message(owner, first, second, tech_1);
+                        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 4, text_msg, 40);
 
                         int32_t tech_categories[TECH_APP_COUNT];
                         memset(tech_categories, 0, sizeof(tech_categories));
@@ -1057,15 +1062,15 @@ namespace DIP_SCRN {
 
                         if (ex_selected_tech_idx != -1) {
                             tech_2 = target_tech_list[ex_selected_tech_idx];
-                            Get_Human_Tech_Exchange_Message(owner.world, second, first, tech_1, tech_2);
-                            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 5, text_msg, 40);
+                            Get_Human_Tech_Exchange_Message(owner, second, first, tech_1, tech_2);
+                            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 5, text_msg, 40);
 
                             int16_t action = Diplomacy_Generic_List(owner, 2, (char*)diplomacy_list, 0, text_msg);
                             if (action == -1) {
-                                Get_Human_Tech_Exchange_Decline_Message();
+                                Get_Human_Tech_Exchange_Decline_Message(owner);
                             } else {
                                 accepted = 1;
-                                Get_Human_Tech_Exchange_Accept_Message();
+                                Get_Human_Tech_Exchange_Accept_Message(owner);
                             }
                         }
                     } else {
@@ -1078,7 +1083,7 @@ namespace DIP_SCRN {
                         NETPROTO::Send_Diplomacy_Message(owner, owner.world.players[player_2].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update(owner);
 
-                        Get_Listen_Mode_Message(owner.world, second);
+                        Get_Listen_Mode_Message(owner, second);
                         net_diplomacy_message.arg2 = -2;
 
                         do {
@@ -1095,8 +1100,8 @@ namespace DIP_SCRN {
                         int16_t ex_selected_tech_idx = net_diplomacy_message.arg2;
                         if (ex_selected_tech_idx != -1) {
                             tech_2 = (uint16_t)ex_selected_tech_idx;
-                            Get_Human_Tech_Exchange_Message(owner.world, second, first, tech_1, tech_2);
-                            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 5, text_msg, 40);
+                            Get_Human_Tech_Exchange_Message(owner, second, first, tech_1, tech_2);
+                            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 5, text_msg, 40);
 
                             int16_t action = Diplomacy_Generic_List(owner, 2, (char*)diplomacy_list, 0, text_msg);
 
@@ -1110,10 +1115,10 @@ namespace DIP_SCRN {
                             RUSS::Mox_Update(owner);
 
                             if (action == -1) {
-                                Get_Human_Tech_Exchange_Decline_Message();
+                                Get_Human_Tech_Exchange_Decline_Message(owner);
                             } else {
                                 accepted = 1;
-                                Get_Human_Tech_Exchange_Accept_Message();
+                                Get_Human_Tech_Exchange_Accept_Message(owner);
                             }
                         }
                     }
@@ -1123,15 +1128,15 @@ namespace DIP_SCRN {
                     npcdiplo::NPC_Message_Rejection_Check(owner.world, second, first, &response_message);
                 } else {
                     tech_2 = exchange_tech_list[selected_tech_idx];
-                    Get_Human_Tech_Exchange_Message(owner.world, second, first, tech_1, tech_2);
-                    JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 5, text_msg, 40);
+                    Get_Human_Tech_Exchange_Message(owner, second, first, tech_1, tech_2);
+                    JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 5, text_msg, 40);
 
                     int16_t action = Diplomacy_Generic_List(owner, 2, (char*)diplomacy_list, 0, text_msg);
                     if (action == -1) {
                         *diplomacy_message = MOX::s__00551100[0];
                     } else {
                         accepted = 1;
-                        Get_Human_Tech_Exchange_Accept_Message();
+                        Get_Human_Tech_Exchange_Accept_Message(owner);
                     }
                 }
 
@@ -1176,26 +1181,26 @@ namespace DIP_SCRN {
         offer_system_id = -10;
         offer_money_id = -10;
 
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 51, diplomacy_message, 250);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 51, diplomacy_message, 250);
         JIM::Decode_Text_Race(owner.world, diplomacy_message, target, 250);
 
         list_count = 0;
 
         if (Check_Surrender_System(owner.world, player, target)) {
-            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 52, list_items[list_count], 40);
+            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 52, list_items[list_count], 40);
             offer_system_id = list_count;
             list_count++;
         }
 
         Get_Diplomacy_Tech_List(owner.world, player, target, &tech_list_count, tech_list);
         if (tech_list_count > 0) {
-            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 53, list_items[list_count], 40);
+            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 53, list_items[list_count], 40);
             offer_tech_id = list_count;
             list_count++;
         }
 
         if (world.players[player_idx].bc > 100) {
-            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 64, list_items[list_count], 40);
+            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 64, list_items[list_count], 40);
             offer_money_id = list_count;
             list_count++;
         }
@@ -1205,7 +1210,7 @@ namespace DIP_SCRN {
         if (list_count > 0) {
             result = 0;
             fields::Deactivate_Help_List();
-            JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 54, list_title, 40);
+            JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 54, list_title, 40);
             selection = Diplomacy_Generic_List(owner, list_count, (char*)list_items, 1, list_title);
 
             if (selection == offer_system_id) {
@@ -1231,7 +1236,7 @@ namespace DIP_SCRN {
 
                         NETPROTO::Send_Diplomacy_Message(owner, owner.world.players[target_player_idx].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update(owner);
-                        Get_Listen_Mode_Message(owner.world, target);
+                        Get_Listen_Mode_Message(owner, target);
                         net_diplomacy_message.arg2 = -1;
                         do {
                             Diplomacy_Listen_Mode(owner, target, player);
@@ -1266,7 +1271,7 @@ namespace DIP_SCRN {
 
                     if (MOX::game_type == 1) {
                         Diplomacy_Load_New_Ambassador(owner, player);
-                        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 9, list_title, 40);
+                        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 9, list_title, 40);
                         confirm = Diplomacy_Generic_List(owner, 1, (char*)list_items, 1, list_title);
                         if (confirm != -1) {
                             COLCALC::Player_Gets_Tech_App(world, &world.players[target_player_idx], tech_app_id, MOX::Tech_Grant_Context());
@@ -1283,7 +1288,7 @@ namespace DIP_SCRN {
                         NETPROTO::Send_Diplomacy_Message(owner, owner.world.players[target_player_idx].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update(owner);
                         net_diplomacy_message.arg2 = -1;
-                        Get_Listen_Mode_Message(owner.world, target);
+                        Get_Listen_Mode_Message(owner, target);
                         do {
                             Diplomacy_Listen_Mode(owner, target, player);
                             if (net_diplomacy_message.arg2 != -1) break;
@@ -1305,7 +1310,7 @@ namespace DIP_SCRN {
                     snprintf(list_items[0], sizeof(list_items[0]), s_fmt_d_bc_00552384, money_amount);
                     if (MOX::game_type == 1) {
                         Diplomacy_Load_New_Ambassador(owner, player);
-                        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 9, list_title, 40);
+                        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 9, list_title, 40);
                         confirm = Diplomacy_Generic_List(owner, 1, (char*)list_items, 1, list_title);
                         if (confirm != -1) {
                             world.players[player_idx].bc -= money_amount;
@@ -1325,7 +1330,7 @@ namespace DIP_SCRN {
                         NETPROTO::Send_Diplomacy_Message(owner, owner.world.players[target_player_idx].network_player_id, net_diplomacy_message);
                         RUSS::Mox_Update(owner);
                         net_diplomacy_message.arg2 = -1;
-                        Get_Listen_Mode_Message(owner.world, target);
+                        Get_Listen_Mode_Message(owner, target);
                         do {
                             Diplomacy_Listen_Mode(owner, target, player);
                             if (net_diplomacy_message.arg2 != -1) break;
@@ -1442,7 +1447,7 @@ namespace DIP_SCRN {
                     snprintf(treaties_str_list[i], sizeof(treaties_str_list[i]), s__s_0055236c, world.players[treaties_1[i].id].name);
                 }
                 char title[40];
-                JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x47, title, 40);
+                JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x47, title, 40);
                 int16_t list_sel = Diplomacy_Generic_List(owner, treaties_1_count, (char*)treaties_str_list, 1, title);
                 if (list_sel == -1) break;
 
@@ -1467,7 +1472,7 @@ namespace DIP_SCRN {
                     snprintf(treaties_str_list[i], sizeof(treaties_str_list[i]), s__s_0055236c, world.players[treaties_2[i].id].name);
                 }
                 char title[40];
-                JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x48, title, 40);
+                JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x48, title, 40);
                 int16_t list_sel = Diplomacy_Generic_List(owner, treaties_2_count, (char*)treaties_str_list, 1, title);
                 if (list_sel == -1) break;
 
@@ -1492,7 +1497,7 @@ namespace DIP_SCRN {
                     snprintf(treaties_str_list[i], sizeof(treaties_str_list[i]), s__s_0055236c, world.players[treaties_3[i].id].name);
                 }
                 char title[42];
-                JIM::Get_Text_Message(s_jimtext_lbx_00552360, 0x49, title, sizeof(title));
+                JIM::Get_Text_Message(owner, s_jimtext_lbx_00552360, 0x49, title, sizeof(title));
                 int16_t list_sel = Diplomacy_Generic_List(owner, treaties_3_count, (char*)treaties_str_list, 1, title);
                 if (list_sel == -1) break;
 
@@ -1610,7 +1615,8 @@ namespace DIP_SCRN {
         }
     }
 
-    static void Start_Net_Treaty(game::s_game_state& world) {
+    static void Start_Net_Treaty(game::s_game& owner) {
+        auto& world = owner.world;
         switch (net_diplomacy_treaty_type) {
             case 1:
                 diplomac::Start_Treaty(
@@ -1648,7 +1654,7 @@ namespace DIP_SCRN {
                 break;
         }
 
-        Get_Human_Form_Treaty_Message(net_diplomacy_treaty_type, 3);
+        Get_Human_Form_Treaty_Message(owner, net_diplomacy_treaty_type, 3);
     }
 
     void Get_Net_Diplomacy_Choices(game::s_game& owner) {
@@ -1673,13 +1679,13 @@ namespace DIP_SCRN {
         chat_height = 0x32;
 
         if (MOX::local_player != talker_ambassador) {
-                    Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                    Get_Listen_Mode_Message(owner, talker_ambassador);
             Send_Diplomacy_Handshake(owner, talker_ambassador, listen_ambassador);
             do {
                 Diplomacy_Synch_Mode(owner);
             } while (synch_up_established_flag == 0);
         } else {
-                    Get_Listen_Mode_Message(owner.world, listen_ambassador);
+                    Get_Listen_Mode_Message(owner, listen_ambassador);
             Send_Diplomacy_Handshake(owner, listen_ambassador, talker_ambassador);
             do {
                 Diplomacy_Synch_Mode(owner);
@@ -1692,7 +1698,7 @@ namespace DIP_SCRN {
         diplomacy_message[0] = s__00551100[0];
 
         if (MOX::local_player != talker_ambassador) {
-                    Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                    Get_Listen_Mode_Message(owner, talker_ambassador);
         }
 
         fields::Set_Input_Delay(1);
@@ -1735,9 +1741,9 @@ namespace DIP_SCRN {
                             old_response_message = 0;
 
                             if (choice == 0 || choice == 1) {
-                    Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                    Get_Listen_Mode_Message(owner, talker_ambassador);
                             } else if (choice == 3) {
-                                Start_Net_Treaty(world);
+                                Start_Net_Treaty(owner);
                             }
                         } else if (resp == 0x82) {
                             if (net_diplomacy_esc_pressed == 0) {
@@ -1749,7 +1755,7 @@ namespace DIP_SCRN {
                         switch (resp) {
                             case DIP_NET_MSG_BREAK_TREATY: {
                                 response_message = net_diplomacy_message.arg2;
-                                Get_Human_Break_Treaty_Message(owner.world, talker_ambassador, net_diplomacy_message.arg1);
+                                Get_Human_Break_Treaty_Message(owner, talker_ambassador, net_diplomacy_message.arg1);
                                 switch (net_diplomacy_message.arg1) {
                                     case 1:
                                     case 2:
@@ -1771,7 +1777,7 @@ namespace DIP_SCRN {
                                 break;
                             }
                             case DIP_NET_MSG_DECLARE_WAR: {
-                                Get_Human_Declare_War_Message(owner.world, talker_ambassador);
+                                Get_Human_Declare_War_Message(owner, talker_ambassador);
                                 response_message = 0;
                                 old_response_message = 0;
                                 diplomac::Declare_War(world, talker_ambassador, listen_ambassador);
@@ -1787,7 +1793,7 @@ namespace DIP_SCRN {
                                 old_response_message = 0;
                                 const auto gift_star = net_diplomacy_message.arg1 == 4
                                     ? game::Star_Key_At_Slot(world, net_diplomacy_message.arg2) : game::NO_STAR;
-                                Get_Human_Offer_Gift_Message(owner.world, talker_ambassador, net_diplomacy_message.arg1, net_diplomacy_message.arg2);
+                                Get_Human_Offer_Gift_Message(owner, talker_ambassador, net_diplomacy_message.arg1, net_diplomacy_message.arg2);
                                 response_message = 0;
                                 old_response_message = 0;
                                 switch (net_diplomacy_message.arg1) {
@@ -1813,7 +1819,7 @@ namespace DIP_SCRN {
                                 const auto selected = type == 7 ? game::Star_Key_At_Slot(world, argument) : game::NO_STAR;
                                 int16_t demand_choice = 0;
                                 if (type != 7 || selected != game::NO_STAR) {
-                                Get_Human_Demand_Message(owner.world, talker_ambassador, type, argument);
+                                Get_Human_Demand_Message(owner, talker_ambassador, type, argument);
                                     demand_choice = Get_Human_Demand_Choice(owner, listen_ambassador, talker_ambassador, type, selected);
                                 }
                                 response_message = 0xA8;
@@ -1828,7 +1834,7 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
                                 NETPROTO::Send_Diplomacy_Message(owner, world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update(owner);
-                                Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                                Get_Listen_Mode_Message(owner, talker_ambassador);
                                 break;
                             }
                             case DIP_NET_MSG_BETTER_OFFER_SYSTEM: {
@@ -1837,11 +1843,11 @@ namespace DIP_SCRN {
                                 int16_t list_choice = selected == game::NO_STAR ? -1
                                     : Diplomacy_Generic_System_List(owner, net_diplomacy_message.arg1, talker_ambassador, listen_ambassador, 0);
                                 if (list_choice == -1) {
-                                    Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                                    Get_Listen_Mode_Message(owner, talker_ambassador);
                                     list_choice = 0;
                                 } else {
                                     list_choice = Commit_System_Offer(world, selected, talker_ambassador, listen_ambassador) ? 1 : 0;
-                                    if (list_choice == 1) Start_Net_Treaty(world);
+                                    if (list_choice == 1) Start_Net_Treaty(owner);
                                 }
                                 net_diplomacy_message.msg_type = response_message;
                                 net_diplomacy_message.arg2 = list_choice;
@@ -1857,14 +1863,14 @@ namespace DIP_SCRN {
                                 response_message = old_response_message;
                                 char* tech_name = TECH::Technology_Applications_Name(world, net_diplomacy_message.arg1, talker_ambassador);
                                 snprintf(msg_buf, sizeof(msg_buf), "  %s", tech_name);
-                                JIM::Get_Text_Message(s_jimtext2_lbx, 9, title_buf, 40);
+                                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 9, title_buf, 40);
                                 int16_t list_choice = Diplomacy_Generic_List(owner, 1, msg_buf, 1, title_buf);
                                 if (list_choice == -1) {
-                                    Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                                    Get_Listen_Mode_Message(owner, talker_ambassador);
                                     list_choice = 0;
                                 } else {
                                     COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg1, MOX::Tech_Grant_Context());
-                                    Start_Net_Treaty(world);
+                                    Start_Net_Treaty(owner);
                                     list_choice = 1;
                                 }
                                 net_diplomacy_message.msg_type = response_message;
@@ -1880,9 +1886,9 @@ namespace DIP_SCRN {
                             case DIP_NET_MSG_TECH_EXCHANGE_PROPOSE: {
                                 response_message = 0;
                                 old_response_message = 0;
-                                Get_Human_Tech_Exchange_First_Message(owner.world, talker_ambassador, listen_ambassador, net_diplomacy_message.arg1);
+                                Get_Human_Tech_Exchange_First_Message(owner, talker_ambassador, listen_ambassador, net_diplomacy_message.arg1);
                                 net_diplomacy_tech_offered = net_diplomacy_message.arg1;
-                                JIM::Get_Text_Message(s_jimtext2_lbx, 4, title_buf, 40);
+                                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 4, title_buf, 40);
                                 npcdiplo::Get_Differential_Tech_List(world, listen_ambassador, talker_ambassador, 0, 0xC343CB00, (uint8_t*)tech_list, costs, &tech_count, 1);
                                 int16_t exch_choice = Diplomacy_Generic_Exchange_Tech_List(owner, listen_ambassador, title_buf, tech_list, tech_count, 0);
                                 if (exch_choice >= 0) {
@@ -1894,18 +1900,18 @@ namespace DIP_SCRN {
                                 net_diplomacy_message.target_player_id = static_cast<uint8_t>(legacy_world::Encode_Player_Slot(listen_ambassador));
                                 NETPROTO::Send_Diplomacy_Message(owner, world.players.at(talker_ambassador.id).network_player_id, net_diplomacy_message);
                                 RUSS::Mox_Update(owner);
-                                Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                                Get_Listen_Mode_Message(owner, talker_ambassador);
                                 break;
                             }
                             case DIP_NET_MSG_TECH_EXCHANGE_DECISION: {
                                 response_message = 0;
                                 old_response_message = 0;
                                 if (net_diplomacy_message.arg1 == -1) {
-                                    Get_Human_Tech_Exchange_Decline_Message();
+                                    Get_Human_Tech_Exchange_Decline_Message(owner);
                                 } else {
                                     COLCALC::Player_Gets_Tech_App(world, &world.players.at(talker_ambassador.id), net_diplomacy_tech_offered, MOX::Tech_Grant_Context());
                                     COLCALC::Player_Gets_Tech_App(world, &world.players.at(listen_ambassador.id), net_diplomacy_message.arg2, MOX::Tech_Grant_Context());
-                                    Get_Human_Tech_Exchange_Accept_Message();
+                                    Get_Human_Tech_Exchange_Accept_Message(owner);
                                 }
                                 response_message = 0;
                                 old_response_message = 0;
@@ -1920,15 +1926,15 @@ namespace DIP_SCRN {
                             case DIP_NET_MSG_BETTER_OFFER_BC: {
                                 response_message = old_response_message;
                                 snprintf(msg_buf, sizeof(msg_buf), s__d_BC_00552384, net_diplomacy_message.arg1);
-                                JIM::Get_Text_Message(s_jimtext2_lbx, 9, title_buf, 40);
+                                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 9, title_buf, 40);
                                 int16_t list_choice = Diplomacy_Generic_List(owner, 1, msg_buf, 1, title_buf);
                                 if (list_choice == -1) {
-                                    Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                                    Get_Listen_Mode_Message(owner, talker_ambassador);
                                     list_choice = 0;
                                 } else {
                                     world.players.at(talker_ambassador.id).bc -= net_diplomacy_message.arg1;
                                     world.players.at(listen_ambassador.id).bc += net_diplomacy_message.arg1;
-                                    Start_Net_Treaty(world);
+                                    Start_Net_Treaty(owner);
                                     list_choice = 1;
                                 }
                                 net_diplomacy_message.msg_type = response_message;
@@ -2023,7 +2029,7 @@ namespace DIP_SCRN {
                             break;
                         case 8:
                             Diplomacy_Net_Switcheroo(owner);
-                            Get_Listen_Mode_Message(owner.world, talker_ambassador);
+                            Get_Listen_Mode_Message(owner, talker_ambassador);
                             fields::Clear_Fields();
                             break;
                         case -1:
@@ -2050,22 +2056,24 @@ namespace DIP_SCRN {
         }
     }
 
-    void Get_Human_Tech_Exchange_Message(const game::s_game_state& world, game::id_player second, game::id_player first, int16_t tech_1, int16_t tech_2) {
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x2F, diplomacy_message, 0xFA);
+    void Get_Human_Tech_Exchange_Message(game::s_game& owner, game::id_player second, game::id_player first, int16_t tech_1, int16_t tech_2) {
+        const auto& world = owner.world;
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x2F, diplomacy_message, 0xFA);
         JIM::Decode_Text_Name_Tech_And_Other_Tech(world, diplomacy_message, second, first, tech_2, tech_1, 0xFA);
     }
 
-    void Get_Human_Tech_Exchange_First_Message(const game::s_game_state& world, game::id_player first, game::id_player second, int16_t tech_id) {
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x30, diplomacy_message, 0xFA);
+    void Get_Human_Tech_Exchange_First_Message(game::s_game& owner, game::id_player first, game::id_player second, int16_t tech_id) {
+        const auto& world = owner.world;
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x30, diplomacy_message, 0xFA);
         JIM::Decode_Text_Name_And_Other_Tech(world, diplomacy_message, first, second, tech_id, 0xFA);
     }
 
-    void __cdecl Get_Human_Tech_Exchange_Accept_Message() {
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x31, diplomacy_message, 0xFA);
+    void Get_Human_Tech_Exchange_Accept_Message(game::s_game& owner) {
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x31, diplomacy_message, 0xFA);
     }
 
-    void __cdecl Get_Human_Tech_Exchange_Decline_Message() {
-        JIM::Get_Text_Message(s_jimtext2_lbx_00552340, 0x32, diplomacy_message, 0xFA);
+    void Get_Human_Tech_Exchange_Decline_Message(game::s_game& owner) {
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx_00552340, 0x32, diplomacy_message, 0xFA);
     }
 
     /**
@@ -2089,7 +2097,7 @@ namespace DIP_SCRN {
 
         if (MOX::game_type == 1 /* SINGLE_PLAYER */) {
             old_response_message = response_message;
-            Get_Human_Demand_Message(owner.world, player, demand_type, demand_arg);
+            Get_Human_Demand_Message(owner, player, demand_type, demand_arg);
             Diplomacy_Load_New_Ambassador(owner, player);
 
             // Keep the demander's ambassador loaded. System confirmation takes
@@ -2117,7 +2125,7 @@ namespace DIP_SCRN {
             NETPROTO::Send_Diplomacy_Message(owner, owner.world.players[target_player_id].network_player_id, net_diplomacy_message);
 
             RUSS::Mox_Update(owner);
-                Get_Listen_Mode_Message(owner.world, target);
+                Get_Listen_Mode_Message(owner, target);
             net_diplomacy_message.arg2 = -1;
 
             do {
@@ -2210,42 +2218,43 @@ namespace DIP_SCRN {
         fields::Assign_Auto_Function(Draw_Diplomacy_Synch_Mode, 2);
     }
 
-    void Get_Human_Demand_Message(const game::s_game_state& world, game::id_player player, int16_t demand_type, int16_t item_idx) {
+    void Get_Human_Demand_Message(game::s_game& owner, game::id_player player, int16_t demand_type, int16_t item_idx) {
+        const auto& world = owner.world;
         switch (demand_type) {
             case 0:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x13, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x13, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_Name(world, diplomacy_message, player, legacy_world::Decode_Player_Slot(item_idx), 0xfa);
                 break;
             case 1:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x14, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x14, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_Name(world, diplomacy_message, player, legacy_world::Decode_Player_Slot(item_idx), 0xfa);
                 break;
             case 2:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x15, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x15, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_Name(world, diplomacy_message, player, legacy_world::Decode_Player_Slot(item_idx), 0xfa);
                 break;
             case 3:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x16, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x16, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_Stat(world, diplomacy_message, player, 5, 0xfa);
                 break;
             case 4:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x16, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x16, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_Stat(world, diplomacy_message, player, 10, 0xfa);
                 break;
             case 5:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x17, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x17, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 0xfa);
                 break;
             case 6:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x18, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x18, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_Tech(world, diplomacy_message, player, item_idx, 0xfa);
                 break;
             case 7:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x19, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x19, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Name_And_System(world, diplomacy_message, player, item_idx, 0xfa);
                 break;
             case 8:
-                JIM::Get_Text_Message(s_jimtext2_lbx, 0x1a, diplomacy_message, 0xfa);
+                JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x1a, diplomacy_message, 0xfa);
                 JIM::Decode_Text_Race(world, diplomacy_message, player, 0xfa);
                 break;
             default:
@@ -2274,12 +2283,12 @@ namespace DIP_SCRN {
                 : Diplomacy_Generic_System_List(owner, slot, player, other, 1);
             return choice != -1 && COLCALC::May_Surrender_Star(owner.world, selected_system, player, other) ? 1 : 0;
         } else {
-            JIM::Get_Text_Message(DIP_SCRN::s_jimtext_lbx, 79 /* MSG_DEMAND_HEADER */, demand_text, 40);
-            JIM::Get_Text_Message(DIP_SCRN::s_jimtext_lbx, 80 /* MSG_DEMAND_SUBHEADER */, &demand_text[40], 40);
+            JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx, 79 /* MSG_DEMAND_HEADER */, demand_text, 40);
+            JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext_lbx, 80 /* MSG_DEMAND_SUBHEADER */, &demand_text[40], 40);
 
             fields::Deactivate_Help_List();
 
-            JIM::Get_Text_Message(DIP_SCRN::s_jimtext2_lbx, 0 /* MSG_CANCEL */, cancel_btn_text, 40);
+            JIM::Get_Text_Message(owner, DIP_SCRN::s_jimtext2_lbx, 0 /* MSG_CANCEL */, cancel_btn_text, 40);
 
             if (DIP_SCRN::Diplomacy_Generic_List(owner, 2, demand_text, 0, cancel_btn_text) == 0) {
                 result = 1;
@@ -2311,24 +2320,24 @@ namespace DIP_SCRN {
 
         diplomacy_system_population = COLCALC::Get_System_Population(owner.world, giver, star_idx);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx, 0x38 /* 56 */, system_million_colonists_buffer, 0x1E /* 30 */);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x38 /* 56 */, system_million_colonists_buffer, 0x1E /* 30 */);
         JIM::Decode_Text_Stat(owner.world, system_million_colonists_buffer, diplomacy_system_population, 0x1E);
 
-        JIM::Get_Text_Message(s_jimtext2_lbx, 0x3A /* 58 */, system_x_star_system_buffer, 0x23 /* 35 */);
+        JIM::Get_Text_Message(owner, s_jimtext2_lbx, 0x3A /* 58 */, system_x_star_system_buffer, 0x23 /* 35 */);
         JIM::Decode_Text_System(owner.world, system_x_star_system_buffer, star_idx, 0x23);
 
         memset(enabled_flags, 1, sizeof(enabled_flags));
 
-        JIM::Get_Text_Message(s_jimtext_lbx, 0x4B /* 75 */, list_title, 0x28 /* 40 */);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx, 0x4B /* 75 */, list_title, 0x28 /* 40 */);
 
         if (mode_flag == 1) {
-            Get_Human_Demand_Message(owner.world, diplomacy_system_receiver, 7, star_idx);
+            Get_Human_Demand_Message(owner, diplomacy_system_receiver, 7, star_idx);
         } else {
-            JIM::Get_Text_Message(s_jimtext_lbx, 0x4E /* 78 */, diplomacy_message, 0xFA /* 250 */);
+            JIM::Get_Text_Message(owner, s_jimtext_lbx, 0x4E /* 78 */, diplomacy_message, 0xFA /* 250 */);
         }
 
-        JIM::Get_Text_Message(s_jimtext_lbx, 0x4F /* 79 */, diplomacy_list_choice[0], 0x32 /* 50 */);
-        JIM::Get_Text_Message(s_jimtext_lbx, 0x50 /* 80 */, diplomacy_list_choice[1], 0x32);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx, 0x4F /* 79 */, diplomacy_list_choice[0], 0x32 /* 50 */);
+        JIM::Get_Text_Message(owner, s_jimtext_lbx, 0x50 /* 80 */, diplomacy_list_choice[1], 0x32);
         diplomacy_list_choice[2][0] = s_empty[0];
 
         fields::Clear_Fields();
