@@ -85,11 +85,11 @@ namespace MSG_ {
     extern char* msg_colony_1_settler_arrived_fmt;
     extern char* msg_colony_d_settlers_arrived_over_limit_fmt;
 
-    void sprintf_msg(const game::s_game_state& world, char* out_text, uint32_t out_text_size, s_MSG* msg);
+    void sprintf_msg(game::s_game& owner, char* out_text, uint32_t out_text_size, s_MSG* msg);
 
-    inline void sprintf_msg(const game::s_game_state& world, char* out_text, uint32_t out_text_size, const s_message* msg) {
+    inline void sprintf_msg(game::s_game& owner, char* out_text, uint32_t out_text_size, const s_message* msg) {
         auto view = msg->View();
-        sprintf_msg(world, out_text, out_text_size, &view);
+        sprintf_msg(owner, out_text, out_text_size, &view);
     }
 
 

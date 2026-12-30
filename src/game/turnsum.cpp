@@ -45,12 +45,12 @@ namespace {
      * @param y Top edge of the entry.
      * @param msg_idx Message table index to render.
      */
-    void Draw_Turn_Summary_Popup_App(const game::s_game_state& world, int16_t x, int16_t y, uint8_t msg_idx) {
+    void Draw_Turn_Summary_Popup_App(game::s_game& owner, int16_t x, int16_t y, uint8_t msg_idx) {
         if (msg_idx <= 0xFA) {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(world, buffer, sizeof(buffer), &world.messages[msg_idx]);
+            MSG_::sprintf_msg(owner, buffer, sizeof(buffer), &owner.world.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 320, buffer, 0);
         }
@@ -78,7 +78,7 @@ namespace TURNSUM {
         0,
         4,
         4,
-        (void*)Draw_Turn_Summary_Popup_App,
+        Draw_Turn_Summary_Popup_App,
         13,
         0,
         &turn_sum_high_color,
@@ -100,7 +100,7 @@ namespace TURNSUM {
         }
 
         g_selected_msg_p = LIST::Get_Selected_List_Entry(&g_turn_sum_header);
-        LIST::Display_List_Text(owner.world, &g_turn_sum_header, g_selected_msg_p);
+        LIST::Display_List_Text(owner, &g_turn_sum_header, g_selected_msg_p);
 
         g_turn_sum_header.group_colors[0] = &turn_sum_normal_color;
     }
@@ -149,7 +149,7 @@ namespace TURNSUM {
             int16_t field_btn_down = fields::Add_Button_Field(0x1B9, 0x161, "", scroll_down_button_image, "", 0);
 
             g_turn_sum_header.items = list_items;
-            INFO::Init_Turn_Summary_List(world, &g_turn_sum_header, num_msgs);
+            INFO::Init_Turn_Summary_List(owner, &g_turn_sum_header, num_msgs);
 
             if (MOX::return_screen == SCREEN_REPORTS &&
                 REPORT::sort_serious_turn_summary_first) {
@@ -170,7 +170,7 @@ namespace TURNSUM {
                 int16_t field_hidden_bg = fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "\x1B", 0);
 
                 animate::Draw(0x54, 0x33, popup_background_anim);
-                LIST::Display_List_Page(world, &g_turn_sum_header);
+                LIST::Display_List_Page(owner, &g_turn_sum_header);
                 LIST::Set_List_Up_Down_Field_Drawing(&g_turn_sum_header, field_btn_up, field_btn_down);
 
                 video::Copy_Off_To_Back();

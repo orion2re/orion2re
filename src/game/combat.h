@@ -88,7 +88,7 @@ namespace COMBAT {
      * @param colony_damage_flags Initial colony defense flags snapshot.
      * @param outcome_type Final combat outcome code.
      */
-    void Build_End_Of_Combat_Message(const game::s_game_state& world, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type);
+    void Build_End_Of_Combat_Message(game::s_game& owner, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type);
 
     /**
      * Display the supplied summary and details strings in a text box.

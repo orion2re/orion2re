@@ -3,11 +3,11 @@
 
 namespace {
     /** Draws one application name inside the grouped technology list popup. */
-    void Draw_Tech_List_App(const game::s_game_state& world, int16_t x, int16_t y, uint8_t tech_app_id) {
+    void Draw_Tech_List_App(game::s_game& owner, int16_t x, int16_t y, uint8_t tech_app_id) {
         char buffer[80];
 
         buffer[0] = '^';
-        strlcpy(buffer + 1, TECH::Technology_Applications_Name(world, tech_app_id, MOX::local_player), sizeof(buffer) - 1);
+        strlcpy(buffer + 1, TECH::Technology_Applications_Name(owner.world, tech_app_id, MOX::local_player), sizeof(buffer) - 1);
         BILL::Squeeze_Print(x, y, buffer, 0xD5);
     }
 } // namespace
@@ -114,7 +114,7 @@ namespace TECH {
         0,
         4,
         3,
-        (void*)Draw_Tech_List_App,
+        Draw_Tech_List_App,
         10,
         0xFF,
         &tech_color[1],
@@ -883,7 +883,7 @@ namespace TECH {
             fonts::Set_Font_Style(4, tech_color);
             fonts::Print_Centered(text_x, 0x2F, title_buf);
 
-            LIST::Display_List_Page(owner.world, &g_tech_list_header);
+            LIST::Display_List_Page(owner, &g_tech_list_header);
             video::Copy_Off_To_Back();
             LIST::Set_List_Up_Down_Field_Drawing(&g_tech_list_header, button_1_id, button_2_id);
 
@@ -930,7 +930,7 @@ namespace TECH {
                         if (g_selected_list_entry_p != nullptr) {
                             uint8_t app_id = g_selected_list_entry_p->tech_app_ids[g_selected_list_entry_p->current_app_index];
                             if (app_id != 0) {
-                                LIST::Display_Selected_List_Text(owner.world, &g_tech_list_header, g_selected_list_entry_p);
+                                LIST::Display_Selected_List_Text(owner, &g_tech_list_header, g_selected_list_entry_p);
                                 Draw_Application_Description(owner, 0x119, app_id);
                                 break;
                             }
@@ -1079,7 +1079,7 @@ namespace TECH {
 
         g_selected_list_entry_p = LIST::Get_Selected_List_Entry(&g_tech_list_header);
 
-        LIST::Display_Selected_List_Text_For_Tech_List(owner.world, &g_tech_list_header, g_selected_list_entry_p);
+        LIST::Display_Selected_List_Text_For_Tech_List(owner, &g_tech_list_header, g_selected_list_entry_p);
 
         palette::Cycle_Palette_Color(g_cursor_box_color, 8, 32, 0, 40, 63, 8, 8);
     }

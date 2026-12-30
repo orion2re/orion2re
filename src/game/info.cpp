@@ -49,17 +49,17 @@ namespace {
         {21, 77, 21, 129, 21, 103, 21, 50, 21, 154},
     };
 
-    void Draw_Tech_Review_App(const game::s_game_state& world, int16_t x, int16_t y, uint8_t tech_app_id) {
-        char* name = TECH::Technology_Applications_Name(world, tech_app_id, MOX::local_player);
+    void Draw_Tech_Review_App(game::s_game& owner, int16_t x, int16_t y, uint8_t tech_app_id) {
+        char* name = TECH::Technology_Applications_Name(owner.world, tech_app_id, MOX::local_player);
         FMTPARA::Print_Formatted_Paragraph(x, y, 197, name, 0);
     }
 
-    void Draw_Turn_Summary_App(const game::s_game_state& world, int16_t x, int16_t y, uint8_t msg_idx) {
+    void Draw_Turn_Summary_App(game::s_game& owner, int16_t x, int16_t y, uint8_t msg_idx) {
         if (msg_idx <= 0xFA) {
             char buffer[256];
 
             fonts::Set_Font_LF(10);
-            MSG_::sprintf_msg(world, buffer, sizeof(buffer), &world.messages[msg_idx]);
+            MSG_::sprintf_msg(owner, buffer, sizeof(buffer), &owner.world.messages[msg_idx]);
             fonts::Print(x, y, "^");
             FMTPARA::Print_Formatted_Paragraph(x + 13, y, 345, buffer, 0);
         }
@@ -170,7 +170,7 @@ namespace INFO {
         1,
         3,
         2,
-        reinterpret_cast<void*>(Draw_Tech_Review_App),
+        Draw_Tech_Review_App,
         10,
         0xBF,
         &info_high_color,
@@ -244,7 +244,7 @@ namespace INFO {
         0,
         4,
         4,
-        reinterpret_cast<void*>(Draw_Turn_Summary_App),
+        Draw_Turn_Summary_App,
         13,
         0,
         &info_high_color,
@@ -856,7 +856,7 @@ namespace INFO {
             Draw_Drop_Area(tech_review_drops);
             animate::Draw(410, 65, anims[0]);
             animate::Draw(410, 395, anims[1]);
-            LIST::Display_List_Page(owner.world, g_header_p);
+            LIST::Display_List_Page(owner, g_header_p);
             video::Copy_Off_To_Back();
 
             fields::Clear_Fields_Above(field_down);
@@ -1000,7 +1000,7 @@ namespace INFO {
         }
 
         g_selected_msg_p = LIST::Get_Selected_List_Entry(&g_turn_header);
-        LIST::Display_List_Text(owner.world, &g_turn_header, g_selected_msg_p);
+        LIST::Display_List_Text(owner, &g_turn_header, g_selected_msg_p);
 
         g_turn_header.group_colors[0] = &info_normal_color;
 
@@ -1073,7 +1073,7 @@ namespace INFO {
             INFO::Draw_Multiple_Drop_Areas(&INFO::category_drops[1], 2);
             animate::Draw(398, 96, anims[12]);
             animate::Draw(398, 396, anims[13]);
-            LIST::Display_List_Page(owner.world, &INFO::g_category_header);
+            LIST::Display_List_Page(owner, &INFO::g_category_header);
             video::Copy_Off_To_Back();
 
             fields::Clear_Fields_Above(down_btn_id);
@@ -1141,7 +1141,7 @@ namespace INFO {
             animate::Draw(422, 96, (s_animation_header*)INFO::g_bitmap1_p);
         }
 
-        LIST::Display_Selected_List_Text(owner.world, &INFO::g_category_header, INFO::g_selected_list_p);
+        LIST::Display_Selected_List_Text(owner, &INFO::g_category_header, INFO::g_selected_list_p);
         palette::Cycle_Palette_Color(191, 8, 32, 0, 40, 63, 8, 8);
     }
 
@@ -1561,7 +1561,7 @@ namespace INFO {
             animate::Draw(0x1B2, 0x3C, reinterpret_cast<s_animation_header*>(INFO::g_bitmap2_p));
         }
 
-        LIST::Display_Selected_List_Text(owner.world, INFO::g_header_p, INFO::g_selected_list_p);
+        LIST::Display_Selected_List_Text(owner, INFO::g_header_p, INFO::g_selected_list_p);
         palette::Cycle_Palette_Color(0xBF, 8, 0x20, 0, 0x28, 0x3F, 8, 8);
     }
 
@@ -1963,7 +1963,8 @@ namespace INFO {
         return 0;
     }
 
-    void Init_Turn_Summary_List(const game::s_game_state& world, s_list_state* state, int16_t num_items) {
+    void Init_Turn_Summary_List(game::s_game& owner, s_list_state* state, int16_t num_items) {
+        const auto& world = owner.world;
         constexpr int16_t font_lf = 10;
         if (num_items != 0) {
             state->num_items = (uint8_t)num_items;
@@ -1985,7 +1986,7 @@ namespace INFO {
                 item->group_color_index = 0;
                 item->tech_app_ids[0] = (uint8_t)msg_idx;
 
-                MSG_::sprintf_msg(world, buffer, sizeof(buffer), &world.messages[msg_idx]);
+                MSG_::sprintf_msg(owner, buffer, sizeof(buffer), &world.messages[msg_idx]);
 
                 int16_t height = FMTPARA::Get_Formatted_Paragraph_Max_Height(state->item_width, buffer);
                 item->app_count = (uint8_t)(height / font_lf);
@@ -2041,7 +2042,7 @@ namespace INFO {
             down_button = fields::Add_Button_Field(0x250, 0x18b, "", anim_data[0xf], "\x1B", '(');
 
             g_turn_header.items = list_items;
-            Init_Turn_Summary_List(world, &g_turn_header, msg_count);
+            Init_Turn_Summary_List(owner, &g_turn_header, msg_count);
             if (MOX::return_screen == SCREEN_MAIN &&
                 REPORT::sort_serious_turn_summary_first) {
                 g_turn_message_ix = list_items[0].group_id;
@@ -2085,7 +2086,7 @@ namespace INFO {
             fields::Clear_Fields_Above(down_button);
             g_first_list_field = fields::Get_Field_Counter();
             g_last_list_field = LIST::Add_Fields_To_List_Page(&g_turn_header);
-            LIST::Display_List_Page(world, &g_turn_header);
+            LIST::Display_List_Page(owner, &g_turn_header);
             LIST::Set_List_Up_Down_Field_Drawing(&g_turn_header, up_button, down_button);
             fields::Assign_Auto_Function(Draw_Turn_Summary_Subscreen, 2);
             video::Copy_Off_To_Back();

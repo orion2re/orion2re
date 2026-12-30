@@ -369,7 +369,7 @@ namespace COMBAT {
             }
         }
 
-        if (report) Build_End_Of_Combat_Message(world, report->summary, report->summary_size, report->details,
+        if (report) Build_End_Of_Combat_Message(owner, report->summary, report->summary_size, report->details,
             report->details_size, star_idx, colony_defense_flags, result);
 
         if (colony_idx != game::NO_COLONY) {
@@ -859,7 +859,8 @@ namespace COMBAT {
         strlcpy(out_name, name, (size_t)out_name_size);
     }
 
-    void Build_End_Of_Combat_Message(const game::s_game_state& world, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type) {
+    void Build_End_Of_Combat_Message(game::s_game& owner, char* result_msg, int32_t result_msg_size, char* stats_msg, int32_t stats_msg_size, int16_t star_idx, int16_t colony_damage_flags, int16_t outcome_type) {
+        const auto& world = owner.world;
         if (result_msg_size <= 0 || stats_msg_size <= 0) {
             return;
         }
@@ -915,7 +916,7 @@ namespace COMBAT {
             defender_total_ships[i] += defender_lost_ships[i];
         }
 
-        KEN::Ken_Get_Text_Message(98 /* 0x62 */, result_prefix, 80);
+        KEN::Ken_Get_Text_Message(owner, 98 /* 0x62 */, result_prefix, 80);
         strlcpy(result_msg, result_prefix, result_capacity);
 
         const char* location_name;
@@ -946,19 +947,19 @@ namespace COMBAT {
         strlcat(stats_msg, defender_race_name, stats_capacity);
         strlcat(stats_msg, string::s_Newline, stats_capacity);
 
-        KEN::Ken_Get_Text_Message(99 /* 0x63 */, msg_buffer, 80);
+        KEN::Ken_Get_Text_Message(owner, 99 /* 0x63 */, msg_buffer, 80);
         strlcat(stats_msg, msg_buffer, stats_capacity);
         strlcat(stats_msg, string::s_Xplus25, stats_capacity);
 
-        KEN::Ken_Get_Text_Message(100 /* 0x64 */, msg_buffer, 80);
+        KEN::Ken_Get_Text_Message(owner, 100 /* 0x64 */, msg_buffer, 80);
         strlcat(stats_msg, msg_buffer, stats_capacity);
         strlcat(stats_msg, string::s_X227, stats_capacity);
 
-        KEN::Ken_Get_Text_Message(99 /* 0x63 */, msg_buffer, 80);
+        KEN::Ken_Get_Text_Message(owner, 99 /* 0x63 */, msg_buffer, 80);
         strlcat(stats_msg, msg_buffer, stats_capacity);
         strlcat(stats_msg, string::s_Xplus21, stats_capacity);
 
-        KEN::Ken_Get_Text_Message(100 /* 0x64 */, msg_buffer, 80);
+        KEN::Ken_Get_Text_Message(owner, 100 /* 0x64 */, msg_buffer, 80);
         strlcat(stats_msg, msg_buffer, stats_capacity);
         strlcat(stats_msg, string::s_Newline, stats_capacity);
 
@@ -1075,11 +1076,11 @@ namespace COMBAT {
         strlcat(stats_msg, string::s_Newline2, stats_capacity);
         strlcat(stats_msg, string::s_2, stats_capacity);
         if (outcome_type > 0) {
-            KEN::Ken_Get_Text_Message(101 /* 0x65 */, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 101 /* 0x65 */, msg_buffer, 80);
         } else if (outcome_type < 0) {
-            KEN::Ken_Get_Text_Message(102 /* 0x66 */, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 102 /* 0x66 */, msg_buffer, 80);
         } else {
-            KEN::Ken_Get_Text_Message(103 /* 0x67 */, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 103 /* 0x67 */, msg_buffer, 80);
         }
         strlcat(stats_msg, msg_buffer, stats_capacity);
     }

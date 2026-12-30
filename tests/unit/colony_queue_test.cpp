@@ -8,7 +8,8 @@
 #include "game/notice_serialization.h"
 
 DOCTEST_TEST_CASE("historical scrap notices cannot name a replacement ship") {
-    game::s_game_state world;
+    game::s_game owner;
+    auto& world = owner.world;
     auto ships = test_ships::Rows(world);
     ships.resize(1);
     s_MSG notice{};
@@ -23,7 +24,7 @@ DOCTEST_TEST_CASE("historical scrap notices cannot name a replacement ship") {
     strlcpy(replacement.d.name, "Replacement", sizeof(replacement.d.name));
     ships.Replace_Row(0, replacement);
     char text[128]{};
-    MSG_::sprintf_msg(world, text, sizeof(text), &notice);
+    MSG_::sprintf_msg(owner, text, sizeof(text), &notice);
     DOCTEST_CHECK(std::string_view{text} == "Scrapped ship (record unavailable).");
 
     // Old production notices still describe a completed ship order, but carry no key.
@@ -31,7 +32,8 @@ DOCTEST_TEST_CASE("historical scrap notices cannot name a replacement ship") {
 }
 
 DOCTEST_TEST_CASE("historical production notices only resolve a saved ship slot once") {
-    game::s_game_state world;
+    game::s_game owner;
+    auto& world = owner.world;
     auto ships = test_ships::Rows(world);
     ships.resize(2);
     constexpr game::id_ship original{90000}, replacement{90001};
@@ -68,7 +70,7 @@ DOCTEST_TEST_CASE("historical production notices only resolve a saved ship slot 
     DOCTEST_CHECK(game::Is_Keyed_Ship_Notice(build.completed_product));
 
     char text[128]{};
-    MSG_::sprintf_msg(world, text, sizeof(text), &notice);
+    MSG_::sprintf_msg(owner, text, sizeof(text), &notice);
     DOCTEST_CHECK(std::string_view{text}.find(present ? "Original Hull" : "record unavailable") != std::string_view::npos);
     s_ship_data ship{.id = replacement};
     strlcpy(ship.d.name, "Replacement Hull", sizeof(ship.d.name));
@@ -80,7 +82,7 @@ DOCTEST_TEST_CASE("historical production notices only resolve a saved ship slot 
     SERIAL::Read_Message(&reader, &notice, SAVEGAME::CURRENT_VERSION, &world);
     DOCTEST_CHECK(notice.u.colony.c.build.built_ship.get() == (present ? original : game::NO_SHIP));
     DOCTEST_CHECK(std::all_of(bytes.end() - sizeof(uint32_t), bytes.end(), [](uint8_t byte) { return byte == 0; }));
-    MSG_::sprintf_msg(world, text, sizeof(text), &notice);
+    MSG_::sprintf_msg(owner, text, sizeof(text), &notice);
     DOCTEST_CHECK(std::string_view{text}.find("record unavailable") != std::string_view::npos);
     DOCTEST_CHECK(std::string_view{text}.find("Replacement Hull") == std::string_view::npos);
 }

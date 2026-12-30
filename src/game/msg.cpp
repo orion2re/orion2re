@@ -136,7 +136,8 @@ namespace MSG_ {
         }
     }
 
-    void sprintf_msg(const game::s_game_state& world, char* out_text, uint32_t out_text_size, s_MSG* msg) {
+    void sprintf_msg(game::s_game& owner, char* out_text, uint32_t out_text_size, s_MSG* msg) {
+        const auto& world = owner.world;
         char and_text[20];
         char append_text[200];
         char details_text[200];
@@ -486,7 +487,7 @@ namespace MSG_ {
                 if (second_app == 0) {
                     snprintf(details_text, sizeof(details_text), MOX::s_fmt_s, TECHDATA::technology_applications[first_app].name);
                 } else {
-                    KEN::Ken_Get_Text_Message(0x68, and_text, 0x13);
+                    KEN::Ken_Get_Text_Message(owner, 0x68, and_text, 0x13);
                     snprintf(details_text, sizeof(details_text), "%s %s %s", TECHDATA::technology_applications[first_app].name, and_text, TECHDATA::technology_applications[second_app].name);
                 }
                 snprintf(out_text, out_text_size, msg_artifacts_fmt, details_text, Notice_Star_Name(world, artifacts_msg.destination));
