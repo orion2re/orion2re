@@ -113,13 +113,14 @@ namespace COLCALC {
         player.research_accumulated += player.research_produced;
     }
 
-    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state&, std::optional<game::id_player>) {
+    void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state&, std::optional<game::id_player>) {
+        const auto& state = owner.world;
         TEST_NEXTTURN::colony_changes_saw_current_economy =
             state.players[0].bc == 110 &&
             state.players[0].research_accumulated == 12;
     }
 
-    void Do_Surrenders(game::s_game_state&, const game::s_tech_grant_context&, bool) {}
+    void Do_Surrenders(game::s_game&, const game::s_tech_grant_context&, bool) {}
     void Compute_Blockades(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("blockades"); }
 }
 

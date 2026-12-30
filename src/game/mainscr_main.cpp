@@ -169,7 +169,6 @@ namespace MAINSCR {
                 // without automatically advancing the turn.
                 // video::Set_Page_Off();
                 // MAINSCR::Draw_Main_Screen();
-                // RUSS::Mox_Sync_Update();
                 // input = next_button;
             }
             if (legacy_world::Encode_Player_Slot(world.players.at(MOX::local_player.id).surrender_to) != -1) {

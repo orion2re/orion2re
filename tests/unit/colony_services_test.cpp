@@ -218,7 +218,7 @@ DOCTEST_TEST_CASE("empire surrender transfers assets caps spies and recalculates
     DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(game::current_state)[0].owner) == 0);
     DOCTEST_CHECK(test_colonies::Record(0).owner == game::id_player{0});
 
-    COLCALC::Do_Surrenders(game::current_state, MOX::Tech_Grant_Context(), true);
+    COLCALC::Do_Surrenders(game::current_game, MOX::Tech_Grant_Context(), true);
     DOCTEST_CHECK((factions::Legacy_Code(test_ships::Rows(game::current_state)[0].owner) == 1));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].officer_id == game::NO_LEADER));
     DOCTEST_CHECK((services.deassigned == std::vector<int16_t>{0}));
@@ -246,7 +246,7 @@ DOCTEST_TEST_CASE("star surrender returns the old colony leader to the pool") {
     leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_COLONY;
     leader.location = 0;
-    COLCALC::Do_Surrender_Star(game::current_state, game::Star_Key_At_Row(game::current_state, 0), game::id_player{0}, game::id_player{1});
+    COLCALC::Do_Surrender_Star(game::current_game, game::Star_Key_At_Row(game::current_state, 0), game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK((TEST_COLONY_POP_GROWTH::services.queue_owners == std::vector{game::id_player{0}}));
     DOCTEST_CHECK((services.pooled == std::vector<int16_t>{1}));
     DOCTEST_CHECK((test_stars::Record(0).officer_id[0] == game::NO_LEADER));

@@ -47,7 +47,6 @@ namespace RUSS {
     int16_t __cdecl Star_To_Monster(int16_t star_index);
 
     /** Runs the regular MOX update and then flips the display pages. */
-    void __cdecl Mox_Sync_Update();
     void Mox_Sync_Update(game::s_game& owner);
 
     /** Runs per-frame sound and networking updates. */

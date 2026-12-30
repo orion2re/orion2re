@@ -11,9 +11,9 @@ using game::current_state;
 #include "lua/lua_game.h"
 
 namespace COLCALC {
-    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony,
+    static void Do_Surrender_Colony(game::s_game& owner, game::id_colony colony_id, s_colony& colony,
         game::id_player new_owner, game::id_player queued_owner);
-    static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrendering, game::id_player recipient,
+    static void Do_Surrender_Empire(game::s_game& owner, game::id_player surrendering, game::id_player recipient,
         const game::s_tech_grant_context& tech_grant, bool publish_deassignment);
     static void Eliminate_Player(game::s_game_state& state, s_player* player);
 
@@ -1959,12 +1959,13 @@ namespace COLCALC {
         }
     }
 
-    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant, bool publish_deassignment) {
+    void Do_Surrenders(game::s_game& owner, const game::s_tech_grant_context& tech_grant, bool publish_deassignment) {
+        auto& state = owner.world;
         for (const auto star : state.star_order) {
             for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
                 const auto target = state.stars.at(star).surrender_to[player_idx].Ordered_Recipient();
                 if (target != game::NO_PLAYER) {
-                    Do_Surrender_Star(state, star, state.players[player_idx].id, target);
+                    Do_Surrender_Star(owner, star, state.players[player_idx].id, target);
                 }
             }
         }
@@ -1972,7 +1973,7 @@ namespace COLCALC {
         for (int16_t player_idx = 0; player_idx < (int16_t)state.player_count; ++player_idx) {
             const auto& player = state.players[player_idx];
             if (const auto target = player.surrender_to; target != game::NO_PLAYER) {
-                Do_Surrender_Empire(state, player.id, target, tech_grant, publish_deassignment);
+                Do_Surrender_Empire(owner, player.id, target, tech_grant, publish_deassignment);
             }
         }
     }
@@ -2066,8 +2067,9 @@ namespace COLCALC {
         return total_max_pop;
     }
 
-    static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrender_key, game::id_player receiver_key,
+    static void Do_Surrender_Empire(game::s_game& owner, game::id_player surrender_key, game::id_player receiver_key,
         const game::s_tech_grant_context& tech_grant, bool publish_deassignment) {
+        auto& state = owner.world;
         int surrender_id = legacy_world::Encode_Player_Slot(surrender_key);
         int receiver_id = legacy_world::Encode_Player_Slot(receiver_key);
         s_player* surrender_plr = &state.players[surrender_id];
@@ -2107,7 +2109,7 @@ namespace COLCALC {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)surrender_id) {
-                Do_Surrender_Colony(state, roster_id, *colony, receiver_key, receiver_key);
+                Do_Surrender_Colony(owner, roster_id, *colony, receiver_key, receiver_key);
                 Compute_Star_Colony_Stuff(state, state.stars.at(state.planets.at(colony->planet_id).star_id));
             }
         }
@@ -2491,15 +2493,16 @@ namespace COLCALC {
         }
     }
 
-    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state& ai,
+    void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state& ai,
         std::optional<game::id_player> allocation_peer) {
+        auto& state = owner.world;
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
                 switch (Advance_Colony_Population(state, roster_id)) {
                     case e_colony_population_step::suspended: break;
                     case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(state, roster_id); break;
-                    case e_colony_population_step::processed: Apply_Production(state, ai, roster_id, allocation_peer); break;
+                    case e_colony_population_step::processed: Apply_Production(owner, ai, roster_id, allocation_peer); break;
                 }
             }
         }
@@ -2522,8 +2525,9 @@ namespace COLCALC {
         });
     }
 
-    static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony,
+    static void Do_Surrender_Colony(game::s_game& owner, game::id_colony colony_id, s_colony& colony,
         game::id_player new_owner_key, game::id_player queued_owner) {
+        auto& state = owner.world;
         const auto old_owner = colony.owner;
 
         // Check for Capitol building and remove it upon surrender
@@ -2547,7 +2551,7 @@ namespace COLCALC {
         invasion::Enforce_Population_Limits_At_Colony(state, colony);
 
         COLBLDG::Clear_Colony_Queue(state, colony_id, queued_owner);
-        Recalculate_Colony_And_Player(state, colony_id);
+        Recalculate_Colony_And_Player(owner, colony_id);
 
         colony.n_turns_existed = 0;
 
@@ -2555,7 +2559,8 @@ namespace COLCALC {
         state.stars.at(state.planets.at(colony.planet_id).star_id).visited.set(new_owner_key);
     }
 
-    void Do_Surrender_Star(game::s_game_state& state, game::id_star star_key, game::id_player old_owner_key, game::id_player new_owner_key) {
+    void Do_Surrender_Star(game::s_game& owner, game::id_star star_key, game::id_player old_owner_key, game::id_player new_owner_key) {
+        auto& state = owner.world;
         int old_owner = legacy_world::Encode_Player_Slot(old_owner_key);
         int new_owner = legacy_world::Encode_Player_Slot(new_owner_key);
         auto& star = state.stars.at(star_key);
@@ -2567,7 +2572,7 @@ namespace COLCALC {
                 if (colony_idx != game::NO_COLONY) {
                     s_colony& colony = state.colonies.at(colony_idx);
                     if (legacy_world::Encode_Player_Slot(colony.owner) == (int8_t)old_owner) {
-                        Do_Surrender_Colony(state, colony_idx, colony, new_owner_key, old_owner_key);
+                        Do_Surrender_Colony(owner, colony_idx, colony, new_owner_key, old_owner_key);
                     }
                 }
             }
@@ -3605,8 +3610,9 @@ namespace COLCALC {
         colony->occupation_points = static_cast<char>(occupation_points);
     }
 
-    void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id,
+    void Apply_Production(game::s_game& owner, AIDATA::s_state& ai, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer) {
+        auto& state = owner.world;
         const auto it = state.colonies.find(colony_id);
         if (it == state.colonies.end()) return;
         auto* colony = &it->second;
@@ -3720,7 +3726,7 @@ namespace COLCALC {
                     ERICNET::Add_Building(state, colony_id, production::Code_Or(current_product));
 
                     if (colony->producing[1] == COLONY_PRODUCTION_REPEAT) {
-                        Recalculate_Colony_And_Player(state, colony_id);
+                        Recalculate_Colony_And_Player(owner, colony_id);
                         if (!Colony_Can_Build_Product(state, colony, current_product)) {
                             colony->producing[0] = COLONY_PRODUCTION_NONE;
                         }

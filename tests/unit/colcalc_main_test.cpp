@@ -220,8 +220,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     COLCALC::freighters_cash_bonus = 7;
     TECHDATA::buildings[BUILDING_TERRAFORMING].cost = 40;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto game_owner = std::make_unique<game::s_game>();
+    auto& state = game_owner->world;
     state.player_count = 1;
     state.next_star_id = 70000;
     state.next_planet_id = 71000;
@@ -261,13 +261,15 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     ship_slots::Put(state, 0, ship);
     ship_slots::Reserve(state, 1, ship.owner);
 
-    auto paused = std::make_unique<game::s_game_state>(state);
+    auto paused_owner = std::make_unique<game::s_game>();
+    auto* paused = &paused_owner->world;
+    *paused = state;
     paused->events.records[EVENT_TIME_SPACE_ANOMALY] = {.status = 2, .star_target = *star};
     const auto paused_before = std::make_unique<game::s_game_state>(*paused);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto ai = std::make_unique<AIDATA::s_state>();
 
-    COLCALC::Apply_Production(state, *ai, *key);
+    COLCALC::Apply_Production(*game_owner, *ai, *key);
 
     DOCTEST_CHECK(int(state.planets.at(*planet).climate) == PLANET_CLIMATE_DESERT);
     DOCTEST_CHECK(int(state.planets.at(*planet).n_terraforms) == 1);
@@ -297,7 +299,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
     DOCTEST_CHECK(ship_notice.u.colony.c.build.built_ship.get() == hull);
     DOCTEST_CHECK(ship_notice.u.colony.c.build.next_ship.get() == replacement);
     DOCTEST_CHECK(*paused == *paused_before);
-    COLCALC::Apply_Production(*paused, *ai, *key);
+    COLCALC::Apply_Production(*paused_owner, *ai, *key);
     DOCTEST_CHECK(*paused == *paused_before);
     DOCTEST_CHECK(game::current_state == *live_before);
 }
@@ -305,8 +307,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colony construction spends one po
 DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surrender and defeat cleanup stays in the supplied world") {
     constexpr game::id_player giver{0}, heir{1}, gift_recipient{2}, defeated{3};
     constexpr game::id_ship inherited_ship{90000}, defeated_ship{90001};
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto game_owner = std::make_unique<game::s_game>();
+    auto& state = game_owner->world;
     state.player_count = 4;
     state.stardate = 35123;
     state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -376,7 +378,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
     COLCALC::Surrender_Star(state, gift_star, giver, gift_recipient);
     COLCALC::Surrender_Empire(state, giver, heir);
     const game::s_tech_grant_context tech_grant{};
-    COLCALC::Do_Surrenders(state, tech_grant, false);
+    COLCALC::Do_Surrenders(*game_owner, tech_grant, false);
 
     DOCTEST_CHECK(state.colonies.at(gift).owner == gift_recipient);
     DOCTEST_CHECK(state.colonies.at(gift).producing[0] == COLONY_PRODUCTION_NONE);
@@ -567,7 +569,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     player.settlers[0] = {.source_colony = productive, .destination = rescue_planet, .eta = 1,
         .profession = POP::PROF_WORKER};
 
-    auto forced_loss = std::make_unique<game::s_game_state>(state);
+    auto forced_loss_owner = std::make_unique<game::s_game>();
+    auto* forced_loss = &forced_loss_owner->world;
+    *forced_loss = state;
     const auto forced_loss_before = std::make_unique<game::s_game_state>(*forced_loss);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     auto ai = std::make_unique<AIDATA::s_state>();
@@ -582,7 +586,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     DOCTEST_CHECK(int(financial.u.financial.treasury_bc) == 27);
     DOCTEST_CHECK(int(financial.u.financial.surplus_bc) == -3);
 
-    COLCALC::Apply_All_Colony_Changes(state, *ai);
+    COLCALC::Apply_All_Colony_Changes(*game_owner, *ai);
     DOCTEST_REQUIRE(state.colonies.contains(rescued));
     DOCTEST_CHECK(state.colonies.at(rescued).buildings[BUILDING_AUTOMATED_FACTORY] == 0);
     DOCTEST_CHECK(state.colonies.at(rescued).n_pops == 0);
@@ -608,7 +612,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "economic settlement posts empire 
     DOCTEST_CHECK(*forced_loss == *forced_loss_before);
 
     COLCALC::zero_colony_lost = 1;
-    COLCALC::Apply_All_Colony_Changes(*forced_loss, *ai);
+    COLCALC::Apply_All_Colony_Changes(*forced_loss_owner, *ai);
     DOCTEST_CHECK(!forced_loss->colonies.contains(rescued));
     DOCTEST_CHECK(forced_loss->planets.at(rescue_planet).colony_id == game::NO_COLONY);
     DOCTEST_CHECK(forced_loss->players[owner.id].settlers_freighted == 1); // Transit still runs later.

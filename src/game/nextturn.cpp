@@ -61,8 +61,8 @@ namespace NEXTTURN {
             COLCALC::Refresh_Colony_Economy(owner);
         }
         COLCALC::Apply_All_Player_Changes(owner);
-        COLCALC::Apply_All_Colony_Changes(world, ai, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
-        COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context(), true);
+        COLCALC::Apply_All_Colony_Changes(owner, ai, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+        COLCALC::Do_Surrenders(owner, MOX::Tech_Grant_Context(), true);
         AIDATA::Complete_Turn(&ai);
         COMBFIND::Search_For_Battles(owner, ai);
         aitech::Apply_Evolutionary_Upgrades(world);

@@ -570,8 +570,9 @@ namespace council {
         return nominees[winner] == local ? nominees[1 - winner] : nominees[winner];
     }
 
-    static void Settle_Rejected_Ruling(game::s_game_state& state, game::id_player local, game::id_player opposition,
+    static void Settle_Rejected_Ruling(game::s_game& owner, game::id_player local, game::id_player opposition,
         const game::s_tech_grant_context& tech_grant) {
+        auto& state = owner.world;
         for (int16_t i = 0; i < state.player_count; ++i) {
             const auto& member = state.players[i];
             if (!member.eliminated && member.id != local && member.id != opposition &&
@@ -579,7 +580,7 @@ namespace council {
                 COLCALC::Surrender_Empire(state, member.id, opposition);
             }
         }
-        COLCALC::Do_Surrenders(state, tech_grant, true);
+        COLCALC::Do_Surrenders(owner, tech_grant, true);
         diplomac::Break_Trade(state, opposition, local);
         diplomac::Break_Research(state, opposition, local);
         diplomac::Break_Tribute(state, opposition, local);
@@ -637,7 +638,7 @@ namespace council {
                 council::Control_Main_Council_Screen(owner);
                 council::Next_Council_State();
 
-                Settle_Rejected_Ruling(world, MOX::local_player, council::winning_player, MOX::Tech_Grant_Context());
+                Settle_Rejected_Ruling(owner, MOX::local_player, council::winning_player, MOX::Tech_Grant_Context());
             }
         }
 

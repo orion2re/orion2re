@@ -199,10 +199,6 @@ namespace RUSS {
         NETMOX::Mox_Net_Update(owner);
     }
 
-    void __cdecl Mox_Sync_Update() {
-        Mox_Sync_Update(game::current_game);
-    }
-
     void Mox_Sync_Update(game::s_game& owner) {
         Mox_Update(owner);
         platform::Toggle_Pages_Stub(owner);

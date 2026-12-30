@@ -322,17 +322,17 @@ namespace COLCALC {
 
 
 
-    void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id,
+    void Apply_Production(game::s_game& owner, AIDATA::s_state& ai, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
     void Ghost_Colony_Stuff(game::s_game_state& world, game::id_colony colony_id);
 
-    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state& ai,
+    void Apply_All_Colony_Changes(game::s_game& owner, AIDATA::s_state& ai,
         std::optional<game::id_player> allocation_peer = std::nullopt);
     // The live follow-up depends on occupancy before growth, not after it.
     enum class e_colony_population_step { suspended, empty_at_start, processed };
     e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id);
-    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant, bool publish_deassignment);
+    void Do_Surrenders(game::s_game& owner, const game::s_tech_grant_context& tech_grant, bool publish_deassignment);
     void All_Colony_Calculations(game::s_game& owner);
     void Refresh_Colony_Economy(game::s_game& owner);
     void Apply_All_Player_Changes(game::s_game& owner, const game::s_tech_grant_context* supplied_grant = nullptr);
@@ -439,7 +439,7 @@ namespace COLCALC {
 
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
 
-    void Do_Surrender_Star(game::s_game_state& world, game::id_star star, game::id_player old_owner, game::id_player new_owner);
+    void Do_Surrender_Star(game::s_game& owner, game::id_star star, game::id_player old_owner, game::id_player new_owner);
 
     bool May_Surrender_Empire(const game::s_game_state& state, game::id_player player, game::id_player target);
 
