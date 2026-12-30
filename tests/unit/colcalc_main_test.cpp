@@ -1785,8 +1785,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and 
     }
     OFFICER::rejected_offer_keeps_timer = 0;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto game_owner = std::make_unique<game::s_game>();
+    auto& state = game_owner->world;
     state.player_count = 2;
     state.stardate = 35100;
     state.next_star_id = 70000;
@@ -1822,14 +1822,16 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and 
     candidate.status = 4;
     candidate.eta = 29;
 
-    auto early = std::make_unique<game::s_game_state>(state);
+    auto early_owner = std::make_unique<game::s_game>();
+    auto* early = &early_owner->world;
+    *early = state;
     early->stardate = 35040;
     early->leaders[incoming.id].eta = 2;
     early->leaders[expiring.id].eta = 28;
     const auto early_before = std::make_unique<game::s_game_state>(*early);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    OFFICER::Decrement_Officer_ETA(state);
+    OFFICER::Decrement_Officer_ETA(*game_owner);
     DOCTEST_CHECK(int(governor.eta) == 0);
     DOCTEST_CHECK(int(settlement.production[ECON_BC]) != -17);
     DOCTEST_CHECK(player.bc_produced >= 10); // The arrived governor now contributes Megawealth.
@@ -1846,7 +1848,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "officer arrivals, cooldowns, and 
     DOCTEST_CHECK(state.random_seed == 3554416254u); // Chance roll, then slot 1 in the two-leader pool.
     DOCTEST_CHECK(*early == *early_before);
 
-    OFFICER::Decrement_Officer_ETA(*early);
+    OFFICER::Decrement_Officer_ETA(*early_owner);
     OFFICER::Random_Officer_Check(*early, owner);
     DOCTEST_CHECK(int(early->leaders[incoming.id].eta) == 1);
     DOCTEST_CHECK(int(early->leaders[expiring.id].eta) == 29);
@@ -1885,7 +1887,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
 
     constexpr game::id_player owner{0};
     constexpr game::id_ship ship_key{90000};
-    auto first = std::make_unique<game::s_game_state>(game::current_state);
+    auto first_owner = std::make_unique<game::s_game>();
+    auto* first = &first_owner->world;
+    *first = game::current_state;
     first->player_count = 2;
     first->players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     first->players[0].traits[TRAIT_WARLORD] = 1;
@@ -1933,7 +1937,9 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     ship_slots::Resize(*first, 3);
     ship_slots::Put(*first, 2, ship);
 
-    auto second = std::make_unique<game::s_game_state>(*first);
+    auto second_owner = std::make_unique<game::s_game>();
+    auto* second = &second_owner->world;
+    *second = *first;
     second->players[0].traits[TRAIT_WARLORD] = 0;
     second->leaders[0].eta = 1;
     second->leaders[0].xp = 10;
@@ -1942,12 +1948,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     const auto second_before = std::make_unique<game::s_game_state>(*second);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    const auto upkeep = [](game::s_game_state& state) {
+    const auto upkeep = [](game::s_game& owner) {
+        auto& state = owner.world;
         ERICNET::Do_All_Ships_XP_Check(state);
-        OFFICER::Check_For_Officer_Level(state);
+        OFFICER::Check_For_Officer_Level(owner);
         INITSHIP::Repair_Ships_At_Colonies(state);
     };
-    upkeep(*first);
+    upkeep(*first_owner);
 
     const auto& trained = first->ships.at(ship_key);
     DOCTEST_CHECK(int(trained.crew_experience) == 50); // 44 + 4 Instructor + 1 academy + 1 turn.
@@ -1962,7 +1969,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "fleet training, promotions, and c
     DOCTEST_CHECK(*second == *second_before);
     const auto first_after = std::make_unique<game::s_game_state>(*first);
 
-    upkeep(*second);
+    upkeep(*second_owner);
 
     const auto& untrained = second->ships.at(ship_key);
     DOCTEST_CHECK(int(untrained.crew_experience) == 45);

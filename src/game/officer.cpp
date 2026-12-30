@@ -520,15 +520,16 @@ namespace OFFICER {
         MOX::officer_selected = -1;
     }
 
-    void __cdecl Check_For_Colony_Calculation_Update() {
+    void Check_For_Colony_Calculation_Update(game::s_game& owner) {
+        auto& world = owner.world;
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            auto& leader = current_state.leaders.at(i);
+            auto& leader = world.leaders.at(i);
 
             if (leader.type == LEADER_TYPE_COLONY) {
                 const auto original_star_id = MOX::officers_original_star_id[i];
 
                 if (leader.star_location != original_star_id && leader.status == 0) {
-                    COLCALC::Star_Colony_Calculation(game::Star_Row(current_state, original_star_id), MOX::local_player);
+                    COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Row(world, game::Star_Row(world, original_star_id)), MOX::local_player);
                 }
             }
         }
@@ -1146,7 +1147,7 @@ namespace OFFICER {
         fields::Deactivate_Auto_Function();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         Move_From_Limbo_To_Pool();
-        Check_For_Colony_Calculation_Update();
+        Check_For_Colony_Calculation_Update(owner);
         COLCALC::Do_Player_Colony_Calculations(owner, MOX::local_player);
 
         MOX::cur_map_scale = (int16_t)saved_map_scale;
@@ -1753,11 +1754,8 @@ namespace OFFICER {
      * Updates the status and estimated time of arrival (ETA) for all officers.
      * Decrements ETA for traveling officers and increments it for those in a pending/cooldown state.
      */
-    void __cdecl Decrement_Officer_ETA() {
-        Decrement_Officer_ETA(current_state);
-    }
-
-    void Decrement_Officer_ETA(game::s_game_state& state) {
+    void Decrement_Officer_ETA(game::s_game& owner) {
+        auto& state = owner.world;
         for (int16_t leader_idx = 0; leader_idx < MAX_LEADERS; ++leader_idx) {
             auto& leader = state.leaders.at(leader_idx);
 
@@ -1774,7 +1772,7 @@ namespace OFFICER {
                     if (leader.eta == 0 && leader.type == LEADER_TYPE_COLONY) {
                         // Recalculate colony effects once the leader arrives
                         const auto row = game::Leader_Assignment_Row(state, leader);
-                        COLCALC::Star_Colony_Calculation(state, game::Star_Key_At_Row(state, row), leader.employer);
+                        COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Row(state, row), leader.employer);
                     }
                 }
             }
@@ -2431,11 +2429,8 @@ namespace OFFICER {
         return found;
     }
 
-    void __cdecl Check_For_Officer_Level() {
-        Check_For_Officer_Level(current_state);
-    }
-
-    void Check_For_Officer_Level(game::s_game_state& state) {
+    void Check_For_Officer_Level(game::s_game& game_owner) {
+        auto& state = game_owner.world;
         const auto [numerator, denominator] = instructor_xp_ratio;
         int16_t instructor_bonuses[MAX_PLAYERS] = {};
         const bool instructor_trains_leaders = numerator > 0 && denominator > 0;
@@ -2453,7 +2448,7 @@ namespace OFFICER {
                 const int32_t bonus_xp = instructor_trains_leaders
                     ? static_cast<int32_t>(instructor_bonuses[owner.id]) * numerator / denominator : 0;
                 const auto turn_xp = static_cast<int16_t>(std::min<int32_t>(1 + bonus_xp, xp_cap));
-                Give_Officer_XP(state, owner, leader_slots::Decode(i), turn_xp);
+                Give_Officer_XP(game_owner, owner, leader_slots::Decode(i), turn_xp);
             }
         }
     }
@@ -2963,11 +2958,8 @@ namespace OFFICER {
             0x0);
     }
 
-    void __cdecl Give_Officer_XP(game::id_player player_key, game::id_leader key, int16_t xp_amount) {
-        Give_Officer_XP(current_state, player_key, key, xp_amount);
-    }
-
-    void Give_Officer_XP(game::s_game_state& state, game::id_player player_key, game::id_leader key, int16_t xp_amount) {
+    void Give_Officer_XP(game::s_game& owner, game::id_player player_key, game::id_leader key, int16_t xp_amount) {
+        auto& state = owner.world;
         if (key.id >= state.leaders.size()) return;
         auto& leader = state.leaders.at(key.id);
         const auto level = [&] {
@@ -2985,7 +2977,7 @@ namespace OFFICER {
             if (leader.type == LEADER_TYPE_COLONY) {
                 const auto row = game::Leader_Assignment_Row(state, leader);
                 if (row != -1) {
-                    COLCALC::Star_Colony_Calculation(state, game::Star_Key_At_Row(state, row), player_key);
+                    COLCALC::Star_Colony_Calculation(owner, game::Star_Key_At_Row(state, row), player_key);
                 }
             }
             leader.display_level_popup = 1;

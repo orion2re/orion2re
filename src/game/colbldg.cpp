@@ -626,7 +626,7 @@ namespace COLBLDG {
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             ERIC::Fast_Fade_Out();
-            COLONY::Update_Colony_Palette();
+            COLONY::Update_Colony_Palette(world);
         }
 
         COLBLDG::Update_Fields();
@@ -953,7 +953,7 @@ namespace COLBLDG {
                 BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Print_App_Description(209, 119, 248, 109 /* 0x6D */);
                 COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 244, 56, 46 /* 0x2E */);
                 break;
@@ -971,7 +971,7 @@ namespace COLBLDG {
                 fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Print_App_Description(209, 119, 248, 69 /* 0x45 */);
                 COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 244, 56, 48 /* 0x30 */);
                 break;
@@ -987,7 +987,7 @@ namespace COLBLDG {
                 BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Print_App_Description(209, 119, 248, 41 /* 0x29 */);
                 COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 244, 56, 45 /* 0x2D */);
                 break;
@@ -997,7 +997,7 @@ namespace COLBLDG {
                 fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 COLONY::Remap_Draw_Ship_Seg_N_Centered(world, 244, 56, 47 /* 0x2F */);
                 Print_App_Description(209, 119, 248, 189 /* 0xBD */);
                 break;
@@ -1030,7 +1030,7 @@ namespace COLBLDG {
                 fonts::Print(306, (y_line_count * 13 + 21), Selection_Name(item_id));
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Print_App_Description(209, 119, 248, 166 /* 0xA6 */);
                 Draw_Icon(COLONY::Spy_Anim(game::current_state.players.at(MOX::local_player.id).race));
                 break;
@@ -1040,7 +1040,7 @@ namespace COLBLDG {
                 BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Draw_Icon(COLONY::People_Anim(0, 4, game::current_state.players.at(MOX::local_player.id).race));
                 Print_App_Description(209, 119, 248, 7);
                 break;
@@ -1050,7 +1050,7 @@ namespace COLBLDG {
                 BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Draw_Icon(COLONY::People_Anim(0, 4, game::current_state.players.at(MOX::local_player.id).race));
                 Print_App_Description(209, 119, 248, 8);
                 break;
@@ -1060,7 +1060,7 @@ namespace COLBLDG {
                 BILL::Squeeze_Print(306, (y_line_count * 13 + 21), Selection_Name(item_id), 156);
                 y_line_count += 2;
                 fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, item_id, &y_line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item_id, &y_line_count);
                 Draw_Icon(COLONY::People_Anim(0, 4, game::current_state.players.at(MOX::local_player.id).race));
                 Print_App_Description(209, 119, 248, 6);
                 break;
@@ -1086,7 +1086,7 @@ namespace COLBLDG {
                 return;
             default: {
                 if (COLBLDG::Colony_Production_Is_Building(item_id)) {
-                    Draw_Building_Info(code);
+                    Draw_Building_Info(world, code);
                     return;
                 }
                 if (COLBLDG::Colony_Production_Is_Ship_Design(item_id)) {
@@ -1212,7 +1212,7 @@ namespace COLBLDG {
                 fonts::Set_Font_Spacing(1);
                 fonts::Set_Font_Spacing_Width(2);
 
-                Draw_Cost_And_Time_Info(COLONY::colony_handle, id, &line_count);
+                Draw_Cost_And_Time_Info(world, COLONY::colony_handle, id, &line_count);
                 Draw_Ship_Design_Info2(design);
             }
         }
@@ -1227,13 +1227,13 @@ namespace COLBLDG {
         video::Clip_Off();
     }
 
-    void __cdecl Draw_Cost_And_Time_Info(game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count) {
+    void Draw_Cost_And_Time_Info(const game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count) {
         char buffer[500];
         int32_t y_pos;
         char* format_str;
 
         // 1. Draw Production Cost
-        int16_t cost = COLCALC::Colony_Product_Cost(&game::current_state.colonies.at(colony_idx), product_idx);
+        int16_t cost = COLCALC::Colony_Product_Cost(world, &world.colonies.at(colony_idx), product_idx);
         format_str = ESTRINGS::E_Strings(ESTR_COST_HERE_D);
         snprintf(buffer, sizeof(buffer), format_str, (int32_t)cost);
 
@@ -1253,7 +1253,7 @@ namespace COLBLDG {
         }
 
         // 3. Draw Build Time
-        int16_t build_time = COLONY::Calculate_Colony_Turn_Count_From_Scrap_For_Prod(colony_idx, product_idx);
+        int16_t build_time = COLONY::Calculate_Colony_Turn_Count_From_Scrap_For_Prod(world, colony_idx, product_idx);
         format_str = ESTRINGS::E_Strings(ESTR_BUILD_TIME_D);
         snprintf(buffer, sizeof(buffer), format_str, (int32_t)build_time);
 
@@ -1288,7 +1288,7 @@ namespace COLBLDG {
         }
     }
 
-    void __cdecl Draw_Building_Info(int16_t building_idx) {
+    void Draw_Building_Info(const game::s_game_state& world, int16_t building_idx) {
         // BUG: building_idx might be -1 when accessing buildings
         if (TECHDATA::buildings[building_idx].group == 7) {
             s_animation_header* anim = COLONY::Satellite_Anim(building_idx);
@@ -1310,7 +1310,7 @@ namespace COLBLDG {
             y_offset++;
             fonts::Set_Font_Style_Shadow_Down(3, &l_font_color_array);
 
-            Draw_Cost_And_Time_Info(COLONY::colony_handle, building_idx, &y_offset);
+            Draw_Cost_And_Time_Info(world, COLONY::colony_handle, building_idx, &y_offset);
 
             y_offset = 0;
             Print_App_Description(0xd1, 0x77, 0xf8, *(int16_t*)&TECHDATA::buildings[building_idx].tech_app);
@@ -2103,7 +2103,7 @@ namespace COLBLDG {
             fonts::Set_Font_Spacing(1);
             fonts::Set_Font_Spacing_Width(2);
 
-            COLBLDG::Draw_Cost_And_Time_Info(COLONY::colony_handle, item, &y_offset_counter);
+            COLBLDG::Draw_Cost_And_Time_Info(world, COLONY::colony_handle, item, &y_offset_counter);
             COLBLDG::Draw_Ship_Design_Info2(&ship->d);
         }
 

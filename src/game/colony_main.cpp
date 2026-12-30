@@ -156,7 +156,7 @@ namespace COLONY {
             COLDRAW::Draw_Road_List();
 
             if (valid_colony != 0) {
-                Draw_Colony_Info_Background();
+                Draw_Colony_Info_Background(world);
             }
 
             if (drawing_display == 0 || drawing_display == 2) {
@@ -241,7 +241,7 @@ namespace COLONY {
         Draw_Info_Name_And_Pop(world);
         Draw_Info_Build(world);
         Draw_Sys_Disp_Scanned(world);
-        Draw_Colony_Info_Scanned();
+        Draw_Colony_Info_Scanned(world);
     }
 
     void Draw_Planet_Summary(const game::s_game_state& world, int16_t x, int16_t y, game::id_planet planet_idx) {
@@ -322,7 +322,7 @@ namespace COLONY {
             ERIC::Fast_Fade_Out();
         }
 
-        Update_Colony_Palette();
+        Update_Colony_Palette(world);
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             palstore::Darken_Palette(100);
@@ -560,7 +560,7 @@ namespace COLONY {
             if (world.colonies.at(colony_idx).buildings[bldg_id] != 0) {
                 if (is_ui_view == 0 || bldg_count < 18) {
                     if (TECHDATA::buildings[bldg_id].group == 7 /* Satellite */) {
-                        Insert_Satellite_Into_Array(bldg_id, &satellite_count);
+                        Insert_Satellite_Into_Array(world, bldg_id, &satellite_count);
                     } else {
                         Insert_Bldg_Into_Array(world, colony_idx, bldg_id, bldg_count, is_ui_view);
                         bldg_count++;
@@ -806,7 +806,7 @@ namespace COLONY {
             Set_Colony_Font_To_Red(4, (uint8_t)cycle_val);
         } else {
             char* planet_name = HACCESS::Get_Planet_Name(world, planet_handle);
-            char* colony_type = Colony_Type(handle);
+            char* colony_type = Colony_Type(world, handle);
             char* fmt = ESTRINGS::E_Strings(ESTR_SCOLONY_OF_S);
             snprintf(buffer, sizeof(buffer), fmt, colony_type, planet_name);
             Set_Colony_Font_To(4);
@@ -849,7 +849,7 @@ namespace COLONY {
             sum_growth += world.colonies.at(handle).pop_growth[i];
         }
 
-        int16_t n_base_pop = static_cast<int16_t>(Sum_Colonists(handle, -1, -1, -1, -1, -1));
+        int16_t n_base_pop = static_cast<int16_t>(Sum_Colonists(world, handle, -1, -1, -1, -1, -1));
         int total_pop = n_base_pop + (sum_roundoff / 1000);
         int roundoff_rem = sum_roundoff % 1000;
 
@@ -959,7 +959,7 @@ namespace COLONY {
             }
         }
 
-        COLONY::Draw_Turn_Count();
+        COLONY::Draw_Turn_Count(world);
     }
 
     void Add_Screen_Fields(const game::s_game_state& world) {
@@ -1008,7 +1008,7 @@ namespace COLONY {
             colony_fields[3] = -1000;
         }
 
-        Add_Stacking_Fields();
+        Add_Stacking_Fields(world);
         Add_Satellite_Fields();
         Add_Bldg_Fields();
 

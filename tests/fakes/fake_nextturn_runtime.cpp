@@ -270,8 +270,8 @@ namespace SETTLER {
 }
 
 namespace OFFICER {
-    void Check_For_Officer_Level(game::s_game_state&) {}
-    void Decrement_Officer_ETA(game::s_game_state&) {}
+    void Check_For_Officer_Level(game::s_game&) {}
+    void Decrement_Officer_ETA(game::s_game&) {}
     void Random_Officer_Check(game::s_game_state& state, game::id_player player_key) {
         TEST_NEXTTURN::bookkeeping_order.emplace_back("recruitment");
         int player_idx = legacy_world::Encode_Player_Slot(player_key);

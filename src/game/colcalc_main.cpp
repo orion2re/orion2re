@@ -1,6 +1,5 @@
 #include "pch.h"
 
-using game::current_state;
 
 #include "strbuild.h"
 
@@ -122,7 +121,7 @@ namespace COLCALC {
     void Twiddle_Initial_Homeworld(game::s_game& owner, game::id_colony colony_id, s_colony& record) {
         auto& state = owner.world;
         auto* colony = &record;
-        const auto recalculate = [&] { Recalculate_Colony(state, colony_id, record); };
+        const auto recalculate = [&] { Recalculate_Colony(owner, colony_id, record); };
         s_colony_pop* p_pop = colony->pop;
         s_colony_pop* p_pop_end = &p_pop[colony->n_pops];
         s_colony_pop* last_adjusted_pop = nullptr;
@@ -203,18 +202,6 @@ namespace COLCALC {
                 star.artifacts_gave_app = 1;
                 break;
         }
-    }
-
-    void __cdecl Pass_Out_Imports(game::id_player player_key, game::id_colony colony_id) {
-        Pass_Out_Imports(current_state, player_key, colony_id);
-    }
-
-    void Pass_Out_Imports(game::s_game_state& world, game::id_player player_key, game::id_colony colony_id) {
-        Pass_Out_Imports(world, player_key, colony_id, world.rules.game_difficulty);
-    }
-
-    void Pass_Out_Imports(game::s_game_state& world, game::id_player player_key, game::id_colony colony_id, int16_t difficulty) {
-        Pass_Out_Imports(game::current_game, world, player_key, colony_id, difficulty);
     }
 
     void Pass_Out_Imports(game::s_game& owner, game::s_game_state& world, game::id_player player_key, game::id_colony colony_id, int16_t difficulty) {

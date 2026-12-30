@@ -376,7 +376,7 @@ namespace COMBINIT {
         auto first = combat.attacking_faction;
         auto second = combat.defending_faction;
         if (second.code == MAX_PLAYERS) std::swap(first, second);
-        const auto show = [] { if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen(); };
+        const auto show = [&owner] { if (MOX::super_fast_flag != 0) CMBTDRW1::Draw_Super_Fast_Screen(owner); };
 
         Refresh_Combat_Stats(owner.world, false);
         RUSS::Mox_Update(owner);
@@ -694,7 +694,7 @@ namespace COMBINIT {
                 if (xp < 1) {
                     xp = 1;
                 }
-                OFFICER::Give_Officer_XP(state, victor_player, ship->officer_id, xp);
+                OFFICER::Give_Officer_XP(owner, victor_player, ship->officer_id, xp);
             }
         }
 
@@ -731,7 +731,7 @@ namespace COMBINIT {
                         if (xp < 1) {
                             xp = 1;
                         }
-                        OFFICER::Give_Officer_XP(state, victor_player, leader_id, xp);
+                        OFFICER::Give_Officer_XP(owner, victor_player, leader_id, xp);
                     }
                 }
 

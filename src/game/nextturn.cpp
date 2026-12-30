@@ -88,8 +88,8 @@ namespace NEXTTURN {
         SETTLER::Move_Settlers(world);
         COLCALC::Refresh_Colony_Economy(owner);
         ship_slots::Allocate_Reservations(world, local_player, game_type, world.stardate);
-        OFFICER::Check_For_Officer_Level(world);
-        OFFICER::Decrement_Officer_ETA(world);
+        OFFICER::Check_For_Officer_Level(owner);
+        OFFICER::Decrement_Officer_ETA(owner);
         invasion::Check_All_Rebellions(world, &game::current_combat.satellite_capture);
         INITSHIP::Repair_Ships_At_Colonies(world);
         COLONIZE::Allocate_New_Colony_Slots(world);

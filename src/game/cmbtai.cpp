@@ -136,7 +136,7 @@ namespace CMBTAI {
             return;
         }
 
-        if (!CMBTDRW1::Ship_Completely_On_Screen(MOX::cur_ship)) {
+        if (!CMBTDRW1::Ship_Completely_On_Screen(owner.world, MOX::cur_ship)) {
             COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
         }
 

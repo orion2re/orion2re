@@ -128,7 +128,7 @@ namespace CMBTSPEC {
      * @param missile_idx Missile index being targeted.
      * @param tech_level Anti-missile tech level affecting visuals.
      */
-    void __cdecl Draw_Anti_Missile_Rockets(int16_t ship_idx, int16_t target_x, int16_t target_y, int16_t missile_idx, int16_t tech_level);
+    void Draw_Anti_Missile_Rockets(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y, int16_t missile_idx, int16_t tech_level);
 
     /** Draws the small anti-missile rocket marker at a screen position.
      * @param x Screen x position in pixels.
@@ -157,7 +157,7 @@ namespace CMBTSPEC {
      * @param source_ship_idx Combat ship index emitting the effect.
      * @param target_ship_idx Combat ship index being struck.
      */
-    void __cdecl Draw_Gyro_Special_Effect(int16_t source_ship_idx, int16_t target_ship_idx);
+    void Draw_Gyro_Special_Effect(const game::s_game_state& world, int16_t source_ship_idx, int16_t target_ship_idx);
 
     /** Resolves a plasma web attack between two combat ships.
      * @param attacker_idx Combat ship index firing the web.
@@ -184,7 +184,7 @@ namespace CMBTSPEC {
      * @param target_x Target x position in pixels.
      * @param target_y Target y position in pixels.
      */
-    void __cdecl Draw_Transporter_Bomb_Beam(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    void Draw_Transporter_Bomb_Beam(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /** Animates a launched missile until impact, retarget, or travel exhaustion.
      * @param missile_idx Missile index being advanced.
@@ -206,5 +206,5 @@ namespace CMBTSPEC {
      * @param scale Scale percentage for the collapse frame.
      * @param rotation_offset Temporary facing rotation offset.
      */
-    void __cdecl Draw_Ship_Collapsing(int16_t ship_idx, int16_t x, int16_t y, int16_t scale, int8_t rotation_offset);
+    void Draw_Ship_Collapsing(const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y, int16_t scale, int8_t rotation_offset);
 } // namespace CMBTSPEC

@@ -1247,7 +1247,7 @@ namespace MAINPUPS {
 
         const auto& colony = world.colonies.at(colony_idx);
         ccp_data->n_pops = static_cast<int16_t>(static_cast<uint8_t>(colony.n_pops));
-        ccp_data->n_bldgs = COLONY::N_Bldgs(colony_idx);
+        ccp_data->n_bldgs = COLONY::N_Bldgs(world, colony_idx);
         ccp_data->best_shield_bldg = Get_Colony_Best_Shield_Bldg(colony);
     }
 
@@ -2700,7 +2700,7 @@ namespace MAINPUPS {
 
                 animate::Remap_Draw(g_x + 20, g_y + y_offs + 50, unit_anim);
 
-                char* troop_name = COLONY::Player_Troop_Name(factions::From_Player(defender), unit_idx);
+                char* troop_name = COLONY::Player_Troop_Name(owner.world, factions::From_Player(defender), unit_idx);
 
                 if (MOX::settings.language == 4) {
                     snprintf(text_buffer, sizeof(text_buffer), "%s: %d", troop_name, g_data_ptr->defender_unit_counts[unit_idx]);
@@ -2722,7 +2722,7 @@ namespace MAINPUPS {
             int16_t anim_w = animate::Get_Width(anims[3]);
             animate::Remap_Draw(g_x + anim_w - 40, g_y + 50, att_anim);
 
-            char* att_troop_name = COLONY::Player_Troop_Name(factions::From_Player(attacker), 1);
+            char* att_troop_name = COLONY::Player_Troop_Name(owner.world, factions::From_Player(attacker), 1);
             char* fmt = ESTRINGS::E_Strings(14);
 
             snprintf(text_buffer, sizeof(text_buffer), fmt, g_data_ptr->attacker_unit_counts[1], att_troop_name);

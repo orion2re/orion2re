@@ -289,11 +289,11 @@ namespace CMBTDRW1 {
     int16_t Relative_Bearing_From_Center(const s_combat_data&, int16_t, int16_t, int16_t, int16_t) { return 0; }
 
     void __cdecl Full_Draw_Combat_Screen() { ++TEST_CMBTSPEC::full_draw_calls; }
-    int16_t __cdecl Ship_On_Screen(int16_t) {
+    int16_t Ship_On_Screen(const game::s_game_state&, int16_t) {
         return 1;
     }
 
-    int16_t __cdecl Ship_Completely_On_Screen(int16_t) {
+    int16_t Ship_Completely_On_Screen(const game::s_game_state&, int16_t) {
         return 1;
     }
 
@@ -309,10 +309,10 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Main_Combat_Screen() {
     }
 
-    void __cdecl Draw_Ship(int16_t, int16_t, int16_t) {
+    void Draw_Ship(const game::s_game_state&, int16_t, int16_t, int16_t) {
     }
 
-    void __cdecl Draw_Ship_To_Bitmap(int16_t, int16_t, int16_t, int16_t) {
+    void Draw_Ship_To_Bitmap(const game::s_game_state&, int16_t, int16_t, int16_t, int16_t) {
         ++cloak_frame_count;
     }
 
@@ -501,7 +501,7 @@ namespace BEAMS {
     void __cdecl Draw_Damage_Message_Queue() {
     }
 
-    void __cdecl Draw_Damage_Message_Queue_Until_Done() {
+    void Draw_Damage_Message_Queue_Until_Done(game::s_game&) {
     }
 }
 

@@ -1782,7 +1782,7 @@ namespace COMBINIT {
                 MOX::cur_ship = i;
             }
             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                if (CMBTDRW1::Ship_Completely_On_Screen(i) == 0) {
+                if (CMBTDRW1::Ship_Completely_On_Screen(owner.world, i) == 0) {
                     COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
                 }
 
@@ -1794,7 +1794,7 @@ namespace COMBINIT {
                     total_damage,
                     struct_damage_total);
 
-                BEAMS::Draw_Damage_Message_Queue_Until_Done();
+                BEAMS::Draw_Damage_Message_Queue_Until_Done(owner);
             }
 
             int16_t cause = CMBTFIRE::Is_Combat_Ship_Dead(i);

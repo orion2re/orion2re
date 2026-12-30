@@ -385,7 +385,7 @@ namespace RACESCRN {
         }
     }
 
-    void __cdecl Move_Spy_Group_From_Mouse(s_racescrn_mouse_group* target_group) {
+    void Move_Spy_Group_From_Mouse(const game::s_game_state& world, s_racescrn_mouse_group* target_group) {
         int16_t num_to_move = g_mouse_group_p->count;
 
         if (num_to_move != 0) {
@@ -400,14 +400,14 @@ namespace RACESCRN {
             if (g_mouse_group_p->count == 0) {
                 JIM::Bill_Picture_To_Mouse(g_mouse_seg);
             } else {
-                Redraw_Spy_Mouse(arrow_seg);
+                Redraw_Spy_Mouse(world, arrow_seg);
             }
         }
     }
 
-    void __cdecl Move_Spies_Group(s_racescrn_mouse_group* mouse_group, s_animation_header* mouse_sprite) {
+    void Move_Spies_Group(const game::s_game_state& world, s_racescrn_mouse_group* mouse_group, s_animation_header* mouse_sprite) {
         Move_Icon_Group_Icons(mouse_group, RACESCRN::g_mouse_group_p, RACESCRN::g_spy_xfer_count);
-        Redraw_Spy_Mouse(mouse_sprite);
+        Redraw_Spy_Mouse(world, mouse_sprite);
     }
 
     void __cdecl Adjust_Spy_Mission_Data() {
@@ -613,7 +613,7 @@ namespace RACESCRN {
         }
     }
 
-    void __cdecl Redraw_Spy_Mouse(s_animation_header* spy_icon) {
+    void Redraw_Spy_Mouse(const game::s_game_state& world, s_animation_header* spy_icon) {
         char num_str[16];
 
         Draw_Icon_Group(g_mouse_group_p);
@@ -625,7 +625,7 @@ namespace RACESCRN {
             fonts::Print_To_Bitmap(8, 4, num_str, g_mouse_group_p->sprite2);
         }
 
-        COLONY::Clear_Mouse_Picture();
+        COLONY::Clear_Mouse_Picture(world);
     }
 
     int16_t __cdecl Draw_Icon_Group_Cursor(s_racescrn_mouse_group* group, int16_t x_pos, uint8_t color, bool show_count) {
@@ -843,7 +843,7 @@ namespace RACESCRN {
 
                 if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
                     if (g_in_spy_mode) {
-                        Move_Spy_Group_From_Mouse(active_spy_group);
+                        Move_Spy_Group_From_Mouse(owner.world, active_spy_group);
                     }
                     Update_Spy_Stuff(owner.world, race_display_data);
                     break;
@@ -863,7 +863,7 @@ namespace RACESCRN {
 
                 if (input == exit_field) {
                     if (g_in_spy_mode) {
-                        Move_Spy_Group_From_Mouse(active_spy_group);
+                        Move_Spy_Group_From_Mouse(owner.world, active_spy_group);
                         if (active_spy_group != &agent_group) {
                             race_display_data[selected_race_idx].agent_mission_idx = old_mission_idx;
                         }
@@ -1036,7 +1036,7 @@ namespace RACESCRN {
                                     race_display_data[selected_race_idx].agent_mission_idx = old_mission_idx;
                                 }
                             }
-                            Move_Spy_Group_From_Mouse(spy_group);
+                            Move_Spy_Group_From_Mouse(owner.world, spy_group);
                             if (g_mouse_group_p->count == 0) {
                                 g_in_spy_mode = 0;
                                 active_spy_group = nullptr;
@@ -1044,7 +1044,7 @@ namespace RACESCRN {
                         } else {
                             if (spy_group != nullptr && spy_group->count > 0) {
                                 selected_race_idx = hover_race_idx;
-                                Move_Spies_Group(spy_group, arrow_seg);
+                                Move_Spies_Group(owner.world, spy_group, arrow_seg);
                                 g_in_spy_mode = 1;
                                 old_mission_idx = race_display_data[selected_race_idx].agent_mission_idx;
                                 active_spy_group = spy_group;
@@ -1054,7 +1054,7 @@ namespace RACESCRN {
                     }
                 } else {
                     if (g_in_spy_mode) {
-                        Move_Spy_Group_From_Mouse(active_spy_group);
+                        Move_Spy_Group_From_Mouse(owner.world, active_spy_group);
                         if (active_spy_group != &agent_group) {
                             race_display_data[selected_race_idx].agent_mission_idx = old_mission_idx;
                         }

@@ -197,10 +197,8 @@ namespace OFFICER {
 
 
     int8_t Officer_Made_Level_Report(game::s_game& owner, game::id_player player_idx, int8_t process_popups);
-    void __cdecl Check_For_Officer_Level();
-    void Check_For_Officer_Level(game::s_game_state& state);
-    void __cdecl Decrement_Officer_ETA();
-    void Decrement_Officer_ETA(game::s_game_state& state);
+    void Check_For_Officer_Level(game::s_game& owner);
+    void Decrement_Officer_ETA(game::s_game& owner);
     void __cdecl Random_Officer_Check(game::id_player player_idx);
     void Random_Officer_Check(game::s_game_state& state, game::id_player player);
     void __cdecl Generate_Random_Officer(game::id_player player_index);
@@ -210,11 +208,7 @@ namespace OFFICER {
     void Kill_Officer(game::s_game_state& state, game::id_leader leader);
     inline void Kill_Officer(int16_t catalog_slot) { Kill_Officer(leader_slots::Decode(catalog_slot)); }
 
-    void __cdecl Give_Officer_XP(game::id_player player, game::id_leader leader, int16_t xp_amount);
-    void Give_Officer_XP(game::s_game_state& state, game::id_player player, game::id_leader leader, int16_t xp_amount);
-    inline void Give_Officer_XP(game::id_player player, int16_t catalog_slot, int16_t xp_amount) {
-        Give_Officer_XP(player, leader_slots::Decode(catalog_slot), xp_amount);
-    }
+    void Give_Officer_XP(game::s_game& owner, game::id_player player, game::id_leader leader, int16_t xp_amount);
 
     void Check_Officer_Fields(game::s_game& owner, int16_t input, int16_t scanned, int16_t* officer_fields, int16_t* portrait_fields);
 
@@ -330,7 +324,7 @@ namespace OFFICER {
 
     void __cdecl Hire_Officer(game::id_player player_idx, int16_t leader_idx);
 
-    void __cdecl Check_For_Colony_Calculation_Update();
+    void Check_For_Colony_Calculation_Update(game::s_game& owner);
 
     void __cdecl Move_From_Limbo_To_Pool();
 
@@ -350,7 +344,6 @@ namespace OFFICER {
 
     uint8_t Hire_Officer_Popup(game::s_game& owner, game::id_player player_num, int16_t officer_id);
 
-    void __cdecl Decrement_Officer_ETA();
 
     game::id_leader __cdecl Select_Leader_For_Hire(game::id_player player);
 

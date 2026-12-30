@@ -19,7 +19,6 @@ namespace COLCALC {
     void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony id);
     void Pre_Import_Computing(game::s_game_state& world, game::id_colony id, s_colony* colony, int16_t difficulty);
     void Post_Import_Computing(game::s_game& owner, game::s_game_state& world, game::id_colony id, s_colony* colony, int16_t difficulty);
-    void Pass_Out_Imports(game::s_game_state& world, game::id_player player, game::id_colony id, int16_t difficulty);
     void Pass_Out_Imports(game::s_game& owner, game::s_game_state& world, game::id_player player, game::id_colony id, int16_t difficulty);
     void Update_Player_Stats(game::s_game_state& world, s_player* player, int16_t difficulty);
     void Compute_Player_Maintenance(game::s_game_state& world, s_player* player, STRBUILD::s_builder* out, int16_t difficulty);
@@ -442,10 +441,8 @@ namespace COLCALC {
      * @param player_idx Player whose colonies are being balanced.
      * @param colony Optional colony to ensure receives post-import recomputation.
      */
-    void __cdecl Pass_Out_Imports(game::id_player player_idx, game::id_colony colony_id);
 
-    void __cdecl Recalculate_Colony(game::id_colony colony_id, s_colony* colony);
-    void Recalculate_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony);
+    void Recalculate_Colony(game::s_game& owner, game::id_colony colony_id, s_colony& colony);
 
     bool __cdecl Colony_Can_Build_Large_Ships(s_colony* colony);
 
@@ -456,8 +453,7 @@ namespace COLCALC {
     void Compute_All_Star_Colony_Stuff(game::s_game_state& state);
     void __cdecl Compute_Star_Colony_Stuff(s_star_data* star);
 
-    void __cdecl Star_Colony_Calculation(int16_t star_idx, game::id_player player_idx);
-    void Star_Colony_Calculation(game::s_game_state& state, game::id_star star, game::id_player player);
+    void Star_Colony_Calculation(game::s_game& owner, game::id_star star, game::id_player player);
 
     void __cdecl Init_Surrenders();
     void Init_Surrenders(game::s_game_state& state);
@@ -644,7 +640,6 @@ namespace COLCALC {
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player);
     void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player);
     void Pre_Import_Computing(game::s_game_state& world, game::id_colony id, s_colony* colony);
-    void Pass_Out_Imports(game::s_game_state& world, game::id_player player, game::id_colony id);
     void Update_Player_Stats(game::s_game_state& world, s_player* player);
     void Compute_Player_Maintenance(game::s_game_state& world, s_player* player, STRBUILD::s_builder* out);
     game::id_leader Colony_Officer(const game::s_game_state& world, const s_colony* colony);

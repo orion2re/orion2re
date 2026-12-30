@@ -486,9 +486,7 @@ namespace COLCALC {
     void Colony_Food_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Food_Production(world, id, c, out); }
     void Colony_Research_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Research_Production(world, id, c, out); }
     void Colony_BC_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_BC_Production(world, id, c, out); }
-    void Pass_Out_Imports(game::s_game_state&, game::id_player p, game::id_colony id) { Pass_Out_Imports(p, id); }
-    void Pass_Out_Imports(game::s_game_state&, game::id_player p, game::id_colony id, int16_t) { Pass_Out_Imports(p, id); }
-    void Pass_Out_Imports(game::s_game&, game::s_game_state&, game::id_player p, game::id_colony id, int16_t) { Pass_Out_Imports(p, id); }
+    void Pass_Out_Imports(game::s_game&, game::s_game_state&, game::id_player, game::id_colony, int16_t) {}
     void Update_Player_Stats(game::s_game_state& world, s_player* player, int16_t) { Update_Player_Stats(world, player); }
     void Twiddle_Initial_Homeworld(game::s_game&, game::id_colony colony_id, s_colony&) {
         TEST_COLONY_POP_GROWTH::services.homeworlds.push_back(static_cast<int16_t>(colony_id.id));
@@ -541,9 +539,6 @@ namespace COLCALC {
     }
 
     void Colony_BC_Production(const game::s_game_state&, game::id_colony, s_colony*, STRBUILD::s_builder*) {
-    }
-
-    void __cdecl Pass_Out_Imports(game::id_player, game::id_colony) {
     }
 
     void Update_Player_Stats(game::s_game_state& world, s_player* player) {

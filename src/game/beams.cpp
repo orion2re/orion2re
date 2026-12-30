@@ -293,7 +293,7 @@ namespace BEAMS {
                 video::Clip_On();
 
                 if (ship_idx == MOX::dont_draw_ship) {
-                    CMBTDRW1::Draw_Ship(ship_idx, draw_x - offset_x, draw_y - offset_y);
+                    CMBTDRW1::Draw_Ship(owner.world, ship_idx, draw_x - offset_x, draw_y - offset_y);
                 }
 
                 Adjust_Shield_Display_Status(&shield_status);
@@ -450,7 +450,7 @@ namespace BEAMS {
     }
 
     /** Keep redrawing combat until all damage popups expire. */
-    void __cdecl Draw_Damage_Message_Queue_Until_Done() {
+    void Draw_Damage_Message_Queue_Until_Done(game::s_game& owner) {
         do {
             timer::Mark_Time();
             video::Set_Page_Off();
@@ -459,7 +459,7 @@ namespace BEAMS {
             video::Clip_On();
             BEAMS::Draw_Damage_Message_Queue();
             timer::Release_Time(1);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             video::Clip_Off();
             graphics::Reset_Window();
         } while (!BEAMS::Done_Drawing_Damage_Message_Queue());
@@ -618,7 +618,7 @@ namespace BEAMS {
 
             animate::Draw(draw_x, draw_y, sprite2);
         } else {
-            CMBTDRW1::Draw_Ship_To_Bitmap(ship_idx, 0, 0, 0);
+            CMBTDRW1::Draw_Ship_To_Bitmap(world, ship_idx, 0, 0, 0);
 
             int16_t current_shield_size = BEAMS::Ship_Size_To_Shield_Size(MOX::combat_data[ship_idx].size_class);
             uint8_t diam2 = BEAMS::shield_diameters[current_shield_size];
@@ -1301,10 +1301,10 @@ namespace BEAMS {
                 video::Clip_On();
 
                 if (MOX::dont_draw_ship == target_id && is_non_ship_target == 0) {
-                    CMBTDRW1::Draw_Ship(target_id, target_x, target_y);
+                    CMBTDRW1::Draw_Ship(world, target_id, target_x, target_y);
                 }
                 if (MOX::dont_draw_ship == attacker_ship_id) {
-                    CMBTDRW1::Draw_Ship(attacker_ship_id, attacker_x, attacker_y);
+                    CMBTDRW1::Draw_Ship(world, attacker_ship_id, attacker_x, attacker_y);
                 }
 
                 for (int16_t i = 0; i < 2; ++i) {
@@ -1475,10 +1475,10 @@ namespace BEAMS {
                                             graphics::Set_Window(0, 0, 0x27f, 0x15e);
                                             video::Clip_On();
                                             if (MOX::dont_draw_ship == target_id && is_non_ship_target == 0) {
-                                                CMBTDRW1::Draw_Ship(target_id, target_x, target_y);
+                                                CMBTDRW1::Draw_Ship(world, target_id, target_x, target_y);
                                             }
                                             if (MOX::dont_draw_ship == attacker_ship_id) {
-                                                CMBTDRW1::Draw_Ship(attacker_ship_id, attacker_x, attacker_y);
+                                                CMBTDRW1::Draw_Ship(world, attacker_ship_id, attacker_x, attacker_y);
                                             }
                                         } else {
                                             current_fx_idx[i] = (int16_t)0xfc18;

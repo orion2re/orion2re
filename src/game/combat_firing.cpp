@@ -179,7 +179,7 @@ namespace CMBTFIRE {
         const auto begin_slot = [&](int16_t type) {
             total_hits_on_target = secondary_damage_total = primary_damage_total = 0;
             if (MOX::apply_damage_to_planet != 1) return;
-            const bool needs_snap = ship_target ? CMBTDRW1::Ship_Completely_On_Screen(target_ship_idx) == 0
+            const bool needs_snap = ship_target ? CMBTDRW1::Ship_Completely_On_Screen(world, target_ship_idx) == 0
                 : CMBTMIS::On_Combat_Screen(tx / 20, ty / 20) == 0;
             if (needs_snap && type == WEAPON_TYPE_BEAM && MOX::super_fast_flag == 0) {
                 const auto x = ship_target ? MOX::combat_data[target_ship_idx].x : tx / 20;
@@ -270,7 +270,7 @@ namespace CMBTFIRE {
                     entry.result_flags = secondary_damage_total > 0;
                     if (MOX::super_fast_flag == 0) {
                         video::Set_Page_Back();
-                        CMBTDRW1::Draw_Ship_Status(14, 0x178, MOX::cur_ship);
+                        CMBTDRW1::Draw_Ship_Status(world, 14, 0x178, MOX::cur_ship);
                         CMBTDRW1::Draw_Grey_Damage_Bars(world, 14, 0x178, MOX::cur_ship);
                         CMBTDRW1::Draw_Crew_Level_Stars(MOX::cur_ship, 15, 0x17B);
                         video::Set_Page_Off();

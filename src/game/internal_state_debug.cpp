@@ -543,7 +543,7 @@ namespace INTERNAL_STATE_DEBUG {
                 !Valid_Player_(world, legacy_world::Encode_Player_Slot(live.employer)) || g_xp_amount <= 0 ||
                 g_xp_amount > xp_room || live.status == -2);
             if (ImGui::Button("Grant XP")) {
-                OFFICER::Give_Officer_XP(world,
+                OFFICER::Give_Officer_XP(owner,
                     live.employer, leader_slots::Decode(g_selected_leader), g_xp_amount);
                 Refresh_Leader_State_(owner);
                 Load_Leader_(world, g_selected_leader);

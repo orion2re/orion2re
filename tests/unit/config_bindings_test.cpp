@@ -3489,7 +3489,7 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
         leaders[6].type = LEADER_TYPE_SHIP;
         leaders[6].xp = 29999;
 
-        OFFICER::Check_For_Officer_Level();
+        OFFICER::Check_For_Officer_Level(game::current_game);
         DOCTEST_CHECK(static_cast<int>(leaders[0].xp) == instructor_xp);
         DOCTEST_CHECK(static_cast<int>(leaders[1].xp) == learner_xp);
         DOCTEST_CHECK(static_cast<int>(leaders[2].xp) == learner_xp);
@@ -3512,7 +3512,7 @@ DOCTEST_TEST_CASE("Instructor XP ratio only changes per-turn leader awards") {
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.numerator == 1);
     DOCTEST_CHECK(OFFICER::instructor_xp_ratio.denominator == 2);
     check_turn(151, 2);
-    OFFICER::Give_Officer_XP(game::id_player{0}, 2, 5);
+    OFFICER::Give_Officer_XP(game::current_game, game::id_player{0}, leader_slots::Decode(2), 5);
     DOCTEST_CHECK(static_cast<int>(world.Leaders()[2].xp) == 7); // Explicit awards are not scaled.
 
     configure_ratio("leaders instructor_xp_ratio = 32767/1;");
@@ -3550,13 +3550,13 @@ DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level lim
     leader.type = LEADER_TYPE_SHIP;
     leader.status = 1;
     leader.xp = 30000;
-    OFFICER::Check_For_Officer_Level();
+    OFFICER::Check_For_Officer_Level(game::current_game);
     DOCTEST_CHECK((leader.xp == 30001));
     DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4); // Level 5.
     DOCTEST_CHECK(leader.display_level_popup == 0);
 
     game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
-    OFFICER::Give_Officer_XP(game::id_player{0}, 0, 4000);
+    OFFICER::Give_Officer_XP(game::current_game, game::id_player{0}, leader_slots::Decode(0), 4000);
     DOCTEST_CHECK((leader.xp == 32767));
     DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5); // Level 6.
     DOCTEST_CHECK(leader.display_level_popup == 0);

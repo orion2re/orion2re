@@ -444,7 +444,7 @@ namespace COMBAT1 {
                                             MOX::auto_combat_flag[1] = 1 - MOX::auto_combat_flag[1];
                                             MOX::auto_combat = MOX::auto_combat_flag[1];
                                         }
-                                        CMBTDRW1::Draw_Super_Fast_Screen();
+                                        CMBTDRW1::Draw_Super_Fast_Screen(owner);
                                     }
 
                                     if (input_val == MOX::self_destruct_button) {
@@ -458,7 +458,7 @@ namespace COMBAT1 {
                                             palette::Refresh_Palette();
                                             if (GENDRAW::Do_Confirmation_Box(owner, buf) != 0) {
                                                 MOX::order_info_flag = 1 - MOX::order_info_flag;
-                                                CMBTDRW1::Move_Options_Background();
+                                                CMBTDRW1::Move_Options_Background(owner);
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
                                                     Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_SELF_DESTRUCT, 0, 0, 0);
                                                 }
@@ -563,7 +563,7 @@ namespace COMBAT1 {
 
                                     if (input_val == MOX::cmbt_info_button) {
                                         MOX::order_info_flag = 1 - MOX::order_info_flag;
-                                        CMBTDRW1::Move_Options_Background();
+                                        CMBTDRW1::Move_Options_Background(owner);
                                         input_val = 0;
                                     }
 
@@ -1102,7 +1102,7 @@ namespace COMBAT1 {
     static int16_t Finish_Next_Ship(game::s_game& owner, int16_t result) {
         if (result == 0) {
             if ((MOX::combat_init != 0 && center_on_next_ship) ||
-                (CMBTDRW1::Ship_Completely_On_Screen(MOX::cur_ship) == 0 &&
+                (CMBTDRW1::Ship_Completely_On_Screen(owner.world, MOX::cur_ship) == 0 &&
                     COMBAT1::start_of_turn != 0)) {
                 COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[MOX::cur_ship].x, MOX::combat_data[MOX::cur_ship].y);
             }
@@ -1135,7 +1135,7 @@ namespace COMBAT1 {
         }
 
         if (MOX::super_fast_flag != 0) {
-            CMBTDRW1::Draw_Super_Fast_Screen();
+            CMBTDRW1::Draw_Super_Fast_Screen(owner);
         }
         return result;
     }

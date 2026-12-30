@@ -105,9 +105,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony UI counts and orders assig
     colony.pop[3] = {};
 
     test::s_saved_value saved_count(COLONY::colonists_count);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(id, -1, -1, -1, -1, 1) == 1);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(id, -1, -1, -1, -1, 0) == 1);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(id, -1, -1, -1, -1, -1) == 2);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, 1) == 1);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, 0) == 1);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, -1) == 2);
 
     s_field field{};
     char shortcut[] = "";
@@ -143,8 +143,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "colony species counts resolve pla
     colony.pop[3] = {.group = POP::RACE_NATIVE, .assigned = true};
 
     test::s_saved_value saved_count(COLONY::colonists_count);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(id, -1, -1, STOCK_RACE_HUMAN, -1, -1) == 2);
-    DOCTEST_CHECK(COLONY::Sum_Colonists(id, -1, -1, -1, -1, -1) == 4);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, STOCK_RACE_HUMAN, -1, -1) == 2);
+    DOCTEST_CHECK(COLONY::Sum_Colonists(game::current_state, id, -1, -1, -1, -1, -1) == 4);
 }
 
 DOCTEST_TEST_CASE("queue deletion addresses a wide colony ID in the supplied state") {

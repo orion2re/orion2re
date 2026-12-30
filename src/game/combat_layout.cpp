@@ -449,7 +449,7 @@ namespace COMBINIT {
             MOX::cur_combat_y = next_combat_y;
 
             video::Set_Page_Off();
-            CMBTDRW1::Scroll_Draw_Combat_Screen();
+            CMBTDRW1::Scroll_Draw_Combat_Screen(owner.world);
             RUSS::Mox_Sync_Update(owner);
         }
     }

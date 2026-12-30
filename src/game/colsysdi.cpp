@@ -152,7 +152,7 @@ namespace COLSYSDI {
             strlcpy(pop_str, ESTRINGS::E_Strings(0xC), sizeof(pop_str));
         } else {
             if (colony_font_style != -1) {
-                COLONY::Set_Colony_Font_To_Player((uint8_t)colony_font_style, world.colonies.at(colony_idx).owner);
+                COLONY::Set_Colony_Font_To_Player(world, (uint8_t)colony_font_style, world.colonies.at(colony_idx).owner);
             }
             int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(world, planet, world.colonies.at(colony_idx).owner);
             snprintf(pop_str, sizeof(pop_str), ESTRINGS::E_Strings(0x8), (int)world.colonies.at(colony_idx).n_pops, (int)max_pop);

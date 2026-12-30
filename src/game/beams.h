@@ -136,7 +136,7 @@ namespace BEAMS {
 
     void __cdecl Draw_Damage_Message_Queue();
 
-    void __cdecl Draw_Damage_Message_Queue_Until_Done();
+    void Draw_Damage_Message_Queue_Until_Done(game::s_game& owner);
 
     int16_t __cdecl Get_Max_Frames();
 

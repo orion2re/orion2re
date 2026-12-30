@@ -566,11 +566,11 @@ namespace video {
 }
 
 namespace CMBTDRW1 {
-    void __cdecl Draw_Super_Fast_Screen() { Trace_Round("show"); }
+    void Draw_Super_Fast_Screen(game::s_game&) { Trace_Round("show"); }
     void __cdecl Refresh_Combat_Screen_Full() {
     }
 
-    void __cdecl Scroll_Draw_Combat_Screen() {
+    void Scroll_Draw_Combat_Screen(const game::s_game_state&) {
         ++scroll_draw_count;
     }
 }
@@ -686,14 +686,9 @@ namespace OFFICER {
     void __cdecl Kill_Officer(game::id_leader) {
     }
 
-    void __cdecl Give_Officer_XP(game::id_player, game::id_leader, int16_t) {
-    }
-
     void Move_Officer_To_Pool(game::s_game_state&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
     void Kill_Officer(game::s_game_state&, game::id_leader officer) { Kill_Officer(officer); }
-    void Give_Officer_XP(game::s_game_state&, game::id_player player, game::id_leader officer, int16_t xp) {
-        Give_Officer_XP(player, officer, xp);
-    }
+    void Give_Officer_XP(game::s_game&, game::id_player, game::id_leader, int16_t) {}
 }
 
 namespace NETMOX {

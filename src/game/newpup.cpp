@@ -209,7 +209,7 @@ namespace NEWPUP {
             const int16_t displayed_column = (int16_t)(displayed_column_base + 1);
             const int16_t row_index = 2;
 
-            COLONY::Set_Colony_Font_To_Player(1, player);
+            COLONY::Set_Colony_Font_To_Player(world, 1, player);
 
             snprintf(
                 text_buffer,
@@ -241,7 +241,7 @@ namespace NEWPUP {
 
             {
                 const int32_t unit_count = (int32_t)invasion_side->unit_counts[troop_type];
-                char* troop_name = COLONY::Player_Troop_Name(factions::From_Player(player), troop_type);
+                char* troop_name = COLONY::Player_Troop_Name(world, factions::From_Player(player), troop_type);
 
                 snprintf(
                     text_buffer,

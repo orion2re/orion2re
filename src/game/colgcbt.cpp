@@ -200,7 +200,7 @@ namespace COLGCBT {
 
         mouse::Set_Mouse_List(&mouse_list_blank, 1);
         ERIC::Fast_Fade_Out();
-        COLONY::Update_Colony_Palette();
+        COLONY::Update_Colony_Palette(world);
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
         palette::Refresh_Palette();
@@ -285,7 +285,7 @@ namespace COLGCBT {
             graphics::Darken_Fill(2, 0x29, 0x103, 0xb8);
             animate::Draw(1, 0x28, frame_anim);
             if (const auto player = factions::Player(g_attack_ptr->faction.get()); player != game::NO_PLAYER) {
-                COLONY::Set_Colony_Font_To_Player(2, player);
+                COLONY::Set_Colony_Font_To_Player(world, 2, player);
             }
             char* str = ESTRINGS::E_Strings(0xbb);
             fonts::Print_Centered(0x82, row * 11 + 50, str);
@@ -370,7 +370,7 @@ namespace COLGCBT {
             animate::Draw(0x17A, 0x28, frame_anim);
 
             if (const auto player = factions::Player(g_defend_ptr->faction.get()); player != game::NO_PLAYER) {
-                COLONY::Set_Colony_Font_To_Player(2, player);
+                COLONY::Set_Colony_Font_To_Player(world, 2, player);
             }
 
             char* str = ESTRINGS::E_Strings(0x100);
@@ -974,7 +974,7 @@ namespace COLGCBT {
                 s_animation_header* anim = COLONY::Player_Troop_Anim(world, side_info->faction.get(), j, race);
 
                 if (const auto player = factions::Player(g_attack_ptr->faction.get()); player != game::NO_PLAYER) {
-                    COLONY::Set_Colony_Font_To_Player(1, player);
+                    COLONY::Set_Colony_Font_To_Player(world, 1, player);
                 }
 
                 int32_t strength = side_info->unit_strengths[j];
@@ -990,9 +990,9 @@ namespace COLGCBT {
                 fonts::Print_Centered(cur_x, 167, local_str);
 
                 if (MOX::settings.language == 4) {
-                    snprintf(local_str, sizeof(local_str), "%s: %d", COLONY::Player_Troop_Name(side_info->faction.get(), j), side_info->unit_counts[j]);
+                    snprintf(local_str, sizeof(local_str), "%s: %d", COLONY::Player_Troop_Name(world, side_info->faction.get(), j), side_info->unit_counts[j]);
                 } else {
-                    snprintf(local_str, sizeof(local_str), ESTRINGS::E_Strings(14), side_info->unit_counts[j], COLONY::Player_Troop_Name(side_info->faction.get(), j));
+                    snprintf(local_str, sizeof(local_str), ESTRINGS::E_Strings(14), side_info->unit_counts[j], COLONY::Player_Troop_Name(world, side_info->faction.get(), j));
                 }
                 fonts::Print_Centered(cur_x, 158, local_str);
 

@@ -173,7 +173,7 @@ namespace COLLAND {
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             ERIC::Fast_Fade_Out();
             graphics::Fill(0, 0, 639, 479, 0);
-            COLONY::Update_Colony_Palette();
+            COLONY::Update_Colony_Palette(owner.world);
         }
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {

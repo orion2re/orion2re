@@ -176,7 +176,7 @@ namespace SCIENCE {
         video::Set_Page_Off();
         fields::Assign_Auto_Function(&SCIENCE::Draw_Science_Room, 2);
 
-        COLONY::Clear_Mouse_Picture();
+        COLONY::Clear_Mouse_Picture(owner.world);
         bitmap::Clear_Mouse_Image(0);
         bitmap::Create_Blank_Bitmap(0x1E, 0x1E, (s_animation_header*)SCIENCE::science_mouse_bitmap);
         bitmap::Draw_Picture_To_Bitmap((s_animation_header*)SCIENCE::science_mouse_bitmap, science_room_picture);

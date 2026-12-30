@@ -301,11 +301,8 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Star_Colony_Calculation(int16_t star_idx, game::id_player player_key) {
-        Star_Colony_Calculation(current_state, game::Star_Key_At_Row(current_state, star_idx), player_key);
-    }
-
-    void Star_Colony_Calculation(game::s_game_state& state, game::id_star star_id, game::id_player player) {
+    void Star_Colony_Calculation(game::s_game& owner, game::id_star star_id, game::id_player player) {
+        auto& state = owner.world;
         const auto& star = state.stars.at(star_id);
         for (const auto id : star.orbit_planet_ids) {
             if (id == game::NO_PLANET) continue;
@@ -314,7 +311,7 @@ namespace COLCALC {
             auto& colony = state.colonies.at(colony_idx);
             if (colony.owner == player && !colony.outpost_flag) {
                 Pre_Import_Computing(state, colony_idx, &colony);
-                Pass_Out_Imports(state, colony.owner, colony_idx);
+                Pass_Out_Imports(owner, state, colony.owner, colony_idx, state.rules.game_difficulty);
             }
         }
 
@@ -578,13 +575,10 @@ namespace COLCALC {
         BC_Maintenance(world, colony_id, colony);
     }
 
-    void __cdecl Recalculate_Colony(game::id_colony colony_id, s_colony* colony) {
-        Recalculate_Colony(current_state, colony_id, *colony);
-    }
-
-    void Recalculate_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony) {
+    void Recalculate_Colony(game::s_game& owner, game::id_colony colony_id, s_colony& colony) {
+        auto& state = owner.world;
         Pre_Import_Computing(state, colony_id, &colony);
-        Pass_Out_Imports(state, colony.owner, colony_id);
+        Pass_Out_Imports(owner, state, colony.owner, colony_id, state.rules.game_difficulty);
     }
 
     int __cdecl Player_Research_Cost(const s_player* plr, int16_t tech_field) {

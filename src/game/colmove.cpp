@@ -43,7 +43,7 @@ namespace COLMOVE {
         }
 
         COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
-        COLONY::Clear_Mouse_Picture();
+        COLONY::Clear_Mouse_Picture(owner.world);
     }
 
     int16_t Get_First_Unemployed(const game::s_game_state& world, game::id_colony colony_idx) {
@@ -218,7 +218,7 @@ namespace COLMOVE {
             COLONY::Reset_Mouse_Picture();
             const bool confirmed = GENDRAW::Do_Confirmation_Box(owner, message) != 0;
             COLONY::full_draw = 1;
-            COLONY::Clear_Mouse_Picture();
+            COLONY::Clear_Mouse_Picture(owner.world);
             return confirmed;
         }
 
@@ -250,7 +250,7 @@ namespace COLMOVE {
             } else {
                 GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0xE4));
             }
-            COLONY::Clear_Mouse_Picture();
+            COLONY::Clear_Mouse_Picture(owner.world);
         }
 
         void Show_Transfer_Success(game::s_game& owner, game::id_colony source, game::id_colony destination,
@@ -267,7 +267,7 @@ namespace COLMOVE {
             if (result.job_changed || transfer.field10_0xa) ERIC::String_Builder2(message, sizeof(message), lines, ESTRINGS::E_Strings(0x83));
             COLONY::Reset_Mouse_Picture();
             TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x1D5), message);
-            COLONY::Clear_Mouse_Picture();
+            COLONY::Clear_Mouse_Picture(owner.world);
         }
     }
 

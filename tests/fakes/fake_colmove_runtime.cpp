@@ -64,7 +64,7 @@ namespace COLONY {
     void __cdecl Reset_Mouse_Picture() {
     }
 
-    void __cdecl Clear_Mouse_Picture() {
+    void Clear_Mouse_Picture(const game::s_game_state&) {
     }
 
     void Col_Calc_Wrapper(game::s_game_state&, game::id_colony) {

@@ -118,7 +118,8 @@ DOCTEST_TEST_CASE("transporter beam restores the saved drawing window") {
     TEST_CMBTSPEC::Reset_();
     TEST_CMBTSPEC::Set_Frames_(3);
     const int16_t expected[] = {3, 4, 100, 120};
-    CMBTSPEC::Draw_Transporter_Bomb_Beam(0, 100, 40);
+    const game::s_game_state world;
+    CMBTSPEC::Draw_Transporter_Bomb_Beam(world, 0, 100, 40);
     DOCTEST_CHECK(TEST_CMBTSPEC::glass_count == 8);
     DOCTEST_CHECK(TEST_CMBTSPEC::restore_window_calls == 1);
     for (int i = 0; i < 4; ++i) DOCTEST_CHECK(TEST_CMBTSPEC::window[i] == expected[i]);

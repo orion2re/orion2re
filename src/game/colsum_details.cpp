@@ -274,7 +274,7 @@ namespace COLSUM {
                 net_production = 0;
             }
 
-            COLONY::Sum_Colonists(COLONY::g_colony_n, -1, -1, -1, -1, -1);
+            COLONY::Sum_Colonists(world, COLONY::g_colony_n, -1, -1, -1, -1, -1);
 
             const char* sign_str = "";
             if (total_growth < 0) {

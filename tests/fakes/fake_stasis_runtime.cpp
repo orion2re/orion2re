@@ -437,7 +437,7 @@ namespace CMBTDRW1 {
         return Relative_Bearing(source, target);
     }
 
-    int16_t __cdecl Ship_Completely_On_Screen(int16_t) {
+    int16_t Ship_Completely_On_Screen(const game::s_game_state&, int16_t) {
         return 1;
     }
 }

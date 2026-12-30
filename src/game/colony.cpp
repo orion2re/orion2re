@@ -192,9 +192,9 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Update_Colony_Palette() {
+    void Update_Colony_Palette(const game::s_game_state& world) {
         fonts::Load_Palette(1, 0, 255);
-        s_animation_header* colony_anims = C_Anims(game::current_state, 0);
+        s_animation_header* colony_anims = C_Anims(world, 0);
         animate::Draw_Palette(colony_anims);
         remap::Update_Glass_Remap_Colors();
     }
@@ -208,8 +208,8 @@ namespace COLONY {
             MOX::global_cache_seg));
     }
 
-    bool __cdecl Sat_Should_Be_Replaced(int16_t building_id) {
-        const s_colony& colony = game::current_state.colonies.at(COLONY::colony_handle);
+    static bool Sat_Should_Be_Replaced(const game::s_game_state& world, int16_t building_id) {
+        const s_colony& colony = world.colonies.at(COLONY::colony_handle);
 
         if (building_id == BUILDING_STAR_BASE) {
             // A Star Base is redundant if either a Battlestation or a Star Fortress exists.
@@ -227,8 +227,8 @@ namespace COLONY {
         return false;
     }
 
-    void __cdecl Insert_Satellite_Into_Array(int16_t satellite_id, int16_t* count) {
-        if (!Sat_Should_Be_Replaced(satellite_id)) {
+    void Insert_Satellite_Into_Array(const game::s_game_state& world, int16_t satellite_id, int16_t* count) {
+        if (!Sat_Should_Be_Replaced(world, satellite_id)) {
             colony_satellites[*count] = satellite_id;
             (*count)++;
         }
@@ -319,12 +319,12 @@ namespace COLONY {
         fields::Enable_Draw_All_Fields();
     }
 
-    void __cdecl Clear_Mouse_Picture() {
+    void Clear_Mouse_Picture(const game::s_game_state& world) {
         bitmap::Clear_Mouse_Image(0x13);
         mouse::Set_Mouse_List(&MOX::mouse_list_variable, 1);
 
         if (COLMOVE::cluster_colony_n != game::NO_COLONY) {
-            int16_t first_unemployed = COLMOVE::Get_First_Unemployed(game::current_state, COLMOVE::cluster_colony_n);
+            int16_t first_unemployed = COLMOVE::Get_First_Unemployed(world, COLMOVE::cluster_colony_n);
             if (first_unemployed != -1) {
                 fields::Disable_Draw_All_Fields();
             }
@@ -380,9 +380,9 @@ namespace COLONY {
         }
     }
 
-    int16_t __cdecl Calculate_Colony_Turn_Count_From_Scrap_For_Prod(game::id_colony colony_idx, game::colony_product product_id) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
-        int16_t remaining_cost = COLCALC::Colony_Product_Cost(colony, product_id);
+    int16_t Calculate_Colony_Turn_Count_From_Scrap_For_Prod(const game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_id) {
+        const s_colony* colony = &world.colonies.at(colony_idx);
+        int16_t remaining_cost = COLCALC::Colony_Product_Cost(world, colony, product_id);
         int16_t net_production = colony->production[ECON_INDUSTRY];
 
         if (net_production >= remaining_cost) {
@@ -566,17 +566,17 @@ namespace COLONY {
         return false;
     }
 
-    void __cdecl Draw_Colony_Info_Background() {
+    void Draw_Colony_Info_Background(const game::s_game_state& world) {
         if (full_draw != 0) {
             graphics::Darken_Fill(0, 0, 640, 150);
 
-            int16_t unemployed_idx = COLMOVE::Get_First_Unemployed(game::current_state, colony_handle);
+            int16_t unemployed_idx = COLMOVE::Get_First_Unemployed(world, colony_handle);
 
             if (unemployed_idx == -1) {
-                s_animation_header* anim = C_Anims(game::current_state, 3);
+                s_animation_header* anim = C_Anims(world, 3);
                 animate::Draw(0, 0, anim);
             } else {
-                s_animation_header* anim = C_Anims(game::current_state, 4);
+                s_animation_header* anim = C_Anims(world, 4);
                 animate::Draw(0, 0, anim);
             }
         }
@@ -716,7 +716,7 @@ namespace COLONY {
         Draw_Colony_Info_Pop_For(world, 0);
         Draw_Colony_Info_Pop_For(world, 1);
         Draw_Colony_Info_Pop_For(world, 2);
-        Draw_Colony_Info_Pop_Scanned();
+        Draw_Colony_Info_Pop_Scanned(world);
     }
 
     void __cdecl Draw_Current_Building(int16_t building_id) {
@@ -770,8 +770,8 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Draw_Colony_Info_Scanned() {
-        Print_Scanned_Military();
+    void Draw_Colony_Info_Scanned(const game::s_game_state& world) {
+        Print_Scanned_Military(world);
         Print_Scanned_Satellite();
         Print_Building_Name(scanned_bldg_C, scanned_bldg_R);
     }
@@ -808,13 +808,13 @@ namespace COLONY {
         video::Clip_Off();
     }
 
-    void __cdecl Print_Scanned_Military() {
+    void Print_Scanned_Military(const game::s_game_state& world) {
         char buffer[500];
 
         if (COLONY::scanned_military != (int16_t)-1) {
             // Units are indexed with +1 for scanned military data
             char* unit_name = TECHDATA::units[COLONY::scanned_military + 1].name;
-            int unit_count = (int)game::current_state.colonies.at(COLONY::colony_handle).military[COLONY::scanned_military];
+            int unit_count = (int)world.colonies.at(COLONY::colony_handle).military[COLONY::scanned_military];
 
             char* format = ESTRINGS::E_Strings(14 /* ESTR_MILITARY_COUNT_FORMAT */);
             snprintf(buffer, sizeof(buffer), format, unit_count, unit_name);
@@ -856,12 +856,12 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Draw_Colony_Info_Pop_Scanned() {
+    void Draw_Colony_Info_Pop_Scanned(const game::s_game_state& world) {
         char buffer[500];
 
         if (COLONY::scanned_pop != -1) {
             const auto handle_s = COLONY::colony_handle;
-            auto pop_data = game::current_state.colonies.at(COLONY::colony_handle).pop[COLONY::scanned_pop];
+            auto pop_data = world.colonies.at(COLONY::colony_handle).pop[COLONY::scanned_pop];
 
             char* str_state;
             char* str_conquered;
@@ -873,7 +873,7 @@ namespace COLONY {
             if (MOX::settings.language == 4 /* Localized variant */) {
                 str_state = Pop_State_String(Pop_To_Pop_State(pop_data));
                 str_conquered = Conquered_String((bool)(pop_data.conquered));
-                str_race = Pop_Race_String(game::current_state, handle_s, COLONY::scanned_pop);
+                str_race = Pop_Race_String(world, handle_s, COLONY::scanned_pop);
                 str_job = Job_String((int16_t)(pop_data.profession));
 
                 format_str = ESTRINGS::E_Strings(76);
@@ -881,7 +881,7 @@ namespace COLONY {
             } else {
                 str_job = Job_String((int16_t)(pop_data.profession));
                 str_state = Pop_State_String(Pop_To_Pop_State(pop_data));
-                str_race = Pop_Race_String(game::current_state, handle_s, COLONY::scanned_pop);
+                str_race = Pop_Race_String(world, handle_s, COLONY::scanned_pop);
                 str_conquered = Conquered_String((bool)(pop_data.conquered));
 
                 format_str = ESTRINGS::E_Strings(76);
@@ -925,10 +925,10 @@ namespace COLONY {
         COLDRAW::Draw_Colony_PC_Bar(world, 606, 43, cost, spent);
     }
 
-    void __cdecl Draw_Turn_Count() {
-        s_colony& colony = game::current_state.colonies.at(colony_handle);
-        const int32_t turns = Calculate_Current_Production_Turn_Count(game::current_state, colony_handle);
-        const int32_t product_cost = COLCALC::Colony_Producing_Product_Cost(&colony);
+    void Draw_Turn_Count(game::s_game_state& world) {
+        const s_colony& colony = world.colonies.at(colony_handle);
+        const int32_t turns = Calculate_Current_Production_Turn_Count(world, colony_handle);
+        const int32_t product_cost = COLCALC::Colony_Product_Cost(world, &colony, colony.producing[0]);
         const int32_t total_production =
             (int32_t)colony.production_spent + colony.bought_outright;
         const STRBUILD::s_named_argument arguments[] = {
@@ -1023,10 +1023,6 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Defragment_Colony_Queue(game::id_colony colony_idx) {
-        Compact_Colony_Queue(game::current_state.colonies.at(colony_idx));
-    }
-
     void Cleanup_Colony_Queue(game::s_game_state& world, game::id_colony colony_idx) {
         auto& colony = world.colonies.at(colony_idx);
         COLONY::Fix_Colony_Queue(colony);
@@ -1034,15 +1030,6 @@ namespace COLONY {
         if (colony.producing[0] == COLONY_PRODUCTION_NONE) {
             colony.producing[0] = COLONY_PRODUCTION_TRADE_GOODS;
         }
-    }
-
-    void __cdecl Squish_Out_Colony_Queue_Slot(game::id_colony colony_idx, int16_t slot_idx) {
-        if (slot_idx < 6) {
-            for (int i = (int)slot_idx; i < 6; i++) {
-                game::current_state.colonies.at(colony_idx).producing[i] = game::current_state.colonies.at(colony_idx).producing[i + 1];
-            }
-        }
-        game::current_state.colonies.at(colony_idx).producing[6] = COLONY_PRODUCTION_NONE;
     }
 
     void Col_Calc_Wrapper(game::s_game_state& world, game::id_colony colony_idx) {
@@ -1104,8 +1091,8 @@ namespace COLONY {
         TEXTBOX::Text_Box(owner, COLCALC::food_summary_msg, buffer);
     }
 
-    char* __cdecl Colony_Type(game::id_colony colony_idx) {
-        int8_t specialty = game::current_state.colonies.at(colony_idx).specialty;
+    char* Colony_Type(const game::s_game_state& world, game::id_colony colony_idx) {
+        int8_t specialty = world.colonies.at(colony_idx).specialty;
 
         switch (specialty) {
             case -1:
@@ -1311,7 +1298,7 @@ namespace COLONY {
 
         if (COLONY::valid_colony != 0) {
             COLONY::Add_Job_Fields(world);
-            COLONY::Add_Military_Fields();
+            COLONY::Add_Military_Fields(world);
         }
 
         if (COLONY::drawing_display == 0) {
@@ -1430,13 +1417,13 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Add_Military_Fields() {
+    void Add_Military_Fields(const game::s_game_state& world) {
         int prev_ret = 0;
         int count = 0;
         int max_val = 0;
 
         for (int i = 0; i < 2; i++) {
-            int current_ret = COLONY::Do_Colony_Info_Military_Stuff_For_Aux(i, prev_ret, count);
+            int current_ret = COLONY::Do_Colony_Info_Military_Stuff_For(world, i, prev_ret, count, 1);
 
             if (current_ret > max_val) {
                 max_val = current_ret;
@@ -1497,7 +1484,7 @@ namespace COLONY {
 
                     if (GENDRAW::Do_Confirmation_Box(owner, local_buffer) != 0 && colony_handle == colony && MOX::local_player == player &&
                         production::Apply_Building_Scrap(world, *quote)) {
-                        Remove_Satellite_From_Array(building_idx);
+                        Remove_Satellite_From_Array(world, building_idx);
                     }
                     Restore_Control();
                 }
@@ -1544,7 +1531,7 @@ namespace COLONY {
         return current_idx;
     }
 
-    void __cdecl Remove_Satellite_From_Array(int16_t satellite_id) {
+    void Remove_Satellite_From_Array(game::s_game_state& world, int16_t satellite_id) {
         for (int16_t i = 0; i < 10; ++i) {
             if (colony_satellites[i] == satellite_id) {
                 for (int16_t shift_idx = i; shift_idx < 9; ++shift_idx) {
@@ -1556,7 +1543,7 @@ namespace COLONY {
         }
 
         full_draw = 1;
-        Make_Bldg_Array_For_Colony(game::current_state, colony_handle, 0);
+        Make_Bldg_Array_For_Colony(world, colony_handle, 0);
     }
 
     void __cdecl Add_Move_Colonist_Job_Field_For(int16_t index) {
@@ -1576,10 +1563,6 @@ namespace COLONY {
             0);
 
         job_fields[index] = field_id;
-    }
-
-    int32_t __cdecl Do_Colony_Info_Military_Stuff_For_Aux(int32_t military_index, int32_t prev_ret, int32_t drawn_count) {
-        return COLONY::Do_Colony_Info_Military_Stuff_For(game::current_state, military_index, prev_ret, drawn_count, 1);
     }
 
     void __cdecl Add_Bldg_Fields() {
@@ -1640,8 +1623,8 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Add_Stacking_Fields() {
-        s_colony* colony = &game::current_state.colonies.at(colony_handle);
+    void Add_Stacking_Fields(const game::s_game_state& world) {
+        const s_colony* colony = &world.colonies.at(colony_handle);
 
         if (colony->occupation_policy == 0) {
             char* str = ESTRINGS::E_Strings(12);
@@ -1650,11 +1633,11 @@ namespace COLONY {
             colony_fields[8] = -1000;
         }
 
-        int16_t first_unemployed = COLMOVE::Get_First_Unemployed(game::current_state, colony_handle);
+        int16_t first_unemployed = COLMOVE::Get_First_Unemployed(world, colony_handle);
 
         if (first_unemployed != -1 && valid_colony != 0) {
             char* str = ESTRINGS::E_Strings(12);
-            s_animation_header* pic = C_Anims(game::current_state, 24);
+            s_animation_header* pic = C_Anims(world, 24);
             char* help = ESTRINGS::E_Strings(12);
 
             colony_fields[11] = fields::Add_Button_Field(307, 159, help, pic, str, 40);
@@ -1984,11 +1967,11 @@ namespace COLONY {
         step_squish = 0;
     }
 
-    int16_t __cdecl Sum_Colonists(game::id_colony colony_idx, int16_t job, int16_t state, int16_t race, int16_t moved_flag, int16_t conquered_flag) {
+    int16_t Sum_Colonists(const game::s_game_state& world, game::id_colony colony_idx, int16_t job, int16_t state, int16_t race, int16_t moved_flag, int16_t conquered_flag) {
         (void)moved_flag;
 
         colonists_count = 0;
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+        const s_colony* colony = &world.colonies.at(colony_idx);
 
         if (colony->n_pops != 0) {
             for (int16_t i = 0; i < (int16_t)(uint8_t)colony->n_pops; ++i) {
@@ -1996,7 +1979,7 @@ namespace COLONY {
                 const auto player = POP::Group_Player(pop_data);
 
                 bool race_match = false;
-                if (player != game::NO_PLAYER && game::current_state.players[player.id].race == race) {
+                if (player != game::NO_PLAYER && world.players[player.id].race == race) {
                     race_match = true;
                 } else if (race == -1) {
                     race_match = true;
@@ -2037,10 +2020,6 @@ namespace COLONY {
         star_handle = MOX::screen_star_id = star->first;
         orbit_n = orbit;
         return true;
-    }
-
-    void __cdecl Set_Colony_Globals(game::id_colony colony_idx) {
-        Set_Colony_Globals(game::current_state, colony_idx);
     }
 
     void Set_Colony_Globals(const game::s_game_state& world, game::id_colony colony_idx) {
@@ -2111,7 +2090,7 @@ namespace COLONY {
      * @brief Creates a "ghosted" or shadowed mouse bitmap for the farmer icon.
      * This version is used when dragging a farmer in the colony screen.
      */
-    void __cdecl Create_Shadow_Farmer(int16_t unused) {
+    void Create_Shadow_Farmer(const game::s_game_state& world, int16_t unused) {
         s_animation_header* anim;
         int32_t race_idx;
 
@@ -2119,7 +2098,7 @@ namespace COLONY {
         bitmap::Create_Blank_Bitmap(30, 30, (void*)COLONY::mouse_bitm);
 
         // Fetch current player's race index
-        race_idx = (int32_t)(uint8_t)game::current_state.players.at(MOX::local_player.id).race;
+        race_idx = (int32_t)(uint8_t)world.players.at(MOX::local_player.id).race;
 
         // Get the first frame of the farmer animation for this race
         anim = COLONY::People_Anim(0, 2, (int16_t)race_idx);
@@ -2165,11 +2144,11 @@ namespace COLONY {
         return (coord_min + coord_max) / 2;
     }
 
-    int16_t __cdecl N_Bldgs(game::id_colony colony_idx) {
+    int16_t N_Bldgs(const game::s_game_state& world, game::id_colony colony_idx) {
         int16_t count = 0;
 
         for (int16_t i = BUILDING_NO_BUILDING + 1; i < BUILDING_COUNT; ++i) {
-            if (game::current_state.colonies.at(colony_idx).buildings[i] != 0) {
+            if (world.colonies.at(colony_idx).buildings[i] != 0) {
                 count++;
             }
         }
@@ -2177,11 +2156,11 @@ namespace COLONY {
         return count;
     }
 
-    char* __cdecl Player_Troop_Name(game::owner_slot owner, int16_t troop_type) {
+    char* Player_Troop_Name(const game::s_game_state& world, game::owner_slot owner, int16_t troop_type) {
         const auto player = factions::Player(owner);
         const auto has_equipment = [&](int16_t app) {
             return player != game::NO_PLAYER
-                ? game::current_state.players[player.id].tech_applications[app] == TECH_RESEARCH_STATUS_RESEARCHED
+                ? world.players[player.id].tech_applications[app] == TECH_RESEARCH_STATUS_RESEARCHED
                 : owner.code >= MAX_PLAYERS;
         };
         switch (troop_type) {
@@ -2229,10 +2208,10 @@ namespace COLONY {
         fonts::Set_Font_Special_Colors(&red_font_color_array[state]);
     }
 
-    void __cdecl Set_Colony_Font_To_Player(uint8_t font_style, game::id_player player_key) {
+    void Set_Colony_Font_To_Player(const game::s_game_state& world, uint8_t font_style, game::id_player player_key) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         fonts::Set_Outline_Color(0x50, 0x50);
-        uint8_t color = game::current_state.players[player_idx].color;
+        uint8_t color = world.players[player_idx].color;
 
         fonts::Set_Font_Style_Shadow_Down(
             font_style,

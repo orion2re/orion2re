@@ -96,7 +96,7 @@ namespace COLONY {
     void __cdecl Set_Colony_Font() {
     }
 
-    int16_t __cdecl Sum_Colonists(game::id_colony, int16_t, int16_t, int16_t, int16_t, int16_t) {
+    int16_t Sum_Colonists(const game::s_game_state&, game::id_colony, int16_t, int16_t, int16_t, int16_t, int16_t) {
         return 0;
     }
 }

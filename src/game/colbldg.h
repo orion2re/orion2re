@@ -217,7 +217,7 @@ namespace COLBLDG {
      * @param product_idx Building, ship, or special product identifier.
      * @param line_count In/out line counter used for vertical placement.
      */
-    void __cdecl Draw_Cost_And_Time_Info(game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count);
+    void Draw_Cost_And_Time_Info(const game::s_game_state& world, game::id_colony colony_idx, game::colony_product product_idx, int16_t* line_count);
 
     void __cdecl Draw_Ship_Design_Info2(s_ship_design* design);
 
@@ -277,7 +277,7 @@ namespace COLBLDG {
 
     void __cdecl Get_App_Description_String(char* dest_str, uint32_t dest_str_size, int16_t app_id);
 
-    void __cdecl Draw_Building_Info(int16_t building_idx);
+    void Draw_Building_Info(const game::s_game_state& world, int16_t building_idx);
 
     void Draw_Ship_Info(game::s_game_state& world, game::colony_product item);
 

@@ -164,7 +164,7 @@ namespace RACESCRN {
     /** Moves the currently carried spies into the target group, respecting capacity.
      *  @param target_group Destination icon group.
      */
-    void __cdecl Move_Spy_Group_From_Mouse(s_racescrn_mouse_group* target_group);
+    void Move_Spy_Group_From_Mouse(const game::s_game_state& world, s_racescrn_mouse_group* target_group);
     /** Transfers up to count icons from one group to another and refreshes both layouts.
      *  @param src Source icon group.
      *  @param dst Destination icon group.
@@ -174,7 +174,7 @@ namespace RACESCRN {
     /** Rebuilds the mouse-carried spy bitmap, including the transfer-count overlay.
      *  @param spy_icon Icon sprite drawn into the mouse bitmap.
      */
-    void __cdecl Redraw_Spy_Mouse(s_animation_header* spy_icon);
+    void Redraw_Spy_Mouse(const game::s_game_state& world, s_animation_header* spy_icon);
     /** Adds full-slot selection fields for the target-selection mode.
      *  @param race_displays Display array to update.
      *  @param field_id_base Lowest field ID to preserve.
@@ -189,7 +189,7 @@ namespace RACESCRN {
      *  @param mouse_group Source group to pull from.
      *  @param mouse_sprite Icon sprite drawn into the mouse bitmap.
      */
-    void __cdecl Move_Spies_Group(s_racescrn_mouse_group* mouse_group, s_animation_header* mouse_sprite);
+    void Move_Spies_Group(const game::s_game_state& world, s_racescrn_mouse_group* mouse_group, s_animation_header* mouse_sprite);
     /** Normalizes mission indices after spy transfers. */
     void __cdecl Adjust_Spy_Mission_Data();
     /** Writes the current spy counts and mission selections back to player state.

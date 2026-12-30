@@ -56,7 +56,7 @@ namespace CMBTMOV1 {
             int16_t hits[MAX_COMBAT_FLYERS];
             const auto count = COMBINIT::Has_Operational_Combat_Special(ship, SPECIAL_INERTIAL_NULLIFIER) ? 0 :
                 Advance_Live_Pursuers(owner, ship_idx, center_x, center_y, 5, hits);
-            if (MOX::super_fast_flag == 0 && CMBTDRW1::Ship_On_Screen(ship_idx) != 0) {
+            if (MOX::super_fast_flag == 0 && CMBTDRW1::Ship_On_Screen(owner.world, ship_idx) != 0) {
                 video::Set_Page_Off();
                 for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
                     const int16_t tractor_target_idx = MOX::combat_data[i].special_cooldown == COMBAT_SHIP_NONE
@@ -69,7 +69,7 @@ namespace CMBTMOV1 {
                 CMBTDRW1::Draw_Main_Combat_Screen();
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
-                CMBTDRW1::Draw_Ship(ship_idx, screen_x, screen_y);
+                CMBTDRW1::Draw_Ship(owner.world, ship_idx, screen_x, screen_y);
                 video::Clip_Off();
                 graphics::Reset_Window();
 
@@ -287,7 +287,7 @@ namespace CMBTMOV1 {
                             video::Clip_On();
                         }
 
-                        CMBTDRW1::Draw_Ship(ship_idx, cur_x_px - MOX::cur_combat_x * 20, cur_y_px - MOX::cur_combat_y * 20);
+                        CMBTDRW1::Draw_Ship(owner.world, ship_idx, cur_x_px - MOX::cur_combat_x * 20, cur_y_px - MOX::cur_combat_y * 20);
 
                         for (int16_t m = 0; m < MAX_COMBAT_FLYERS; ++m) {
                             s_missile* msl = &MOX::missile[m];
@@ -472,12 +472,12 @@ namespace CMBTMOV1 {
             video::Clip_On();
 
             // Ship vanishing at current location
-            CMBTDRW1::Draw_Ship_To_Bitmap(ship_idx, 0, 0, 0);
+            CMBTDRW1::Draw_Ship_To_Bitmap(owner.world, ship_idx, 0, 0, 0);
             bitmap::Vanish_Bitmap(anim, MOX::draw_ship_bitmap, vanish_out);
             animate::Draw(ship_screen_x, ship_screen_y, anim);
 
             // Ship appearing at target location
-            CMBTDRW1::Draw_Ship_To_Bitmap(ship_idx, 0, 0, 0);
+            CMBTDRW1::Draw_Ship_To_Bitmap(owner.world, ship_idx, 0, 0, 0);
             bitmap::Vanish_Bitmap(anim, MOX::draw_ship_bitmap, vanish_in);
             animate::Draw(target_screen_x, target_screen_y, anim);
 

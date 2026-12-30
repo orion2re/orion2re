@@ -571,7 +571,7 @@ namespace CMBTMIS {
         if (sys_dmg_accum + dmg_accum > 0) {
             if (target_is_missile == 0) {
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                    if (!CMBTDRW1::Ship_Completely_On_Screen(target_unit_idx)) {
+                    if (!CMBTDRW1::Ship_Completely_On_Screen(world, target_unit_idx)) {
                         COMBINIT::Snap_Center_Combat_Screen(world, x / 20, y / 20);
                     }
                     int16_t offset_x, offset_y;
@@ -596,7 +596,7 @@ namespace CMBTMIS {
                             if (target_unit_idx == MOX::dont_draw_ship) {
                                 int16_t d_x, d_y;
                                 COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &d_x, &d_y);
-                                CMBTDRW1::Draw_Ship(target_unit_idx,
+                                CMBTDRW1::Draw_Ship(world, target_unit_idx,
                                     (MOX::cur_combat_x * -20) - d_x + x,
                                     (MOX::cur_combat_y * -20) - d_y + y);
                             }
@@ -846,7 +846,7 @@ namespace CMBTMIS {
             target_x_scr = MOX::missile[target_unit_idx].x - MOX::cur_combat_x * 20;
             target_y_scr = MOX::missile[target_unit_idx].y - MOX::cur_combat_y * 20;
         } else {
-            if (!CMBTDRW1::Ship_Completely_On_Screen(target_unit_idx)) {
+            if (!CMBTDRW1::Ship_Completely_On_Screen(owner.world, target_unit_idx)) {
                 COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[target_unit_idx].x, MOX::combat_data[target_unit_idx].y);
             }
             target_x_scr = x - MOX::cur_combat_x * 20;
@@ -874,7 +874,7 @@ namespace CMBTMIS {
                 COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, missile->target_unit_idx, &off_x, &off_y);
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
-                CMBTDRW1::Draw_Ship(missile->target_unit_idx, target_x_scr - off_x, target_y_scr - off_y);
+                CMBTDRW1::Draw_Ship(owner.world, missile->target_unit_idx, target_x_scr - off_x, target_y_scr - off_y);
                 video::Clip_Off();
                 graphics::Reset_Window();
             }
@@ -895,7 +895,7 @@ namespace CMBTMIS {
 
         if (missile->target_is_missile) {
             BEAMS::Add_Damage_Indicator_For_Missile(target_x_scr, target_y_scr, 1, dmg);
-            BEAMS::Draw_Damage_Message_Queue_Until_Done();
+            BEAMS::Draw_Damage_Message_Queue_Until_Done(owner);
         } else {
             COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_unit_idx, &off_x, &off_y);
             BEAMS::Add_Damage_Indicator_For_Ship(target_x_scr - off_x, target_y_scr - off_y, target_unit_idx, 1, dmg, sys_dmg);
@@ -908,7 +908,7 @@ namespace CMBTMIS {
                 video::Clip_On();
                 if (target_unit_idx == MOX::dont_draw_ship) {
                     COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_unit_idx, &off_x, &off_y);
-                    CMBTDRW1::Draw_Ship(target_unit_idx, target_x_scr - off_x, target_y_scr - off_y);
+                    CMBTDRW1::Draw_Ship(owner.world, target_unit_idx, target_x_scr - off_x, target_y_scr - off_y);
                 }
                 BEAMS::Draw_Damage_Message_Queue();
                 RUSS::Mox_Sync_Update(owner);
