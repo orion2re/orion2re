@@ -1209,7 +1209,7 @@ namespace LOADSAVE {
                     *out_finished = 1;
                 }
             } else if (input == music_level_field) {
-                Set_Music_For_Game_Popup();
+                Set_Music_For_Game_Popup(owner);
             } else if (input == sfx_level_field) {
                 Set_Sound_For_Game_Popup(1);
             }
@@ -1314,7 +1314,7 @@ namespace LOADSAVE {
         }
 
         if (music_level_field == input_result) {
-            Set_Music_For_Game_Popup();
+            Set_Music_For_Game_Popup(owner);
             return;
         }
 
@@ -1508,7 +1508,7 @@ namespace LOADSAVE {
         }
 
         if (MOX::current_screen == SCREEN_NEW_GAME) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
         } else if (loaded_new_game == 0) {
             fields::Clear_Fields();
             fields::Disable_Draw_All_Fields();
@@ -1572,7 +1572,7 @@ namespace LOADSAVE {
         }
     }
 
-    void __cdecl Set_Music_For_Game_Popup() {
+    void Set_Music_For_Game_Popup(game::s_game& owner) {
         short music_volume = static_cast<short>((static_cast<int32_t>(game_popup_fields->music_level) * 100) / 0x9B);
 
         if (music_volume <= 5) {
@@ -1586,7 +1586,7 @@ namespace LOADSAVE {
             if (MOX::settings.music_on == 0) {
                 sound::Stream_On();
                 MOX::settings.music_on = 1;
-                JIM::Play_Background_Music();
+                JIM::Play_Background_Music(owner);
             }
         }
 

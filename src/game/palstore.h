@@ -4,7 +4,7 @@
 
 namespace palstore {
     /* Gradually restores the palette brightness until input occurs or the fade completes. */
-    int16_t Slow_Fade_In();
+    int16_t Slow_Fade_In(game::s_game& owner);
 
     /* Darkens the active palette by the requested percentage.
      * darken_percent: Percentage of darkening to apply.

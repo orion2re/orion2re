@@ -156,7 +156,7 @@ namespace ERIC {
     void __cdecl Set_Fade_Percent(int16_t percent) {
         test_fade_percent = percent;
     }
-    void Fast_Fade_Out() {
+    void Fast_Fade_Out(game::s_game&) {
         video::Submit_Palette();
     }
 } // namespace ERIC
@@ -167,7 +167,7 @@ namespace RUSS {
 
 namespace JIM {
     int16_t jim_current_stream;
-    void Play_Background_Music() {}
+    void Play_Background_Music(game::s_game&) {}
 } // namespace JIM
 
 DOCTEST_TEST_CASE("cinematic cleanup leaves published pixels compatible with the restored palette") {
@@ -197,7 +197,7 @@ DOCTEST_TEST_CASE("cinematic cleanup leaves published pixels compatible with the
             }
 
             // Science-room entry fades the last published image, not the Off page.
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             DOCTEST_CHECK_FALSE(mismatched_frame);
         }
     }

@@ -1401,7 +1401,7 @@ namespace MAINPUPS {
                 FLCQUEUE::Allocate_Flic_Queue_And_Pointers();
                 sound::Stop_All_Sounds();
                 if (result == 3) {
-                    ERIC::Fast_Fade_Out();
+                    ERIC::Fast_Fade_Out(owner);
                 }
                 return result;
             }

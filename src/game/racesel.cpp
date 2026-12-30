@@ -174,7 +174,7 @@ namespace RACESEL {
         fields::Disable_Cancel();
         fields::Deactivate_Help_List();
         fields::Clear_Fields();
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(9, 0, 0xFF);
 
         custom_flag = 0;
@@ -211,7 +211,7 @@ namespace RACESEL {
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 0xFF);
         RUSS::Mox_Sync_Update(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         while (true) {
             int16_t input_field = fields::Get_Input(owner);
@@ -434,7 +434,7 @@ namespace RACESEL {
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
         allocate::Pop_Block(MOX::screen_seg);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         return 1;
     }
 
@@ -681,7 +681,7 @@ namespace RACESEL {
                             }
 
                             MOX::current_screen = MOX::return_screen;
-                            ERIC::Fast_Fade_Out();
+                            ERIC::Fast_Fade_Out(owner);
                             finished = 1;
                         } else {
                             raceopt::Set_Race_Option_Help_List();

@@ -202,7 +202,7 @@ namespace MISC {
         palette::Clear_Palette_Changes(0, 0xff);
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
 
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(palette_id, 0, 0xff);
         palette::Set_Palette_Changes(0, 0xff);
 
@@ -217,7 +217,7 @@ namespace MISC {
         palette::Clear_Palette_Changes(0, 0xff);
 
         if (MOX::reloaded_ship_palette == 0) {
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
         } else {
             ERIC::Set_Fade_Percent(0);
             palstore::Darken_Palette(0);
@@ -646,14 +646,14 @@ namespace MISC {
         return MOX::temp_string;
     }
 
-    void __cdecl Fade_To_Black() {
-        ERIC::Fast_Fade_Out();
+    void Fade_To_Black(game::s_game& owner) {
+        ERIC::Fast_Fade_Out(owner);
         video::Set_Page_Off();
 
         // Fill the screen (640x480) with black color (index 0)
         graphics::Fill(0, 0, 0x27f, 0x1df, 0);
 
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
     }
 
     void __cdecl _Print_Shadow_Down(int16_t x, int16_t y, uint8_t shadow_color, const char* text) {

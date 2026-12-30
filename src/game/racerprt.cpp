@@ -134,7 +134,7 @@ namespace RACERPRT {
             BILL::Squeeze_Formatted_Paragraph_Centered(0x18, 0x123, 0xA4, 0xAA, treaty_summary_text, 2);
 
             video::Copy_Off_To_Back();
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             MOX::first_time = 0;
             RACERPRT::race_report_jim_hack = 1;
 
@@ -146,7 +146,7 @@ namespace RACERPRT {
             RACERPRT::race_report_jim_hack = 0;
 
             if (action == INFO::g_exit_field) {
-                ERIC::Fast_Fade_Out();
+                ERIC::Fast_Fade_Out(owner);
                 return;
             }
         }

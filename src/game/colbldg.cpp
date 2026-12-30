@@ -625,7 +625,7 @@ namespace COLBLDG {
         COLONY::Make_Bldg_Array_For_Colony(world, COLONY::colony_handle, 0);
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             COLONY::Update_Colony_Palette(world);
         }
 
@@ -635,7 +635,7 @@ namespace COLBLDG {
         ERICHELP::Set_Building_Queue_Screen_Help_List();
         palette::Clear_Palette_Changes(0, 0xFF);
         COLBLDG::Draw_Build_Queue_Popup(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         video::Set_Refresh_Stencil();
 
         int16_t field_id;

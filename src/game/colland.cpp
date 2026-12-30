@@ -171,7 +171,7 @@ namespace COLLAND {
         COLONY::Load_Planet_Screen();
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             graphics::Fill(0, 0, 639, 479, 0);
             COLONY::Update_Colony_Palette(owner.world);
         }
@@ -189,7 +189,7 @@ namespace COLLAND {
         MOX2::Get_Auto_Function(&saved_auto_fn);
         ::fields::Assign_Auto_Function(Draw_Colony_Landing_Screen, 1);
         Draw_Colony_Landing_Screen(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         video::Set_Refresh_Stencil();
 
         if (COLONY::Colony_Needs_Occupation_Policy(world.colonies.at(COLONY::colony_handle))) {

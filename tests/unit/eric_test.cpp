@@ -143,9 +143,10 @@ DOCTEST_TEST_CASE("colony choice prefers the capitol and handles an empty owner 
 }
 
 DOCTEST_TEST_CASE("Cinematic cleanup dismisses the frame before returning to the map or fading") {
+    game::s_game owner;
     test_eric_runtime::Reset_Cinematic_();
 
-    ERIC::Do_Cinematic_Popup_Cleanup(game::current_game);
+    ERIC::Do_Cinematic_Popup_Cleanup(owner);
 
     DOCTEST_CHECK(test_eric_runtime::Cinematic_Dismissed_());
     DOCTEST_CHECK(ERIC::Get_Fade_Percent() == 0);
@@ -154,21 +155,22 @@ DOCTEST_TEST_CASE("Cinematic cleanup dismisses the frame before returning to the
     DOCTEST_CHECK(MOX::settings.music_level == 20);
 
     // Science-room entry fades the published image, not the writable Off page.
-    ERIC::Fast_Fade_Out();
+    ERIC::Fast_Fade_Out(owner);
 
     DOCTEST_CHECK(test_eric_runtime::Fade_Level_Count_() == 5);
     DOCTEST_CHECK_FALSE(test_eric_runtime::Popup_Visible_During_Fade_());
 }
 
 DOCTEST_TEST_CASE("Repeated fast fades use the configured screen fade speed") {
+    game::s_game owner;
     test_eric_runtime::Reset_Fade_();
     ERIC::fade_speed = {100, 100};
     ERIC::Set_Fade_Percent(0);
 
-    ERIC::Fast_Fade_Out();
-    ERIC::Fast_Fade_In();
-    ERIC::Fast_Fade_Out();
-    ERIC::Fast_Fade_In();
+    ERIC::Fast_Fade_Out(owner);
+    ERIC::Fast_Fade_In(owner);
+    ERIC::Fast_Fade_Out(owner);
+    ERIC::Fast_Fade_In(owner);
 
     const int32_t expected[] = {0, 100, 100, 0, 0, 100, 100, 0};
     DOCTEST_REQUIRE(test_eric_runtime::Fade_Level_Count_() == std::size(expected));

@@ -18,19 +18,19 @@ namespace JIM {
     bool __cdecl Check_For_Simtex_Logo();
 
     // Darkens the current palette to black and resets the logo display pages.
-    void __cdecl Logo_Fadeout();
+    void Logo_Fadeout(game::s_game& owner);
 
     // Plays the logo sequence and optionally the intro cinematic.
     void Draw_Logos(game::s_game& owner);
 
     // Starts a random looping background stream if one is not already active.
-    void Play_Background_Music();
+    void Play_Background_Music(game::s_game& owner);
 
     // Stops the active background stream and clears JIM music state.
     void __cdecl Stop_Background_Music();
 
     // Starts a random looping combat stream when music is enabled.
-    void __cdecl Play_Combat_Music();
+    void Play_Combat_Music(game::s_game& owner);
 
     /* Starts a streamed music track and optional transition track.
      * @param music_id Primary stream identifier.

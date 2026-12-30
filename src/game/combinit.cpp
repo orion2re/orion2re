@@ -527,13 +527,13 @@ namespace COMBINIT {
         if (abort_tactical == 0) {
             MOX2::Get_Auto_Function(&auto_func);
             graphics::Reset_Window();
-            JIM::Play_Combat_Music();
+            JIM::Play_Combat_Music(owner);
             RUSS::Mox_Update(owner);
             fields::Clear_Fields();
             fields::Deactivate_Auto_Function();
             mouse::Set_Mouse_List(&local_mouse_list, 1);
             MAINSCR::Set_Reload_Fleet_Box_Palette_Flag();
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             fonts::Load_Palette(3, 0, 0xFF);
             ERIC::Set_Fade_Percent(0);
 
@@ -922,12 +922,12 @@ namespace COMBINIT {
             fields::Deactivate_Auto_Function();
             fields::Deactivate_Help_List();
             mouse::Set_Mouse_List(&local_mouse_list, 1);
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             palette::Set_Palette_Gradient(160, 95, 0, 0, 0, 0, 0, 0);
             MOX2::Put_Auto_Function(&auto_func);
             MOX::super_fast_flag = 0;
             sound::Fadeout_Sound(-1, 30);
-            JIM::Play_Background_Music();
+            JIM::Play_Background_Music(owner);
             MAINSCR::Update_Ship_Icons_In_Between_Turns(state);
             palette::Restore_Glass_Remap_Block(glass_remap_block);
             MISC::Fade_Into_Screen(owner, static_cast<MOX2::owned_action_func_t>(MAINSCR::Draw_Mini_Main_Screen), &MOX::draw_main_screen_to_back, 0);

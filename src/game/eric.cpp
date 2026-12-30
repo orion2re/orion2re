@@ -46,7 +46,7 @@ namespace ERIC {
         return -1;
     }
 
-    void __cdecl Fast_Fade_In() {
+    void Fast_Fade_In(game::s_game& owner) {
         if (fade_percent != 0) {
             video::Set_Refresh_Full();
 
@@ -56,7 +56,7 @@ namespace ERIC {
                 palstore::Darken_Palette((int32_t)fade_level);
                 fade_percent = (uint8_t)fade_level;
                 video::Submit_Palette();
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 fade_level -= fade_speed.fade_in;
             }
         }
@@ -64,7 +64,7 @@ namespace ERIC {
         video::Set_Refresh_Stencil();
     }
 
-    void Fast_Fade_Out() {
+    void Fast_Fade_Out(game::s_game& owner) {
         bool faded = false;
         capture::Check_Release_Version();
 
@@ -78,7 +78,7 @@ namespace ERIC {
                     palstore::Darken_Palette(current_fade);
                     fade_percent = (uint8_t)current_fade;
                     video::Submit_Palette();
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
                     current_fade += fade_speed.fade_out;
                 } while (current_fade < 101);
             }
@@ -88,7 +88,7 @@ namespace ERIC {
                 graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
                 video::Copy_Back_To_Off();
                 palette::Clear_Palette_Changes(0, 0xFF);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
             video::Set_Refresh_Stencil();

@@ -128,7 +128,7 @@ namespace SMACK {
             graphics::Fill(0, 0, 0x27f, 0x1df, 0);
             platform::Toggle_Pages_Stub(owner);
             ERIC::Set_Fade_Percent(0);
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
         }
 
         smckplay::Close_Smacker_Animation();
@@ -141,7 +141,7 @@ namespace SMACK {
         MOX::global_cache_seg = (void*)buffer::Allocate_Buffer_Space(MOX::global_cache_size);
         RUSS::Mox_Update(owner);
         JIM::jim_current_stream = (uint16_t)-1;
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
 
         if (use_fade == 0) {
             MOX::FULL_DRAW_SCREEN_FLAG = 1;

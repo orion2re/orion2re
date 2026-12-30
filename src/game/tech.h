@@ -47,7 +47,7 @@ namespace TECH {
     void _Tech_Select(game::s_game& owner, uint8_t changing_tech);
 
     /** Restores palette, help, and audio state after leaving the technology screen. */
-    void __cdecl Reset_Screen();
+    void Reset_Screen(game::s_game& owner);
 
     /** Returns the research cost for a field or application.
      * @param id Technology field or application identifier.

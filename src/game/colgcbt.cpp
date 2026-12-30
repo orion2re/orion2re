@@ -199,7 +199,7 @@ namespace COLGCBT {
         }
 
         mouse::Set_Mouse_List(&mouse_list_blank, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         COLONY::Update_Colony_Palette(world);
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
@@ -219,7 +219,7 @@ namespace COLGCBT {
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
         RUSS::Mox_Sync_Update(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         video::Set_Refresh_Stencil();
@@ -260,7 +260,7 @@ namespace COLGCBT {
             timer::Release_Time(1);
         } while (!is_exit);
 
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
         sound::Stop_All_Sounds();
         COLONY::Reset_Field_Mode(owner);
         ::fields::Clear_Fields();

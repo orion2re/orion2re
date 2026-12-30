@@ -49,7 +49,7 @@ namespace GENDRAW {
     static void Message_Box_Startup(game::s_game& owner) {
         HAROLD::Save_Mouse_List();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         allocate::Push_Block(MOX::screen_seg);
         MOX2::Get_Auto_Function(&gendraw_af);
         old_help_list_active = fields::help_list_active;

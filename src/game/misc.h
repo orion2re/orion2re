@@ -11,7 +11,7 @@ namespace MISC {
 
     void __cdecl Increment_Mouse_Clock_Image();
 
-    void __cdecl Fade_To_Black();
+    void Fade_To_Black(game::s_game& owner);
 
     void Fade_Into_Screen(game::s_game& owner, const MOX2::action_func_t& draw_callback, uint8_t* status_flag, int16_t palette_id);
 

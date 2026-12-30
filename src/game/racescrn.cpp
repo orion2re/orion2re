@@ -719,7 +719,7 @@ namespace RACESCRN {
         JIM::Get_Text_Message("billtex2.lbx", 0x1A, declare_war_buffer, sizeof(declare_war_buffer));
         RUSS::Mox_Update(owner);
 
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         while (true) {
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
@@ -829,7 +829,7 @@ namespace RACESCRN {
             s_racescrn_mouse_group* active_spy_group = nullptr;
             palette::Clear_Palette_Changes(0, 255);
             RUSS::Mox_Sync_Update(owner);
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
 
             g_in_spy_mode = 0;
             g_in_who_mode = 0;
@@ -869,7 +869,7 @@ namespace RACESCRN {
                         }
                     }
                     Update_Spy_Stuff(owner.world, race_display_data);
-                    ERIC::Fast_Fade_Out();
+                    ERIC::Fast_Fade_Out(owner);
                     MOX2::Put_Auto_Function(&auto_function);
                     fields::Deactivate_Help_List();
                     COLONY::Reset_Mouse_Picture();
@@ -897,7 +897,7 @@ namespace RACESCRN {
                             break;
                         } else if (active_action_field == btn_report) {
                             JIM::Bill_Picture_To_Mouse(g_mouse_seg);
-                            ERIC::Fast_Fade_Out();
+                            ERIC::Fast_Fade_Out(owner);
                             Update_Spy_Stuff(owner.world, race_display_data);
                             RACERPRT::Race_Report_Screen(owner, owner.world.players[target_player_idx].id);
                             RUSS::Mox_Update(owner);

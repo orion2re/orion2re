@@ -226,7 +226,7 @@ namespace MULTPLAY {
 
         fields::Clear_Fields();
         Load_MP_Setup_Pictures(owner);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         fonts::Load_Palette(0xB /* LBX_PALETTE_ENTRY */, 0, 0xFF);
         palette::Set_Palette_Changes(0, 0xFF);
@@ -242,7 +242,7 @@ namespace MULTPLAY {
         animate::Draw(0, 0, MOX::mp_screen->pic);
         palette::Clear_Palette_Changes(0, 0xFF);
         RUSS::Mox_Sync_Update(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         video::Set_Page_Back();
         animate::Draw(0, 0, MOX::mp_screen->pic);

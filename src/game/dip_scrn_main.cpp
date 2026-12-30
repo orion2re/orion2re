@@ -1104,7 +1104,7 @@ namespace DIP_SCRN {
         current_ambassador = player;
 
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         fields::Set_Input_Delay(1);
         fields::Clear_Fields();
@@ -1166,13 +1166,13 @@ namespace DIP_SCRN {
         }
 
         JIM::jim_current_stream = -1;
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
         fields::Deactivate_Auto_Function();
         fields::Clear_Fields();
         file_ani::Reset_File_Animation_Buffer();
         RUSS::Release_All_Blocks(MOX::screen_seg);
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
     }
 
     void Npc_Diplomacy_Screen(game::s_game& owner, game::id_player player, int8_t is_sneak_attack) {
@@ -1192,7 +1192,7 @@ namespace DIP_SCRN {
         current_ambassador = player;
         old_response_message = -1;
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fields::Set_Input_Delay(1);
         fields::Clear_Fields();
         video::Set_Refresh_Stencil();
@@ -1367,9 +1367,9 @@ namespace DIP_SCRN {
         file_ani::Reset_File_Animation_Buffer();
         RUSS::Release_All_Blocks(MOX::screen_seg);
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         JIM::jim_current_stream = -1;
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
     }
 
     void Draw_Diplomacy_Synch_Mode(game::s_game& owner) {

@@ -1980,9 +1980,9 @@ namespace EVENTS {
             file_ani::Reset_File_Animation_Buffer();
             if (MOX::settings.show_gnn_report == 1) {
                 ERIC::Set_Fade_Percent(0);
-                ERIC::Fast_Fade_Out();
+                ERIC::Fast_Fade_Out(owner);
             }
-            JIM::Play_Background_Music();
+            JIM::Play_Background_Music(owner);
             MOX::auto_turn_exit = 1;
             RUSS::Release_All_Blocks(MOX::screen_seg);
             MOX2::Put_Auto_Function(&EVENTS::jim_saved_autofunction);
@@ -2255,7 +2255,7 @@ namespace EVENTS {
             }
             if (MOX::settings.show_gnn_report == 1) {
                 if (current_event == 0) {
-                    Start_Main_Event();
+                    Start_Main_Event(owner);
                     event_display_seg = 0;
                     Get_Event_Message(world, 0, (int16_t)(game_random::Random(world, 4) - 1),
                         {.named_player = game::NO_PLAYER, .other_race = game::NO_PLAYER}, event_message, sizeof(event_message));
@@ -2552,7 +2552,7 @@ namespace EVENTS {
         return strength;
     }
 
-    void __cdecl Start_Main_Event() {
+    void Start_Main_Event(game::s_game& owner) {
         fields::Deactivate_Help_List();
         fields::Enable_Draw_All_Fields();
         graphics::Reset_Window();
@@ -2562,7 +2562,7 @@ namespace EVENTS {
         mouse::Set_Mouse_List(&event_blank_mouse, 1);
         JIM::Play_Streaming_Music(0x76, -1, 1);
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fields::Set_Input_Delay(1);
         fields::Clear_Fields();
         video::Set_Refresh_Stencil();

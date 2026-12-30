@@ -1219,7 +1219,7 @@ namespace MAINSCR {
         fields::Disable_Draw_All_Fields();
         video::Set_Refresh_Stencil();
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         RUSS::Mox_Update(owner);
 
         fonts::Load_Palette(0, 0, 255);
@@ -1259,7 +1259,7 @@ namespace MAINSCR {
         }
 
         if (!skip_fade_in) {
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             RUSS::Mox_Update(owner);
         }
 
@@ -2489,14 +2489,14 @@ namespace MAINSCR {
 
     void Redraw_Main_Screen(game::s_game& owner, uint8_t redraw_full) {
         if (redraw_full != 0) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             video::Set_Page_Off();
             graphics::Fill(0, 0, 649 /* 0x289 */, 479 /* 0x1df */, 0);
             RUSS::Mox_Sync_Update(owner);
             video::Set_Refresh_Full();
             video::Set_Page_Off();
             Draw_Main_Screen_Filled(owner.world, 1);
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             video::Set_Refresh_Stencil();
 
             if (MOVEBOX::Fleet_Box_Selected()) {

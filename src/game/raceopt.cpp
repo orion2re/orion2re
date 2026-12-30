@@ -180,7 +180,7 @@ namespace raceopt {
         char message_line[100];
 
         MOX2::Get_Auto_Function(&previous_auto_function);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(9, 0, 255);
         Convert_Player_To_Flags_EM(traits);
         struct_::Copy_Structure(baseline_flags, traits, sizeof(baseline_flags));
@@ -226,7 +226,7 @@ namespace raceopt {
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
         RUSS::Mox_Sync_Update(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         KEN::Ken_Get_Text_Message(77, message_line, sizeof(message_line));
         strlcpy(message_text, message_line, sizeof(message_text));

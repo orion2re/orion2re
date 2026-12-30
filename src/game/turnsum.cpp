@@ -124,7 +124,7 @@ namespace TURNSUM {
         if (MOX::return_screen == SCREEN_REPORTS) {
             g_turn_message_ix = 0;
         } else {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             fonts::Load_Palette(0, 0, 0xFF);
             BILL::Turn_Off_Palettes(0, 0xFF);
         }
@@ -176,7 +176,7 @@ namespace TURNSUM {
                 video::Copy_Off_To_Back();
                 palette::Clear_Palette_Changes(0, 0xFF);
                 RUSS::Mox_Sync_Update(owner);
-                ERIC::Fast_Fade_In();
+                ERIC::Fast_Fade_In(owner);
 
                 bool full_draw_requested = false;
 

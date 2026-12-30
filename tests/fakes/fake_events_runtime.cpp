@@ -145,12 +145,12 @@ namespace mouse {
 
 namespace JIM {
     void Play_Streaming_Music(int16_t, int16_t, int16_t) {}
-    void Play_Background_Music() { ++TEST_EVENTS::background_music_calls; }
+    void Play_Background_Music(game::s_game&) { ++TEST_EVENTS::background_music_calls; }
 } // namespace JIM
 
 namespace ERIC {
     void Set_Fade_Percent(int16_t) {}
-    void Fast_Fade_Out() {}
+    void Fast_Fade_Out(game::s_game&) {}
 } // namespace ERIC
 
 namespace fonts {

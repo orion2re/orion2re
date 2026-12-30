@@ -38,10 +38,10 @@ namespace ERIC {
     uint16_t __cdecl Get_Fade_Percent();
 
     /* Quickly fades the current palette in to full brightness. */
-    void __cdecl Fast_Fade_In();
+    void Fast_Fade_In(game::s_game& owner);
 
     /* Quickly fades the current palette out to black. */
-    void __cdecl Fast_Fade_Out();
+    void Fast_Fade_Out(game::s_game& owner);
 
     /* Returns whether the next screen transition should fade to the colony palette. */
     bool __cdecl Fast_Fade_Out_Needed_For_Colony_Palette();

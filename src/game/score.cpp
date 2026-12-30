@@ -337,7 +337,7 @@ namespace SCORE {
 
         } while (!exit_screen);
 
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         MOX::current_screen = MOX::return_screen;
         fields::Clear_Fields();
         fields::Deactivate_Auto_Function();
@@ -538,7 +538,7 @@ namespace SCORE {
 
         fields::Disable_Draw_All_Fields();
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         video::Set_Page_Off();
         graphics::Fill(0, 0, 639, 479, 0);
         RUSS::Mox_Sync_Update(owner);
@@ -558,7 +558,7 @@ namespace SCORE {
         Draw_Hall_Of_Fame_Screen();
 
         palette::Clear_Palette_Changes(0, 255);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         video::Copy_Off_To_Back();
         RUSS::Mox_Sync_Update(owner);
         fields::Enable_Draw_All_Fields();

@@ -388,7 +388,7 @@ namespace MOX2 {
         fonts::Load_Palette(5, 0, 0xFF);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "mox2: background music requested");
         RUSS::Mox_Update(owner);
         MOX2::Set_Game_Random_Seed(owner.world);

@@ -48,7 +48,7 @@ namespace JIM {
             platform::Toggle_Pages_Stub(owner);
             darken_palette_value = 0;
 
-            skip_requested = palstore::Slow_Fade_In();
+            skip_requested = palstore::Slow_Fade_In(owner);
 
             int16_t end_delay_counter = 15;
             mouse::Set_Mouse_List(&logo_mouse_list, 1);
@@ -92,7 +92,7 @@ namespace JIM {
 
         // Second Logo (Master of Orion / Microprose)
         if (skip_requested == 0) {
-            Logo_Fadeout();
+            Logo_Fadeout(owner);
             video::Set_Page_Off();
             graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
 
@@ -106,7 +106,7 @@ namespace JIM {
             platform::Toggle_Pages_Stub(owner);
 
             user_interrupted = false;
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             mouse::Set_Mouse_List(&logo_mouse_list, 1);
 
             while (!user_interrupted) {
@@ -141,7 +141,7 @@ namespace JIM {
 
         allocate::Pop_Block(MOX::global_screen_seg);
         file_ani::Reset_File_Animation_Buffer();
-        Logo_Fadeout();
+        Logo_Fadeout(owner);
         RUSS::Mox_Update(owner);
 
         video::Set_Page_Off();
@@ -153,24 +153,24 @@ namespace JIM {
         }
     }
 
-    void __cdecl Logo_Fadeout() {
+    void Logo_Fadeout(game::s_game& owner) {
         video::Set_Refresh_Full();
 
         for (int16_t current_fade = darken_palette_value; current_fade <= 100; current_fade += 10) {
             palstore::Darken_Palette((int32_t)current_fade);
             video::Submit_Palette();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
 
         video::Set_Page_Back();
         graphics::Fill(0, 0, 639, 479, 0);
         video::Copy_Back_To_Off();
         palette::Clear_Palette_Changes(0, 255);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         video::Set_Refresh_Stencil();
     }
 
-    void Play_Background_Music() {
+    void Play_Background_Music(game::s_game& owner) {
         if (MOX::settings.music_on != 1) {
             return;
         }
@@ -187,7 +187,7 @@ namespace JIM {
             int16_t current_volume;
             do {
                 current_volume = (int16_t)sound::Get_Stream_Volume();
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             } while (current_volume > 0);
         }
 
@@ -371,7 +371,7 @@ namespace JIM {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
     }
 
-    void __cdecl Play_Combat_Music() {
+    void Play_Combat_Music(game::s_game& owner) {
         if (MOX::settings.music_on == 1) {
             jim_old_music_id = -1;
             sound::Fade_Stream_Down(35);
@@ -380,7 +380,7 @@ namespace JIM {
                 int16_t current_volume;
                 do {
                     current_volume = (int16_t)sound::Get_Stream_Volume();
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(owner);
                 } while (current_volume > 0);
             }
 

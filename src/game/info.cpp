@@ -536,7 +536,7 @@ namespace INFO {
 
         palette::Save_Palette();
         fields::Clear_Fields();
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         video::Set_Page_Off();
         video::Set_Refresh_Stencil();
 
@@ -1480,7 +1480,7 @@ namespace INFO {
             palette::Clear_Palette_Changes(0, 0xFF);
             RUSS::Mox_Sync_Update(owner);
             BILL::Turn_Off_Palettes(0, 0xFF);
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
         } else {
             fade::Blinds_Fade(owner, 0, 0, 639, 479, 3);
         }

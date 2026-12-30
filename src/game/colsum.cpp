@@ -159,7 +159,7 @@ namespace COLSUM {
         fields::Deactivate_Auto_Function();
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             graphics::Fill(0, 0, 639, 479, 0);
         }
 
@@ -187,7 +187,7 @@ namespace COLSUM {
         fields::Draw_Visible_Fields();
         RUSS::Mox_Sync_Update(owner);
         COLONY::full_draw = 0;
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         video::Set_Refresh_Stencil();
         COLSUM::Update_Col_List(world);

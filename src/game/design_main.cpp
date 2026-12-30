@@ -316,7 +316,7 @@ namespace DESIGN {
             Add_Design_Buttons(owner.world);
             fields::Disable_Draw_All_Fields();
             video::Set_Refresh_Full();
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             fonts::Load_Palette(4, 0, 0xFF);
             palette::Set_Palette_Changes(0, 0xFF);
             KEN::Load_Player_Ship_Palette(owner.world, factions::From_Player(MOX::local_player));
@@ -326,7 +326,7 @@ namespace DESIGN {
             Draw_Design_Screen(owner);
             palette::Clear_Palette_Changes(0, 0xFF);
             RUSS::Mox_Sync_Update(owner);
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             fields::Enable_Draw_All_Fields();
             MOX::first_design_screen_call = 0;
             graphics::Reset_Window();
@@ -497,7 +497,7 @@ namespace DESIGN {
                 fields::Clear_Fields();
                 MOX::reloaded_ship_palette = 0;
                 if (MOX::current_screen != SCREEN_DESIGN) {
-                    JIM::Play_Background_Music();
+                    JIM::Play_Background_Music(owner);
                 }
                 return;
             }

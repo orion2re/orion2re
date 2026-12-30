@@ -950,7 +950,7 @@ namespace PLNTSUM {
 
         fields::Assign_Auto_Function(Draw_Mini_Planet_Summary_Screen, 1);
         fields::Clear_Fields();
-        MISC::Fade_To_Black();
+        MISC::Fade_To_Black(owner);
         fonts::Load_Palette(6, 0, 254 /* 0xfe */);
 
         Allocate_Space_For_Summary_Screen();
@@ -1055,7 +1055,7 @@ namespace PLNTSUM {
                     video::Set_Page_Off();
                     Draw_Mini_Planet_Summary_Screen(owner);
                     video::Copy_Off_To_Back();
-                    ERIC::Fast_Fade_In();
+                    ERIC::Fast_Fade_In(owner);
                     fade_flag = 0;
                 } else {
                     video::Set_Page_Off();
@@ -1070,7 +1070,7 @@ namespace PLNTSUM {
         fields::Disable_Draw_All_Fields();
         video::Set_Refresh_Stencil();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        MISC::Fade_To_Black();
+        MISC::Fade_To_Black(owner);
         fields::Enable_Draw_All_Fields();
         MOX::scroll_bar = nullptr;
         if (MOVEBOX::Fleet_Box_Selected() && last_ship_moved != game::NO_SHIP) {

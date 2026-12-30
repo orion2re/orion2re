@@ -138,7 +138,7 @@ namespace MAINSCR {
                     fields::Clear_Fields();
                     MAINSCR::Clear_Main_Screen_Fields(world);
                     MAINSCR::Add_Cheats();
-                    ERIC::Fast_Fade_Out();
+                    ERIC::Fast_Fade_Out(owner);
                     MAINSCR::Add_Map_Fields(owner);
 
                     if (MOVEBOX::Fleet_Box_Selected()) {

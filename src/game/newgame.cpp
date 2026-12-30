@@ -54,7 +54,7 @@ namespace NEWGAME {
         int16_t result = 0;
 
         mouse::Set_Mouse_List(&COLGCBT::mouse_list_blank, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(9, 0, 0xff);
 
         if (MOX::game_type == 0 || MOX::game_type == 1) {
@@ -76,7 +76,7 @@ namespace NEWGAME {
         palette::Clear_Palette_Changes(0, 0xff);
 
         bool exit_screen = false;
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
         while (!exit_screen) {

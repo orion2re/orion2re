@@ -132,8 +132,8 @@ namespace TECH {
         owner.world.players.at(MOX::local_player.id).current_research_field = 0;
         owner.world.players.at(MOX::local_player.id).research_breakthrough = 0;
         TECH::_Tech_Select(owner, 0);
-        ERIC::Fast_Fade_Out();
-        TECH::Reset_Screen();
+        ERIC::Fast_Fade_Out(owner);
+        TECH::Reset_Screen(owner);
     }
 
     void _Tech_Select(game::s_game& owner, uint8_t changing_tech) {
@@ -319,7 +319,7 @@ namespace TECH {
                 JIM::Bill_Picture_To_Mouse(tech_select_lbx_images[8]);
             }
 
-            ERIC::Fast_Fade_In();
+            ERIC::Fast_Fade_In(owner);
             palette::Reset_Cycle_Palette_Color();
             fields::Clear_Mouse_Buffer();
 
@@ -1137,13 +1137,13 @@ namespace TECH {
         MOX::current_screen = MOX::return_screen;
     }
 
-    void __cdecl Reset_Screen() {
+    void Reset_Screen(game::s_game& owner) {
         palette::Restore_Palette();
         BILL::Turn_Off_Palettes(0, 0xff);
         palette::Clear_Palette_Changes(0, 0xff);
         fields::Deactivate_Help_List();
         COLONY::Reset_Mouse_Picture();
         file_ani::Reset_File_Animation_Buffer();
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
     }
 } // namespace TECH

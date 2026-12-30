@@ -595,7 +595,7 @@ namespace OFFICER {
         MOX::draw_officer_to_back = 1;
 
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         fonts::Load_Palette(8, 0, 0xFF);
         palette::Set_Palette_Changes(0, 0xFF);
@@ -612,7 +612,7 @@ namespace OFFICER {
         RUSS::Mox_Sync_Update(owner);
 
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         fields::Enable_Draw_All_Fields();
     }
@@ -819,7 +819,7 @@ namespace OFFICER {
 
         SYS::Clear_System_Display_Loaded_Flag();
         palette::Clear_Palette_Changes(0, 0xFF);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         if (MOX::previous_screen == SCREEN_COLONY) {
             MOX::officer_scrn_type = LEADER_TYPE_COLONY;

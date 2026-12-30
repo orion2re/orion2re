@@ -33,7 +33,7 @@ namespace ANTAROOM {
         mouse::Set_Mouse_List(antaran_room_blank_mouse, 1);
         JIM::Play_Streaming_Music(120, -1, 1);
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fields::Clear_Fields();
         video::Set_Refresh_Stencil();
 
@@ -69,9 +69,9 @@ namespace ANTAROOM {
         fields::Clear_Fields();
         file_ani::Reset_File_Animation_Buffer();
         mouse::Set_Mouse_List(antaran_room_blank_mouse, 1);
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
         ERIC::Set_Fade_Percent(0);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         RUSS::Release_All_Blocks(MOX::screen_seg);
         MOX2::Put_Auto_Function(&EVENTS::jim_saved_autofunction);

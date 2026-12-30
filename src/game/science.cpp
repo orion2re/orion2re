@@ -38,7 +38,7 @@ namespace SCIENCE {
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);
         COLONY::Reset_Mouse_Picture();
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
     }
 
     void Show_Off_Artifact_Tech(game::s_game& owner, uint16_t tech_idx, game::id_planet planet_idx) {
@@ -66,7 +66,7 @@ namespace SCIENCE {
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);
         COLONY::Reset_Mouse_Picture();
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
     }
 
     void __cdecl Update_Science_Anims(int32_t unused_arg, uint8_t draw_multi_anim, uint8_t draw_anim_2, uint8_t draw_anim_1) {
@@ -109,7 +109,7 @@ namespace SCIENCE {
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);
         COLONY::Reset_Mouse_Picture();
-        JIM::Play_Background_Music();
+        JIM::Play_Background_Music(owner);
     }
 
     void Science_Room(game::s_game& owner, char* intro_animation_name, uint16_t discovery_count, int16_t* discovery_data, char* footer_text) {
@@ -166,7 +166,7 @@ namespace SCIENCE {
         fonts::Set_Outline_Color(0, 0xF0);
         fonts::Set_Font_Style_Outline(4, &SCIENCE::science_normal_color);
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         file_ani::Open_Multi_File_Animation(intro_animation_name, 0, 1);
         fields::Add_Hidden_Field(0, 0, 0x27F, 0x1DF, "", 0);
@@ -435,6 +435,6 @@ namespace SCIENCE {
 
         decoded_text[0] = '\0';
         fields::Clear_Fields();
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
     }
 } // namespace SCIENCE

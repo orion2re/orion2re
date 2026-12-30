@@ -51,7 +51,7 @@ namespace NEXTTURN {
 
         if (MOX::game_type != 2 && MOX::game_type != 3 && RUSS::all_ai_game == 0) {
             if (COLCALC::N_Living_Human_Players(world) < 1) {
-                ERIC::Fast_Fade_Out();
+                ERIC::Fast_Fade_Out(owner);
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 0x27f, 0x1df, 0);
                 RUSS::Mox_Sync_Update(owner);
@@ -63,7 +63,7 @@ namespace NEXTTURN {
             } else {
                 if (COLCALC::N_Living_Players(world) < 2) {
                     const auto winner = Get_Winner(world);
-                    ERIC::Fast_Fade_Out();
+                    ERIC::Fast_Fade_Out(owner);
                     ERIC::Play_Normal_Win_Flic(owner);
                     if (winner != game::NO_PLAYER) SCORE::End_Of_Game_Hi_Score(owner, winner);
                     MOX::current_screen = SCREEN_MAIN_MENU;

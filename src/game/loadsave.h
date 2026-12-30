@@ -102,7 +102,7 @@ namespace LOADSAVE {
     void __cdecl Draw_Popup_Pic1();
     void __cdecl Draw_Popup_Pic2();
 
-    void __cdecl Set_Music_For_Game_Popup();
+    void Set_Music_For_Game_Popup(game::s_game& owner);
 
     void __cdecl Set_Sound_For_Game_Popup(char play_sound_effect);
 

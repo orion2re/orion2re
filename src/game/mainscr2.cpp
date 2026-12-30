@@ -148,7 +148,7 @@ namespace MAINSCR2 {
             MAINSCR::Clear_Main_Screen_Fields(owner.world);
             MAINSCR::Update_Star_Owners(owner.world);
             SHIPS::Build_Ship_Icons(owner.world);
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
             MAINSCR::Add_Map_Fields(owner);
             MAINSCR::Fade_Into_Main_Screen(owner);
         }

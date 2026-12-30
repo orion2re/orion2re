@@ -805,7 +805,7 @@ namespace MAPGEN {
 
             if (work.maps_to_generate == 1) {
                 if (ERIC::Get_Fade_Percent() != 0) {
-                    ERIC::Fast_Fade_In();
+                    ERIC::Fast_Fade_In(owner);
                 }
                 video::Set_Page_Back();
                 RUSS::Mox_Update(owner);

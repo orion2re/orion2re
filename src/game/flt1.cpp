@@ -489,7 +489,7 @@ namespace FLT1 {
         MOX::draw_fleet_screen_to_back = 1;
 
         mouse::Set_Mouse_List(&MOX::mouse_list_none, 1);
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
         fonts::Load_Palette(8, 0, 255);
         palette::Set_Palette_Changes(0, 255);
 
@@ -509,7 +509,7 @@ namespace FLT1 {
         palette::Clear_Palette_Changes(0, 255);
         RUSS::Mox_Sync_Update(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         fields::Enable_Draw_All_Fields();
 
         do {

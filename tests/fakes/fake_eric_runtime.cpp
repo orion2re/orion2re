@@ -265,10 +265,10 @@ namespace video {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {
+    void Mox_Update(game::s_game&) {
     }
 
-    void __cdecl Mox_Sync_Update() {
+    void Mox_Sync_Update(game::s_game&) {
         video::Publish_Off_Page();
     }
 }

@@ -319,7 +319,7 @@ namespace COLONY {
         video::Set_Refresh_Stencil();
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
-            ERIC::Fast_Fade_Out();
+            ERIC::Fast_Fade_Out(owner);
         }
 
         Update_Colony_Palette(world);
@@ -337,7 +337,7 @@ namespace COLONY {
         fields::Assign_Auto_Function(Draw_Colony_Screen, 1);
         graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
         Draw_Colony_Screen(owner);
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
         video::Set_Refresh_Stencil();
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
         Do_Informational_And_Decision_Popups(owner);

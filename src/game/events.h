@@ -149,7 +149,7 @@ namespace EVENTS {
     void Check_For_Event(game::s_game& owner);
 
     /** Initializes the event-report screen state, music, and drawing hooks. */
-    void __cdecl Start_Main_Event();
+    void Start_Main_Event(game::s_game& owner);
 
     extern s_colors event_normal_colors;
 

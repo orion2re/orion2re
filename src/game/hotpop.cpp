@@ -7,7 +7,7 @@ namespace HOTPOP {
     s_animation_header* grid_background[4];
 
     void Fade_Into_Hotseat_Screen(game::s_game& owner) {
-        ERIC::Fast_Fade_Out();
+        ERIC::Fast_Fade_Out(owner);
 
         fonts::Load_Palette(11, 0, 255);
         palette::Set_Palette_Changes(0, 255);
@@ -22,7 +22,7 @@ namespace HOTPOP {
         palette::Clear_Palette_Changes(0, 255);
         RUSS::Mox_Sync_Update(owner);
 
-        ERIC::Fast_Fade_In();
+        ERIC::Fast_Fade_In(owner);
 
         video::Set_Page_Back();
         animate::Draw(0, 0, HOTPOP::grid_background[0]);
