@@ -10,45 +10,34 @@
 #include "game/ship_ids.h"
 
 namespace {
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        return rows;
-    }();
-    test_stars::Slots<MAX_STARS> stars;
-    auto& players = game::current_state.players;
-    test_colonies::Slots<MAX_COLONIES> colonies;
-
     int16_t spawn_count;
     int move_attempt_count;
 }
 
 namespace TEST_AIMOVE {
-    game::s_game_state* World_() {
-        return &game::current_state;
-    }
+    void Reset_(game::s_game_state& world) {
+        game::Reset_Stars(world);
+        world.players = ::player_roster::Make_Roster();
+        game::Reset_Colonies(world);
+        game::Reset_Planets(world);
 
-    void Reset_() {
-        stars.Reset();
-        players = ::player_roster::Make_Roster();
-        colonies.Reset();
-        test_planets::Reset(0);
-
-        ship_slots::Resize(game::current_state, 1);
-        game::current_state.next_ship_id = 90001;
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 90001;
+        auto ships = test_ships::Rows(world);
         ships.Set_Key_At_Row(0, game::id_ship{90000});
-        test_stars::Resize(2);
-        test_stars::Reset(2);
-        stars[1].x = 30;
-        game::current_state.player_count = 1;
+        test_stars::Resize(2, world);
+        test_stars::Record(1, world).x = 30;
+        world.player_count = 1;
         AIMOVE::rules.eel_spawn_frequency = 30;
         AIMOVE::rules.max_eels = 4;
         ships[0].owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL);
         ships[0].status = 0;
-        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(game::current_state.stars)));
+        ships[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::at_star, 0, std::ssize(world.stars)));
         ships[0].d.speed = 1;
-        colonies[0].owner = legacy_world::Decode_Player_Slot(0);
-        colonies[0].planet_id = game::id_planet{0};
-        test_planets::Record(0).star_id = game::id_star{static_cast<uint32_t>(1)};
+        auto& colony = test_colonies::Record(0, world);
+        colony.owner = legacy_world::Decode_Player_Slot(0);
+        colony.planet_id = game::id_planet{0};
+        test_planets::Record(0, world).star_id = game::id_star{1};
         spawn_count = 0;
         move_attempt_count = 0;
     }
@@ -57,23 +46,21 @@ namespace TEST_AIMOVE {
         return spawn_count;
     }
 
-    uint16_t Spawned_Eel_Timer_() {
-        return ships[1].d.date_of_design;
-    }
-
-    void Set_Wandering_Eel_Count_(int16_t count) {
-        ship_slots::Resize(game::current_state, count);
+    void Set_Wandering_Eel_Count_(game::s_game_state& world, int16_t count) {
+        ship_slots::Resize(world, count);
+        auto ships = test_ships::Rows(world);
         for (int16_t i = 1; i < count; ++i) {
-            ships.Set_Key_At_Row(i, game::id_ship{game::current_state.next_ship_id++});
+            ships.Set_Key_At_Row(i, game::id_ship{world.next_ship_id++});
             ships[i].owner = factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL);
             ships[i].status = 4;
             ships[i].d.speed = 1;
         }
     }
 
-    void Set_Npc_(int8_t owner, uint8_t strategic_speed) {
-        ships[0].owner = factions::From_Legacy(owner);
-        ships[0].d.speed = strategic_speed;
+    void Set_Npc_(game::s_game_state& world, int8_t owner, uint8_t strategic_speed) {
+        auto& ship = test_ships::Rows(world)[0];
+        ship.owner = factions::From_Legacy(owner);
+        ship.d.speed = strategic_speed;
     }
 
     int Move_Attempt_Count_() {

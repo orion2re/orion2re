@@ -9,19 +9,14 @@
 #include "game/legacy_ids.h"
 #include "game/ship_location_queries.h"
 #include "game/ship_ids.h"
-#include "../fixtures/game_state.h"
 
 using legacy_world::Star_Id;
 
 DOCTEST_TEST_CASE("coverage counts do not wrap at the old byte boundary") {
-    test::s_game_state game_state;
-    test_stars::Resize(52);
     for (int16_t count : {0, 1, 255, 256, 257}) {
         AIDATA::s_state ai;
         s_settings settings{};
         settings.game_difficulty = GAME_DIFFICULTY_AVERAGE;
-        auto& stars = game_state.stars;
-        for (auto& star : stars) star.wormhole_star_id = game::NO_STAR;
         std::vector<s_colony> colonies(257);
         game::s_game_state roster;
         auto& player = roster.players[0];
@@ -33,8 +28,7 @@ DOCTEST_TEST_CASE("coverage counts do not wrap at the old byte boundary") {
             game::Create_Planet(roster, { .star_id = game::id_star{static_cast<uint32_t>(static_cast<int16_t>(i / 5))}});
             if (i < static_cast<uint32_t>(count)) game::Create_Colony(roster, colonies[i]);
         }
-        for (uint32_t i = 0; i < 52; ++i) test_stars::Set(i, stars[i], roster);
-        int16_t star_count = 52;
+        for (uint32_t i = 0; i < 52; ++i) test_stars::Record(i, roster).wormhole_star_id = game::NO_STAR;
         auto& world = roster;
         AIDATA::Compute_Star_Player_Range_Info(&ai, &world);
         DOCTEST_CHECK(ai.stars.at(Star_Id(0)).neighborhood.per_player[0].covering_colony_count == (uint32_t)count);
@@ -79,7 +73,7 @@ DOCTEST_TEST_CASE("historical ship locations decode orbit, transit, and Antares"
 DOCTEST_TEST_CASE("location compatibility preserves transit kind without exposing offset arithmetic") {
     s_ship_data ship{};
     ship.status = 1;
-    ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 9, std::ssize(game::current_state.stars)));
+    ship.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 9, MAX_STARS));
     auto location = ships::Location(ship.position);
     DOCTEST_REQUIRE(location);
     DOCTEST_CHECK(location->kind == game::e_ship_location::in_flight);
@@ -93,7 +87,8 @@ DOCTEST_TEST_CASE("location compatibility preserves transit kind without exposin
 DOCTEST_TEST_CASE("a shared location tag does not imply a shared physical position") {
     s_ship_data first{};
     s_ship_data second{};
-    first.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, std::ssize(game::current_state.stars))); second.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, std::ssize(game::current_state.stars)));
+    first.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, MAX_STARS));
+    second.position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 3, MAX_STARS));
     first.x = 10;
     second.x = 20;
     DOCTEST_CHECK(ships::Same_Location(first.position, second.position));

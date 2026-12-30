@@ -14,7 +14,6 @@ namespace AIDATA { struct s_state; }
 namespace COLCALC {
     int16_t Planet_Max_Population_For_Player(const game::s_game_state& world, const s_planet_data* planet, game::id_player player);
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player, int16_t difficulty);
-    void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player, int16_t difficulty);
     void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony id, int16_t difficulty);
     void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony id);
     void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player, int16_t difficulty);
@@ -592,7 +591,6 @@ namespace COLCALC {
     // Explicit-world economy refresh used by detached gameplay operations.
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player);
     void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player);
-    void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player);
     void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player);
     void Pre_Import_Computing(game::s_game_state& world, game::id_colony id, s_colony* colony);
     void Update_Player_Stats(game::s_game_state& world, s_player* player);

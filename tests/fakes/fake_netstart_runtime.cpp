@@ -1,7 +1,6 @@
 #include "pch.h"
 
 namespace {
-    auto& players_ = game::current_state.players;
     uint8_t game_data_;
     int32_t selected_position_ = -1;
     int32_t state_when_position_sent_ = -1;
@@ -42,9 +41,9 @@ namespace NETMOX {
 } // namespace NETMOX
 
 namespace TEST_NETSTART {
-    void Reset_() {
-        game::current_state.creation_budget = {};
-        players_ = ::player_roster::Make_Roster();
+    void Reset_(game::s_game_state& world) {
+        world.creation_budget = {};
+        world.players = ::player_roster::Make_Roster();
         game_data_ = 0;
         selected_position_ = -1;
         state_when_position_sent_ = -1;
@@ -56,9 +55,9 @@ namespace TEST_NETSTART {
         MOX::local_player = game::id_player{0};
 
         MOX::settings = {};
-        game::current_state.player_count = 1;
-        players_[0].network_player_id = 17;
-        players_[0].objectives = PLAYER_OBJECTIVE_HUMAN;
+        world.player_count = 1;
+        world.players[0].network_player_id = 17;
+        world.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
         NETMOX::net = {};
         NETMOX::net.host_election_id = 17;
         NETMOX::net.net_host_id = 17;

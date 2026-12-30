@@ -1422,14 +1422,6 @@ namespace COLCALC {
         Do_Player_Colony_Calculations(owner, owner.world, player_key, difficulty);
     }
 
-    void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key) {
-        Do_Player_Colony_Post_Production(world, player_key, world.rules.game_difficulty);
-    }
-
-    void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
-        Do_Player_Colony_Post_Production(game::current_game, world, player_key, difficulty);
-    }
-
     static void Do_Player_Colony_Post_Production(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
         if (player_key.id >= MAX_PLAYERS) return;
         Pass_Out_Imports(owner, world, player_key, game::NO_COLONY, difficulty);
