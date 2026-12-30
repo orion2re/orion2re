@@ -960,7 +960,7 @@ namespace COLONY {
 
         if (Colony_Needs_Occupation_Policy(world.colonies.at(COLONY::colony_handle))) {
             OCPOLPUP::Occupation_Policy_Popup(owner, COLONY::colony_handle);
-            Col_Calc_Wrapper(world, COLONY::colony_handle);
+            Col_Calc_Wrapper(owner, COLONY::colony_handle);
             Show_Colony_Screen();
         }
 
@@ -1035,8 +1035,9 @@ namespace COLONY {
         }
     }
 
-    void Col_Calc_Wrapper(game::s_game_state& world, game::id_colony colony_idx) {
-        COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
+    void Col_Calc_Wrapper(game::s_game& owner, game::id_colony colony_idx) {
+        COLCALC::Recalculate_Colony_And_Player(owner, colony_idx);
+        auto& world = owner.world;
 
         if (COLONY::move_colonist != -1 && COLONY::field_mode == 1) {
             s_colony* colony = &world.colonies.at(colony_idx);
@@ -1063,7 +1064,7 @@ namespace COLONY {
                 COLONY::Drop_Military(owner);
             }
 
-            COLONY::Col_Calc_Wrapper(world, COLONY::colony_handle);
+            COLONY::Col_Calc_Wrapper(owner, COLONY::colony_handle);
         }
 
         COLONY::field_mode = 0;
@@ -1081,7 +1082,7 @@ namespace COLONY {
         world.colonies.at(COLONY::colony_handle).military[COLONY::move_colonist]++;
 
         Clear_Move_Military();
-        Col_Calc_Wrapper(world, COLONY::colony_handle);
+        Col_Calc_Wrapper(owner, COLONY::colony_handle);
         Reset_Field_Mode(owner);
     }
 
@@ -1510,7 +1511,7 @@ namespace COLONY {
         field_mode = 1;
         COLMOVE::Get_Cluster(owner, colony_handle, colonists);
         full_draw = 1;
-        Col_Calc_Wrapper(world, colony_handle);
+        Col_Calc_Wrapper(owner, colony_handle);
     }
 
     game::id_colony Get_Next_Colony(const game::s_game_state& world, game::id_colony current_idx, int16_t direction) {
@@ -1794,7 +1795,7 @@ namespace COLONY {
             world.players.at(MOX::local_player.id).bc += 100;
             return;
         } else {
-            COLONY::Col_Calc_Wrapper(world, COLONY::colony_handle);
+            COLONY::Col_Calc_Wrapper(owner, COLONY::colony_handle);
         }
     }
 

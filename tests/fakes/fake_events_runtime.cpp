@@ -279,7 +279,7 @@ namespace COLCALC {
     void __cdecl Colony_Calculation(game::id_colony) {
     }
 
-    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony) {
     }
 
     void __cdecl Player_Gets_Tech_App(s_player*, int16_t) {

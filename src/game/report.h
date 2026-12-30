@@ -106,7 +106,7 @@ namespace REPORT {
     uint8_t Display_Report(game::s_game& owner, game::id_player player_idx);
 
     /** Applies relocation orders to ships completed this turn. */
-    void Redirect_Newly_Built_Ships(game::s_game_state& state, game::id_player player_idx);
+    void Redirect_Newly_Built_Ships(game::s_game& owner, game::id_player player_idx);
 
     /** Checks whether the player must stop on a report before ending the turn. */
     uint8_t Must_Display_Reports(game::s_game& owner, game::id_player player_idx);

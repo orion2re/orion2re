@@ -175,7 +175,7 @@ DOCTEST_TEST_CASE("relocation consumes new-ship markers but sends only feasible 
         game::current_state.next_ship_id = 90001;
         test_ships::Rows(game::current_state).Set_Key_At_Row(0, game::id_ship{90000});
         test_ships::Rows(game::current_state)[0].just_built = 1;
-        REPORT::Redirect_Newly_Built_Ships(game::current_state, game::id_player{0});
+        REPORT::Redirect_Newly_Built_Ships(game::current_game, game::id_player{0});
         DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].just_built == 0));
         DOCTEST_CHECK(TEST_REPORT::move_attempts == 1);
         DOCTEST_CHECK(TEST_REPORT::move_calls == (allowed ? 1 : 0));

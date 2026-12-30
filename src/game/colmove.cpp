@@ -42,7 +42,7 @@ namespace COLMOVE {
             }
         }
 
-        COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
+        COLCALC::Recalculate_Colony_And_Player(owner, colony_idx);
         COLONY::Clear_Mouse_Picture(owner.world);
     }
 
@@ -306,9 +306,9 @@ namespace COLMOVE {
         }
 
         if (cluster_colony_n != source || !world.colonies.contains(source) || !world.colonies.contains(colony_idx)) return;
-        COLONY::Col_Calc_Wrapper(world, source);
+        COLONY::Col_Calc_Wrapper(owner, source);
         if (colony_idx != source) {
-            COLONY::Col_Calc_Wrapper(world, colony_idx);
+            COLONY::Col_Calc_Wrapper(owner, colony_idx);
             if (result.processed) {
                 Show_Transfer_Success(owner, source, colony_idx, result, transfer, pop_string);
                 if (world.colonies.contains(source)) COLCALC::Recalculate_Colony_And_Player(owner, source);

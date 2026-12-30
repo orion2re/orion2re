@@ -391,7 +391,7 @@ namespace COLONY {
 
     void Cleanup_Colony_Queue(game::s_game_state& world, game::id_colony colony_idx);
 
-    void Col_Calc_Wrapper(game::s_game_state& world, game::id_colony colony_idx);
+    void Col_Calc_Wrapper(game::s_game& owner, game::id_colony colony_idx);
 
     void __cdecl Reset_Field_Arrays();
 

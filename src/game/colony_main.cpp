@@ -785,7 +785,7 @@ namespace COLONY {
             if (MOX::local_player != player || !world.colonies.contains(colony_idx) ||
                 world.colonies.at(colony_idx).owner != player) return;
             if (approved) production::Apply_Purchase(world, quote);
-            COLONY::Col_Calc_Wrapper(world, colony_idx);
+            COLONY::Col_Calc_Wrapper(owner, colony_idx);
         } else {
             if (quote.status == purchase::unaffordable) {
                 const auto short_by = static_cast<int16_t>(uint16_t(quote.cost) - uint16_t(world.players.at(player.id).bc));
@@ -1028,7 +1028,7 @@ namespace COLONY {
         if (colony_fields[8] == field_val) {
             OCPOLPUP::Occupation_Policy_Popup(owner, colony_handle);
             Show_Colony_Screen();
-            Col_Calc_Wrapper(world, colony_handle);
+            Col_Calc_Wrapper(owner, colony_handle);
             return 1;
         }
 
@@ -1064,7 +1064,7 @@ namespace COLONY {
                 COLMOVE::Send_Cluster(owner, transport_result, -1);
             }
             Show_Colony_Screen();
-            Col_Calc_Wrapper(world, colony_handle);
+            Col_Calc_Wrapper(owner, colony_handle);
             return 1;
         }
 
@@ -1101,7 +1101,7 @@ namespace COLONY {
                 Show_Colony_Screen();
                 return 1;
             }
-            Col_Calc_Wrapper(world, colony_handle);
+            Col_Calc_Wrapper(owner, colony_handle);
             return 1;
         }
 

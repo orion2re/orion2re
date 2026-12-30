@@ -519,7 +519,7 @@ namespace REPORT {
         }
 
         if (displayed == 0) {
-            REPORT::Redirect_Newly_Built_Ships(owner.world, player_key);
+            REPORT::Redirect_Newly_Built_Ships(owner, player_key);
 
             if (displayed == 0) {
                 if (MOX::game_type >= 2 && MOX::game_type <= 3) {
@@ -833,7 +833,8 @@ namespace REPORT {
         return 0;
     }
 
-    void Redirect_Newly_Built_Ships(game::s_game_state& state, game::id_player player_key) {
+    void Redirect_Newly_Built_Ships(game::s_game& owner, game::id_player player_key) {
+        auto& state = owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         bool any_ships_redirected = false;
         for (int16_t row = 0; row < static_cast<int16_t>(state.ship_slots.size()); ++row) {
@@ -862,7 +863,7 @@ namespace REPORT {
         }
 
         if (any_ships_redirected) {
-            COLCALC::Do_Player_Colony_Calculations(state, player_key);
+            COLCALC::Do_Player_Colony_Calculations(owner, player_key);
         }
     }
 

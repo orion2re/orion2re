@@ -92,7 +92,7 @@ namespace EVENTS {
     void Determine_Event(game::s_game_state& state, uint8_t forced_event = 0);
 
 
-    void Event_Twiddle(game::s_game_state& state, const game::s_tech_grant_context& tech_grant,
+    void Event_Twiddle(game::s_game& owner, const game::s_tech_grant_context& tech_grant,
         const SHIPS::s_nonplayer_placement& placement);
 
     game::id_player Determine_Lucky_Players_Events(game::s_game_state& state);

@@ -129,8 +129,8 @@ DOCTEST_TEST_CASE("nonplayer event spawning, reproduction, routing and beast los
     AIMOVE::rules.eel_spawn_frequency = 30;
     AIMOVE::rules.max_eels = 4;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
     state.player_count = 2;
     state.stardate = 35123;
     state.next_star_id = 70000;
@@ -167,12 +167,14 @@ DOCTEST_TEST_CASE("nonplayer event spawning, reproduction, routing and beast los
 
     const auto sentinel = std::make_unique<game::s_game_state>();
     const auto live_before = std::make_unique<game::s_game_state>(*sentinel);
-    auto exhausted = std::make_unique<game::s_game_state>(state);
+    auto exhausted_owner = std::make_unique<game::s_game>();
+    auto* exhausted = &exhausted_owner->world;
+    *exhausted = state;
     exhausted->spare_ship_owners.fill(game::NO_OWNER);
     const auto exhausted_before = std::make_unique<game::s_game_state>(*exhausted);
     const SHIPS::s_nonplayer_placement placement{30, 33, 33};
 
-    EVENTS::Event_Twiddle(state, {}, placement);
+    EVENTS::Event_Twiddle(*owner, {}, placement);
     DOCTEST_REQUIRE(state.ship_slots[1] == parent);
     DOCTEST_CHECK(state.next_ship_id == offspring.id);
     const auto& spawned = state.ships.at(parent);
@@ -209,7 +211,7 @@ DOCTEST_TEST_CASE("nonplayer event spawning, reproduction, routing and beast los
     DOCTEST_REQUIRE(state.message_count[0] == 2);
     DOCTEST_CHECK(state.messages[1].View().msg_type == MSG_TYPE_EEL_SPAWNED);
 
-    EVENTS::Event_Twiddle(*exhausted, {}, placement);
+    EVENTS::Event_Twiddle(*exhausted_owner, {}, placement);
     DOCTEST_CHECK(!exhausted->ships.contains(parent));
     DOCTEST_CHECK(exhausted->next_ship_id == parent.id);
     DOCTEST_CHECK(exhausted->random_seed == 229283573u); // Placement still rolls before reservation failure.

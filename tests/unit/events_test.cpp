@@ -78,18 +78,18 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "freak accident does not kill a repla
     test_ships::Rows(state).Set_Key_At_Row(0, game::id_ship{90001});
     auto& event = state.events.records[EVENT_FREAK_ACCIDENT];
     event = {.player = game::id_player{0}, .status = 2, .target_id = 0, .amount = -1, .ship_target = game::id_ship{90000}};
-    EVENTS::Event_Twiddle(state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
     DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
     DOCTEST_CHECK((event.status == 3));
 
     event.status = 2;
     event.ship_target = game::NO_SHIP;
-    EVENTS::Event_Twiddle(state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
     DOCTEST_CHECK((test_ships::Rows(state)[0].status == 0));
 
     event.status = 2;
     event.ship_target = game::id_ship{90001};
-    EVENTS::Event_Twiddle(state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
     DOCTEST_CHECK((test_ships::Rows(state)[0].status == 5));
 }
 
@@ -110,7 +110,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "an accident imported without a ship 
     SERIAL::Reader_ reader(bytes.data(), writer.Length(), "accident event underflow");
     SERIAL::Read_Event(reader, state, event, type);
     SERIAL::Import_Event_Ship_Target(state, event, type);
-    EVENTS::Event_Twiddle(state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
     DOCTEST_CHECK(event.status == 3);
     DOCTEST_CHECK(event.ship_target == game::NO_SHIP);
     DOCTEST_CHECK(state.ships.at(replacement).status == 0);
@@ -483,7 +483,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "Computer Virus preserves unsigned co
         event.status = 2;
         event.player = legacy_world::Decode_Player_Slot(0);
 
-        EVENTS::Event_Twiddle(state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+        EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
 
         DOCTEST_CHECK((event.target_id == test_case.expected_loss));
         DOCTEST_CHECK((event.amount == 3));
@@ -552,7 +552,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_event_fixture, "failed Supernova resets planet envir
     event.star_target = game::id_star{0};
     event.amount = 1;
 
-    EVENTS::Event_Twiddle(state, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+    EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
 
     DOCTEST_CHECK((event.status == 5));
     for (const auto id : {colony_planet, game::id_planet{1}}) {

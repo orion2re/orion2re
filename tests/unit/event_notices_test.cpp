@@ -623,7 +623,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event scheduling uses the supplie
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaster and orbital damage in the supplied world") {
     constexpr game::id_player owner{0}, attacker{1};
-    auto quake = std::make_unique<game::s_game_state>();
+    auto quake_owner = std::make_unique<game::s_game>();
+    auto* quake = &quake_owner->world;
     quake->player_count = 2;
     quake->next_star_id = 70000;
     quake->next_planet_id = 71000;
@@ -638,7 +639,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     const s_colony_pop resident{.group = 0, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = owner};
     const s_colony_pop android{.group = POP::RACE_ANDROID, .profession = POP::PROF_WORKER, .assigned = true, .original_owner = owner};
     colony.pop[0] = resident;
-    auto accident = std::make_unique<game::s_game_state>(*quake);
+    auto accident_owner = std::make_unique<game::s_game>();
+    auto* accident = &accident_owner->world;
+    *accident = *quake;
     auto bombardment = std::make_unique<game::s_game_state>(*quake);
     quake->events.records[EVENT_EARTHQUAKE] = {.player = owner, .status = 1, .colony_target = keys.colony};
 
@@ -657,7 +660,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     const game::s_tech_grant_context context{};
     const SHIPS::s_nonplayer_placement placement{10, 10, 10};
 
-    EVENTS::Event_Twiddle(*quake, context, placement);
+    EVENTS::Event_Twiddle(*quake_owner, context, placement);
     DOCTEST_CHECK(colony.buildings[BUILDING_RESEARCH_LAB] == 0);
     DOCTEST_CHECK(colony.n_pops == 1);
     DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].status == 5);
@@ -665,7 +668,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     DOCTEST_CHECK(quake->events.records[EVENT_EARTHQUAKE].max_amount == 1);
     DOCTEST_CHECK(quake->random_seed == 2802067423u);
 
-    EVENTS::Event_Twiddle(*accident, context, placement);
+    EVENTS::Event_Twiddle(*accident_owner, context, placement);
     DOCTEST_CHECK(industrial_colony.n_pops == 3);
     for (int i = 0; i < industrial_colony.n_pops; ++i) DOCTEST_CHECK(POP::Is_Android(industrial_colony.pop[i]));
     DOCTEST_CHECK(accident->events.records[EVENT_INDUSTRIAL_ACCIDENT].status == 5);
@@ -707,7 +710,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     test::s_saved_value saved_virus{EVENTS::computer_virus};
     EVENTS::computer_virus = {1, 5};
 
-    auto first = std::make_unique<game::s_game_state>();
+    auto first_owner = std::make_unique<game::s_game>();
+    auto* first = &first_owner->world;
     first->player_count = 3;
     first->stardate = 35060;
     first->next_star_id = 70000;
@@ -735,7 +739,9 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     events[EVENT_SPACE_EEL] = {.status = 1, .star_target = keys.star};
     events[EVENT_WARP_BEAST] = {.player = initial_victim, .status = 2};
 
-    auto second = std::make_unique<game::s_game_state>(*first);
+    auto second_owner = std::make_unique<game::s_game>();
+    auto* second = &second_owner->world;
+    *second = *first;
     const auto pending_comet = events[EVENT_COMET];
     second->events.records = {};
     second->events.records[EVENT_COMET] = pending_comet;
@@ -745,7 +751,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
 
     const SHIPS::s_nonplayer_placement placement{10, 10, 10};
     const game::s_tech_grant_context tech_grant{};
-    EVENTS::Event_Twiddle(*first, tech_grant, placement);
+    EVENTS::Event_Twiddle(*first_owner, tech_grant, placement);
     DOCTEST_CHECK(events[EVENT_COMET].status == 6);
     DOCTEST_CHECK(events[EVENT_COMET].turn_count == 1);
     DOCTEST_CHECK(first->colonies.at(keys.colony).n_pops == 1);
@@ -763,12 +769,12 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "event progression preserves effec
     DOCTEST_CHECK(*second == *second_before);
 
     const auto first_after = std::make_unique<game::s_game_state>(*first);
-    EVENTS::Event_Twiddle(*second, tech_grant, placement);
+    EVENTS::Event_Twiddle(*second_owner, tech_grant, placement);
     DOCTEST_CHECK(second->colonies.at(keys.colony).n_pops == 0);
     DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 5);
     DOCTEST_CHECK(second->events.records[EVENT_COMET].turn_count == 0);
     DOCTEST_CHECK(second->random_seed == 2802067423u); // The reminder roll still runs after impact.
-    EVENTS::Event_Twiddle(*second, tech_grant, placement);
+    EVENTS::Event_Twiddle(*second_owner, tech_grant, placement);
     DOCTEST_CHECK(second->events.records[EVENT_COMET].status == 3);
     DOCTEST_CHECK(second->random_seed == 2802067423u);
     DOCTEST_CHECK(*first == *first_after);

@@ -69,7 +69,7 @@ namespace NEXTTURN {
         EVENTS::Determine_Event(world, EVENTS::force_event_type);
         SHIPMOVE::Unmark_Just_Built_AI_Ships(world);
         ERICNET::Do_All_Ships_XP_Check(world);
-        EVENTS::Event_Twiddle(world, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
+        EVENTS::Event_Twiddle(owner, MOX::Tech_Grant_Context(), SHIPS::Live_Nonplayer_Placement());
         Reconcile_After_Events(owner, MOX::local_player, MOX::game_type);
         if (MOX::game_type == 0 && RUSS::all_ai_game == 0) council::Check_For_Council_Meeting(owner);
 

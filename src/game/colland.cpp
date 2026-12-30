@@ -194,7 +194,7 @@ namespace COLLAND {
 
         if (COLONY::Colony_Needs_Occupation_Policy(world.colonies.at(COLONY::colony_handle))) {
             OCPOLPUP::Occupation_Policy_Popup(owner, COLONY::colony_handle);
-            COLONY::Col_Calc_Wrapper(world, COLONY::colony_handle);
+            COLONY::Col_Calc_Wrapper(owner, COLONY::colony_handle);
         }
 
         do {

@@ -134,7 +134,7 @@ namespace EVENTS {
         TEST_NEXTTURN::computer_virus_was_eligible = state.players[0].research_accumulated >= 10;
     }
 
-    void Event_Twiddle(game::s_game_state&, const game::s_tech_grant_context&, const SHIPS::s_nonplayer_placement&) {
+    void Event_Twiddle(game::s_game&, const game::s_tech_grant_context&, const SHIPS::s_nonplayer_placement&) {
         TEST_NEXTTURN::bookkeeping_order.emplace_back("events");
     }
 }

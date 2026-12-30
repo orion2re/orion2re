@@ -210,7 +210,7 @@ namespace OFFICER {
 }
 
 namespace COLCALC {
-    void Do_Player_Colony_Calculations(game::s_game_state&, game::id_player) {
+    void Do_Player_Colony_Calculations(game::s_game&, game::id_player) {
         ++TEST_REPORT::recalculation_calls;
     }
 
