@@ -9,31 +9,19 @@ using legacy_world::Ship_Id;
 using legacy_world::Player_Id;
 
 namespace {
-    auto& players = game::current_state.players;
-    test_stars::Slots<3> stars;
-    auto ships = []() {
-        auto rows = test_ships::Rows(game::current_state);
-        rows.resize(1);
-        return rows;
-    }();
-
-
-    game::s_game_state* World_() {
-        return &game::current_state;
-    }
-
-    void Prepare(AIDATA::s_state* ai) {
+    void Prepare(game::s_game_state& world, AIDATA::s_state* ai) {
         *ai = {};
-        players = ::player_roster::Make_Roster();
-        game::current_state.player_count = 1;
-        stars.Reset();
-        ships.assign(1, s_ship_data{.id = game::id_ship{0}});
-        ship_slots::Resize(game::current_state, 1);
-        game::current_state.next_ship_id = 1;
-        players[0].ship_speed = 3;
+        world.players = ::player_roster::Make_Roster();
+        world.player_count = 1;
+        game::Reset_Stars(world);
+        test_ships::Rows(world).assign(1, s_ship_data{.id = game::id_ship{0}});
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 1;
+        world.players[0].ship_speed = 3;
         for (uint32_t star = 0; star < 3; ++star) {
-            stars[star].x = 90 * star;
-            stars[star].wormhole_star_id = game::NO_STAR;
+            auto& record = test_stars::Record(star, world);
+            record.x = 90 * star;
+            record.wormhole_star_id = game::NO_STAR;
             ai->stars[Star_Id(star)].in_range = game::player_bitmap::From_Byte(1);
             ai->stars[Star_Id(star)].in_extended_range = game::player_bitmap::From_Byte(1);
         }
@@ -74,13 +62,14 @@ namespace struct_ {
 } // namespace struct_
 
 DOCTEST_TEST_CASE("intermediate route computations use the supplied AI workspace") {
+    game::s_game_state world;
     AIDATA::s_state first;
     AIDATA::s_state second;
-    Prepare(&first);
-    Prepare(&second);
+    Prepare(world, &first);
+    Prepare(world, &second);
     second.routes.direct.Store(Star_Id(0), Star_Id(1), Player_Id(0), 7);
-    auto first_route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
-    auto second_route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&second, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
+    auto first_route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
+    auto second_route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&second, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
     DOCTEST_REQUIRE(first_route);
     DOCTEST_REQUIRE(second_route);
     DOCTEST_CHECK(first_route->turns == 4);
@@ -89,7 +78,7 @@ DOCTEST_TEST_CASE("intermediate route computations use the supplied AI workspace
     DOCTEST_CHECK(second_route->next_star == Star_Id(1));
 
     first.routes.direct.Store(Star_Id(0), Star_Id(1), Player_Id(0), 8);
-    first_route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
+    first_route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
     DOCTEST_REQUIRE(first_route);
     DOCTEST_CHECK(first_route->turns == 4);
     DOCTEST_CHECK(first.routes.intermediate.size() == 1);
@@ -97,9 +86,7 @@ DOCTEST_TEST_CASE("intermediate route computations use the supplied AI workspace
 }
 
 DOCTEST_TEST_CASE("intermediate routes and wormhole departures use the supplied sparse roster") {
-    AIDATA::s_state ai;
-    Prepare(&ai);
-    ai = {};
+    AIDATA::s_state ai{};
     game::s_game_state state;
     state.next_star_id = 90000;
     const auto source = *game::Create_Star(state, {.x = 120});
@@ -108,8 +95,7 @@ DOCTEST_TEST_CASE("intermediate routes and wormhole departures use the supplied 
     std::ranges::reverse(state.star_order);
     state.star_order_sorted = false;
     auto& world = state;
-    const auto copied_rows = ships.Copy_Rows();
-    test_ships::Rows(state).assign(copied_rows.begin(), copied_rows.end());
+    test_ships::Rows(state).assign(1, s_ship_data{.id = game::id_ship{0}});
     test_ships::Rows(state).resize(2);
     ship_slots::Resize(state, 2);
     const game::id_ship routed_ship{120000};
@@ -144,7 +130,10 @@ DOCTEST_TEST_CASE("intermediate routes and wormhole departures use the supplied 
     DOCTEST_SUBCASE("black holes on an in-flight route come from the supplied roster") {
         routed_record.position.Set({game::e_ship_location::in_flight, target});
         ai.routes.ship_direct.Store(routed_ship, stop, 2);
-        stars[1].spectral_class = STAR_CLASS_BLACK_HOLE;
+        auto blocked_world = std::make_unique<game::s_game_state>(world);
+        blocked_world->stars.at(source).spectral_class = STAR_CLASS_BLACK_HOLE;
+        auto blocked_ai = ai;
+        DOCTEST_CHECK_FALSE(AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&blocked_ai, blocked_world.get(), routed_ship, target));
         auto route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, &world, routed_ship, target);
         DOCTEST_REQUIRE(route);
         DOCTEST_CHECK(route->next_star == stop);
@@ -155,11 +144,12 @@ DOCTEST_TEST_CASE("intermediate routes and wormhole departures use the supplied 
 }
 
 DOCTEST_TEST_CASE("one route entry retains distinct normal and extended results") {
+    game::s_game_state world;
     AIDATA::s_state ai;
-    Prepare(&ai);
+    Prepare(world, &ai);
     ai.stars[Star_Id(1)].in_range.reset();
-    auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), true);
-    auto normal = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
+    auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), true);
+    auto normal = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
     DOCTEST_REQUIRE(extended);
     DOCTEST_REQUIRE(normal);
     DOCTEST_CHECK(extended->turns == 4);
@@ -170,77 +160,82 @@ DOCTEST_TEST_CASE("one route entry retains distinct normal and extended results"
 }
 
 DOCTEST_TEST_CASE("unreachable intermediate routes are cached rather than left uncomputed") {
+    game::s_game_state world;
     AIDATA::s_state ai;
-    Prepare(&ai);
+    Prepare(world, &ai);
     ai.routes.direct.Clear();
-    DOCTEST_CHECK_FALSE(AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false));
+    DOCTEST_CHECK_FALSE(AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), false));
     DOCTEST_REQUIRE(ai.routes.intermediate.size() == 1);
     DOCTEST_CHECK_FALSE(ai.routes.intermediate.begin()->second.normal);
     DOCTEST_CHECK_FALSE(ai.routes.intermediate.begin()->second.extended);
 }
 
 DOCTEST_TEST_CASE("ship intermediate routes reuse the same explicit route workspace") {
+    game::s_game_state world;
     AIDATA::s_state ai;
-    Prepare(&ai);
-    auto route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, World_(), Ship_Id(0), Star_Id(2));
+    Prepare(world, &ai);
+    auto route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, &world, Ship_Id(0), Star_Id(2));
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 4);
     DOCTEST_CHECK(route->next_star == Star_Id(1));
-    route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, World_(), Ship_Id(0), Star_Id(2));
+    route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, &world, Ship_Id(0), Star_Id(2));
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 4);
     DOCTEST_CHECK(ai.routes.ship_intermediate.size() == 1);
 }
 
 DOCTEST_TEST_CASE("direct routes preserve a zero-turn route and absent normal range") {
+    game::s_game_state world;
     AIDATA::s_state ai;
-    Prepare(&ai);
-    auto same_star = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(0), false);
+    Prepare(world, &ai);
+    auto same_star = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(0), false);
     DOCTEST_REQUIRE(same_star);
     DOCTEST_CHECK(same_star->next_star == Star_Id(0));
     DOCTEST_CHECK(same_star->turns == 0);
 
     ai.routes.direct.Store(Star_Id(0), Star_Id(2), Player_Id(0), 2);
     ai.stars[Star_Id(2)].in_range.reset();
-    auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), true);
+    auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), true);
     DOCTEST_REQUIRE(extended);
     DOCTEST_CHECK(extended->next_star == Star_Id(2));
     DOCTEST_CHECK(extended->turns == 2);
-    DOCTEST_CHECK_FALSE(AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false));
+    DOCTEST_CHECK_FALSE(AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), false));
 }
 
 DOCTEST_TEST_CASE("moving ship routes retain computed-unreachable cache entries") {
+    game::s_game_state world;
     AIDATA::s_state ai;
-    Prepare(&ai);
-    ships[0].position.Set({game::e_ship_location::in_flight, Star_Id(0)});
-    DOCTEST_CHECK_FALSE(AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, World_(), Ship_Id(0), Star_Id(2)));
+    Prepare(world, &ai);
+    test_ships::Rows(world)[0].position.Set({game::e_ship_location::in_flight, Star_Id(0)});
+    DOCTEST_CHECK_FALSE(AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, &world, Ship_Id(0), Star_Id(2)));
     DOCTEST_REQUIRE(ai.routes.ship_intermediate.size() == 1);
     DOCTEST_CHECK_FALSE(ai.routes.ship_intermediate.begin()->second);
 
     ai.routes.ship_direct.Store(Ship_Id(0), Star_Id(1), 2);
-    DOCTEST_CHECK_FALSE(AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, World_(), Ship_Id(0), Star_Id(2)));
+    DOCTEST_CHECK_FALSE(AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, &world, Ship_Id(0), Star_Id(2)));
     ai.routes.ship_intermediate.clear();
-    auto route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, World_(), Ship_Id(0), Star_Id(2));
+    auto route = AIDATA::Ship_N_Turns_To_Star_With_Intermediate(&ai, &world, Ship_Id(0), Star_Id(2));
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->next_star == Star_Id(1));
     DOCTEST_CHECK(route->turns == 4);
 }
 
 DOCTEST_TEST_CASE("prepared and ID-based route searches agree for both range modes") {
+    game::s_game_state world;
     AIDATA::s_state regular;
-    Prepare(&regular);
+    Prepare(world, &regular);
     regular.stars[Star_Id(1)].in_range.reset();
     AIDATA::s_state prepared = regular;
-    prepared.routes.direct.Prepare_Live_Indices(std::ssize(World_()->stars), World_()->player_count);
+    prepared.routes.direct.Prepare_Live_Indices(std::ssize(world.stars), world.player_count);
     DOCTEST_REQUIRE(prepared.routes.direct.live_rows.size() == 1);
     DOCTEST_CHECK(prepared.routes.direct.live_rows[0].size() == 3);
     for (uint32_t source = 0; source < 3; ++source) {
         for (uint32_t destination = 0; destination < 3; ++destination) {
             for (bool extended : {false, true}) {
                 const auto expected = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                    &regular, World_(), Player_Id(0), Star_Id(source), Star_Id(destination), extended);
+                    &regular, &world, Player_Id(0), Star_Id(source), Star_Id(destination), extended);
                 const auto actual = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(
-                    &prepared, World_(), Player_Id(0), Star_Id(source), Star_Id(destination), extended);
+                    &prepared, &world, Player_Id(0), Star_Id(source), Star_Id(destination), extended);
                 DOCTEST_REQUIRE(actual.has_value() == expected.has_value());
                 if (expected) {
                     DOCTEST_CHECK(actual->next_star == expected->next_star);
@@ -253,13 +248,14 @@ DOCTEST_TEST_CASE("prepared and ID-based route searches agree for both range mod
 }
 
 DOCTEST_TEST_CASE("route searches read canonical star assessments after rehash") {
+    game::s_game_state world;
     AIDATA::s_state ai;
-    Prepare(&ai);
-    ai.routes.direct.Prepare_Live_Indices(std::ssize(World_()->stars), World_()->player_count);
+    Prepare(world, &ai);
+    ai.routes.direct.Prepare_Live_Indices(std::ssize(world.stars), world.player_count);
     ai.stars.reserve(512);
     ai.stars[Star_Id(1)].in_range.reset();
-    const auto normal = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
-    const auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), true);
+    const auto normal = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
+    const auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), true);
     DOCTEST_REQUIRE(normal);
     DOCTEST_REQUIRE(extended);
     DOCTEST_CHECK(normal->turns == 10);
@@ -267,35 +263,37 @@ DOCTEST_TEST_CASE("route searches read canonical star assessments after rehash")
 }
 
 DOCTEST_TEST_CASE("owned route indices follow their table across copying and replacement") {
+    game::s_game_state world;
     AIDATA::s_state first;
-    Prepare(&first);
-    first.routes.direct.Prepare_Live_Indices(std::ssize(World_()->stars), World_()->player_count);
+    Prepare(world, &first);
+    first.routes.direct.Prepare_Live_Indices(std::ssize(world.stars), world.player_count);
     AIDATA::s_state second = first;
     second.routes.direct.Store(Star_Id(0), Star_Id(1), Player_Id(0), 7);
-    auto route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&second, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
+    auto route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&second, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 9);
 
     first.routes.direct.Clear();
-    DOCTEST_CHECK_FALSE(AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false));
-    first.routes.direct.Prepare_Live_Indices(std::ssize(World_()->stars), World_()->player_count);
+    DOCTEST_CHECK_FALSE(AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, &world, Player_Id(0), Star_Id(0), Star_Id(2), false));
+    first.routes.direct.Prepare_Live_Indices(std::ssize(world.stars), world.player_count);
     first.routes.intermediate.clear();
     first.routes.direct.Store(Star_Id(0), Star_Id(2), Player_Id(0), 2);
-    route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
+    route = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&first, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
     DOCTEST_REQUIRE(route);
     DOCTEST_CHECK(route->turns == 2);
 }
 
 DOCTEST_TEST_CASE("equal-turn routes retain descending-star tie breaks in both lookup paths") {
     for (bool prepared : {false, true}) {
+        game::s_game_state world;
         AIDATA::s_state ai;
-        Prepare(&ai);
-        players[0].ship_speed = 0;
+        Prepare(world, &ai);
+        world.players[0].ship_speed = 0;
         ai.stars[Star_Id(2)].in_range.reset();
         ai.routes.direct.Store(Star_Id(0), Star_Id(2), Player_Id(0), 4);
-        if (prepared) ai.routes.direct.Prepare_Live_Indices(std::ssize(World_()->stars), World_()->player_count);
-        const auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), true);
-        const auto normal = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, World_(), Player_Id(0), Star_Id(0), Star_Id(2), false);
+        if (prepared) ai.routes.direct.Prepare_Live_Indices(std::ssize(world.stars), world.player_count);
+        const auto extended = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), true);
+        const auto normal = AIDATA::Player_N_Turns_From_Star_To_Star_With_Intermediate(&ai, &world, Player_Id(0), Star_Id(0), Star_Id(2), false);
         DOCTEST_REQUIRE(extended);
         DOCTEST_REQUIRE(normal);
         DOCTEST_CHECK(extended->turns == 4);
