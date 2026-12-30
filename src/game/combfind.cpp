@@ -45,7 +45,7 @@ namespace COMBFIND {
     char* really_risk_war_msg;
     char* trade_treaty_msg;
 
-    static void Resolve_System_Discoveries(game::s_game_state& state, s_battle_search& search,
+    static void Resolve_System_Discoveries(game::s_game& owner, s_battle_search& search,
         bool reuse_unreserved_slots, const game::s_tech_grant_context* tech_grant);
     static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
         game::s_star_destination destination, game::owner_slot attacker,
@@ -247,7 +247,7 @@ namespace COMBFIND {
             messed_up_fleet_palette = 0;
         }
 
-        Resolve_System_Discoveries(world, search, MOX::game_type == 0, nullptr);
+        Resolve_System_Discoveries(owner, search, MOX::game_type == 0, nullptr);
 
         MOX2::Put_Auto_Function(&saved_auto_fn);
         NETMOX::Net_Debug_Log(
@@ -805,8 +805,9 @@ namespace COMBFIND {
         return world.planets.at(planet_idx).colony_id;
     }
 
-    static void Do_System_Discoveries_At_Star(game::s_game_state& state, game::id_star star_id,
+    static void Do_System_Discoveries_At_Star(game::s_game& owner, game::id_star star_id,
         s_star_presence& presence, bool reuse_unreserved_slots, const game::s_tech_grant_context* tech_grant) {
+        auto& state = owner.world;
         auto* star = &state.stars.at(star_id);
         int eligible_player_count;
         uint8_t player_present[MAX_PLAYERS];
@@ -884,7 +885,7 @@ namespace COMBFIND {
                         }
 
                         COLCALC::Compute_Star_Colony_Stuff(state, *star);
-                        COLCALC::Recalculate_Colony_And_Player(state, colony_id);
+                        COLCALC::Recalculate_Colony_And_Player(owner, colony_id);
                         colony->just_produced = COLONY_PRODUCTION_JUST_COLONIZED;
                         break;
                     }
@@ -950,18 +951,19 @@ namespace COMBFIND {
         }
     }
 
-    static void Resolve_System_Discoveries(game::s_game_state& state, s_battle_search& search,
+    static void Resolve_System_Discoveries(game::s_game& owner, s_battle_search& search,
         bool reuse_unreserved_slots, const game::s_tech_grant_context* tech_grant) {
+        auto& state = owner.world;
         // Live combat updates this census; do not rescan after retreat processing.
         for (size_t row = 0; row < state.star_order.size(); ++row) {
-            Do_System_Discoveries_At_Star(state, state.star_order[row], search.stars[row], reuse_unreserved_slots, tech_grant);
+            Do_System_Discoveries_At_Star(owner, state.star_order[row], search.stars[row], reuse_unreserved_slots, tech_grant);
         }
     }
 
-    void Resolve_System_Discoveries(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+    void Resolve_System_Discoveries(game::s_game& owner, const game::s_tech_grant_context& tech_grant) {
         s_battle_search search;
-        Scan_System_Presence(state, search);
-        Resolve_System_Discoveries(state, search, true, &tech_grant);
+        Scan_System_Presence(owner.world, search);
+        Resolve_System_Discoveries(owner, search, true, &tech_grant);
     }
 
     /**

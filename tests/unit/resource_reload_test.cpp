@@ -1151,7 +1151,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
             DOCTEST_REQUIRE(world.colony_reservations[0].size() == 1);
             DOCTEST_CHECK(world.colony_reservations[0].front() == saved_hotseat_reservation);
         }
-        DOCTEST_REQUIRE(COLONIZE::Found_Settlement(world, game::id_planet{1}, game::id_player{0}, false));
+        DOCTEST_REQUIRE(COLONIZE::Found_Settlement(game::current_game, game::id_planet{1}, game::id_player{0}, false));
         const auto founded = test_planets::Record(1).colony_id;
         if (from_popup) DOCTEST_CHECK(founded == saved_hotseat_reservation);
         DOCTEST_REQUIRE(world.colonies.contains(founded));
@@ -1662,8 +1662,8 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
     for (auto& app : TECHDATA::technology_applications) app.tech_field_id = TECH_FIELD_INVALID;
     TECHDATA::technology_applications[application].tech_field_id = TECH_FIELD_PHYSICS;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
     state.player_count = 2;
     state.stardate = 35100;
     state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
@@ -1707,7 +1707,9 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
     orbit(4, hero, factions::From_Player(rival));
     orbit(5, artifact, factions::From_Player(rival));
 
-    auto blocked = std::make_unique<game::s_game_state>(state);
+    auto blocked_owner = std::make_unique<game::s_game>();
+    auto* blocked = &blocked_owner->world;
+    *blocked = state;
     s_ship_data monster{};
     monster.id = blocker;
     monster.owner = game::owner_slot{NONPLAYER_SHIP_TYPE_CRYSTAL};
@@ -1722,7 +1724,7 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
     const game::s_tech_grant_context context{};
 
-    COMBFIND::Resolve_System_Discoveries(state, context);
+    COMBFIND::Resolve_System_Discoveries(*owner, context);
     DOCTEST_CHECK(state.players[explorer.id].bc == 40);
     DOCTEST_CHECK(state.players[rival.id].bc == 70);
     DOCTEST_CHECK(int(state.stars.at(debris).system_special) == 50);
@@ -1749,14 +1751,14 @@ DOCTEST_TEST_CASE("system discoveries resolve salvage, splinter colonies and art
     DOCTEST_CHECK(state.random_seed == 551188310u);
     DOCTEST_CHECK(*blocked == *blocked_before);
 
-    COMBFIND::Resolve_System_Discoveries(state, context);
+    COMBFIND::Resolve_System_Discoveries(*owner, context);
     DOCTEST_CHECK(state.random_seed == 551188310u);
     DOCTEST_CHECK(state.planets.at(debris_planet).planet_special == SYSTEM_SPECIAL_NO_SPECIAL);
     DOCTEST_CHECK(state.planets.at(artifact_planet).planet_special == SYSTEM_SPECIAL_ANCIENT_ARTIFACTS);
     DOCTEST_CHECK(state.players[explorer.id].bc == 40);
     DOCTEST_CHECK(state.report_count == 1);
 
-    COMBFIND::Resolve_System_Discoveries(*blocked, context);
+    COMBFIND::Resolve_System_Discoveries(*blocked_owner, context);
     DOCTEST_CHECK(blocked->planets.at(splinter_planet).colony_id == game::NO_COLONY);
     DOCTEST_CHECK(blocked->stars.at(splinter).system_special == SYSTEM_SPECIAL_SPLINTER_COLONY);
     DOCTEST_CHECK(blocked->stars.at(artifact).artifacts_gave_app == 0);

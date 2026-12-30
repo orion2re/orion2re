@@ -328,7 +328,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
             DOCTEST_REQUIRE(game_state.colony_reservations[0].size() == demand);
             const auto first_claim = game_state.colony_reservations[0].front();
             DOCTEST_CHECK(first_claim == game::id_colony{250});
-            DOCTEST_REQUIRE(COLONIZE::Found_Settlement(game::current_state, target, game::id_player{0}, true));
+            DOCTEST_REQUIRE(COLONIZE::Found_Settlement(game::current_game, target, game::id_player{0}, true));
             DOCTEST_CHECK(game_state.planets.at(target).colony_id == first_claim);
             DOCTEST_CHECK(game_state.colony_reservations[0].size() == demand - 1);
         }

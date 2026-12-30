@@ -420,8 +420,8 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
     TECHDATA::buildings[BUILDING_COLONY_BASE].cost = 200;
     COLCALC::minerals_per_mine[MINERAL_RESOURCE_ULTRA_POOR] = 1;
 
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto owner = std::make_unique<game::s_game>();
+    auto& state = owner->world;
     state.player_count = 2;
     state.stardate = 35100; // The reservation rotation starts with slot zero.
     state.next_star_id = 70000;
@@ -477,10 +477,12 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
     add_ship(1, outpost_ship, human, *frontier, SHIP_TYPE_OUTPOST);
 
     // Same keys, but no reserved sites yet in the second world.
-    auto other = std::make_unique<game::s_game_state>(state);
+    auto other_owner = std::make_unique<game::s_game>();
+    auto* other = &other_owner->world;
+    *other = state;
     const auto other_before = std::make_unique<game::s_game_state>(*other);
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
-    DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(*other, outpost_ship, *frontier, outpost_site, human, true));
+    DOCTEST_CHECK_FALSE(COLONIZE::Found_From_Ship(*other_owner, outpost_ship, *frontier, outpost_site, human, true));
     DOCTEST_CHECK(*other == *other_before);
 
     COLONIZE::Allocate_New_Colony_Slots(state);
@@ -494,14 +496,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "colonization reserves and founds 
     DOCTEST_CHECK(notice.u.colony.subtype == MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED);
     DOCTEST_CHECK(notice.u.colony.c.scrap.refund_bc == 100);
 
-    COLONIZE::All_AI_Colonize(state);
+    COLONIZE::All_AI_Colonize(*owner);
     DOCTEST_CHECK(state.planets.at(first_site).colony_id == game::id_colony{72002});
     DOCTEST_CHECK(state.planets.at(second_site).colony_id == game::id_colony{72004});
     DOCTEST_CHECK(state.colonies.at(used_base).buildings[BUILDING_COLONY_BASE] == 0);
     DOCTEST_CHECK(int(state.ships.at(colony_ship).status) == 5);
     DOCTEST_CHECK(state.colony_reservations[ai.id].empty());
     DOCTEST_CHECK(state.planets.at(outpost_site).colony_id == game::NO_COLONY);
-    DOCTEST_REQUIRE(COLONIZE::Found_From_Ship(state, outpost_ship, *frontier, outpost_site, human, true));
+    DOCTEST_REQUIRE(COLONIZE::Found_From_Ship(*owner, outpost_ship, *frontier, outpost_site, human, true));
     const auto outpost = state.planets.at(outpost_site).colony_id;
     DOCTEST_CHECK(outpost == game::id_colony{72003});
     DOCTEST_CHECK(state.colonies.at(outpost).outpost_flag == 1);

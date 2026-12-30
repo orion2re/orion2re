@@ -210,7 +210,8 @@ namespace REPORT {
         }
     }
 
-    e_colonization_result Apply_Colonization_Decision(game::s_game_state& world, const s_colonization_decision& decision) {
+    e_colonization_result Apply_Colonization_Decision(game::s_game& owner, const s_colonization_decision& decision) {
+        auto& world = owner.world;
         using result = e_colonization_result;
         const auto [player, star, site, base, colony_key, outpost_key, outpost] = decision;
         const auto row = game::Star_Row(world, star);
@@ -225,7 +226,7 @@ namespace REPORT {
             const auto planet = world.planets.find(site);
             if (planet == world.planets.end() || planet->second.star_id != star ||
                 (base == game::NO_COLONY && !(outpost ? outpost_ship() : colony_ship()))) return result::stale;
-            if (!COLONIZE::Found_Settlement(world, site, player, outpost)) {
+            if (!COLONIZE::Found_Settlement(owner, site, player, outpost)) {
                 mark_done();
                 return result::failed;
             }
@@ -345,7 +346,7 @@ namespace REPORT {
                                 }
 
                                 if (state.stardate != date || game::Star_Key_At_Row(state, star_idx) != star_id_) break;
-                                const auto result = Apply_Colonization_Decision(state,
+                                const auto result = Apply_Colonization_Decision(owner,
                                     {player_key, star_id_, planet_id, colony_base_id, colony_key, outpost_key, !is_colony});
                                 if (result != e_colonization_result::founded) break;
                                 if (colony_base_id == game::NO_COLONY) MAINSCR::Update_Ship_Icons_In_Between_Turns(state);

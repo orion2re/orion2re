@@ -228,7 +228,7 @@ namespace COLONIZE {
     int16_t Star_N_Colonizable_Planets_For_Player(const game::s_game_state&, const s_star_data&, game::id_player) {
         return TEST_REPORT::colonizable_planet_count;
     }
-    bool Found_Settlement(game::s_game_state&, game::id_planet site, game::id_player, bool outpost) {
+    bool Found_Settlement(game::s_game&, game::id_planet site, game::id_player, bool outpost) {
         ++TEST_REPORT::founding_attempts;
         if (!TEST_REPORT::founding_succeeds) return false;
         if (!outpost) TEST_REPORT::colonized_planet = site;

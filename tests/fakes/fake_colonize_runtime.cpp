@@ -59,7 +59,7 @@ namespace AIDATA {
 }
 
 namespace COLCALC {
-    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony) {
     }
 
     void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {

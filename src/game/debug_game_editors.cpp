@@ -61,7 +61,8 @@ namespace debug_game_editors {
             Request_Redraw();
         }
 
-        e_planet_operation_result Create_Colony(game::s_game_state& world, game::id_planet planet_index, int8_t player_index) {
+        e_planet_operation_result Create_Colony(game::s_game& owner, game::id_planet planet_index, int8_t player_index) {
+            auto& world = owner.world;
             const int16_t player_count = std::clamp<int16_t>(world.player_count, 0, MAX_PLAYERS);
             if (!Valid_Planet(world, planet_index) ||
                 player_index < 0 || player_index >= player_count) {
@@ -79,7 +80,7 @@ namespace debug_game_editors {
                 return PLANET_OPERATION_NO_COLONY_CAPACITY;
             }
 
-            COLONIZE::Make_Debug_Colony(world, planet_index, legacy_world::Decode_Player_Slot(player_index));
+            COLONIZE::Make_Debug_Colony(owner, planet_index, legacy_world::Decode_Player_Slot(player_index));
             const auto colony = world.colonies.find(planet.colony_id);
             if (colony == world.colonies.end() || colony->second.planet_id != planet_index ||
                 legacy_world::Encode_Player_Slot(colony->second.owner) != player_index) {
@@ -690,7 +691,8 @@ namespace debug_game_editors {
                 Load_Star);
         }
 
-        void Draw_Planet_Operation_Popup(game::s_game_state& world) {
+        void Draw_Planet_Operation_Popup(game::s_game& owner) {
+            auto& world = owner.world;
             if (g_planet_operation_popup_requested) {
                 ImGui::OpenPopup("Confirm planet operation");
                 g_planet_operation_popup_requested = false;
@@ -731,7 +733,7 @@ namespace debug_game_editors {
                     } else if (g_pending_planet_operation == 2) {
                         result = Delete_Planet(world, g_pending_planet_source);
                     } else {
-                        result = Create_Colony(world,
+                        result = Create_Colony(owner,
                             g_pending_planet_source,
                             g_pending_colony_player);
                         result_planet = g_pending_planet_source;
@@ -852,7 +854,7 @@ namespace debug_game_editors {
             auto& world = context.owner.world;
             Draw_Star_Editor(world);
             Draw_Planet_Editor(world);
-            Draw_Planet_Operation_Popup(world);
+            Draw_Planet_Operation_Popup(context.owner);
             if (g_planet_operation_status != nullptr) {
                 ImGui::SetNextWindowSize(ImVec2(300.0f, 0.0f), ImGuiCond_Appearing);
                 if (ImGui::Begin("Planet operation result")) {

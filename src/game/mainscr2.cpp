@@ -363,7 +363,7 @@ namespace MAINSCR2 {
 
         const auto star_row = game::Star_Row(world, choice.star);
         const auto site = star_row >= 0 ? MAINPUPS::New_Outpost_Selection_Popup(owner, star_row) : game::NO_PLANET;
-        if (MOX::local_player == choice.player && COLONIZE::Found_From_Ship(world, choice.ship, choice.star, site, choice.player, true)) {
+        if (MOX::local_player == choice.player && COLONIZE::Found_From_Ship(owner, choice.ship, choice.star, site, choice.player, true)) {
             COLCALC::Update_Player_Stats(world, &world.players[choice.player.id]);
             skip_draw = choice.single_ship;
             MOX::first_node_ptr_in_stack_ = -1;
@@ -421,7 +421,7 @@ namespace MAINSCR2 {
 
         const auto star_row = game::Star_Row(world, choice.star);
         const auto planet_idx = star_row >= 0 ? MAINPUPS::New_Colony_Selection_Popup(owner, star_row, 1) : game::NO_PLANET;
-        if (MOX::local_player == choice.player && COLONIZE::Found_From_Ship(world, choice.ship, choice.star, planet_idx, choice.player, false)) {
+        if (MOX::local_player == choice.player && COLONIZE::Found_From_Ship(owner, choice.ship, choice.star, planet_idx, choice.player, false)) {
             do_animation = MOX::settings.animations_on != 0;
             COLCALC::Update_Player_Stats(world, &world.players[choice.player.id]);
             single_fleet_ship = choice.single_ship;

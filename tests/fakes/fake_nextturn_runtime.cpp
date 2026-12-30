@@ -208,7 +208,7 @@ namespace AIMOVE {
 }
 
 namespace COLONIZE {
-    void All_AI_Colonize(game::s_game_state&) {}
+    void All_AI_Colonize(game::s_game&) {}
     void Allocate_New_Colony_Slots(game::s_game_state&) {}
 }
 

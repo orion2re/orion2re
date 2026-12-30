@@ -468,17 +468,19 @@ DOCTEST_TEST_CASE("supplied report choice marks a decline without consuming a hu
     TEST_REPORT::Reset_();
     TEST_REPORT::Add_Colony_Ship_();
     const auto& live = game::current_state;
-    auto world = std::make_unique<game::s_game_state>(live);
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
+    *world = live;
     const auto key = world->ship_slots[1];
     DOCTEST_REQUIRE(key != game::NO_SHIP);
     const auto star = world->star_order.front();
     constexpr game::id_player owner{0};
     const auto before = std::make_unique<game::s_game_state>(live);
     using result = REPORT::e_colonization_result;
-    DOCTEST_CHECK(REPORT::Apply_Colonization_Decision(*world,
+    DOCTEST_CHECK(REPORT::Apply_Colonization_Decision(*game_owner,
         {owner, star, game::id_planet{71000}, game::NO_COLONY, key, game::NO_SHIP, false}) == result::stale);
     DOCTEST_CHECK(*world == *before);
-    DOCTEST_CHECK(REPORT::Apply_Colonization_Decision(*world,
+    DOCTEST_CHECK(REPORT::Apply_Colonization_Decision(*game_owner,
         {owner, star, game::NO_PLANET, game::NO_COLONY, key, game::NO_SHIP, false}) == result::declined);
     DOCTEST_CHECK(world->stars.at(star).ignore_colony_ships.test(owner));
     DOCTEST_CHECK(struct_::Read_Bit_Field(world->report_progress.done_colonize_check, 0));

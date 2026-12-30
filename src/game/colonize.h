@@ -11,7 +11,7 @@ namespace COLONIZE {
     // Allocates free colony slots to players based on pending colonization opportunities.
     void Allocate_New_Colony_Slots(game::s_game_state& state);
     // Runs AI colonization for every active AI player.
-    void All_AI_Colonize(game::s_game_state& state);
+    void All_AI_Colonize(game::s_game& owner);
 
     // Determines which player, if any, has colonization priority at each star.
     void Find_Colonize_Players(game::s_game_state& state);
@@ -27,12 +27,12 @@ namespace COLONIZE {
     int16_t Star_N_Uncolonized_Planets(const game::s_game_state& state, const s_star_data& star);
 
     // Performs colonization decisions for one AI player.
-    void AI_Colonize(game::s_game_state& state, game::id_player player);
+    void AI_Colonize(game::s_game& owner, game::id_player player);
 
     // Creates a colony or outpost on the supplied world's target planet.
-    bool Found_Settlement(game::s_game_state& world, game::id_planet site, game::id_player player, bool outpost);
+    bool Found_Settlement(game::s_game& owner, game::id_planet site, game::id_player player, bool outpost);
     bool Order_Settlement(game::s_game_state& world, game::id_ship key, game::id_planet site,
         game::id_player player, const s_ship_move_info& route);
-    bool Found_From_Ship(game::s_game_state& state, game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_idx, bool outpost);
-    void Make_Debug_Colony(game::s_game_state& world, game::id_planet planet_id, game::id_player player_idx);
+    bool Found_From_Ship(game::s_game& owner, game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_idx, bool outpost);
+    void Make_Debug_Colony(game::s_game& owner, game::id_planet planet_id, game::id_player player_idx);
 } // namespace COLONIZE

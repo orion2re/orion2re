@@ -72,7 +72,7 @@ namespace REPORT {
         bool outpost;
     };
     enum class e_colonization_result { stale, declined, failed, founded };
-    e_colonization_result Apply_Colonization_Decision(game::s_game_state& world, const s_colonization_decision& decision);
+    e_colonization_result Apply_Colonization_Decision(game::s_game& owner, const s_colonization_decision& decision);
 
     /**
      * Checks for queued reports for a player and optionally displays them.

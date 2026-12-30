@@ -99,7 +99,7 @@ namespace COMBFIND {
     void Reset_One_Shot_System_Special(game::s_game_state& state, s_star_data& star);
 
     // Resolve discoveries from current orbital presence without running battles.
-    void Resolve_System_Discoveries(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
+    void Resolve_System_Discoveries(game::s_game& owner, const game::s_tech_grant_context& tech_grant);
 
 
 

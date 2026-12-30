@@ -4,7 +4,7 @@
 #include "msg_queue.h"
 
 namespace COLONIZE {
-    static bool Make_New_Colony_Or_Outpost(game::s_game_state& state, game::id_planet planet_id,
+    static bool Make_New_Colony_Or_Outpost(game::s_game& game_owner, game::id_planet planet_id,
         game::id_player owner, bool is_outpost, bool require_reservation = true);
 
     int16_t Star_N_Uncolonized_Planets(const game::s_game_state& state, const s_star_data& star) {
@@ -192,7 +192,8 @@ namespace COLONIZE {
         game::Reserve_Colony_Ids(state, state.player_count, state.stardate);
     }
 
-    void AI_Colonize(game::s_game_state& state, game::id_player player_key) {
+    void AI_Colonize(game::s_game& game_owner, game::id_player player_key) {
+        auto& state = game_owner.world;
         if (player_key.id >= MAX_PLAYERS) return;
         auto& player = state.players[player_key.id];
         const auto owner = factions::From_Player(player_key);
@@ -238,7 +239,7 @@ namespace COLONIZE {
                         } else {
                             // Legacy saves omit reservations beyond the saved colony extent.
                             // The original AI still spends its ship or base on the attempt.
-                            Make_New_Colony_Or_Outpost(state, best_planet_id, player_key, false);
+                            Make_New_Colony_Or_Outpost(game_owner, best_planet_id, player_key, false);
 
                             if (colony_base_id == game::NO_COLONY) {
                                 // Consumed a colony ship
@@ -265,17 +266,19 @@ namespace COLONIZE {
         }
     }
 
-    void All_AI_Colonize(game::s_game_state& state) {
+    void All_AI_Colonize(game::s_game& owner) {
+        auto& state = owner.world;
         for (int16_t i = 0; i < state.player_count; ++i) {
             const auto& player = state.players[i];
             if (player.objectives != PLAYER_OBJECTIVE_HUMAN) {
-                AI_Colonize(state, player.id);
+                AI_Colonize(owner, player.id);
             }
         }
     }
 
-    static bool Make_New_Colony_Or_Outpost(game::s_game_state& state, game::id_planet planet_id,
+    static bool Make_New_Colony_Or_Outpost(game::s_game& game_owner, game::id_planet planet_id,
         game::id_player owner, bool is_outpost, bool require_reservation) {
+        auto& state = game_owner.world;
         const auto target = state.planets.find(planet_id);
         if (target == state.planets.end() || owner.id >= MAX_PLAYERS) return false;
         auto& player = state.players[owner.id];
@@ -334,7 +337,7 @@ namespace COLONIZE {
                 colony->buildings[BUILDING_MARINE_BARRACKS] = 1;
             }
 
-            COLCALC::Recalculate_Colony_And_Player(state, colony_id);
+            COLCALC::Recalculate_Colony_And_Player(game_owner, colony_id);
             colony->just_produced = COLONY_PRODUCTION_JUST_COLONIZED;
             if (player.home_planet_id == game::NO_PLANET) {
                 player.home_planet_id = planet_id;
@@ -352,8 +355,8 @@ namespace COLONIZE {
         return true;
     }
 
-    bool Found_Settlement(game::s_game_state& world, game::id_planet site, game::id_player player, bool outpost) {
-        return Make_New_Colony_Or_Outpost(world, site, player, outpost);
+    bool Found_Settlement(game::s_game& owner, game::id_planet site, game::id_player player, bool outpost) {
+        return Make_New_Colony_Or_Outpost(owner, site, player, outpost);
     }
 
     bool Order_Settlement(game::s_game_state& world, game::id_ship key, game::id_planet site,
@@ -369,7 +372,8 @@ namespace COLONIZE {
         return true;
     }
 
-    bool Found_From_Ship(game::s_game_state& state, game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_key, bool outpost) {
+    bool Found_From_Ship(game::s_game& owner, game::id_ship key, game::id_star source, game::id_planet site, game::id_player player_key, bool outpost) {
+        auto& state = owner.world;
         if (player_key.id >= MAX_PLAYERS) return false;
         const auto ship_entry = state.ships.find(key);
         auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
@@ -378,13 +382,13 @@ namespace COLONIZE {
             ship->d.ship_type != (outpost ? SHIP_TYPE_OUTPOST : SHIP_TYPE_COLONY) ||
             ship->position.Get() != game::s_ship_location{game::e_ship_location::at_star, source} ||
             !state.stars.contains(source) || planet == state.planets.end() || planet->second.star_id != source) return false;
-        if (!Make_New_Colony_Or_Outpost(state, site, player_key, outpost)) return false;
+        if (!Make_New_Colony_Or_Outpost(owner, site, player_key, outpost)) return false;
         // The main-screen flow marks the consumed hull for later cleanup.
         entity_allocation::Retire_Ship(state, *ship);
         return true;
     }
 
-    void Make_Debug_Colony(game::s_game_state& world, game::id_planet planet_id, game::id_player player_key) {
-        Make_New_Colony_Or_Outpost(world, planet_id, player_key, false, false);
+    void Make_Debug_Colony(game::s_game& owner, game::id_planet planet_id, game::id_player player_key) {
+        Make_New_Colony_Or_Outpost(owner, planet_id, player_key, false, false);
     }
 } // namespace COLONIZE
