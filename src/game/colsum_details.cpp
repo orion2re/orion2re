@@ -227,7 +227,8 @@ namespace COLSUM {
         return cmp(turns1, turns2);
     }
 
-    void Draw_Colony_Scan_Info(game::s_game_state& world) {
+    void Draw_Colony_Scan_Info(game::s_game& owner) {
+        auto& world = owner.world;
         int16_t total_roundoff;
         int16_t total_growth;
         game::id_planet planet_idx;
@@ -248,7 +249,7 @@ namespace COLSUM {
                 y_pos += 18;
             }
 
-            COLDRAW::Draw_Info_Wee_Morale(world, COLONY::g_colony_n, 106, 421, 366);
+            COLDRAW::Draw_Info_Wee_Morale(owner, COLONY::g_colony_n, 106, 421, 366);
             COLONY::Set_Colony_Font_To(1);
 
             for (int16_t i = 0; i < COLONY_POP_RACE_COUNT; ++i) {

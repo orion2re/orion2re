@@ -88,13 +88,13 @@ namespace SCORE {
         animate::Draw(0, 0, SCORE::hi->main_background_anim);
 
         SCORE::Draw_Time_Score(world);
-        SCORE::Draw_Population_Score(world);
-        SCORE::Draw_Elimination_Score(world);
-        SCORE::Draw_Captured_Colonies_Score(world);
-        SCORE::Draw_Technology_Score(world);
-        SCORE::Draw_Orion_Score(world);
-        SCORE::Draw_Antares_Score(world);
-        SCORE::Draw_Council_Score(world);
+        SCORE::Draw_Population_Score(owner);
+        SCORE::Draw_Elimination_Score(owner);
+        SCORE::Draw_Captured_Colonies_Score(owner);
+        SCORE::Draw_Technology_Score(owner);
+        SCORE::Draw_Orion_Score(owner);
+        SCORE::Draw_Antares_Score(owner);
+        SCORE::Draw_Council_Score(owner);
         SCORE::Draw_Total_Score();
     }
 
@@ -602,25 +602,25 @@ namespace SCORE {
         }
     }
 
-    void Draw_Reg_Pop(const game::s_game_state& world) {
-        SCORE::Draw_Pop(world, 0, 4, SCORE::hi->reg_pop);
+    void Draw_Reg_Pop(game::s_game& owner) {
+        SCORE::Draw_Pop(owner, 0, 4, SCORE::hi->reg_pop);
     }
 
-    void Draw_Population_Score(const game::s_game_state& world) {
+    void Draw_Population_Score(game::s_game& owner) {
         char buffer[80];
         int raw_population = (int)SCORE::hi->raw_population;
         char* format = (char*)HAROLD::H_Message(0x15C /* HESTR_15C_D_POPULATION */);
 
         snprintf(buffer, sizeof(buffer), format, raw_population);
 
-        SCORE::Draw_Generic_Score(world,
+        SCORE::Draw_Generic_Score(owner,
             SCORE::hi->score_population,
             buffer,
             SCORE::Draw_Reg_Pop,
             0x168);
     }
 
-    void Draw_Elimination_Score(const game::s_game_state& world) {
+    void Draw_Elimination_Score(game::s_game& owner) {
         char message_buffer[80];
         int16_t num_defeated = SCORE::hi->num_opponents_defeated;
 
@@ -633,10 +633,10 @@ namespace SCORE {
             snprintf(message_buffer, sizeof(message_buffer), fmt, (int32_t)num_defeated);
         }
 
-        SCORE::Draw_Generic_Score(world, SCORE::hi->score_elimination, message_buffer, SCORE::Draw_Eliminated_Race_Pictures, 0x168);
+        SCORE::Draw_Generic_Score(owner, SCORE::hi->score_elimination, message_buffer, SCORE::Draw_Eliminated_Race_Pictures, 0x168);
     }
 
-    void Draw_Captured_Colonies_Score(const game::s_game_state& world) {
+    void Draw_Captured_Colonies_Score(game::s_game& owner) {
         char buffer[80];
         int16_t message_id;
         const char* format;
@@ -650,11 +650,11 @@ namespace SCORE {
         format = HAROLD::H_Message(message_id);
         snprintf(buffer, sizeof(buffer), format, (int32_t)SCORE::hi->raw_captured_colonies);
 
-        SCORE::Draw_Generic_Score(world, SCORE::hi->score_captured_colonists, buffer, SCORE::Draw_Cap_Pop, 0x168 /* 360 */);
+        SCORE::Draw_Generic_Score(owner, SCORE::hi->score_captured_colonists, buffer, SCORE::Draw_Cap_Pop, 0x168 /* 360 */);
     }
 
-    void Draw_Cap_Pop(const game::s_game_state& world) {
-        SCORE::Draw_Pop(world, 1, 2, SCORE::hi->raw_captured_population);
+    void Draw_Cap_Pop(game::s_game& owner) {
+        SCORE::Draw_Pop(owner, 1, 2, SCORE::hi->raw_captured_population);
     }
 
     void Draw_Time_Score(const game::s_game_state& world) {
@@ -675,7 +675,8 @@ namespace SCORE {
         SCORE::hi->next_draw_y = font_height + 146 /* 0x92 */;
     }
 
-    void Draw_Eliminated_Race_Pictures(const game::s_game_state& world) {
+    void Draw_Eliminated_Race_Pictures(game::s_game& owner) {
+        const auto& world = owner.world;
         int8_t player_idx;
         int16_t base_y;
         int16_t current_x;
@@ -750,27 +751,27 @@ namespace SCORE {
         }
     }
 
-    void Draw_Technology_Score(const game::s_game_state& world) {
+    void Draw_Technology_Score(game::s_game& owner) {
         char* label = (char*)HAROLD::H_Message(349 /* HESTR_15D_TECHNOLOGY */);
-        SCORE::Draw_Generic_Score(world, SCORE::hi->score_technology, label, nullptr, 360);
+        SCORE::Draw_Generic_Score(owner, SCORE::hi->score_technology, label, nullptr, 360);
     }
 
-    void Draw_Orion_Score(const game::s_game_state& world) {
+    void Draw_Orion_Score(game::s_game& owner) {
         char* label = (char*)HAROLD::H_Message(0x15B /* HESTR_15B_CAPTURED_ORION */);
-        Draw_Generic_Score(world, hi->score_orion, label, nullptr, 0);
+        Draw_Generic_Score(owner, hi->score_orion, label, nullptr, 0);
     }
 
-    void Draw_Antares_Score(const game::s_game_state& world) {
+    void Draw_Antares_Score(game::s_game& owner) {
         char* message = (char*)HAROLD::H_Message(0x153);
-        Draw_Generic_Score(world, hi->score_antares, message, nullptr, 0);
+        Draw_Generic_Score(owner, hi->score_antares, message, nullptr, 0);
     }
 
-    void Draw_Council_Score(const game::s_game_state& world) {
+    void Draw_Council_Score(game::s_game& owner) {
         int16_t council_score = SCORE::hi->score_council;
 
         if (council_score > 0) {
             const char* message = HAROLD::H_Message(342 /* HESTR_156_WON_COUNCIL_VOTE */);
-            SCORE::Draw_Generic_Score(world, council_score, (char*)message, nullptr, 0);
+            SCORE::Draw_Generic_Score(owner, council_score, (char*)message, nullptr, 0);
         }
     }
 
@@ -880,8 +881,8 @@ namespace SCORE {
         fonts::Print_Right(499 /* 0x1F3 */, print_y, score_buf);
     }
 
-    void Draw_Generic_Score(const game::s_game_state& world, int16_t value, const char* label,
-        void(*callback)(const game::s_game_state&), int width) {
+    void Draw_Generic_Score(game::s_game& owner, int16_t value, const char* label,
+        void(*callback)(game::s_game&), int width) {
         int16_t current_y = SCORE::hi->next_draw_y;
 
         fonts::Set_Font_Style(4, &SCORE::hi->colors);
@@ -894,7 +895,7 @@ namespace SCORE {
         SCORE::hi->next_draw_y = font_height + current_y + 2;
 
         if (callback != nullptr) {
-            callback(world);
+            callback(owner);
         }
     }
 
@@ -1100,7 +1101,8 @@ namespace SCORE {
         SCORE::hi->temp_colors = *MISC::Font_Colors2(4, 208 /* 0xD0 */, 210 /* 0xD2 */);
     }
 
-    void Draw_Pop(const game::s_game_state& world, uint8_t is_captured, int16_t max_pop, int16_t current_pop) {
+    void Draw_Pop(game::s_game& owner, uint8_t is_captured, int16_t max_pop, int16_t current_pop) {
+        const auto& world = owner.world;
         int16_t space;
         s_animation_header* anim;
         int16_t y_start;
@@ -1111,7 +1113,7 @@ namespace SCORE {
 
         y_start = SCORE::hi->next_draw_y;
 
-        anim = COLONY::C_Anims(world, 13);
+        anim = COLONY::C_Anims(owner, 13);
         remap::Calculate_Picture_Remap_Colors(anim);
 
         if (current_pop < max_pop * 48) {

@@ -12,7 +12,7 @@ namespace COLMOVE {
     // Draws the currently selected population cluster near the cursor.
     // @param x Screen-space X position for the cluster widget.
     // @param y Screen-space Y position for the cluster widget.
-    void Draw_Cluster(const game::s_game_state& world, int16_t x, int16_t y);
+    void Draw_Cluster(game::s_game& owner, int16_t x, int16_t y);
 
     // Counts how many pops in the colony are still selected for reassignment.
     // @param colony_idx Colony index to scan.

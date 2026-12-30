@@ -182,7 +182,7 @@ namespace COLGCBT {
         // The colony resource loader uses the star handle to load officer art.
         COLONY::Set_Colony_Globals(world, colony_idx);
         COLONY::Set_Colony_Font();
-        COLONY::Load_Colony_Screen_Seg(world);
+        COLONY::Load_Colony_Screen_Seg(owner);
         Load_Combat_Anims(world);
 
         COLONY::using_colony_screen_palette = 1;
@@ -200,7 +200,7 @@ namespace COLGCBT {
 
         mouse::Set_Mouse_List(&mouse_list_blank, 1);
         ERIC::Fast_Fade_Out(owner);
-        COLONY::Update_Colony_Palette(world);
+        COLONY::Update_Colony_Palette(owner);
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
         palette::Refresh_Palette();
@@ -881,8 +881,8 @@ namespace COLGCBT {
 
         if (COLONY::full_draw != 0) {
             graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
-            animate::Draw(0, 0, COLONY::C_Anims(world, 1));
-            animate::Draw(0, 0, COLONY::C_Anims(world, 0));
+            animate::Draw(0, 0, COLONY::C_Anims(owner, 1));
+            animate::Draw(0, 0, COLONY::C_Anims(owner, 0));
         }
 
         COLONY::Set_Colony_Font_To(1);

@@ -125,7 +125,7 @@ namespace COLDRAW {
     void Draw_Colony_Wee_Prod(const s_colony&, int16_t, int16_t, int16_t, int16_t, int16_t) {
     }
 
-    void Draw_Info_Wee_Morale(const game::s_game_state&, game::id_colony, int16_t, int16_t, int32_t) {
+    void Draw_Info_Wee_Morale(game::s_game&, game::id_colony, int16_t, int16_t, int32_t) {
     }
 }
 

@@ -111,8 +111,9 @@ namespace COLSUM {
         }
     }
 
-    void Draw_Scan_Info(game::s_game_state& world) {
-        Draw_Colony_Scan_Info(world);
+    void Draw_Scan_Info(game::s_game& owner) {
+        auto& world = owner.world;
+        Draw_Colony_Scan_Info(owner);
         COLONY::Set_Colony_Font_To(1);
 
         if (const auto star = world.stars.find(MOX::galaxy_map_scanned_star); star != world.stars.end()) {
@@ -428,7 +429,8 @@ namespace COLSUM {
         MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, 0, 0x17c, 0x15d, 0x80, 0x5b, 0, 0, 0, 0, 3, 0);
     }
 
-    static void Draw_Colony_Summary_In_World(game::s_game_state& world) {
+    static void Draw_Colony_Summary_In_World(game::s_game& owner) {
+        auto& world = owner.world;
         COLONY::g_count++;
         video::Set_Page_Off();
         graphics::Set_Window(0, 0, 639, 479);
@@ -462,7 +464,7 @@ namespace COLSUM {
             video::Copy_Off_To_Back();
         }
 
-        Draw_Scan_Info(world);
+        Draw_Scan_Info(owner);
 
         if (COLMOVE::cluster_colony_n != game::NO_COLONY && COLONY::g_colony_n != game::NO_COLONY) {
             s_colors colors = {};
@@ -478,7 +480,7 @@ namespace COLSUM {
         }
 
         if (draw_planet_sum == 1 && world.planets.contains(preview_planet)) {
-            COLONY::Draw_Planet_Summary(world, 229, 135, preview_planet);
+            COLONY::Draw_Planet_Summary(owner, 229, 135, preview_planet);
         }
 
         Draw_Bar_Indicator(world);
@@ -487,16 +489,16 @@ namespace COLSUM {
 
         int16_t pointer_y = mouse::Pointer_Y();
         int16_t pointer_x = mouse::Pointer_X();
-        COLMOVE::Draw_Cluster(world, pointer_x, pointer_y);
+        COLMOVE::Draw_Cluster(owner, pointer_x, pointer_y);
 
         video::Clip_Off();
     }
 
     void __cdecl Draw_Colony_Summary_Screen(game::s_game& owner) {
-        Draw_Colony_Summary_In_World(owner.world);
+        Draw_Colony_Summary_In_World(owner);
     }
 
-    void Draw_Colony_Summary(game::s_game_state& world) {
+    void Draw_Colony_Summary(game::s_game& owner) {
         fields::Deactivate_Auto_Function();
 
         // Sets up the auto-redraw function for the colony summary screen
@@ -505,7 +507,7 @@ namespace COLSUM {
         COLONY::full_draw = 1;
         video::Set_Page_Off();
 
-        Draw_Colony_Summary_In_World(world);
+        Draw_Colony_Summary_In_World(owner);
 
         video::Copy_Off_To_Back();
         video::Set_Refresh_Stencil();
@@ -867,7 +869,7 @@ namespace COLSUM {
         }
 
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
-            Draw_Colony_Summary(world);
+            Draw_Colony_Summary(owner);
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
             return true;
         }
@@ -897,7 +899,7 @@ namespace COLSUM {
                     COLONY::full_draw = 1;
                 } else {
                     COLMOVE::Send_Cluster(owner, list_col[colony_idx_in_list], job_idx);
-                    Draw_Colony_Summary(world);
+                    Draw_Colony_Summary(owner);
                 }
             }
 
@@ -937,7 +939,7 @@ namespace COLSUM {
             if (COLSUM::list_fields[i] == current_input) {
                 if (COLMOVE::cluster_colony_n != game::NO_COLONY) {
                     COLMOVE::Send_Cluster(owner, COLSUM::list_col[i], -1);
-                    COLSUM::Draw_Colony_Summary(world);
+                    COLSUM::Draw_Colony_Summary(owner);
                 } else {
                     game::id_colony colony_idx = COLSUM::list_col[i];
                     const auto planet_idx = world.colonies.at(colony_idx).planet_id;
@@ -978,7 +980,7 @@ namespace COLSUM {
                 COLSUM::draw_planet_sum = 1;
             } else if (list_buy_fields[i] == current_input) {
                 COLONY::Tested_Colony_Buys_Outright(owner, COLSUM::list_col[i]);
-                COLSUM::Draw_Colony_Summary(world);
+                COLSUM::Draw_Colony_Summary(owner);
             }
 
             COLSUM::Evaluate_Colony_Pop_Input(owner, p_input_field, p_input_field_2, i);

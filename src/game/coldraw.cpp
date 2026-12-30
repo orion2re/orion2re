@@ -9,7 +9,8 @@ namespace COLDRAW {
     uint8_t DAT_5a7760;
     uint8_t DAT_5a778a;
 
-    void Draw_Info_Morale_Both(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini) {
+    void Draw_Info_Morale_Both(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini) {
+        const auto& world = owner.world;
         const s_colony* colony = &world.colonies.at(colony_idx);
         int16_t morale_div2 = (int16_t)((int8_t)colony->morale / 2);
 
@@ -44,18 +45,18 @@ namespace COLDRAW {
 
                     if (morale_div2 > 0) {
                         if (is_mini != 0) {
-                            anim = COLONY::C_Anims(world, 8);
+                            anim = COLONY::C_Anims(owner, 8);
                             draw_y = y + 1;
                         } else {
-                            anim = COLONY::C_Anims(world, 5);
+                            anim = COLONY::C_Anims(owner, 5);
                             draw_y = y + 2;
                         }
                     } else {
                         if (is_mini != 0) {
-                            anim = COLONY::C_Anims(world, 9);
+                            anim = COLONY::C_Anims(owner, 9);
                             draw_y = y + 1;
                         } else {
-                            anim = COLONY::C_Anims(world, 6);
+                            anim = COLONY::C_Anims(owner, 6);
                             draw_y = y + 2;
                         }
                     }
@@ -67,11 +68,11 @@ namespace COLDRAW {
         }
     }
 
-    void Draw_Info_Morale(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
-        COLDRAW::Draw_Info_Morale_Both(world, colony_idx, x, y, width, 0);
+    void Draw_Info_Morale(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
+        COLDRAW::Draw_Info_Morale_Both(owner, colony_idx, x, y, width, 0);
     }
 
-    void Draw_Colony_PC_Bar(const game::s_game_state& world, int16_t x, int16_t y, int16_t total, int16_t current) {
+    void Draw_Colony_PC_Bar(game::s_game& owner, int16_t x, int16_t y, int16_t total, int16_t current) {
         int32_t max_div = (total > 1000) ? (int32_t)total : 1000;
         int32_t capped_cur = (current < total) ? (int32_t)current : (int32_t)total;
 
@@ -88,14 +89,14 @@ namespace COLDRAW {
         graphics::Set_Window(0, 0, 639 /* 0x27F */, 479 /* 0x1DF */);
         video::Clip_On();
 
-        s_animation_header* anim_35 = COLONY::C_Anims(world, 35 /* 0x23 */);
+        s_animation_header* anim_35 = COLONY::C_Anims(owner, 35 /* 0x23 */);
         animate::Set_Animation_Frame(anim_35, (int32_t)frame1);
-        anim_35 = COLONY::C_Anims(world, 35 /* 0x23 */);
+        anim_35 = COLONY::C_Anims(owner, 35 /* 0x23 */);
         animate::Draw(x, y, anim_35);
 
-        s_animation_header* anim_34 = COLONY::C_Anims(world, 34 /* 0x22 */);
+        s_animation_header* anim_34 = COLONY::C_Anims(owner, 34 /* 0x22 */);
         animate::Set_Animation_Frame(anim_34, (int32_t)frame2);
-            anim_34 = COLONY::C_Anims(world, 34 /* 0x22 */);
+            anim_34 = COLONY::C_Anims(owner, 34 /* 0x22 */);
 
         int16_t y_final = (int16_t)(combined_y_offset + (int32_t)y + 10);
         animate::Draw(x, y_final, anim_34);
@@ -519,8 +520,8 @@ namespace COLDRAW {
         }
     }
 
-    void Draw_Info_Wee_Morale(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
-        Draw_Info_Morale_Both(world, colony_idx, x, y, width, 1);
+    void Draw_Info_Wee_Morale(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
+        Draw_Info_Morale_Both(owner, colony_idx, x, y, width, 1);
     }
 
     void __cdecl Clear_Veggie_Draw_Flags() {

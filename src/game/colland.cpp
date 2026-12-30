@@ -98,10 +98,10 @@ namespace COLLAND {
         if (COLONY::full_draw != 0) {
             graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
 
-            s_animation_header* anim1 = COLONY::C_Anims(owner.world, 1);
+            s_animation_header* anim1 = COLONY::C_Anims(owner, 1);
             animate::Draw(0, 0, anim1);
 
-            s_animation_header* anim0 = COLONY::C_Anims(owner.world, 0);
+            s_animation_header* anim0 = COLONY::C_Anims(owner, 0);
             animate::Draw(0, 0, anim0);
 
             COLONY::Set_Colony_Font_To(4);
@@ -159,7 +159,7 @@ namespace COLLAND {
         }
 
         COLONY::Set_Colony_Font();
-        COLONY::Load_Colony_Screen_Seg(world);
+        COLONY::Load_Colony_Screen_Seg(owner);
         video::Clip_Off();
         COLONY::using_colony_screen_palette = 1;
 
@@ -173,7 +173,7 @@ namespace COLLAND {
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             ERIC::Fast_Fade_Out(owner);
             graphics::Fill(0, 0, 639, 479, 0);
-            COLONY::Update_Colony_Palette(owner.world);
+            COLONY::Update_Colony_Palette(owner);
         }
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {

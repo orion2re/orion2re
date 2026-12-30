@@ -117,44 +117,44 @@ namespace SCORE {
     void __cdecl Print_Score_String(int16_t x, int16_t y, int16_t score, const char* label);
 
     /** Draws the population-score row. */
-    void Draw_Population_Score(const game::s_game_state& world);
+    void Draw_Population_Score(game::s_game& owner);
 
     /** Draws a generic score row and then invokes an optional detail callback. */
-    void Draw_Generic_Score(const game::s_game_state& world, int16_t value, const char* label,
-        void(*callback)(const game::s_game_state&), int width);
+    void Draw_Generic_Score(game::s_game& owner, int16_t value, const char* label,
+        void(*callback)(game::s_game&), int width);
 
     /** Draws defeated-race portraits for the elimination score section. */
-    void Draw_Eliminated_Race_Pictures(const game::s_game_state& world);
+    void Draw_Eliminated_Race_Pictures(game::s_game& owner);
 
     /** Draws the elimination-score row. */
-    void Draw_Elimination_Score(const game::s_game_state& world);
+    void Draw_Elimination_Score(game::s_game& owner);
 
     /** Draws the captured-colonies score row. */
-    void Draw_Captured_Colonies_Score(const game::s_game_state& world);
+    void Draw_Captured_Colonies_Score(game::s_game& owner);
 
     /** Draws captured population icons for the captured-colonies section. */
-    void Draw_Cap_Pop(const game::s_game_state& world);
+    void Draw_Cap_Pop(game::s_game& owner);
 
     /** Draws the technology-score row. */
-    void Draw_Technology_Score(const game::s_game_state& world);
+    void Draw_Technology_Score(game::s_game& owner);
 
     /** Draws the Orion-score row. */
-    void Draw_Orion_Score(const game::s_game_state& world);
+    void Draw_Orion_Score(game::s_game& owner);
 
     /** Draws the Antares-score row. */
-    void Draw_Antares_Score(const game::s_game_state& world);
+    void Draw_Antares_Score(game::s_game& owner);
 
     /** Draws the council-victory score row when applicable. */
-    void Draw_Council_Score(const game::s_game_state& world);
+    void Draw_Council_Score(game::s_game& owner);
 
     /** Draws the total-score summary row. */
     void __cdecl Draw_Total_Score();
 
     /** Draws population icons for either regular or captured population. */
-    void Draw_Pop(const game::s_game_state& world, uint8_t is_captured, int16_t max_pop, int16_t current_pop);
+    void Draw_Pop(game::s_game& owner, uint8_t is_captured, int16_t max_pop, int16_t current_pop);
 
     /** Draws the regular-population icon section. */
-    void Draw_Reg_Pop(const game::s_game_state& world);
+    void Draw_Reg_Pop(game::s_game& owner);
 
     /** Draws the full high-score report screen. */
     void Draw_Hi_Score_Screen(game::s_game& owner);

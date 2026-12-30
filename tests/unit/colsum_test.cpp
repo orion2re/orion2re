@@ -94,7 +94,7 @@ DOCTEST_TEST_CASE("stored production sort keeps ties stable and allows switching
 DOCTEST_TEST_CASE("colony summary displays inbound population and production details") {
     Prepare_Colony_();
 
-    COLSUM::Draw_Colony_Scan_Info(game::current_state);
+    COLSUM::Draw_Colony_Scan_Info(game::current_game);
 
     DOCTEST_CHECK(std::string(TEST_COLONY_SCAN_INFO::Output_()) ==
         "Medium Terran \nNormal Gravity\nMineral Rich\n"
@@ -109,7 +109,7 @@ DOCTEST_TEST_CASE("colony summary preserves negative population and net producti
     colony->production[ECON_INDUSTRY] = 3;
     colony->maintenance[ECON_INDUSTRY] = 5;
 
-    COLSUM::Draw_Colony_Scan_Info(game::current_state);
+    COLSUM::Draw_Colony_Scan_Info(game::current_game);
 
     DOCTEST_CHECK(std::string(TEST_COLONY_SCAN_INFO::Output_()) ==
         "\x1B" "2Medium Terran \nNormal Gravity\nMineral Rich\n"
@@ -122,7 +122,7 @@ DOCTEST_TEST_CASE("colony detail readouts fall back to English for unsupported l
     for (uint8_t language : languages) {
         Prepare_Colony_();
         MOX::settings.language = language;
-        COLSUM::Draw_Colony_Scan_Info(game::current_state);
+        COLSUM::Draw_Colony_Scan_Info(game::current_game);
         DOCTEST_CHECK(std::string(TEST_COLONY_SCAN_INFO::Output_()) ==
             "Medium Terran \nNormal Gravity\nMineral Rich\n"
             "Population (7/20)\nEnroute (2)\n250k +1500k (1)\n50/120 +13");
@@ -143,7 +143,7 @@ DOCTEST_TEST_CASE("colony detail readouts fall back to English for unsupported l
 DOCTEST_TEST_CASE("colony scan details leave the output empty without an active colony") {
     TEST_COLONY_SCAN_INFO::Reset_();
     COLONY::g_colony_n = game::NO_COLONY;
-    COLSUM::Draw_Colony_Scan_Info(game::current_state);
+    COLSUM::Draw_Colony_Scan_Info(game::current_game);
     DOCTEST_CHECK(TEST_COLONY_SCAN_INFO::Output_()[0] == '\0');
     TEST_COLONY_SCAN_INFO::Reset_();
 }

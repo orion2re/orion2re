@@ -4,7 +4,8 @@
 #include "production_orders.h"
 
 namespace COLMOVE {
-    void Draw_Cluster(const game::s_game_state& world, int16_t x, int16_t y) {
+    void Draw_Cluster(game::s_game& owner, int16_t x, int16_t y) {
+        const auto& world = owner.world;
         if (cluster_colony_n != game::NO_COLONY && !COLONY::full_draw) {
             if (Get_First_Unemployed(world, cluster_colony_n) != -1) {
                 if (!HAROLD::Was_Mouse_List_Saved() && g_hacky_dont_draw_cluster_flag != 1) {
@@ -15,7 +16,7 @@ namespace COLMOVE {
                     graphics::Set_Window(0, 0, 639 /* 0x27f */, 479 /* 0x1df */);
                     video::Clip_On();
 
-                    s_animation_header* anim = COLONY::C_Anims(world, 15 /* 0xf */);
+                    s_animation_header* anim = COLONY::C_Anims(owner, 15 /* 0xf */);
                     animate::Draw(x, y, anim);
 
                     const auto& col = world.colonies.at(cluster_colony_n);
@@ -147,16 +148,16 @@ namespace COLONY {
         if (full_draw != 0) {
             graphics::Fill(0, 0, 639 /* 0x27f */, 479 /* 0x1df */, 0);
 
-            s_animation_header* background_anim = C_Anims(world, 1);
+            s_animation_header* background_anim = C_Anims(owner, 1);
             animate::Draw(0, 0, background_anim);
 
-            s_animation_header* base_anim = C_Anims(world, 0);
+            s_animation_header* base_anim = C_Anims(owner, 0);
             animate::Draw(0, 0, base_anim);
 
             COLDRAW::Draw_Road_List();
 
             if (valid_colony != 0) {
-                Draw_Colony_Info_Background(world);
+                Draw_Colony_Info_Background(owner);
             }
 
             if (drawing_display == 0 || drawing_display == 2) {
@@ -174,8 +175,8 @@ namespace COLONY {
 
                 int16_t width = MOX::galaxy_map_width;
                 int16_t height = MOX::galaxy_map_height;
-                s_animation_header* anim_c = C_Anims(world, 12 /* 0xc */);
-                s_animation_header* anim_b = C_Anims(world, 11 /* 0xb */);
+                s_animation_header* anim_c = C_Anims(owner, 12 /* 0xc */);
+                s_animation_header* anim_b = C_Anims(owner, 11 /* 0xb */);
 
                 MOVEBOX::Draw_Galaxy_Map_Box(world, anim_b, anim_c, 7, 24 /* 0x18 */, height, width, 11 /* 0xb */, 31 /* 0x1f */, 0, 0, 3, 0);
             }
@@ -203,7 +204,7 @@ namespace COLONY {
         }
 
         if (valid_colony != 0) {
-            Draw_Colony_Info(world);
+            Draw_Colony_Info(owner);
         } else {
             No_Op1();
         }
@@ -214,7 +215,7 @@ namespace COLONY {
         if (field_mode == 1) {
             int16_t mouse_y = mouse::Pointer_Y();
             int16_t mouse_x = mouse::Pointer_X();
-            COLMOVE::Draw_Cluster(world, mouse_x, mouse_y);
+            COLMOVE::Draw_Cluster(owner, mouse_x, mouse_y);
         }
 
         palette::Cycle_Palette_Color(255 /* 0xff */, 19 /* 0x13 */, 16 /* 0x10 */, 9, 32 /* 0x20 */, 40 /* 0x28 */, 21 /* 0x15 */, 2);
@@ -232,19 +233,21 @@ namespace COLONY {
         Show_Colony_Screen();
     }
 
-    void Draw_Colony_Info(game::s_game_state& world) {
+    void Draw_Colony_Info(game::s_game& owner) {
+        auto& world = owner.world;
         Draw_Colony_Info_Military(world);
-        Draw_Colony_Info_Officer(world);
+        Draw_Colony_Info_Officer(owner);
         Draw_Colony_Info_Production(world);
         Draw_Colony_Info_Pop(world);
-        Draw_Colony_Info_Morale(world);
+        Draw_Colony_Info_Morale(owner);
         Draw_Info_Name_And_Pop(world);
-        Draw_Info_Build(world);
+        Draw_Info_Build(owner);
         Draw_Sys_Disp_Scanned(world);
         Draw_Colony_Info_Scanned(world);
     }
 
-    void Draw_Planet_Summary(const game::s_game_state& world, int16_t x, int16_t y, game::id_planet planet_idx) {
+    void Draw_Planet_Summary(game::s_game& owner, int16_t x, int16_t y, game::id_planet planet_idx) {
+        const auto& world = owner.world;
         char buffer[2000];
 
         fonts::Set_Font_Style_Shadow_Down(1, &font_color_array);
@@ -254,7 +257,7 @@ namespace COLONY {
         s_animation_header* planet_anim = Mini_Planet_Anim(world, planet_idx);
         remap::Calculate_Picture_Remap_Colors(planet_anim);
 
-        s_animation_header* ui_anim = C_Anims(world, 0xe);
+        s_animation_header* ui_anim = C_Anims(owner, 0xe);
         animate::Draw(x, y, ui_anim);
 
         MAINPUPS::Build_Generic_Planet_Or_Colony_Description_String_Formatted(world, planet_idx, buffer, sizeof(buffer));
@@ -303,7 +306,7 @@ namespace COLONY {
 
         MOX::local_player = world.colonies.at(colony_handle).owner;
 
-        Load_Colony_Screen_Seg(world);
+        Load_Colony_Screen_Seg(owner);
         Load_Planet_Screen();
 
         Make_Bldg_Array_For_Colony(world, colony_handle, 0);
@@ -322,7 +325,7 @@ namespace COLONY {
             ERIC::Fast_Fade_Out(owner);
         }
 
-        Update_Colony_Palette(world);
+        Update_Colony_Palette(owner);
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             palstore::Darken_Palette(100);
@@ -331,7 +334,7 @@ namespace COLONY {
 
         palette::Refresh_Palette();
         Reset_Field_Arrays();
-        Update_Fields(world);
+        Update_Fields(owner);
         full_draw = 1;
 
         fields::Assign_Auto_Function(Draw_Colony_Screen, 1);
@@ -347,7 +350,7 @@ namespace COLONY {
             g_count++;
 
             if (input_received) {
-                Update_Fields(world);
+                Update_Fields(owner);
                 input_val = 0;
             }
 
@@ -395,22 +398,22 @@ namespace COLONY {
         world.random_seed = saved_seed;
     }
 
-    void Load_Colony_Screen_Seg(const game::s_game_state& world) {
+    void Load_Colony_Screen_Seg(game::s_game& owner) {
         COLBLDG::Load_Build_Anims();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         COLXPORT::Load_Xport_Anims();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_Ship_Bitm();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_Bldg_Bitm();
-        RUSS::Mox_Update();
-        Load_Officer_Anim(world);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
+        Load_Officer_Anim(owner.world);
+        RUSS::Mox_Update(owner);
         COLDRAW::Load_Road_List_Anims();
         COLBLDG::Clear_Last_App_Desc();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         Load_Galaxy_Map_Anims();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         c_anims[19] = (s_animation_header*)farload::Far_Reload_Next(COLPUPS_LBX, 1, MOX::screen_seg);
         c_anims[20] = (s_animation_header*)farload::Far_Reload_Next(COLPUPS_LBX, 2, MOX::screen_seg);
@@ -484,8 +487,9 @@ namespace COLONY {
         return Buffer_Reload_Colony(pic_index);
     }
 
-    s_animation_header* C_Anims(const game::s_game_state& world, int16_t anim_id) {
-        RUSS::Mox_Update();
+    s_animation_header* C_Anims(game::s_game& owner, int16_t anim_id) {
+        const auto& world = owner.world;
+        RUSS::Mox_Update(owner);
 
         switch (anim_id) {
             case 0:
@@ -882,7 +886,8 @@ namespace COLONY {
         ERIC::Draw_Centered(x, (int16_t)(y - 70), animation);
     }
 
-    void Draw_Info_Build(game::s_game_state& world) {
+    void Draw_Info_Build(game::s_game& owner) {
+        auto& world = owner.world;
         char name_buffer[100];
         const auto& colony = world.colonies.at(COLONY::colony_handle);
         game::colony_product producing_id = colony.producing[0];
@@ -937,7 +942,7 @@ namespace COLONY {
                 break;
         }
 
-        COLONY::Draw_Current_Production_Graph(world);
+        COLONY::Draw_Current_Production_Graph(owner);
 
         const char* name_str = COLBLDG::Selection_Name(world, COLONY::colony_handle, producing_id);
         strlcpy(name_buffer, name_str, sizeof(name_buffer));
@@ -962,7 +967,8 @@ namespace COLONY {
         COLONY::Draw_Turn_Count(world);
     }
 
-    void Add_Screen_Fields(const game::s_game_state& world) {
+    void Add_Screen_Fields(game::s_game& owner) {
+        const auto& world = owner.world;
         colony_fields[10] = -1000;
         colony_fields[9] = -1000;
 
@@ -973,14 +979,14 @@ namespace COLONY {
         colony_fields[19] = fields::Add_Multi_Hot_Key_Field(ESTRINGS::E_Strings(0xf5));
         colony_fields[20] = fields::Add_Multi_Hot_Key_Field(ESTRINGS::E_Strings(0x218));
 
-        colony_fields[1] = fields::Add_Button_Field(0x22c, 0x1cb, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(world, 0x15), ESTRINGS::E_Strings(0xc), 0x28);
+        colony_fields[1] = fields::Add_Button_Field(0x22c, 0x1cb, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x15), ESTRINGS::E_Strings(0xc), 0x28);
         colony_fields[5] = fields::Add_Hot_Key("'");
         _shortcut_previous_colony = fields::Add_Hot_Key(",");
         _shortcut_next_colony = fields::Add_Hot_Key(".");
         _shortcut_return = fields::Add_Hot_Key(" ");
 
         if (world.stars.at(star_handle).officer_id[MOX::local_player.id] == game::NO_LEADER) {
-            colony_fields[17] = fields::Add_Button_Field(0x22c, 0x1ab, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(world, 0x20), ESTRINGS::E_Strings(0x158), 0x28);
+            colony_fields[17] = fields::Add_Button_Field(0x22c, 0x1ab, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x20), ESTRINGS::E_Strings(0x158), 0x28);
         } else {
             colony_fields[17] = fields::Add_Hidden_Field(0x226, 0x165, 0x26f, 0x1bd, ESTRINGS::E_Strings(0x158), 0);
         }
@@ -992,15 +998,15 @@ namespace COLONY {
         colony_fields[16] = fields::Add_Hidden_Field(0x80, 0x7a, 0x12d, 0x97, ESTRINGS::E_Strings(0xc), 0);
 
         if (valid_colony != 0) {
-            colony_fields[4] = fields::Add_Button_Field(0x207, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(world, 0x13), ESTRINGS::E_Strings(0xd5), 0x28);
+            colony_fields[4] = fields::Add_Button_Field(0x207, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x13), ESTRINGS::E_Strings(0xd5), 0x28);
             colony_fields[18] = fields::Add_Hidden_Field(0x20d, 0x1a, 0x276, 0x25, ESTRINGS::E_Strings(0xa6), 0x29);
 
             if (Colony_Can_Buy_Product_0(world, colony_handle)) {
-                colony_fields[3] = fields::Add_Button_Field(0x24e, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(world, 0x14), ESTRINGS::E_Strings(0xc1), 0x28);
+                colony_fields[3] = fields::Add_Button_Field(0x24e, 0x7b, ESTRINGS::E_Strings(0xc), COLONY::C_Anims(owner, 0x14), ESTRINGS::E_Strings(0xc1), 0x28);
             } else {
-                s_animation_header* buy_anim = COLONY::C_Anims(world, 0x14);
+                s_animation_header* buy_anim = COLONY::C_Anims(owner, 0x14);
                 int16_t h = animate::Get_Height(buy_anim);
-                int16_t w = animate::Get_Width(COLONY::C_Anims(world, 0x14));
+                int16_t w = animate::Get_Width(COLONY::C_Anims(owner, 0x14));
                 colony_fields[3] = fields::Add_Hidden_Field(0x24e, 0x7b, 0x24e + w, 0x7b + h, ESTRINGS::E_Strings(0xc1), 0x28);
             }
         } else {
@@ -1008,7 +1014,7 @@ namespace COLONY {
             colony_fields[3] = -1000;
         }
 
-        Add_Stacking_Fields(world);
+        Add_Stacking_Fields(owner);
         Add_Satellite_Fields();
         Add_Bldg_Fields();
 
@@ -1081,7 +1087,7 @@ namespace COLONY {
 
         if (colony_fields[3] == field_val) {
             Tested_Colony_Buys_Outright(owner, colony_handle);
-            Update_Fields(world);
+            Update_Fields(owner);
             Show_Colony_Screen();
             *input_field = 0;
             fields::Clear_Mouse_Buffer();

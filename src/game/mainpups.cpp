@@ -1284,7 +1284,7 @@ namespace MAINPUPS {
         MAINPUPS::Load_Colony_Combat_Popup(owner.world);
         FLCQUEUE::Free_Flic_Queue_And_Pointers();
 
-        s_animation_header* anim = COLONY::C_Anims(world, 0xD);
+        s_animation_header* anim = COLONY::C_Anims(owner, 0xD);
         remap::Calculate_Picture_Remap_Colors(anim);
 
         int16_t star_idx = game::Star_Row(world, world.planets.at(world.colonies.at(MAINPUPS::g_data_ptr->colony_idx).planet_id).star_id);
@@ -2470,8 +2470,8 @@ namespace MAINPUPS {
 
             animate::Draw(0, 0, anims[37]);
 
-            s_animation_header* anim_c = COLONY::C_Anims(world, 12);
-            s_animation_header* anim_b = COLONY::C_Anims(world, 11);
+            s_animation_header* anim_c = COLONY::C_Anims(owner, 12);
+            s_animation_header* anim_b = COLONY::C_Anims(owner, 11);
 
             MOVEBOX::Draw_Galaxy_Map_Box(world, anim_b, anim_c, 302, 156, 148, 94, 0, 0, 0, 0, 0, 0);
 
@@ -2637,7 +2637,7 @@ namespace MAINPUPS {
             int16_t y_center = (g_y * 2 + anim_h) / 2;
             ERIC::Draw_Centered(x_center, y_center, MOX::combat_planet_seg);
 
-            s_animation_header* c_anims = COLONY::C_Anims(world, 13);
+            s_animation_header* c_anims = COLONY::C_Anims(owner, 13);
             remap::Calculate_Picture_Remap_Colors(c_anims);
             fonts::Set_Font_Style(3, &colors_cfg);
 

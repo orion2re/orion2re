@@ -37,7 +37,7 @@ namespace COLONY {
         return 0;
     }
 
-    s_animation_header* C_Anims(const game::s_game_state&, int16_t) {
+    s_animation_header* C_Anims(game::s_game&, int16_t) {
         return nullptr;
     }
 

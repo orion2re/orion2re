@@ -192,9 +192,9 @@ namespace COLONY {
         }
     }
 
-    void Update_Colony_Palette(const game::s_game_state& world) {
+    void Update_Colony_Palette(game::s_game& owner) {
         fonts::Load_Palette(1, 0, 255);
-        s_animation_header* colony_anims = C_Anims(world, 0);
+        s_animation_header* colony_anims = C_Anims(owner, 0);
         animate::Draw_Palette(colony_anims);
         remap::Update_Glass_Remap_Colors();
     }
@@ -566,17 +566,18 @@ namespace COLONY {
         return false;
     }
 
-    void Draw_Colony_Info_Background(const game::s_game_state& world) {
+    void Draw_Colony_Info_Background(game::s_game& owner) {
+        const auto& world = owner.world;
         if (full_draw != 0) {
             graphics::Darken_Fill(0, 0, 640, 150);
 
             int16_t unemployed_idx = COLMOVE::Get_First_Unemployed(world, colony_handle);
 
             if (unemployed_idx == -1) {
-                s_animation_header* anim = C_Anims(world, 3);
+                s_animation_header* anim = C_Anims(owner, 3);
                 animate::Draw(0, 0, anim);
             } else {
-                s_animation_header* anim = C_Anims(world, 4);
+                s_animation_header* anim = C_Anims(owner, 4);
                 animate::Draw(0, 0, anim);
             }
         }
@@ -651,17 +652,18 @@ namespace COLONY {
         } while (i < 2);
     }
 
-    void Draw_Colony_Info_Officer(const game::s_game_state& world) {
+    void Draw_Colony_Info_Officer(game::s_game& owner) {
+        const auto& world = owner.world;
         const auto officer_idx = leader_slots::Encode(world.stars.at(COLONY::star_handle).officer_id[MOX::local_player.id]);
 
         if (officer_idx != -1) {
             MOX::main_screen_seg = reinterpret_cast<s_animation_header*>(buffer::Buffer_Reload("BUFFER0.LBX", 0, MOX::global_cache_seg));
             remap::Calculate_Picture_Remap_Colors(MOX::main_screen_seg);
 
-            s_animation_header* anim1 = C_Anims(world, 33);
+            s_animation_header* anim1 = C_Anims(owner, 33);
             animate::Draw(544, 351, anim1);
 
-            s_animation_header* anim2 = C_Anims(world, 30);
+            s_animation_header* anim2 = C_Anims(owner, 30);
             animate::Draw(550, 357, anim2);
 
             Set_Colony_Font_To(2);
@@ -908,11 +910,12 @@ namespace COLONY {
         return player == game::NO_PLAYER ? "" : world.players[player.id].race_name;
     }
 
-    void Draw_Colony_Info_Morale(const game::s_game_state& world) {
-        COLDRAW::Draw_Info_Morale(world, COLONY::colony_handle, 310, 33, 510);
+    void Draw_Colony_Info_Morale(game::s_game& owner) {
+        COLDRAW::Draw_Info_Morale(owner, COLONY::colony_handle, 310, 33, 510);
     }
 
-    void Draw_Current_Production_Graph(const game::s_game_state& world) {
+    void Draw_Current_Production_Graph(game::s_game& owner) {
+        const auto& world = owner.world;
         const s_colony* colony = &world.colonies.at(COLONY::colony_handle);
 
         int cost = COLCALC::Colony_Product_Cost(world, colony, colony->producing[0]);
@@ -922,7 +925,7 @@ namespace COLONY {
             spent = cost;
         }
 
-        COLDRAW::Draw_Colony_PC_Bar(world, 606, 43, cost, spent);
+        COLDRAW::Draw_Colony_PC_Bar(owner, 606, 43, cost, spent);
     }
 
     void Draw_Turn_Count(game::s_game_state& world) {
@@ -1290,7 +1293,8 @@ namespace COLONY {
             MOX::global_cache_seg));
     }
 
-    void Update_Fields(const game::s_game_state& world) {
+    void Update_Fields(game::s_game& owner) {
+        const auto& world = owner.world;
         fields::Clear_Fields();
         FAKEBUTS::Clear_Fake_Buttons();
         COLONY::Clear_Sys_Disp_Fields();
@@ -1319,7 +1323,7 @@ namespace COLONY {
                 &MOX::galaxy_map_grid_field);
         }
 
-        COLONY::Add_Screen_Fields(world);
+        COLONY::Add_Screen_Fields(owner);
     }
 
     int16_t Get_Scanned_Pop(const game::s_game_state& world, int16_t field_idx) {
@@ -1623,7 +1627,8 @@ namespace COLONY {
         }
     }
 
-    void Add_Stacking_Fields(const game::s_game_state& world) {
+    void Add_Stacking_Fields(game::s_game& owner) {
+        const auto& world = owner.world;
         const s_colony* colony = &world.colonies.at(colony_handle);
 
         if (colony->occupation_policy == 0) {
@@ -1637,7 +1642,7 @@ namespace COLONY {
 
         if (first_unemployed != -1 && valid_colony != 0) {
             char* str = ESTRINGS::E_Strings(12);
-            s_animation_header* pic = C_Anims(world, 24);
+            s_animation_header* pic = C_Anims(owner, 24);
             char* help = ESTRINGS::E_Strings(12);
 
             colony_fields[11] = fields::Add_Button_Field(307, 159, help, pic, str, 40);

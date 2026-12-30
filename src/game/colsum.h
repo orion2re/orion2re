@@ -75,7 +75,7 @@ namespace COLSUM {
 
     void __cdecl Draw_Colony_Summary_Screen(game::s_game& owner);
 
-    void Draw_Colony_Summary(game::s_game_state& world);
+    void Draw_Colony_Summary(game::s_game& owner);
 
     void Update_First(const game::s_game_state& world, int16_t visible_rows, int16_t* first_visible_index, int16_t* slider_position);
 
@@ -117,11 +117,11 @@ namespace COLSUM {
 
     void Check_Galaxy_Map_Fields(const game::s_game_state& world, int16_t* clicked_field, int16_t* hovered_field);
 
-    void Draw_Scan_Info(game::s_game_state& world);
+    void Draw_Scan_Info(game::s_game& owner);
 
     void Colony_Summary_Screen(game::s_game& owner);
 
     game::id_planet Pick_Best_Planet_To_Goto_At_Star(const game::s_game_state& world, int16_t star_idx);
 
-    void Draw_Colony_Scan_Info(game::s_game_state& world);
+    void Draw_Colony_Scan_Info(game::s_game& owner);
 } // namespace COLSUM

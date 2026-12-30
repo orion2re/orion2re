@@ -72,17 +72,17 @@ namespace COLDRAW {
     void Draw_Colony_Prod(const s_colony& colony, int16_t prod_type, int16_t x, int16_t y, int16_t width, int16_t spacing);
 
     // Draws colony morale icons, optionally in the compact mini layout.
-    void Draw_Info_Morale_Both(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini);
+    void Draw_Info_Morale_Both(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini);
 
     // Draws the standard colony morale row.
-    void Draw_Info_Morale(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width);
+    void Draw_Info_Morale(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width);
 
     // Draws the current-versus-total production-capacity bar.
-    void Draw_Colony_PC_Bar(const game::s_game_state& world, int16_t x, int16_t y, int16_t total, int16_t current);
+    void Draw_Colony_PC_Bar(game::s_game& owner, int16_t x, int16_t y, int16_t total, int16_t current);
 
     // Draws the compact production row used by smaller colony panels.
     void Draw_Colony_Wee_Prod(const s_colony& colony, int16_t prod_idx, int16_t x, int16_t y, int16_t width, int16_t height);
 
     // Draws the compact morale row used by smaller colony panels.
-    void Draw_Info_Wee_Morale(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width);
+    void Draw_Info_Wee_Morale(game::s_game& owner, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width);
 } // namespace COLDRAW

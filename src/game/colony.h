@@ -133,10 +133,10 @@ namespace COLONY {
 
     void __cdecl Load_Colony_Anims();
     /** Loads the colony-screen animation and bitmap resources into the screen segment. */
-    void Load_Colony_Screen_Seg(const game::s_game_state& world);
+    void Load_Colony_Screen_Seg(game::s_game& owner);
     void __cdecl Load_Planet_Screen();
     s_animation_header* __cdecl Cache_Load_Planet(int16_t art_entry);
-    s_animation_header* C_Anims(const game::s_game_state& world, int16_t anim_id);
+    s_animation_header* C_Anims(game::s_game& owner, int16_t anim_id);
 
     /**
      * Loads the requested government animation frame from COLONY2.LBX.
@@ -174,7 +174,7 @@ namespace COLONY {
 
     bool __cdecl XY_In_Bldg_Poly(int16_t x, int16_t y, int16_t bldg_type, int32_t bldg_id);
 
-    void Update_Colony_Palette(const game::s_game_state& world);
+    void Update_Colony_Palette(game::s_game& owner);
     void Make_Bldg_Array_For_Colony(game::s_game_state& world, game::id_colony colony_handle, uint8_t flag);
     void __cdecl Reset_Mouse_Picture();
     void Clear_Mouse_Picture(const game::s_game_state& world);
@@ -266,7 +266,7 @@ namespace COLONY {
 
     void __cdecl Draw_Colony_Satellites();
 
-    void Draw_Colony_Info_Background(const game::s_game_state& world);
+    void Draw_Colony_Info_Background(game::s_game& owner);
 
     void Box_Galaxy_Map_Star(const game::s_game_state& world, int16_t star_idx, int16_t pulse_style);
 
@@ -280,7 +280,7 @@ namespace COLONY {
 
     void __cdecl Print_Scanned_Satellite();
 
-    void Draw_Colony_Info(game::s_game_state& world);
+    void Draw_Colony_Info(game::s_game& owner);
 
     void Draw_Colony_Info_Military(const game::s_game_state& world);
 
@@ -292,7 +292,7 @@ namespace COLONY {
 
     void __cdecl Set_Colony_Font_To(int32_t style);
 
-    void Draw_Colony_Info_Officer(const game::s_game_state& world);
+    void Draw_Colony_Info_Officer(game::s_game& owner);
 
     void Draw_Colony_Info_Production(const game::s_game_state& world);
 
@@ -302,13 +302,13 @@ namespace COLONY {
 
     void Draw_Colony_Info_Pop(const game::s_game_state& world);
 
-    void Draw_Colony_Info_Morale(const game::s_game_state& world);
+    void Draw_Colony_Info_Morale(game::s_game& owner);
 
     void Draw_Info_Name_And_Pop(const game::s_game_state& world);
 
-    void Draw_Info_Build(game::s_game_state& world);
+    void Draw_Info_Build(game::s_game& owner);
 
-    void Draw_Current_Production_Graph(const game::s_game_state& world);
+    void Draw_Current_Production_Graph(game::s_game& owner);
 
     void Draw_Turn_Count(game::s_game_state& world);
 
@@ -331,9 +331,9 @@ namespace COLONY {
 
     void Add_Military_Fields(const game::s_game_state& world);
 
-    void Add_Screen_Fields(const game::s_game_state& world);
+    void Add_Screen_Fields(game::s_game& owner);
 
-    void Add_Stacking_Fields(const game::s_game_state& world);
+    void Add_Stacking_Fields(game::s_game& owner);
 
     void __cdecl Add_Satellite_Fields();
 
@@ -341,7 +341,7 @@ namespace COLONY {
 
     int32_t __cdecl Bldg_Coords_To_Centered_Screen_Coord(int32_t grid_y, int32_t grid_x, int32_t axis);
 
-    void Update_Fields(const game::s_game_state& world);
+    void Update_Fields(game::s_game& owner);
 
     bool Prompt_For_Autobuild_Queue(game::s_game& owner, game::id_colony colony_idx);
 
@@ -432,7 +432,7 @@ namespace COLONY {
 
     extern int16_t g_count;
 
-    void Draw_Planet_Summary(const game::s_game_state& world, int16_t x, int16_t y, game::id_planet planet_id);
+    void Draw_Planet_Summary(game::s_game& owner, int16_t x, int16_t y, game::id_planet planet_id);
 
     bool Colony_Can_Buy_Product_0(const game::s_game_state& world, game::id_colony colony_idx);
 

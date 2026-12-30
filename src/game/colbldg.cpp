@@ -604,7 +604,7 @@ namespace COLBLDG {
         COLBLDG::Clear_Last_App_Desc();
         fonts::Set_Font_Style_Shadow_Down(4, &COLBLDG::l_font_color_array);
         fonts::Set_Font_Spacing(1);
-        COLONY::Load_Colony_Screen_Seg(world);
+        COLONY::Load_Colony_Screen_Seg(owner);
         COLONY::Load_Planet_Screen();
         ERICHELP::Set_Building_Queue_Screen_Help_List();
 
@@ -626,7 +626,7 @@ namespace COLBLDG {
 
         if (ERIC::Fast_Fade_Out_Needed_For_Colony_Palette()) {
             ERIC::Fast_Fade_Out(owner);
-            COLONY::Update_Colony_Palette(world);
+            COLONY::Update_Colony_Palette(owner);
         }
 
         COLBLDG::Update_Fields(world);
@@ -1107,7 +1107,7 @@ namespace COLBLDG {
         if (COLONY::full_draw != 0) {
             graphics::Fill(0, 0, 640, 479, 0);
 
-            s_animation_header* anim = COLONY::C_Anims(world, 0);
+            s_animation_header* anim = COLONY::C_Anims(owner, 0);
             animate::Draw(0, 0, anim);
 
             COLDRAW::Draw_Road_List();

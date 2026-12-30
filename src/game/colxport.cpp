@@ -56,7 +56,7 @@ namespace COLXPORT {
 
         int16_t mouse_y = mouse::Pointer_Y();
         int16_t mouse_x = mouse::Pointer_X();
-        COLMOVE::Draw_Cluster(world, mouse_x, mouse_y);
+        COLMOVE::Draw_Cluster(owner, mouse_x, mouse_y);
     }
 
     /**
