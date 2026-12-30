@@ -218,6 +218,7 @@ int main(int argc, char** argv) {
     const char* installed_datadir = nullptr;
 #endif
     startup::s_application_paths application_paths;
+    bool use_bundle_icon = false;
     const bool isolated_smoke = !startup_options.save_load_smoke.empty() && startup_options.data_directory.empty();
     if (!startup_options_valid) {
         fprintf(stderr, "%s\n", startup_error.c_str());
@@ -236,6 +237,7 @@ int main(int argc, char** argv) {
             if (!startup_options.no_dialog && !startup_options.print_paths) Show_Message_Box(nullptr, startup_error.c_str(), "Orion2 Redone", true);
             return EXIT_FAILURE;
         }
+        use_bundle_icon = !context.bundle_directory.empty();
         if (startup_options.print_paths) {
             printf("resources: %s\ngame: %s\nwritable: %s\nmode: %s\nsource: %s\nvalidation: %s\n",
                 file_io::Text(application_paths.resources_directory).c_str(), file_io::Text(application_paths.game_directory).c_str(),
@@ -389,7 +391,7 @@ int main(int argc, char** argv) {
     if (application_paths.remember_game && !startup::Save_Game_Location(application_paths.writable_directory,
             application_paths.game_directory, &startup_error)) fprintf(stderr, "%s\n", startup_error.c_str());
 
-    int result = platform::Run_Main_Loop(nullptr);
+    int result = platform::Run_Main_Loop(use_bundle_icon);
 #if defined(ORION2RE_DEBUG_BUILD)
     if (save_load_smoke::Is_Enabled() && result == 0) result = save_load_smoke::Exit_Status();
     if (turn_oracle::Is_Enabled()) {

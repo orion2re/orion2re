@@ -106,6 +106,6 @@ namespace platform {
     void __cdecl Prepare_Exit();
     void __cdecl Update_Cursor_Image();
     void __cdecl Toggle_Pages_Stub();
-    int Run_Main_Loop(const char* command_line);
+    int Run_Main_Loop(bool use_bundle_icon);
     void __cdecl Copy_Dwords(uint32_t* destination, const uint32_t* source, uint32_t dword_count);
 } // namespace platform
