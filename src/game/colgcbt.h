@@ -167,7 +167,7 @@ namespace COLGCBT {
      * @param side_info Side whose racial modifiers should be listed.
      * @param y_pos In/out summary row index.
      */
-    void __cdecl Print_Race_Summary(s_invasion_side_info* side_info, int16_t* y_pos);
+    void Print_Race_Summary(const game::s_game_state& world, s_invasion_side_info* side_info, int16_t* y_pos);
 
     /**
      * Draws the troop counts, hit points, and strength values for one invasion side.

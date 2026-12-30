@@ -903,7 +903,7 @@ namespace MAINPUPS {
 
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Random_New_Officer_Popup, 1);
-        Update_Random_New_Officer_Fields();
+        Update_Random_New_Officer_Fields(world);
 
         last_scanned_field = mp_fields[1];
 
@@ -937,7 +937,7 @@ namespace MAINPUPS {
                     }
 
                     Eric_Pop_Fields();
-                    Update_Random_New_Officer_Fields();
+                    Update_Random_New_Officer_Fields(world);
 
                     if (show_result_window) {
                         COLONY::full_draw = 1;
@@ -952,7 +952,7 @@ namespace MAINPUPS {
                     accepted = false;
 
                     Eric_Pop_Fields();
-                    Update_Random_New_Officer_Fields();
+                    Update_Random_New_Officer_Fields(world);
 
                     if (show_result_window) {
                         COLONY::full_draw = 1;
@@ -975,7 +975,7 @@ namespace MAINPUPS {
                     fields::Deactivate_Auto_Function();
                     fields::Assign_Auto_Function(Draw_Random_New_Officer_Popup, 1);
                     Eric_Pop_Fields();
-                    Update_Random_New_Officer_Fields();
+                    Update_Random_New_Officer_Fields(world);
 
                     COLONY::full_draw = 1;
                 } else if (input == -mp_fields[7]) {
@@ -990,7 +990,7 @@ namespace MAINPUPS {
                     fields::Deactivate_Auto_Function();
                     fields::Assign_Auto_Function(Draw_Random_New_Officer_Popup, 1);
                     Eric_Pop_Fields();
-                    Update_Random_New_Officer_Fields();
+                    Update_Random_New_Officer_Fields(world);
 
                     COLONY::full_draw = 1;
                 }
@@ -1780,7 +1780,7 @@ namespace MAINPUPS {
         }
     }
 
-    void __cdecl Update_Random_New_Officer_Fields() {
+    void Update_Random_New_Officer_Fields(const game::s_game_state& world) {
         char* button_text;
         char* base_text;
         s_animation_header* animation;
@@ -1831,7 +1831,7 @@ namespace MAINPUPS {
             MAINPUPS::mp_fields[0] = fields::Add_Hidden_Field(0, 0, 0x27f, 0x1df, base_text, (int8_t)hidden_field_id);
         }
 
-        OFFICER::Wrapper_To_Add_Officer_Popup_Help_Fields(MAINPUPS::g_x, MAINPUPS::g_y + 0x35, MAINPUPS::g_officer);
+        OFFICER::Wrapper_To_Add_Officer_Popup_Help_Fields(world, MAINPUPS::g_x, MAINPUPS::g_y + 0x35, MAINPUPS::g_officer);
     }
 
     void __cdecl Evaluate_Slider_Input(int16_t* input, int16_t* scanned_field, int16_t* done) {
@@ -1897,7 +1897,7 @@ namespace MAINPUPS {
         Mainpups_Tested_Execute_Autofunction(owner);
 
         animate::Draw(MAINPUPS::g_x, MAINPUPS::g_y, anims[10]);
-        OFFICER::Wrapper_For_Colony_Officer_Popup_Data(MAINPUPS::g_x,
+        OFFICER::Wrapper_For_Colony_Officer_Popup_Data(owner.world, MAINPUPS::g_x,
             MAINPUPS::g_y + 0x35,
             MAINPUPS::g_officer);
         animate::Draw(MAINPUPS::g_x + 0x0d, MAINPUPS::g_y + 0x37, anims[11]);
@@ -1915,7 +1915,7 @@ namespace MAINPUPS {
                 leader_slots::Decode(MAINPUPS::g_officer));
             officer_cost = OFFICER::Officer_Cost(owner.world, popup_player,
                 leader_slots::Decode(MAINPUPS::g_officer));
-            leader_name = OFFICER::Leader_Name(MAINPUPS::g_officer, 0);
+            leader_name = OFFICER::Leader_Name(owner.world, MAINPUPS::g_officer, 0);
 
             if (MAINPUPS::on_officer_screen_flag != 0) {
                 format_string = HAROLD::H_Message(HESTR_125_S_WILL_COST_D_BCS_INIT);
@@ -1941,13 +1941,13 @@ namespace MAINPUPS {
         } else if (field_state == 1) {
             officer_cost = OFFICER::Officer_Cost(owner.world, popup_player,
                 leader_slots::Decode(MAINPUPS::g_officer));
-            leader_name = OFFICER::Leader_Name(MAINPUPS::g_officer, 0);
+            leader_name = OFFICER::Leader_Name(owner.world, MAINPUPS::g_officer, 0);
             format_string = ESTRINGS::E_Strings(6);
             snprintf(message_buffer, sizeof(message_buffer), format_string, leader_name, officer_cost);
         } else if (field_state == 3) {
             officer_cost = OFFICER::Officer_Cost(owner.world, popup_player,
                 leader_slots::Decode(MAINPUPS::g_officer));
-            leader_name = OFFICER::Leader_Name(MAINPUPS::g_officer, 0);
+            leader_name = OFFICER::Leader_Name(owner.world, MAINPUPS::g_officer, 0);
             format_string = ESTRINGS::E_Strings(4);
             snprintf(message_buffer, sizeof(message_buffer), format_string, leader_name, officer_cost);
         }
@@ -1959,7 +1959,7 @@ namespace MAINPUPS {
             message_buffer,
             2);
 
-        leader_name = OFFICER::Leader_Name(MAINPUPS::g_officer, 1);
+        leader_name = OFFICER::Leader_Name(owner.world, MAINPUPS::g_officer, 1);
         ERIC::Print_Paragraph_Centered(MAINPUPS::g_x + 0x0b,
             MAINPUPS::g_y + 0x0c,
             0x11d,
@@ -2121,19 +2121,19 @@ namespace MAINPUPS {
         Get_Picture_Draw_XY(anims[10]);
 
         animate::Draw(g_x, g_y, anims[10]);
-        OFFICER::Wrapper_For_Colony_Officer_Popup_Data(g_x, g_y + 53, g_officer);
+        OFFICER::Wrapper_For_Colony_Officer_Popup_Data(owner.world, g_x, g_y + 53, g_officer);
         animate::Draw(g_x + 13, g_y + 55, anims[11]);
 
         if (officer_gains_level_state == 0) {
-            char* name = OFFICER::Leader_Name(g_officer, 0);
+            char* name = OFFICER::Leader_Name(owner.world, g_officer, 0);
             char* format = ESTRINGS::E_Strings(1);
             snprintf(message_buffer, sizeof(message_buffer), format, name);
         } else if (officer_gains_level_state == 1) {
-            char* name = OFFICER::Leader_Name(g_officer, 0);
+            char* name = OFFICER::Leader_Name(owner.world, g_officer, 0);
             char* format = ESTRINGS::E_Strings(584);
             snprintf(message_buffer, sizeof(message_buffer), format, name);
         } else if (officer_gains_level_state == 2) {
-            char* name = OFFICER::Leader_Name(g_officer, 0);
+            char* name = OFFICER::Leader_Name(owner.world, g_officer, 0);
             char* format = ESTRINGS::E_Strings(585);
             snprintf(message_buffer, sizeof(message_buffer), format, name);
         }
@@ -2142,7 +2142,7 @@ namespace MAINPUPS {
 
         ERIC::Print_Paragraph_Centered(g_x + 14, g_y + 149, 281, 62, message_buffer);
 
-        char* leader_full_name = OFFICER::Leader_Name(g_officer, 1);
+        char* leader_full_name = OFFICER::Leader_Name(owner.world, g_officer, 1);
         ERIC::Print_Paragraph_Centered(g_x + 11, g_y + 12, 285, 33, leader_full_name);
 
         video::Copy_Off_To_Back();

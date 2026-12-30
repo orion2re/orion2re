@@ -645,13 +645,13 @@ namespace COMBINIT {
             }
 
             if (MOX::attacking_faction.code <= MAX_PLAYERS) {
-                MOX::fighter_beam_type[MOX::attacking_faction.code] = INITSHIP::Best_Point_Defense_Weapon(MOX::attacking_faction);
-                MOX::fighter_bomb_type[MOX::attacking_faction.code] = INITSHIP::Best_Bomb_Weapon(MOX::attacking_faction);
+                MOX::fighter_beam_type[MOX::attacking_faction.code] = INITSHIP::Best_Point_Defense_Weapon(world, MOX::attacking_faction);
+                MOX::fighter_bomb_type[MOX::attacking_faction.code] = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, MOX::attacking_faction);
             }
 
             if (MOX::defending_faction.code <= MAX_PLAYERS) {
-                MOX::fighter_beam_type[MOX::defending_faction.code] = INITSHIP::Best_Point_Defense_Weapon(MOX::defending_faction);
-                MOX::fighter_bomb_type[MOX::defending_faction.code] = INITSHIP::Best_Bomb_Weapon(MOX::defending_faction);
+                MOX::fighter_beam_type[MOX::defending_faction.code] = INITSHIP::Best_Point_Defense_Weapon(world, MOX::defending_faction);
+                MOX::fighter_bomb_type[MOX::defending_faction.code] = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, MOX::defending_faction);
             }
 
             RUSS::Mox_Update();

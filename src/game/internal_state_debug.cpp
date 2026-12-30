@@ -437,7 +437,7 @@ namespace INTERNAL_STATE_DEBUG {
             ImGui::Text("Status: %s (%d)", Leader_Status_Name_(live.status), (int)live.status);
             ImGui::Text("Location: %d", game::Leader_Assignment_Row(world, live));
             ImGui::Text("Assignment ETA: %d", (int)live.eta);
-            ImGui::Text("Calculated level: %d", (int)OFFICER::Get_Officer_Level(g_selected_leader));
+            ImGui::Text("Calculated level: %d", (int)OFFICER::Get_Officer_Level(world, g_selected_leader));
             if (Valid_Player_(world, legacy_world::Encode_Player_Slot(live.employer))) {
                 ImGui::Text(
                     "Cost: %d | Maintenance: %d",

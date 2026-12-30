@@ -291,7 +291,6 @@ namespace EVENTS {
 }
 
 namespace OFFICER {
-    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader id) { return Owned_Officer_Level(id); }
     void __cdecl Deassign_Officer(game::id_leader leader) {
         Deassign_Officer(game::current_state, leader);
     }
@@ -316,7 +315,7 @@ namespace OFFICER {
         officer.eta = 0;
     }
 
-    int16_t __cdecl Owned_Officer_Level(game::id_leader) {
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader) {
         return 0;
     }
 }

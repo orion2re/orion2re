@@ -233,7 +233,7 @@ namespace COLBLDG {
      * @param ship Ship instance to describe.
      * @param buffer Destination paragraph buffer.
      */
-    void __cdecl Build_Ship_Info_Formatted_Paragraph(s_ship_data* ship, STRBUILD::s_builder* builder);
+    void Build_Ship_Info_Formatted_Paragraph(const game::s_game_state& world, s_ship_data* ship, STRBUILD::s_builder* builder);
 
     /**
      * Dispatches to the ship or design paragraph builder for binary-compatibility callers.
@@ -241,7 +241,7 @@ namespace COLBLDG {
      * @param buffer Destination paragraph buffer.
      * @param include_crew_details Nonzero when ship-specific crew details should be printed.
      */
-    void __cdecl Build_Ship_Info_Formatted_Paragraph_Binary(void* ship_or_design, STRBUILD::s_builder* builder, char include_crew_details);
+    void Build_Ship_Info_Formatted_Paragraph_Binary(const game::s_game_state& world, void* ship_or_design, STRBUILD::s_builder* builder, char include_crew_details);
 
     /**
      * Formats a weapon entry for ship-description output.

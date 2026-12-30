@@ -374,17 +374,17 @@ DOCTEST_TEST_CASE("monster drive selection uses independent settings") {
         DRIVE_INTERPHASED_DRIVE,
     };
 
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(factions::From_Legacy(NONPLAYER_SHIP_TYPE_AMOEBA)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(game::current_state, factions::From_Legacy(NONPLAYER_SHIP_TYPE_AMOEBA)) ==
         DRIVE_ION_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(factions::From_Legacy(NONPLAYER_SHIP_TYPE_HYDRA)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(game::current_state, factions::From_Legacy(NONPLAYER_SHIP_TYPE_HYDRA)) ==
         DRIVE_INTERPHASED_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(game::current_state, factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN)) ==
         DRIVE_HYPER_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(factions::From_Legacy(NONPLAYER_SHIP_TYPE_CRYSTAL)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(game::current_state, factions::From_Legacy(NONPLAYER_SHIP_TYPE_CRYSTAL)) ==
         DRIVE_NUCLEAR_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(factions::From_Legacy(NONPLAYER_SHIP_TYPE_DRAGON)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(game::current_state, factions::From_Legacy(NONPLAYER_SHIP_TYPE_DRAGON)) ==
         DRIVE_ANTI_MATTER_DRIVE);
-    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL)) ==
+    DOCTEST_CHECK(INITSHIP::Best_Warp_Drive(game::current_state, factions::From_Legacy(NONPLAYER_SHIP_TYPE_EEL)) ==
         DRIVE_FUSION_DRIVE);
 }
 
@@ -556,7 +556,7 @@ DOCTEST_TEST_CASE("Avenger loader preserves corrected design 360 arcs") {
     Reset_Initship_();
     s_ship_design avenger = {};
 
-    INITSHIP::Load_Loknar_Ship_Design(&avenger);
+    INITSHIP::Load_Loknar_Ship_Design(game::current_state, &avenger);
 
     DOCTEST_CHECK(avenger.ship_weapon[3].firing_arc ==
         WEAPON_FIRING_ARC_360);
@@ -653,16 +653,16 @@ DOCTEST_TEST_CASE("defensive Antaran loaders preserve configured weapons and spe
     Reset_Initship_();
     game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
 
-    INITSHIP::Load_Small_Antaran_Combat_Ship(0);
+    INITSHIP::Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[0], SHIP_SIZE_SMALL, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK((combat_data[0].weapons[1].weapon_id == 24));
     DOCTEST_CHECK(combat_data[0].weapons[1].count == 1);
     DOCTEST_CHECK(combat_data[0].weapons[0].ammo == -1);
 
-    INITSHIP::Load_Large_Antaran_Combat_Ship(0);
+    INITSHIP::Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[0], SHIP_SIZE_LARGE, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK(combat_data[0].weapons[4].weapon_id == 31);
     DOCTEST_CHECK(combat_data[0].weapons[4].count == 3);
 
-    INITSHIP::Load_Titan_Antaran_Combat_Ship(0);
+    INITSHIP::Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK((combat_data[0].weapons[7].weapon_id == 31));
     DOCTEST_CHECK(combat_data[0].weapons[7].count == 6);
 
@@ -673,7 +673,7 @@ DOCTEST_TEST_CASE("defensive Antaran loaders preserve configured weapons and spe
     titan.special_device_flags[1] = 0x04;
     titan.shield_type = SHIELD_CLASS_I_SHIELD;
 
-    INITSHIP::Load_Titan_Antaran_Combat_Ship(0);
+    INITSHIP::Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK(combat_data[0].special_device_flags[1] == 0x04);
     DOCTEST_CHECK((combat_data[0].shield_arc_max == 37));
     for (int i = 0; i < 4; ++i) {
@@ -706,13 +706,13 @@ DOCTEST_TEST_CASE("Antaran loaders preserve configured picture indexes") {
 
     game::current_state.rules.game_difficulty = GAME_DIFFICULTY_AVERAGE;
     s_ship_design design = {};
-    INITSHIP::Load_Huge_Antaran_Design(&design);
+    INITSHIP::Load_Antaran_Ship_Design(game::current_state, &design, SHIP_SIZE_HUGE);
     DOCTEST_CHECK(design.picture_num == 0);
-    INITSHIP::Load_Titan_Antaran_Combat_Ship(0);
+    INITSHIP::Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
     DOCTEST_CHECK(combat_data[0].picture_num == 44);
 
     game::current_state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
-    INITSHIP::Load_Titan_Antaran_Design(&design);
+    INITSHIP::Load_Antaran_Ship_Design(game::current_state, &design, SHIP_SIZE_TITAN);
     DOCTEST_CHECK(design.picture_num == 44);
 
     offensive_interdictor.picture_num = original_interdictor_picture;
@@ -727,7 +727,7 @@ DOCTEST_TEST_CASE("default Interdictor loader preserves six weapons and difficul
          ++difficulty) {
         game::current_state.rules.game_difficulty = difficulty;
         s_ship_design design = {};
-        INITSHIP::Load_Huge_Antaran_Design(&design);
+        INITSHIP::Load_Antaran_Ship_Design(game::current_state, &design, SHIP_SIZE_HUGE);
 
         DOCTEST_CHECK(design.ship_weapon[0].type == WEAPON_PARTICLE_BEAM);
         DOCTEST_CHECK(design.ship_weapon[0].count == 10);
@@ -761,7 +761,7 @@ DOCTEST_TEST_CASE("default defensive Harbinger loader preserves all tactical slo
          difficulty <= GAME_DIFFICULTY_IMPOSSIBLE;
          ++difficulty) {
         game::current_state.rules.game_difficulty = difficulty;
-        INITSHIP::Load_Titan_Antaran_Combat_Ship(0);
+        INITSHIP::Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[0], SHIP_SIZE_TITAN, MOX::in_nebula_flag != 0);
 
         DOCTEST_CHECK(combat_data[0].weapons[0].weapon_id == WEAPON_PARTICLE_BEAM);
         DOCTEST_CHECK(combat_data[0].weapons[0].ammo == -1);
@@ -792,7 +792,7 @@ DOCTEST_TEST_CASE("offensive Antaran Harbinger preserves authoritative final slo
     game::current_state.rules.game_difficulty = GAME_DIFFICULTY_IMPOSSIBLE;
 
     s_ship_design design = {};
-    INITSHIP::Load_Titan_Antaran_Design(&design);
+    INITSHIP::Load_Antaran_Ship_Design(game::current_state, &design, SHIP_SIZE_TITAN);
 
     DOCTEST_CHECK(design.ship_weapon[6].type == WEAPON_BLACK_HOLE_GENERATOR);
     DOCTEST_CHECK(design.ship_weapon[6].count == 2);
@@ -827,12 +827,12 @@ DOCTEST_TEST_CASE("Trans-Dimensional FTL speed uses the configured bonus") {
 DOCTEST_TEST_CASE("planetary defenses select torpedoes only when enabled") {
     Reset_Initship_();
 
-    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(game::current_state, kPlayerOwner) ==
         kMissileWeapon);
 
     INITSHIP::satellite_uses_torpedoes = 1;
 
-    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(game::current_state, kPlayerOwner) ==
         kTorpedoWeapon);
 }
 
@@ -882,32 +882,32 @@ DOCTEST_TEST_CASE("strategic designs rank weapons by strategic damage") {
     players[kPlayer].tech_applications[TECH_APP_FUSION_BOMB] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(game::current_state, kPlayerOwner) ==
         kTacticalBeamWeapon);
-    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon(game::current_state, kPlayerOwner) ==
         kMissileWeapon);
-    DOCTEST_CHECK(INITSHIP::Best_Bomb_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Bomb_Weapon(game::current_state, game::current_state.rules.strategic_combat_flag, kPlayerOwner) ==
         kTacticalBombWeapon);
 
     game::current_state.rules.strategic_combat_flag = 1;
 
-    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(game::current_state, kPlayerOwner) ==
         kStrategicBeamWeapon);
-    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon(game::current_state, kPlayerOwner) ==
         kTorpedoWeapon);
-    DOCTEST_CHECK(INITSHIP::Best_Bomb_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Bomb_Weapon(game::current_state, game::current_state.rules.strategic_combat_flag, kPlayerOwner) ==
         kStrategicBombWeapon);
-    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(game::current_state, kPlayerOwner) ==
         kStrategicMissileWeapon);
 
     INITSHIP::satellite_uses_torpedoes = 1;
-    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Missile_Weapon_NT(game::current_state, kPlayerOwner) ==
         kTorpedoWeapon);
 }
 
 DOCTEST_TEST_CASE("strategic special selectors rank the complete unsigned word domain") {
     struct s_selector_case {
-        int16_t(__cdecl* selector)(game::owner_slot);
+        int16_t (*selector)(const game::s_game_state&, game::owner_slot);
         int8_t category;
     };
     const s_selector_case cases[] = {
@@ -920,6 +920,7 @@ DOCTEST_TEST_CASE("strategic special selectors rank the complete unsigned word d
 
     for (const s_selector_case& test_case : cases) {
         Reset_Initship_();
+        game::s_game_state world;
         s_tech_specials_data& first =
             TECHDATA::specials[SPECIAL_ACHILLES_TARGETING_UNIT];
         s_tech_specials_data& second =
@@ -928,21 +929,21 @@ DOCTEST_TEST_CASE("strategic special selectors rank the complete unsigned word d
         second.tech_app_id = TECH_APP_BATTLE_SCANNER;
         first.category = test_case.category;
         second.category = test_case.category;
-        players[kPlayer].tech_applications[first.tech_app_id] =
+        world.players[kPlayer].tech_applications[first.tech_app_id] =
             TECH_RESEARCH_STATUS_RESEARCHED;
-        players[kPlayer].tech_applications[second.tech_app_id] =
+        world.players[kPlayer].tech_applications[second.tech_app_id] =
             TECH_RESEARCH_STATUS_RESEARCHED;
 
         first.strategic = 0x7FFF;
         second.strategic = 0x8000;
-        DOCTEST_CHECK(test_case.selector(kPlayerOwner) == SPECIAL_BATTLE_SCANNER);
+        DOCTEST_CHECK(test_case.selector(world, kPlayerOwner) == SPECIAL_BATTLE_SCANNER);
 
         first.strategic = 0xFFFF;
-        DOCTEST_CHECK(test_case.selector(kPlayerOwner) ==
+        DOCTEST_CHECK(test_case.selector(world, kPlayerOwner) ==
             SPECIAL_ACHILLES_TARGETING_UNIT);
 
         second.strategic = 0xFFFF;
-        DOCTEST_CHECK(test_case.selector(kPlayerOwner) ==
+        DOCTEST_CHECK(test_case.selector(world, kPlayerOwner) ==
             SPECIAL_ACHILLES_TARGETING_UNIT);
     }
 }
@@ -960,14 +961,19 @@ DOCTEST_TEST_CASE("Doom Star loader follows the requested combat mode") {
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     s_ship_design tactical = {};
-    INITSHIP::Load_Doom_Star_Ship_Design(kPlayerId, &tactical, false);
+    const auto load_design = [](s_ship_design& output, bool strategic) {
+        auto& world = game::current_state;
+        INITSHIP::Load_Doom_Star_Ship_Design(world, kPlayerId, &output, strategic,
+            world.rules.game_difficulty, world.stardate, MOX::cur_combat_x);
+    };
+    load_design(tactical, false);
     DOCTEST_CHECK(tactical.size == HULL_DOOM_STAR);
     DOCTEST_CHECK((tactical.cost == 100 + HULL_DOOM_STAR));
     DOCTEST_CHECK(tactical.picture_num == 0);
 
     s_ship_design strategic = {};
     strategic.size = SHIP_SIZE_SMALL;
-    INITSHIP::Load_Doom_Star_Ship_Design(kPlayerId, &strategic, true);
+    load_design(strategic, true);
     DOCTEST_CHECK(strategic.ship_type == SHIP_TYPE_COMBAT);
     DOCTEST_CHECK(strategic.size == HULL_DOOM_STAR);
     DOCTEST_CHECK((strategic.cost == 300));
@@ -1014,9 +1020,9 @@ DOCTEST_TEST_CASE("heavy defense beams require Heavy Mount capability") {
     players[kPlayer].tech_applications[TECH_APP_PARTICLE_BEAM] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(kPlayerOwner) ==
+    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(game::current_state, kPlayerOwner) ==
         kTacticalBeamWeapon);
-    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(
+    DOCTEST_CHECK(INITSHIP::Best_Beam_Weapon(game::current_state,
                       kPlayerOwner, WEAPON_MOD_FLAG_HEAVY_MOUNT) ==
         kStrategicBeamWeapon);
 }
@@ -1026,22 +1032,22 @@ DOCTEST_TEST_CASE("Megafluxers strategic beam bonus is configurable and rounds d
     TECHDATA::hull_data[SHIP_SIZE_SMALL].strat_beam = 3;
 
     DOCTEST_CHECK(
-        INITSHIP::Strat_Beam_Weapon_Count(kPlayerOwner, SHIP_SIZE_SMALL) == 3);
+        INITSHIP::Strat_Beam_Weapon_Count(game::current_state, kPlayerOwner, SHIP_SIZE_SMALL) == 3);
 
     players[kPlayer].tech_applications[TECH_APP_MEGAFLUXERS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     DOCTEST_CHECK(
-        INITSHIP::Strat_Beam_Weapon_Count(kPlayerOwner, SHIP_SIZE_SMALL) == 4);
+        INITSHIP::Strat_Beam_Weapon_Count(game::current_state, kPlayerOwner, SHIP_SIZE_SMALL) == 4);
 
     DESIGN::megafluxers_strategic_bonus = 25;
     DOCTEST_CHECK(
-        INITSHIP::Strat_Beam_Weapon_Count(kPlayerOwner, SHIP_SIZE_SMALL) == 3);
+        INITSHIP::Strat_Beam_Weapon_Count(game::current_state, kPlayerOwner, SHIP_SIZE_SMALL) == 3);
 
     DESIGN::megafluxers_strategic_bonus = 100;
     DOCTEST_CHECK(
-        INITSHIP::Strat_Beam_Weapon_Count(kPlayerOwner, SHIP_SIZE_SMALL) == 6);
+        INITSHIP::Strat_Beam_Weapon_Count(game::current_state, kPlayerOwner, SHIP_SIZE_SMALL) == 6);
     DOCTEST_CHECK(
-        INITSHIP::Strat_Beam_Weapon_Count(game::owner_slot{MAX_PLAYERS}, SHIP_SIZE_SMALL) == 3);
+        INITSHIP::Strat_Beam_Weapon_Count(game::current_state, game::owner_slot{MAX_PLAYERS}, SHIP_SIZE_SMALL) == 3);
 }
 
 DOCTEST_TEST_CASE("fighter point defense skips shield-only beams") {
@@ -1062,7 +1068,7 @@ DOCTEST_TEST_CASE("fighter point defense skips shield-only beams") {
     TECHDATA::weapons[kTorpedoWeapon].max_damage = 20;
 
     DOCTEST_CHECK(
-        INITSHIP::Best_Point_Defense_Weapon(factions::From_Legacy(kPlayer)) == kMissileWeapon);
+        INITSHIP::Best_Point_Defense_Weapon(game::current_state, factions::From_Legacy(kPlayer)) == kMissileWeapon);
 }
 
 DOCTEST_TEST_CASE("strategic structure preserves the maximum supported hull hit count") {
@@ -1240,12 +1246,12 @@ DOCTEST_TEST_CASE("transport extended range follows its setting") {
     Reset_Initship_();
 
     s_ship_design design = {};
-    INITSHIP::Load_Transport_Ship_Design(kPlayerId, &design);
+    INITSHIP::Load_Transport_Ship_Design(game::current_state, kPlayerId, &design);
     DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_EXTENDED_FUEL_TANKS));
 
     INITSHIP::transport_ship_extended_range = 1;
-    INITSHIP::Load_Transport_Ship_Design(kPlayerId, &design);
+    INITSHIP::Load_Transport_Ship_Design(game::current_state, kPlayerId, &design);
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_EXTENDED_FUEL_TANKS));
 }
@@ -1257,9 +1263,9 @@ DOCTEST_TEST_CASE("configured landing-ship size applies to every lander design")
     s_ship_design colony = {};
     s_ship_design outpost = {};
     s_ship_design transport = {};
-    INITSHIP::Load_Colony_Ship_Design(kPlayerId, &colony);
-    INITSHIP::Load_Outpost_Ship_Design(kPlayerId, &outpost);
-    INITSHIP::Load_Transport_Ship_Design(kPlayerId, &transport);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, kPlayerId, &colony);
+    INITSHIP::Load_Outpost_Ship_Design(game::current_state, kPlayerId, &outpost);
+    INITSHIP::Load_Transport_Ship_Design(game::current_state, kPlayerId, &transport);
 
     DOCTEST_CHECK(colony.size == SHIP_SIZE_MEDIUM);
     DOCTEST_CHECK(outpost.size == SHIP_SIZE_MEDIUM);
@@ -1271,7 +1277,7 @@ DOCTEST_TEST_CASE("landing ships preserve unsigned drive minimum-speed bytes") {
     TECHDATA::drives[kDrive].combat_speed_min[SHIP_SIZE_SMALL] = 255;
 
     s_ship_design colony = {};
-    INITSHIP::Load_Colony_Ship_Design(kPlayerId, &colony);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, kPlayerId, &colony);
 
     DOCTEST_CHECK((uint8_t)colony.combat_speed == 255);
 }
@@ -1284,9 +1290,9 @@ DOCTEST_TEST_CASE("lander stealth remains disabled by default") {
     s_ship_design colony = {};
     s_ship_design outpost = {};
     s_ship_design transport = {};
-    INITSHIP::Load_Colony_Ship_Design(kPlayerId, &colony);
-    INITSHIP::Load_Outpost_Ship_Design(kPlayerId, &outpost);
-    INITSHIP::Load_Transport_Ship_Design(kPlayerId, &transport);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, kPlayerId, &colony);
+    INITSHIP::Load_Outpost_Ship_Design(game::current_state, kPlayerId, &outpost);
+    INITSHIP::Load_Transport_Ship_Design(game::current_state, kPlayerId, &transport);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         colony.special_device_flags, SPECIAL_EXTENDED_FUEL_TANKS));
@@ -1309,9 +1315,9 @@ DOCTEST_TEST_CASE("enabled landers install the best researched stealth device") 
     s_ship_design colony = {};
     s_ship_design outpost = {};
     s_ship_design transport = {};
-    INITSHIP::Load_Colony_Ship_Design(kPlayerId, &colony);
-    INITSHIP::Load_Outpost_Ship_Design(kPlayerId, &outpost);
-    INITSHIP::Load_Transport_Ship_Design(kPlayerId, &transport);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, kPlayerId, &colony);
+    INITSHIP::Load_Outpost_Ship_Design(game::current_state, kPlayerId, &outpost);
+    INITSHIP::Load_Transport_Ship_Design(game::current_state, kPlayerId, &transport);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         colony.special_device_flags, SPECIAL_PHASING_CLOAK));
@@ -1332,7 +1338,7 @@ DOCTEST_TEST_CASE("lander stealth selection works for nonzero players") {
     SHIPSTAK::stealth_bonus.cloaking_device = 600;
 
     s_ship_design design = {};
-    INITSHIP::Load_Colony_Ship_Design(players[player_idx].id, &design);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, players[player_idx].id, &design);
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_CLOAKING_DEVICE));
@@ -1340,7 +1346,7 @@ DOCTEST_TEST_CASE("lander stealth selection works for nonzero players") {
         design.special_device_flags, SPECIAL_PHASING_CLOAK));
 
     SHIPSTAK::stealth_bonus.phasing_cloak = 600;
-    INITSHIP::Load_Colony_Ship_Design(players[player_idx].id, &design);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, players[player_idx].id, &design);
 
     DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(
         design.special_device_flags, SPECIAL_CLOAKING_DEVICE));
@@ -1354,17 +1360,17 @@ DOCTEST_TEST_CASE("all lander designs install Phase Shifter only after their own
         {TECH_APP_PHASE_SHIFTER}, {TECH_APP_PHASE_SHIFTER}};
     TECHDATA::drives[kDrive].combat_speed_min[SHIP_SIZE_SMALL] = 5;
 
-    const std::array<void (__cdecl *)(game::id_player, s_ship_design*), 3> load_designs{INITSHIP::Load_Colony_Ship_Design,
+    const std::array<void (*)(const game::s_game_state&, game::id_player, s_ship_design*), 3> load_designs{INITSHIP::Load_Colony_Ship_Design,
         INITSHIP::Load_Outpost_Ship_Design, INITSHIP::Load_Transport_Ship_Design};
     for (const auto load_design : load_designs) {
         players[kPlayer].tech_applications[TECH_APP_PHASE_SHIFTER] = 0;
         players[1].tech_applications[TECH_APP_PHASE_SHIFTER] = TECH_RESEARCH_STATUS_RESEARCHED;
         s_ship_design design = {};
-        load_design(kPlayerId, &design);
+        load_design(game::current_state, kPlayerId, &design);
         DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_PHASE_SHIFTER));
 
         players[kPlayer].tech_applications[TECH_APP_PHASE_SHIFTER] = TECH_RESEARCH_STATUS_RESEARCHED;
-        load_design(kPlayerId, &design);
+        load_design(game::current_state, kPlayerId, &design);
         DOCTEST_CHECK(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_PHASE_SHIFTER));
         DOCTEST_CHECK(design.combat_speed == 5);
     }
@@ -1386,17 +1392,17 @@ DOCTEST_TEST_CASE("lander tech lists override legacy stealth per ship type and d
     SHIPSTAK::stealth_bonus.phasing_cloak = 700;
 
     s_ship_design design = {};
-    INITSHIP::Load_Colony_Ship_Design(kPlayerId, &design);
+    INITSHIP::Load_Colony_Ship_Design(game::current_state, kPlayerId, &design);
     DOCTEST_CHECK(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_PHASE_SHIFTER));
     DOCTEST_CHECK(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_CLOAKING_DEVICE));
     DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_STEALTH_FIELD));
     DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_PHASING_CLOAK));
 
-    INITSHIP::Load_Outpost_Ship_Design(kPlayerId, &design);
+    INITSHIP::Load_Outpost_Ship_Design(game::current_state, kPlayerId, &design);
     DOCTEST_CHECK(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_PHASING_CLOAK));
     DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(design.special_device_flags, SPECIAL_PHASE_SHIFTER));
 
-    INITSHIP::Load_Transport_Ship_Design(kPlayerId, &design);
+    INITSHIP::Load_Transport_Ship_Design(game::current_state, kPlayerId, &design);
     for (const auto special : {SPECIAL_PHASE_SHIFTER, SPECIAL_STEALTH_FIELD,
              SPECIAL_CLOAKING_DEVICE, SPECIAL_PHASING_CLOAK}) {
         DOCTEST_CHECK_FALSE(struct_::Test_Bit_Field(design.special_device_flags, special));

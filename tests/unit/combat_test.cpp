@@ -156,15 +156,15 @@ namespace struct_ {
 } // namespace struct_
 
 namespace INITSHIP {
-    int16_t Best_Armor(game::owner_slot) {
+    int16_t Best_Armor(const game::s_game_state&, game::owner_slot) {
         return 0;
     }
 
-    int16_t Best_Point_Defense_Weapon(game::owner_slot) {
+    int16_t Best_Point_Defense_Weapon(const game::s_game_state&, game::owner_slot) {
         return kBestPointDefenseWeapon;
     }
 
-    int16_t __cdecl Best_Bomb_Weapon(game::owner_slot) {
+    int16_t Best_Bomb_Weapon(const game::s_game_state&, int16_t, game::owner_slot) {
         return kBestBombWeapon;
     }
 

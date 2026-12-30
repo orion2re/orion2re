@@ -1289,7 +1289,8 @@ namespace SAVEGAME {
             for (int16_t slot = 0; slot < MAX_PLAYERS; ++slot) {
                 auto& design = world.players[slot].ship_designs[SHIP_SIZE_DOOM_STAR];
                 if (design.ship_type != SHIP_TYPE_COMBAT) {
-                    INITSHIP::Load_Doom_Star_Ship_Design(legacy_world::Decode_Player_Slot(slot), &design, saved_settings->strategic_combat_flag != 0);
+                    INITSHIP::Load_Doom_Star_Ship_Design(world, legacy_world::Decode_Player_Slot(slot), &design,
+                        saved_settings->strategic_combat_flag != 0, world.rules.game_difficulty, world.stardate, MOX::cur_combat_x);
                 }
             }
         }

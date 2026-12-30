@@ -299,10 +299,10 @@ namespace EVANHELP {
         MAINMENU::Set_Main_Menu_Screen_Help_List_Aux(plntsum_screen_help_list, 15);
     }
 
-    void __cdecl Set_Officer_Screen_Help() {
+    void Set_Officer_Screen_Help(const game::s_game_state& world) {
         int16_t displayed_skill_counts[4] = {0};
 
-        OFFICER::Get_N_Skills_Per_Officer_Displayed(displayed_skill_counts);
+        OFFICER::Get_N_Skills_Per_Officer_Displayed(world, displayed_skill_counts);
 
         if (MOX::officer_scrn_type == 1) {
             Set_ColOff_Screen_Help_List(displayed_skill_counts);

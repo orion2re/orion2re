@@ -2281,7 +2281,7 @@ namespace DESBOX {
             fonts::Print(x + 0x0C, cur_y, name_str);
             MISC::Set_Font_Default_Spacing();
 
-            DESIGN::Design_Weapon_Damage_String(weapon_idx, name_str, sizeof(name_str), field_item_chosen, row_idx);
+            DESIGN::Design_Weapon_Damage_String(world, weapon_idx, name_str, sizeof(name_str), field_item_chosen, row_idx);
 
             if (strcmp(name_str, HAROLD::H_Message(0x65)) == 0) {
                 MISC::Change_Font_Style(1);

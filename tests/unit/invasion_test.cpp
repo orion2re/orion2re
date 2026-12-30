@@ -807,17 +807,17 @@ DOCTEST_TEST_CASE("level six is available through XP and is the absolute leader 
         OFFICER::leader_warlord_bonus = 0;
 
         leader->xp = 749;
-        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4);
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 4);
         leader->xp = 750;
-        DOCTEST_CHECK(OFFICER::Get_Officer_Level(0) == 5);
-        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+        DOCTEST_CHECK(OFFICER::Get_Officer_Level(game::current_state, 0) == 5);
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 5);
 
         game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
-        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 5);
         OFFICER::leader_warlord_bonus = 1;
-        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 5);
         leader->xp = 749;
-        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5);
+        DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 5);
     }
 
     OFFICER::progression = saved_progression;
@@ -890,7 +890,7 @@ DOCTEST_TEST_CASE("forced leader XP advancement observes nonclassic natural caps
     leader->xp = 500;
     OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 1000);
-    DOCTEST_CHECK(OFFICER::Get_Officer_Level(0) == 5);
+    DOCTEST_CHECK(OFFICER::Get_Officer_Level(game::current_state, 0) == 5);
     leader->xp = 1001;
     OFFICER::Increase_Officer_Level_By_One(*leader);
     DOCTEST_CHECK(leader->xp == 1001);

@@ -831,7 +831,7 @@ namespace FLT2 {
             int16_t width = animate::Get_Width(pict);
             int16_t height = animate::Get_Height(pict);
 
-            char* leader_name = OFFICER::Leader_Name(leader_idx, 1);
+            char* leader_name = OFFICER::Leader_Name(world, leader_idx, 1);
             snprintf(captain_label, sizeof(captain_label), "%s", leader_name);
 
             fonts::Set_Font_Style(0, &normal_colors);

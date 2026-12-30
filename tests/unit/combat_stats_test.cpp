@@ -532,7 +532,7 @@ namespace INITSHIP {
         return best_bomb_weapon;
     }
 
-    int16_t Best_Bomb_Weapon(game::s_game_state&, int16_t, game::owner_slot owner) {
+    int16_t Best_Bomb_Weapon(const game::s_game_state&, int16_t, game::owner_slot owner) {
         return Best_Bomb_Weapon(owner);
     }
 

@@ -120,7 +120,7 @@ namespace FLT1 {
             for (const auto& ship : selection) {
                 if (ship.officer_id == game::NO_LEADER) continue;
                 char leader_name[200];
-                strlcpy(leader_name, OFFICER::Leader_Name(leader_slots::Encode(ship.officer_id), 1), sizeof(leader_name));
+                strlcpy(leader_name, OFFICER::Leader_Name(owner.world, leader_slots::Encode(ship.officer_id), 1), sizeof(leader_name));
                 char message[300];
                 snprintf(message, sizeof(message), HAROLD::H_Message(126), ship.d.name, leader_name);
                 if (!confirm(message)) return false;

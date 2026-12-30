@@ -45,7 +45,7 @@ namespace DESIGN {
 
         fonts::Set_Font_Style(2, &style2_colors);
         fonts::Set_Font_Spacing(1);
-        snprintf(buffer, sizeof(buffer), HAROLD::H_Message(HESTR_055_D_STRUCTURE_POINTS), (int)Current_Design_Structural_Points());
+        snprintf(buffer, sizeof(buffer), HAROLD::H_Message(HESTR_055_D_STRUCTURE_POINTS), (int)Current_Design_Structural_Points(world));
         fonts::Print(0xFB, 0x7A, buffer);
 
         snprintf(buffer, sizeof(buffer), HAROLD::H_Message(HESTR_056_D_ARMOR_POINTS), (int)Current_Design_Armor_Absorption());
@@ -137,7 +137,7 @@ namespace DESIGN {
                 }
 
                 fonts::Print_Integer_Right(0x31, y_pos, MOX::design->weapon_count[slot]);
-                Design_Weapon_Damage_String(slot, buffer, sizeof(buffer), -1, -1);
+                Design_Weapon_Damage_String(world, slot, buffer, sizeof(buffer), -1, -1);
 
                 if (strcmp(buffer, "special") == 0) {
                     MISC::Change_Font_Style(1);

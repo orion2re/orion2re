@@ -41,7 +41,8 @@ namespace {
 
     void Check_Weapon_Damage_String_(int16_t weapon_id, const char* expected) {
         char buffer[32];
-        DESIGN::Design_Weapon_Damage_String(weapon_id, buffer, sizeof(buffer), 0, 0);
+        const game::s_game_state world;
+        DESIGN::Design_Weapon_Damage_String(world, weapon_id, buffer, sizeof(buffer), 0, 0);
         DOCTEST_CHECK(std::strcmp(buffer, expected) == 0);
     }
 }

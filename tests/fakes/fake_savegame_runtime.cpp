@@ -9,6 +9,7 @@ namespace config {
 } // namespace config
 
 namespace MOX {
+    int16_t cur_combat_x;
 
     s_settings settings = {};
 
@@ -29,8 +30,8 @@ namespace MSG_ {
 
 
 namespace INITSHIP {
-    void __cdecl Load_Doom_Star_Ship_Design(
-        game::id_player player, s_ship_design* design, bool strategic_combat) {
+    void Load_Doom_Star_Ship_Design(game::s_game_state&,
+        game::id_player player, s_ship_design* design, bool strategic_combat, int16_t, int32_t, int16_t) {
         memset(design, 0, sizeof(*design));
         design->size = SHIP_SIZE_DOOM_STAR;
         design->ship_type = SHIP_TYPE_COMBAT;

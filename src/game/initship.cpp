@@ -293,10 +293,6 @@ namespace INITSHIP {
         }
     }
 
-    static void Load_Configured_Antaran_Combat_Ship(int16_t combat_idx, int16_t hull_size) {
-        Load_Antaran_Combat_Ship(game::current_state, MOX::combat_data[combat_idx], hull_size, MOX::in_nebula_flag != 0);
-    }
-
     static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t index, s_ship_design* design, int32_t stardate);
 
     void Init_Ship_Designs(game::s_game_state& state, game::id_player player) {
@@ -417,10 +413,6 @@ namespace INITSHIP {
         }
 
         return best_fuel_idx;
-    }
-
-    int16_t Best_Warp_Drive(game::owner_slot faction) {
-        return Best_Warp_Drive(game::current_state, faction);
     }
 
     int16_t Best_Warp_Drive(const game::s_game_state& state, game::owner_slot faction) {
@@ -545,10 +537,6 @@ namespace INITSHIP {
         }
     }
 
-    int16_t Best_Armor(game::owner_slot faction) {
-        return Best_Armor(game::current_state, faction);
-    }
-
     int16_t Best_Armor(const game::s_game_state& state, game::owner_slot faction) {
         const int player_idx = faction.code;
         if (player_idx >= MAX_PLAYERS) {
@@ -567,10 +555,6 @@ namespace INITSHIP {
             : ARMOR_TITANIUM_ARMOR;
     }
 
-    int16_t Best_Computer(game::owner_slot faction) {
-        return Best_Computer(game::current_state, faction);
-    }
-
     int16_t Best_Computer(const game::s_game_state& state, game::owner_slot faction) {
         if (faction.code >= MAX_PLAYERS) {
             return COMPUTER_MOLECULARTRONIC_COMPUTER;
@@ -579,10 +563,6 @@ namespace INITSHIP {
         const auto* owner = Player_At(state, factions::Player(faction));
         return owner ? Best_Researched(*owner, TECHDATA::computers, COMPUTER_ELECTRONIC_COMPUTER, COMPUTER_NO_COMPUTER)
             : COMPUTER_NO_COMPUTER;
-    }
-
-    int16_t Best_Ship_Shield(game::owner_slot faction) {
-        return Best_Ship_Shield(game::current_state, faction);
     }
 
     int16_t Best_Ship_Shield(const game::s_game_state& state, game::owner_slot faction) {
@@ -601,18 +581,8 @@ namespace INITSHIP {
         return SHIELD_NO_SHIELD;
     }
 
-    int16_t __cdecl Best_Shield_Special(game::owner_slot owner) {
-        const auto player_idx = owner.code;
-        if (player_idx >= 0 && player_idx < MAX_PLAYERS) {
-            if (game::current_state.players[player_idx].tech_applications[TECH_APP_HARD_SHIELDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
-                return SPECIAL_HARD_SHIELDS;
-            }
-        }
-        return 0;
-    }
-
-    int16_t __cdecl Get_Structure(int16_t hull_index, bool is_fort, game::owner_slot owner) {
-        int16_t armor_idx = Best_Armor(owner);
+    int16_t Get_Structure(const game::s_game_state& world, int16_t hull_index, bool is_fort, game::owner_slot owner) {
+        int16_t armor_idx = Best_Armor(world, owner);
 
         int16_t base_structure = TECHDATA::hull_data[hull_index].structure_hp;
         int16_t absorption_pct = TECHDATA::armor[armor_idx].ships_bonus;
@@ -663,36 +633,8 @@ namespace INITSHIP {
         design->date_of_design = static_cast<uint16_t>(stardate);
     }
 
-    void __cdecl Load_Small_Antaran_Design(s_ship_design* design) {
-        Load_Antaran_Ship_Design(design, SHIP_SIZE_SMALL);
-    }
-
-    void __cdecl Load_Medium_Antaran_Design(s_ship_design* design) {
-        Load_Antaran_Ship_Design(design, SHIP_SIZE_MEDIUM);
-    }
-
-    void __cdecl Load_Large_Antaran_Design(s_ship_design* design) {
-        Load_Antaran_Ship_Design(design, SHIP_SIZE_LARGE);
-    }
-
-    void __cdecl Load_Huge_Antaran_Design(s_ship_design* design) {
-        Load_Antaran_Ship_Design(design, SHIP_SIZE_HUGE);
-    }
-
-    void __cdecl Load_Titan_Antaran_Design(s_ship_design* design) {
-        Load_Antaran_Ship_Design(design, SHIP_SIZE_TITAN);
-    }
-
-    void __cdecl Load_Antaran_Ship_Design(s_ship_design* design, int16_t hull_size) {
-        Load_Antaran_Ship_Design(game::current_state, design, hull_size);
-    }
-
     void Load_Antaran_Ship_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size) {
         Load_Configured_Antaran_Design(state, design, hull_size);
-    }
-
-    void __cdecl Load_Colony_Ship_Design(game::id_player player, s_ship_design* design) {
-        Load_Colony_Ship_Design(game::current_state, player, design);
     }
 
     void Load_Colony_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design) {
@@ -722,10 +664,6 @@ namespace INITSHIP {
         design->combat_speed = TECHDATA::drives[design->ftl_type].combat_speed_min[design->size];
     }
 
-    void __cdecl Load_Outpost_Ship_Design(game::id_player player, s_ship_design* design) {
-        Load_Outpost_Ship_Design(game::current_state, player, design);
-    }
-
     void Load_Outpost_Ship_Design(const game::s_game_state& state, game::id_player player, s_ship_design* design) {
         const auto owner = factions::From_Player(player);
         struct_::Clear_Structure(design, sizeof(*design));
@@ -750,12 +688,6 @@ namespace INITSHIP {
         design->combat_speed = static_cast<int8_t>(TECHDATA::drives[design->ftl_type].combat_speed_min[design->size]);
 
         design->cost = static_cast<int16_t>(COLCALC::Ship_Type_Cost_For_Player(state, SHIP_TYPE_OUTPOST, player));
-    }
-
-    void __cdecl Load_Doom_Star_Ship_Design(
-        game::id_player player, s_ship_design* design, bool strategic_combat) {
-        Load_Doom_Star_Ship_Design(game::current_state, player, design, strategic_combat,
-            game::current_state.rules.game_difficulty, game::current_state.stardate, MOX::cur_combat_x);
     }
 
     void Load_Doom_Star_Ship_Design(game::s_game_state& world, game::id_player player, s_ship_design* design,
@@ -926,11 +858,6 @@ namespace INITSHIP {
         return (int16_t)reduced_cost;
     }
 
-    int16_t __cdecl Best_Beam_Weapon(
-        game::owner_slot owner, uint16_t required_mods) {
-        return Best_Beam_Weapon(game::current_state, owner, required_mods);
-    }
-
     int16_t Best_Beam_Weapon(const game::s_game_state& state, game::owner_slot owner, uint16_t required_mods) {
         const auto player_idx = owner.code;
         // Special handling for non-standard players (monsters, Antarans, etc.)
@@ -986,10 +913,6 @@ namespace INITSHIP {
             default:
                 return 14; /* 0x0E */
         }
-    }
-
-    int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner) {
-        return Best_Missile_Weapon(game::current_state, owner);
     }
 
     int16_t Best_Point_Defense_Weapon_By_Size(const game::s_game_state& state, game::owner_slot owner) {
@@ -1049,10 +972,6 @@ namespace INITSHIP {
         }
 
         return (short)total_structure;
-    }
-
-    int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot owner) {
-        return Best_Missile_Weapon_NT(game::current_state, owner);
     }
 
     int16_t Best_Missile_Weapon_NT(const game::s_game_state& state, game::owner_slot owner) {
@@ -1254,16 +1173,12 @@ namespace INITSHIP {
         return TECHDATA::hull_data[hull_idx].strat_special;
     }
 
-    int16_t __cdecl Strat_Beam_Weapon_Count(game::owner_slot owner, int16_t hull_idx) {
+    int16_t Strat_Beam_Weapon_Count(const game::s_game_state& world, game::owner_slot owner, int16_t hull_idx) {
         const auto player_idx = owner.code;
-        return player_idx >= 0 && player_idx < MAX_PLAYERS ? Strat_Beam_Weapon_Count(game::current_state.players[player_idx], hull_idx)
+        return player_idx >= 0 && player_idx < MAX_PLAYERS ? Strat_Beam_Weapon_Count(world.players[player_idx], hull_idx)
             : TECHDATA::hull_data[hull_idx].strat_beam;
     }
-    int16_t __cdecl Best_Bomb_Weapon(game::owner_slot owner) {
-        return Best_Bomb_Weapon(game::current_state, game::current_state.rules.strategic_combat_flag, owner);
-    }
-
-    int16_t Best_Bomb_Weapon(game::s_game_state& world, int16_t strategic_combat, game::owner_slot owner) {
+    int16_t Best_Bomb_Weapon(const game::s_game_state& world, int16_t strategic_combat, game::owner_slot owner) {
         if (owner.code >= MAX_PLAYERS) {
             return 24 /* 0x18 */;
         }
@@ -1271,10 +1186,6 @@ namespace INITSHIP {
         const auto* player = Player_At(world, factions::Player(owner));
         return player ? Best_Bomb_Weapon_For_Mode(*player, strategic_combat == 1)
             : WEAPON_NUCLEAR_BOMB;
-    }
-
-    int16_t Best_Point_Defense_Weapon(game::owner_slot faction) {
-        return Best_Point_Defense_Weapon(game::current_state, faction);
     }
 
     int16_t Best_Point_Defense_Weapon(const game::s_game_state& state, game::owner_slot faction) {
@@ -1320,7 +1231,7 @@ namespace INITSHIP {
         return TECHDATA::hull_data[hull_idx].strat_bomb;
     }
 
-    int16_t __cdecl Best_Beam_To_Hit_Special(game::owner_slot owner) {
+    int16_t Best_Beam_To_Hit_Special(const game::s_game_state& world, game::owner_slot owner) {
         const auto player_idx = owner.code;
         int16_t best_special_idx = 0;
         uint16_t max_bonus = 0;
@@ -1332,7 +1243,7 @@ namespace INITSHIP {
 
                 // Check if the player has researched the tech associated with this special device
                 // 3 usually corresponds to the application being learned/available
-                if (game::current_state.players[player_idx].tech_applications[spec.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[player_idx].tech_applications[spec.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     if (spec.category == SPECIAL_CATEGORY_BEAM_ACCURACY) {
                         if (spec.strategic > max_bonus) {
                             max_bonus = spec.strategic;
@@ -1346,7 +1257,7 @@ namespace INITSHIP {
         return best_special_idx;
     }
 
-    int16_t __cdecl Best_Beam_Damage_Special(game::owner_slot owner) {
+    int16_t Best_Beam_Damage_Special(const game::s_game_state& world, game::owner_slot owner) {
         const auto player_idx = owner.code;
         int16_t best_idx = 0;
         uint16_t max_bonus = 0;
@@ -1356,7 +1267,7 @@ namespace INITSHIP {
                 const s_tech_specials_data& special = TECHDATA::specials[i];
 
                 // Check if player has fully researched the tech for this special device
-                if (game::current_state.players[player_idx].tech_applications[special.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[player_idx].tech_applications[special.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     if (special.category == SPECIAL_CATEGORY_BEAM_DAMAGE || special.category == SPECIAL_CATEGORY_BEAM_MISSILE_DAMAGE) {
                         if (max_bonus < special.strategic) {
                             best_idx = i;
@@ -1370,7 +1281,7 @@ namespace INITSHIP {
         return best_idx;
     }
 
-    int16_t __cdecl Best_Beam_Defense_Special(game::owner_slot owner) {
+    int16_t Best_Beam_Defense_Special(const game::s_game_state& world, game::owner_slot owner) {
         const auto player_idx = owner.code;
         int16_t best_special_idx = 0;
         uint16_t max_bonus = 0;
@@ -1380,7 +1291,7 @@ namespace INITSHIP {
                 const s_tech_specials_data& special = TECHDATA::specials[i];
 
                 // Check if the player has researched the technology for this special device
-                if (game::current_state.players[player_idx].tech_applications[special.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[player_idx].tech_applications[special.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     if (special.category == SPECIAL_CATEGORY_BEAM_DEFENSE || special.category == SPECIAL_CATEGORY_BEAM_MISSILE_DEFENSE) {
                         if (special.strategic > max_bonus) {
                             best_special_idx = i;
@@ -1400,7 +1311,7 @@ namespace INITSHIP {
  * @param player_idx The index of the player.
  * @return The index of the best missile defense special device found, or 0 if none or invalid player.
  */
-    int16_t __cdecl Best_Missile_Defense_Special(game::owner_slot owner) {
+    int16_t Best_Missile_Defense_Special(const game::s_game_state& world, game::owner_slot owner) {
         const auto player_idx = owner.code;
         int16_t best_special_idx = 0;
         uint16_t best_bonus = 0;
@@ -1411,7 +1322,7 @@ namespace INITSHIP {
 
                 // Check if the player has researched the tech application associated with this special
                 // Value 3 typically indicates the tech application is known/learned.
-                if (game::current_state.players[player_idx].tech_applications[special.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[player_idx].tech_applications[special.tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     if (special.category == SPECIAL_CATEGORY_MISSILE_DEFENSE || special.category == SPECIAL_CATEGORY_BEAM_MISSILE_DEFENSE) {
                         if (special.strategic > best_bonus) {
                             best_bonus = special.strategic;
@@ -1423,14 +1334,6 @@ namespace INITSHIP {
         }
 
         return best_special_idx;
-    }
-
-    void __cdecl Load_Small_Antaran_Combat_Ship(int16_t ship_idx) {
-        Load_Configured_Antaran_Combat_Ship(ship_idx, SHIP_SIZE_SMALL);
-    }
-
-    void __cdecl Load_Medium_Antaran_Combat_Ship(int16_t ship_idx) {
-        Load_Configured_Antaran_Combat_Ship(ship_idx, SHIP_SIZE_MEDIUM);
     }
 
     void __cdecl Get_Design_Combat_Bonuses(s_ship_design design, int16_t* attack_bonus_out, int16_t* defense_rating_out, int16_t* missile_defense_out) {
@@ -1475,18 +1378,6 @@ namespace INITSHIP {
         *attack_bonus_out = attack_bonus;
     }
 
-    void __cdecl Load_Large_Antaran_Combat_Ship(int16_t combat_idx) {
-        Load_Configured_Antaran_Combat_Ship(combat_idx, SHIP_SIZE_LARGE);
-    }
-
-    void __cdecl Load_Huge_Antaran_Combat_Ship(int16_t ship_idx) {
-        Load_Configured_Antaran_Combat_Ship(ship_idx, SHIP_SIZE_HUGE);
-    }
-
-    void __cdecl Load_Titan_Antaran_Combat_Ship(int16_t ship_index) {
-        Load_Configured_Antaran_Combat_Ship(ship_index, SHIP_SIZE_TITAN);
-    }
-
     void __cdecl Load_Guardian_Ship_Design(s_ship_design* design) {
         *design = SHIP_CONFIG::guardian_template;
         Complete_Configured_Design(design, MOX::race_names[14], game::owner_slot{9}, 0, design->ftl_type == DRIVE_NO_DRIVE ? 0 : 1, Monster_Combat_Speed_Drive(*design, SHIP_CONFIG::monster.drives.guardian), 0);
@@ -1529,10 +1420,6 @@ namespace INITSHIP {
     void __cdecl Load_Hydra_Ship_Design(s_ship_design* design, uint8_t is_monster) {
         *design = SHIP_CONFIG::hydra_templates[is_monster != 0];
         Complete_Configured_Design(design, MOX::race_names[19], game::owner_slot{14}, 0, design->ftl_type == DRIVE_NO_DRIVE ? 0 : 1, Monster_Combat_Speed_Drive(*design, SHIP_CONFIG::monster.drives.hydra), 0);
-    }
-
-    void __cdecl Load_Transport_Ship_Design(game::id_player player, s_ship_design* design) {
-        Load_Transport_Ship_Design(game::current_state, player, design);
     }
 
     void Load_Transport_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design) {
@@ -1583,10 +1470,6 @@ namespace INITSHIP {
         design->cost = (int16_t)COLCALC::Ship_Type_Cost_For_Player(world, SHIP_TYPE_TRANSPORT, player);
     }
 
-    void __cdecl Load_Loknar_Ship_Design(s_ship_design* design) {
-        Load_Loknar_Ship_Design(game::current_state, design);
-    }
-
     void Load_Loknar_Ship_Design(const game::s_game_state& state, s_ship_design* design) {
         *design = SHIP_CONFIG::avenger_template;
         constexpr game::owner_slot antaran{8};
@@ -1602,7 +1485,7 @@ namespace INITSHIP {
         });
     }
 
-    int16_t __cdecl Best_Missile_Damage_Special(game::owner_slot owner) {
+    int16_t Best_Missile_Damage_Special(const game::s_game_state& world, game::owner_slot owner) {
         const auto player_idx = owner.code;
         int16_t best_special_idx = 0;
         uint16_t best_strategic_value = 0;
@@ -1612,7 +1495,7 @@ namespace INITSHIP {
                 const int16_t tech_app_id =
                     static_cast<int16_t>(TECHDATA::specials[special_idx].tech_app_id);
 
-                if (game::current_state.players[player_idx].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[player_idx].tech_applications[tech_app_id] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     const int8_t category = TECHDATA::specials[special_idx].category;
 
                     if ((category == SPECIAL_CATEGORY_MISSILE_DAMAGE || category == SPECIAL_CATEGORY_BEAM_MISSILE_DAMAGE) &&

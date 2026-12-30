@@ -292,7 +292,7 @@ namespace COLGCBT {
 
             row++;
             Print_Best_Summary(g_attack_ptr, &row);
-            Print_Race_Summary(g_attack_ptr, &row);
+            Print_Race_Summary(world, g_attack_ptr, &row);
 
             row++;
             Print_Troop_Totals(world, 1, row * 11 + 50, g_attack_ptr);
@@ -379,7 +379,7 @@ namespace COLGCBT {
             line_y_offset++;
 
             Print_Best_Summary(g_defend_ptr, &line_y_offset);
-            Print_Race_Summary(g_defend_ptr, &line_y_offset);
+            Print_Race_Summary(world, g_defend_ptr, &line_y_offset);
 
             line_y_offset++;
 
@@ -813,7 +813,7 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Print_Race_Summary(s_invasion_side_info* side_info, int16_t* y_pos) {
+    void Print_Race_Summary(const game::s_game_state& world, s_invasion_side_info* side_info, int16_t* y_pos) {
         char officer_name[52];
 
         if (side_info->combat_modifiers.ground_combat_bonus != 0) {
@@ -833,7 +833,7 @@ namespace COLGCBT {
         }
 
         if (side_info->combat_modifiers.officer_bonus > 0 && side_info->combat_modifiers.officer_id.get() != game::NO_LEADER) {
-            OFFICER::Officer_Name(officer_name, sizeof(officer_name), factions::Player(side_info->faction.get()), leader_slots::Encode(side_info->combat_modifiers.officer_id.get()));
+            OFFICER::Officer_Name(world, officer_name, sizeof(officer_name), factions::Player(side_info->faction.get()), leader_slots::Encode(side_info->combat_modifiers.officer_id.get()));
             Print_Data(officer_name, side_info->combat_modifiers.officer_bonus, y_pos, side_info);
         }
     }

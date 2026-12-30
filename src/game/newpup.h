@@ -27,7 +27,7 @@ namespace NEWPUP {
      * side_info: invasion-side combat data to summarize.
      * row: in/out summary row index.
      */
-    void __cdecl Print_Race_Summary(s_invasion_side_info* side_info, int16_t* row);
+    void Print_Race_Summary(const game::s_game_state& world, s_invasion_side_info* side_info, int16_t* row);
 
     /* Prints the troop columns for one invasion side.
      * x_base: left edge used to place the troop columns.

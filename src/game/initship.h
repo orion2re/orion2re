@@ -60,34 +60,25 @@ namespace INITSHIP {
     void Update_Automatic_Design_Equipment(game::s_game_state& world, game::id_player player);
 
 
-    int16_t Best_Warp_Drive(game::owner_slot faction);
     int16_t Best_Warp_Drive(const game::s_game_state& state, game::owner_slot faction);
 
     int16_t Calc_Player_FTL_Speed(const game::s_game_state& state, game::id_player player);
 
-    int16_t Best_Armor(game::owner_slot faction);
     int16_t Best_Armor(const game::s_game_state& state, game::owner_slot faction);
 
-    int16_t Best_Computer(game::owner_slot faction);
     int16_t Best_Computer(const game::s_game_state& state, game::owner_slot faction);
 
-    int16_t Best_Ship_Shield(game::owner_slot faction);
     int16_t Best_Ship_Shield(const game::s_game_state& state, game::owner_slot faction);
 
-    int16_t __cdecl Best_Shield_Special(game::owner_slot owner);
 
-    int16_t __cdecl Best_Beam_Weapon(
-        game::owner_slot owner, uint16_t required_mods = 0);
     int16_t Best_Beam_Weapon(const game::s_game_state& state, game::owner_slot owner, uint16_t required_mods = 0);
 
     int16_t Best_Point_Defense_Weapon_By_Size(const game::s_game_state& state, game::owner_slot owner);
 
     int16_t Point_Defense_Damage_Per_Space(const game::s_game_state& world, int16_t weapon_idx, game::id_player player);
 
-    int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner);
     int16_t Best_Missile_Weapon(const game::s_game_state& state, game::owner_slot owner);
 
-    int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot owner);
     int16_t Best_Missile_Weapon_NT(const game::s_game_state& state, game::owner_slot owner);
 
     int16_t Best_Strat_Special_Weapon(const game::s_game_state& state, game::owner_slot owner, int16_t size);
@@ -101,40 +92,29 @@ namespace INITSHIP {
      * @param is_fort Non-zero to apply the fortification multiplier.
      * @param player_idx Player index used to resolve the best available armor.
      */
-    int16_t __cdecl Get_Structure(int16_t hull_index, bool is_fort, game::owner_slot owner);
+    int16_t Get_Structure(const game::s_game_state& world, int16_t hull_index, bool is_fort, game::owner_slot owner);
 
     int16_t Get_Ship_Structure(const s_ship_data& ship, bool strategic_combat);
 
     int16_t Get_Ship_Armor_Hits(const s_ship_data& ship);
 
 
-    void __cdecl Load_Small_Antaran_Design(s_ship_design* design);
 
-    void __cdecl Load_Medium_Antaran_Design(s_ship_design* design);
 
-    void __cdecl Load_Large_Antaran_Design(s_ship_design* design);
 
-    void __cdecl Load_Huge_Antaran_Design(s_ship_design* design);
 
-    void __cdecl Load_Titan_Antaran_Design(s_ship_design* design);
 
     /** Loads one of the predefined Antaran ship designs for a hull size.
      * @param design Design record to populate.
      * @param hull_size Hull size selector from small through titan.
      */
-    void __cdecl Load_Antaran_Ship_Design(s_ship_design* design, int16_t hull_size);
     void Load_Antaran_Ship_Design(const game::s_game_state& state, s_ship_design* design, int16_t hull_size);
 
-    void __cdecl Load_Small_Antaran_Combat_Ship(int16_t ship_idx);
     void Load_Antaran_Combat_Ship(const game::s_game_state& world, s_combat_data& unit, int16_t hull_size, bool in_nebula);
 
-    void __cdecl Load_Medium_Antaran_Combat_Ship(int16_t ship_idx);
 
-    void __cdecl Load_Large_Antaran_Combat_Ship(int16_t ship_idx);
 
-    void __cdecl Load_Huge_Antaran_Combat_Ship(int16_t ship_idx);
 
-    void __cdecl Load_Titan_Antaran_Combat_Ship(int16_t ship_idx);
 
     void __cdecl Load_Guardian_Ship_Design(s_ship_design* design);
 
@@ -148,17 +128,12 @@ namespace INITSHIP {
 
     void __cdecl Load_Hydra_Ship_Design(s_ship_design* design, uint8_t is_monster);
 
-    void __cdecl Load_Loknar_Ship_Design(s_ship_design* design);
     void Load_Loknar_Ship_Design(const game::s_game_state& state, s_ship_design* design);
 
-    void __cdecl Load_Colony_Ship_Design(game::id_player player, s_ship_design* design);
     void Load_Colony_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design);
 
-    void __cdecl Load_Outpost_Ship_Design(game::id_player player, s_ship_design* design);
     void Load_Outpost_Ship_Design(const game::s_game_state& state, game::id_player player, s_ship_design* design);
 
-    void __cdecl Load_Doom_Star_Ship_Design(
-        game::id_player player, s_ship_design* design, bool strategic_combat);
     void Load_Doom_Star_Ship_Design(game::s_game_state& world, game::id_player player, s_ship_design* design,
         bool strategic_combat, int16_t difficulty, int32_t stardate, int16_t combat_x);
 
@@ -169,23 +144,21 @@ namespace INITSHIP {
 
     int16_t __cdecl Strat_Special_Weapon_Count(int16_t hull_idx);
 
-    int16_t __cdecl Strat_Beam_Weapon_Count(game::owner_slot owner, int16_t hull_idx);
+    int16_t Strat_Beam_Weapon_Count(const game::s_game_state& world, game::owner_slot owner, int16_t hull_idx);
 
     int16_t __cdecl Strat_Bomb_Weapon_Count(int16_t hull_idx);
 
-    int16_t __cdecl Best_Beam_To_Hit_Special(game::owner_slot owner);
+    int16_t Best_Beam_To_Hit_Special(const game::s_game_state& world, game::owner_slot owner);
 
-    int16_t __cdecl Best_Beam_Damage_Special(game::owner_slot owner);
+    int16_t Best_Beam_Damage_Special(const game::s_game_state& world, game::owner_slot owner);
 
-    int16_t __cdecl Best_Beam_Defense_Special(game::owner_slot owner);
+    int16_t Best_Beam_Defense_Special(const game::s_game_state& world, game::owner_slot owner);
 
-    int16_t __cdecl Best_Missile_Defense_Special(game::owner_slot owner);
+    int16_t Best_Missile_Defense_Special(const game::s_game_state& world, game::owner_slot owner);
 
-    int16_t Best_Point_Defense_Weapon(game::owner_slot faction);
     int16_t Best_Point_Defense_Weapon(const game::s_game_state& state, game::owner_slot faction);
 
-    int16_t __cdecl Best_Bomb_Weapon(game::owner_slot owner);
-    int16_t Best_Bomb_Weapon(game::s_game_state& world, int16_t strategic_combat, game::owner_slot owner);
+    int16_t Best_Bomb_Weapon(const game::s_game_state& world, int16_t strategic_combat, game::owner_slot owner);
 
     int16_t Cost_Of_Strategic_Design(const game::s_game_state& world, game::id_player player, const struct s_ship_design* design);
 
@@ -195,13 +168,12 @@ namespace INITSHIP {
      * @param player_idx Player index whose current tech determines the loadout.
      * @param design Design record to populate.
      */
-    void __cdecl Load_Transport_Ship_Design(game::id_player player, s_ship_design* design);
     void Load_Transport_Ship_Design(const game::s_game_state& world, game::id_player player, s_ship_design* design);
 
     /** Updates localized non-combat ship names after a language change. */
     void Update_Ship_Names_To_New_Language(game::s_game_state& state);
 
-    int16_t __cdecl Best_Missile_Damage_Special(game::owner_slot owner);
+    int16_t Best_Missile_Damage_Special(const game::s_game_state& world, game::owner_slot owner);
 
     /** Checks whether a ship carries a weapon type in any slot.
      * @param ship Ship record to inspect.

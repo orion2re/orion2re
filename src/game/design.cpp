@@ -55,7 +55,7 @@ namespace DESIGN {
         d->fuel_type = INITSHIP::Best_Ship_Fuel(world, owner);
         d->shield = design_button_shield == DESIGN_BUTTON_BEHAVIOR_INTACT
             ? (uint8_t)saved_design->shield_type
-            : INITSHIP::Best_Ship_Shield(factions::From_Player(MOX::local_player));
+            : INITSHIP::Best_Ship_Shield(world, factions::From_Player(MOX::local_player));
 
         for (int i = 0; i < 8; ++i) {
             d->weapon_space[i] = 0;
@@ -514,9 +514,9 @@ namespace DESIGN {
         *cost -= *cost * reduction.numerator / reduction.denominator;
     }
 
-    int16_t __cdecl Current_Design_Structural_Points() {
+    int16_t Current_Design_Structural_Points(const game::s_game_state& world) {
         uint8_t has_reinforced_hull = Current_Design_Has_Special_System(MOX::design, SPECIAL_REINFORCED_HULL);
-        return INITSHIP::Get_Structure(MOX::design->ship_size, has_reinforced_hull != 0, factions::From_Player(MOX::local_player));
+        return INITSHIP::Get_Structure(world, MOX::design->ship_size, has_reinforced_hull != 0, factions::From_Player(MOX::local_player));
     }
 
     int16_t __cdecl Current_Design_Armor_Absorption() {
@@ -849,7 +849,7 @@ namespace DESIGN {
      */
     void Check_Generic_Replacement_Fields(game::s_game& owner, int16_t clicked_field, int16_t* refresh_needed, int16_t* out_status) {
         if (design_computer_replacement_field == clicked_field) {
-            if (N_Replacements_For_Generic_Item(TECH_APPLICATION_TYPE_COMPUTER) == 0) {
+            if (N_Replacements_For_Generic_Item(owner.world, TECH_APPLICATION_TYPE_COMPUTER) == 0) {
                 const char* msg = HAROLD::H_Message(HESTR_050_YOU_MAY_NOT_UPGRADE_TH);
                 GENDRAW::Warning_Box(owner, msg);
             } else {
@@ -871,7 +871,7 @@ namespace DESIGN {
                 return;
             }
 
-            if (N_Replacements_For_Generic_Item(TECH_APPLICATION_TYPE_SHIELD) != 0) {
+            if (N_Replacements_For_Generic_Item(owner.world, TECH_APPLICATION_TYPE_SHIELD) != 0) {
                 MOX::design_screen_replacement_item = MOX::design->shield;
                 MOX::design_screen_replacement_type = TECH_APPLICATION_TYPE_SHIELD;
                 printed_cost -= MOX::design->shield_cost;
@@ -1503,13 +1503,13 @@ namespace DESIGN {
         return replacement_count > 0;
     }
 
-    int16_t __cdecl N_Replacements_For_Generic_Item(int16_t item_type) {
+    int16_t N_Replacements_For_Generic_Item(const game::s_game_state& world, int16_t item_type) {
         if (item_type == TECH_APPLICATION_TYPE_SHIELD) {
-            return INITSHIP::Best_Ship_Shield(factions::From_Player(MOX::local_player));
+            return INITSHIP::Best_Ship_Shield(world, factions::From_Player(MOX::local_player));
         }
 
         if (item_type == TECH_APPLICATION_TYPE_COMPUTER) {
-            return INITSHIP::Best_Computer(factions::From_Player(MOX::local_player));
+            return INITSHIP::Best_Computer(world, factions::From_Player(MOX::local_player));
         }
 
         return 0;
@@ -1791,7 +1791,7 @@ namespace DESIGN {
         MOX::design->weapon_ammo[last_active_slot] = 0;
     }
 
-    void __cdecl Design_Weapon_Damage_String(int16_t weapon_id_or_slot, char* buffer, int32_t buffer_size, int16_t field_item_chosen, int16_t row_idx) {
+    void Design_Weapon_Damage_String(const game::s_game_state& world, int16_t weapon_id_or_slot, char* buffer, int32_t buffer_size, int16_t field_item_chosen, int16_t row_idx) {
         if (buffer_size <= 0) {
             return;
         }
@@ -1832,11 +1832,11 @@ namespace DESIGN {
             const char* msg = HAROLD::H_Message(HESTR_065_SPECIAL);
             strlcpy(special_msg, msg, sizeof(special_msg));
         } else if (weapon_id == WEAPON_HEAVY_FIGHTER || weapon_id == WEAPON_BOMBER) {
-            min_damage = INITSHIP::Best_Bomb_Weapon(factions::From_Player(MOX::local_player));
+            min_damage = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, factions::From_Player(MOX::local_player));
             max_damage = min_damage;
         } else if (weapon_id == WEAPON_INTERCEPTOR) {
             // Point Defense damage is half of its best weapon's damage
-            min_damage = INITSHIP::Best_Point_Defense_Weapon(factions::From_Player(MOX::local_player)) / 2;
+            min_damage = INITSHIP::Best_Point_Defense_Weapon(world, factions::From_Player(MOX::local_player)) / 2;
             max_damage = min_damage;
         }
 

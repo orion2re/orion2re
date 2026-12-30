@@ -59,7 +59,7 @@ namespace NEWPUP {
                 rebel_display != 0);
 
             Print_Best_Summary(&invasion_info, &summary_row);
-            Print_Race_Summary(&invasion_info, &summary_row);
+            Print_Race_Summary(owner.world, &invasion_info, &summary_row);
 
             ++summary_row;
             Print_Troop_Totals(owner.world, 2, summary_row * 11 + 0x153, &invasion_info);
@@ -136,7 +136,7 @@ namespace NEWPUP {
         }
     }
 
-    void __cdecl Print_Race_Summary(s_invasion_side_info* side_info, int16_t* row) {
+    void Print_Race_Summary(const game::s_game_state& world, s_invasion_side_info* side_info, int16_t* row) {
         char officer_name[52];
 
         if (side_info->combat_modifiers.ground_combat_bonus != 0) {
@@ -174,7 +174,7 @@ namespace NEWPUP {
         }
 
         if (side_info->combat_modifiers.officer_bonus > 0 && side_info->combat_modifiers.officer_id.get() != game::NO_LEADER) {
-            OFFICER::Officer_Name(
+            OFFICER::Officer_Name(world,
                 officer_name,
                 sizeof(officer_name),
                 factions::Player(side_info->faction.get()),

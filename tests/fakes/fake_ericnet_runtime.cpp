@@ -149,22 +149,15 @@ namespace COLCALC {
 }
 
 namespace INITSHIP {
-    void __cdecl Load_Colony_Ship_Design(game::id_player, s_ship_design* design) {
+    void Load_Colony_Ship_Design(const game::s_game_state&, game::id_player, s_ship_design* design) {
         *design = {};
         design->ship_type = SHIP_TYPE_COLONY;
     }
-    void Load_Colony_Ship_Design(const game::s_game_state&, game::id_player player, s_ship_design* design) {
-        Load_Colony_Ship_Design(player, design);
-    }
-
-    void __cdecl Load_Outpost_Ship_Design(game::id_player, s_ship_design* design) {
+    void Load_Outpost_Ship_Design(const game::s_game_state&, game::id_player, s_ship_design* design) {
         *design = {};
         design->ship_type = SHIP_TYPE_OUTPOST;
     }
 
-    void Load_Outpost_Ship_Design(const game::s_game_state&, game::id_player player, s_ship_design* design) {
-        Load_Outpost_Ship_Design(player, design);
-    }
 }
 
 namespace invasion {

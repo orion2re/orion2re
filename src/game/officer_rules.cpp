@@ -1,6 +1,5 @@
 #include "pch.h"
 
-using game::current_state;
 
 #include "officer_roster.h"
 
@@ -25,9 +24,9 @@ namespace OFFICER {
             leader.type == (Is_Fleet_Officer_Screen() ? LEADER_TYPE_SHIP : LEADER_TYPE_COLONY);
     }
 
-    int16_t __cdecl Get_Officer_Level(game::id_leader leader_idx) {
-        if (leader_idx.id >= current_state.leaders.size()) return 0;
-        return Get_Officer_Base_Level(current_state.leaders.at(leader_idx.id).xp, 0);
+    int16_t Get_Officer_Level(const game::s_game_state& world, game::id_leader leader_idx) {
+        if (leader_idx.id >= world.leaders.size()) return 0;
+        return Get_Officer_Base_Level(world.leaders.at(leader_idx.id).xp, 0);
     }
 
     int16_t __cdecl Get_Officer_Base_Level(int16_t xp, int8_t warlord) {
@@ -67,14 +66,6 @@ namespace OFFICER {
         int32_t intermediate = (current_level_val + skill_div - 1) / skill_div;
 
         return (intermediate * bonus_base) / 10;
-    }
-
-    int32_t __cdecl Officer_Skill_Bonus(game::id_leader leader, int16_t skill_idx) {
-        return Officer_Skill_Bonus(current_state, leader, skill_idx);
-    }
-
-    int16_t __cdecl Owned_Officer_Level(game::id_leader leader) {
-        return Owned_Officer_Level(current_state, leader);
     }
 
     int16_t Owned_Officer_Level(const game::s_game_state& state, game::id_leader key) {
@@ -143,17 +134,9 @@ namespace OFFICER {
         return static_cast<int16_t>(total_value);
     }
 
-    bool __cdecl Officer_Has_General_Skill(game::id_player, game::id_leader leader, int16_t skill_id) {
-        return Officer_Has_General_Skill(current_state, leader, skill_id);
-    }
-
     bool Officer_Has_General_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_id) {
         return leader.id < state.leaders.size() &&
             (MOX::skill_data[skill_id].skill_mask & state.leaders.at(leader.id).general_skills) != 0;
-    }
-
-    bool __cdecl Officer_Has_Special_Skill(game::id_player, game::id_leader leader, int16_t skill_idx) {
-        return Officer_Has_Special_Skill(current_state, leader, skill_idx);
     }
 
     bool Officer_Has_Special_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {

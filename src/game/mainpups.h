@@ -112,7 +112,7 @@ namespace MAINPUPS {
 
     void Load_New_Officer_Popup(const game::s_game_state& world);
 
-    void __cdecl Update_Random_New_Officer_Fields();
+    void Update_Random_New_Officer_Fields(const game::s_game_state& world);
 
     void __cdecl Draw_Random_New_Officer_Popup(game::s_game& owner);
 

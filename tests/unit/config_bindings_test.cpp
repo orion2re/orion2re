@@ -3552,13 +3552,13 @@ DOCTEST_TEST_CASE("leader XP ceiling changes stored XP without raising level lim
     leader.xp = 30000;
     OFFICER::Check_For_Officer_Level(game::current_game);
     DOCTEST_CHECK((leader.xp == 30001));
-    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 4); // Level 5.
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 4); // Level 5.
     DOCTEST_CHECK(leader.display_level_popup == 0);
 
     game::current_state.players[0].traits[TRAIT_WARLORD] = 1;
     OFFICER::Give_Officer_XP(game::current_game, game::id_player{0}, leader_slots::Decode(0), 4000);
     DOCTEST_CHECK((leader.xp == 32767));
-    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(0) == 5); // Level 6.
+    DOCTEST_CHECK(OFFICER::Owned_Officer_Level(game::current_state, 0) == 5); // Level 6.
     DOCTEST_CHECK(leader.display_level_popup == 0);
 
     DOCTEST_REQUIRE(config::Initialize_Defaults(&state));

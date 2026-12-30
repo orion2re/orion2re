@@ -249,7 +249,7 @@ namespace CMBTAI {
         }
 
         if (use_planetary_shield_adjustment != 0) {
-            int16_t shield_id = INITSHIP::Best_Ship_Shield(MOX::defending_faction);
+            int16_t shield_id = INITSHIP::Best_Ship_Shield(world, MOX::defending_faction);
             if (weapon.type == WEAPON_TYPE_BEAM) {
                 min_damage /= 2;
                 max_damage /= 2;

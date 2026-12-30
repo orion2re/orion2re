@@ -298,8 +298,8 @@ namespace COMBAT {
 
         if ((uint16_t)MOX::attacking_faction.code <= MAX_PLAYERS) {
             const int16_t attacker = MOX::attacking_faction.code;
-            MOX::fighter_beam_type[attacker] = INITSHIP::Best_Point_Defense_Weapon(factions::From_Legacy(attacker));
-            MOX::fighter_bomb_type[attacker] = INITSHIP::Best_Bomb_Weapon(factions::From_Legacy(attacker));
+            MOX::fighter_beam_type[attacker] = INITSHIP::Best_Point_Defense_Weapon(owner.world, factions::From_Legacy(attacker));
+            MOX::fighter_bomb_type[attacker] = INITSHIP::Best_Bomb_Weapon(owner.world, owner.world.rules.strategic_combat_flag, factions::From_Legacy(attacker));
         }
 
         game::Sort_Combat_Ship_Keys(world, keys);
@@ -360,7 +360,7 @@ namespace COMBAT {
             turns--;
         } while (turns != 0);
 
-        int16_t best_armor_idx = INITSHIP::Best_Armor(MOX::combat_data[0].owner);
+        int16_t best_armor_idx = INITSHIP::Best_Armor(owner.world, MOX::combat_data[0].owner);
         uint16_t civilian_armor_hits = CMBTFIRE::civilian_armor[best_armor_idx];
         bomb_result->bomb_hits_remaining =
             MOX::combat_data[0].structure_max / civilian_armor_hits;

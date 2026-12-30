@@ -3046,7 +3046,7 @@ namespace CMBTDRW1 {
                     static_cast<int32_t>(MOX::global_combat_data.structure_damage),
                 static_cast<int32_t>(MOX::global_combat_data.structure_max));
         } else {
-            const int16_t best_armor = INITSHIP::Best_Armor(MOX::combat_data->owner);
+            const int16_t best_armor = INITSHIP::Best_Armor(world, MOX::combat_data->owner);
             snprintf(
                 line_text,
                 sizeof(line_text),
@@ -3234,7 +3234,7 @@ namespace CMBTDRW1 {
                         COMBINIT::Does_Combat_Ship_Have_Special(
                             0, SPECIAL_DAMPER_FIELD) == 0) {
                         const int16_t shield_type =
-                            INITSHIP::Best_Ship_Shield(MOX::global_combat_data.owner);
+                            INITSHIP::Best_Ship_Shield(world, MOX::global_combat_data.owner);
                         shield_strength += TECHDATA::shields[shield_type].shield_class;
                     }
                 }

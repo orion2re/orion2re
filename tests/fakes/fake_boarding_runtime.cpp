@@ -324,8 +324,8 @@ namespace MOX {
 } // namespace MOX
 
 namespace OFFICER {
-    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader leader) {
-        return Owned_Officer_Level(leader);
+    int16_t Owned_Officer_Level(const game::s_game_state&, game::id_leader) {
+        return 0;
     }
     void __cdecl Kill_Officer(game::id_leader officer) {
         killed_officer = leader_slots::Encode(officer);
@@ -337,9 +337,6 @@ namespace OFFICER {
     }
     void Move_Officer_To_Pool(game::s_game_state&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
 
-    int16_t __cdecl Owned_Officer_Level(game::id_leader) {
-        return 0;
-    }
 }
 
 namespace COMBINIT {

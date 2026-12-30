@@ -111,7 +111,7 @@ namespace DESIGN {
 
     void __cdecl Set_Flashing_Colors(int16_t font_style, int16_t spacing);
 
-    int16_t __cdecl Current_Design_Structural_Points();
+    int16_t Current_Design_Structural_Points(const game::s_game_state& world);
 
     void Cost_Reduction_For_Govt_Type(const game::s_game_state& world, game::id_player player, int32_t* cost);
     void __cdecl Apply_Government_Cost_Reduction(int8_t government, int32_t* cost);
@@ -128,7 +128,7 @@ namespace DESIGN {
 
     int16_t __cdecl Weapon_Needs_Racks(int16_t weapon_idx);
 
-    void __cdecl Design_Weapon_Damage_String(int16_t weapon_id_or_slot, char* buffer, int32_t buffer_size, int16_t field_item_chosen, int16_t row_idx);
+    void Design_Weapon_Damage_String(const game::s_game_state& world, int16_t weapon_id_or_slot, char* buffer, int32_t buffer_size, int16_t field_item_chosen, int16_t row_idx);
 
     bool Space_For_Weapon_Replacement(const game::s_game_state& world);
 
@@ -142,7 +142,7 @@ namespace DESIGN {
 
     int16_t Printed_Design_Cost(const game::s_game_state& world);
 
-    int16_t __cdecl N_Replacements_For_Generic_Item(int16_t item_type);
+    int16_t N_Replacements_For_Generic_Item(const game::s_game_state& world, int16_t item_type);
 
     bool Replacement_Exists(const game::s_game_state& world, int16_t application_type);
 

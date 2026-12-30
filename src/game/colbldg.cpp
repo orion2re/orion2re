@@ -1421,7 +1421,7 @@ namespace COLBLDG {
         Append_Ship_Design_Info_Formatted_Paragraph_Details(design, builder);
     }
 
-    void __cdecl Build_Ship_Info_Formatted_Paragraph(s_ship_data* ship, STRBUILD::s_builder* builder) {
+    void Build_Ship_Info_Formatted_Paragraph(const game::s_game_state& world, s_ship_data* ship, STRBUILD::s_builder* builder) {
         if (ship->officer_id == game::NO_LEADER) {
             STRBUILD::Sprintf(
                 builder,
@@ -1433,7 +1433,7 @@ namespace COLBLDG {
         } else {
             char leader_name[500];
             char crew_desc[500];
-            strlcpy(leader_name, OFFICER::Leader_Name(leader_slots::Encode(ship->officer_id), '\0'), sizeof(leader_name));
+            strlcpy(leader_name, OFFICER::Leader_Name(world, leader_slots::Encode(ship->officer_id), '\0'), sizeof(leader_name));
             strlcpy(crew_desc, FLT2::Crew_Description_String(*ship), sizeof(crew_desc));
 
             STRBUILD::Sprintf(
@@ -1448,11 +1448,11 @@ namespace COLBLDG {
         Append_Ship_Design_Info_Formatted_Paragraph_Details(&ship->d, builder);
     }
 
-    void __cdecl Build_Ship_Info_Formatted_Paragraph_Binary(void* ship_or_design, STRBUILD::s_builder* builder, char include_crew_details) {
+    void Build_Ship_Info_Formatted_Paragraph_Binary(const game::s_game_state& world, void* ship_or_design, STRBUILD::s_builder* builder, char include_crew_details) {
         // The original binary routes both plain design pointers and ship-backed design subobjects through 0050A5C0.
         // Split the source API into design-only and ship-only entry points, and keep this wrapper only for binary call compatibility.
         if (include_crew_details != '\0') {
-            Build_Ship_Info_Formatted_Paragraph((s_ship_data*)ship_or_design, builder);
+            Build_Ship_Info_Formatted_Paragraph(world, (s_ship_data*)ship_or_design, builder);
         } else {
             Build_Ship_Design_Info_Formatted_Paragraph((s_ship_design*)ship_or_design, builder);
         }

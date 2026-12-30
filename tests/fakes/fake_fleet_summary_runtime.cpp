@@ -178,7 +178,7 @@ namespace HAROLD {
 }
 
 namespace OFFICER {
-    char* __cdecl Leader_Name(int16_t, char, void*) {
+    char* Leader_Name(const game::s_game_state&, int16_t, char) {
         static char name[] = "Captain";
         return name;
     }

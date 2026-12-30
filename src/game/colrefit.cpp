@@ -218,7 +218,7 @@ namespace COLREFIT {
                                 COLREFIT::esc = 1;
                                 return key;
                             } else {
-                                char* leader_name = OFFICER::Leader_Name(leader_slots::Encode(officer), 0);
+                                char* leader_name = OFFICER::Leader_Name(owner.world, leader_slots::Encode(officer), 0);
                                 char* format_str = ESTRINGS::E_Strings(0x212);
                                 snprintf(text, sizeof(text), format_str, leader_name);
 
@@ -466,7 +466,7 @@ namespace COLREFIT {
         STRBUILD::s_builder builder = STRBUILD::Init(buffer, sizeof(buffer));
 
         COLONY::Set_Colony_Font_To(1);
-        COLBLDG::Build_Ship_Info_Formatted_Paragraph(ship, &builder);
+        COLBLDG::Build_Ship_Info_Formatted_Paragraph(world, ship, &builder);
         BILL::Squeeze_Print_Formatted_Paragraph(168, 248, 283, 169, buffer, 0);
     }
 

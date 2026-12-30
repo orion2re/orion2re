@@ -184,10 +184,6 @@ namespace MOX {
 }
 
 namespace OFFICER {
-    bool __cdecl Officer_Has_General_Skill(game::id_player, game::id_leader leader, int16_t skill_idx) {
-        return Officer_Has_General_Skill(game::current_state, leader, skill_idx);
-    }
-
     bool Officer_Has_General_Skill(const game::s_game_state& state, game::id_leader leader, int16_t skill_idx) {
         uint32_t skill_mask = 0;
         if (skill_idx == 0) {
