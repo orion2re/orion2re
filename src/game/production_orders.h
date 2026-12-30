@@ -15,7 +15,7 @@ namespace production {
 
     // Build a hull for an order or a queue draft. The caller owns queue placement.
     game::id_ship Stage_Hull(game::s_game_state& world, game::id_colony colony,
-        game::id_player player, const s_ship_design& design);
+        game::id_player player, const s_ship_design& design, std::optional<game::id_player> allocation_peer = std::nullopt);
     void Retire_Removed_Hulls(game::s_game_state& world, game::id_colony colony, t_queue removed, t_queue retained);
     bool Publish_Queue(game::s_game_state& world, game::id_colony colony, game::id_player player, t_queue proposed);
 

@@ -278,7 +278,7 @@ namespace DIP_SCRN {
 
     void Draw_Diplomacy_System_Display(game::s_game& owner);
 
-    void __cdecl Draw_Diplomacy_System();
+    void Draw_Diplomacy_System(const game::s_game_state& world);
 
     void Draw_Diplomacy_System_Text(const game::s_game_state& world, int16_t star_idx, game::id_planet selected_planet);
 

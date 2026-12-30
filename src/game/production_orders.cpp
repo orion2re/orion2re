@@ -14,11 +14,12 @@ namespace production {
     }
 
     game::id_ship Stage_Hull(game::s_game_state& world, game::id_colony colony,
-        game::id_player player, const s_ship_design& design) {
+        game::id_player player, const s_ship_design& design, std::optional<game::id_player> allocation_peer) {
         if (!Owns_Colony(world, colony, player)) return game::NO_SHIP;
         const auto planet = world.planets.find(world.colonies.at(colony).planet_id);
         if (planet == world.planets.end() || !world.stars.contains(planet->second.star_id)) return game::NO_SHIP;
-        const auto ship = COLBLDG::Create_Ship_From_Design(world, player, &design, colony, world.rules.strategic_combat_flag != 0);
+        const auto ship = COLBLDG::Create_Ship_From_Design(world, player, &design, colony, world.rules.strategic_combat_flag != 0,
+            game::NO_SHIP, allocation_peer);
         if (ship != game::NO_SHIP) world.ships.at(ship).status = 6;
         return ship;
     }

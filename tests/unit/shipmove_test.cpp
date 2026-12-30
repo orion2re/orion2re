@@ -261,7 +261,7 @@ DOCTEST_TEST_CASE("spare ship slots reserve bounded Antaran capacity before play
         ship_slots::Resize(game::current_state, 0);
         test_ships::Rows(game::current_state).resize(0);
         game::current_state.antarans.offensive_ships[0] = antaran_count;
-        SHIPMOVE::Allocate_New_Ship_Slots();
+        SHIPMOVE::Allocate_New_Ship_Slots(game::current_state);
         const int reserved = antaran_count == 0 ? 2 : 20;
         DOCTEST_CHECK(test_ships::Rows(game::current_state).empty());
         for (int i = 0; i < reserved; ++i) DOCTEST_CHECK(ship_slots::Owner(game::current_state, i) == game::owner_slot{MAX_PLAYERS});
@@ -278,14 +278,14 @@ DOCTEST_TEST_CASE("reservation restoration ignores invalid colony owners and ter
     ship_slots::Resize(state, 1);
     test_ships::Rows(state)[0].status = 0;
     test_ships::Rows(state)[0].owner = game::owner_slot{1};
-    SHIPMOVE::Allocate_New_Ship_Slots();
+    SHIPMOVE::Allocate_New_Ship_Slots(state);
     DOCTEST_CHECK(ship_slots::Owner(state, 0) == game::owner_slot{1});
     DOCTEST_CHECK(ship_slots::At(state, 0).status == 0);
     state.players[0].eliminated = state.players[1].eliminated = 1;
-    SHIPMOVE::Allocate_New_Ship_Slots();
+    SHIPMOVE::Allocate_New_Ship_Slots(state);
     DOCTEST_CHECK(state.ship_slots.size() == 1);
     state.player_count = 0;
-    SHIPMOVE::Allocate_New_Ship_Slots();
+    SHIPMOVE::Allocate_New_Ship_Slots(state);
 }
 
 DOCTEST_TEST_CASE("nonplayer allocation grows through reserved holes without reordering them") {
@@ -1117,9 +1117,9 @@ DOCTEST_TEST_CASE("splitting an in-flight fleet recalculates the remaining ships
     SHIPMOVE::Evaluate_Fleet_Move(game::current_state, ship_list, Destination(2), &move_info);
 
     DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, ship_list, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
-    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[0]) == 2);
+    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(game::current_state, &test_ships::Rows(game::current_state)[0]) == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].travelling_speed == 6);
-    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[1]) == 1);
+    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(game::current_state, &test_ships::Rows(game::current_state)[1]) == 1);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].group_has_navigator == 0);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].travelling_speed == 4);
 }
@@ -1147,10 +1147,10 @@ DOCTEST_TEST_CASE("joining an in-flight fleet updates only the ships on its rout
     const game::id_ship ship_list[] = {Bind_Test_Ship(0)};
     s_ship_move_info move_info = {};
     DOCTEST_REQUIRE(SHIPMOVE::Apply_Player_Movement_Order(game::current_game, ship_list, Destination(2), move_info) == SHIPMOVE::e_fleet_order_result::applied);
-    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[0]) == 2);
-    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[1]) == 2);
-    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[2]) == 2);
-    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(&test_ships::Rows(game::current_state)[3]) == 1);
+    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(game::current_state, &test_ships::Rows(game::current_state)[0]) == 2);
+    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(game::current_state, &test_ships::Rows(game::current_state)[1]) == 2);
+    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(game::current_state, &test_ships::Rows(game::current_state)[2]) == 2);
+    DOCTEST_CHECK(SHIPMOVE::Ship_Destination_Star(game::current_state, &test_ships::Rows(game::current_state)[3]) == 1);
 }
 
 DOCTEST_TEST_CASE("complete in-flight fleet can return to its prior jump gate destination once in the same turn") {

@@ -270,9 +270,9 @@ namespace COLONY {
 
     void __cdecl Draw_Colony_Info_Background();
 
-    void __cdecl Box_Galaxy_Map_Star(int16_t star_idx, int16_t pulse_style);
+    void Box_Galaxy_Map_Star(const game::s_game_state& world, int16_t star_idx, int16_t pulse_style);
 
-    void __cdecl Print_Sys_Disp_Scanned_String(char* text);
+    void __cdecl Print_Sys_Disp_Scanned_String(const char* text);
 
     void __cdecl Print_Scanned_String(char* text);
 
@@ -314,7 +314,7 @@ namespace COLONY {
 
     void __cdecl Draw_Turn_Count();
 
-    void __cdecl Draw_Sys_Disp_Scanned();
+    void Draw_Sys_Disp_Scanned(const game::s_game_state& world);
 
     void __cdecl Draw_Colony_Info_Scanned();
 

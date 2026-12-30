@@ -9,7 +9,7 @@
 namespace aidudes {
 
     void Assign_Empire_Building(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
-        int32_t stardate, int16_t combat_x, game::id_player player_id) {
+        int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         const auto legacy_player = player_id.id;
         if (legacy_player >= MAX_PLAYERS) return;
@@ -228,7 +228,7 @@ namespace aidudes {
                             INITSHIP::Load_Colony_Ship_Design(*world, player_id, &colony_ship_design);
                             const auto legacy_colony = colony_queue[i];
                             const auto key = COLBLDG::Create_Ship_From_Design(
-                                *world, player_id, &colony_ship_design, legacy_colony, strategic_combat != 0);
+                                *world, player_id, &colony_ship_design, legacy_colony, strategic_combat != 0, game::NO_SHIP, allocation_peer);
                             if (const auto ship_entry = world->ships.find(key); ship_entry != world->ships.end()) {
                                 auto* ship = &ship_entry->second;
                                 ship->status = 6;
@@ -474,7 +474,8 @@ namespace aidudes {
                             case SHIP_SIZE_LARGE:
                             case SHIP_SIZE_HUGE:
                             case SHIP_SIZE_TITAN: {
-                                const auto key = COLBLDG::Create_Ship_From_Design(*world, player_id, &p->ship_designs[*ship_choice], legacy_colony, strategic_combat != 0);
+                                const auto key = COLBLDG::Create_Ship_From_Design(*world, player_id, &p->ship_designs[*ship_choice], legacy_colony,
+                                    strategic_combat != 0, game::NO_SHIP, allocation_peer);
                                 if (const auto ship_entry = world->ships.find(key); ship_entry != world->ships.end()) {
                                     auto* ship = &ship_entry->second;
                                     ship->status = 6;
@@ -488,7 +489,7 @@ namespace aidudes {
                             }
                             case SHIP_SIZE_DOOM_STAR: {
                                 const auto key = COLBLDG::Create_Ship_From_Design(
-                                    *world, player_id, &ship_design, legacy_colony, strategic_combat != 0);
+                                    *world, player_id, &ship_design, legacy_colony, strategic_combat != 0, game::NO_SHIP, allocation_peer);
                                 if (const auto ship_entry = world->ships.find(key); ship_entry != world->ships.end()) {
                                     auto* ship = &ship_entry->second;
                                     ship->status = 6;
@@ -577,7 +578,7 @@ namespace aidudes {
                                 s_ship_design transport_design = {};
                                 INITSHIP::Load_Transport_Ship_Design(*world, player_id, &transport_design);
                                 const auto key = COLBLDG::Create_Ship_From_Design(
-                                    *world, player_id, &transport_design, legacy_colony, strategic_combat != 0);
+                                    *world, player_id, &transport_design, legacy_colony, strategic_combat != 0, game::NO_SHIP, allocation_peer);
                                 if (const auto ship_entry = world->ships.find(key); ship_entry != world->ships.end()) {
                                     auto* ship = &ship_entry->second;
                                     ship->status = 6;

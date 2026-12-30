@@ -20,7 +20,8 @@ DOCTEST_TEST_CASE("population history includes freighted population") {
 
 DOCTEST_TEST_CASE("history recording rescales and wraps the supplied world only") {
     auto world = std::make_unique<game::s_game_state>();
-    auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto sentinel = std::make_unique<game::s_game_state>();
+    const auto live_before = std::make_unique<game::s_game_state>(*sentinel);
     BILL::Bill_Init(*world);
     world->player_count = 2;
     const auto last = game::HISTORY_SAMPLE_CAPACITY - 1;
@@ -50,7 +51,7 @@ DOCTEST_TEST_CASE("history recording rescales and wraps the supplied world only"
     DOCTEST_CHECK(static_cast<uint8_t>(world->players[0].population_history[last]) == 200);
     DOCTEST_CHECK(world->players[1].population_history[last] == 5);
     DOCTEST_CHECK(world->players[1].production_history[last] == 100);
-    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(*sentinel == *live_before);
 }
 
 DOCTEST_TEST_CASE("history metadata preserves the legacy six-word byte order") {

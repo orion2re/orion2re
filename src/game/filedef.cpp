@@ -221,7 +221,7 @@ namespace FILEDEF {
         const bool queues_valid = BUILD_QUEUE::Validate_Queued_Ships(&world, &queue_problem);
         // Disk loads are authoritative; clients receive these reservations in the host snapshot.
         if (!metadata.has_ship_slot_reservations && !world.creation_budget.enabled) {
-            SHIPMOVE::Allocate_New_Ship_Slots();
+            SHIPMOVE::Allocate_New_Ship_Slots(owner.world);
         }
 
         if (MOX::nebula_screen_seg == 0) {
@@ -231,7 +231,7 @@ namespace FILEDEF {
         MOX2::Init_Map_Defaults(owner.world);
         world.random_seed = random_seed;
         RUSS::Mox_Update(owner);
-        BILL::Cache_Player_Scientist_Anim();
+        BILL::Cache_Player_Scientist_Anim(owner.world);
         RUSS::Mox_Update(owner);
 
         if (world.geometry.nebula_count != 0) {
@@ -239,7 +239,7 @@ namespace FILEDEF {
         }
 
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
-        if (MOVEBOX::Moveable_Box_Selected(2)) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             FLEETPOP::Reload_Fleet_Box_Data(world);
         }
 

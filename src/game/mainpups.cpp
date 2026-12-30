@@ -529,7 +529,7 @@ namespace MAINPUPS {
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Dragon_New_Star_Popup, 1);
         ERICHELP::Set_Dragon_New_Star_Popup_Help_List();
-        Update_Dragon_New_Star_Fields();
+        Update_Dragon_New_Star_Fields(owner.world);
         Draw_Dragon_New_Star_Popup(owner);
         RUSS::Mox_Sync_Update(owner);
         video::Set_Refresh_Differential();
@@ -2011,7 +2011,7 @@ namespace MAINPUPS {
         COLONY::Load_Galaxy_Map_Anims();
     }
 
-    void __cdecl Update_Dragon_New_Star_Fields() {
+    void Update_Dragon_New_Star_Fields(const game::s_game_state& world) {
         Eric_Push_Fields();
         COLONY::Clear_Galaxy_Map_Fields();
 
@@ -2035,7 +2035,7 @@ namespace MAINPUPS {
             mp_fields[25] = -1000;
         }
 
-        MOVEBOX::Add_Galaxy_Map_Fields_2(
+        MOVEBOX::Add_Galaxy_Map_Fields_2(world,
             302,
             156,
             148,
@@ -2473,7 +2473,7 @@ namespace MAINPUPS {
             s_animation_header* anim_c = COLONY::C_Anims(world, 12);
             s_animation_header* anim_b = COLONY::C_Anims(world, 11);
 
-            MOVEBOX::Draw_Galaxy_Map_Box(anim_b, anim_c, 302, 156, 148, 94, 0, 0, 0, 0, 0, 0);
+            MOVEBOX::Draw_Galaxy_Map_Box(world, anim_b, anim_c, 302, 156, 148, 94, 0, 0, 0, 0, 0, 0);
 
             if (field_mode == 1) {
                 snprintf(msg_buffer, sizeof(msg_buffer), ESTRINGS::E_Strings(464), world.players.at(popup_player.id).name);

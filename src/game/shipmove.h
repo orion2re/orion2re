@@ -27,7 +27,7 @@ namespace SHIPMOVE {
 
     extern s_ship_communication_range ship_communication_range;
 
-    void __cdecl Allocate_New_Ship_Slots();
+    void Allocate_New_Ship_Slots(game::s_game_state& world);
     void Move_All_Ships_Toward_Stars(game::s_game_state& state, bool reset_just_visited);
     void Reset_Needless_Ignore_Combat_Ships_Flags(game::s_game_state& state);
 
@@ -47,21 +47,19 @@ namespace SHIPMOVE {
 
 
     bool Confirm_Officer_Change(game::s_game& owner, game::id_leader leader, s_ship_data* target, int8_t target_eta);
-    void Recalculate_Moving_Fleet(const s_ship_data* ship);
     void Recalculate_Moving_Fleet(game::s_game_state& world, const s_ship_data* ship);
-    void __cdecl Recalculate_All_Moving_Fleets();
     void Recalculate_All_Moving_Fleets(game::s_game_state& state);
 
     game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot owner,
-        const s_ship_design* design, int16_t x, int16_t y);
+        const s_ship_design* design, int16_t x, int16_t y, std::optional<game::id_player> allocation_peer = std::nullopt);
 
-    bool __cdecl Player_Has_Ships_Pestering_Other_Player(game::id_player player, game::id_player other);
+    bool Player_Has_Ships_Pestering_Other_Player(const game::s_game_state& world, game::id_player player, game::id_player other);
 
     void Unmark_Just_Built_AI_Ships(game::s_game_state& state);
 
     int16_t Player_N_Turns_From_Star_To_Star(const game::s_game_state& state, game::id_player player, game::id_star source, game::id_star destination);
 
-    int16_t __cdecl Ship_Destination_Star(s_ship_data* ship);
+    int16_t Ship_Destination_Star(const game::s_game_state& world, const s_ship_data* ship);
 
     int16_t Ship_Range(const game::s_game_state& state, const s_ship_data* ship);
 

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <unordered_set>
 #include "object_ids.h"
 
@@ -16,7 +17,7 @@ namespace ADVCIV {
 
     /** Builds and assigns advanced-civilization starting colonies. */
     void Advanced_Civilization_Colonies(game::s_game_state& state, MAPGEN::s_generation_rolls& rolls,
-        bool allow_monster_specials);
+        bool allow_monster_specials, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /** Appends new candidates from this player's reachable stars. */
     void Build_Adv_Civ_Planet_List(const game::s_game_state& state, s_adv_civ_player& player,

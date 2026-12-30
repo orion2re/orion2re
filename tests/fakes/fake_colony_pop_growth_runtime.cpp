@@ -430,7 +430,8 @@ namespace COLBLDG {
         return game::NO_SHIP;
     }
 
-    game::id_ship Create_Ship(game::s_game_state&, game::id_player player, int16_t design, game::id_colony colony) {
+    game::id_ship Create_Ship(game::s_game_state&, game::id_player player, int16_t design, game::id_colony colony,
+        std::optional<game::id_player>) {
         return Create_Ship(player, design, colony);
     }
 

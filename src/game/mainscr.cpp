@@ -992,7 +992,7 @@ namespace MAINSCR {
     void Draw_Ship_Icons(const game::s_game_state& world, bool force_draw) {
         int16_t selected_icon_id = -1;
 
-        if (MOVEBOX::Moveable_Box_Selected(2)) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack);
             selected_icon_id = HACCESS::Ship_Icon_Id_From_Node_Ptr(node_ptr);
         }
@@ -1171,7 +1171,7 @@ namespace MAINSCR {
         MOX::moveable_box[0].star_id = game::Star_Key_At_Row(world, system_id);
         MOX::moveable_box[0].id = MOX::moveable_box[0].star_id.get() == game::NO_STAR ? -1 : 0;
 
-        bool box_was_selected = (MOVEBOX::Moveable_Box_Selected(2) != 0);
+        bool box_was_selected = MOVEBOX::Fleet_Box_Selected();
 
         if (box_was_selected) {
             MOVEBOX::Vanish_Fleet_Movement_Box();
@@ -1204,7 +1204,7 @@ namespace MAINSCR {
     }
 
     void Fade_Into_Main_Screen(game::s_game& owner) {
-        int16_t box_status = MOVEBOX::Moveable_Box_Selected(0);
+        int16_t box_status = MOVEBOX::Moveable_Box_Selected(owner.world, 0);
 
         if (already_faded_into_main_screen != 0) {
             already_faded_into_main_screen = 0;
@@ -1252,7 +1252,7 @@ namespace MAINSCR {
 
         bool skip_fade_in = false;
         if (MOX::reloaded_ship_palette != 0) {
-            if (MOVEBOX::Moveable_Box_Selected(2) == 0) {
+            if (!MOVEBOX::Fleet_Box_Selected()) {
                 ERIC::Set_Fade_Percent(0);
                 skip_fade_in = true;
             }
@@ -1400,7 +1400,7 @@ namespace MAINSCR {
             return;
         }
 
-        MOVEBOX::Moveable_Box_Selected(2);
+        MOVEBOX::Fleet_Box_Selected();
         whole_screen_field = (int16_t)0xfc18;
 
         game_button = fields::Add_Button_Field(249, 5, "", MOX::main_game_button_seg, "G", 0x29);
@@ -1583,16 +1583,16 @@ namespace MAINSCR {
 
         for (int16_t i = 0; i < 5; ++i) {
             int16_t order_id = MOX::moveable_box_order[i];
-            MOVEBOX::Clear_Moveable_Box_Fields(order_id);
+            MOVEBOX::Clear_Moveable_Box_Fields(owner.world, order_id);
 
             if (order_id == 0) {
-                if (MOVEBOX::Moveable_Box_Selected(0) != 0) {
+                if (MOVEBOX::Moveable_Box_Selected(owner.world, 0) != 0) {
                     MAINSCR::Wrapper_For_Normal_System_Fields(owner);
                 }
             }
 
             if (order_id == 2) {
-                if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+                if (MOVEBOX::Fleet_Box_Selected()) {
                     int16_t node_ptr = HACCESS::Node_Ptr_From_Ship_Stack(owner.world, MOX::fleet_box_ship_stack);
                     if (node_ptr == -1) {
                         MOVEBOX::Vanish_Fleet_Movement_Box();
@@ -1680,7 +1680,7 @@ namespace MAINSCR {
     }
 
     int16_t Get_Mouse_Field(const game::s_game_state& world, int16_t type, int16_t* out_field, int16_t* out_index) {
-        bool is_box_selected = MOVEBOX::Moveable_Box_Selected(2);
+        bool is_box_selected = MOVEBOX::Fleet_Box_Selected();
 
         *out_field = -1;
         *out_index = -1;
@@ -1824,11 +1824,11 @@ namespace MAINSCR {
         }
 
         auto old_stack_owner = game::NO_OWNER;
-        if (MOVEBOX::Moveable_Box_Selected(0)) {
+        if (MOVEBOX::Moveable_Box_Selected(owner.world, 0)) {
             MOVEBOX::Vanish_System_Display_Box();
             MAINSCR::Draw_Mini_Main_Offscreen(owner);
             MOX::first_node_ptr_in_stack_ = -1;
-        } else if (MOVEBOX::Moveable_Box_Selected(2)) {
+        } else if (MOVEBOX::Fleet_Box_Selected()) {
             old_stack_owner = HACCESS::Ship_Stack_Owner(owner.world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
         }
 
@@ -1966,7 +1966,7 @@ namespace MAINSCR {
 
         for (int16_t i = 4; i >= 0; --i) {
             int16_t box_id = MOX::moveable_box_order[i];
-            if (MOVEBOX::Moveable_Box_Selected(box_id) != 0 && MOX::stencil_box_id != box_id) {
+            if (MOVEBOX::Moveable_Box_Selected(owner.world, box_id) != 0 && MOX::stencil_box_id != box_id) {
                 MOVEBOX::Draw_Moveable_Box(owner, box_id);
             }
         }
@@ -1974,7 +1974,7 @@ namespace MAINSCR {
         if (MOX::stencil_box_id > -1) {
             if (MOX::stencil_box_id < 5) {
                 int16_t button = mouse::Mouse_Button();
-                MOVEBOX::Move_Moveable_Box(MOX::stencil_box_id, button);
+                MOVEBOX::Move_Moveable_Box(owner.world, MOX::stencil_box_id, button);
             }
             if (MOX::stencil_box_id > -1 && MOX::stencil_box_id < 5) {
                 MOVEBOX::Draw_Moveable_Box(owner, MOX::stencil_box_id);
@@ -2002,14 +2002,14 @@ namespace MAINSCR {
 
         bool is_in_box = false;
 
-        if (MOVEBOX::Moveable_Box_Selected(0)) {
+        if (MOVEBOX::Moveable_Box_Selected(world, 0)) {
             if (mouse_x > MOX::moveable_box[0].x &&
                 mouse_x < (MOX::moveable_box[0].x + (int16_t)MOX::moveable_box[0].width) &&
                 mouse_y > MOX::moveable_box[0].y &&
                 mouse_y < (MOX::moveable_box[0].y + (int16_t)MOX::moveable_box[0].height)) {
                 is_in_box = true;
             }
-        } else if (MOVEBOX::Moveable_Box_Selected(2)) {
+        } else if (MOVEBOX::Fleet_Box_Selected()) {
             if (mouse_x > MOX::moveable_box[2].x &&
                 mouse_x < (MOX::moveable_box[2].x + (int16_t)MOX::moveable_box[2].width) &&
                 mouse_y > MOX::moveable_box[2].y &&
@@ -2305,7 +2305,7 @@ namespace MAINSCR {
 
     int16_t Get_Star_Id_For_Officers_Screen(const game::s_game_state& state) {
         // Check if a specific system is selected in the UI
-        if (MOVEBOX::Moveable_Box_Selected(0) != 0) {
+        if (MOVEBOX::Moveable_Box_Selected(state, 0) != 0) {
             const int16_t star_idx = game::Star_Row(state, MOX::moveable_box[0].star_id.get());
             if (star_idx != -1) {
                 if (HAROLD::Player_Has_Colony(state, MOX::local_player, star_idx)) {
@@ -2498,7 +2498,7 @@ namespace MAINSCR {
             ERIC::Fast_Fade_In();
             video::Set_Refresh_Stencil();
 
-            if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+            if (MOVEBOX::Fleet_Box_Selected()) {
                 if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(owner.world) != 0) {
                     int16_t ship_stack_idx = MOX::fleet_box_ship_stack;
                     int16_t ship_id = MOX::ship_stack_start[ship_stack_idx];
@@ -2512,7 +2512,7 @@ namespace MAINSCR {
             Draw_Mini_Main_Screen(owner);
             RUSS::Mox_Sync_Update(owner);
 
-            if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+            if (MOVEBOX::Fleet_Box_Selected()) {
                 if (HACCESS::Get_Stack_Start_From_Saved_Ship_Array(owner.world) != 0) {
                     int16_t ship_stack_idx = MOX::fleet_box_ship_stack;
                     int16_t ship_id = MOX::ship_stack_start[ship_stack_idx];
@@ -2662,7 +2662,8 @@ namespace MAINSCR {
         }
 
         if (auto_mode == 0 || MOX::auto_turn_exit == 0) {
-            BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(world, MOX::local_player);
+            BUILD_QUEUE::Apply_Custom_Autobuild_For_Player(world, MOX::local_player,
+                ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         }
         *exit_flag = 1;
     }
@@ -2734,10 +2735,10 @@ namespace MAINSCR {
 
         for (int16_t i = 4; i >= 0; --i) {
             int16_t box_id = MOX::moveable_box_order[i];
-            if (MOVEBOX::Moveable_Box_Selected(box_id) != 0) {
+            if (MOVEBOX::Moveable_Box_Selected(world, box_id) != 0) {
                 if (MOX::stencil_box_id != box_id) {
                     int16_t mouse_btn = mouse::Mouse_Button();
-                    MOVEBOX::Move_Moveable_Box(box_id, mouse_btn);
+                    MOVEBOX::Move_Moveable_Box(world, box_id, mouse_btn);
                     MOVEBOX::Draw_Moveable_Box(owner, box_id);
                 }
             }
@@ -2758,7 +2759,7 @@ namespace MAINSCR {
 
             int16_t ship_idx = MOX::ship_node[MOX::ship_icon[i].node_idx].ship_idx;
             const auto owner = HACCESS::Ship_Owner(world, ship_idx);
-            s_animation_header* pict_seg = SHIPS::Get_Ship_Icon_Pict_Seg(owner, 0);
+            s_animation_header* pict_seg = SHIPS::Get_Ship_Icon_Pict_Seg(world, owner, 0);
 
             if (fields::field_box_mode == 1) {
                 int16_t h = animate::Get_Height(pict_seg);
@@ -2847,7 +2848,7 @@ namespace MAINSCR {
                 font_colors.colors[6] = 20;
                 font_colors.colors[7] = 22;
 
-                if (MOVEBOX::Moveable_Box_Selected(2)) {
+                if (MOVEBOX::Fleet_Box_Selected()) {
                     const auto keys = HACCESS::Selected_Fleet_Ship_Keys(world);
                     if (!keys.empty()) {
                         SHIPMOVE::Evaluate_Fleet_Move(world, keys, game::Destination_At_Row(world, star_idx), &MOX::g_ship_move_info);
@@ -3201,7 +3202,7 @@ namespace MAINSCR {
     void Scan_Moveable_Box_Fields(game::s_game& owner, int16_t mouse_input, int16_t input_field, int32_t scan_input, int16_t* out_exit_flag) {
         auto& world = owner.world;
         for (int16_t box_idx = 0; box_idx < 5; ++box_idx) {
-            if (!MOVEBOX::Moveable_Box_Selected(box_idx)) {
+            if (!MOVEBOX::Moveable_Box_Selected(world, box_idx)) {
                 continue;
             }
 
@@ -3250,7 +3251,7 @@ namespace MAINSCR {
                 }
             }
 
-            if (MOVEBOX::Moveable_Box_Selected(2) && MOX::moveable_box[box_idx].index == 2) {
+            if (MOVEBOX::Fleet_Box_Selected() && MOX::moveable_box[box_idx].index == 2) {
                 if (input_field == MOX::fleet_box_scroll_up_button) {
                     SCROLL::Scroll_Up_One_Item(&MOX::fltpop_scroll_bar);
                 } else if (input_field == MOX::fleet_box_scroll_dn_button) {
@@ -3412,7 +3413,7 @@ namespace MAINSCR {
         bool found_stack = false;
         bool found_icon = false;
 
-        if (MOX::fleet_box_ship_stack > 0 && MOX::fleet_box_ship_stack < MAX_SHIPS && MOVEBOX::Moveable_Box_Selected(2)) {
+        if (MOX::fleet_box_ship_stack > 0 && MOX::fleet_box_ship_stack < MAX_SHIPS && MOVEBOX::Fleet_Box_Selected()) {
             target_player_num = HACCESS::Ship_Stack_Owner(world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
         } else {
             target_player_num = factions::From_Player(MOX::local_player);
@@ -3535,7 +3536,7 @@ namespace MAINSCR {
         fields::Disable_Draw_All_Fields();
         width -= 3;
         height -= 3;
-        MOVEBOX::N_Moveable_Boxes_Selected(mode);
+        MOVEBOX::N_Moveable_Boxes_Selected(world, mode);
         video::Set_Page_Off();
         Draw_Main_Screen_Filled(world, 1);
         graphics::Set_Window(0x16, 0x16, 0x20f, 0x1a5);

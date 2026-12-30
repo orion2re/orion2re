@@ -120,7 +120,7 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         DOCTEST_CHECK((metadata.stardate == 35123));
         DOCTEST_CHECK(seed == 0xCAFEBABE);
         DOCTEST_CHECK(game::current_state.next_colony_id == 249);
-        const auto& game_state = game::current_state;
+        auto& game_state = game::current_state;
         DOCTEST_CHECK(game_state.planets.size() == 359);
         DOCTEST_REQUIRE(game_state.planet_order.size() == 359);
         DOCTEST_CHECK(game_state.planet_order.front() == game::id_planet{0});
@@ -223,7 +223,8 @@ DOCTEST_TEST_CASE("every released savegame version loads through the game runtim
         }
         DOCTEST_REQUIRE(first < MAX_SHIPS);
         const auto& star = game_state.stars.at(game_state.star_order.front());
-        const auto spawned = SHIPMOVE::Create_Nonplayer_Ship(game::current_state, antaran, nullptr, star.x, star.y);
+        const auto spawned = SHIPMOVE::Create_Nonplayer_Ship(game_state, antaran, nullptr, star.x, star.y,
+            MOX::game_type == 2 || MOX::game_type == 3 ? std::optional{MOX::local_player} : std::nullopt);
         DOCTEST_REQUIRE(spawned != game::NO_SHIP);
         DOCTEST_CHECK(game_state.ships.at(spawned).owner == antaran);
         DOCTEST_CHECK(game_state.ship_slots[first] == spawned);

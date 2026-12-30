@@ -448,7 +448,7 @@ namespace PLNTSUM {
         video::Clip_Off();
         graphics::Reset_Window();
 
-        MOVEBOX::Draw_Galaxy_Map_Box(nullptr, nullptr, 443, 17, 180, 116, 0, 0, 0, 0, 2, -1);
+        MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, nullptr, 443, 17, 180, 116, 0, 0, 0, 0, 2, -1);
 
         PLNTSUM::planet_summary->scan_highlight_pulse += (short)(PLNTSUM::planet_summary->scan_highlight_pulse_step * 2);
 
@@ -1073,7 +1073,7 @@ namespace PLNTSUM {
         MISC::Fade_To_Black();
         fields::Enable_Draw_All_Fields();
         MOX::scroll_bar = nullptr;
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0 && last_ship_moved != game::NO_SHIP) {
+        if (MOVEBOX::Fleet_Box_Selected() && last_ship_moved != game::NO_SHIP) {
             MOX::first_node_ptr_in_stack_ = -1;
         }
         MAINSCR::Draw_Mini_Main_Screen(owner);

@@ -1,7 +1,7 @@
 #include "pch.h"
 
 namespace MOVEBOX {
-    void __cdecl Draw_Galaxy_Map_Box(s_animation_header* anim1, s_animation_header* unused_anim2, int16_t x_base, int16_t y_base, int16_t width, int16_t height, int16_t map_x_off, int16_t map_y_off, int16_t x_adj, int16_t y_adj, int16_t view_mode, int16_t exit_flag) {
+    void Draw_Galaxy_Map_Box(const game::s_game_state& world, s_animation_header* anim1, s_animation_header* unused_anim2, int16_t x_base, int16_t y_base, int16_t width, int16_t height, int16_t map_x_off, int16_t map_y_off, int16_t x_adj, int16_t y_adj, int16_t view_mode, int16_t exit_flag) {
         (void)unused_anim2;
 
         s_colors font_colors;
@@ -53,17 +53,17 @@ namespace MOVEBOX {
         graphics::Set_Window(map_x_off + x_start, map_y_off + y_start, map_x_off + width + x_start, map_y_off + height + y_start);
         video::Clip_On();
 
-        if (std::ssize(game::current_state.stars) > 0) {
-            for (int16_t i = 0; i < std::ssize(game::current_state.star_order); ++i) {
-                const auto star_id = game::current_state.star_order[i];
-                auto& star_record = game::current_state.stars.at(star_id);
+        if (std::ssize(world.stars) > 0) {
+            for (int16_t i = 0; i < std::ssize(world.star_order); ++i) {
+                const auto star_id = world.star_order[i];
+                const auto& star_record = world.stars.at(star_id);
                 int32_t sx = x_start + map_x_off + ((star_record.x * 1000 / MOX::max_map_scale) * 10) / scale_x;
                 int32_t sy = y_start + map_y_off + ((star_record.y * 1000 / MOX::max_map_scale) * 10) / scale_y;
 
                 int8_t owner = factions::Legacy_Code(star_record.owner);
                 const bool has_visible_owner = owner >= 0 && owner < MAX_PLAYERS;
                 const uint8_t owner_color = has_visible_owner
-                    ? static_cast<uint8_t>(game::current_state.players[owner].color)
+                    ? static_cast<uint8_t>(world.players[owner].color)
                     : 0;
                 const uint16_t color_idx = MAP_SCALE::Overview_Star_Color_Index_(
                     star_record.spectral_class == STAR_CLASS_BLACK_HOLE,
@@ -90,7 +90,7 @@ namespace MOVEBOX {
                     }
                     animate::Draw(sx - 2, sy - 2, summ_anim);
                 } else if (view_mode == 3) {
-                    if (game::Star_Row(game::current_state, MOX::galaxy_map_scanned_star) != i) {
+                    if (game::Star_Row(world, MOX::galaxy_map_scanned_star) != i) {
                         animate::Reset_Animation_Frame(MOX::colony_galaxy_star_seg[color_idx]);
                     }
                     animate::Draw(sx - 1, sy - 1, MOX::colony_galaxy_star_seg[color_idx]);
@@ -102,20 +102,28 @@ namespace MOVEBOX {
         graphics::Reset_Window();
 
         if (MOX::current_screen == SCREEN_FLEET) {
-            if (game::Star_Row(game::current_state, MOX::galaxy_map_scanned_star) >= 0) {
-                Do_Fleet_Screen_Stuff(map_x_off, map_y_off, scale_x, scale_y);
+            if (game::Star_Row(world, MOX::galaxy_map_scanned_star) >= 0) {
+                Do_Fleet_Screen_Stuff(world, map_x_off, map_y_off, scale_x, scale_y);
             }
             return;
         }
 
         if (MOX::current_screen == SCREEN_OFFICERS) {
-            Do_Officer_Screen_Stuff(map_x_off, map_y_off, scale_x, scale_y);
+            Do_Officer_Screen_Stuff(world, map_x_off, map_y_off, scale_x, scale_y);
         }
     }
 
-    int16_t __cdecl Moveable_Box_Selected(int16_t box_index) {
-        if (box_index == 0) return MOX::moveable_box[0].id >= 0 && game::Star_Row(game::current_state, MOX::moveable_box[0].star_id.get()) >= 0;
-        return (int16_t)(MOX::box_off_flag[box_index] < MOX::moveable_box[box_index].id);
+    static bool Non_System_Box_Selected(int16_t box_index) {
+        return MOX::box_off_flag[box_index] < MOX::moveable_box[box_index].id;
+    }
+
+    int16_t Moveable_Box_Selected(const game::s_game_state& world, int16_t box_index) {
+        if (box_index == 0) return MOX::moveable_box[0].id >= 0 && game::Star_Row(world, MOX::moveable_box[0].star_id.get()) >= 0;
+        return Non_System_Box_Selected(box_index);
+    }
+
+    bool Fleet_Box_Selected() {
+        return Non_System_Box_Selected(2);
     }
 
     void __cdecl Vanish_Fleet_Movement_Box() {
@@ -180,8 +188,8 @@ namespace MOVEBOX {
         return within;
     }
 
-    void __cdecl Box_Fleet_Screen_Scanned_Star() {
-        s_star_data* star = &game::current_state.stars.at(MOX::galaxy_map_scanned_star);
+    void Box_Fleet_Screen_Scanned_Star(const game::s_game_state& world) {
+        const s_star_data* star = &world.stars.at(MOX::galaxy_map_scanned_star);
 
         int32_t x_scaled = (star->x * 1000) / (int32_t)MOX::max_map_scale;
         int16_t x = (int16_t)(((x_scaled * 10) / 1659) + 15) - 5;
@@ -205,9 +213,9 @@ namespace MOVEBOX {
             141);
     }
 
-    void __cdecl Do_Fleet_Screen_Stuff(int16_t map_x_off, int16_t map_y_off, int32_t scale_x, int32_t scale_y) {
-        if (game::Star_Row(game::current_state, MOX::galaxy_map_scanned_star) >= 0) {
-            MOVEBOX::Box_Fleet_Screen_Scanned_Star();
+    void Do_Fleet_Screen_Stuff(const game::s_game_state& world, int16_t map_x_off, int16_t map_y_off, int32_t scale_x, int32_t scale_y) {
+        if (game::Star_Row(world, MOX::galaxy_map_scanned_star) >= 0) {
+            MOVEBOX::Box_Fleet_Screen_Scanned_Star(world);
         }
 
         if (MOX::scanned_small_ship > -1) {
@@ -218,12 +226,12 @@ namespace MOVEBOX {
         }
     }
 
-    void __cdecl Do_Officer_Screen_Stuff(int16_t map_x_off, int16_t map_y_off, int16_t scale_x, int16_t scale_y) {
+    void Do_Officer_Screen_Stuff(const game::s_game_state& world, int16_t map_x_off, int16_t map_y_off, int16_t scale_x, int16_t scale_y) {
         bool is_fleet_officer = OFFICER::Is_Fleet_Officer_Screen();
-        int16_t scanned_star_idx = game::Star_Row(game::current_state, MOX::galaxy_map_scanned_star);
+        int16_t scanned_star_idx = game::Star_Row(world, MOX::galaxy_map_scanned_star);
 
         if (scanned_star_idx >= 0) {
-            s_star_data& star = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, scanned_star_idx));
+            const s_star_data& star = world.stars.at(game::Star_Key_At_Row(world, scanned_star_idx));
             int8_t owner = factions::Legacy_Code(star.owner);
 
             uint8_t color1, color2;
@@ -231,7 +239,7 @@ namespace MOVEBOX {
                 color1 = 33;
                 color2 = 38;
             } else {
-                uint8_t player_color_idx = game::current_state.players[owner].color;
+                uint8_t player_color_idx = world.players[owner].color;
                 uint8_t palette_color = MOX::main_palette_player_colors[player_color_idx];
                 if (palette_color == 32) {
                     color1 = 8;
@@ -244,23 +252,22 @@ namespace MOVEBOX {
 
             s_colors font_colors;
             MISC::Get_Mox_Font_Colors(3, color1, color2, &font_colors);
-            MOVEBOX::Box_Officer_Screen_Scanned_Star();
+            MOVEBOX::Box_Officer_Screen_Scanned_Star(world);
             fonts::Set_Font_Style(3, &font_colors);
 
             char buffer[40];
-            bool can_see_info = HAROLD::Player_Has_Visited(MOX::local_player, scanned_star_idx) ||
-                HAROLD::Player_Is_Omniscient(MOX::local_player) ||
-                HAROLD::Contact_With_One_Colony(scanned_star_idx);
+            bool can_see_info = HAROLD::Player_Has_Visited(world, MOX::local_player, scanned_star_idx) ||
+                HAROLD::Player_Is_Omniscient(world, MOX::local_player) ||
+                HAROLD::Contact_With_One_Colony(world, scanned_star_idx);
 
             if (can_see_info) {
                 const auto off_idx = leader_slots::Encode(star.officer_id[MOX::local_player.id]);
-                bool has_colony = HAROLD::Player_Has_Colony(game::current_state, MOX::local_player, scanned_star_idx);
+                bool has_colony = HAROLD::Player_Has_Colony(world, MOX::local_player, scanned_star_idx);
 
                 if (off_idx == -1 || !has_colony) {
                     strlcpy(buffer, star.name, sizeof(buffer));
                 } else {
-                    auto& state = game::current_state;
-                    auto& leader = state.leaders.at(off_idx);
+                    const auto& leader = world.leaders.at(off_idx);
                     int8_t eta = leader.eta;
 
                     if (eta <= 0) {
@@ -283,8 +290,8 @@ namespace MOVEBOX {
             fonts::Print_Centered(466, 418, buffer);
         }
 
-        if (!is_fleet_officer && game::current_state.stars.contains(OFFICER::officer_star_displayed)) {
-            MOVEBOX::Box_Officer_Screen_Chosen_Star(map_x_off, map_y_off, scale_x, scale_y);
+        if (!is_fleet_officer && world.stars.contains(OFFICER::officer_star_displayed)) {
+            MOVEBOX::Box_Officer_Screen_Chosen_Star(world, map_x_off, map_y_off, scale_x, scale_y);
         }
     }
 
@@ -327,13 +334,13 @@ namespace MOVEBOX {
         }
     }
 
-    int16_t __cdecl N_Moveable_Boxes_Selected(int16_t excluded_box_idx) {
+    int16_t N_Moveable_Boxes_Selected(const game::s_game_state& world, int16_t excluded_box_idx) {
         int16_t box_index = 0;
         int16_t selected_count = 0;
 
         for (; box_index < 5; ++box_index) {
             if (box_index != excluded_box_idx) {
-                if (MOVEBOX::Moveable_Box_Selected(box_index) != 0) {
+                if (MOVEBOX::Moveable_Box_Selected(world, box_index) != 0) {
                     ++selected_count;
                 }
             }
@@ -343,20 +350,6 @@ namespace MOVEBOX {
     }
 
     void __cdecl Remove_Box_Check() {
-    }
-
-    void __cdecl Get_Galaxy_Map_Star_XY(int16_t star_idx,
-        int16_t base_x,
-        int16_t base_y,
-        int16_t map_width,
-        int16_t map_height,
-        int16_t offset_x,
-        int16_t offset_y,
-        int16_t star_marker_mode,
-        int16_t* out_x,
-        int16_t* out_y) {
-        Get_Galaxy_Map_Star_XY(game::current_state, star_idx, base_x, base_y, map_width, map_height,
-            offset_x, offset_y, star_marker_mode, out_x, out_y);
     }
 
     void Get_Galaxy_Map_Star_XY(const game::s_game_state& world, int16_t star_idx,
@@ -409,8 +402,8 @@ namespace MOVEBOX {
         *out_y = static_cast<int16_t>(origin_y + scaled_y);
     }
 
-    void __cdecl Box_Officer_Screen_Chosen_Star(int16_t left, int16_t top, int16_t x_divisor, int16_t y_divisor) {
-        const s_star_data& star = game::current_state.stars.at(OFFICER::officer_star_displayed);
+    void Box_Officer_Screen_Chosen_Star(const game::s_game_state& world, int16_t left, int16_t top, int16_t x_divisor, int16_t y_divisor) {
+        const s_star_data& star = world.stars.at(OFFICER::officer_star_displayed);
 
         const int32_t box_x =
             static_cast<int32_t>(left) +
@@ -432,8 +425,8 @@ namespace MOVEBOX {
         graphics::Box((int16_t)(box_x - 5), (int16_t)(box_y - 5), 0x0B, 0x0C, 1, 0x1E);
     }
 
-    void __cdecl Box_Officer_Screen_Scanned_Star() {
-        s_star_data* const scanned_star = &game::current_state.stars.at(MOX::galaxy_map_scanned_star);
+    void Box_Officer_Screen_Scanned_Star(const game::s_game_state& world) {
+        const s_star_data* const scanned_star = &world.stars.at(MOX::galaxy_map_scanned_star);
         const int32_t map_scale = static_cast<int32_t>(MOX::max_map_scale);
 
         const int32_t scaled_x = ((((int32_t)scanned_star->x * 1000) / map_scale) * 10) / 0x637;
@@ -445,7 +438,8 @@ namespace MOVEBOX {
         graphics::Box(box_x, box_y, 0x0B, 0x0C, 1, 0x71);
     }
 
-    void __cdecl Add_Galaxy_Map_Fields_2(
+    void Add_Galaxy_Map_Fields_2(
+        const game::s_game_state& world,
         int16_t map_x,
         int16_t map_y,
         int16_t map_width,
@@ -474,12 +468,13 @@ namespace MOVEBOX {
             *out_special_field_id = static_cast<int16_t>(0xFC18);
         }
 
-        if (std::ssize(game::current_state.stars) > 0) {
-            for (int16_t star_index = 0; star_index < std::ssize(game::current_state.stars); ++star_index) {
+        if (std::ssize(world.stars) > 0) {
+            for (int16_t star_index = 0; star_index < std::ssize(world.stars); ++star_index) {
                 int16_t star_y;
                 int16_t star_x;
 
                 MOVEBOX::Get_Galaxy_Map_Star_XY(
+                    world,
                     star_index,
                     map_x,
                     map_y,
@@ -534,7 +529,7 @@ namespace MOVEBOX {
         const int32_t box_index = box_id;
         s_movable_box& box = MOX::moveable_box[box_index];
 
-        if (!Moveable_Box_Selected(box_id)) {
+        if (!Moveable_Box_Selected(owner.world, box_id)) {
             return;
         }
 
@@ -552,6 +547,7 @@ namespace MOVEBOX {
             const int32_t pict_index = box_index * 5;
 
             MOVEBOX::Draw_Galaxy_Map_Box(
+                owner.world,
                 MOX::moveable_box_pict[pict_index],
                 MOX::moveable_box_pict[pict_index + 1],
                 box.x,
@@ -603,9 +599,9 @@ namespace MOVEBOX {
         }
     }
 
-    void __cdecl Save_And_Remove_Boxes() {
+    void Save_And_Remove_Boxes(const game::s_game_state& world) {
         for (int16_t box_idx = 0; box_idx < 5; ++box_idx) {
-            const int16_t is_open = (int16_t)MOVEBOX::Moveable_Box_Selected(box_idx);
+            const int16_t is_open = (int16_t)MOVEBOX::Moveable_Box_Selected(world, box_idx);
 
             MOX::saved_boxes[box_idx].field_id = MOX::moveable_box[box_idx].id;
             if (box_idx == 0) MOX::saved_boxes[0].star_id = MOX::moveable_box[0].star_id;
@@ -625,7 +621,7 @@ namespace MOVEBOX {
         }
     }
 
-    void __cdecl Clear_Moveable_Box_Fields(int16_t box_index) {
+    void Clear_Moveable_Box_Fields(const game::s_game_state& world, int16_t box_index) {
         MOX::moveable_box[box_index].close_btn = -1000;
         MOX::moveable_box[box_index].drag_field = -1000;
         MOX::moveable_box[box_index].window_field_id = -1000;
@@ -640,7 +636,7 @@ namespace MOVEBOX {
         if (box_index == 1) {
             MOX::galaxy_map_grid_field = -1000;
 
-            for (int16_t i = 0; i < std::ssize(game::current_state.stars); ++i) {
+            for (int16_t i = 0; i < std::ssize(world.stars); ++i) {
                 MOX::galaxy_map_star_field[i] = -1000;
             }
             return;
@@ -653,7 +649,7 @@ namespace MOVEBOX {
             MOX::moveable_box[2].close_btn = -1000;
             MOX::moveable_box[2].drag_field = -1000;
 
-            if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+            if (MOVEBOX::Fleet_Box_Selected()) {
                 for (int16_t i = 0; i < MOX::fleet_box.count; ++i) {
                     MOX::fleet_movement_icon[i].field = -1000;
                 }
@@ -681,7 +677,7 @@ namespace MOVEBOX {
         return 0;
     }
 
-    void __cdecl Move_Moveable_Box(int16_t moveable_box_idx, int16_t mouse_button_state) {
+    void Move_Moveable_Box(const game::s_game_state& world, int16_t moveable_box_idx, int16_t mouse_button_state) {
         int16_t special_clamp_height = 0;
         int16_t box_height;
         int16_t box_width;
@@ -708,7 +704,7 @@ namespace MOVEBOX {
         } else {
             s_movable_box& movable_box = MOX::moveable_box[moveable_box_idx];
 
-            if (MOVEBOX::Moveable_Box_Selected(moveable_box_idx) != 0) {
+            if (MOVEBOX::Moveable_Box_Selected(world, moveable_box_idx) != 0) {
                 box_width = movable_box.width;
                 box_height = movable_box.height;
             } else {
@@ -777,7 +773,7 @@ namespace MOVEBOX {
         fields::Enable_Draw_All_Fields();
         EVANHELP::Set_Main_Screen_Help_List();
         fields::Clear_Fields();
-        MOVEBOX::Clear_Moveable_Box_Fields(moveable_box_idx);
+        MOVEBOX::Clear_Moveable_Box_Fields(world, moveable_box_idx);
         MOX::skip_fields = 1;
 
         {

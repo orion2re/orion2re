@@ -285,7 +285,7 @@ namespace FLEETPOP {
     }
 
     bool Some_Icon_Selected(const game::s_game_state& world) {
-        return MOVEBOX::Moveable_Box_Selected(2) && !HACCESS::Selected_Fleet_Ship_Keys(world).empty();
+        return MOVEBOX::Fleet_Box_Selected() && !HACCESS::Selected_Fleet_Ship_Keys(world).empty();
     }
 
     void Reload_Ship_Selection_Status(const game::s_game_state& world) {

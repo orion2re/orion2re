@@ -195,7 +195,7 @@ namespace RACESCRN {
     /** Writes the current spy counts and mission selections back to player state.
      *  @param race_displays Display array to commit.
      */
-    void __cdecl Update_Spy_Stuff(s_racescrn_race_display* race_displays);
+    void Update_Spy_Stuff(game::s_game_state& world, s_racescrn_race_display* race_displays);
 
     /** Runs the race screen until the player exits. */
     void Race_Screen(game::s_game& owner);

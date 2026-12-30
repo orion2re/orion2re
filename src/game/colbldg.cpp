@@ -459,14 +459,15 @@ namespace COLBLDG {
         Add_Militarys_Fields();
     }
 
-    bool __cdecl Apply_Build_Queue_Hotkey(int16_t field_id) {
+    bool Apply_Build_Queue_Hotkey(game::s_game_state& world, int16_t field_id) {
         for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
             if (field_id != build_queue_hotkeys[preset]) {
                 continue;
             }
             Do_Exit_Screen_Cleanup();
-            if (BUILD_QUEUE::Apply_Preset_To_Colony(game::current_state, COLONY::colony_handle, preset)) {
-                memcpy(current_item, game::current_state.colonies.at(COLONY::colony_handle).producing, sizeof(current_item));
+            if (BUILD_QUEUE::Apply_Preset_To_Colony(world, COLONY::colony_handle, preset,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player))) {
+                memcpy(current_item, world.colonies.at(COLONY::colony_handle).producing, sizeof(current_item));
                 active_prod[0] = -1;
                 field_mode = 0;
                 Build_Arrays();
@@ -482,14 +483,11 @@ namespace COLBLDG {
         Calculate_Military_Array();
     }
 
-    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic_combat) {
-        return Create_Ship_From_Design(world, player, design, colony_idx, strategic_combat, game::NO_SHIP);
-    }
-
     static void Return_Queued_Captain(game::s_game_state& world, const s_ship_data& ship);
 
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
-        game::id_colony colony_idx, bool strategic_combat, game::id_ship replacement_candidate) {
+        game::id_colony colony_idx, bool strategic_combat, game::id_ship replacement_candidate,
+        std::optional<game::id_player> allocation_peer) {
         if (player.id >= MAX_PLAYERS) return game::NO_SHIP;
         const auto owner = factions::From_Player(player);
         int16_t ship_idx = 0;
@@ -497,7 +495,6 @@ namespace COLBLDG {
         const auto star_id = world.planets.at(planet_idx).star_id;
         const auto& star = world.stars.at(star_id);
 
-        const bool live = &world == &game::current_state;
         if (world.creation_budget.enabled) {
             ship_idx = static_cast<int16_t>(ship_slots::First_Available_Reservation(world, owner));
         }
@@ -517,8 +514,7 @@ namespace COLBLDG {
             replaced = old;
             ship_idx = static_cast<int16_t>(row);
         }
-        const auto id = ship_slots::Allocate_Key(world,
-            live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
+        const auto id = ship_slots::Allocate_Key(world, allocation_peer);
         if (id == game::NO_SHIP) return game::NO_SHIP;
         if (!orion2re::lua::game::Advance_Ship_Generation(world, ship_idx)) {
             return game::NO_SHIP;
@@ -559,10 +555,12 @@ namespace COLBLDG {
         return id;
     }
 
-    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
+    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx,
+        std::optional<game::id_player> allocation_peer) {
         if (player.id >= MAX_PLAYERS) return game::NO_SHIP;
         return Create_Ship_From_Design(
-            state, player, &state.players.at(player.id).ship_designs[design_idx], colony_idx, state.rules.strategic_combat_flag != 0);
+            state, player, &state.players.at(player.id).ship_designs[design_idx], colony_idx, state.rules.strategic_combat_flag != 0,
+            game::NO_SHIP, allocation_peer);
     }
 
     void Set_Pending_Refit_Design(game::id_ship ship, const s_ship_design* design) {
@@ -1460,11 +1458,12 @@ namespace COLBLDG {
         }
     }
 
-    game::id_ship Colbldg_Create_Ship(game::s_game_state& world, int16_t design_slot) {
+    game::id_ship Colbldg_Create_Ship(game::s_game_state& world, int16_t design_slot,
+        std::optional<game::id_player> allocation_peer) {
         const auto colony = COLONY::colony_handle;
         const auto owner = world.colonies.at(colony).owner;
         if (owner.id >= MAX_PLAYERS) return game::NO_SHIP;
-        return production::Stage_Hull(world, colony, owner, world.players.at(owner.id).ship_designs[design_slot]);
+        return production::Stage_Hull(world, colony, owner, world.players.at(owner.id).ship_designs[design_slot], allocation_peer);
     }
 
     int16_t __cdecl First_Prod_Queue_Slot(game::colony_product prod_idx) {
@@ -1691,7 +1690,7 @@ namespace COLBLDG {
             return;
         }
 
-        if (Apply_Build_Queue_Hotkey(input_field)) {
+        if (Apply_Build_Queue_Hotkey(owner.world, input_field)) {
             *selected_field_id = 0;
             return;
         }
@@ -2310,9 +2309,11 @@ namespace COLBLDG {
 
             game::id_ship created_ship;
             if (design != nullptr) {
-                created_ship = production::Stage_Hull(world, COLONY::colony_handle, owner, *design);
+                created_ship = production::Stage_Hull(world, COLONY::colony_handle, owner, *design,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
             } else {
-                created_ship = COLBLDG::Colbldg_Create_Ship(world, design_slot);
+                created_ship = COLBLDG::Colbldg_Create_Ship(world, design_slot,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
             }
             if (created_ship == game::NO_SHIP) {
                 GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x21a));
@@ -2327,7 +2328,8 @@ namespace COLBLDG {
             return 0;
         } else {
             if (COLCALC::Colony_Can_Build_Product(world, &world.colonies.at(COLONY::colony_handle), product_id)) {
-                const auto created_ship = COLBLDG::Colbldg_Create_Ship(world, COLBLDG::Colony_Production_Ship_Design_Index(product_id));
+                const auto created_ship = COLBLDG::Colbldg_Create_Ship(world, COLBLDG::Colony_Production_Ship_Design_Index(product_id),
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 if (created_ship == game::NO_SHIP) {
                     GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x21a));
                     COLBLDG::Do_Draw_Build_Queue();

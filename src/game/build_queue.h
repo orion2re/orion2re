@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "colony_product.h"
 
 #include <cstdint>
@@ -111,8 +113,12 @@ namespace BUILD_QUEUE {
         return -1;
     }
 
-    bool Apply_Preset_To_Colony(game::s_game_state& world, game::id_colony colony_idx, int preset_idx);
-    void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx);
-    bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx);
-    void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player);
+    bool Apply_Preset_To_Colony(game::s_game_state& world, game::id_colony colony_idx, int preset_idx,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
+    void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
+    bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
+    void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
 } // namespace BUILD_QUEUE

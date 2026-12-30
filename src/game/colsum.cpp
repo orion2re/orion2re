@@ -424,8 +424,8 @@ namespace COLSUM {
         COLONY::Load_Galaxy_Map_Anims();
     }
 
-    void __cdecl Draw_Galaxy_Map() {
-        MOVEBOX::Draw_Galaxy_Map_Box(nullptr, 0, 0x17c, 0x15d, 0x80, 0x5b, 0, 0, 0, 0, 3, 0);
+    void Draw_Galaxy_Map(const game::s_game_state& world) {
+        MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, 0, 0x17c, 0x15d, 0x80, 0x5b, 0, 0, 0, 0, 3, 0);
     }
 
     static void Draw_Colony_Summary_In_World(game::s_game_state& world) {
@@ -444,7 +444,7 @@ namespace COLSUM {
             Draw_Empire_Info(world);
         }
 
-        Draw_Galaxy_Map();
+        Draw_Galaxy_Map(world);
         for (int16_t i = 0; i < 10; ++i) {
             if (list_col[i] != game::NO_COLONY) {
                 Draw_Colony_Summary_For_Colony(world, i);
@@ -474,7 +474,7 @@ namespace COLSUM {
             colors.colors[5] = 0xE9;
             int16_t star1 = game::Star_Row(world, world.planets.at(world.colonies.at(COLMOVE::cluster_colony_n).planet_id).star_id);
             int16_t star2 = game::Star_Row(world, world.planets.at(world.colonies.at(COLONY::g_colony_n).planet_id).star_id);
-            Colsum_Connect_Galaxy_Map_Stars(star1, star2, &colors);
+            Colsum_Connect_Galaxy_Map_Stars(world, star1, star2, &colors);
         }
 
         if (draw_planet_sum == 1 && world.planets.contains(preview_planet)) {
@@ -724,11 +724,11 @@ namespace COLSUM {
         }
     }
 
-    void __cdecl Colsum_Connect_Galaxy_Map_Stars(int16_t star_idx1, int16_t star_idx2, s_colors* pattern) {
+    void Colsum_Connect_Galaxy_Map_Stars(const game::s_game_state& world, int16_t star_idx1, int16_t star_idx2, s_colors* pattern) {
         int16_t x1, y1, x2, y2;
 
-        MOVEBOX::Get_Galaxy_Map_Star_XY(star_idx1, 380, 349, 128, 91, 0, 0, 0, &x1, &y1);
-        MOVEBOX::Get_Galaxy_Map_Star_XY(star_idx2, 380, 349, 128, 91, 0, 0, 0, &x2, &y2);
+        MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx1, 380, 349, 128, 91, 0, 0, 0, &x1, &y1);
+        MOVEBOX::Get_Galaxy_Map_Star_XY(world, star_idx2, 380, 349, 128, 91, 0, 0, 0, &x2, &y2);
 
         SHIPS::Draw_Directional_Multi_Colored_Line(
             x1 + 2,
@@ -785,14 +785,16 @@ namespace COLSUM {
         for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
             if (field == colony_build_queue_hotkeys[preset] &&
                 COLONY::g_colony_n != game::NO_COLONY) {
-                BUILD_QUEUE::Apply_Preset_To_Colony(world, COLONY::g_colony_n, preset);
+                BUILD_QUEUE::Apply_Preset_To_Colony(world, COLONY::g_colony_n, preset,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 Update_Col_List(world);
                 COLONY::full_draw = 1;
                 *field_ptr = 0;
                 return true;
             }
             if (field == empire_build_queue_hotkeys[preset]) {
-                BUILD_QUEUE::Apply_Preset_To_Empire(world, MOX::local_player, preset);
+                BUILD_QUEUE::Apply_Preset_To_Empire(world, MOX::local_player, preset,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 Update_Col_List(world);
                 COLONY::full_draw = 1;
                 *field_ptr = 0;

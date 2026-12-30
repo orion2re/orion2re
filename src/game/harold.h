@@ -126,12 +126,10 @@ namespace HAROLD {
 
 
 
-    int16_t __cdecl XY_To_Star_Id(int16_t x, int16_t y);
     int16_t XY_To_Star_Id(const game::s_game_state& state, int16_t x, int16_t y);
 
     int16_t N_Turns_To_Star(game::s_game_state& world, game::id_ship ship, game::s_star_destination destination);
 
-    bool __cdecl Player_Is_Omniscient(game::id_player player);
     bool Player_Is_Omniscient(const game::s_game_state& world, game::id_player player);
 
     extern uint8_t set_fade_for_first_fltpop;
@@ -144,7 +142,6 @@ namespace HAROLD {
     bool __cdecl Contact_With_Player(game::id_player player, game::id_player target);
     bool Contact_With_Player(const game::s_game_state& world, game::id_player player, game::id_player target);
 
-    char __cdecl Contact_With_One_Colony(int16_t star_idx);
     char Contact_With_One_Colony(const game::s_game_state& world, int16_t star_idx);
 
     bool __cdecl Player_Has_Stargate(game::id_player player, int16_t star_idx);
@@ -158,7 +155,6 @@ namespace HAROLD {
 
     int8_t Planet_Has_Outpost(const game::s_game_state& world, game::id_planet planet_idx);
 
-    bool __cdecl Player_Has_Visited(game::id_player player, int16_t star_idx);
     bool Player_Has_Visited(const game::s_game_state& state, game::id_player player, int16_t star_idx);
 
     bool __cdecl Star_Has_Artemis_Net(const s_star_data* star);

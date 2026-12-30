@@ -591,7 +591,8 @@ DOCTEST_TEST_CASE("monster setup assigns RNG draws and allocations in draft rost
         if (row == 0) DOCTEST_CHECK(type == 11);
         const auto planet = HOMEGEN::Random_Planet(world, key);
         ship_slots::Reserve(world, static_cast<int16_t>(world.ship_slots.size()), game::owner_slot{MAX_PLAYERS});
-        DOCTEST_REQUIRE(SHIPS::Build_Nonplayer_Ship(static_cast<int16_t>(type), static_cast<int16_t>(row), 0) != game::NO_SHIP);
+        DOCTEST_REQUIRE(SHIPS::Build_Nonplayer_Ship(world, static_cast<int16_t>(type),
+            game::Destination_At_Row(world, static_cast<int16_t>(row)), 0, SHIPS::Live_Nonplayer_Placement()) != game::NO_SHIP);
         star.system_special = star.twinkling1;
         star.twinkling1 = 0;
         MAPGEN::s_generation_rolls rolls;

@@ -64,7 +64,7 @@ namespace MOX {
 
 namespace COLBLDG {
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
-        game::id_colony colony_idx, bool, game::id_ship replacement_candidate) {
+        game::id_colony colony_idx, bool, game::id_ship replacement_candidate, std::optional<game::id_player>) {
         if (TEST_BUILD_QUEUE::next_ship < 0) return game::NO_SHIP;
         const auto ship_idx = TEST_BUILD_QUEUE::next_ship < 16 ? TEST_BUILD_QUEUE::next_ship++ : game::Ship_Slot(world, replacement_candidate);
         if (ship_idx < 0) return game::NO_SHIP;
@@ -77,13 +77,10 @@ namespace COLBLDG {
         return key;
     }
 
-    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic) {
-        return Create_Ship_From_Design(world, player, design, colony_idx, strategic, game::NO_SHIP);
-    }
-
-    game::id_ship Create_Ship(game::s_game_state& world, game::id_player player, int16_t design_idx, game::id_colony colony_idx) {
+    game::id_ship Create_Ship(game::s_game_state& world, game::id_player player, int16_t design_idx, game::id_colony colony_idx,
+        std::optional<game::id_player> allocation_peer) {
         return Create_Ship_From_Design(
-            world, player, &world.players.at(player.id).ship_designs[design_idx], colony_idx, false);
+            world, player, &world.players.at(player.id).ship_designs[design_idx], colony_idx, false, game::NO_SHIP, allocation_peer);
     }
 
     void Delete_Ship(game::s_game_state&, s_ship_data& ship) {

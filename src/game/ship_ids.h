@@ -186,6 +186,10 @@ namespace game {
 }
 
 namespace ship_slots {
+    inline std::optional<game::id_player> Peer_For_Game_Type(int game_type, game::id_player local_player) {
+        return game_type == 2 || game_type == 3 ? std::optional{local_player} : std::nullopt;
+    }
+
     inline game::id_ship Allocate_Key(game::s_game_state& state, std::optional<game::id_player> peer) {
         // Leave implicit historical row keys alone.
         state.next_ship_id = std::max(state.next_ship_id, static_cast<uint32_t>(state.ship_slots.size()));

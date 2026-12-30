@@ -8,7 +8,6 @@
 #include <unordered_set>
 #include <type_traits>
 
-using game::current_state;
 #include "ship_location_queries.h"
 #include "legacy_ids.h"
 
@@ -210,8 +209,8 @@ namespace SHIPMOVE {
     /**
      * Reserves available ship slots for Antarans and players based on current production demand.
      */
-    void __cdecl Allocate_New_Ship_Slots() {
-        ship_slots::Allocate_Reservations(current_state, MOX::local_player, MOX::game_type, current_state.stardate);
+    void Allocate_New_Ship_Slots(game::s_game_state& world) {
+        ship_slots::Allocate_Reservations(world, MOX::local_player, MOX::game_type, world.stardate);
     }
 
     /**
@@ -435,8 +434,8 @@ namespace SHIPMOVE {
      * Returns the destination star index encoded in the ship's current location field.
      * @param ship Ship record to inspect.
      */
-    int16_t __cdecl Ship_Destination_Star(s_ship_data* ship) {
-        return Destination_At_Location(current_state, Movement_Location(*ship));
+    int16_t Ship_Destination_Star(const game::s_game_state& world, const s_ship_data* ship) {
+        return Destination_At_Location(world, Movement_Location(*ship));
     }
 
     /**
@@ -447,13 +446,11 @@ namespace SHIPMOVE {
      * @param y Initial y-coordinate.
      */
     game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot owner,
-        const s_ship_design* design, int16_t x, int16_t y) {
+        const s_ship_design* design, int16_t x, int16_t y, std::optional<game::id_player> allocation_peer) {
         const auto i = ship_slots::First_Available_Reservation(state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN});
         if (i < 0) return game::NO_SHIP;
-        const bool live = &state == &current_state;
-        const auto id = ship_slots::Allocate_Key(state,
-            live && (MOX::game_type == 2 || MOX::game_type == 3) ? std::optional{MOX::local_player} : std::nullopt);
-        if (id == game::NO_SHIP || (live && !orion2re::lua::game::Advance_Ship_Generation(state, i))) {
+        const auto id = ship_slots::Allocate_Key(state, allocation_peer);
+        if (id == game::NO_SHIP || !orion2re::lua::game::Advance_Ship_Generation(state, i)) {
             return game::NO_SHIP;
         }
 
@@ -1225,16 +1222,8 @@ namespace SHIPMOVE {
         Apply_Movement_Result(state, ships, destination, result);
     }
 
-    void Recalculate_Moving_Fleet(const s_ship_data* ship) {
-        Recalculate_Moving_Fleet(current_state, ship);
-    }
-
     void Recalculate_Moving_Fleet(game::s_game_state& world, const s_ship_data* ship) {
         Recalculate_Fleet(world, Moving_Fleet(world, ship));
-    }
-
-    void __cdecl Recalculate_All_Moving_Fleets() {
-        Recalculate_All_Moving_Fleets(current_state);
     }
 
     void Recalculate_All_Moving_Fleets(game::s_game_state& state) {
@@ -1307,13 +1296,13 @@ namespace SHIPMOVE {
      * @param player_idx Player whose ships are checked.
      * @param colony_bit_idx Colony-owner bit to test for.
      */
-    bool __cdecl Player_Has_Ships_Pestering_Other_Player(game::id_player player, game::id_player other) {
+    bool Player_Has_Ships_Pestering_Other_Player(const game::s_game_state& world, game::id_player player, game::id_player other) {
         if (player.id >= MAX_PLAYERS || other.id >= MAX_PLAYERS) return false;
         const auto owner = factions::From_Player(player);
-        return game::Any_Ship(current_state, [&](const s_ship_data& ship) {
+        return game::Any_Ship(world, [&](const s_ship_data& ship) {
             if (ship.owner != owner || ship.status != 0 || ship.position.target != game::e_ship_target::star) return false;
-            const auto star = current_state.stars.find(ship.position.star_id);
-            return star != current_state.stars.end() && star->second.has_colony.test(other) &&
+            const auto star = world.stars.find(ship.position.star_id);
+            return star != world.stars.end() && star->second.has_colony.test(other) &&
                 !star->second.has_colony.test(player);
         });
     }

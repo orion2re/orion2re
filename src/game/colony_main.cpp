@@ -71,7 +71,8 @@ namespace COLONY {
             }
             if (selected >= 0) {
                 colony.auto_building = BUILD_QUEUE::Encode_Autobuild_Preset(selected);
-                BUILD_QUEUE::Apply_Custom_Autobuild(world, colony_idx);
+                BUILD_QUEUE::Apply_Custom_Autobuild(world, colony_idx,
+                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 return true;
             }
             GENDRAW::Help(invalid);
@@ -176,7 +177,7 @@ namespace COLONY {
                 s_animation_header* anim_c = C_Anims(world, 12 /* 0xc */);
                 s_animation_header* anim_b = C_Anims(world, 11 /* 0xb */);
 
-                MOVEBOX::Draw_Galaxy_Map_Box(anim_b, anim_c, 7, 24 /* 0x18 */, height, width, 11 /* 0xb */, 31 /* 0x1f */, 0, 0, 3, 0);
+                MOVEBOX::Draw_Galaxy_Map_Box(world, anim_b, anim_c, 7, 24 /* 0x18 */, height, width, 11 /* 0xb */, 31 /* 0x1f */, 0, 0, 3, 0);
             }
 
             if (valid_colony != 0) {
@@ -195,9 +196,9 @@ namespace COLONY {
         }
 
         if (drawing_display == 1) {
-            Box_Galaxy_Map_Star(game::Star_Row(world, star_handle), 0);
+            Box_Galaxy_Map_Star(world, game::Star_Row(world, star_handle), 0);
             if (star_handle != sys_disp_star_handle) {
-                Box_Galaxy_Map_Star(game::Star_Row(world, sys_disp_star_handle), 1);
+                Box_Galaxy_Map_Star(world, game::Star_Row(world, sys_disp_star_handle), 1);
             }
         }
 
@@ -239,7 +240,7 @@ namespace COLONY {
         Draw_Colony_Info_Morale();
         Draw_Info_Name_And_Pop(world);
         Draw_Info_Build(world);
-        Draw_Sys_Disp_Scanned();
+        Draw_Sys_Disp_Scanned(world);
         Draw_Colony_Info_Scanned();
     }
 

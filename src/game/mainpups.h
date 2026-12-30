@@ -186,7 +186,7 @@ namespace MAINPUPS {
 
     void __cdecl Draw_Dragon_New_Star_Popup(game::s_game& owner);
 
-    void __cdecl Update_Dragon_New_Star_Fields();
+    void Update_Dragon_New_Star_Fields(const game::s_game_state& world);
 
     game::id_star Evaluate_Dragon_New_Star_Input(game::s_game& owner, int16_t field_idx, int16_t mouse_field, int16_t* status, game::id_star origin);
 

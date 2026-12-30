@@ -743,7 +743,7 @@ namespace HACCESS {
 
     void Save_Hotseat_Fleet_Box_Ship(const game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             const int32_t ship_node_idx = MOX::fleet_movement_icon[0].ship_node_idx;
             MAINSCR::hotseat_fleet_box[player.id].stack_ship_id =
                 game::Ship_Key_At_Slot(world, MOX::ship_node[ship_node_idx].ship_idx);

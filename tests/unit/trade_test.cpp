@@ -36,8 +36,8 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("agreement turns use their own partners, piracy, leaders, and RNG before recounting populations") {
-    test::s_game_state fixture;
-    auto& live = game::current_state;
+    auto live_holder = std::make_unique<game::s_game_state>();
+    auto& live = *live_holder;
     live.player_count = 3;
     live.random_seed = 42;
     Set_Agreement_(live, game::id_player{1}, 80, 90);

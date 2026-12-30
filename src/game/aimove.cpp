@@ -27,7 +27,8 @@ namespace AIMOVE {
         return p1->contextual_value - p2->contextual_value;
     }
 
-    void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat) {
+    void Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+        std::optional<game::id_player> allocation_peer) {
         for (int16_t i = 0; i < world.player_count; ++i) {
             s_player& plr = world.players[i];
 
@@ -38,7 +39,7 @@ namespace AIMOVE {
             }
         }
 
-        Move_NPCs(world);
+        Move_NPCs(world, allocation_peer);
     }
 
     void Launch_Sneak_Attack(AIDATA::s_state& ai, s_ai_movement_context& ctx) {

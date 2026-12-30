@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "aidata_state.h"
 
 struct s_colony;
@@ -63,7 +65,8 @@ namespace aidudes {
     /**
      * Runs the colony-allocation passes after tax policy has already been chosen.
      */
-    void __cdecl Colony_AI_Given_Tax(AIDATA::s_state* ai, s_ai_colony_context* ctx);
+    void __cdecl Colony_AI_Given_Tax(AIDATA::s_state* ai, s_ai_colony_context* ctx,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
 
 
     int __cdecl Sort_Pops_F_IR(void* context, const void* a, const void* b);
@@ -111,7 +114,7 @@ namespace aidudes {
      * @param player_idx Player whose colonies are being updated.
      */
     void Assign_Empire_Building(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
-        int32_t stardate, int16_t combat_x, game::id_player player_idx);
+        int32_t stardate, int16_t combat_x, game::id_player player_idx, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Revalidates researching colonies after assignment changes.
@@ -128,15 +131,16 @@ namespace aidudes {
      * @param player_idx AI player index to process.
      */
     void Colony_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
-        int32_t stardate, int16_t combat_x, game::id_player player_idx);
+        int32_t stardate, int16_t combat_x, game::id_player player_idx, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Runs colony AI for every active player.
      */
     void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
-        int32_t stardate, int16_t combat_x);
+        int32_t stardate, int16_t combat_x, std::optional<game::id_player> allocation_peer = std::nullopt);
 
-    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x);
+    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Lets the building AI finalize per-colony build choices after empire-wide decisions.

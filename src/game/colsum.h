@@ -95,13 +95,13 @@ namespace COLSUM {
 
     void Draw_Empire_Info(const game::s_game_state& world);
 
-    void __cdecl Draw_Galaxy_Map();
+    void Draw_Galaxy_Map(const game::s_game_state& world);
 
     void Draw_Colony_Summary_For_Colony(game::s_game_state& world, int16_t index);
 
     void Draw_Info_Pop_For(const game::s_game_state& world, int16_t row_idx);
 
-    void __cdecl Colsum_Connect_Galaxy_Map_Stars(int16_t star_idx1, int16_t star_idx2, s_colors* pattern);
+    void Colsum_Connect_Galaxy_Map_Stars(const game::s_game_state& world, int16_t star_idx1, int16_t star_idx2, s_colors* pattern);
 
     void Draw_Bar_Indicator(const game::s_game_state& world);
 

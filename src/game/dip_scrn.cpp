@@ -836,15 +836,15 @@ namespace DIP_SCRN {
         return 0;
     }
 
-    void __cdecl Draw_Diplomacy_System() {
+    void Draw_Diplomacy_System(const game::s_game_state& world) {
         graphics::Box(9, 0xaa, 0xb6, 0x70, 1, 0xfb);
         graphics::Darken_Fill(0xa, 0xab, 0xbe, 0x118);
-        MOVEBOX::Draw_Galaxy_Map_Box(nullptr, nullptr, 0xa, 0xab, 0xb4, 0x6e, 0, 0, 0, 0, 4, 0);
+        MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, nullptr, 0xa, 0xab, 0xb4, 0x6e, 0, 0, 0, 0, 4, 0);
     }
 
     void Draw_Diplomacy_System_Display(game::s_game& owner) {
         Draw_Diplomacy_Synch_Mode(owner);
-        Draw_Diplomacy_System();
+        Draw_Diplomacy_System(owner.world);
 
         fonts::Set_Font_Style_Shadow_Down(4, &diplomacy_normal_colors);
         fonts::Print(10, 0x75, choose_a_system_buffer);
@@ -1412,7 +1412,7 @@ namespace DIP_SCRN {
             demand_list_flags[7] = 1;
         }
 
-        if (SHIPMOVE::Player_Has_Ships_Pestering_Other_Player(ambassador, player)) {
+        if (SHIPMOVE::Player_Has_Ships_Pestering_Other_Player(owner.world, ambassador, player)) {
             demand_list_flags[8] = 1;
         }
 
@@ -2411,7 +2411,7 @@ namespace DIP_SCRN {
      */
     void Diplomacy_Generic_System_List_Draw(game::s_game& owner) {
         Draw_Diplomacy_Synch_Mode(owner);
-        Draw_Diplomacy_System();
+        Draw_Diplomacy_System(owner.world);
 
         Draw_Diplomacy_System_Text(
             owner.world,

@@ -114,7 +114,7 @@ namespace COLCALC {
         player.research_accumulated += player.research_produced;
     }
 
-    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state&) {
+    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state&, std::optional<game::id_player>) {
         TEST_NEXTTURN::colony_changes_saw_current_economy =
             state.players[0].bc == 110 &&
             state.players[0].research_accumulated == 12;
@@ -201,11 +201,11 @@ namespace AIBUILD {
 }
 
 namespace aidudes {
-    void Run_Colony_AI(game::s_game_state&, AIDATA::s_state&, int16_t) {}
+    void Run_Colony_AI(game::s_game_state&, AIDATA::s_state&, int16_t, std::optional<game::id_player>) {}
 }
 
 namespace AIMOVE {
-    void __cdecl Move_All_AI(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t) {}
+    void Move_All_AI(AIDATA::s_state*, game::s_game_state&, int16_t, int16_t, std::optional<game::id_player>) {}
 }
 
 namespace COLONIZE {

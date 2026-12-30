@@ -9,7 +9,7 @@
 namespace AIMOVE {
     static std::optional<id_star> Npc_Dest(game::s_game_state& world, id_ship ship_id, const uint8_t* star_flags);
 
-    void Move_NPCs(game::s_game_state& world) {
+    void Move_NPCs(game::s_game_state& world, std::optional<game::id_player> allocation_peer) {
         std::vector<uint8_t> star_flag1(std::ssize(world.stars), 0);
         std::vector<uint8_t> star_flag2(std::ssize(world.stars), 0);
         const auto broadcast = [&world](const s_MSG& msg) {
@@ -85,7 +85,8 @@ namespace AIMOVE {
                         INITSHIP::Load_Eel_Ship_Design(&eel_design, 1);
 
                         const auto& star = world.stars.at(*orbit);
-                        const auto new_key = SHIPMOVE::Create_Nonplayer_Ship(world, game::owner_slot{NONPLAYER_SHIP_TYPE_EEL}, &eel_design, star.x, star.y);
+                        const auto new_key = SHIPMOVE::Create_Nonplayer_Ship(world, game::owner_slot{NONPLAYER_SHIP_TYPE_EEL},
+                            &eel_design, star.x, star.y, allocation_peer);
 
                         if (new_key != game::NO_SHIP) {
                             s_MSG msg = {};

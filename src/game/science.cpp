@@ -32,7 +32,7 @@ namespace SCIENCE {
         const int16_t star = planet == world.planets.end() ? -1 : game::Star_Row(world, planet->second.star_id);
         JIM::Decode_Text_Message(text_buffer, game::NO_PLAYER, star, -1, -1, game::NO_PLAYER, -1, TECH_FIELD_INVALID, sizeof(text_buffer), id);
 
-        char* trooper_anim = BILL::Cache_Player_Trooper_Anim();
+        char* trooper_anim = BILL::Cache_Player_Trooper_Anim(owner.world);
         SCIENCE::Science_Room(owner, trooper_anim, tech_count, captured_tech_ids, text_buffer);
 
         file_ani::Reset_File_Animation_Buffer();
@@ -104,7 +104,7 @@ namespace SCIENCE {
         file_ani::Set_File_Animation_Buffer(animation_block);
         JIM::Get_Text_Message("billtext.lbx", 2, message_text, sizeof(message_text));
         JIM::Decode_Text_Tech_And_Other_Name(message_text, MOX::local_player, tech_idx, victim, sizeof(message_text));
-        spy_anim = BILL::Cache_Player_Spy_Anim();
+        spy_anim = BILL::Cache_Player_Spy_Anim(owner.world);
         SCIENCE::Science_Room(owner, spy_anim, 1, &discovered_tech, message_text);
         file_ani::Reset_File_Animation_Buffer();
         allocate::Pop_Block(MOX::screen_seg);

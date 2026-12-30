@@ -773,7 +773,8 @@ namespace debug_game_editors {
                     g_colony_operation_status = BUILD_QUEUE::Apply_Preset_To_Colony(
                                                     world,
                                                     g_colony_editor.index,
-                                                    g_autobuild_preset)
+                                                    g_autobuild_preset,
+                                                    ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player))
                         ? "Autobuild preset applied."
                         : "Autobuild preset could not be applied.";
                     Refresh_Colony_State_(owner);

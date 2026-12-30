@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <span>
 
 #include "aidata_state.h"
@@ -145,12 +146,13 @@ namespace AIMOVE {
 
     void __cdecl Move_To_Unexplored_Stars(AIDATA::s_state* ai, s_ai_movement_context* ctx);
 
-    void Move_NPCs(game::s_game_state& world);
+    void Move_NPCs(game::s_game_state& world, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     int __cdecl Sort_npc_dests(const void* a, const void* b);
 
 
-    void __cdecl Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat);
+    void Move_All_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+        std::optional<game::id_player> allocation_peer);
 
     /**
      * Marks stars the AI should avoid because of temporary blockade restrictions.

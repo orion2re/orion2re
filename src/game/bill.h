@@ -7,13 +7,13 @@ namespace BILL {
     /** Initializes the bill-history scaling defaults for a new session. */
     void Bill_Init(game::s_game_state& state);
 
-    void __cdecl Cache_Player_Scientist_Anim();
+    void Cache_Player_Scientist_Anim(const game::s_game_state& world);
     void Record_History(game::s_game_state& state);
 
     /** Returns the selected player's scientist animation filename.
      *  @param player_index Player whose race selects the animation file.
      */
-    char* __cdecl Cache_Player_Scientist_Anim_Imp(game::id_player player);
+    char* Cache_Player_Scientist_Anim_Imp(const game::s_game_state& world, game::id_player player);
 
     /** Returns the visible history window start and writes the history span.
      *  @param out_history_length Receives the number of history entries to show.
@@ -54,33 +54,23 @@ namespace BILL {
      *  @param start_idx Initial insertion index in the active-player buffer.
      *  @param include_previously_contacted True to append previously contacted players.
      */
-    void __cdecl Get_Players_Dead_Or_Alive_Or_Omniscient(int32_t start_idx, char include_previously_contacted);
+    void Get_Players_Dead_Or_Alive_Or_Omniscient(const game::s_game_state& world, int32_t start_idx, char include_previously_contacted);
 
     void __cdecl Turn_Off_Palettes(int16_t start, int16_t end);
 
-    void __cdecl Get_Active_Players(int32_t start_idx, int8_t include_previously_contacted);
+    void Get_Active_Players(const game::s_game_state& world, int32_t start_idx, int8_t include_previously_contacted);
 
     /** Builds the active-player list, also including omniscient-visible living players.
      *  @param start_idx Initial insertion index in the active-player buffer.
      *  @param include_previously_contacted True to append previously contacted players.
      */
-    void __cdecl Get_Players_Alive_Or_Omniscient(int32_t start_idx, char include_previously_contacted);
+    void Get_Players_Alive_Or_Omniscient(const game::s_game_state& world, int32_t start_idx, char include_previously_contacted);
 
-    int16_t __cdecl Get_My_Spy_Number(game::id_player target);
-
-    int8_t __cdecl Get_My_Spy_Mission(game::id_player target);
 
     int16_t Get_Their_Spy_Mission(const game::s_game_state& state, game::id_player player, game::id_player target);
 
     void Set_Their_Spy_Mission(game::s_game_state& state, game::id_player player, game::id_player target, int8_t mission);
 
-    int16_t __cdecl Get_My_Agent_Number();
-
-    void __cdecl Set_My_Spy_Mission(game::id_player target, int8_t mission);
-
-    void __cdecl Set_My_Spy_Number(game::id_player target, uint8_t n_spies);
-
-    void __cdecl Set_My_Agent_Number(uint8_t agent_num);
 
     void __cdecl Squeeze_Print_Centered(int16_t x, int16_t y, const char* str, int16_t width);
 
@@ -136,7 +126,7 @@ namespace BILL {
      */
     void __cdecl _Squeeze_Print(int16_t x, int16_t y, const char* str, int16_t limit_w, s_animation_header* bitmap, int16_t alignment, bool adjust_y);
 
-    void __cdecl Set_Plyr_Info_Btns(int16_t btn_val);
+    void Set_Plyr_Info_Btns(game::s_game_state& world, int16_t btn_val);
 
     int16_t Add_Their_Spy(game::s_game_state& state, game::id_player player, game::id_player target);
 
@@ -144,7 +134,7 @@ namespace BILL {
     extern const char s_SR_R_x_SC_LBX[14];        // "SR_R%x_SC.LBX"
     extern const char s_SR_R_wildcard_SC_LBX[13]; // "SR_R?_SC.LBX"
 
-    char* __cdecl Cache_Player_Spy_Anim();
+    char* Cache_Player_Spy_Anim(const game::s_game_state& world);
 
-    char* __cdecl Cache_Player_Trooper_Anim();
+    char* Cache_Player_Trooper_Anim(const game::s_game_state& world);
 } // namespace BILL

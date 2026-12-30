@@ -166,7 +166,7 @@ namespace MAINSCR2 {
             MAINSCR2::main_screen_fade_in_flag = 0;
         }
 
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0 && MOX::at_least_one_report != 0) {
+        if (MOVEBOX::Fleet_Box_Selected() && MOX::at_least_one_report != 0) {
             MAINSCR2::force_main_screen_fade = 1;
             MOX::reloaded_ship_palette = 1;
         }
@@ -257,7 +257,7 @@ namespace MAINSCR2 {
     void Scrap_Freighters(game::s_game& owner) {
         char message_text[200];
 
-        int16_t selected_box = MOVEBOX::Moveable_Box_Selected(2);
+        int16_t selected_box = MOVEBOX::Fleet_Box_Selected();
         int16_t scrap_amount = SETTLER::N_Freighters_Player_Can_Scrap(owner.world, MOX::local_player);
 
         if (scrap_amount <= 0) {
@@ -479,7 +479,7 @@ namespace MAINSCR2 {
         SHIPS::Build_Ship_Icons(owner.world);
 
         if (MOX::game_type != 1) {
-            if (MOVEBOX::Box_Was_Open(2) || MOVEBOX::Moveable_Box_Selected(2) != 0) {
+            if (MOVEBOX::Box_Was_Open(2) || MOVEBOX::Fleet_Box_Selected()) {
                 MAINSCR2::Check_Fleet_Movement_Box_Status(owner.world);
             }
         }
@@ -495,7 +495,7 @@ namespace MAINSCR2 {
         bool box_2_was_open = MOVEBOX::Box_Was_Open(2);
         MOVEBOX::Restore_Boxes(owner);
 
-        if (box_2_was_open || MOVEBOX::Moveable_Box_Selected(2) != 0) {
+        if (box_2_was_open || MOVEBOX::Fleet_Box_Selected()) {
             FLEETPOP::Reload_Ship_Selection_Status(owner.world);
         }
 
@@ -649,7 +649,7 @@ namespace MAINSCR2 {
 
     void Redraw_Main_Screen_After_Popups(game::s_game& owner, uint8_t redraw) {
         if (redraw) {
-            SYS::skip_draw_system_planets = (int8_t)MOVEBOX::Moveable_Box_Selected(0);
+            SYS::skip_draw_system_planets = (int8_t)MOVEBOX::Moveable_Box_Selected(owner.world, 0);
             MAINSCR::Fade_Into_Main_Screen(owner);
         }
     }
@@ -667,7 +667,7 @@ namespace MAINSCR2 {
 
         if (*reports_available == 0) {
             if (MOX::at_least_one_tactical_combat != 0) {
-                if (MOVEBOX::Moveable_Box_Selected(2) != 0 || MOVEBOX::Moveable_Box_Selected(0) != 0) {
+                if (MOVEBOX::Fleet_Box_Selected() || MOVEBOX::Moveable_Box_Selected(owner.world, 0) != 0) {
                     MAINSCR2::force_main_screen_fade = 1;
                 }
                 MOX::at_least_one_tactical_combat = 0;

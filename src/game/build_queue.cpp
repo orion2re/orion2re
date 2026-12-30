@@ -144,7 +144,7 @@ namespace BUILD_QUEUE {
         }
 
         game::colony_product Product_For_Instruction(game::s_game_state& world, game::id_colony colony_idx, uint8_t instruction,
-            const game::colony_product* queue, game::id_ship replacement_candidate) {
+            const game::colony_product* queue, game::id_ship replacement_candidate, std::optional<game::id_player> allocation_peer) {
             s_colony& colony = world.colonies.at(colony_idx);
             game::colony_product product = COLONY_PRODUCTION_NONE;
             if (Is_Building(instruction)) {
@@ -219,7 +219,7 @@ namespace BUILD_QUEUE {
             }
             if (!design) design = &world.players.at(colony.owner.id).ship_designs[design_idx];
             const auto key = COLBLDG::Create_Ship_From_Design(world, colony.owner, design, colony_idx,
-                world.rules.strategic_combat_flag != 0, replacement_candidate);
+                world.rules.strategic_combat_flag != 0, replacement_candidate, allocation_peer);
             const auto ship_entry = world.ships.find(key);
             auto* ship = ship_entry == world.ships.end() ? nullptr : &ship_entry->second;
             if (!ship) {
@@ -259,7 +259,8 @@ namespace BUILD_QUEUE {
         }
 
         bool Insert_At(game::s_game_state& world, game::id_colony colony_idx, game::colony_product* queue, uint8_t instruction,
-            int position, int previous_position, game::id_ship replacement_candidate = game::NO_SHIP) {
+            int position, int previous_position, std::optional<game::id_player> allocation_peer,
+            game::id_ship replacement_candidate = game::NO_SHIP) {
             if (position < 0 || position >= QUEUE_CAPACITY ||
                 queue[position] != COLONY_PRODUCTION_NONE) {
                 return false;
@@ -271,7 +272,7 @@ namespace BUILD_QUEUE {
                 queue[position] = COLONY_PRODUCTION_REPEAT;
                 return true;
             }
-            const game::colony_product product = Product_For_Instruction(world, colony_idx, instruction, queue, replacement_candidate);
+            const game::colony_product product = Product_For_Instruction(world, colony_idx, instruction, queue, replacement_candidate, allocation_peer);
             if (product == COLONY_PRODUCTION_NONE) {
                 return false;
             }
@@ -361,7 +362,8 @@ namespace BUILD_QUEUE {
             }
         }
 
-        bool Apply(game::s_game_state& world, game::id_colony colony_idx, const uint8_t* list, bool recalculate) {
+        bool Apply(game::s_game_state& world, game::id_colony colony_idx, const uint8_t* list, bool recalculate,
+            std::optional<game::id_player> allocation_peer) {
             if (!world.colonies.contains(colony_idx) || list == nullptr) {
                 return false;
             }
@@ -440,7 +442,7 @@ namespace BUILD_QUEUE {
                 if (mode == MODE_APPEND) {
                     const int position = Queue_Length(queue);
                     if (position < QUEUE_CAPACITY) {
-                        Insert_At(world, colony_idx, queue, instruction, position, position - 1);
+                        Insert_At(world, colony_idx, queue, instruction, position, position - 1, allocation_peer);
                     }
                 } else if (mode == MODE_PREPEND) {
                     const int empty = Queue_Length(queue);
@@ -450,7 +452,7 @@ namespace BUILD_QUEUE {
                     if (insertion_position == 0 && colony.bought_outright != 0) {
                         insertion_position = First_Unbought_Slot(colony, queue);
                     }
-                    if (Insert_At(world, colony_idx, queue, instruction, empty, insertion_position - 1)) {
+                    if (Insert_At(world, colony_idx, queue, instruction, empty, insertion_position - 1, allocation_peer)) {
                         Rotate_To(queue, insertion_position, empty);
                         ++insertion_position;
                     }
@@ -480,7 +482,7 @@ namespace BUILD_QUEUE {
                     const auto retired_key = retire && !std::ranges::any_of(proposed, [&](auto product) {
                         return game::Find_Queued_Ship(world, product) == retire;
                     }) ? retire->id : game::NO_SHIP;
-                    if (Insert_At(world, colony_idx, proposed, instruction, insertion_position, insertion_position - 1, retired_key)) {
+                    if (Insert_At(world, colony_idx, proposed, instruction, insertion_position, insertion_position - 1, allocation_peer, retired_key)) {
                         if (auto old = world.ships.find(retired_key); old != world.ships.end()) COLBLDG::Delete_Ship(world, old->second);
                         std::ranges::copy(proposed, queue);
                         ++insertion_position;
@@ -530,12 +532,14 @@ namespace BUILD_QUEUE {
         return preset >= 0 ? preset : -2;
     }
 
-    bool Apply_Preset_To_Colony(game::s_game_state& world, game::id_colony colony_idx, int preset_idx) {
+    bool Apply_Preset_To_Colony(game::s_game_state& world, game::id_colony colony_idx, int preset_idx,
+        std::optional<game::id_player> allocation_peer) {
         return preset_idx >= 0 && preset_idx < PRESET_COUNT &&
-            Apply(world, colony_idx, presets[preset_idx], true);
+            Apply(world, colony_idx, presets[preset_idx], true, allocation_peer);
     }
 
-    void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx) {
+    void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx,
+        std::optional<game::id_player> allocation_peer) {
         if (player.id >= MAX_PLAYERS || preset_idx < 0 || preset_idx >= PRESET_COUNT) {
             return;
         }
@@ -543,23 +547,25 @@ namespace BUILD_QUEUE {
             const auto colony_idx = roster_id;
             s_colony& colony = roster_colony;
             if (colony.owner == player && colony.outpost_flag == 0) {
-                Apply(world, colony_idx, presets[preset_idx], true);
+                Apply(world, colony_idx, presets[preset_idx], true, allocation_peer);
             }
         }
         COLCALC::Do_Player_Colony_Calculations(world, player);
     }
 
-    bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx) {
+    bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx,
+        std::optional<game::id_player> allocation_peer) {
         if (autobuild_settings.enabled == 0 ||
             !world.colonies.contains(colony_idx)) {
             return false;
         }
         const int preset_idx = Decode_Autobuild_Preset(
             world.colonies.at(colony_idx).auto_building);
-        return preset_idx >= 0 && Apply(world, colony_idx, presets[preset_idx], false);
+        return preset_idx >= 0 && Apply(world, colony_idx, presets[preset_idx], false, allocation_peer);
     }
 
-    void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player) {
+    void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player,
+        std::optional<game::id_player> allocation_peer) {
         if (player.id >= MAX_PLAYERS || autobuild_settings.enabled == 0) {
             return;
         }
@@ -567,7 +573,7 @@ namespace BUILD_QUEUE {
             const auto colony_idx = roster_id;
             const s_colony& colony = roster_colony;
             if (colony.owner == player && colony.outpost_flag == 0) {
-                Apply_Custom_Autobuild(world, colony_idx);
+                Apply_Custom_Autobuild(world, colony_idx, allocation_peer);
             }
         }
     }

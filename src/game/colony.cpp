@@ -608,13 +608,14 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Box_Galaxy_Map_Star(int16_t star_idx, int16_t pulse_style) {
+    void Box_Galaxy_Map_Star(const game::s_game_state& world, int16_t star_idx, int16_t pulse_style) {
         (void)pulse_style;
 
         int16_t x;
         int16_t y;
 
         MOVEBOX::Get_Galaxy_Map_Star_XY(
+            world,
             star_idx,
             7,
             24,
@@ -729,15 +730,15 @@ namespace COLONY {
         video::Clip_Off();
     }
 
-    void __cdecl Draw_Sys_Disp_Scanned() {
+    void Draw_Sys_Disp_Scanned(const game::s_game_state& world) {
         if (drawing_display == 0) {
             COLSYSDI::Draw_Col_Sys_Disp_Last_Scanned(7, 24);
         } else if (drawing_display == 1) {
             if (g_scanned_star != -1) {
-                s_star_data* star = &game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, g_scanned_star));
+                const s_star_data* star = &world.stars.at(game::Star_Key_At_Row(world, g_scanned_star));
                 Print_Sys_Disp_Scanned_String(star->name);
 
-                Box_Galaxy_Map_Star(g_scanned_star, 1);
+                Box_Galaxy_Map_Star(world, g_scanned_star, 1);
             }
         }
     }
@@ -1242,7 +1243,7 @@ namespace COLONY {
         return reinterpret_cast<s_animation_header*>(buffer::Buffer_Reload(COLONY::RACEICON_LBX, (int)entry_index, MOX::global_cache_seg));
     }
 
-    void __cdecl Print_Sys_Disp_Scanned_String(char* text) {
+    void __cdecl Print_Sys_Disp_Scanned_String(const char* text) {
         Set_Colony_Font();
         fonts::Print_Centered(61, 135, text);
     }
@@ -1318,7 +1319,7 @@ namespace COLONY {
         if (COLONY::drawing_display == 0) {
             COLSYSDI::Add_Col_Sys_Disp_Fields(7, 24, 115);
         } else if (COLONY::drawing_display == 1) {
-            MOVEBOX::Add_Galaxy_Map_Fields_2(
+            MOVEBOX::Add_Galaxy_Map_Fields_2(world,
                 7,
                 24,
                 MOX::galaxy_map_height,

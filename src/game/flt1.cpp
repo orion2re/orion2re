@@ -280,7 +280,7 @@ namespace FLT1 {
         MOX::small_ship_stack_ptr = -1;
         MOX::fltscrn_stack_owner = game::NO_OWNER;
 
-        if (MOVEBOX::Moveable_Box_Selected(2) && check_box) {
+        if (MOVEBOX::Fleet_Box_Selected() && check_box) {
             MOX::small_ship_stack_ptr = MOX::fleet_box_ship_stack;
         } else {
             for (int16_t i = 0; i < MOX::ship_icon_count; ++i) {
@@ -348,7 +348,7 @@ namespace FLT1 {
 
         FLT1::Draw_Fltscrn_Relocation_Lines(owner.world, SCREEN_FLEET);
         FLT1::Draw_Fltscrn_Ship_Destination_Lines(owner.world, SCREEN_FLEET);
-        MOVEBOX::Draw_Galaxy_Map_Box(nullptr, nullptr, 15, 52, 305, 182, 0, 0, 0, 0, 1, -1);
+        MOVEBOX::Draw_Galaxy_Map_Box(owner.world, nullptr, nullptr, 15, 52, 305, 182, 0, 0, 0, 0, 1, -1);
 
         if (FLT1::relocate_button_mode != 1) {
             if (mouse::Mouse_Button() == 1) {
@@ -757,7 +757,7 @@ namespace FLT1 {
 
         } while (exit_flag == 0);
 
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             MOX::fleet_box_ship_stack = MOX::small_ship_stack_ptr;
             if (MOX::small_ship_stack_ptr == -1) {
                 HACCESS::Clear_Fleet_Box_Selected_Ship_Status();
@@ -1117,7 +1117,7 @@ namespace FLT1 {
             MOX::scroll_bar->total_rows = MOX::n_fltscrn_rows;
         }
 
-        MOVEBOX::Add_Galaxy_Map_Fields_2(15, 52, 305, 182, 0, 0, 0, 0, 1, &temp_field_id, MOX::galaxy_map_star_field, &MOX::galaxy_map_grid_field);
+        MOVEBOX::Add_Galaxy_Map_Fields_2(world, 15, 52, 305, 182, 0, 0, 0, 0, 1, &temp_field_id, MOX::galaxy_map_star_field, &MOX::galaxy_map_grid_field);
 
         MAINSCR::debug_field = fields::Add_Hidden_Field(0, 470, 10, 479, "", 41);
 

@@ -19,7 +19,6 @@ namespace {
 }
 
 DOCTEST_TEST_CASE("contact recomputation uses its own geometry and recalls only its own spies") {
-    test::s_game_state fixture;
     constexpr game::id_player a{0};
     constexpr game::id_player b{1};
     auto near = std::make_unique<game::s_game_state>();
@@ -52,8 +51,8 @@ DOCTEST_TEST_CASE("contact recomputation uses its own geometry and recalls only 
     BILL::Set_Their_Spy_Number(*far, b, a, 3);
     const auto far_before = std::make_unique<game::s_game_state>(*far);
 
-    auto& live = game::current_state;
-    live = *far;
+    auto live_holder = std::make_unique<game::s_game_state>(*far);
+    auto& live = *live_holder;
     live.stars.at(second_star).x = 100;
     const auto live_before = std::make_unique<game::s_game_state>(live);
 

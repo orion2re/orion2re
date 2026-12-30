@@ -108,7 +108,8 @@ namespace SHIPMOVE {
         return true;
     }
 
-    game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot, const s_ship_design*, int16_t, int16_t) {
+    game::id_ship Create_Nonplayer_Ship(game::s_game_state& state, game::owner_slot, const s_ship_design*, int16_t, int16_t,
+        std::optional<game::id_player>) {
         spawn_count++;
         const game::id_ship key{state.next_ship_id++};
         ship_slots::Resize(state, std::max<int16_t>(static_cast<int16_t>(state.ship_slots.size()), 2));

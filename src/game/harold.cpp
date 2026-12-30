@@ -662,10 +662,6 @@ namespace HAROLD {
             target.id < world.player_count && world.players[player.id].contact[target.id] != 0;
     }
 
-    char __cdecl Contact_With_One_Colony(int16_t star_idx) {
-        return Contact_With_One_Colony(game::current_state, star_idx);
-    }
-
     char Contact_With_One_Colony(const game::s_game_state& world, int16_t star_idx) {
         for (int16_t i = 0; i < 5; ++i) {
             const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];

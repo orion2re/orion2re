@@ -280,7 +280,8 @@ namespace COLCALC {
                         ship_slots::Reserve(state, state.ship_slots.size(), factions::From_Player(player->id));
                     }
                     INITSHIP::Update_Player_Ship_Designs(state, player->id, MOX::Tech_Grant_Context());
-                    COLBLDG::Create_Ship(state, player->id, (int16_t)max_design_idx, first_colony);
+                    COLBLDG::Create_Ship(state, player->id, (int16_t)max_design_idx, first_colony,
+                        ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
 
                     pool_remaining -= (max_design_idx + 1);
                 }
@@ -2658,18 +2659,15 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Apply_All_Colony_Changes() {
-        Apply_All_Colony_Changes(current_state, AIDATA::state);
-    }
-
-    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state& ai) {
+    void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state& ai,
+        std::optional<game::id_player> allocation_peer) {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             auto& colony = roster_colony;
             if (legacy_world::Encode_Player_Slot(colony.owner) != -1 && colony.outpost_flag == 0) {
                 switch (Advance_Colony_Population(state, roster_id)) {
                     case e_colony_population_step::suspended: break;
                     case e_colony_population_step::empty_at_start: Ghost_Colony_Stuff(state, roster_id); break;
-                    case e_colony_population_step::processed: Apply_Production(state, ai, roster_id); break;
+                    case e_colony_population_step::processed: Apply_Production(state, ai, roster_id, allocation_peer); break;
                 }
             }
         }
@@ -3826,10 +3824,12 @@ namespace COLCALC {
     }
 
     void __cdecl Apply_Production(game::id_colony colony_id) {
-        Apply_Production(current_state, AIDATA::state, colony_id);
+        Apply_Production(current_state, AIDATA::state, colony_id,
+            ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
     }
 
-    void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id) {
+    void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id,
+        std::optional<game::id_player> allocation_peer) {
         const auto it = state.colonies.find(colony_id);
         if (it == state.colonies.end()) return;
         auto* colony = &it->second;
@@ -3971,7 +3971,7 @@ namespace COLCALC {
 
                             if (colony->producing[1] == COLONY_PRODUCTION_REPEAT) {
                                 const auto key =
-                                    COLBLDG::Create_Ship(state, colony->owner, 0, colony_id);
+                                    COLBLDG::Create_Ship(state, colony->owner, 0, colony_id, allocation_peer);
 
                                 if (const auto created_entry = state.ships.find(key); created_entry != state.ships.end()) {
                                     auto* created = &created_entry->second;

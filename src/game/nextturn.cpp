@@ -39,8 +39,9 @@ namespace NEXTTURN {
         npcdiplo::NPC_Diplomacy(world);
         diplomac::Diplomacy_Growth(world, ai);
         aileader::Do_AI_Leaders(&ai, world, MOX::Tech_Grant_Context());
-        aidudes::Run_Colony_AI(world, ai, MOX::cur_combat_x);
-        AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag);
+        aidudes::Run_Colony_AI(world, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+        AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag,
+            ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLONIZE::All_AI_Colonize(world);
         aitech::All_AI_Tech_Select(&ai, owner, newtech::Installed_Research_Context());
         RUSS::Mox_Update(owner);
@@ -60,7 +61,7 @@ namespace NEXTTURN {
             COLCALC::Refresh_Colony_Economy(owner);
         }
         COLCALC::Apply_All_Player_Changes(owner);
-        COLCALC::Apply_All_Colony_Changes(world, ai);
+        COLCALC::Apply_All_Colony_Changes(world, ai, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLCALC::Do_Surrenders(world, MOX::Tech_Grant_Context());
         AIDATA::Complete_Turn(&ai);
         COMBFIND::Search_For_Battles(owner, ai);

@@ -4,19 +4,21 @@
 
 namespace aidudes {
 
-    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x) {
+    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x,
+        std::optional<game::id_player> allocation_peer) {
         const auto& rules = world.rules;
         AIBUILD::Compute_Empire_Building_Needs(&ai, world, rules.game_difficulty);
-        All_Colony_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x);
+        All_Colony_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag, world.stardate, combat_x, allocation_peer);
     }
 
-    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, int16_t combat_x) {
+    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+        int32_t stardate, int16_t combat_x, std::optional<game::id_player> allocation_peer) {
         int16_t num_players = (int16_t)world.player_count;
         s_player* plr = world.players.data();
 
         for (int16_t i = 0; i < num_players; ++i, ++plr) {
             if (plr->objectives != PLAYER_OBJECTIVE_HUMAN) {
-                Colony_AI(ai, &world, difficulty, strategic_combat, stardate, combat_x, world.players[i].id);
+                Colony_AI(ai, &world, difficulty, strategic_combat, stardate, combat_x, world.players[i].id, allocation_peer);
             }
         }
 
@@ -56,7 +58,8 @@ namespace aidudes {
         }
     }
 
-    void __cdecl Colony_AI_Given_Tax(AIDATA::s_state* ai, s_ai_colony_context* ctx) {
+    void __cdecl Colony_AI_Given_Tax(AIDATA::s_state* ai, s_ai_colony_context* ctx,
+        std::optional<game::id_player> allocation_peer) {
         const auto legacy_player = ctx->i_ai.id;
         if (legacy_player >= MAX_PLAYERS) return;
         auto* world = ctx->world;
@@ -69,7 +72,7 @@ namespace aidudes {
         }
 
         aidudes::Assign_Additional_Research_Industry(ctx);
-        aidudes::Assign_Empire_Building(ai, world, ctx->difficulty, ctx->strategic_combat, ctx->stardate, ctx->combat_x, ctx->i_ai);
+        aidudes::Assign_Empire_Building(ai, world, ctx->difficulty, ctx->strategic_combat, ctx->stardate, ctx->combat_x, ctx->i_ai, allocation_peer);
         aidudes::Assign_Buildings(ai, world, ctx->difficulty, ctx->work);
         aidudes::Industry_Sanity_Check(ctx);
 
@@ -80,7 +83,8 @@ namespace aidudes {
         }
     }
 
-    void Colony_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat, int32_t stardate, int16_t combat_x, game::id_player player_id) {
+    void Colony_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
+        int32_t stardate, int16_t combat_x, game::id_player player_id, std::optional<game::id_player> allocation_peer) {
         const uint32_t player_idx = legacy_world::Slot(player_id);
         auto& work = ai->players[player_idx].colony_work;
         work = {};
@@ -99,7 +103,7 @@ namespace aidudes {
         aidudes::Freighter_Cheat(world, difficulty, ctx->i_ai);
         aidudes::Do_Ship_Upgrade_Cheats(ai, ctx);
         AIBUILD::Empire_Buy_Outright(ai, world, ctx->i_ai);
-        aidudes::Colony_AI_Given_Tax(ai, ctx);
+        aidudes::Colony_AI_Given_Tax(ai, ctx, allocation_peer);
 
         work.complete = true;
     }

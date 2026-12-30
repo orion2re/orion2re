@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <span>
 #include "object_ids.h"
 
@@ -30,7 +31,8 @@ namespace ERICNET {
      * @param player_idx Owning player index.
      * @param is_homeworld Nonzero to apply homeworld-only starting bonuses.
      */
-    void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet, game::id_player player, uint8_t is_homeworld);
+    void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet, game::id_player player, uint8_t is_homeworld,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Initializes a player's homeworld colony.

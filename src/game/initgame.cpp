@@ -19,7 +19,7 @@ namespace INITGAME {
         world.spare_ship_owners.fill({});
         world.creation_budget = {};
         // Setup is host-only. Issue multiplayer allowances after the initial galaxy exists.
-        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
+        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots(world);
     }
 
     /**
@@ -156,7 +156,7 @@ namespace INITGAME {
         RUSS::Mox_Update(owner);
         Init_Players(owner);
         RUSS::Mox_Update(owner);
-        BILL::Cache_Player_Scientist_Anim();
+        BILL::Cache_Player_Scientist_Anim(owner.world);
         RUSS::Mox_Update(owner);
         MSG_::Allocate_Msg_Slots(world);
 
@@ -170,7 +170,8 @@ namespace INITGAME {
             RUSS::Mox_Update(owner);
 
             generation_success = HOMEGEN::Generate_Home_Worlds(world, MOX::cur_map_scale, MOX::g_galaxy_size,
-                food_worlds, static_cast<uint8_t>(galaxy_age), &generation->rolls.companion_star);
+                food_worlds, static_cast<uint8_t>(galaxy_age), &generation->rolls.companion_star,
+                ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
             RUSS::Mox_Update(owner);
 
             if (generation_success != 0) {
@@ -184,7 +185,8 @@ namespace INITGAME {
                 if (rules.starting_civilization_level ==
                     STARTING_CIVILIZATION_LEVEL_ADVANCED) {
                     ADVCIV::Advanced_Civilization_Colonies(world, generation->rolls,
-                        MOX2::user_wants_n_space_monsters != 0);
+                        MOX2::user_wants_n_space_monsters != 0,
+                        ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 }
             }
 
@@ -251,7 +253,7 @@ namespace INITGAME {
             world.creation_budget.enabled = true;
             world.creation_budget.peer = MOX::local_player;
             COLONIZE::Allocate_New_Colony_Slots(world);
-            SHIPMOVE::Allocate_New_Ship_Slots();
+            SHIPMOVE::Allocate_New_Ship_Slots(world);
         }
         game_origin::state = game_origin::Capture(world.players.data(), world.player_count, game_origin::Local_Date());
         FILEDEF::Save_Game(owner, 9);
@@ -279,7 +281,7 @@ namespace INITGAME {
         RUSS::Mox_Update(owner);
         COLCALC::Twiddle_Initial_Homeworlds(owner);
         RUSS::Mox_Update(owner);
-        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots();
+        if (MOX::game_type != 2 && MOX::game_type != 3) SHIPMOVE::Allocate_New_Ship_Slots(state);
         RUSS::Mox_Update(owner);
         COLCALC::Compute_All_Star_Colony_Stuff(state);
         RUSS::Mox_Update(owner);

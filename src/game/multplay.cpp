@@ -1877,7 +1877,7 @@ namespace MULTPLAY {
 
         fleet_box.id = MAINSCR::hotseat_fleet_box[player_num].box_id;
 
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             HACCESS::Set_Hotseat_Fleet_Box_To_Last_Stack(world, session.local_player);
         }
 

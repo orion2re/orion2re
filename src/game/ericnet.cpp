@@ -69,7 +69,8 @@ namespace ERICNET {
         BUILDING_NO_BUILDING,
     };
 
-    void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld) {
+    void Init_Homeworld_Colony2(game::s_game_state& state, game::id_planet planet_id, game::id_player player_key, uint8_t is_homeworld,
+        std::optional<game::id_player> allocation_peer) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         const uint8_t civilization_level = Starting_Civilization_Level_For_Classic_Rules_(
             state.rules.starting_civilization_level);
@@ -184,21 +185,23 @@ namespace ERICNET {
                 }
             };
             reserve();
-            COLBLDG::Create_Ship(state, player_key, 0, colony_idx);
+            COLBLDG::Create_Ship(state, player_key, 0, colony_idx, allocation_peer);
             reserve();
-            COLBLDG::Create_Ship(state, player_key, 0, colony_idx);
+            COLBLDG::Create_Ship(state, player_key, 0, colony_idx, allocation_peer);
 
             if (starting_outpost_ship != 0) {
                 s_ship_design outpost_ship_design = {};
                 INITSHIP::Load_Outpost_Ship_Design(state, player_key, &outpost_ship_design);
                 reserve();
-                COLBLDG::Create_Ship_From_Design(state, player_key, &outpost_ship_design, colony_idx, state.rules.strategic_combat_flag != 0);
+                COLBLDG::Create_Ship_From_Design(state, player_key, &outpost_ship_design, colony_idx,
+                    state.rules.strategic_combat_flag != 0, game::NO_SHIP, allocation_peer);
             }
 
             s_ship_design colony_ship_design = {};
             INITSHIP::Load_Colony_Ship_Design(state, player_key, &colony_ship_design);
             reserve();
-            COLBLDG::Create_Ship_From_Design(state, player_key, &colony_ship_design, colony_idx, state.rules.strategic_combat_flag != 0);
+            COLBLDG::Create_Ship_From_Design(state, player_key, &colony_ship_design, colony_idx,
+                state.rules.strategic_combat_flag != 0, game::NO_SHIP, allocation_peer);
         }
 
         colony.food2_per_farmer = state.planets.at(colony.planet_id).food_per_farmer;

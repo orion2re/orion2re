@@ -3,7 +3,7 @@
 #include "doctest/doctest.h"
 #include "../fixtures/game_state.h"
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic espionage allocates spies and resolves framed theft and sabotage in the supplied world") {
+DOCTEST_TEST_CASE("strategic espionage allocates spies and resolves framed theft and sabotage in the supplied world") {
     constexpr game::id_player thief{0}, victim{1}, saboteur{2};
     constexpr auto app = TECH_APP_CONFEDERATION;
     constexpr auto field = TECH_FIELD_COLD_FUSION;
@@ -61,7 +61,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic espionage allocates spi
     BILL::Set_Their_Spy_Number(*quiet, saboteur, victim, 0);
     quiet->random_seed = 1;
     const auto quiet_before = std::make_unique<game::s_game_state>(*quiet);
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto sentinel = std::make_unique<game::s_game_state>();
+    const auto live_before = std::make_unique<game::s_game_state>(*sentinel);
     std::array<AIDATA::s_player_assessment, MAX_PLAYERS> assessments{};
     assessments[thief.id].empire.contact_count = 1;
     const game::s_tech_grant_context context{};
@@ -88,5 +89,5 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "strategic espionage allocates spi
     quiet_before->random_seed = quiet->random_seed;
     DOCTEST_CHECK(*quiet == *quiet_before);
     DOCTEST_CHECK(state == *resolved);
-    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(*sentinel == *live_before);
 }

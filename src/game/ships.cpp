@@ -25,16 +25,13 @@ namespace SHIPS {
     }
 
     s_nonplayer_placement Live_Nonplayer_Placement() {
-        return {MOX::max_map_scale, MOX::star_width, MOX::star_height};
+        return {MOX::max_map_scale, MOX::star_width, MOX::star_height,
+            ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player),
+            true};
     }
 
     static int16_t Set_Nonplayer_Ship_Destination(game::s_game_state& state, game::s_star_destination target,
-        game::id_ship key, uint8_t is_moving);
-
-    game::id_ship Build_Nonplayer_Ship(int16_t type, int16_t system_idx, uint8_t owner) {
-        auto& state = game::current_state;
-        return Build_Nonplayer_Ship(state, type, game::Destination_At_Row(state, system_idx), owner, Live_Nonplayer_Placement());
-    }
+        game::id_ship key, uint8_t is_moving, bool diagnose_stalled_order);
 
     game::id_ship Build_Nonplayer_Ship(game::s_game_state& state, int16_t type,
         game::s_star_destination destination, uint8_t owner, const s_nonplayer_placement& placement) {
@@ -66,19 +63,14 @@ namespace SHIPS {
         const auto key = Set_Nonplayer_Ship_XY(state, destination, type, &design, owner, placement);
 
         if (key != game::NO_SHIP) {
-            Set_Nonplayer_Ship_Destination(state, destination, key, owner);
+            Set_Nonplayer_Ship_Destination(state, destination, key, owner, placement.diagnose_stalled_order);
         }
 
         return key;
     }
 
-    int16_t Set_Nonplayer_Ship_Destination(int16_t star_idx, game::id_ship key, uint8_t is_moving) {
-        auto& state = game::current_state;
-        return Set_Nonplayer_Ship_Destination(state, game::Destination_At_Row(state, star_idx), key, is_moving);
-    }
-
     static int16_t Set_Nonplayer_Ship_Destination(game::s_game_state& state, game::s_star_destination target,
-        game::id_ship key, uint8_t is_moving) {
+        game::id_ship key, uint8_t is_moving, bool diagnose_stalled_order) {
         const auto ship_entry = state.ships.find(key);
         auto* ship = ship_entry == state.ships.end() ? nullptr : &ship_entry->second;
         if (!ship) return -1;
@@ -96,7 +88,7 @@ namespace SHIPS {
 
             if (move_info.moving != 0) {
                 SHIPMOVE::Order_Fleet_Move(state, ship_list, target, &move_info);
-            } else if (&state == &game::current_state) {
+            } else if (diagnose_stalled_order) {
                 RUSS::PFMT(0, 1, "Monster (ship id: %u) cannot move to %s (%d)!", key.id, destination.name, star_idx);
                 key::Wait_For_Key();
                 ship = [&] { const auto entry = state.ships.find(key); return entry == state.ships.end() ? nullptr : &entry->second; }();
@@ -106,12 +98,6 @@ namespace SHIPS {
         ship->status = is_moving ? 1 : 0;
         ship->position.Set(position);
         return GEO::Parsecs_Between_Points(target_x, target_y, ship->x, ship->y);
-    }
-
-    game::id_ship Set_Nonplayer_Ship_XY(int16_t system_idx, int16_t type, const s_ship_design* design, uint8_t randomize_xy) {
-        auto& state = game::current_state;
-        return Set_Nonplayer_Ship_XY(state, game::Destination_At_Row(state, system_idx), type, design,
-            randomize_xy, Live_Nonplayer_Placement());
     }
 
     game::id_ship Set_Nonplayer_Ship_XY(game::s_game_state& state, game::s_star_destination target,
@@ -200,7 +186,8 @@ namespace SHIPS {
             final_y_upscaled = (int16_t)(final_y_scaled * map_scale / 10);
         }
 
-        return SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{type}, design, final_x_upscaled, final_y_upscaled);
+        return SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{type}, design, final_x_upscaled, final_y_upscaled,
+            placement.allocation_peer);
     }
 
     void Get_Ship_Icon_Coords(const game::s_game_state& world, int16_t ship_icon_idx, int16_t* x, int16_t* y) {
@@ -338,10 +325,6 @@ namespace SHIPS {
         *height = (uint8_t)animate::Get_Height(anim);
     }
 
-    s_animation_header* __cdecl Get_Ship_Icon_Pict_Seg(game::owner_slot owner, uint8_t is_highlighted) {
-        return Get_Ship_Icon_Pict_Seg(game::current_state, owner, is_highlighted);
-    }
-
     s_animation_header* Get_Ship_Icon_Pict_Seg(const game::s_game_state& world, game::owner_slot owner, uint8_t is_highlighted) {
         const auto ship_type_idx = owner.code;
         int16_t zoom_level = HAROLD::Map_Scale_To_Zoom_Level();
@@ -453,7 +436,7 @@ namespace SHIPS {
             }
 
             bool is_selected = false;
-            if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+            if (MOVEBOX::Fleet_Box_Selected()) {
                 if (HACCESS::Node_Ptr_From_Ship_Stack(world, MOX::fleet_box_ship_stack) == node_idx) {
                     is_selected = true;
                 }
@@ -481,7 +464,7 @@ namespace SHIPS {
 
                         if (position.kind == game::e_ship_location::in_flight) {
                             int16_t zoom = HAROLD::Map_Scale_To_Zoom_Level();
-                            SHIPS::Print_Eta_On_Ship_Icon(node_idx, zoom, ship_x, ship_y);
+                            SHIPS::Print_Eta_On_Ship_Icon(world, node_idx, zoom, ship_x, ship_y);
                         }
                     }
                 }
@@ -489,7 +472,7 @@ namespace SHIPS {
         }
     }
 
-    void __cdecl Print_Eta_On_Ship_Icon(int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset) {
+    void Print_Eta_On_Ship_Icon(const game::s_game_state& world, int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset) {
         int16_t ship_idx;
         s_animation_header* pict_seg;
         int16_t width;
@@ -500,8 +483,8 @@ namespace SHIPS {
         uint32_t turns_left;
 
         ship_idx = MOX::ship_node[node_idx].ship_idx;
-        const auto owner = HACCESS::Ship_Stack_Owner(node_idx);
-        pict_seg = SHIPS::Get_Ship_Icon_Pict_Seg(owner, 0);
+        const auto owner = HACCESS::Ship_Stack_Owner(world, node_idx);
+        pict_seg = SHIPS::Get_Ship_Icon_Pict_Seg(world, owner, 0);
 
         width = animate::Get_Width(pict_seg);
         height = animate::Get_Height(pict_seg);
@@ -512,7 +495,7 @@ namespace SHIPS {
         // If style_toggle is 0 or 1, use font style 1, otherwise use 0
         fonts::Set_Font_Style(style_toggle <= 1 ? 1 : 0, &colors);
 
-        turns_left = (uint8_t)ship_slots::At(game::current_state, ship_idx).turns_left;
+        turns_left = (uint8_t)ship_slots::At(world, ship_idx).turns_left;
         format = HAROLD::H_Message(307 /* HESTR_133_ETA_D */);
 
         snprintf(buffer, sizeof(buffer), format, turns_left);

@@ -9,49 +9,34 @@
 #include "lua/lua_game_ship_identity.h"
 
 namespace {
-    test_stars::Slots<2> stars; // One normal star and the runtime Antares slot.
     constexpr int16_t spawn_slot = 17;
 
     struct s_spawn_fixture {
-        std::vector<uint64_t> generations = std::vector<uint64_t>(MAX_SHIPS);
-        orion2re::lua::game::s_ship_generation_scope generation_scope{game::current_state, generations.data()};
-        decltype(game::current_state.ships) saved_ships = std::move(game::current_state.ships);
-        std::vector<game::id_ship> saved_slots = std::move(game::current_state.ship_slots);
-        decltype(game::current_state.spare_ship_owners) saved_reservations = game::current_state.spare_ship_owners;
-        int16_t saved_num_stars = std::ssize(game::current_state.stars);
+        game::s_game_state world;
         int16_t saved_scale = MOX::cur_map_scale;
         int16_t saved_x = MOX::cur_map_x;
         int16_t saved_y = MOX::cur_map_y;
         int16_t saved_max_scale = MOX::max_map_scale;
-        game::s_galaxy_geometry saved_geometry = game::current_state.geometry;
         int16_t saved_star_width = MOX::star_width;
         int16_t saved_star_height = MOX::star_height;
-        uint32_t saved_seed = game_random::Get_Random_Seed();
 
         s_spawn_fixture() {
-            test_stars::Reset(1);
-            game::current_state.antares_destination.x = -1;
-            game::current_state.antares_destination.y = -1;
-            test_stars::Resize(1);
-            ship_slots::Resize(game::current_state, spawn_slot + 1);
+            world.antares_destination.x = -1;
+            world.antares_destination.y = -1;
+            test_stars::Resize(1, world);
+            ship_slots::Resize(world, spawn_slot + 1);
             MOX::star_width = 33;
             MOX::star_height = 33;
         }
 
         ~s_spawn_fixture() {
 
-            game::current_state.ships = std::move(saved_ships);
-            game::current_state.ship_slots = std::move(saved_slots);
-            game::current_state.spare_ship_owners = saved_reservations;
-            test_stars::Resize(saved_num_stars);
             MOX::cur_map_scale = saved_scale;
             MOX::cur_map_x = saved_x;
             MOX::cur_map_y = saved_y;
             MOX::max_map_scale = saved_max_scale;
-            game::current_state.geometry = saved_geometry;
             MOX::star_width = saved_star_width;
             MOX::star_height = saved_star_height;
-            game_random::Set_Random_Seed(saved_seed);
         }
     };
 
@@ -62,25 +47,26 @@ namespace {
         uint32_t next_roll;
     };
 
-    s_spawn_result Spawn_(uint32_t seed, int16_t scale, int16_t type, uint8_t randomize_xy = 1) {
+    s_spawn_result Spawn_(game::s_game_state& world, uint32_t seed, int16_t scale, int16_t type, uint8_t randomize_xy = 1) {
         MOX::cur_map_scale = scale;
         MOX::cur_map_x = 123;
         MOX::cur_map_y = 456;
-        game_random::Set_Random_Seed(seed);
+        world.random_seed = seed;
         s_ship_design design = {};
         design.cost = 321;
         design.ship_type = SHIP_TYPE_COMBAT;
         strcpy(design.name, "Spawn fixture");
         const s_ship_design original_design = design;
-        ship_slots::Put(game::current_state, spawn_slot, ship_slots::Vacant(game::owner_slot{MAX_PLAYERS}));
-        DOCTEST_CHECK(game::current_state.ship_slots[spawn_slot] == game::NO_SHIP);
-        const uint64_t generation = orion2re::lua::game::Ship_Generation(game::current_state, spawn_slot);
+        ship_slots::Put(world, spawn_slot, ship_slots::Vacant(game::owner_slot{MAX_PLAYERS}));
+        DOCTEST_CHECK(world.ship_slots[spawn_slot] == game::NO_SHIP);
+        const uint64_t generation = orion2re::lua::game::Ship_Generation(world, spawn_slot);
 
-        const auto key = SHIPS::Set_Nonplayer_Ship_XY(0, type, &design, randomize_xy);
+        const auto key = SHIPS::Set_Nonplayer_Ship_XY(world, game::Destination_At_Row(world, 0),
+            type, &design, randomize_xy, SHIPS::Live_Nonplayer_Placement());
         DOCTEST_REQUIRE(key != game::NO_SHIP);
-        DOCTEST_CHECK(game::Ship_Slot(game::current_state, key) == spawn_slot);
-        DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(game::current_state, spawn_slot) == generation + 1);
-        const s_ship_data& spawned = test_ships::Rows(game::current_state)[spawn_slot];
+        DOCTEST_CHECK(game::Ship_Slot(world, key) == spawn_slot);
+        DOCTEST_CHECK(orion2re::lua::game::Ship_Generation(world, spawn_slot) == generation + 1);
+        const s_ship_data& spawned = test_ships::Rows(world)[spawn_slot];
         DOCTEST_CHECK((factions::Legacy_Code(spawned.owner) == type));
         DOCTEST_CHECK((spawned.d.cost == design.cost));
         DOCTEST_CHECK((spawned.d.ship_type == design.ship_type));
@@ -90,7 +76,7 @@ namespace {
         DOCTEST_CHECK(MOX::cur_map_x == 123);
         DOCTEST_CHECK(MOX::cur_map_y == 456);
 
-        return {spawned.x, spawned.y, game_random::Get_Random_Seed(), game_random::Random(100)};
+        return {spawned.x, spawned.y, world.random_seed, game_random::Random(world, 100)};
     }
 } // namespace
 
@@ -114,26 +100,30 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawning preserves full-ma
     };
 
     MOX::max_map_scale = 30;
-    game::current_state.geometry.max_x = 1518;
-    game::current_state.geometry.max_y = 1200;
+    world.geometry.max_x = 1518;
+    world.geometry.max_y = 1200;
     for (const s_case& test_case : cases) {
         DOCTEST_CAPTURE(test_case.seed);
-        stars[0].x = test_case.x;
-        stars[0].y = test_case.y;
-        const s_spawn_result result = Spawn_(test_case.seed, 30, NONPLAYER_SHIP_TYPE_ANTARAN);
+        test_stars::Record(0, world).x = test_case.x;
+        test_stars::Record(0, world).y = test_case.y;
+        const s_spawn_result result = Spawn_(world, test_case.seed, 30, NONPLAYER_SHIP_TYPE_ANTARAN);
         DOCTEST_CHECK(result.x == test_case.expected_x);
         DOCTEST_CHECK(result.y == test_case.expected_y);
         DOCTEST_CHECK(result.seed == test_case.expected_seed);
     }
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "nonplayer event spawning, reproduction, routing and beast loss stay in the supplied world") {
+DOCTEST_TEST_CASE("nonplayer event spawning, reproduction, routing and beast loss stay in the supplied world") {
     constexpr game::id_player victim{0};
     constexpr game::id_ship transport{90000}, parent{90001}, offspring{90002};
+    test::s_saved_value saved_settings{MOX::settings};
+    test::s_saved_value saved_player{MOX::local_player};
     test::s_saved_value eel_design{SHIP_CONFIG::eel_templates[1]};
     test::s_saved_value eel_name{MOX::race_names[18]};
     test::s_saved_value npc_rules{AIMOVE::rules};
     static char name[] = "Space Eel";
+    MOX::settings = {};
+    MOX::local_player = victim;
     MOX::race_names[18] = name;
     SHIP_CONFIG::eel_templates[1].ftl_type = DRIVE_NUCLEAR_DRIVE;
     AIMOVE::rules.eel_spawn_frequency = 30;
@@ -175,7 +165,8 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "nonplayer event spawning, reprodu
     for (int slot : {1, 2}) ship_slots::Put(state, slot, ship_slots::Vacant(game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}));
     state.events.records[EVENT_SPACE_EEL] = {.status = 1, .star_target = *origin};
 
-    const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
+    const auto sentinel = std::make_unique<game::s_game_state>();
+    const auto live_before = std::make_unique<game::s_game_state>(*sentinel);
     auto exhausted = std::make_unique<game::s_game_state>(state);
     exhausted->spare_ship_owners.fill(game::NO_OWNER);
     const auto exhausted_before = std::make_unique<game::s_game_state>(*exhausted);
@@ -222,7 +213,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "nonplayer event spawning, reprodu
     DOCTEST_CHECK(!exhausted->ships.contains(parent));
     DOCTEST_CHECK(exhausted->next_ship_id == parent.id);
     DOCTEST_CHECK(exhausted->random_seed == 229283573u); // Placement still rolls before reservation failure.
-    DOCTEST_CHECK(game::current_state == *live_before);
+    DOCTEST_CHECK(*sentinel == *live_before);
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subsequent randomness are independent of zoom") {
@@ -234,7 +225,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subs
     for (int16_t map_scale : map_scales) {
         DOCTEST_CAPTURE(map_scale);
         MOX::max_map_scale = map_scale;
-        auto& geometry = game::current_state.geometry;
+        auto& geometry = world.geometry;
         geometry.max_x = (int16_t)(506 * map_scale / 10);
         geometry.max_y = (int16_t)(400 * map_scale / 10);
         const int16_t xs[] = {(int16_t)(geometry.max_x / 2), 30, (int16_t)(geometry.max_x - 30)};
@@ -244,11 +235,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subs
             for (int16_t y : ys) {
                 DOCTEST_CAPTURE(x);
                 DOCTEST_CAPTURE(y);
-                stars[0].x = x;
-                stars[0].y = y;
+                test_stars::Record(0, world).x = x;
+                test_stars::Record(0, world).y = y;
                 for (uint32_t seed : seeds) {
                     DOCTEST_CAPTURE(seed);
-                    const s_spawn_result expected = Spawn_(seed, map_scale, NONPLAYER_SHIP_TYPE_ANTARAN);
+                    const s_spawn_result expected = Spawn_(world, seed, map_scale, NONPLAYER_SHIP_TYPE_ANTARAN);
                     for (int16_t zoom = 0; zoom <= 3; ++zoom) {
                         const int16_t scale = map_scale <= 30
                             ? std::min(map_scale, classic_scales[zoom])
@@ -256,7 +247,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subs
                                   map_scale, 3, zoom, MAP_SCALE::MAXIMUM_GALAXY_ZOOM_HALF);
                         DOCTEST_CAPTURE(scale);
                         for (int16_t type : types) {
-                            const s_spawn_result actual = Spawn_(seed, scale, type);
+                            const s_spawn_result actual = Spawn_(world, seed, scale, type);
                             DOCTEST_CHECK(actual.x == expected.x);
                             DOCTEST_CHECK(actual.y == expected.y);
                             DOCTEST_CHECK(actual.seed == expected.seed);
@@ -270,11 +261,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonplayer spawn coordinates and subs
 }
 
 DOCTEST_TEST_CASE_FIXTURE(s_spawn_fixture, "nonrandomized nonplayer spawning uses the star coordinates without consuming randomness") {
-    stars[0].x = 731;
-    stars[0].y = 509;
+    test_stars::Record(0, world).x = 731;
+    test_stars::Record(0, world).y = 509;
     MOX::max_map_scale = 30;
     for (int16_t scale : {10, 15, 20, 30}) {
-        const s_spawn_result result = Spawn_(0x12345678, scale, NONPLAYER_SHIP_TYPE_GUARDIAN, 0);
+        const s_spawn_result result = Spawn_(world, 0x12345678, scale, NONPLAYER_SHIP_TYPE_GUARDIAN, 0);
         DOCTEST_CHECK(result.x == 731);
         DOCTEST_CHECK(result.y == 509);
         DOCTEST_CHECK(result.seed == 0x12345678);

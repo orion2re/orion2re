@@ -310,8 +310,8 @@ namespace RACESCRN {
                 race_displays[i].eliminated_overlay_img = eliminated_overlay_sprite;
 
                 if (!player->eliminated) {
-                    int16_t spy_count = BILL::Get_My_Spy_Number(player->id);
-                    race_displays[i].agent_mission_idx = (int16_t)BILL::Get_My_Spy_Mission(player->id) + 1;
+                    int16_t spy_count = BILL::Get_Their_Spy_Number(world, MOX::local_player, player->id);
+                    race_displays[i].agent_mission_idx = (int16_t)(int8_t)BILL::Get_Their_Spy_Mission(world, MOX::local_player, player->id) + 1;
 
                     RACESCRN::Setup_Icon_Group_Data(&race_displays[i].spy_icons_group, &RACESCRN::spy_group_data[i], spy_count, spy_agent_icon_sprite, nullptr);
 
@@ -328,7 +328,7 @@ namespace RACESCRN {
             }
         }
 
-        int16_t agent_count = BILL::Get_My_Agent_Number();
+        int16_t agent_count = BILL::Get_Their_Spy_Number(world, MOX::local_player, MOX::local_player);
         RACESCRN::Setup_Icon_Group_Data(agent_group, &agent_group_data, agent_count, spy_agent_icon_sprite, nullptr);
     }
 
@@ -511,18 +511,18 @@ namespace RACESCRN {
         return nullptr;
     }
 
-    void __cdecl Update_Spy_Stuff(s_racescrn_race_display* race_displays) {
+    void Update_Spy_Stuff(game::s_game_state& world, s_racescrn_race_display* race_displays) {
         int16_t active_count = MOX::active_count;
         s_racescrn_race_display* end = &race_displays[active_count];
 
         for (s_racescrn_race_display* display = race_displays; display != end; ++display) {
             if (display->agent_mission_idx > 0) {
-                BILL::Set_My_Spy_Mission(display->player, display->agent_mission_idx - 1);
+                BILL::Set_Their_Spy_Mission(world, MOX::local_player, display->player, display->agent_mission_idx - 1);
             }
-            BILL::Set_My_Spy_Number(display->player, (uint8_t)display->spy_icons_group.count);
+            BILL::Set_Their_Spy_Number(world, MOX::local_player, display->player, (uint8_t)display->spy_icons_group.count);
         }
 
-        BILL::Set_My_Agent_Number((uint8_t)RACESCRN::g_agent_group_p->count);
+        BILL::Set_Their_Spy_Number(world, MOX::local_player, MOX::local_player, (uint8_t)RACESCRN::g_agent_group_p->count);
     }
 
     void __cdecl Draw_Race_Screen(game::s_game& owner) {
@@ -770,7 +770,7 @@ namespace RACESCRN {
             RUSS::Mox_Update(owner);
 
             JIM::Bill_Picture_To_Mouse(g_mouse_seg);
-            BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(0, 0);
+            BILL::Get_Players_Dead_Or_Alive_Or_Omniscient(owner.world, 0, 0);
             RUSS::Mox_Update(owner);
 
             Init_Race_Display_Data(owner.world, race_display_data, &agent_group);
@@ -796,7 +796,7 @@ namespace RACESCRN {
             Draw_Race_Text(owner.world, race_display_data);
             RUSS::Mox_Update(owner);
 
-            BILL::Get_Active_Players(0, 0);
+            BILL::Get_Active_Players(owner.world, 0, 0);
             Draw_Relations_Sliders(race_display_data);
             RUSS::Mox_Update(owner);
 
@@ -845,7 +845,7 @@ namespace RACESCRN {
                     if (g_in_spy_mode) {
                         Move_Spy_Group_From_Mouse(active_spy_group);
                     }
-                    Update_Spy_Stuff(race_display_data);
+                    Update_Spy_Stuff(owner.world, race_display_data);
                     break;
                 }
 
@@ -868,7 +868,7 @@ namespace RACESCRN {
                             race_display_data[selected_race_idx].agent_mission_idx = old_mission_idx;
                         }
                     }
-                    Update_Spy_Stuff(race_display_data);
+                    Update_Spy_Stuff(owner.world, race_display_data);
                     ERIC::Fast_Fade_Out();
                     MOX2::Put_Auto_Function(&auto_function);
                     fields::Deactivate_Help_List();
@@ -898,12 +898,12 @@ namespace RACESCRN {
                         } else if (active_action_field == btn_report) {
                             JIM::Bill_Picture_To_Mouse(g_mouse_seg);
                             ERIC::Fast_Fade_Out();
-                            Update_Spy_Stuff(race_display_data);
+                            Update_Spy_Stuff(owner.world, race_display_data);
                             RACERPRT::Race_Report_Screen(owner, owner.world.players[target_player_idx].id);
                             RUSS::Mox_Update(owner);
                             break;
                         } else if (active_action_field == btn_war) {
-                            Update_Spy_Stuff(race_display_data);
+                            Update_Spy_Stuff(owner.world, race_display_data);
                             if (owner.world.players.at(MOX::local_player.id).treaty[target_player_idx] >= 4) {
                                 break;
                             }
@@ -914,7 +914,7 @@ namespace RACESCRN {
                             }
                             break;
                         } else if (active_action_field == btn_diplomacy) {
-                            Update_Spy_Stuff(race_display_data);
+                            Update_Spy_Stuff(owner.world, race_display_data);
                             owner.world.players.at(MOX::local_player.id).ignoring.reset_slot(target_player_idx);
 
                             if (MOX::game_type != 2 && MOX::game_type != 3) {

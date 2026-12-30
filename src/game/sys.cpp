@@ -159,7 +159,7 @@ namespace SYS {
             Calculate_Remap_Gray_Palettes();
 
             if (MOX::current_screen == SCREEN_MAIN && skip_draw_system_planets == 0) {
-                if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+                if (MOVEBOX::Fleet_Box_Selected()) {
                     MOVEBOX::Vanish_Fleet_Movement_Box();
                     fields::Disable_Draw_All_Fields();
                     video::Set_Page_Off();

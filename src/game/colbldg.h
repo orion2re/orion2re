@@ -2,6 +2,7 @@
 
 #include "colony_product.h"
 #include <cstdint>
+#include <optional>
 
 struct s_animation_header;
 struct s_colors;
@@ -131,12 +132,13 @@ namespace COLBLDG {
      * @param design_idx Ship design slot to copy.
      * @param colony_idx Colony that supplies the ship location.
      */
-    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx);
+    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony_idx,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /** Creates a queued ship instance from the supplied design at a colony. */
-    game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design, game::id_colony colony_idx, bool strategic_combat);
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player, const s_ship_design* design,
-        game::id_colony colony_idx, bool strategic_combat, game::id_ship replacement_candidate);
+        game::id_colony colony_idx, bool strategic_combat, game::id_ship replacement_candidate = game::NO_SHIP,
+        std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /** Stores the transient design used by the cross-screen refit workflow. */
     void Set_Pending_Refit_Design(game::id_ship ship, const s_ship_design* design);
@@ -150,7 +152,8 @@ namespace COLBLDG {
     /** Opens the colony build-queue popup and runs its input loop. */
     void Build_Queue_Popup(game::s_game& owner);
 
-    game::id_ship Colbldg_Create_Ship(game::s_game_state& world, int16_t design_slot);
+    game::id_ship Colbldg_Create_Ship(game::s_game_state& world, int16_t design_slot,
+        std::optional<game::id_player> allocation_peer);
 
     extern uint8_t return_to_build_popup_from_custom_design;
     extern uint8_t field_mode;
@@ -194,7 +197,7 @@ namespace COLBLDG {
 
     void __cdecl Update_Fields();
 
-    bool __cdecl Apply_Build_Queue_Hotkey(int16_t field_id);
+    bool Apply_Build_Queue_Hotkey(game::s_game_state& world, int16_t field_id);
 
     void Draw_Build_Queue_Popup(game::s_game& owner);
 

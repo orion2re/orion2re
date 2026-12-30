@@ -236,7 +236,7 @@ namespace EVANHELP {
             EVANHELP::Append_Help_List(EVANHELP::main_screen_help_list, &help_list_count, 25, 303, 73, 0, 156, 19);
         }
 
-        if (MOVEBOX::Moveable_Box_Selected(2) != 0) {
+        if (MOVEBOX::Fleet_Box_Selected()) {
             int16_t button_height = animate::Get_Height(MOX::fleet_box_close_lg_button_seg);
             int16_t button_left = MOX::fleet_box.x + 2;
             int16_t button_top = MOX::fleet_box.y - button_height + MOX::fleet_box.field8_0xe;

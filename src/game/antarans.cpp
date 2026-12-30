@@ -299,7 +299,8 @@ namespace antarans {
             INITSHIP::Load_Antaran_Ship_Design(state, &design, size_idx);
             const auto ship_key = ship_count == 0
                 ? SHIPS::Set_Nonplayer_Ship_XY(state, destination, NONPLAYER_SHIP_TYPE_ANTARAN, &design, 1, placement)
-                : SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y);
+                : SHIPMOVE::Create_Nonplayer_Ship(state, game::owner_slot{NONPLAYER_SHIP_TYPE_ANTARAN}, &design, x, y,
+                    placement.allocation_peer);
             const auto entry = state.ships.find(ship_key);
             if (ship_key == game::NO_SHIP || entry == state.ships.end()) return ship_count > 0;
             auto& ship = entry->second;

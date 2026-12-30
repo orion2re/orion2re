@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <span>
 #include "object_ids.h"
 
@@ -14,6 +15,8 @@ namespace SHIPS {
         int16_t map_scale;
         int16_t star_width;
         int16_t star_height;
+        std::optional<game::id_player> allocation_peer = std::nullopt;
+        bool diagnose_stalled_order = false;
     };
 
     s_nonplayer_placement Live_Nonplayer_Placement();
@@ -24,7 +27,6 @@ namespace SHIPS {
      * @param system_idx Star index used as the spawn origin.
      * @param owner Owner value forwarded to the design loader.
      */
-    game::id_ship Build_Nonplayer_Ship(int16_t type, int16_t system_idx, uint8_t owner);
     game::id_ship Build_Nonplayer_Ship(game::s_game_state& state, int16_t type,
         game::s_star_destination destination, uint8_t variant, const s_nonplayer_placement& placement);
 
@@ -94,7 +96,6 @@ namespace SHIPS {
      * @param ship_type_idx Ship type or owner-derived icon selector.
      * @param is_highlighted Non-zero to load the highlighted variant.
      */
-    s_animation_header* __cdecl Get_Ship_Icon_Pict_Seg(game::owner_slot owner, uint8_t is_highlighted);
     s_animation_header* Get_Ship_Icon_Pict_Seg(const game::s_game_state& world, game::owner_slot owner, uint8_t is_highlighted);
 
     /**
@@ -114,7 +115,7 @@ namespace SHIPS {
      * @param x_offset Ship-icon X coordinate.
      * @param y_offset Ship-icon Y coordinate.
      */
-    void __cdecl Print_Eta_On_Ship_Icon(int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset);
+    void Print_Eta_On_Ship_Icon(const game::s_game_state& world, int16_t node_idx, int16_t style_toggle, int16_t x_offset, int16_t y_offset);
 
     /** Draws ship destination lines for visible relevant fleets. */
     void Do_Ship_Destination_Lines(const game::s_game_state& world);
@@ -134,17 +135,8 @@ namespace SHIPS {
      * @param design Ship design template to instantiate.
      * @param randomize_xy Non-zero to place the ship near the star instead of directly on it.
      */
-    game::id_ship Set_Nonplayer_Ship_XY(int16_t system_idx, int16_t type, const s_ship_design* design, uint8_t randomize_xy);
     game::id_ship Set_Nonplayer_Ship_XY(game::s_game_state& state, game::s_star_destination destination,
         int16_t type, const s_ship_design* design, uint8_t randomize_xy, const s_nonplayer_placement& placement);
-
-    /**
-     * Sets a non-player ship's destination or leaves it parked at the supplied star.
-     * @param star_idx Destination or parking star index.
-     * @param ship_idx Ship index to update.
-     * @param is_moving Non-zero to create a moving order.
-     */
-    int16_t Set_Nonplayer_Ship_Destination(int16_t star_idx, game::id_ship key, uint8_t is_moving);
 
     /**
      * Marks a ship destroyed and relocates an assigned officer if needed.

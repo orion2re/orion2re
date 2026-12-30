@@ -88,7 +88,7 @@ namespace COLBLDG {
     void __cdecl Delete_Prod_From_Colony_Queue(game::s_game_state&, game::id_colony, game::colony_product) {}
 
     game::id_ship Create_Ship_From_Design(game::s_game_state& world, game::id_player player,
-        const s_ship_design* design, game::id_colony, bool) {
+        const s_ship_design* design, game::id_colony, bool, game::id_ship, std::optional<game::id_player>) {
         int16_t ship_idx = 0;
         while (ship_idx < 8) {
             if (ship_slots::Available(world, ship_idx) && ship_slots::Owner(world, ship_idx) == factions::From_Player(player)) {
@@ -110,9 +110,10 @@ namespace COLBLDG {
         return key;
     }
 
-    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony) {
+    game::id_ship Create_Ship(game::s_game_state& state, game::id_player player, int16_t design_idx, game::id_colony colony,
+        std::optional<game::id_player> allocation_peer) {
         return Create_Ship_From_Design(state, player, &state.players.at(player.id).ship_designs[design_idx], colony,
-            state.rules.strategic_combat_flag != 0);
+            state.rules.strategic_combat_flag != 0, game::NO_SHIP, allocation_peer);
     }
 }
 

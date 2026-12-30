@@ -692,7 +692,7 @@ namespace OFFICER {
             Wrapper_For_Offscrn_System_Popup(owner, game::Star_Row(world, officer_star_displayed));
         }
 
-        MOVEBOX::Draw_Galaxy_Map_Box(nullptr, 0, 306, 235, 318, 169, 0, 0, 0, 0, 1, 0);
+        MOVEBOX::Draw_Galaxy_Map_Box(world, nullptr, 0, 306, 235, 318, 169, 0, 0, 0, 0, 1, 0);
         FLT1::Draw_Fltscrn_Ship_Destination_Lines(owner.world, 29);
         FLT1::Draw_Fltscrn_Small_Ship_Icons(owner.world);
 
@@ -2948,7 +2948,7 @@ namespace OFFICER {
         FLT2::Add_Fltscrn_Small_Icon_Fields(world);
 
         int16_t galaxy_map_name_field;
-        MOVEBOX::Add_Galaxy_Map_Fields_2(
+        MOVEBOX::Add_Galaxy_Map_Fields_2(world,
             0x132,
             0xeb,
             0x13e,

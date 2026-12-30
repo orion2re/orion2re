@@ -635,9 +635,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "ship allocation skips foreign reser
 
     const auto key =
         COLBLDG::Create_Ship_From_Design(game::current_state, game::id_player{1}, &design,
-            game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0);
+            game::id_colony{0}, game::current_state.rules.strategic_combat_flag != 0, game::NO_SHIP,
+            ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
 
     DOCTEST_REQUIRE(key != game::NO_SHIP);
+    DOCTEST_CHECK(key.id % MAX_PLAYERS == MOX::local_player.id);
     const auto ship_idx = game::Ship_Slot(game::current_state, key);
     DOCTEST_REQUIRE(ship_idx == 2);
     DOCTEST_CHECK(game::current_state.ship_slots.size() == 3);
@@ -682,7 +684,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_building_state, "independent multiplayer builders al
     test_planets::Record(0).star_id = game::id_star{0};
     test_colonies::Record(0).planet_id = game::id_planet{0};
     game::current_state.antarans = {};
-    SHIPMOVE::Allocate_New_Ship_Slots();
+    SHIPMOVE::Allocate_New_Ship_Slots(game::current_state);
     const auto reserved = std::make_unique<game::s_game_state>(state);
     s_ship_design design{};
     game::id_ship allocated[2][2];

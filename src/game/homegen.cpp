@@ -14,7 +14,8 @@ namespace HOMEGEN {
     };
 
     static void Set_Up_Home_Gen_Msg(const game::s_game_state& state, s_home_generation_work& work);
-    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star);
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age,
+        bool* companion_star, std::optional<game::id_player> allocation_peer);
     static uint8_t Ensure_At_Least_1_Food_Planet(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool companion_star);
     static int16_t Generate_Orion(game::s_game_state& state, int16_t scale, std::span<const int16_t> food_worlds);
 
@@ -186,7 +187,8 @@ namespace HOMEGEN {
     }
 
     uint16_t Generate_Home_Worlds(game::s_game_state& state, const int16_t& map_scale, const uint8_t& classic_galaxy_size,
-        std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star) {
+        std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star,
+        std::optional<game::id_player> allocation_peer) {
         if (state.player_count <= 0 || state.player_count > MAX_PLAYERS || state.stars.size() > MAX_STARS || map_scale <= 0) return 0;
         const bool show_progress = MOX::screen_seg != nullptr;
         int16_t home_star_ids[MAX_PLAYERS];
@@ -276,7 +278,7 @@ namespace HOMEGEN {
             state.stars.at(game::Star_Key_At_Row(state, home_star_ids[i])).owner = factions::From_Legacy((char)i);
         }
 
-        if (!Modify_Home_Worlds(state, food_worlds, climate_age, companion_star)) return 0;
+        if (!Modify_Home_Worlds(state, food_worlds, climate_age, companion_star, allocation_peer)) return 0;
 
         if (show_progress) {
             fonts::Set_Font_Style(4, &local_color1);
@@ -543,7 +545,8 @@ namespace HOMEGEN {
     static void Enforce_Gravity(game::s_game_state& state, s_planet_data& planet, s_planet_data& mineral_target,
         int8_t gravity_class, bool heavy_gravity_trait);
 
-    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age, bool* companion_star) {
+    static bool Modify_Home_Worlds(game::s_game_state& state, std::span<int16_t, MAX_PLAYERS> food_worlds, int climate_age,
+        bool* companion_star, std::optional<game::id_player> allocation_peer) {
         int16_t home_star_ids[MAX_PLAYERS + 1];
         int16_t home_star_count = 0;
 
@@ -620,7 +623,7 @@ namespace HOMEGEN {
                 home_planet.food_per_farmer = MAPGEN::Generate_Food_Per_Farmer(home_planet, star_record);
                 home_planet.max_farms = MAPGEN::Generate_Max_Farms(home_planet, star_record);
 
-                ERICNET::Init_Homeworld_Colony2(state, home_planet_id, player->id, 1);
+                ERICNET::Init_Homeworld_Colony2(state, home_planet_id, player->id, 1, allocation_peer);
 
                 Guarantee_A_Planet_At_Min_Dist(state, i, 4, &home_star_ids[1], climate_age, companion_star);
 
