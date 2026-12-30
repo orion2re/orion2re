@@ -367,7 +367,7 @@ namespace INTERNAL_STATE_DEBUG {
             auto& world = owner.world;
             auto& leader = world.leaders.at(g_selected_leader);
             if (leader.status == 1) {
-                OFFICER::Move_Officer_To_Pool(world, leader_slots::Decode(g_selected_leader));
+                OFFICER::Move_Officer_To_Pool(owner, leader_slots::Decode(g_selected_leader));
             } else if (leader.status == 2) {
                 leader.status = 0;
                 leader.eta = 0;
@@ -510,7 +510,7 @@ namespace INTERNAL_STATE_DEBUG {
                 !Leader_Relationship_Consistent_(world, g_selected_leader));
             if (ImGui::Button("Move to player's pool")) {
                 Clear_Hire_References_(world, g_selected_leader);
-                OFFICER::Move_Officer_To_Pool(world, leader_slots::Decode(g_selected_leader));
+                OFFICER::Move_Officer_To_Pool(owner, leader_slots::Decode(g_selected_leader));
                 Refresh_Leader_State_(owner);
                 Load_Leader_(world, g_selected_leader);
                 g_leader_status = "Leader moved to the officer pool.";
@@ -672,7 +672,7 @@ namespace INTERNAL_STATE_DEBUG {
                 ImGui::BeginDisabled(!valid);
                 if (ImGui::Button("Kill")) {
                     Clear_Hire_References_(world, g_selected_leader);
-                    OFFICER::Kill_Officer(world, leader_slots::Decode(g_selected_leader));
+                    OFFICER::Kill_Officer(owner, leader_slots::Decode(g_selected_leader));
                     Refresh_Leader_State_(owner);
                     Load_Leader_(world, g_selected_leader);
                     g_leader_status = "Leader killed.";

@@ -72,7 +72,7 @@ namespace SHIPMOVE {
     void Update_Ship_ETAs(game::s_game_state& world, game::id_player player_id);
     void Update_Ship_ETAs(game::s_game_state& world, game::id_player player_id, std::span<const s_nebula> nebulas);
 
-    void Do_Hyperspace_Beast(game::s_game_state& state, game::id_player player);
+    void Do_Hyperspace_Beast(game::s_game& owner, game::id_player player);
 
     void Do_Wormhole_Event(game::s_game_state& state, game::id_player player, s_wormhole_data* wormhole);
 } // namespace SHIPMOVE

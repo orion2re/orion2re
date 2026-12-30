@@ -1875,8 +1875,8 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
 
 DOCTEST_TEST_CASE("destroying a detached colony clears its own officer and system flags") {
     test::s_game_state fixture;
-    auto storage = std::make_unique<game::s_game_state>();
-    auto& world = *storage;
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
     world.player_count = 1;
     const auto star = game::Create_Star(world);
     DOCTEST_REQUIRE(star);
@@ -1895,7 +1895,7 @@ DOCTEST_TEST_CASE("destroying a detached colony clears its own officer and syste
     world.colonies.at(*colony).bought_outright = 20;
     const auto live_cash = game::current_state.players[0].bc;
 
-    BOMB::Destroy_Colony(world, *colony, -1);
+    BOMB::Destroy_Colony(*owner, *colony, -1);
     DOCTEST_CHECK_FALSE(world.colonies.contains(*colony));
     DOCTEST_CHECK(world.planets.at(*planet).colony_id == game::NO_COLONY);
     DOCTEST_CHECK_FALSE(world.stars.at(*star).has_colony.any());
@@ -2422,8 +2422,8 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
 
 DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull in the supplied world") {
     test::s_game_state fixture;
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& world = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& world = draft->world;
     constexpr game::id_player owner{0};
     constexpr game::id_ship key{90000};
     constexpr game::id_leader captain{0};
@@ -2478,7 +2478,7 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
     DOCTEST_CHECK(quote->cost == AIBUILD::Refit_Cost(&world.players[owner.id], &original.d, &quote->replacement));
 
     DOCTEST_SUBCASE("the detached order appends without replacing the bought head") {
-        DOCTEST_REQUIRE(refit_order::Enqueue(world, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queued);
+        DOCTEST_REQUIRE(refit_order::Enqueue(*draft, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queued);
         DOCTEST_CHECK(yard.producing[0] == BUILDING_BIOSPHERES);
         DOCTEST_CHECK(yard.bought_outright == 1);
         DOCTEST_CHECK(yard.producing[1] == game::Queued_Ship_Product(key));
@@ -2489,7 +2489,7 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
         DOCTEST_CHECK(ship.officer_id == game::NO_LEADER);
         DOCTEST_CHECK(officer.ship_location == game::NO_SHIP);
         DOCTEST_CHECK(officer.status == 0);
-        DOCTEST_CHECK(refit_order::Enqueue(world, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
+        DOCTEST_CHECK(refit_order::Enqueue(*draft, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
         COLBLDG::Delete_From_Colony_Queue(world, colony, 1);
         DOCTEST_CHECK(ship.status == 5);
         DOCTEST_CHECK(yard.producing[1] == COLONY_PRODUCTION_NONE);
@@ -2498,13 +2498,13 @@ DOCTEST_TEST_CASE("refit orders validate, price, queue and cancel the keyed hull
     DOCTEST_SUBCASE("full queues and stale ship locations don't modify the hull or captain") {
         std::ranges::fill(yard.producing, BUILDING_BIOSPHERES);
         const auto before = std::make_unique<game::s_game_state>(world);
-        DOCTEST_CHECK(refit_order::Enqueue(world, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queue_full);
+        DOCTEST_CHECK(refit_order::Enqueue(*draft, colony, key, replacement, e_captain::return_to_pool) == e_enqueue::queue_full);
         DOCTEST_CHECK(world == *before);
         world.ships.at(key).position.Set({game::e_ship_location::at_star, *remote});
-        DOCTEST_CHECK_FALSE(refit_order::Install(world, *quote, e_captain::return_to_pool));
+        DOCTEST_CHECK_FALSE(refit_order::Install(*draft, *quote, e_captain::return_to_pool));
         DOCTEST_CHECK(world.ships.at(key).d == original.d);
         DOCTEST_CHECK(officer.ship_location == key);
-        DOCTEST_CHECK(refit_order::Enqueue(world, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
+        DOCTEST_CHECK(refit_order::Enqueue(*draft, colony, key, replacement, e_captain::keep) == e_enqueue::ineligible);
     }
     DOCTEST_CHECK(game::current_state == *live_before);
 }

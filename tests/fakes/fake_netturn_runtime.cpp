@@ -294,7 +294,7 @@ namespace diplomac {
 } // namespace diplomac
 
 namespace BOMB {
-    void __cdecl Destroy_Colony(game::s_game_state&, game::id_colony, int32_t) {}
+    void Destroy_Colony(game::s_game&, game::id_colony, int32_t) {}
 } // namespace BOMB
 
 namespace RUSS {

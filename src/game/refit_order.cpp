@@ -40,7 +40,8 @@ namespace refit_order {
         return s_quote{colony, hull->second, design, cost, source};
     }
 
-    bool Install(game::s_game_state& world, const s_quote& quote, e_captain captain) {
+    bool Install(game::s_game& owner, const s_quote& quote, e_captain captain) {
+        auto& world = owner.world;
         const auto colony = world.colonies.find(quote.colony);
         const auto hull = world.ships.find(quote.original.id);
         if (colony == world.colonies.end() || hull == world.ships.end() || hull->second != quote.original ||
@@ -48,7 +49,7 @@ namespace refit_order {
 
         auto& ship = hull->second;
         if (captain == e_captain::return_to_pool && ship.officer_id != game::NO_LEADER) {
-            OFFICER::Move_Officer_To_Pool(world, ship.officer_id);
+            OFFICER::Move_Officer_To_Pool(owner, ship.officer_id);
             ship.officer_id = game::NO_LEADER;
         }
         ship.d = quote.replacement;
@@ -57,8 +58,9 @@ namespace refit_order {
         return true;
     }
 
-    e_enqueue Enqueue(game::s_game_state& world, game::id_colony colony, game::id_ship ship,
+    e_enqueue Enqueue(game::s_game& owner, game::id_colony colony, game::id_ship ship,
         const s_ship_design& replacement, e_captain captain) {
+        auto& world = owner.world;
         const auto quote = Quote(world, colony, ship, replacement, e_source::player);
         if (!quote) return e_enqueue::ineligible;
         auto& yard = world.colonies.at(colony);
@@ -66,7 +68,7 @@ namespace refit_order {
         if (std::ranges::find(yard.producing, product) != std::end(yard.producing)) return e_enqueue::ineligible;
         const auto slot = std::ranges::find(yard.producing, COLONY_PRODUCTION_NONE);
         if (slot == std::end(yard.producing)) return e_enqueue::queue_full;
-        if (!Install(world, *quote, captain)) return e_enqueue::ineligible;
+        if (!Install(owner, *quote, captain)) return e_enqueue::ineligible;
         *slot = product;
         if (slot == std::begin(yard.producing)) yard.bought_outright = 0;
         return e_enqueue::queued;

@@ -610,7 +610,7 @@ namespace invasion {
         if (new_owner.id >= MAX_PLAYERS || old_owner.id >= MAX_PLAYERS) return;
         auto& recipient = state.players[new_owner.id];
 
-        BOMB::Handle_Leader_At_Lost_Colony(state, colony_idx);
+        BOMB::Handle_Leader_At_Lost_Colony(owner, colony_idx);
 
         state.players[old_owner.id].colony_war_losses[new_owner.id] += (uint8_t)colony->n_pops;
 

@@ -2457,7 +2457,7 @@ namespace NETMOX {
 
                     if (new_colony == game::NO_COLONY) {
                         if (old_colony != game::NO_COLONY) {
-                            BOMB::Destroy_Colony(state, old_colony, 1);
+                            BOMB::Destroy_Colony(owner, old_colony, 1);
                         }
                     } else {
                         if (state.creation_budget.enabled && old_colony == game::NO_COLONY && !state.colonies.contains(new_colony)) {

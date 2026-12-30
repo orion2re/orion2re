@@ -692,7 +692,7 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "planetary impacts resolve disaste
     DOCTEST_CHECK(int(bombardment->players[owner.id].colony_war_losses[attacker.id]) == 11);
     DOCTEST_CHECK(bombardment->random_seed == 3256818826u);
     DOCTEST_REQUIRE(bombardment->colonies.contains(keys.colony));
-    BOMB::Destroy_Colony(*bombardment, keys.colony, 1);
+    BOMB::Destroy_Colony(*bombardment_owner, keys.colony, 1);
     DOCTEST_CHECK(!bombardment->colonies.contains(keys.colony));
     DOCTEST_CHECK(bombardment->planets.at(keys.planet).colony_id == game::NO_COLONY);
     DOCTEST_REQUIRE(bombardment->message_count[owner.id] == 1);

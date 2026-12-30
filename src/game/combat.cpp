@@ -271,10 +271,10 @@ namespace COMBAT {
                         if (world.players[unit.player.code].tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                             survived_officer_ids.push_back(officer_idx);
                         } else {
-                            OFFICER::Kill_Officer(world, officer_idx);
+                            OFFICER::Kill_Officer(owner, officer_idx);
                         }
                     } else {
-                        OFFICER::Move_Officer_To_Pool(world, officer_idx);
+                        OFFICER::Move_Officer_To_Pool(owner, officer_idx);
                         ship->officer_id = game::NO_LEADER;
                     }
                 }
@@ -322,9 +322,9 @@ namespace COMBAT {
 
                 if (!found) {
                     if (move_to_pool) {
-                        OFFICER::Move_Officer_To_Pool(world, officer_idx);
+                        OFFICER::Move_Officer_To_Pool(owner, officer_idx);
                     } else {
-                        OFFICER::Kill_Officer(world, officer_idx);
+                        OFFICER::Kill_Officer(owner, officer_idx);
                     }
                 }
             }
@@ -342,7 +342,7 @@ namespace COMBAT {
                         antarans::Kill_Antaran_Offensive_Ship(world, unit.size);
                     }
                     if (ship->officer_id != game::NO_LEADER) {
-                        OFFICER::Move_Officer_To_Pool(world, ship->officer_id);
+                        OFFICER::Move_Officer_To_Pool(owner, ship->officer_id);
                     }
                     SHIPS::Kill_Ship(world, *ship);
                 }
@@ -381,7 +381,7 @@ namespace COMBAT {
                 }
 
                 if (has_buildings == 0) {
-                    BOMB::Destroy_Colony(world, colony_idx, 1);
+                    BOMB::Destroy_Colony(owner, colony_idx, 1);
                 }
             }
         }

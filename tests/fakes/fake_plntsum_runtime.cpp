@@ -141,8 +141,8 @@ namespace OFFICER {
     void __cdecl Kill_Officer(game::id_leader) {
         DOCTEST_FAIL("Unexpected officer in colony destruction fixture");
     }
-    void Move_Officer_To_Pool(game::s_game_state&, game::id_leader leader) { Move_Officer_To_Pool(leader); }
-    void Kill_Officer(game::s_game_state&, game::id_leader leader) { Kill_Officer(leader); }
+    void Move_Officer_To_Pool(game::s_game&, game::id_leader leader) { Move_Officer_To_Pool(leader); }
+    void Kill_Officer(game::s_game&, game::id_leader leader) { Kill_Officer(leader); }
 
 } // namespace OFFICER
 

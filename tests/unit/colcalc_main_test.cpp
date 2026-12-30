@@ -401,7 +401,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
     DOCTEST_CHECK(state.players[heir.id].player_defeated[giver.id] == 35123);
     DOCTEST_CHECK(state.events.records[EVENT_EMPIRE_DESTROYED].status == 0);
 
-    COLCALC::Check_For_Eliminated_Players(state);
+    COLCALC::Check_For_Eliminated_Players(*game_owner);
     DOCTEST_CHECK(state.players[defeated.id].eliminated == 1);
     DOCTEST_CHECK(state.players[defeated.id].last_attacker == game::NO_OWNER);
     DOCTEST_CHECK(!state.colonies.contains(outpost));

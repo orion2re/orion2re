@@ -101,7 +101,7 @@ namespace maintain {
                     aileader::Reassign_Fleet_Officer(state, player->id, officer);
 
                     if (cheapest_ship->officer_id == officer) {
-                        OFFICER::Move_Officer_To_Pool(state, officer);
+                        OFFICER::Move_Officer_To_Pool(owner, officer);
                     }
                     cheapest_ship->officer_id = game::NO_LEADER;
                 }

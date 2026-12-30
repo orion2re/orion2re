@@ -12,7 +12,7 @@ namespace SHIPS {
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
             auto& leader = state.leaders[i];
             if (leader.type == LEADER_TYPE_SHIP && game::Find_Leader_Ship(state, leader) == &ship) {
-                if (leader.status >= 0) OFFICER::Move_Officer_To_Pool(state, leader_slots::Decode(i));
+                if (leader.status >= 0) OFFICER::Move_Captain_To_Pool(state, leader_slots::Decode(i));
                 else leader.Clear_Location();
             }
         }

@@ -129,7 +129,7 @@ namespace CMBTFIR2 {
         s_combat_data* combat_ship = &MOX::combat_data[ship_idx];
 
         if (combat_ship->officer_id != game::NO_LEADER) {
-            OFFICER::Kill_Officer(world, combat_ship->officer_id);
+            OFFICER::Kill_Officer(owner, combat_ship->officer_id);
             combat_ship->officer_id = game::NO_LEADER;
         }
 
@@ -137,7 +137,7 @@ namespace CMBTFIR2 {
             const auto* strategic = &strategic_entry->second;
             const auto officer_idx = strategic->officer_id;
             if (officer_idx != game::NO_LEADER) {
-                OFFICER::Move_Officer_To_Pool(world, officer_idx);
+                OFFICER::Move_Officer_To_Pool(owner, officer_idx);
             }
         }
 

@@ -14,7 +14,7 @@ namespace COLCALC {
         game::id_player new_owner, game::id_player queued_owner);
     static void Do_Surrender_Empire(game::s_game& owner, game::id_player surrendering, game::id_player recipient,
         const game::s_tech_grant_context& tech_grant, bool publish_deassignment);
-    static void Eliminate_Player(game::s_game_state& state, s_player* player);
+    static void Eliminate_Player(game::s_game& owner, s_player* player);
 
     static uint64_t Integer_Square_Root(uint64_t value) {
         if (value <= UINT32_MAX) {
@@ -1387,13 +1387,8 @@ namespace COLCALC {
         return result;
     }
 
-    void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key) {
-        Do_Player_Colony_Calculations(world, player_key, world.rules.game_difficulty);
-    }
-
-    static void Do_Player_Colony_Post_Production(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty);
-
-    static void Do_Player_Colony_Calculations(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
+    void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player_key, int16_t difficulty) {
+        auto& world = owner.world;
         if (player_key.id >= MAX_PLAYERS) return;
         RUSS::Mox_Update(owner);
 
@@ -1405,23 +1400,16 @@ namespace COLCALC {
             }
         }
 
-        Do_Player_Colony_Post_Production(owner, world, player_key, difficulty);
+        Do_Player_Colony_Post_Production(owner, player_key, difficulty);
         RUSS::Mox_Update(owner);
-    }
-
-    void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
-        Do_Player_Colony_Calculations(game::current_game, world, player_key, difficulty);
     }
 
     void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player_key) {
         Do_Player_Colony_Calculations(owner, player_key, owner.world.rules.game_difficulty);
     }
 
-    void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player_key, int16_t difficulty) {
-        Do_Player_Colony_Calculations(owner, owner.world, player_key, difficulty);
-    }
-
-    static void Do_Player_Colony_Post_Production(game::s_game& owner, game::s_game_state& world, game::id_player player_key, int16_t difficulty) {
+    void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player_key, int16_t difficulty) {
+        auto& world = owner.world;
         if (player_key.id >= MAX_PLAYERS) return;
         Pass_Out_Imports(owner, world, player_key, game::NO_COLONY, difficulty);
 
@@ -1438,10 +1426,6 @@ namespace COLCALC {
 
     void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player_key) {
         Do_Player_Colony_Post_Production(owner, player_key, owner.world.rules.game_difficulty);
-    }
-
-    void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player_key, int16_t difficulty) {
-        Do_Player_Colony_Post_Production(owner, owner.world, player_key, difficulty);
     }
 
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist) {
@@ -2117,7 +2101,7 @@ namespace COLCALC {
         receiver_plr->bc += surrender_plr->bc;
         surrender_plr->surrender_to = legacy_world::Decode_Player_Slot(-1);
 
-        Eliminate_Player(state, surrender_plr);
+        Eliminate_Player(owner, surrender_plr);
     }
 
     static void Produce_Ground_Military(const game::s_game_state& state, s_colony* colony) {
@@ -2576,7 +2560,7 @@ namespace COLCALC {
         star.colonize_player = factions::From_Legacy(-1);
 
         if (const auto officer = star.officer_id[old_owner]; officer != game::NO_LEADER) {
-            OFFICER::Move_Officer_To_Pool(state, officer);
+            OFFICER::Move_Officer_To_Pool(owner, officer);
             star.officer_id[old_owner] = game::NO_LEADER;
         }
 
@@ -2772,7 +2756,8 @@ namespace COLCALC {
         return false;
     }
 
-    void Check_For_Eliminated_Players(game::s_game_state& state) {
+    void Check_For_Eliminated_Players(game::s_game& owner) {
+        auto& state = owner.world;
         uint8_t has_colonies[MAX_PLAYERS];
         memset(has_colonies, 0, sizeof(has_colonies));
 
@@ -2791,7 +2776,7 @@ namespace COLCALC {
             if (player->eliminated == 0) {
                 // If the player has no colonies left, eliminate them from the game
                 if (has_colonies[i] == 0) {
-                    Eliminate_Player(state, player);
+                    Eliminate_Player(owner, player);
                     EVENTS::Event_Race_Eliminated(state, player->id);
                 }
 
@@ -2875,7 +2860,8 @@ namespace COLCALC {
         return found;
     }
 
-    static void Eliminate_Player(game::s_game_state& state, s_player* player) {
+    static void Eliminate_Player(game::s_game& owner, s_player* player) {
+        auto& state = owner.world;
         int16_t player_idx = static_cast<int16_t>(player->id.id);
 
         player->eliminated = 1;
@@ -2884,7 +2870,7 @@ namespace COLCALC {
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
             s_colony* colony = &roster_colony;
             if (legacy_world::Encode_Player_Slot(colony->owner) == player_idx && colony->outpost_flag != 0) {
-                BOMB::Destroy_Colony(state, roster_id, -1);
+                BOMB::Destroy_Colony(owner, roster_id, -1);
             }
         }
 
@@ -3956,7 +3942,7 @@ namespace COLCALC {
             }
 
             if (zero_colony_lost || !has_incoming_settlers) {
-                BOMB::Destroy_Colony(state, colony_id, 3);
+                BOMB::Destroy_Colony(owner, colony_id, 3);
             }
         }
     }

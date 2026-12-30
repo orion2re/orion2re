@@ -330,12 +330,12 @@ namespace OFFICER {
     void __cdecl Kill_Officer(game::id_leader officer) {
         killed_officer = leader_slots::Encode(officer);
     }
-    void Kill_Officer(game::s_game_state&, game::id_leader officer) { Kill_Officer(officer); }
+    void Kill_Officer(game::s_game&, game::id_leader officer) { Kill_Officer(officer); }
 
     void __cdecl Move_Officer_To_Pool(game::id_leader officer) {
         pooled_officer = leader_slots::Encode(officer);
     }
-    void Move_Officer_To_Pool(game::s_game_state&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
+    void Move_Officer_To_Pool(game::s_game&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
 
 }
 

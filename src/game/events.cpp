@@ -451,7 +451,7 @@ namespace EVENTS {
                     const auto officer = ship->officer_id;
                     if (officer != game::NO_LEADER) {
                         event_data[i].amount = leader_slots::Encode(officer);
-                        OFFICER::Kill_Officer(state, officer);
+                        OFFICER::Kill_Officer(owner, officer);
                     }
                     SHIPS::Kill_Ship(state, *ship);
                     event_data[i].status = 5;
@@ -619,7 +619,7 @@ namespace EVENTS {
                                             MOX::food_per_farmer_table[PLANET_CLIMATE_RADIATED];
                                         const auto colony_id = planet.colony_id;
                                         if (colony_id != game::NO_COLONY) {
-                                            BOMB::Destroy_Colony(state, colony_id, -1);
+                                            BOMB::Destroy_Colony(owner, colony_id, -1);
                                         }
                                     }
                                 }
@@ -664,7 +664,7 @@ namespace EVENTS {
                             event_data[i].status = 5;
                         }
                         if (event_data[i].status != 5) {
-                            SHIPMOVE::Do_Hyperspace_Beast(state, event_data[i].player);
+                            SHIPMOVE::Do_Hyperspace_Beast(owner, event_data[i].player);
                             event_data[i].player = Get_Event_Victim(state, event_good_array[i]);
                         }
                         event_data[i].turn_count++;

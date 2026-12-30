@@ -2543,7 +2543,8 @@ namespace OFFICER {
         return (int16_t)((int32_t)chance / n_officers);
     }
 
-    void Kill_Officer(game::s_game_state& state, game::id_leader key) {
+    void Kill_Officer(game::s_game& game_owner, game::id_leader key) {
+        auto& state = game_owner.world;
         if (key.id >= state.leaders.size()) return;
         auto* leader = &state.leaders.at(key.id);
 
@@ -2562,7 +2563,7 @@ namespace OFFICER {
         leader->Clear_Location();
 
         if (leader->type == LEADER_TYPE_COLONY) {
-            COLCALC::Do_Player_Colony_Calculations(state, leader->employer);
+            COLCALC::Do_Player_Colony_Calculations(game_owner, leader->employer);
         }
     }
 
@@ -2607,8 +2608,7 @@ namespace OFFICER {
         sb->thumb_center_y = sb->track_len_px - (height / 2);
     }
 
-    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader key) {
-        if (key.id >= state.leaders.size()) return;
+    static s_ship_data* Clear_Pooled_Officer_Assignment(game::s_game_state& state, game::id_leader key) {
         auto& leader = state.leaders.at(key.id);
         auto* ship = leader.type == LEADER_TYPE_SHIP ? game::Find_Leader_Ship(state, leader) : nullptr;
 
@@ -2626,12 +2626,25 @@ namespace OFFICER {
         leader.status = 0;
         leader.eta = 0;
         leader.Clear_Location();
+        return ship;
+    }
 
+    void Move_Officer_To_Pool(game::s_game& owner, game::id_leader key) {
+        auto& state = owner.world;
+        if (key.id >= state.leaders.size()) return;
+        auto& leader = state.leaders.at(key.id);
+        auto* ship = Clear_Pooled_Officer_Assignment(state, key);
         if (leader.type == LEADER_TYPE_COLONY) {
-            COLCALC::Do_Player_Colony_Calculations(state, leader.employer);
+            COLCALC::Do_Player_Colony_Calculations(owner, leader.employer);
         } else {
             SHIPMOVE::Recalculate_Moving_Fleet(state, ship);
         }
+    }
+
+    void Move_Captain_To_Pool(game::s_game_state& state, game::id_leader key) {
+        if (key.id >= state.leaders.size() || state.leaders.at(key.id).type != LEADER_TYPE_SHIP) return;
+        auto* ship = Clear_Pooled_Officer_Assignment(state, key);
+        SHIPMOVE::Recalculate_Moving_Fleet(state, ship);
     }
 
     void Get_Officer_Pictures(const game::s_game_state& world) {
@@ -3390,7 +3403,7 @@ namespace OFFICER {
             leader.employer = player_key;
             leader.Clear_Location();
             Set_Officer_To_Player(owner, *hero, player_key, 1, context, publish_deassignment);
-            Move_Officer_To_Pool(state, *hero);
+            Move_Officer_To_Pool(owner, *hero);
         }
 
         return can_join;

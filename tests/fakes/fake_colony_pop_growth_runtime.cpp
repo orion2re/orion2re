@@ -299,13 +299,9 @@ namespace OFFICER {
         officer.eta = 0;
     }
 
-    void __cdecl Move_Officer_To_Pool(game::id_leader leader) {
-        Move_Officer_To_Pool(game::current_state, leader);
-    }
-
-    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader leader) {
+    void Move_Officer_To_Pool(game::s_game& owner, game::id_leader leader) {
         TEST_COLONY_POP_GROWTH::services.pooled.push_back(leader_slots::Encode(leader));
-        auto& officer = state.leaders.at(leader.id);
+        auto& officer = owner.world.leaders.at(leader.id);
         officer.location = -1;
         officer.status = 0;
         officer.eta = 0;
@@ -347,7 +343,7 @@ namespace RUSS {
 }
 
 namespace BOMB {
-    void __cdecl Destroy_Colony(game::s_game_state&, game::id_colony, int32_t capturing_player) {
+    void Destroy_Colony(game::s_game&, game::id_colony, int32_t capturing_player) {
         destroy_colony_reason = capturing_player;
     }
 }

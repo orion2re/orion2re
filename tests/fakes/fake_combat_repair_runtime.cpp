@@ -684,8 +684,8 @@ namespace OFFICER {
     void __cdecl Kill_Officer(game::id_leader) {
     }
 
-    void Move_Officer_To_Pool(game::s_game_state&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
-    void Kill_Officer(game::s_game_state&, game::id_leader officer) { Kill_Officer(officer); }
+    void Move_Officer_To_Pool(game::s_game&, game::id_leader officer) { Move_Officer_To_Pool(officer); }
+    void Kill_Officer(game::s_game&, game::id_leader officer) { Kill_Officer(officer); }
     void Give_Officer_XP(game::s_game&, game::id_player, game::id_leader, int16_t) {}
 }
 
@@ -720,7 +720,7 @@ namespace SHIPS {
 }
 
 namespace BOMB {
-    void __cdecl Destroy_Colony(game::s_game_state&, game::id_colony, int32_t) {
+    void Destroy_Colony(game::s_game&, game::id_colony, int32_t) {
     }
 }
 

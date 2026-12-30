@@ -175,8 +175,8 @@ namespace OFFICER {
     void __cdecl Move_Officer_To_Pool(game::id_leader) {
         DOCTEST_FAIL("Unexpected officer transfer");
     }
-    void Move_Officer_To_Pool(game::s_game_state& world, game::id_leader leader) {
-        auto& officer = world.leaders.at(leader.id);
+    void Move_Officer_To_Pool(game::s_game& owner, game::id_leader leader) {
+        auto& officer = owner.world.leaders.at(leader.id);
         officer.status = 0;
         officer.Clear_Location();
     }

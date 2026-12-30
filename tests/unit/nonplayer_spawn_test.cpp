@@ -185,7 +185,7 @@ DOCTEST_TEST_CASE("nonplayer event spawning, reproduction, routing and beast los
     DOCTEST_CHECK(state.random_seed == 229283573u);
     DOCTEST_CHECK(*exhausted == *exhausted_before);
 
-    SHIPMOVE::Do_Hyperspace_Beast(state, victim);
+    SHIPMOVE::Do_Hyperspace_Beast(*owner, victim);
     DOCTEST_CHECK(int(state.ships.at(transport).status) == 8);
     DOCTEST_CHECK(state.random_seed == 3256818826u);
     for (int i = 0; i < 2; ++i) {

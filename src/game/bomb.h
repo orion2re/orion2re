@@ -15,7 +15,7 @@ namespace BOMB {
      * @param colony_id Colony that is being lost.
      * @return Killed leader index, or -1 if no leader was killed.
      */
-    game::id_leader __cdecl Handle_Leader_At_Lost_Colony(game::s_game_state& state, game::id_colony colony_id);
+    game::id_leader Handle_Leader_At_Lost_Colony(game::s_game& owner, game::id_colony colony_id);
 
     /**
      * Removes a colony and updates related star, message, and homeworld state.
@@ -23,7 +23,7 @@ namespace BOMB {
      * @param colony_id Colony to destroy.
      * @param capturing_player Player that captured the colony, or -1 if it was only destroyed.
      */
-    void __cdecl Destroy_Colony(game::s_game_state& state, game::id_colony colony_id, int32_t capturing_player);
+    void Destroy_Colony(game::s_game& owner, game::id_colony colony_id, int32_t capturing_player);
 
     /**
      * Applies one bomb-hit outcome against a colony.

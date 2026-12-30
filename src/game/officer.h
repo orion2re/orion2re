@@ -125,7 +125,8 @@ namespace OFFICER {
 
     void Deassign_Officer(game::s_game_state& state, game::id_leader leader, bool publish_deassignment);
 
-    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader leader);
+    void Move_Officer_To_Pool(game::s_game& owner, game::id_leader leader);
+    void Move_Captain_To_Pool(game::s_game_state& state, game::id_leader leader);
 
     void Allocate_Adv_Civ_Game_Officers(game::s_game_state& state);
 
@@ -188,7 +189,7 @@ namespace OFFICER {
     void Random_Officer_Check(game::s_game_state& state, game::id_player player);
     void Assert_Marooned_Leaders(const game::s_game_state& world);
 
-    void Kill_Officer(game::s_game_state& state, game::id_leader leader);
+    void Kill_Officer(game::s_game& owner, game::id_leader leader);
 
     void Give_Officer_XP(game::s_game& owner, game::id_player player, game::id_leader leader, int16_t xp_amount);
 

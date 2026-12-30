@@ -607,7 +607,7 @@ DOCTEST_TEST_CASE("hyperspace beasts report the lost ship and officer fate to ea
     test_ships::Rows(game::current_state)[0].status = 1;
     test_ships::Rows(game::current_state)[0].position.Set(legacy_world::Location_From_Slot(game::e_ship_location::in_flight, 1, std::ssize(game::current_state.stars)));
     test_ships::Rows(game::current_state)[0].officer_id = game::id_leader{0};
-    SHIPMOVE::Do_Hyperspace_Beast(game::current_state, game::id_player{0});
+    SHIPMOVE::Do_Hyperspace_Beast(game::current_game, game::id_player{0});
     DOCTEST_CHECK(TEST_SHIPMOVE::pooled_officer == 0);
     DOCTEST_CHECK(TEST_SHIPMOVE::killed_officer == 0);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].status == 8));
@@ -636,7 +636,7 @@ DOCTEST_TEST_CASE("survival pods transfer a beast victim's officer to a matching
         test_ships::Rows(game::current_state)[i].d.ship_type = SHIP_TYPE_COMBAT;
     }
     test_ships::Rows(game::current_state)[1].officer_id = game::id_leader{0};
-    SHIPMOVE::Do_Hyperspace_Beast(game::current_state, game::id_player{0});
+    SHIPMOVE::Do_Hyperspace_Beast(game::current_game, game::id_player{0});
     DOCTEST_CHECK(TEST_SHIPMOVE::pooled_officer == 0);
     DOCTEST_CHECK(TEST_SHIPMOVE::killed_officer == -1);
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].officer_id == game::id_leader{0}));

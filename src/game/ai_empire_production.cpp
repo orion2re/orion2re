@@ -549,7 +549,7 @@ namespace aidudes {
                                     refit_order::e_source::empire_ai);
                                 if (quote && quote->cost <= refit_design->cost &&
                                     quote->cost <= AIBUILD::Industry_Worth(*temp_colony) * (war_level + 10) &&
-                                    refit_order::Install(*world, *quote, refit_order::e_captain::return_to_pool)) {
+                                    refit_order::Install(owner, *quote, refit_order::e_captain::return_to_pool)) {
                                     AIBUILD::Force_Produce(world, colony_queue, i, &colony_queue_count, game::Queued_Ship_Product(key));
 
                                     refits.erase(refits.begin() + j);

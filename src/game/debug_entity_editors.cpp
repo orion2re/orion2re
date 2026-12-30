@@ -40,7 +40,7 @@ namespace debug_game_editors {
             for (size_t i = 0; i < state.leaders.size(); ++i) {
                 auto& leader = state.leaders[i];
                 if (leader.type != LEADER_TYPE_SHIP || leader.ship_location != key) continue;
-                if (leader.status >= 0) OFFICER::Move_Officer_To_Pool(state, game::id_leader{static_cast<uint32_t>(i)});
+                if (leader.status >= 0) OFFICER::Move_Captain_To_Pool(state, game::id_leader{static_cast<uint32_t>(i)});
                 else leader.Clear_Location();
             }
             merged.officer_id = game::NO_LEADER;

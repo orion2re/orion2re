@@ -175,7 +175,7 @@ DOCTEST_TEST_CASE("elimination releases leaders destroys owned ships and clears 
     game::Set_Leader_Ship(leader, test_ships::Rows(game::current_state)[0], 0);
     game::current_state.players[0].last_attacker = game::owner_slot{1};
     game::current_state.players[1].treaty[0] = 6;
-    COLCALC::Check_For_Eliminated_Players(game::current_state);
+    COLCALC::Check_For_Eliminated_Players(game::current_game);
     DOCTEST_CHECK((game::current_state.players[0].eliminated == 1));
     DOCTEST_CHECK((game::current_state.players[1].eliminated == 0));
     DOCTEST_CHECK(leader.status == -2);

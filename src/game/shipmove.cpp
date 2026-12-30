@@ -1393,7 +1393,8 @@ namespace SHIPMOVE {
      * Resolves the Hyperspace Beast event for one player's moving ships.
      * @param player_idx Owning player to search, or -1 for no eligible ship.
      */
-    void Do_Hyperspace_Beast(game::s_game_state& state, game::id_player player_key) {
+    void Do_Hyperspace_Beast(game::s_game& game_owner, game::id_player player_key) {
+        auto& state = game_owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
         s_MSG msg;
         msg.msg_type = MSG_TYPE_HYPERSPACE_BEAST;
@@ -1426,7 +1427,7 @@ namespace SHIPMOVE {
             msg.u.hyperspace_beast.destination = ships::Destination(selected_ship->position);
 
             if (officer != game::NO_LEADER) {
-                OFFICER::Move_Officer_To_Pool(state, officer);
+                OFFICER::Move_Officer_To_Pool(game_owner, officer);
 
                 auto* leader = &state.leaders.at(officer.id);
                 if (leader->eta > 0) {
@@ -1477,7 +1478,7 @@ namespace SHIPMOVE {
                     }
 
                     if (msg.u.hyperspace_beast.leader_status == 0) {
-                        OFFICER::Kill_Officer(state, officer);
+                        OFFICER::Kill_Officer(game_owner, officer);
                     }
                 }
             }

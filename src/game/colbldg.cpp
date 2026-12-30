@@ -2071,7 +2071,7 @@ namespace COLBLDG {
         if (captain.id < state.leaders.size()) {
             const auto& leader = state.leaders.at(captain.id);
             if (leader.type == LEADER_TYPE_SHIP && leader.ship_location == ship.id && ship.id != game::NO_SHIP) {
-                OFFICER::Move_Officer_To_Pool(state, captain);
+                OFFICER::Move_Captain_To_Pool(state, captain);
             }
         }
     }
@@ -2171,7 +2171,7 @@ namespace COLBLDG {
         }
 
         // Officer placement was already chosen in the refit selection popup.
-        if (COLONY::colony_handle != colony || !refit_order::Install(world, *quote, refit_order::e_captain::keep)) {
+        if (COLONY::colony_handle != colony || !refit_order::Install(owner, *quote, refit_order::e_captain::keep)) {
             if (COLONY::colony_handle == colony) std::ranges::copy(queue_before, current_item);
         }
         Clear_Pending_Refit_Design();

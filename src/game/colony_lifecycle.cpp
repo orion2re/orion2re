@@ -9,7 +9,8 @@
 #include "officer.h"
 
 namespace BOMB {
-    game::id_leader __cdecl Handle_Leader_At_Lost_Colony(game::s_game_state& state, game::id_colony colony_id) {
+    game::id_leader Handle_Leader_At_Lost_Colony(game::s_game& game_owner, game::id_colony colony_id) {
+        auto& state = game_owner.world;
         const auto& colony = state.colonies.at(colony_id);
         const auto owner_idx = colony.owner.id;
         if (owner_idx >= MAX_PLAYERS) return game::NO_LEADER;
@@ -33,9 +34,9 @@ namespace BOMB {
 
             if (!other_colony_found) {
                 if (state.leaders.at(officer.id).eta > 0) {
-                    OFFICER::Move_Officer_To_Pool(state, officer);
+                    OFFICER::Move_Officer_To_Pool(game_owner, officer);
                 } else {
-                    OFFICER::Kill_Officer(state, officer);
+                    OFFICER::Kill_Officer(game_owner, officer);
                     killed_leader = officer;
                 }
                 star.officer_id[owner_idx] = game::NO_LEADER;
@@ -45,7 +46,8 @@ namespace BOMB {
         return killed_leader;
     }
 
-    void __cdecl Destroy_Colony(game::s_game_state& state, game::id_colony colony_id, int32_t capturing_player) {
+    void Destroy_Colony(game::s_game& game_owner, game::id_colony colony_id, int32_t capturing_player) {
+        auto& state = game_owner.world;
         const auto it = state.colonies.find(colony_id);
         if (it == state.colonies.end()) return;
         auto& colony = it->second;
@@ -54,7 +56,7 @@ namespace BOMB {
 
         EVENTS::Kill_All_Events_At_Colony(state, colony_id);
 
-        const auto lost_leader = BOMB::Handle_Leader_At_Lost_Colony(state, colony_id);
+        const auto lost_leader = BOMB::Handle_Leader_At_Lost_Colony(game_owner, colony_id);
 
         if (capturing_player != -1) {
             const int16_t capture_reason = (int16_t)capturing_player;

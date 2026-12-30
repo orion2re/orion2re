@@ -256,7 +256,8 @@ namespace OFFICER {
         ship->officer_id = leader_idx;
     }
 
-    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader key) {
+    void Move_Officer_To_Pool(game::s_game& owner, game::id_leader key) {
+        auto& state = owner.world;
         auto* leader = &state.leaders.at(key.id);
         pooled_officer = leader_slots::Encode(key);
 

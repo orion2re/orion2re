@@ -181,7 +181,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_planet_summary_fixture, "destroyed occupants no long
     Set_Filters(7);
     Check_List({});
 
-    BOMB::Destroy_Colony(world, colony_id, -1);
+    BOMB::Destroy_Colony(owner, colony_id, -1);
     DOCTEST_CHECK(test_planets::Record(0, world).colony_id == game::NO_COLONY);
     DOCTEST_CHECK_FALSE(world.colonies.contains(colony_id));
     DOCTEST_CHECK(world.next_colony_id == colony_id.id + 1);

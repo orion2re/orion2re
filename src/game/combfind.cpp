@@ -262,11 +262,11 @@ namespace COMBFIND {
 
     void Search_For_Battles(game::s_game& owner, AIDATA::s_state& ai) {
         Run_Battle_Search(owner, ai);
-        COLCALC::Check_For_Eliminated_Players(owner.world);
+        COLCALC::Check_For_Eliminated_Players(owner);
     }
 
-    void Process_Retreating_Ships(game::s_game& owner) {
-        auto& world = owner.world;
+    void Process_Retreating_Ships(game::s_game& game_owner) {
+        auto& world = game_owner.world;
         constexpr int16_t retreat_location_count = MAX_STARS + 1;
         s_retreat_report report[MAX_PLAYERS * retreat_location_count]{};
         // Unset means not yet searched; NO_STAR means no return portal was found.
@@ -302,10 +302,10 @@ namespace COMBFIND {
                         if (leader.eta < 1) {
                             leader.Clear_Location();
                             ship->officer_id = game::NO_LEADER;
-                            OFFICER::Kill_Officer(world, leader_idx);
+                            OFFICER::Kill_Officer(game_owner, leader_idx);
                             report[owner * retreat_location_count + game::ANTARES_POSITION].killed_officers++;
                         } else {
-                            OFFICER::Move_Officer_To_Pool(world, leader_idx);
+                            OFFICER::Move_Officer_To_Pool(game_owner, leader_idx);
                         }
                     }
                     report[owner * retreat_location_count + game::ANTARES_POSITION].count++;
@@ -360,10 +360,10 @@ namespace COMBFIND {
                         const auto leader_idx = casualty.officer_id;
                         if (leader_idx != game::NO_LEADER) {
                             if (world.leaders.at(leader_idx.id).eta < 1) {
-                                OFFICER::Kill_Officer(world, leader_idx);
+                                OFFICER::Kill_Officer(game_owner, leader_idx);
                                 report[owner * retreat_location_count + loc].killed_officers++;
                             } else {
-                                OFFICER::Move_Officer_To_Pool(world, leader_idx);
+                                OFFICER::Move_Officer_To_Pool(game_owner, leader_idx);
                             }
                         }
                         s_retreat_report& retreat = report[owner * retreat_location_count + loc];
@@ -388,7 +388,7 @@ namespace COMBFIND {
                 } else if (factions::Legacy_Code(ship->owner) >= MAX_PLAYERS && ship->status == 0 && ship->d.speed != 0) {
                     if (Wandering_Monster_Retires(world, factions::Legacy_Code(ship->owner))) {
                         SHIPS::Kill_Ship(world, *ship);
-                        NETMOX::Russ_Event_Monster_Update(owner, ship->owner, game::NO_PLANET);
+                        NETMOX::Russ_Event_Monster_Update(game_owner, ship->owner, game::NO_PLANET);
                     }
                 }
             }
@@ -1491,7 +1491,7 @@ namespace COMBFIND {
         game::s_star_destination destination, game::id_colony colony_idx, int8_t is_sneak_attack, s_battle_results* results);
     static void Kill_Noncombat_Ships(game::s_game& game_owner, s_star_presence& presence,
         std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player);
-    static void Determine_Retreat_Ships(game::s_game_state& world, s_star_presence& presence,
+    static void Determine_Retreat_Ships(game::s_game& game_owner, s_star_presence& presence,
         int16_t star_idx, game::id_player player, game::id_colony colony);
     static void Reset_Combat_Presence(s_combfind_star_has_player& presence);
     static void Do_Attacker_Beat_Colony_Stuff(game::s_game& owner, std::span<const game::id_ship> keys, game::owner_slot attacker,
@@ -1551,13 +1551,13 @@ namespace COMBFIND {
             } else if (presence.players[defending_player.id].ship_sizes[SHIP_TYPE_COMBAT] == 0 && colony == game::NO_COLONY) {
                 Kill_Noncombat_Ships(owner, presence, before.defender, row, defending_player);
             } else {
-                Determine_Retreat_Ships(world, presence, row, defending_player, colony);
+                Determine_Retreat_Ships(owner, presence, row, defending_player, colony);
             }
         }
 
         if (combat_result <= 0) {
             if (attacking_player == game::NO_PLAYER) clear_nonplayer(attacker);
-            else Determine_Retreat_Ships(world, presence, row, attacking_player, game::NO_COLONY);
+            else Determine_Retreat_Ships(owner, presence, row, attacking_player, game::NO_COLONY);
             if (attacker.code == NONPLAYER_SHIP_TYPE_GUARDIAN) award_orion(defending_player);
             if (combat_result < 0 && Encounter_Fleets(world, row, attacker, defender).defender.empty()) clear_combat_presence(defender);
         } else {
@@ -1814,8 +1814,9 @@ namespace COMBFIND {
         MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
     }
 
-    static void Determine_Retreat_Ships(game::s_game_state& world, s_star_presence& star,
+    static void Determine_Retreat_Ships(game::s_game& game_owner, s_star_presence& star,
         int16_t star_idx, game::id_player player, game::id_colony colony_idx) {
+        auto& world = game_owner.world;
         auto& presence = star.players;
         if (player.id >= MAX_PLAYERS) return;
         const auto p_idx = player.id;
@@ -1845,9 +1846,9 @@ namespace COMBFIND {
                     if (ship && ship->owner == owner && ship->status == 0) {
                         if (ship->officer_id != game::NO_LEADER) {
                             if (world.leaders.at(ship->officer_id.id).eta <= 0) {
-                                OFFICER::Kill_Officer(world, ship->officer_id);
+                                OFFICER::Kill_Officer(game_owner, ship->officer_id);
                             } else {
-                                OFFICER::Move_Officer_To_Pool(world, ship->officer_id);
+                                OFFICER::Move_Officer_To_Pool(game_owner, ship->officer_id);
                             }
                         }
                         SHIPS::Kill_Ship(world, *ship);
@@ -2169,7 +2170,7 @@ namespace COMBFIND {
 
         if (colony.outpost_flag != 0) {
             results.outpost_destroyed_flag = 1;
-            BOMB::Destroy_Colony(world, colony_id, 1);
+            BOMB::Destroy_Colony(game_owner, colony_id, 1);
             --presence.players[defender.id].colony_count;
         } else if (attacker != game::NO_PLAYER) {
             const auto& player = world.players[attacker.id];
@@ -2231,7 +2232,7 @@ namespace COMBFIND {
                     } else if (has_stellar) {
                         results.info.planet_destroyed_flag = 1;
                         destroyed = true;
-                        BOMB::Destroy_Colony(world, colony_id, 2);
+                        BOMB::Destroy_Colony(game_owner, colony_id, 2);
                     } else {
                         BOMB::Apply_Bomb_Hits(game_owner, results.bomb);
                     }
@@ -2250,7 +2251,7 @@ namespace COMBFIND {
                 change_relations(-10000, defender, 10, results.bomb.population_killed);
                 if (results.bomb.colony_wiped_out) {
                     destroyed = true;
-                    BOMB::Destroy_Colony(world, colony_id, 1);
+                    BOMB::Destroy_Colony(game_owner, colony_id, 1);
                 }
             }
 
@@ -2287,7 +2288,7 @@ namespace COMBFIND {
                 for (const auto key : keys) if (auto* ship = find_ship(key)) SHIPS::Kill_Ship(world, *ship);
                 update_monster(game::NO_PLANET);
             }
-            if (results.bomb.colony_wiped_out) BOMB::Destroy_Colony(world, colony_id, 1);
+            if (results.bomb.colony_wiped_out) BOMB::Destroy_Colony(game_owner, colony_id, 1);
         }
 
         if (owner.code == NONPLAYER_SHIP_TYPE_ANTARAN) {
@@ -2342,7 +2343,7 @@ namespace COMBFIND {
                 if (!has_converter) return false;
                 const auto old_population = colony->second.n_pops;
                 results.info.planet_destroyed_flag = 1;
-                BOMB::Destroy_Colony(world, colony_id, 2);
+                BOMB::Destroy_Colony(game_owner, colony_id, 2);
                 if (Can_Show_Colony_Battle()) ERIC::Play_Planetary_Destruction_Flic(game_owner);
                 --presence.players[defender.id].colony_count;
                 if (auto live = world.planets.find(planet_id); live != world.planets.end() && live->second.star_id == star) {
@@ -2361,7 +2362,7 @@ namespace COMBFIND {
                 if (results.bomb.colony_wiped_out != 0) {
                     const auto live = world.colonies.find(colony_id);
                     if (live != world.colonies.end() && live->second.owner == defender && live->second.planet_id == planet_id) {
-                        BOMB::Destroy_Colony(world, colony_id, 1);
+                        BOMB::Destroy_Colony(game_owner, colony_id, 1);
                         --presence.players[defender.id].colony_count;
                     }
                 }

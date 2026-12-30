@@ -618,15 +618,15 @@ namespace COMBINIT {
                 if (strategic && ship->officer_id != game::NO_LEADER) {
                     const auto officer_idx = ship->officer_id;
                     if (state.leaders.at(officer_idx.id).eta > 0) {
-                        OFFICER::Move_Officer_To_Pool(state, officer_idx);
+                        OFFICER::Move_Officer_To_Pool(owner, officer_idx);
                     } else {
-                        const auto* owner = player_roster::Find(state, factions::Player(ship->owner));
-                        if (owner && owner->tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                        const auto* ship_owner = player_roster::Find(state, factions::Player(ship->owner));
+                        if (ship_owner && ship_owner->tech_applications[TECH_APP_SURVIVAL_PODS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                             leaders[leader_count] = officer_idx;
                             leader_count++;
                             strategic->officer_id = game::NO_LEADER;
                         } else {
-                            OFFICER::Kill_Officer(state, officer_idx);
+                            OFFICER::Kill_Officer(owner, officer_idx);
                         }
                     }
                 }
@@ -738,9 +738,9 @@ namespace COMBINIT {
 
                 if (ship_idx_found == 0) {
                     if (ship_assigned == 1) {
-                        OFFICER::Move_Officer_To_Pool(state, leader_id);
+                        OFFICER::Move_Officer_To_Pool(owner, leader_id);
                     } else {
-                        OFFICER::Kill_Officer(state, leader_id);
+                        OFFICER::Kill_Officer(owner, leader_id);
                     }
                 }
             }
@@ -760,7 +760,7 @@ namespace COMBINIT {
                     antarans::Kill_Antaran_Offensive_Ship(state, ship->size_class);
                 }
                 if (strategic->officer_id != game::NO_LEADER) {
-                    OFFICER::Move_Officer_To_Pool(state, strategic->officer_id);
+                    OFFICER::Move_Officer_To_Pool(owner, strategic->officer_id);
                 }
                 SHIPS::Kill_Ship(state, *strategic);
             } else if (ship->owner == victor && strategic) {
@@ -787,7 +787,7 @@ namespace COMBINIT {
                     has_buildings += col->buildings[i];
                 }
                 if (has_buildings == 0) {
-                    BOMB::Destroy_Colony(state, colony, 1);
+                    BOMB::Destroy_Colony(owner, colony, 1);
                 }
             }
         }

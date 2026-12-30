@@ -309,7 +309,8 @@ namespace ERICNET {
 }
 
 namespace BOMB {
-    void __cdecl Destroy_Colony(game::s_game_state& state, game::id_colony colony_id, int32_t) {
+    void Destroy_Colony(game::s_game& owner, game::id_colony colony_id, int32_t) {
+        auto& state = owner.world;
         auto& colony = state.colonies.at(colony_id);
         const auto id = colony.planet_id;
         if (id != game::NO_PLANET) {
@@ -334,13 +335,10 @@ namespace diplomac {
 }
 
 namespace OFFICER {
-    void __cdecl Kill_Officer(game::id_leader) {
+    void Kill_Officer(game::s_game&, game::id_leader) {
     }
 
-    void Kill_Officer(game::s_game_state&, game::id_leader) {
-    }
-
-    void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader key) {
+    void Move_Captain_To_Pool(game::s_game_state& state, game::id_leader key) {
         auto& leader = state.leaders.at(key.id);
         leader.Clear_Location();
         leader.status = 0;
@@ -372,7 +370,7 @@ namespace SHIPMOVE {
         result->destination = game::Destination_At_Row(world,
             TEST_EVENTS::wormhole_to_antares ? game::ANTARES_POSITION : 3);
     }
-    void Do_Hyperspace_Beast(game::s_game_state&, game::id_player) {
+    void Do_Hyperspace_Beast(game::s_game&, game::id_player) {
     }
 }
 
