@@ -507,7 +507,7 @@ namespace CMBTDRW1 {
         return 0;
     }
 
-    int16_t __cdecl Board_Popup(int16_t, int16_t, char*, int16_t* marines) {
+    int16_t Board_Popup(game::s_game&, int16_t, int16_t, char*, int16_t* marines) {
         boarding_init_count++;
         *marines = boarding_popup_marines;
         return boarding_popup_action;
@@ -534,7 +534,7 @@ namespace CMBTSPEC {
 }
 
 namespace GENDRAW {
-    void __cdecl Warning_Box(const char* message) {
+    void Warning_Box(game::s_game&, const char* message) {
         warning_count++;
         snprintf(last_warning, sizeof(last_warning), "%s", message);
     }

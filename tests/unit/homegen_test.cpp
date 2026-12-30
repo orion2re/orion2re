@@ -64,7 +64,7 @@ DOCTEST_TEST_CASE("minimum-distance conversion runs configured generation before
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 3);
     DOCTEST_CHECK(test_stars::Record(1).orbit_planet_ids[2] == game::id_planet{0});
     DOCTEST_CHECK(test_planets::Record(0).planet_type == PLANET_TYPE_PLANET);
-    DOCTEST_CHECK(HAROLD::N_Planets_In_System(1) == 2);
+    DOCTEST_CHECK(HAROLD::N_Planets_In_System(game::current_state, 1) == 2);
 }
 
 DOCTEST_TEST_CASE("minimum-distance planet guarantee promotes brown dwarfs to red stars") {
@@ -83,7 +83,7 @@ DOCTEST_TEST_CASE("minimum-distance planet guarantee promotes brown dwarfs to re
     HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
     DOCTEST_CHECK(test_stars::Record(1).spectral_class == STAR_CLASS_M);
-    DOCTEST_CHECK(HAROLD::N_Planets_In_System(1) == 2);
+    DOCTEST_CHECK(HAROLD::N_Planets_In_System(game::current_state, 1) == 2);
 }
 
 DOCTEST_TEST_CASE("minimum-distance planet guarantee preserves normal star classes") {
@@ -95,7 +95,7 @@ DOCTEST_TEST_CASE("minimum-distance planet guarantee preserves normal star class
         HOMEGEN::Guarantee_A_Planet_At_Min_Dist(game::current_state, 0, 4, home_stars, GALAXY_AGE_YOUNG);
 
         DOCTEST_CHECK(test_stars::Record(1).spectral_class == spectral_class);
-        DOCTEST_CHECK(HAROLD::N_Planets_In_System(1) == 2);
+        DOCTEST_CHECK(HAROLD::N_Planets_In_System(game::current_state, 1) == 2);
     }
 }
 
@@ -138,7 +138,7 @@ DOCTEST_TEST_CASE("habitable home-system minimum skips ordinary generation") {
 
     DOCTEST_CHECK(TEST_HOMEGEN::Normal_Planet_Generation_Count_() == 0);
     DOCTEST_CHECK(TEST_HOMEGEN::Satellite_Generation_Count_() == 3);
-    DOCTEST_CHECK(HAROLD::N_Planets_In_System(0) == 3);
+    DOCTEST_CHECK(HAROLD::N_Planets_In_System(game::current_state, 0) == 3);
     DOCTEST_CHECK(static_cast<int16_t>(game::current_state.planets.size()) == 4);
     DOCTEST_CHECK(test_stars::Record(1).orbit_planet_ids[2] == game::id_planet{0});
     DOCTEST_CHECK(test_planets::Record(0).planet_type == PLANET_TYPE_ASTEROID);
@@ -154,7 +154,7 @@ DOCTEST_TEST_CASE("converted home systems run configured ordinary generation") {
 
     DOCTEST_CHECK(TEST_HOMEGEN::Normal_Planet_Generation_Count_() == 1);
     DOCTEST_CHECK(TEST_HOMEGEN::Satellite_Generation_Count_() == 4);
-    DOCTEST_CHECK(HAROLD::N_Planets_In_System(0) == 3);
+    DOCTEST_CHECK(HAROLD::N_Planets_In_System(game::current_state, 0) == 3);
 }
 
 DOCTEST_TEST_CASE("guarded systems stop when configured specials have no valid choice") {

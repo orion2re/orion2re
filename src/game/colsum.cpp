@@ -892,7 +892,7 @@ namespace COLSUM {
                 if (COLMOVE::cluster_colony_n == game::NO_COLONY) {
                     int16_t selected_pop = Get_Selected_Pop(world, colony_idx_in_list, job_idx);
                     if (selected_pop != -1) {
-                        COLMOVE::Get_Cluster(world, list_col[colony_idx_in_list], selected_pop);
+                        COLMOVE::Get_Cluster(owner, list_col[colony_idx_in_list], selected_pop);
                     }
                     COLONY::full_draw = 1;
                 } else {

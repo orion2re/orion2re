@@ -588,7 +588,7 @@ namespace NETMOX {
 
     void Accept_Diplomacy_Request(game::s_game& owner, game::id_player player) {
         if (!net.players_active_mask.test(player)) {
-            GENDRAW::Message_Box(ambassador_left_before_you_arrived_fmt);
+                GENDRAW::Message_Box(owner, ambassador_left_before_you_arrived_fmt);
             return;
         }
 
@@ -618,7 +618,7 @@ namespace NETMOX {
             DIP_SCRN::Diplomacy_Screen(owner, player);
             Net_End_Human_Diplomacy();
         } else {
-            GENDRAW::Message_Box(ambassador_left_before_you_arrived_fmt);
+            GENDRAW::Message_Box(owner, ambassador_left_before_you_arrived_fmt);
             Net_Cancel_Human_Diplomacy_Request(owner);
         }
     }

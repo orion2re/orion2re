@@ -33,7 +33,7 @@ namespace COMBAT1 {
             }
             if (warning != nullptr) {
                 palette::Refresh_Palette();
-                GENDRAW::Warning_Box(warning);
+                GENDRAW::Warning_Box(owner, warning);
                 CMBTDRW1::Refresh_Combat_Screen_Full();
             }
         } else if (factions::Legacy_Code(target->owner) > 8) {
@@ -62,7 +62,7 @@ namespace COMBAT1 {
                         defender_idx, SPECIAL_DAMPER_FIELD) != 0) {
                     can_board = false;
                     palette::Refresh_Palette();
-                    GENDRAW::Warning_Box(
+                    GENDRAW::Warning_Box(owner,
                         "Damper Field prevents transporter boarding.");
                     CMBTDRW1::Refresh_Combat_Screen_Full();
                 } else {
@@ -72,7 +72,7 @@ namespace COMBAT1 {
                         can_board = false;
                         KEN::Ken_Get_Text_Message(0x45, msg_buffer, sizeof(msg_buffer));
                         palette::Refresh_Palette();
-                        GENDRAW::Warning_Box(msg_buffer);
+                        GENDRAW::Warning_Box(owner, msg_buffer);
                         CMBTDRW1::Refresh_Combat_Screen_Full();
                     }
                     if (COMBINIT::Does_Combat_Ship_Have_Special(defender_idx, SPECIAL_HARD_SHIELDS) != 0) {
@@ -87,12 +87,12 @@ namespace COMBAT1 {
             if (msg_idx != 0) {
                 KEN::Ken_Get_Text_Message((int16_t)msg_idx, msg_buffer, sizeof(msg_buffer));
                 palette::Refresh_Palette();
-                GENDRAW::Warning_Box(msg_buffer);
+                GENDRAW::Warning_Box(owner, msg_buffer);
                 CMBTDRW1::Refresh_Combat_Screen_Full();
             }
         } else {
             int16_t marines_sent;
-            int16_t result = CMBTFIR2::Init_Boarding_Action(MOX::cur_ship, &marines_sent);
+            int16_t result = CMBTFIR2::Init_Boarding_Action(owner, MOX::cur_ship, &marines_sent);
             if (result != 0) {
                 MOX::combat_data[MOX::cur_ship].marine_count -= (int8_t)marines_sent;
 

@@ -784,7 +784,7 @@ namespace REPORT {
                         // Check if player has a colony at the target system
                         if (state.stars.at(game::Star_Key_At_Row(state, target_star_idx)).has_colony.test(MOX::local_player)) {
                             if (game_random::Random(state, 10) <= 4) {
-                                ANTAROOM::Main_Antaran_Room_Screen(antaran.invasion_stardate < 35000 /* 0x88B8 */);
+                                ANTAROOM::Main_Antaran_Room_Screen(owner, antaran.invasion_stardate < 35000 /* 0x88B8 */);
                                 room_screen_shown = true;
                             }
                         }
@@ -910,7 +910,7 @@ namespace REPORT {
 
                         if (!report_handled) {
                             REPORT::sprintf_report(state, buf, sizeof(buf), &report);
-                            GENDRAW::Message_Box(buf);
+                            GENDRAW::Message_Box(owner, buf);
                         }
 
                         Acknowledge_Report(state, date, i, report);

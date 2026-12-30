@@ -205,10 +205,6 @@ namespace fields {
         Reset_Mouse_Wheel_Input();
     }
 
-    int16_t __cdecl Get_Input() {
-        return Get_Input(game::current_game);
-    }
-
     int16_t Get_Input(game::s_game& owner) {
         platform::Check_Exit();
 

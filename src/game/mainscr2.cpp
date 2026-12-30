@@ -550,7 +550,7 @@ namespace MAINSCR2 {
             video::Set_Page_Off();
             MAINSCR::Draw_Mini_Main_Screen(owner);
 
-            HAROLD::Get_Player_Font_Colors(factions::From_Player(MOX::local_player), 3, &font_colors, false);
+            HAROLD::Get_Player_Font_Colors(world, factions::From_Player(MOX::local_player), 3, &font_colors, false);
             fonts::Set_Font_Style(3, &font_colors);
 
             int32_t stardate_mod = world.stardate % 10;

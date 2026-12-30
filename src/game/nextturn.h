@@ -11,7 +11,7 @@ namespace NEXTTURN {
     /** Advances the game to the next turn and handles any end-of-game transitions. */
     void Next_Turn(game::s_game& owner, AIDATA::s_state& ai);
     /** Writes the periodic autosave slot when autosaving is enabled for the current game mode. */
-    void Do_Autosave(const game::s_game& owner);
+    void Do_Autosave(game::s_game& owner);
 
     /** Processes end-of-turn simulation, AI, events, and state updates for the next turn. */
     bool Next_Turn_Calc(game::s_game& owner, AIDATA::s_state& ai);

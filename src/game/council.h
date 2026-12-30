@@ -65,7 +65,7 @@ namespace council {
 
     /* Plays the winner-reaction sequence for the specified player.
        player: Player whose reaction animation is shown. */
-    void Drive_Council_Player_Voted_Winner(game::s_game_state& world, game::id_player player);
+    void Drive_Council_Player_Voted_Winner(game::s_game& owner, game::id_player player);
 
     /* Triggers the council meeting when the current game state satisfies the meeting conditions. */
     void Check_For_Council_Meeting(game::s_game& owner);
@@ -80,7 +80,7 @@ namespace council {
     void __cdecl Draw_Main_Council_Screen();
 
     /* Processes input for the main council screen until the current step is dismissed. */
-    void __cdecl Control_Main_Council_Screen();
+    void Control_Main_Council_Screen(game::s_game& owner);
 
     /* Prompts the human player to cast a council vote. */
     void Council_Player_Vote(game::s_game& owner);
@@ -88,7 +88,7 @@ namespace council {
     /* Applies the result of a single council vote and updates diplomacy and state.
        vote_choice: Vote selection code for abstaining or choosing one of the nominees.
        player_idx: Player index that cast the vote. */
-    void Council_Vote_Result(game::s_game_state& world, int8_t vote_choice, game::id_player player);
+    void Council_Vote_Result(game::s_game& owner, int8_t vote_choice, game::id_player player);
 
     /* Rebuilds council assets, nominees, voter ordering, and localized text for the screen. */
     void Reload_Main_Council_Screen(const game::s_game_state& world);
@@ -103,11 +103,11 @@ namespace council {
     void Council_Votes(game::s_game& owner);
 
     /* Evaluates the final vote totals and advances to the result state. */
-    void Council_Finished_Voting(game::s_game_state& world);
+    void Council_Finished_Voting(game::s_game& owner);
 
     /* Prompts the player to accept or reject the council ruling when applicable. */
     void Council_Accept_Ruling(game::s_game& owner);
 
     /* Plays the post-election winner-reaction sequence for the remaining council members. */
-    void Council_Player_Voted_Winner(game::s_game_state& world);
+    void Council_Player_Voted_Winner(game::s_game& owner);
 } // namespace council

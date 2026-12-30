@@ -241,7 +241,7 @@ namespace MAINSCR {
             source.radius = MAP_SCALE::Influence_Overlay_Screen_Radius_(
                 MAP_SCALE::Influence_Overlay_Map_Radius_(influence_range),
                 MOX::cur_map_scale,
-                HAROLD::Map_Scale_Star_Size_To_Zoom_Level(star_idx),
+                HAROLD::Map_Scale_Star_Size_To_Zoom_Level(world, star_idx),
                 influence_range <= 0);
             if (source.radius < 1) {
                 continue;
@@ -814,8 +814,8 @@ namespace MAINSCR {
         int16_t zoom_offset = (zoom_level == 0) ? 2 : 3;
 
         // These calls are in disassembly but return value is ignored.
-        HAROLD::Player_Has_Stargate(MOX::local_player, star_idx);
-        HAROLD::Player_Has_Jumpgate(MOX::local_player, star_idx);
+        HAROLD::Player_Has_Stargate(world, MOX::local_player, star_idx);
+        HAROLD::Player_Has_Jumpgate(world, MOX::local_player, star_idx);
 
         auto& player = world.players.at(MOX::local_player.id);
         auto& star = world.stars.at(game::Star_Key_At_Row(world, star_idx));
@@ -1141,7 +1141,7 @@ namespace MAINSCR {
             // Player colors derived from stack-initialized byte array
             static const uint8_t surrender_colors[MAX_PLAYERS] = {0x80, 0x7b, 0x78, 0x2c, 0x86, 0x9f, 0x83, 0x7e};
 
-            HAROLD::Set_Player_Font_Style(game::owner_slot{0}, false);
+            HAROLD::Set_Player_Font_Style(world, game::owner_slot{0}, false);
             fonts::Set_Font_Spacing(1);
 
             int16_t line_width = fonts::Get_String_Width(star_name);
@@ -1326,7 +1326,7 @@ namespace MAINSCR {
         }
 
         if (owner >= 0 && owner < MAX_PLAYERS) {
-            HAROLD::Set_Player_Font_Style(factions::From_Legacy(owner), (bool)is_selected);
+            HAROLD::Set_Player_Font_Style(world, factions::From_Legacy(owner), (bool)is_selected);
         } else {
             int16_t font_style = HAROLD::Zoom_Level_Font_Style();
             apply_font_offsets(font_style);
@@ -1376,7 +1376,7 @@ namespace MAINSCR {
             if (owner_counts[i] > 0) {
                 int16_t width, height, d1, d2;
                 MISC::Get_Bitmap_String_Range(owner_counts[i], total_colony_count, &width, &d1, &d2, &height, star_name);
-                HAROLD::Get_Player_Font_Colors(factions::From_Player(world.players[i].id), fonts::current_font_style, &player_colors, false);
+                HAROLD::Get_Player_Font_Colors(world, factions::From_Player(world.players[i].id), fonts::current_font_style, &player_colors, false);
                 MISC::Swap_Bitmap_Colors(current_x, 0, current_x + width, height, &standard_colors, &player_colors, 8, bitmap);
                 current_x += width;
             }
@@ -1818,7 +1818,7 @@ namespace MAINSCR {
         MOX::just_moved_stack = 0;
 
         if (check_overlap != 0) {
-            if (SHIPS::Overlapped_Ship_Icon_Button(&ship_icon_id, 13 - zoom_level, 9 - zoom_level) != 0) {
+            if (SHIPS::Overlapped_Ship_Icon_Button(owner.world, &ship_icon_id, 13 - zoom_level, 9 - zoom_level) != 0) {
                 MOX::draw_main_screen_to_back = 1;
             }
         }
@@ -1919,8 +1919,8 @@ namespace MAINSCR {
         int16_t owner = (int16_t)factions::Legacy_Code(star->owner);
 
         if (owner >= 0 && owner < MAX_PLAYERS) {
-            HAROLD::Set_Player_Font_Style(factions::From_Legacy(owner), 0);
-            char* race_name = HACCESS::Race_Name_String(factions::From_Legacy(owner));
+            HAROLD::Set_Player_Font_Style(world, factions::From_Legacy(owner), 0);
+            char* race_name = HACCESS::Race_Name_String(world, factions::From_Legacy(owner));
 
             snprintf(print_buffer, sizeof(print_buffer), MOX::s_fmt_scanned_star_info, star->name, race_name);
         } else if (owner == -1) {
@@ -2952,7 +2952,7 @@ namespace MAINSCR {
                 const auto position = game::Star_Row(owner.world, MOX::system_star_id_for_auto_select);
                 if (MOX::system_star_id_for_auto_select != game::NO_STAR) {
                     if (MOX::settings.auto_select_colony != 0) {
-                        colony_id = HACCESS::Last_Colony_Selected(position, MOX::local_player);
+                        colony_id = HACCESS::Last_Colony_Selected(owner.world, position, MOX::local_player);
                     }
                     if (colony_id != game::NO_COLONY) {
                         MAINSCR::Do_Colony_Screen(owner, colony_id, flag);
@@ -2965,7 +2965,7 @@ namespace MAINSCR {
 
             case 6: /* DI = -1004 (Relocations) */
             {
-                int16_t reloc_count = HACCESS::N_Star_Relocations(MOX::local_player);
+                int16_t reloc_count = HACCESS::N_Star_Relocations(owner.world, MOX::local_player);
                 if (reloc_count > 1) {
                     if (MAINSCR::merging_relocations != 0) {
                         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
@@ -3015,7 +3015,7 @@ namespace MAINSCR {
         return (height * 400) / divisor;
     }
 
-    void __cdecl Draw_Main_Screen_For_Zooming() {
+    void Draw_Main_Screen_For_Zooming(game::s_game& owner) {
         s_colors color_table;
         uint32_t saved_seed;
         int16_t width;
@@ -3045,8 +3045,8 @@ namespace MAINSCR {
             zoom_box_y = mouse::Pointer_Y();
         }
 
-        width = (int16_t)Zoom_Box_Width(HAROLD::Get_Map_Scale(MOX::zoom_count), MOX::cur_map_scale);
-        height = (int16_t)Zoom_Box_Height(HAROLD::Get_Map_Scale(MOX::zoom_count), MOX::cur_map_scale);
+        width = (int16_t)Zoom_Box_Width(HAROLD::Get_Map_Scale(owner.world, MOX::zoom_count), MOX::cur_map_scale);
+        height = (int16_t)Zoom_Box_Height(HAROLD::Get_Map_Scale(owner.world, MOX::zoom_count), MOX::cur_map_scale);
 
         if (width + zoom_box_x >= 536) {
             zoom_box_x = 526 - width;
@@ -3128,7 +3128,7 @@ namespace MAINSCR {
                 strlcpy(option_name, HAROLD::H_Message(0xac), sizeof(option_name));
                 status_flag = MOX::settings.auto_select_colony;
                 if (status_flag != 0) {
-                    HACCESS::Set_All_Colony_Auto_Select_Flags();
+                    HACCESS::Set_All_Colony_Auto_Select_Flags(owner.world);
                 }
                 break;
 
@@ -3237,7 +3237,7 @@ namespace MAINSCR {
                 int16_t scan_res = Scan_Galaxy_Map_Fields(world, (int16_t)scan_input, input_field, &scanned_star_id, &center_star_id);
                 MOX::galaxy_map_scanned_star = game::Star_Key_At_Row(world, scanned_star_id);
 
-                if (HAROLD::Map_Scale_To_Zoom_Count() != MOX::max_zoom_count) {
+                if (HAROLD::Map_Scale_To_Zoom_Count(world) != MOX::max_zoom_count) {
                     if (scan_res == 2) {
                         int16_t map_x = (int16_t)(((((int32_t)MOX::galaxy_map_grid_y * MOX::max_map_scale) / 10) * (int16_t)(5060 / MOX::galaxy_map_height)) / 10);
                         int16_t map_y = (int16_t)(((((int32_t)MOX::galaxy_map_grid_x * MOX::max_map_scale) / 10) * (int16_t)(4000 / MOX::galaxy_map_width)) / 10);
@@ -3314,7 +3314,7 @@ namespace MAINSCR {
                 }
 
                 if (MOX::fleet_box.engage_btn_active != 0 && MOX::fleet_box_engage_button == input_field) {
-                    int16_t star_id = HACCESS::Ship_Stack_Star_Id(MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
+                    int16_t star_id = HACCESS::Ship_Stack_Star_Id(world, MOX::ship_stack_start[MOX::fleet_box_ship_stack]);
                     if (star_id > -1 && star_id < std::ssize(world.stars)) {
                         world.stars.at(game::Star_Key_At_Row(world, star_id)).ignore_combat_ships.reset(MOX::local_player);
                     }
@@ -3682,7 +3682,7 @@ namespace MAINSCR {
         HAROLD::Map_Scale_To_Zoom_Level();
         zoom_star_size = HAROLD::Map_Scale_Star_Size_To_Zoom_Level(world, star_idx);
 
-        HAROLD::Set_Player_Font_Style(game::owner_slot{0}, false);
+        HAROLD::Set_Player_Font_Style(world, game::owner_slot{0}, false);
         fonts::Set_Font_Spacing(1);
 
         MAINSCR::Get_Star_Name(world, star_idx, 0, &is_visited, name_buffer, sizeof(name_buffer), &unused_output);

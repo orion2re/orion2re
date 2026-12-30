@@ -571,10 +571,6 @@ namespace COLONY {
         return false;
     }
 
-    void __cdecl Fix_Colony_Queue(game::id_colony colony_idx) {
-        Fix_Colony_Queue(test_colonies::Record(colony_idx.id));
-    }
-
     void Fix_Colony_Queue(s_colony& colony) {
         int destination = 0;
         for (int source = 0; source < 7; ++source) {

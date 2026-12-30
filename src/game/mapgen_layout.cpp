@@ -72,7 +72,7 @@ namespace MAPGEN {
 
         s_colors font_colors_main = *MISC::Font_Colors2(4, 'w', 'y');
         s_colors font_colors_alt = *MISC::Font_Colors2(4, 'w', '|');
-        HAROLD::Set_Player_Font_Style(game::owner_slot{0}, 0);
+        HAROLD::Set_Player_Font_Style(state, game::owner_slot{0}, 0);
         HAROLD::Map_Scale_To_Zoom_Level();
 
         int16_t collision_h = 30;
@@ -117,7 +117,7 @@ namespace MAPGEN {
                 const auto len = std::min(sizeof(star.name) - 1, static_cast<size_t>(std::ranges::find(name, '\0') - name.begin()));
                 memcpy(star.name, name.data(), len);
                 star.name[len] = '\0';
-                HAROLD::Set_Player_Font_Style(game::owner_slot{0}, 0);
+                HAROLD::Set_Player_Font_Style(state, game::owner_slot{0}, 0);
                 char formatted_name[32];
                 snprintf(formatted_name, sizeof(formatted_name), HAROLD::s___s__00556ae4, star.name);
                 if (len < 7) strlcat(formatted_name, "w", sizeof(formatted_name));
@@ -130,7 +130,7 @@ namespace MAPGEN {
             }
 
             int16_t retry_count = 0;
-            HAROLD::Set_Player_Font_Style(game::owner_slot{0}, 0);
+            HAROLD::Set_Player_Font_Style(state, game::owner_slot{0}, 0);
             HAROLD::Map_Scale_To_Zoom_Level();
 
             bool collision;

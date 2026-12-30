@@ -32,7 +32,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_colmove_fixture, "farmer job change enforces farm ca
     source.pop[0].profession = POP::PROF_WORKER;
     source.pop[0].assigned = true;
 
-    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(world, game::id_colony{0}, 0, ECON_FOOD, false) == 0);
+    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(owner, game::id_colony{0}, 0, ECON_FOOD, false) == 0);
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(source.pop[0].profession == POP::PROF_WORKER);
 }
@@ -43,7 +43,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_colmove_fixture, "farmer job change ignores source f
     source.pop[0].profession = POP::PROF_WORKER;
     source.pop[0].assigned = true;
 
-    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(world, game::id_colony{0}, 0, ECON_FOOD, true) == 1);
+    DOCTEST_CHECK(COLMOVE::Give_Colonist_New_Job(owner, game::id_colony{0}, 0, ECON_FOOD, true) == 1);
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 0);
     DOCTEST_CHECK(source.pop[0].profession == POP::PROF_FARMER);
 }
@@ -133,13 +133,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_colmove_fixture, "native population transfer require
     source.n_pops = 1;
     source.pop[0].group = POP::RACE_NATIVE;
 
-    COLMOVE::Get_Cluster(world, game::id_colony{0}, 0);
+    COLMOVE::Get_Cluster(owner, game::id_colony{0}, 0);
 
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(COLMOVE::cluster_colony_n == game::NO_COLONY);
 
     COLMOVE::native_population_transfer = true;
-    COLMOVE::Get_Cluster(world, game::id_colony{0}, 0);
+    COLMOVE::Get_Cluster(owner, game::id_colony{0}, 0);
 
     DOCTEST_CHECK(TEST_COLMOVE::help_call_count == 1);
     DOCTEST_CHECK(COLMOVE::cluster_colony_n == game::id_colony{0});

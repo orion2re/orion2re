@@ -45,7 +45,7 @@ namespace save_load_smoke {
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "save-load smoke: %s", warning.c_str());
                 return false;
             }
-            CONFIG_REFRESH::Reload_Resources_Between_Screens();
+            CONFIG_REFRESH::Reload_Resources_Between_Screens(owner.world);
             return MOX::game_type == 0 && owner.world.player_count == MAX_PLAYERS &&
                 strcmp(MOX::save_game_description[0].description, "Save/load smoke") == 0;
         }

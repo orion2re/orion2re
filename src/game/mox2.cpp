@@ -47,7 +47,7 @@ namespace MOX2 {
                 CONFIG_REFRESH::Request_Resource_Reload();
             }
             if (current_screen != SCREEN_EXIT) {
-                CONFIG_REFRESH::Reload_Resources_Between_Screens();
+                CONFIG_REFRESH::Reload_Resources_Between_Screens(owner.world);
             }
 
             switch (current_screen) {
@@ -88,7 +88,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_MAIN_MENU;
                     break;
                 case SCREEN_CREDITS:
-                    MAINMENU::Credits_Screen();
+                    MAINMENU::Credits_Screen(owner);
                     MOX::previous_screen = SCREEN_CREDITS;
                     break;
                 case SCREEN_MAIN_NEXT_TURN:

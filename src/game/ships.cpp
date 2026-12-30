@@ -489,7 +489,7 @@ namespace SHIPS {
         width = animate::Get_Width(pict_seg);
         height = animate::Get_Height(pict_seg);
 
-        HAROLD::Set_Player_Font_Style(owner, 0);
+        HAROLD::Set_Player_Font_Style(world, owner, 0);
         fonts::Get_Colors(&colors);
 
         // If style_toggle is 0 or 1, use font style 1, otherwise use 0
@@ -556,7 +556,7 @@ namespace SHIPS {
             MOX::multi_colored_line_start);
     }
 
-    int16_t __cdecl Overlapped_Ship_Icon_Button(int16_t* in_out_ship_icon_idx, int16_t threshold_x, int16_t threshold_y) {
+    int16_t Overlapped_Ship_Icon_Button(const game::s_game_state& world, int16_t* in_out_ship_icon_idx, int16_t threshold_x, int16_t threshold_y) {
         int16_t current_idx = *in_out_ship_icon_idx;
         int16_t result = 0;
 
@@ -574,7 +574,7 @@ namespace SHIPS {
 
             struct_::Set_Memory(overlap_indices, sizeof(overlap_indices), 0);
 
-            HACCESS::Ship_Icon_Star_Id(current_idx);
+            HACCESS::Ship_Icon_Star_Id(world, current_idx);
 
             for (int16_t i = 0; i < MOX::ship_icon_count; ++i) {
                 if (stop_searching != 0) {

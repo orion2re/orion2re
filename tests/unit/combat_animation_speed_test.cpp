@@ -1259,7 +1259,7 @@ DOCTEST_TEST_CASE("beam presentation does not apply missile damage") {
     volley[0].weapon_id = WEAPON_LASER_CANNON;
     volley[0].accum_hit_x = 2;
 
-    BEAMS::Beam_SFX(game::current_state, 1, 200, 200, 3, 210, 210, volley, 1);
+    BEAMS::Beam_SFX(game::current_game, 1, 200, 200, 3, 210, 210, volley, 1);
 
     DOCTEST_CHECK((state.missiles[3].quantity == 3));
 }

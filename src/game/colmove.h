@@ -27,7 +27,7 @@ namespace COLMOVE {
     // Selects all pops matching the starting pop for clustered reassignment.
     // @param colony_idx Colony index containing the selected pop.
     // @param start_pop_idx Pop index used as the cluster template.
-    void Get_Cluster(game::s_game_state& world, game::id_colony colony_idx, int16_t start_pop_idx);
+    void Get_Cluster(game::s_game& owner, game::id_colony colony_idx, int16_t start_pop_idx);
 
     // Checks whether two colony pops can be treated as the same reassignment group.
     // @param source_colony_idx Colony index for the first pop.
@@ -69,7 +69,7 @@ namespace COLMOVE {
     // @param pop_idx Pop index to update.
     // @param new_job Target job id.
     // @param inter_colony_transfer Whether the job is being prepared for a move to another colony.
-    uint8_t Give_Colonist_New_Job(game::s_game_state& world,
+    uint8_t Give_Colonist_New_Job(game::s_game& owner,
         game::id_colony colony_idx,
         int16_t pop_idx,
         int16_t new_job,

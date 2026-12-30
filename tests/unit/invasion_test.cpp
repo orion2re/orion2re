@@ -172,11 +172,11 @@ DOCTEST_TEST_CASE("leader roster pagination falls back when its page becomes emp
         Set_Leader_(i, 0, LEADER_TYPE_SHIP, 0);
     }
     OFFICER::leader_page = 1;
-    OFFICER::Build_Captain_Id_List();
+    OFFICER::Build_Captain_Id_List(game::current_state);
     DOCTEST_CHECK(MOX::n_fltscrn_officers == 1);
     DOCTEST_CHECK((MOX::officer_id_list[0] == 0));
     OFFICER::leader_page = 2;
-    OFFICER::Build_Captain_Id_List();
+    OFFICER::Build_Captain_Id_List(game::current_state);
     DOCTEST_CHECK(OFFICER::leader_page == 0);
     DOCTEST_CHECK(MOX::n_fltscrn_officers == 4);
     DOCTEST_CHECK((MOX::officer_id_list[0] == 4));
@@ -346,9 +346,9 @@ DOCTEST_TEST_CASE("leader hire costs use configurable Commando and Megawealth ru
     leader->general_skills = LEADER_GENERAL_SKILL_MEGAWEALTH;
     leader->skill_value = 5;
     OFFICER::megawealth_doubles_hire_cost = 0;
-    DOCTEST_CHECK(OFFICER::Officer_Cost(game::id_player{0}, 0) == 50);
+    DOCTEST_CHECK(OFFICER::Officer_Cost(game::current_state, game::id_player{0}, game::id_leader{0}) == 50);
     OFFICER::megawealth_doubles_hire_cost = 1;
-    DOCTEST_CHECK(OFFICER::Officer_Cost(game::id_player{0}, 0) == 100);
+    DOCTEST_CHECK(OFFICER::Officer_Cost(game::current_state, game::id_player{0}, game::id_leader{0}) == 100);
 
     leader->general_skills = LEADER_GENERAL_SKILL_ASSASSIN;
     MOX::skill_data[0].cost = 255;
@@ -357,7 +357,7 @@ DOCTEST_TEST_CASE("leader hire costs use configurable Commando and Megawealth ru
 
     leader->skill_value = 1530;
     leader->xp = 1000;
-    DOCTEST_CHECK(OFFICER::Officer_Cost(game::id_player{0}, 0) == 76500);
+    DOCTEST_CHECK(OFFICER::Officer_Cost(game::current_state, game::id_player{0}, game::id_leader{0}) == 76500);
 }
 
 DOCTEST_TEST_CASE("defending ground Commando setting selects the configured multipliers") {
@@ -951,16 +951,16 @@ DOCTEST_TEST_CASE("unlimited leaders lifts the classic total recruitment cap") {
     }
 
     OFFICER::leaders_no_limit = 0;
-    DOCTEST_CHECK_FALSE(OFFICER::Player_Can_Hire_More_Officers(game::id_player{0}));
+    DOCTEST_CHECK_FALSE(OFFICER::Player_Can_Hire_More_Officers(game::current_state, game::id_player{0}));
 
     OFFICER::leaders_no_limit = 1;
-    DOCTEST_CHECK(OFFICER::Player_Can_Hire_More_Officers(game::id_player{0}));
+    DOCTEST_CHECK(OFFICER::Player_Can_Hire_More_Officers(game::current_state, game::id_player{0}));
 
     for (int i = 8; i < MAX_LEADERS; ++i) {
         test_ground_commando_runtime::Set_Leader_(
             i, 0, static_cast<int8_t>(i % 2), 0);
     }
-    DOCTEST_CHECK_FALSE(OFFICER::Player_Can_Hire_More_Officers(game::id_player{0}));
+    DOCTEST_CHECK_FALSE(OFFICER::Player_Can_Hire_More_Officers(game::current_state, game::id_player{0}));
 }
 
 DOCTEST_TEST_CASE("leader paging uses descending leader order on the first page") {
@@ -971,7 +971,7 @@ DOCTEST_TEST_CASE("leader paging uses descending leader order on the first page"
     }
 
     OFFICER::leaders_no_limit = 1;
-    OFFICER::Build_Captain_Id_List();
+    OFFICER::Build_Captain_Id_List(game::current_state);
 
     DOCTEST_CHECK(MOX::n_fltscrn_officers == 4);
     const int16_t* ids = test_ground_commando_runtime::Officer_Ids_();

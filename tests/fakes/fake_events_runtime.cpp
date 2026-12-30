@@ -115,10 +115,9 @@ namespace fields {
     int16_t Add_Hidden_Field(int16_t, int16_t, int16_t, int16_t, const char*, int8_t) {
         return 0;
     }
-    int16_t Get_Input() {
+    int16_t Get_Input(game::s_game&) {
         return 0;
     }
-    int16_t Get_Input(game::s_game&) { return Get_Input(); }
 } // namespace fields
 
 namespace graphics {

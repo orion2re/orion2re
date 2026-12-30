@@ -1,14 +1,11 @@
 #pragma once
 
 namespace GENDRAW {
-    void __cdecl Message_Box(const char* text);
     void Message_Box(game::s_game& owner, const char* text);
 
-    void __cdecl Help(const char* message);
 
     int16_t Do_Confirmation_Box(game::s_game& owner, const char* msg);
 
-    void __cdecl Warning_Box(const char* message);
     void Warning_Box(game::s_game& owner, const char* message);
 
     extern s_colors message_text_colors;

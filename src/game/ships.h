@@ -126,7 +126,7 @@ namespace SHIPS {
      * @param threshold_x Maximum X delta for overlap grouping.
      * @param threshold_y Maximum Y delta for overlap grouping.
      */
-    int16_t __cdecl Overlapped_Ship_Icon_Button(int16_t* in_out_ship_icon_idx, int16_t threshold_x, int16_t threshold_y);
+    int16_t Overlapped_Ship_Icon_Button(const game::s_game_state& world, int16_t* in_out_ship_icon_idx, int16_t threshold_x, int16_t threshold_y);
 
     /**
      * Creates a non-player ship and chooses its initial map coordinates.

@@ -60,7 +60,7 @@ namespace MAINMENU {
     /**
      * Plays the opening file animation and returns the selected menu hotkey code.
      */
-    int16_t __cdecl Do_Main_Menu_File_Animation();
+    int16_t Do_Main_Menu_File_Animation(game::s_game& owner);
 
     /**
      * Applies a fade step to the scrolling credit palette entries.
@@ -96,7 +96,7 @@ namespace MAINMENU {
     /**
      * Runs the dedicated scrolling-credits screen until dismissed.
      */
-    void __cdecl Credits_Screen();
+    void Credits_Screen(game::s_game& owner);
 
     /**
      * Draws the current main menu screen state.

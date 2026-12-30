@@ -1207,7 +1207,7 @@ namespace CMBTSPEC {
 
         if (factions::Legacy_Code(ship->previous_owner) < 10) {
             if (explosion_type != 1) {
-                int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
+                int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(owner, ship_idx);
                 Do_Spherical_SFX(owner, ship_idx, x, y, explosion_type, damage);
                 ship->unit_status = 5 /* DESTROYED */;
                 return;

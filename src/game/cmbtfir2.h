@@ -187,7 +187,7 @@ namespace CMBTFIR2 {
     void __cdecl Set_Capturing_Flag(int16_t unit_idx);
 
     /** Opens the boarding popup and returns the selected boarding action. */
-    int16_t __cdecl Init_Boarding_Action(int16_t unit_idx, int16_t* boarding_choice_out);
+    int16_t Init_Boarding_Action(game::s_game& owner, int16_t unit_idx, int16_t* boarding_choice_out);
 
     void Defensive_Fire_Check(game::s_game& owner, int16_t target_idx, int16_t target_x, int16_t target_y, int16_t dest_x, int16_t dest_y);
     void Final_Fire(game::s_game& owner,
@@ -219,6 +219,6 @@ namespace CMBTFIR2 {
 
     void __cdecl Clear_Capturing_Flag(int16_t ship_idx);
 
-    int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship_idx);
+    int16_t Damage_From_Ship_Exploding(game::s_game& owner, int16_t ship_idx);
     int16_t Damage_From_Ship_Exploding(const s_combat_data& ship);
 } // namespace CMBTFIR2

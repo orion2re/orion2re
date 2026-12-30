@@ -35,7 +35,7 @@ namespace COMBAT1 {
         config::s_cfg_diagnostic diagnostic;
         const bool network_game = MOX::game_type == 2 || MOX::game_type == 3;
         if (reload_all && network_game) {
-            GENDRAW::Warning_Box(
+            GENDRAW::Warning_Box(owner,
                 "You may not reload config in a multiplayer game.");
             return true;
         }
@@ -43,9 +43,9 @@ namespace COMBAT1 {
                     ? config::Reload_All_Active_Config_Groups(owner, &diagnostic)
                     : config::Reload_Active_Config_Groups(owner,
                           network_game, &diagnostic))) {
-            GENDRAW::Warning_Box(diagnostic.message.c_str());
+            GENDRAW::Warning_Box(owner, diagnostic.message.c_str());
         } else if (reload_all) {
-            GENDRAW::Message_Box("config reloaded");
+        GENDRAW::Message_Box(owner, "config reloaded");
         }
         return true;
     }
@@ -452,7 +452,7 @@ namespace COMBAT1 {
                                         if (MOX::cur_ship == 0) {
                                             KEN::Ken_Get_Text_Message(56, buf, sizeof(buf));
                                             palette::Refresh_Palette();
-                                            GENDRAW::Message_Box(buf);
+                        GENDRAW::Message_Box(owner, buf);
                                         } else {
                                             KEN::Ken_Get_Text_Message(57, buf, sizeof(buf));
                                             palette::Refresh_Palette();
@@ -591,7 +591,7 @@ namespace COMBAT1 {
                                                 char buf[80];
                                                 KEN::Ken_Get_Text_Message(msg_id, buf, sizeof(buf));
                                                 palette::Refresh_Palette();
-                                                GENDRAW::Message_Box(buf);
+                            GENDRAW::Message_Box(owner, buf);
                                                 CMBTDRW1::Refresh_Combat_Screen_Full();
                                             } else {
                                                 if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
@@ -615,7 +615,7 @@ namespace COMBAT1 {
                                             char buf[80];
                                             KEN::Ken_Get_Text_Message(60, buf, sizeof(buf));
                                             palette::Refresh_Palette();
-                                            GENDRAW::Message_Box(buf);
+                            GENDRAW::Message_Box(owner, buf);
                                             CMBTDRW1::Refresh_Combat_Screen_Full();
                                             MOX::board_flag = 0;
                                         } else {
@@ -736,7 +736,7 @@ namespace COMBAT1 {
                                                         char buf[80];
                                                         KEN::Ken_Get_Text_Message(80, buf, sizeof(buf));
                                                         palette::Refresh_Palette();
-                                                        GENDRAW::Message_Box(buf);
+                GENDRAW::Message_Box(owner, buf);
                                                         CMBTDRW1::Refresh_Combat_Screen_Full();
                                                     } else {
                                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {

@@ -432,7 +432,7 @@ namespace CMBTFIRE {
             if (MOX::super_fast_flag == 0) {
                 CMBTSPEC::Destroy_Ship_FX(owner, ship_idx, draw_x, draw_y, destruction_type);
             } else if (destruction_type > 1 && factions::Legacy_Code(ship.previous_owner) < 10) {
-                const int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(ship_idx);
+                const int16_t damage = CMBTFIR2::Damage_From_Ship_Exploding(owner, ship_idx);
                 CMBTSPEC::Do_Spherical_SFX(owner, ship_idx, draw_x, draw_y, destruction_type, damage);
                 ship.unit_status = 5;
             } else {
@@ -1606,7 +1606,7 @@ namespace CMBTFIRE {
             beam_fx_entries[0].is_damage_entry = 0;
             beam_fx_entries[0].specials = 0;
 
-            BEAMS::Beam_SFX(world,
+            BEAMS::Beam_SFX(owner,
                 source_ship_idx,
                 (MOX::combat_data[source_ship_idx].x - MOX::cur_combat_x) * 20,
                 (MOX::combat_data[source_ship_idx].y - MOX::cur_combat_y) * 20,

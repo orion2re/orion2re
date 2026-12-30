@@ -114,7 +114,7 @@ namespace BEAMS {
 
     void __cdecl Adjust_Shield_Display_Status(int16_t* shield_status);
 
-    void Draw_Shield_Hit(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx, int16_t is_special, int16_t is_heavy, int16_t hit_rotation, int16_t frame_index);
+    void Draw_Shield_Hit(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx, int16_t is_special, int16_t is_heavy, int16_t hit_rotation, int16_t frame_index);
 
     s_animation_header* __cdecl Reflection_Field_Anims(int16_t rotation_idx, int16_t size_idx);
 
@@ -165,7 +165,7 @@ namespace BEAMS {
     const s_beam_fx_entry* Get_Beam_FX_Entry(const s_beam_fx_entry* fx_entries, int16_t index);
     bool Can_Advance_Beam_FX_Slot(const s_beam_fx_entry* fx_entries, int16_t other_index, int16_t other_frame);
 
-    void Beam_SFX(const game::s_game_state& world, int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target);
+    void Beam_SFX(game::s_game& owner, int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target);
 
     void __cdecl Rob_Interpolate_Line(int16_t* p_x, int16_t* p_y, int16_t target_x, int16_t target_y, int16_t step);
 

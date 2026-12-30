@@ -256,12 +256,12 @@ namespace CMBTFIR2 {
         }
     }
 
-    int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship_idx) {
+    int16_t Damage_From_Ship_Exploding(game::s_game& owner, int16_t ship_idx) {
         const auto& ship = MOX::combat_data[ship_idx];
         const int16_t damage = Damage_From_Ship_Exploding(ship);
         if (ship.reflected_damage_pool == INT16_MAX && MOX::apply_damage_to_planet != 0) {
             palette::Refresh_Palette();
-            GENDRAW::Warning_Box("Absorber Overloaded");
+            GENDRAW::Warning_Box(owner, "Absorber Overloaded");
             CMBTDRW1::Refresh_Combat_Screen_Full();
         }
         return damage;

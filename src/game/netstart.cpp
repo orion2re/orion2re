@@ -23,13 +23,13 @@ namespace NETSTART {
     char s_myname_005597dc[7] = "myname";
 
     namespace {
-        bool Network_Lua_Is_Available(const game::s_game& owner) {
+        bool Network_Lua_Is_Available(game::s_game& owner) {
             std::string diagnostic;
             const auto* runtimes = orion2re::lua::Get_Active_Mod_Runtimes(owner);
             if (!runtimes || orion2re::lua::Check_Network_Mod_Runtime_Compatibility(runtimes, &diagnostic)) {
                 return true;
             }
-            GENDRAW::Message_Box(diagnostic.c_str());
+            GENDRAW::Message_Box(owner, diagnostic.c_str());
             MOX::current_screen = SCREEN_MULTI_PLAYER;
             return false;
         }
@@ -45,7 +45,7 @@ namespace NETSTART {
                     &diagnostic)) {
                 return true;
             }
-            GENDRAW::Message_Box(diagnostic.c_str());
+            GENDRAW::Message_Box(owner, diagnostic.c_str());
             return false;
         }
 
@@ -215,7 +215,7 @@ namespace NETSTART {
 
         if (!netcode::Do_Net_Init(owner, NETMOX::net.mode, NETMOX::Receive_Message, &NETMOX::net)) {
             RUSS::Mox_Update(owner);
-            GENDRAW::Message_Box(Network_Initialization_Error());
+            GENDRAW::Message_Box(owner, Network_Initialization_Error());
             MOX::current_screen = SCREEN_MULTI_PLAYER;
             NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
             return 0;
@@ -232,7 +232,7 @@ namespace NETSTART {
             if (!netcode::Net_Join_Game(owner, NETMOX::net.cur_session_id, "", myname_str)) {
                 MULTPLAY::Reload_Initializing_Net_Info();
                 const char* diagnostic = netcode::Net_Join_Error();
-                GENDRAW::Message_Box(diagnostic[0] != '\0'
+                GENDRAW::Message_Box(owner, diagnostic[0] != '\0'
                         ? diagnostic
                         : NETSTART::game_full_string);
                 NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
@@ -241,7 +241,7 @@ namespace NETSTART {
                 return 0;
             }
         } else {
-            GENDRAW::Message_Box(NETSTRAT::comm_failure_string);
+            GENDRAW::Message_Box(owner, NETSTRAT::comm_failure_string);
             MOX::current_screen = SCREEN_MULTI_PLAYER;
             NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
             NETSTART::Mox_Net_Uninit(world);
@@ -268,7 +268,7 @@ namespace NETSTART {
             NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
             MOX::current_screen = SCREEN_MULTI_PLAYER;
             NETSTART::Mox_Net_Uninit(world);
-            GENDRAW::Message_Box(NETSTART::no_more_player_slots_error);
+            GENDRAW::Message_Box(owner, NETSTART::no_more_player_slots_error);
             return 0;
         }
 
@@ -308,14 +308,14 @@ namespace NETSTART {
 
         if (netcode::Do_Net_Init(owner, NETMOX::net.mode, NETMOX::Receive_Message, &NETMOX::net) == 0) {
             NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
-            GENDRAW::Message_Box(Network_Initialization_Error());
+            GENDRAW::Message_Box(owner, Network_Initialization_Error());
             MOX::current_screen = SCREEN_MULTI_PLAYER;
             return 0;
         }
 
         if (NETMOX::net.mode == 0 || NETMOX::net.mode == 1) {
             if (Russ_Net_Create_Game(owner, NETMOX::net.cur_game_name, MAX_PLAYERS, "", s_myname_005597dc) == 0) {
-                GENDRAW::Message_Box(NETSTRAT::comm_failure_string);
+                GENDRAW::Message_Box(owner, NETSTRAT::comm_failure_string);
                 NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
                 MOX::current_screen = SCREEN_MULTI_PLAYER;
                 Mox_Net_Uninit(world);
@@ -602,7 +602,7 @@ namespace NETSTART {
         RUSS::Mox_Sync_Update(owner);
 
         if (netcode::Do_Net_Init(owner, NETMOX::net.mode, NETMOX::Receive_Message, &NETMOX::net) == 0) {
-            GENDRAW::Message_Box(Network_Initialization_Error());
+            GENDRAW::Message_Box(owner, Network_Initialization_Error());
             MOX::current_screen = SCREEN_MULTI_PLAYER;
             NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
             return 0;
@@ -610,7 +610,7 @@ namespace NETSTART {
 
         if (NETMOX::net.mode == 0 || NETMOX::net.mode == 1) {
             if (Russ_Net_Create_Game(owner, NETMOX::net.cur_game_name, MAX_PLAYERS, "", s_myname_005597dc) == 0) {
-                GENDRAW::Message_Box(NETSTRAT::comm_failure_string);
+                GENDRAW::Message_Box(owner, NETSTRAT::comm_failure_string);
                 NETMOX::net.sync_state = NET_SYNC_STATE_IDLE;
                 MOX::current_screen = SCREEN_MULTI_PLAYER;
                 Mox_Net_Uninit(world);
@@ -781,7 +781,7 @@ namespace NETSTART {
         NETMOX::net.host_election_winner_id = NETMOX::net.net_host_id;
         if (orion2re::lua::Network_Lua_Enabled(owner) &&
             !orion2re::lua::Has_Queued_Lua_Network_Load_State()) {
-            GENDRAW::Message_Box(
+            GENDRAW::Message_Box(owner,
                 "Loaded Lua save state is unavailable for network transfer.");
             Mox_Net_Uninit(world);
             return 0;

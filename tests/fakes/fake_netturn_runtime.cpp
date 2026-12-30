@@ -216,7 +216,7 @@ namespace diplomac {
 } // namespace diplomac
 
 namespace GENDRAW {
-    void __cdecl Message_Box(char const*) {}
+    void Message_Box(game::s_game&, char const*) {}
     int16_t Do_Confirmation_Box(game::s_game&, const char* message) {
         TEST_NETTURN_DROP::prompt = message;
         return TEST_NETTURN_DROP::confirm_hook != nullptr ? TEST_NETTURN_DROP::confirm_hook(message) : 1;

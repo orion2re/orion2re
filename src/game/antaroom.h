@@ -26,5 +26,5 @@ namespace ANTAROOM {
 
     /// Runs the Antaran room screen until dismissed by input.
     /// @param message_set_index Selects which message variant group to display.
-    void __cdecl Main_Antaran_Room_Screen(int16_t message_set_index);
+    void Main_Antaran_Room_Screen(game::s_game& owner, int16_t message_set_index);
 } // namespace ANTAROOM

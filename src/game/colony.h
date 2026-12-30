@@ -66,7 +66,7 @@ namespace COLONY {
      */
     void Colony_Screen(game::s_game& owner);
 
-    bool __cdecl Colonize_Planet(game::id_planet planet_idx);
+    bool Colonize_Planet(game::s_game_state& world, game::id_planet planet_idx);
 
     extern int16_t colony_satellite_fields[10];
 
@@ -362,7 +362,7 @@ namespace COLONY {
 
     uint32_t Check_System_Display_Fields(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    void __cdecl Do_Cheats();
+    void Do_Cheats(game::s_game& owner);
 
     void Show_Morale(game::s_game& owner, game::id_colony colony_idx);
 
@@ -370,13 +370,13 @@ namespace COLONY {
 
     void Show_Food_Production(game::s_game& owner, game::id_colony colony_idx);
 
-    void Set_Colony_Screen_To_New_Colony(game::s_game_state& world, game::id_colony colony_idx);
+    void Set_Colony_Screen_To_New_Colony(game::s_game& owner, game::id_colony colony_idx);
 
     int8_t Evaluate_Screen_Input(game::s_game& owner, int16_t* input_field);
 
     void Check_Job_Fields(game::s_game& owner, int16_t* p_clicked_id, int16_t* p_target_id);
 
-    void Pickup_Colonists(game::s_game_state& world, int16_t colonists);
+    void Pickup_Colonists(game::s_game& owner, int16_t colonists);
 
     int16_t Get_Scanned_Pop(const game::s_game_state& world, int16_t field_idx);
 
@@ -388,7 +388,6 @@ namespace COLONY {
 
     void Check_Bldg_Fields(game::s_game& owner, int16_t* input_field, int16_t* scan_field);
 
-    void __cdecl Fix_Colony_Queue(game::id_colony colony_idx);
     void Fix_Colony_Queue(s_colony& colony);
 
     void __cdecl Squish_Out_Colony_Queue_Slot(game::id_colony colony_idx, int16_t slot_idx);
@@ -405,9 +404,9 @@ namespace COLONY {
 
     int16_t __cdecl Sum_Colonists(game::id_colony colony_idx, int16_t job, int16_t state, int16_t race, int16_t moved_flag, int16_t conquered_flag);
 
-    void __cdecl Reset_Field_Mode();
+    void Reset_Field_Mode(game::s_game& owner);
 
-    void Drop_Military(game::s_game_state& world);
+    void Drop_Military(game::s_game& owner);
 
     void __cdecl Clear_Move_Military();
 

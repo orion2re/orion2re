@@ -275,7 +275,7 @@ namespace MAINSCR {
 
     int16_t Scan_System_Display_Fields(game::s_game& owner, int16_t mouse_input, int16_t input, int16_t* colony_btns, game::id_planet* clicked_planet, int16_t* m_ship_idx, int16_t* ship_idx, int16_t* selection);
 
-    void __cdecl Draw_Main_Screen_For_Zooming();
+    void Draw_Main_Screen_For_Zooming(game::s_game& owner);
 
     int16_t __cdecl Get_New_Paralax_XYs(int16_t target_map_x, int16_t target_map_y, int16_t scale);
 

@@ -2,11 +2,9 @@
 
 namespace MSG_ {
 
-    void __cdecl Allocate_Msg_Slots();
     void Allocate_Msg_Slots(game::s_game_state& state);
     int16_t N_Msgs_For_Player(const game::s_game_state& world, game::id_player player);
 
-    void __cdecl Add_Msg(s_MSG msg, game::id_player recipient);
 
     int16_t First_Msg_For_Player(const game::s_game_state& world, game::id_player player);
 
@@ -87,14 +85,13 @@ namespace MSG_ {
     extern char* msg_colony_1_settler_arrived_fmt;
     extern char* msg_colony_d_settlers_arrived_over_limit_fmt;
 
-    void __cdecl sprintf_msg(char* out_text, uint32_t out_text_size, s_MSG* msg);
+    void sprintf_msg(const game::s_game_state& world, char* out_text, uint32_t out_text_size, s_MSG* msg);
 
-    inline void sprintf_msg(char* out_text, uint32_t out_text_size, const s_message* msg) {
+    inline void sprintf_msg(const game::s_game_state& world, char* out_text, uint32_t out_text_size, const s_message* msg) {
         auto view = msg->View();
-        sprintf_msg(out_text, out_text_size, &view);
+        sprintf_msg(world, out_text, out_text_size, &view);
     }
 
-    void __cdecl Add_Msg_All(s_MSG msg);
 
     int8_t Goto_Msg_Colony(const game::s_game_state& world, const s_MSG* msg);
 

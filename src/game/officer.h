@@ -59,7 +59,8 @@ namespace OFFICER {
 
     extern s_orion_reward_technology orion_reward_technology;
 
-    s_animation_header* __cdecl Load_Officer_Picture(
+    s_animation_header* Load_Officer_Picture(
+        const game::s_game_state& world,
         int32_t unused,
         int16_t leader_idx,
         s_animation_header* dest,
@@ -89,7 +90,6 @@ namespace OFFICER {
     int16_t __cdecl Get_Officer_Level(game::id_leader leader);
     inline int16_t Get_Officer_Level(int16_t catalog_slot) { return Get_Officer_Level(leader_slots::Decode(catalog_slot)); }
 
-    int16_t __cdecl Bonus_For_Famous_Heroes(game::id_player player_idx);
 
     int16_t __cdecl Owned_Officer_Level(game::id_leader leader);
     int16_t Owned_Officer_Level(const game::s_game_state& state, game::id_leader leader);
@@ -147,9 +147,7 @@ namespace OFFICER {
         return Officer_Maintenance(player, leader_slots::Decode(catalog_slot));
     }
 
-    int32_t __cdecl Officer_Cost(game::id_player player, game::id_leader leader);
     int32_t Officer_Cost(const game::s_game_state& state, game::id_player player, game::id_leader leader);
-    inline int32_t Officer_Cost(game::id_player player, int16_t catalog_slot) { return Officer_Cost(player, leader_slots::Decode(catalog_slot)); }
 
     bool Is_Fleet_Officer_Screen();
 
@@ -157,13 +155,13 @@ namespace OFFICER {
 
     void Draw_Officer_Screen_To_Back(const game::s_game_state& world);
 
-    void __cdecl Reload_Officer_Screen_Pictures();
+    void Reload_Officer_Screen_Pictures(game::s_game& owner);
 
-    void __cdecl Build_Captain_Id_List();
+    void Build_Captain_Id_List(const game::s_game_state& world);
 
-    void __cdecl Get_Officer_Pictures();
+    void Get_Officer_Pictures(const game::s_game_state& world);
 
-    s_animation_header* __cdecl Load_Darkened_Officer_Picture(game::id_player player_num, int16_t officer_id, void* buffer, uint8_t load_now);
+    s_animation_header* Load_Darkened_Officer_Picture(const game::s_game_state& world, game::id_player player_num, int16_t officer_id, void* buffer, uint8_t load_now);
 
     void __cdecl Load_Officer_Skill_Name_Descriptions();
 
@@ -240,7 +238,6 @@ namespace OFFICER {
 
     int16_t Officer_Screen_User_Box(game::s_game& owner, const char* message, int16_t type);
 
-    void __cdecl Dismiss_Officer(int16_t leader_idx);
 
     void Assign_Captain(game::s_game& owner, game::id_leader officer, game::id_ship key);
     void Assign_Governor(game::s_game& owner, game::id_leader officer, game::id_star key);
@@ -287,15 +284,12 @@ namespace OFFICER {
 
     void __cdecl Make_Loknar_Message(char* output, uint32_t output_size, const int16_t* tech_app_ids, int16_t tech_app_count);
 
-    int16_t __cdecl N_Fleet_Officers_Owned_By_Player(game::id_player player_idx);
     int16_t N_Fleet_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player);
 
-    int16_t __cdecl N_Star_Officers_Owned_By_Player(game::id_player player_idx);
     int16_t N_Star_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player);
 
     int16_t __cdecl Chance_To_Hire_Hero(game::id_player player_idx);
 
-    bool __cdecl Player_Can_Hire_More_Officers(game::id_player player_idx);
     bool Player_Can_Hire_More_Officers(const game::s_game_state& state, game::id_player player);
 
     void __cdecl Deselect_Offpop_Icons();
@@ -304,7 +298,7 @@ namespace OFFICER {
 
     void Wrapper_For_Offscrn_System_Popup(game::s_game& owner, int16_t system_id);
 
-    void __cdecl Print_Galmap_Scanned_Ship(int16_t icon_idx);
+    void Print_Galmap_Scanned_Ship(const game::s_game_state& world, int16_t icon_idx);
 
     void Print_Scanned_Ship_Name(const game::s_game_state& world);
 

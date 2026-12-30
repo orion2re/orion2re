@@ -113,20 +113,17 @@ namespace HAROLD {
         return test_stars::Record(star_idx).spectral_class < STAR_CLASS_BLACK_HOLE;
     }
 
-    uint8_t __cdecl N_Planets_In_System(int16_t star_idx) {
+    uint8_t N_Planets_In_System(const game::s_game_state& world, int16_t star_idx) {
         uint8_t count = 0;
         for (int16_t orbit = 0; orbit < 5; ++orbit) {
-            const auto planet_id = test_stars::Record(star_idx).orbit_planet_ids[orbit];
-            if (planet_id != game::NO_PLANET && game::current_state.planets.at(planet_id).planet_type == PLANET_TYPE_PLANET) {
+            const auto planet_id = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[orbit];
+            if (planet_id != game::NO_PLANET && world.planets.at(planet_id).planet_type == PLANET_TYPE_PLANET) {
                 count++;
             }
         }
         return count;
     }
 
-    uint8_t N_Planets_In_System(const game::s_game_state&, int16_t row) {
-        return N_Planets_In_System(row);
-    }
 }
 
 namespace HACCESS {

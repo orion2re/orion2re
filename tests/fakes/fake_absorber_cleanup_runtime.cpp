@@ -9,12 +9,12 @@ namespace {
 }
 
 namespace TEST_ABSORBER_CLEANUP {
-    void Reset_() {
+    void Reset_(game::s_game_state& world) {
         game::current_combat.combat_data = ::combat_data;
         memset(combat_data, 0, sizeof(combat_data));
-        test_ships::Rows(game::current_state).assign(1, s_ship_data{.id = game::id_ship{90000}});
-        ship_slots::Resize(game::current_state, 1);
-        game::current_state.next_ship_id = 90001;
+        test_ships::Rows(world).assign(1, s_ship_data{.id = game::id_ship{90000}});
+        ship_slots::Resize(world, 1);
+        world.next_ship_id = 90001;
         combat_data[0].ship_id = game::NO_SHIP;
         combat_data[1].ship_id = game::id_ship{90000};
         memset(TECHDATA::hull_data, 0, sizeof(TECHDATA::hull_data));
@@ -113,7 +113,7 @@ namespace palette {
 }
 
 namespace GENDRAW {
-    void __cdecl Warning_Box(const char* message) {
+    void Warning_Box(game::s_game&, const char* message) {
         warning_count++;
         last_warning = message;
     }

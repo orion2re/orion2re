@@ -1,20 +1,19 @@
 #include "pch.h"
 #include "player_roster.h"
 
-using game::current_state;
 
 namespace MSG_ {
 
     namespace {
-        const char* Notice_Player_Race_Name(game::id_player key) {
-            const auto* player = player_roster::Find(current_state, key);
+        const char* Notice_Player_Race_Name(const game::s_game_state& world, game::id_player key) {
+            const auto* player = player_roster::Find(world, key);
             return player ? player->race_name : "?";
         }
 
-        const char* Notice_Star_Name(const game::s_star_destination& destination) {
+        const char* Notice_Star_Name(const game::s_game_state& world, const game::s_star_destination& destination) {
             if (destination.kind == game::e_star_destination::antares) return "Antares";
-            const auto star = current_state.stars.find(destination.star_id.get());
-            return star == current_state.stars.end() ? "?" : star->second.name;
+            const auto star = world.stars.find(destination.star_id.get());
+            return star == world.stars.end() ? "?" : star->second.name;
         }
     }
     namespace {
@@ -99,19 +98,11 @@ namespace MSG_ {
         return player.id < MAX_PLAYERS ? world.message_count[player.id] : 0;
     }
 
-    void __cdecl Add_Msg(s_MSG msg, game::id_player recipient) {
-        MSG_QUEUE::Add(current_state, recipient, msg);
-    }
-
     int16_t First_Msg_For_Player(const game::s_game_state& world, game::id_player player) {
         return player.id < MAX_PLAYERS ? world.first_message[player.id] : -1;
     }
 
     /** Calculates and allocates message pool slices for all active players. */
-    void __cdecl Allocate_Msg_Slots() {
-        Allocate_Msg_Slots(current_state);
-    }
-
     void Allocate_Msg_Slots(game::s_game_state& state) {
         int active_players = 0;
 
@@ -145,7 +136,7 @@ namespace MSG_ {
         }
     }
 
-    void __cdecl sprintf_msg(char* out_text, uint32_t out_text_size, s_MSG* msg) {
+    void sprintf_msg(const game::s_game_state& world, char* out_text, uint32_t out_text_size, s_MSG* msg) {
         char and_text[20];
         char append_text[200];
         char details_text[200];
@@ -159,7 +150,7 @@ namespace MSG_ {
         switch (msg->msg_type) {
             case MSG_TYPE_COLONY: {
                 const auto& colony_msg = msg->u.colony;
-                const char* planet_name = HACCESS::Get_Planet_Name(current_state, colony_msg.planet_id.get());
+                const char* planet_name = HACCESS::Get_Planet_Name(world, colony_msg.planet_id.get());
 
                 switch (colony_msg.subtype) {
                     case MSG_COLONY_SUBTYPE_BUILDING_SCRAPPED: {
@@ -176,7 +167,7 @@ namespace MSG_ {
                                 if (build_msg.is_refit != 0) {
                                     build_fmt = msg_colony_built_refit_fmt;
                                 }
-                                if (const auto* ship = game::Find_Production_Notice_Ship(current_state, build_id, build_msg.built_ship.get())) {
+                                if (const auto* ship = game::Find_Production_Notice_Ship(world, build_id, build_msg.built_ship.get())) {
                                     snprintf(out_text, out_text_size, build_fmt, planet_name, ship);
                                 } else {
                                     snprintf(out_text, out_text_size, "%s completed ship production (ship record unavailable).", planet_name);
@@ -215,7 +206,7 @@ namespace MSG_ {
                             const char* product_name;
                             if (game::Is_Keyed_Ship_Notice(product_id)) {
                                 const auto key = build_msg.next_ship.get();
-                                product_name = [&] { const auto entry = current_state.ships.find(key); return entry == current_state.ships.end() ? nullptr : &entry->second; }()
+                                product_name = [&] { const auto entry = world.ships.find(key); return entry == world.ships.end() ? nullptr : &entry->second; }()
                                     ? COLBLDG::Selection_Name(game::Queued_Ship_Product(key)) : "ship record unavailable";
                             } else {
                                 product_name = AIBUILD::Product_Name(product_id);
@@ -229,14 +220,14 @@ namespace MSG_ {
                     case MSG_COLONY_SUBTYPE_GENOCIDE: {
                         uint32_t race_idx = colony_msg.c.assimilation.population_group;
                         const char* victim_race_name = native_msg;
-                        if ((int)race_idx < (int)game::current_state.player_count) {
-                            victim_race_name = game::current_state.players[race_idx].race_name;
+                        if ((int)race_idx < (int)world.player_count) {
+                            victim_race_name = world.players[race_idx].race_name;
                         }
                         snprintf(out_text, out_text_size, msg_colony_genocide_fmt, victim_race_name, planet_name);
                         return;
                     }
                     case MSG_COLONY_SUBTYPE_ASSIMILATION:
-                        snprintf(out_text, out_text_size, msg_colony_assimilation_fmt, game::current_state.players[colony_msg.c.assimilation.population_group].race_name, planet_name);
+                        snprintf(out_text, out_text_size, msg_colony_assimilation_fmt, world.players[colony_msg.c.assimilation.population_group].race_name, planet_name);
                         return;
                     case MSG_COLONY_SUBTYPE_STARVATION: {
                         uint8_t food_loss = colony_msg.c.starvation.food_shortfall;
@@ -301,14 +292,14 @@ namespace MSG_ {
                                 if (rebel_count == 1) {
                                     rebellion_fmt = msg_colony_1_rebel_won_fmt;
                                 }
-                                snprintf(out_text, out_text_size, rebellion_fmt, (uint32_t)rebel_count, game::current_state.players.at(owner.id).race_name, planet_name, (uint32_t)(uint8_t)rebels_msg.lost);
+                                snprintf(out_text, out_text_size, rebellion_fmt, (uint32_t)rebel_count, world.players.at(owner.id).race_name, planet_name, (uint32_t)(uint8_t)rebels_msg.lost);
                                 return;
                             }
                             const char* rebellion_fmt = msg_colony_d_rebels_lost_fmt;
                             if (rebel_count == 1) {
                                 rebellion_fmt = msg_colony_1_rebel_lost_fmt;
                             }
-                            snprintf(out_text, out_text_size, rebellion_fmt, (uint32_t)rebel_count, game::current_state.players.at(owner.id).race_name, planet_name);
+                            snprintf(out_text, out_text_size, rebellion_fmt, (uint32_t)rebel_count, world.players.at(owner.id).race_name, planet_name);
                             return;
                         }
                         uint8_t lost_rebels = rebels_msg.lost;
@@ -326,7 +317,7 @@ namespace MSG_ {
                         uint8_t race_idx = colony_msg.c.android_killed.race_idx;
                         const char* victim_race_name = native_msg;
                         if (race_idx < MAX_PLAYERS) {
-                            victim_race_name = game::current_state.players[race_idx].race_name;
+                            victim_race_name = world.players[race_idx].race_name;
                         }
                         snprintf(out_text, out_text_size, msg_colony_android_killed_organic_fmt, planet_name, victim_race_name);
                         return;
@@ -335,25 +326,25 @@ namespace MSG_ {
                 break;
             }
             case MSG_TYPE_DECLARE_ALLIANCE:
-                snprintf(out_text, out_text_size, s_and_s_declare_alliance_fmt, game::current_state.players.at(msg->u.players.player_a.get().id).race_name, game::current_state.players.at(msg->u.players.player_b.get().id).race_name);
+                snprintf(out_text, out_text_size, s_and_s_declare_alliance_fmt, world.players.at(msg->u.players.player_a.get().id).race_name, world.players.at(msg->u.players.player_b.get().id).race_name);
                 return;
             case MSG_TYPE_DECLARE_WAR:
-                snprintf(out_text, out_text_size, s_and_s_declare_war_fmt, game::current_state.players.at(msg->u.players.player_a.get().id).race_name, game::current_state.players.at(msg->u.players.player_b.get().id).race_name);
+                snprintf(out_text, out_text_size, s_and_s_declare_war_fmt, world.players.at(msg->u.players.player_a.get().id).race_name, world.players.at(msg->u.players.player_b.get().id).race_name);
                 return;
             case MSG_TYPE_FINANCIAL:
                 snprintf(out_text, out_text_size, msg_financial_fmt, (int)msg->u.financial.treasury_bc, (int)msg->u.financial.surplus_bc);
                 return;
             case MSG_TYPE_LOST_SHIP: {
                 const auto& lost_ship_msg = msg->u.lost_ship;
-                const auto* ship = game::Find_Ship_For_Notice(current_state, lost_ship_msg);
+                const auto* ship = game::Find_Ship_For_Notice(world, lost_ship_msg);
                 if (!ship) {
                     strlcpy(out_text, "Lost ship (record unavailable).", out_text_size);
                     return;
                 }
-                snprintf(out_text, out_text_size, msg_lost_ship_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost, Notice_Star_Name(lost_ship_msg.destination));
+                snprintf(out_text, out_text_size, msg_lost_ship_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost, Notice_Star_Name(world, lost_ship_msg.destination));
                 uint8_t leader_idx = lost_ship_msg.leader_idx;
                 if (leader_idx != 0xFF) {
-                    snprintf(append_text, sizeof(append_text), leader_fate_strings[lost_ship_msg.fate], current_state.leaders.at(leader_idx).name);
+                    snprintf(append_text, sizeof(append_text), leader_fate_strings[lost_ship_msg.fate], world.leaders.at(leader_idx).name);
                     strlcat(out_text, append_text, out_text_size);
                     return;
                 }
@@ -361,13 +352,13 @@ namespace MSG_ {
             }
             case MSG_TYPE_SCRAP_SHIP: {
                 const auto& scrap_ship_msg = msg->u.scrap_ship;
-                const auto* ship = game::Find_Ship_For_Notice(current_state, scrap_ship_msg);
+                const auto* ship = game::Find_Ship_For_Notice(world, scrap_ship_msg);
                 if (!ship) {
                     strlcpy(out_text, "Scrapped ship (record unavailable).", out_text_size);
                     return;
                 }
-                if (current_state.stars.contains(scrap_ship_msg.destination.star_id.get())) {
-                    snprintf(out_text, out_text_size, msg_scrap_ship_bc_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost, Notice_Star_Name(scrap_ship_msg.destination), (int)scrap_ship_msg.refund_bc);
+                if (world.stars.contains(scrap_ship_msg.destination.star_id.get())) {
+                    snprintf(out_text, out_text_size, msg_scrap_ship_bc_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost, Notice_Star_Name(world, scrap_ship_msg.destination), (int)scrap_ship_msg.refund_bc);
                     return;
                 }
                 snprintf(out_text, out_text_size, msg_scrap_ship_hyperspace_fmt, TECHDATA::hull_data[ship->d.size].name, ship, (int)ship->d.cost);
@@ -376,11 +367,11 @@ namespace MSG_ {
             case MSG_TYPE_LOST_COLONY: {
                 const auto& lost_colony_msg = msg->u.lost_colony;
                 const char* reason_text = lost_colony_reason_strings[lost_colony_msg.reason];
-                const char* planet_name = HACCESS::Get_Planet_Name(current_state, lost_colony_msg.planet_id.get());
+                const char* planet_name = HACCESS::Get_Planet_Name(world, lost_colony_msg.planet_id.get());
                 snprintf(out_text, out_text_size, msg_lost_colony_fmt, msg_colony_or_outpost[(uint8_t)lost_colony_msg.colony_or_outpost], planet_name, reason_text);
                 int16_t leader_idx = lost_colony_msg.leader_idx;
                 if (leader_idx != -1) {
-                    snprintf(append_text, sizeof(append_text), msg_lost_colony_leader_fmt, current_state.leaders.at(leader_idx).name);
+                    snprintf(append_text, sizeof(append_text), msg_lost_colony_leader_fmt, world.leaders.at(leader_idx).name);
                     strlcat(out_text, append_text, out_text_size);
                     return;
                 }
@@ -395,26 +386,26 @@ namespace MSG_ {
                     strlcpy(out_text, msg_hyperspace_beast_hungry_fmt, out_text_size);
                     return;
                 }
-                const auto* ship = game::Find_Ship_For_Notice(current_state, beast_msg);
+                const auto* ship = game::Find_Ship_For_Notice(world, beast_msg);
                 if (!ship) {
                     strlcpy(out_text, "Hyperspace beast attacked a ship (record unavailable).", out_text_size);
                     return;
                 }
                 if (beast_msg.victim_is_recipient == 0) {
-                    snprintf(out_text, out_text_size, msg_hyperspace_beast_ate_other_ship_fmt, game::current_state.players.at(factions::Player(ship->owner).id).race_name);
+                    snprintf(out_text, out_text_size, msg_hyperspace_beast_ate_other_ship_fmt, world.players.at(factions::Player(ship->owner).id).race_name);
                     return;
                 }
-                snprintf(out_text, out_text_size, msg_hyperspace_beast_ate_your_ship_fmt, ship, Notice_Star_Name(beast_msg.destination));
+                snprintf(out_text, out_text_size, msg_hyperspace_beast_ate_your_ship_fmt, ship, Notice_Star_Name(world, beast_msg.destination));
                 uint8_t officer_idx = beast_msg.officer_idx;
                 if (officer_idx != 0xFF) {
-                    snprintf(append_text, sizeof(append_text), leader_fate_strings[(uint8_t)beast_msg.leader_status], current_state.leaders.at(officer_idx).name);
+                    snprintf(append_text, sizeof(append_text), leader_fate_strings[(uint8_t)beast_msg.leader_status], world.leaders.at(officer_idx).name);
                     strlcat(out_text, append_text, out_text_size);
                     return;
                 }
                 break;
             }
             case MSG_TYPE_LOST_ATTACKING_SPY:
-                snprintf(out_text, out_text_size, msg_lost_attacking_spy_fmt, game::current_state.players.at(msg->u.lost_attacking_spy.player.get().id).race_name);
+                snprintf(out_text, out_text_size, msg_lost_attacking_spy_fmt, world.players.at(msg->u.lost_attacking_spy.player.get().id).race_name);
                 return;
             case MSG_TYPE_LOST_DEFENDING_SPY: {
                 int16_t spy_count = msg->u.lost_defending_spy.count;
@@ -426,13 +417,13 @@ namespace MSG_ {
                 return;
             }
             case MSG_TYPE_ARTEMIS: {
-                snprintf(out_text, out_text_size, msg_artemis_fmt, Notice_Star_Name(msg->u.artemis.destination));
+                snprintf(out_text, out_text_size, msg_artemis_fmt, Notice_Star_Name(world, msg->u.artemis.destination));
                 return;
             }
             case MSG_TYPE_ARTEMIS_LEADER: {
                 const auto& artemis_leader_msg = msg->u.artemis_leader;
-                snprintf(out_text, out_text_size, msg_artemis_leader_fmt, Notice_Star_Name(artemis_leader_msg.destination));
-                snprintf(append_text, sizeof(append_text), leader_fate_strings[artemis_leader_msg.fate], current_state.leaders.at(artemis_leader_msg.leader_idx).name);
+                snprintf(out_text, out_text_size, msg_artemis_leader_fmt, Notice_Star_Name(world, artemis_leader_msg.destination));
+                snprintf(append_text, sizeof(append_text), leader_fate_strings[artemis_leader_msg.fate], world.leaders.at(artemis_leader_msg.leader_idx).name);
                 strlcat(out_text, append_text, out_text_size);
                 return;
             }
@@ -443,7 +434,7 @@ namespace MSG_ {
                 if (ships_lost == 1) {
                     retreat_fmt = msg_1_ship_killed_retreating_fmt;
                 }
-                snprintf(out_text, out_text_size, retreat_fmt, (uint32_t)ships_lost, Notice_Star_Name(retreat_msg.destination));
+                snprintf(out_text, out_text_size, retreat_fmt, (uint32_t)ships_lost, Notice_Star_Name(world, retreat_msg.destination));
                 snprintf(details_text, sizeof(details_text), "  %s", failed_retreat_reason_strings[(uint8_t)retreat_msg.reason]);
                 strlcat(out_text, details_text, out_text_size);
                 uint8_t leader_count = retreat_msg.leader_count;
@@ -461,32 +452,32 @@ namespace MSG_ {
                 if (attacker == defender) {
                     strlcpy(details_text, msg_defensive_spy_fmt, sizeof(details_text));
                 } else {
-                    snprintf(details_text, sizeof(details_text), msg_offensive_spy_fmt, Notice_Player_Race_Name(defender));
+                    snprintf(details_text, sizeof(details_text), msg_offensive_spy_fmt, Notice_Player_Race_Name(world, defender));
                 }
                 if (assassination_msg.leader_owner.get() != MOX::local_player) {
                     snprintf(out_text, out_text_size, msg_spy_assassinated_fmt, details_text);
                     return;
                 }
                 if (MOX::settings.language == 4) {
-                    snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, current_state.leaders.at((uint8_t)assassination_msg.leader_slot).name, details_text, Notice_Player_Race_Name(attacker));
+                    snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, world.leaders.at((uint8_t)assassination_msg.leader_slot).name, details_text, Notice_Player_Race_Name(world, attacker));
                     return;
                 }
-                snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, current_state.leaders.at((uint8_t)assassination_msg.leader_slot).name, Notice_Player_Race_Name(attacker), details_text);
+                snprintf(out_text, out_text_size, msg_spy_assassinated_victim_fmt, world.leaders.at((uint8_t)assassination_msg.leader_slot).name, Notice_Player_Race_Name(world, attacker), details_text);
                 return;
             }
             case MSG_TYPE_ANOMALY: {
-                snprintf(out_text, out_text_size, msg_anomaly_fmt, Notice_Star_Name(msg->u.anomaly.destination));
+                snprintf(out_text, out_text_size, msg_anomaly_fmt, Notice_Star_Name(world, msg->u.anomaly.destination));
                 return;
             }
             case MSG_TYPE_DIPLOMACY:
-                snprintf(out_text, out_text_size, msg_diplomacy_strings[(uint8_t)msg->u.diplomacy.message_kind], Notice_Player_Race_Name(msg->u.diplomacy.first_player.get()), Notice_Player_Race_Name(msg->u.diplomacy.second_player.get()));
+                snprintf(out_text, out_text_size, msg_diplomacy_strings[(uint8_t)msg->u.diplomacy.message_kind], Notice_Player_Race_Name(world, msg->u.diplomacy.first_player.get()), Notice_Player_Race_Name(world, msg->u.diplomacy.second_player.get()));
                 return;
             case MSG_TYPE_EEL_SPAWNED: {
-                snprintf(out_text, out_text_size, msg_eel_spawned_fmt, Notice_Star_Name(msg->u.eel.destination));
+                snprintf(out_text, out_text_size, msg_eel_spawned_fmt, Notice_Star_Name(world, msg->u.eel.destination));
                 return;
             }
             case MSG_TYPE_EEL_VANISHED: {
-                snprintf(out_text, out_text_size, msg_eel_vanished_fmt, Notice_Star_Name(msg->u.eel.destination));
+                snprintf(out_text, out_text_size, msg_eel_vanished_fmt, Notice_Star_Name(world, msg->u.eel.destination));
                 return;
             }
             case MSG_TYPE_ARTIFACTS: {
@@ -498,14 +489,14 @@ namespace MSG_ {
                     KEN::Ken_Get_Text_Message(0x68, and_text, 0x13);
                     snprintf(details_text, sizeof(details_text), "%s %s %s", TECHDATA::technology_applications[first_app].name, and_text, TECHDATA::technology_applications[second_app].name);
                 }
-                snprintf(out_text, out_text_size, msg_artifacts_fmt, details_text, Notice_Star_Name(artifacts_msg.destination));
+                snprintf(out_text, out_text_size, msg_artifacts_fmt, details_text, Notice_Star_Name(world, artifacts_msg.destination));
                 return;
             }
             case MSG_TYPE_APRIL1:
                 strlcpy(out_text, msg_april1_fmt, out_text_size);
                 return;
             case MSG_TYPE_SCRAP_LEADER:
-                snprintf(out_text, out_text_size, msg_scrap_leader_fmt, current_state.leaders.at((uint8_t)msg->u.scrap_leader.leader_idx).name);
+                snprintf(out_text, out_text_size, msg_scrap_leader_fmt, world.leaders.at((uint8_t)msg->u.scrap_leader.leader_idx).name);
                 return;
             default:
                 break;
@@ -629,11 +620,6 @@ namespace MSG_ {
         }
     }
 
-    void __cdecl Add_Msg_All(s_MSG msg) {
-        for (int16_t i = 0; i < game::current_state.player_count; ++i) {
-            Add_Msg(msg, game::current_state.players[i].id);
-        }
-    }
 
     /**
      * @brief Transitions to the colony screen for a colony mentioned in a message.

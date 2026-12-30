@@ -1665,16 +1665,16 @@ namespace COLBLDG {
             const bool network_game = MOX::game_type == 2 || MOX::game_type == 3;
             const bool reload_all = input_field == reload_config_command;
             if (reload_all && network_game) {
-                GENDRAW::Warning_Box(
+                    GENDRAW::Warning_Box(owner,
                     "You may not reload config in a multiplayer game.");
             } else if (!(reload_all
                                ? config::Reload_All_Active_Config_Groups(owner,
                                      &diagnostic)
                                : config::Reload_Active_Config_Groups(owner,
                                      network_game, &diagnostic))) {
-                GENDRAW::Warning_Box(diagnostic.message.c_str());
+                    GENDRAW::Warning_Box(owner, diagnostic.message.c_str());
             } else if (reload_all) {
-                GENDRAW::Message_Box("config reloaded");
+                GENDRAW::Message_Box(owner, "config reloaded");
             }
             Build_Arrays();
             Do_Draw_Build_Queue();
@@ -1795,7 +1795,7 @@ namespace COLBLDG {
                     Do_Draw_Build_Queue();
                 }
             } else {
-                GENDRAW::Help(ESTRINGS::E_Strings(0x244));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x244));
                 Do_Draw_Build_Queue();
             }
         } else if (fields[2] != input_field) {
@@ -1814,14 +1814,14 @@ namespace COLBLDG {
                 Commit_Autobuild_State();
                 Do_Exit_Screen_Cleanup();
                 if (next_colony != COLONY::colony_handle) {
-                    COLONY::Set_Colony_Screen_To_New_Colony(world, next_colony);
+                    COLONY::Set_Colony_Screen_To_New_Colony(owner, next_colony);
                 }
                 COLONY::full_draw = 1;
             } else if (fields[9] == input_field) {
                 Handle_Queue_Blockers(owner);
                 game::id_colony next_colony = COLONY::Get_Next_Colony(world, COLONY::colony_handle, 1);
                 if (next_colony != COLONY::colony_handle) {
-                    COLONY::Set_Colony_Screen_To_New_Colony(world, next_colony);
+                    COLONY::Set_Colony_Screen_To_New_Colony(owner, next_colony);
                 }
                 field_mode = 0;
                 COLONY::Reset_Mouse_Picture();
@@ -1830,7 +1830,7 @@ namespace COLBLDG {
                 COLONY::full_draw = 1;
             } else if (fields[7] == input_field) {
                 COLONY::cheats = (COLONY::cheats == 0) ? 1 : 0;
-                GENDRAW::Help(ESTRINGS::E_Strings(0xda));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0xda));
                 Do_Draw_Build_Queue();
             }
         }
@@ -1845,7 +1845,7 @@ namespace COLBLDG {
                     if (Has_Prod_In_Queue(bidx)) {
                         int16_t first_slot = First_Prod_Queue_Slot(bidx);
                         if (world.colonies.at(COLONY::colony_handle).bought_outright != 0 && first_slot == 0) {
-                            GENDRAW::Help(ESTRINGS::E_Strings(0x23a));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23a));
                             Do_Draw_Build_Queue();
                             active_prod[0] = -1;
                             COLONY::Reset_Mouse_Picture();
@@ -1859,7 +1859,7 @@ namespace COLBLDG {
                         }
                     } else {
                         if (Add_To_Queue(owner, bidx) == 0) {
-                            GENDRAW::Help(ESTRINGS::E_Strings(0x188));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x188));
                             Do_Draw_Build_Queue();
                         }
                     }
@@ -1882,7 +1882,7 @@ namespace COLBLDG {
                     int16_t in_queue = N_Prods_In_Queue(BUILDING_COLONY_BASE);
 
                     if (uncolonized <= in_queue) {
-                        GENDRAW::Help(ESTRINGS::E_Strings(0x232));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x232));
                         Do_Draw_Build_Queue();
                         continue;
                     }
@@ -1898,7 +1898,7 @@ namespace COLBLDG {
                     }
                 } else {
                     if (Add_To_Queue(owner, midx) == 0) {
-                        GENDRAW::Help(ESTRINGS::E_Strings(0x188));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x188));
                         Do_Draw_Build_Queue();
                     }
                 }
@@ -1918,7 +1918,7 @@ namespace COLBLDG {
                     }
                     if (world.colonies.at(COLONY::colony_handle).bought_outright != 0 &&
                         selected_idx == 0) {
-                        GENDRAW::Help(ESTRINGS::E_Strings(0x23a));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23a));
                         Do_Draw_Build_Queue();
                         return;
                     }
@@ -1930,7 +1930,7 @@ namespace COLBLDG {
                     if (world.colonies.at(COLONY::colony_handle).bought_outright != 0) {
                         if (i == 0 || active_idx == 0 ||
                             (i == 1 && current_item[i] == COLONY_PRODUCTION_REPEAT)) {
-                            GENDRAW::Help(ESTRINGS::E_Strings(0x23a));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23a));
                             Do_Draw_Build_Queue();
                             active_prod[0] = -1;
                             COLONY::Reset_Mouse_Picture();

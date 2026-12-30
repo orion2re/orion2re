@@ -263,7 +263,7 @@ namespace ERICNET {
 }
 
 namespace GENDRAW {
-    void __cdecl Message_Box(const char* text) {
+    void Message_Box(game::s_game&, const char* text) {
         TEST_REPORT::message = text;
     }
     int16_t __cdecl Do_Confirmation_Box(const char*) {
@@ -409,7 +409,7 @@ namespace ERIC {
 }
 
 namespace ANTAROOM {
-    void __cdecl Main_Antaran_Room_Screen(int16_t message) {
+    void Main_Antaran_Room_Screen(game::s_game&, int16_t message) {
         ++TEST_REPORT::room_calls;
         TEST_REPORT::room_message = message;
     }
@@ -461,5 +461,5 @@ namespace SHIPMOVE {
 }
 
 namespace NEXTTURN {
-    void Do_Autosave(const game::s_game&) { ++TEST_REPORT::autosave_calls; }
+    void Do_Autosave(game::s_game&) { ++TEST_REPORT::autosave_calls; }
 }

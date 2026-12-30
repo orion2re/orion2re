@@ -225,13 +225,13 @@ namespace DESBOX {
                                         const char* article_excl = MISC::Is_Vowel(name_excl[0]) ? "an" : "a";
                                         snprintf(msg42, sizeof(msg42), msg43_base, article_excl, name_excl, article_item, name_item);
                                     }
-                                    GENDRAW::Warning_Box(msg42);
+                                    GENDRAW::Warning_Box(owner, msg42);
                                     redraw_warning = 1;
                                 }
                             } else {
                                 MISC::Get_LBX_Message(0x41, msg41);
                                 snprintf(msg42, sizeof(msg42), msg41, TECHDATA::specials[MOX::design_choice_items[item_idx]].name);
-                                GENDRAW::Warning_Box(msg42);
+                                GENDRAW::Warning_Box(owner, msg42);
                                 redraw_warning = 1;
                             }
                         }
@@ -597,7 +597,8 @@ namespace DESBOX {
         return result;
     }
 
-    void Update_Weapon_Replacement(const game::s_game_state& world, int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx) {
+    void Update_Weapon_Replacement(game::s_game& owner, int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx) {
+        const auto& world = owner.world;
         char msg_buffer[80];
 
         if (weapon_choice == 0) {
@@ -611,7 +612,7 @@ namespace DESBOX {
         }
 
         if (DESBOX::Weapon_Choice_Valid(msg_buffer, sizeof(msg_buffer)) == 0) {
-            GENDRAW::Message_Box(msg_buffer);
+            GENDRAW::Message_Box(owner, msg_buffer);
             return;
         }
 
@@ -671,7 +672,8 @@ namespace DESBOX {
         }
     }
 
-    void Print_Weapon_Modification_Message(const game::s_game_state& world, int16_t mod_idx) {
+    void Print_Weapon_Modification_Message(game::s_game& owner, int16_t mod_idx) {
+        const auto& world = owner.world;
         char message[200];
         char format[200];
 
@@ -726,7 +728,7 @@ namespace DESBOX {
         }
 
         if (message[0] != '\0') {
-            GENDRAW::Message_Box(message);
+            GENDRAW::Message_Box(owner, message);
         }
     }
 
@@ -1416,7 +1418,7 @@ namespace DESBOX {
                         if (valid_arcs_racks[i] == 0) {
                             MISC::Get_LBX_Message(0x4B, invalid_arc_format);
                             snprintf(message_box_text, sizeof(message_box_text), invalid_arc_format, arc_strings[i]);
-                            GENDRAW::Message_Box(message_box_text);
+                            GENDRAW::Message_Box(owner, message_box_text);
                         } else {
                             weapon_replacement_arcs = WEAPON_FIRING_ARC_FORWARD << i;
                         }
@@ -1425,7 +1427,7 @@ namespace DESBOX {
                         if (valid_arcs_racks[i] == 0) {
                             MISC::Get_LBX_Message(0x4C, invalid_rack_format);
                             snprintf(message_box_text, sizeof(message_box_text), invalid_rack_format, DESIGN::Missile_Rack_Quantity(i));
-                            GENDRAW::Message_Box(message_box_text);
+                            GENDRAW::Message_Box(owner, message_box_text);
                         } else {
                             weapon_replacement_arcs = WEAPON_FIRING_ARC_360;
                             weapon_replacement_rack = i;
@@ -1472,7 +1474,7 @@ namespace DESBOX {
                 }
 
                 if (scanned_idx < 0 || field_item_chosen == scanned_idx) {
-                    Update_Weapon_Replacement(owner.world, &done_flag, field_item_chosen, replacement_slot);
+                    Update_Weapon_Replacement(owner, &done_flag, field_item_chosen, replacement_slot);
                 } else {
                     field_item_chosen = scanned_idx;
                     int16_t weap_idx = Weapon_Index(scanned_idx);
@@ -1505,20 +1507,20 @@ namespace DESBOX {
 
             for (int16_t i = 0; i < WEAPON_MOD_COUNT; ++i) {
                 if (MOX::weapon_mod_fields[i] == input && valid_mods[i] > 0xF8) {
-                    Print_Weapon_Modification_Message(owner.world, i);
+                    Print_Weapon_Modification_Message(owner, i);
                 }
             }
 
             if (input == weapon_arc_rack_box_field) {
                 if (field_item_chosen == -1) {
-                    GENDRAW::Message_Box((char*)HAROLD::H_Message(0x4E));
+                    GENDRAW::Message_Box(owner, (char*)HAROLD::H_Message(0x4E));
                 } else {
                     int16_t weap_idx = Weapon_Index(field_item_chosen);
                     int16_t wtype = DESIGN::Weapon_Type(weap_idx);
                     if (wtype == 3 || wtype == 4 || wtype == 5) {
                         MISC::Get_LBX_Message(0x4F, incompatible_weapon_format);
                         snprintf(message_box_text, sizeof(message_box_text), incompatible_weapon_format, TECHDATA::weapons[weap_idx].name);
-                        GENDRAW::Message_Box(message_box_text);
+                        GENDRAW::Message_Box(owner, message_box_text);
                     }
                 }
             }
@@ -1572,7 +1574,7 @@ namespace DESBOX {
             }
 
             if (input == MOX::replacement_box_accept_button) {
-                Update_Weapon_Replacement(owner.world, &done_flag, field_item_chosen, replacement_slot);
+                Update_Weapon_Replacement(owner, &done_flag, field_item_chosen, replacement_slot);
             }
 
             if (done_flag != 0) break;

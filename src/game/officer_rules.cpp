@@ -187,10 +187,6 @@ namespace OFFICER {
 
     static int16_t Famous_Hero_Bonus(const game::s_game_state& state, game::id_player player);
 
-    int32_t __cdecl Officer_Cost(game::id_player player_key, game::id_leader key) {
-        return Officer_Cost(current_state, player_key, key);
-    }
-
     int32_t Officer_Cost(const game::s_game_state& state, game::id_player player_key, game::id_leader key) {
         if (key.id >= state.leaders.size()) return 0;
         const auto& leader = state.leaders.at(key.id);
@@ -222,10 +218,6 @@ namespace OFFICER {
         return MOX::officer_scrn_type == LEADER_TYPE_SHIP;
     }
 
-    int16_t __cdecl Bonus_For_Famous_Heroes(game::id_player player_key) {
-        return Famous_Hero_Bonus(current_state, player_key);
-    }
-
     static int16_t Famous_Hero_Bonus(const game::s_game_state& state, game::id_player player_key) {
         int16_t max_bonus = 0;
         int16_t current_skill_bonus = 0;
@@ -255,10 +247,6 @@ namespace OFFICER {
         return max_bonus;
     }
 
-    bool __cdecl Player_Can_Hire_More_Officers(game::id_player player_key) {
-        return Player_Can_Hire_More_Officers(current_state, player_key);
-    }
-
     bool Player_Can_Hire_More_Officers(const game::s_game_state& state, game::id_player player_key) {
         int16_t fleet_officers = N_Fleet_Officers_Owned_By_Player(state, player_key);
         int16_t star_officers = N_Star_Officers_Owned_By_Player(state, player_key);
@@ -270,10 +258,6 @@ namespace OFFICER {
 
     static bool Officer_Status_Ok(int8_t status) {
         return status == 0 || status == 1 || status == 3 || status == 4;
-    }
-
-    int16_t __cdecl N_Fleet_Officers_Owned_By_Player(game::id_player player_key) {
-        return N_Fleet_Officers_Owned_By_Player(current_state, player_key);
     }
 
     int16_t N_Fleet_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player_key) {
@@ -289,10 +273,6 @@ namespace OFFICER {
         return count;
     }
 
-    int16_t __cdecl N_Star_Officers_Owned_By_Player(game::id_player player_key) {
-        return N_Star_Officers_Owned_By_Player(current_state, player_key);
-    }
-
     int16_t N_Star_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player_key) {
         if (player_key.id >= MAX_PLAYERS) return 0;
         int16_t count = 0;
@@ -306,7 +286,7 @@ namespace OFFICER {
         return count;
     }
 
-    void __cdecl Build_Captain_Id_List() {
+    void Build_Captain_Id_List(const game::s_game_state& world) {
         int16_t count = 0;
         int16_t matching_leaders = 0;
         const int16_t first_leader =
@@ -317,7 +297,7 @@ namespace OFFICER {
         }
 
         for (int16_t i = MAX_LEADERS - 1; i >= 0; --i) {
-            if (!Leader_Is_Displayed(current_state.leaders.at(i))) {
+            if (!Leader_Is_Displayed(world.leaders.at(i))) {
                 continue;
             }
             if (matching_leaders++ < first_leader) {
@@ -332,7 +312,7 @@ namespace OFFICER {
 
         if (count == 0 && leader_page > 0) {
             leader_page = 0;
-            Build_Captain_Id_List();
+            Build_Captain_Id_List(world);
             return;
         }
 

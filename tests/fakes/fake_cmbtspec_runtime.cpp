@@ -207,7 +207,7 @@ namespace CMBTFIR2 {
     s_tactical_damage_environment Live_Damage_Environment() { return {}; }
 
     s_combat_bonus combat_bonus = {};
-    int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship) {
+    int16_t Damage_From_Ship_Exploding(game::s_game&, int16_t ship) {
         ++TEST_CMBTSPEC::explosion_queries;
         TEST_CMBTSPEC::explosion_ship = ship;
         return 42;

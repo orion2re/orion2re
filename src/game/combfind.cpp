@@ -1486,7 +1486,7 @@ namespace COMBFIND {
 
     static int16_t Russ_Combat(game::s_game& owner, game::owner_slot attacker, game::owner_slot defender, game::s_combat_fleets& fleets,
         game::s_star_destination destination, game::id_colony colony_idx, int8_t is_sneak_attack, s_battle_results* results);
-    static void Kill_Noncombat_Ships(game::s_game_state& world, s_star_presence& presence,
+    static void Kill_Noncombat_Ships(game::s_game& game_owner, s_star_presence& presence,
         std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player);
     static void Determine_Retreat_Ships(game::s_game_state& world, s_star_presence& presence,
         int16_t star_idx, game::id_player player, game::id_colony colony);
@@ -1546,7 +1546,7 @@ namespace COMBFIND {
             if (defending_player == game::NO_PLAYER) {
                 clear_nonplayer(defender);
             } else if (presence.players[defending_player.id].ship_sizes[SHIP_TYPE_COMBAT] == 0 && colony == game::NO_COLONY) {
-                Kill_Noncombat_Ships(world, presence, before.defender, row, defending_player);
+                Kill_Noncombat_Ships(owner, presence, before.defender, row, defending_player);
             } else {
                 Determine_Retreat_Ships(world, presence, row, defending_player, colony);
             }
@@ -1788,15 +1788,16 @@ namespace COMBFIND {
         return (combat_result_code > 0);
     }
 
-    static void Kill_Noncombat_Ships(game::s_game_state& world, s_star_presence& presence,
+    static void Kill_Noncombat_Ships(game::s_game& game_owner, s_star_presence& presence,
         std::span<const game::id_ship> keys, int16_t star_idx, game::id_player player) {
+        auto& world = game_owner.world;
         if (keys.empty()) return;
         const auto owner_idx = player.id;
         const auto owner = factions::From_Player(player);
 
         if (world.players[owner_idx].objectives == PLAYER_OBJECTIVE_HUMAN &&
             MOX::game_type >= 0 && MOX::game_type <= 1) {
-            GENDRAW::Message_Box(noncombat_ships_destroyed_msg);
+            GENDRAW::Message_Box(game_owner, noncombat_ships_destroyed_msg);
         }
 
         for (const auto key : keys) {

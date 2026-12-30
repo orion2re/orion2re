@@ -262,7 +262,7 @@ namespace COLGCBT {
 
         JIM::Play_Background_Music();
         sound::Stop_All_Sounds();
-        COLONY::Reset_Field_Mode();
+        COLONY::Reset_Field_Mode(owner);
         ::fields::Clear_Fields();
         ::fields::Deactivate_Help_List();
         ::fields::Deactivate_Auto_Function();

@@ -115,7 +115,7 @@ namespace MAINMENU {
         animate::Draw(0, 0, mainmenu_first_seg);
     }
 
-    int16_t __cdecl Do_Main_Menu_File_Animation() {
+    int16_t Do_Main_Menu_File_Animation(game::s_game& owner) {
         bool finished = false;
         bool input_detected = false;
         int16_t result_code = -1;
@@ -150,7 +150,7 @@ namespace MAINMENU {
         while (!finished) {
             timer::Mark_Time();
 
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             int16_t current_frame = file_ani::Get_File_Animation_Frame();
 
             if (current_frame == 5) {
@@ -501,7 +501,7 @@ namespace MAINMENU {
         Draw_Credits();
     }
 
-    void __cdecl Credits_Screen() {
+    void Credits_Screen(game::s_game& owner) {
         video::Set_Refresh_Full();
         fields::Clear_Fields();
         RUSS::Mox_Update();
@@ -546,7 +546,7 @@ namespace MAINMENU {
         bool screen_exit = false;
         while (!screen_exit) {
             timer::Mark_Time();
-            const int16_t input = fields::Get_Input();
+            const int16_t input = fields::Get_Input(owner);
             screen_exit = input == dismiss_field || input == -1;
             if (!screen_exit) {
                 video::Set_Page_Off();
@@ -661,7 +661,7 @@ namespace MAINMENU {
             MOX::current_screen = SCREEN_MAIN_MENU;
             if (FILEDEF::Load_Game(owner, slot) != 0) {
                 if (MOX::game_type == 2 || MOX::game_type == 3) {
-                    GENDRAW::Warning_Box(HAROLD::H_Message(207));
+                GENDRAW::Warning_Box(owner, HAROLD::H_Message(207));
                 } else {
                     MOX::current_screen = (MOX::game_type == 1) ? SCREEN_HOTSEAT_SELECT_PLAYER : SCREEN_REPORTS;
                     // Returning from the game should redraw the menu without its opening animation.
@@ -678,7 +678,7 @@ namespace MAINMENU {
             MOX2::pan_main_menu_panel = 0;
             MISC::Fade_Into_Screen(owner, Main_Menu_Fade_Function2, &fade_data, 5);
             video::Set_Refresh_Full();
-            last_input_scan = Do_Main_Menu_File_Animation();
+            last_input_scan = Do_Main_Menu_File_Animation(owner);
         } else {
             bool full_redraw = (MOX::previous_screen == SCREEN_GAME ||
                 MOX::previous_screen == SCREEN_HALL_OF_FAME ||
@@ -723,7 +723,7 @@ namespace MAINMENU {
         delay_count = 10;
 
         do {
-            int32_t input = fields::Get_Input();
+            int32_t input = fields::Get_Input(owner);
             int16_t input_field = (int16_t)input;
             MOX::scanned_field = fields::Scan_Input();
             timer::Mark_Time();
@@ -734,7 +734,7 @@ namespace MAINMENU {
                     if (MOX::game_type != 2 && MOX::game_type != 3) {
                         MOX::current_screen = (MOX::game_type == 1) ? SCREEN_HOTSEAT_SELECT_PLAYER : SCREEN_REPORTS;
                     } else {
-                        GENDRAW::Warning_Box(HAROLD::H_Message(207));
+                        GENDRAW::Warning_Box(owner, HAROLD::H_Message(207));
                         MOX::current_screen = SCREEN_MAIN_MENU;
                     }
                 } else {
@@ -752,7 +752,7 @@ namespace MAINMENU {
             else if (input_field == mainmenu->fields[MAIN_MENU_BTN_LOAD].field || last_input_scan == 0x4c) {
                 if (Do_Mainmenu_Load_Screen(owner) != 0) {
                     if (MOX::game_type == 2 || MOX::game_type == 3) {
-                        GENDRAW::Warning_Box(HAROLD::H_Message(208));
+                        GENDRAW::Warning_Box(owner, HAROLD::H_Message(208));
                         MOX::current_screen = SCREEN_MAIN_MENU;
                     } else {
                         MOX::current_screen = (MOX::game_type == 1) ? SCREEN_HOTSEAT_SELECT_PLAYER : SCREEN_REPORTS;

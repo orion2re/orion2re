@@ -51,7 +51,7 @@ namespace MAINSCR {
         video::Set_Refresh_Stencil();
         MOX::draw_main_screen_to_back = 1;
         icon_selected_flag = 0;
-        MOX::zoom_count = HAROLD::Map_Scale_To_Zoom_Count();
+        MOX::zoom_count = HAROLD::Map_Scale_To_Zoom_Count(world);
         exit_flag = 0;
 
         fields::Clear_Fields();
@@ -101,13 +101,13 @@ namespace MAINSCR {
 
         const std::string load_warning = FILEDEF::Consume_Load_Warning();
         if (!load_warning.empty()) {
-            GENDRAW::Warning_Box(load_warning.c_str());
+                    GENDRAW::Warning_Box(owner, load_warning.c_str());
         }
 
         std::string loaded_config_message =
             SAVEGAME::Consume_Loaded_Config_Message(owner);
         if (!loaded_config_message.empty()) {
-            GENDRAW::Message_Box(loaded_config_message.c_str());
+                    GENDRAW::Message_Box(owner, loaded_config_message.c_str());
         }
 
         if (MOX::given_chance_to_rename_home_star[MOX::Legacy_Local_Player_Slot()] == 0) {
@@ -221,7 +221,7 @@ namespace MAINSCR {
                         if (!icon_selected_flag) {
                             game::id_colony colony_idx = game::NO_COLONY;
                             if (MOX::settings.auto_select_colony && world.stars.at(game::Star_Key_At_Row(world, selected_target_id)).spectral_class != STAR_CLASS_BLACK_HOLE) {
-                                colony_idx = HACCESS::Last_Colony_Selected(selected_target_id, MOX::local_player);
+                                colony_idx = HACCESS::Last_Colony_Selected(world, selected_target_id, MOX::local_player);
                             }
                             if (colony_idx == game::NO_COLONY) {
                                 MAINSCR::Do_System_Popup(owner, selected_target_id);
@@ -492,12 +492,12 @@ namespace MAINSCR {
 
             // Zoom Logic
             if ((input == zoom_out_button && MOX::cur_map_scale < MOX::max_map_scale) ||
-                (input == zoom_in_button && HAROLD::Map_Scale_To_Zoom_Count() > 0)) {
+                (input == zoom_in_button && HAROLD::Map_Scale_To_Zoom_Count(world) > 0)) {
                 Clear_Twinkling_Star_Data(world);
                 fields::Deactivate_Help_List();
             }
 
-            if (input == zoom_in_button && HAROLD::Map_Scale_To_Zoom_Count() > 0 && MOX::skip_fields == 0) {
+            if (input == zoom_in_button && HAROLD::Map_Scale_To_Zoom_Count(world) > 0 && MOX::skip_fields == 0) {
                 if (boxes_saved_flag == 0) {
                     MOVEBOX::Save_And_Remove_Boxes(world);
                 }
@@ -531,16 +531,16 @@ namespace MAINSCR {
 
                 MOX::draw_main_screen_to_back = 1;
             } else if (input == zoom_out_button && MOX::zoom_in == 1 && MOX::skip_fields == 0) {
-                if (HAROLD::Increment_Zoom_Count_With_Limit() == 0) {
+                if (HAROLD::Increment_Zoom_Count_With_Limit(world) == 0) {
                     MAINSCR::Exit_Zooming_Mode(&boxes_saved_flag);
                 }
             } else if (input == zoom_out_button && MOX::cur_map_scale < MOX::max_map_scale && MOX::skip_fields == 0) {
                 int old_x = MOX::cur_map_x;
                 int old_y = MOX::cur_map_y;
-                int z1 = HAROLD::Map_Scale_To_Zoom_Count();
+                int z1 = HAROLD::Map_Scale_To_Zoom_Count(world);
                 HAROLD::Increment_Zoom_Count();
-                MOX::cur_map_scale = HAROLD::Get_Map_Scale(MOX::zoom_count);
-                int z2 = HAROLD::Map_Scale_To_Zoom_Count();
+                MOX::cur_map_scale = HAROLD::Get_Map_Scale(world, MOX::zoom_count);
+                int z2 = HAROLD::Map_Scale_To_Zoom_Count(world);
 
                 // Centering logic
                 int diff_w = (z1 - z2) * 0x1fa;
@@ -564,7 +564,7 @@ namespace MAINSCR {
 
                 MOX::cur_map_x += HAROLD::Get_Up_Scaled_Value(zoom_box_x - 0x15);
                 MOX::cur_map_y += HAROLD::Get_Up_Scaled_Value(zoom_box_y - 0x15);
-                MOX::cur_map_scale = HAROLD::Get_Map_Scale(MOX::zoom_count);
+                MOX::cur_map_scale = HAROLD::Get_Map_Scale(world, MOX::zoom_count);
 
                 MOX::far_star_x = 0x16;
                 MOX::mid_star_x = 0x16;
@@ -599,7 +599,7 @@ namespace MAINSCR {
 
                 if (MOX::zoom_in == 1) {
                     video::Set_Page_Off();
-                    MAINSCR::Draw_Main_Screen_For_Zooming();
+                    MAINSCR::Draw_Main_Screen_For_Zooming(owner);
                 } else {
                     video::Set_Page_Off();
                     MAINSCR::Draw_Main_Screen(owner);

@@ -268,7 +268,7 @@ namespace MULTPLAY {
             } else if (input_field == MOX::mp_screen->field_id_load_game) {
                 bool proceed = true;
                 MOX::current_screen = SCREEN_MULTI_PLAYER;
-                if (Get_Valid_MP_Save_Games(valid_saves) != 0) {
+                if (Get_Valid_MP_Save_Games(owner, valid_saves) != 0) {
                     if (MOX::settings.multi_player_game_type == 3) {
                         if (Warning_Box_Has_Opponent_Pressed(owner) == 0) {
                             proceed = false;
@@ -429,14 +429,14 @@ namespace MULTPLAY {
         }
     }
 
-    int8_t __cdecl Get_Valid_MP_Save_Games(int8_t* valid_types_out) {
+    int8_t Get_Valid_MP_Save_Games(game::s_game& owner, int8_t* valid_types_out) {
         int8_t result;
         const char* warning_msg;
 
         result = Do_Get_Valid_MP_Save_Games(valid_types_out);
         if (result == 0) {
             warning_msg = HAROLD::H_Message(0xf4 /* HESTR_0F4_NO_MULTIPLAYER_SAVED_G */);
-            GENDRAW::Warning_Box(warning_msg);
+            GENDRAW::Warning_Box(owner, warning_msg);
         }
 
         return result;
@@ -490,7 +490,7 @@ namespace MULTPLAY {
         LOADSAVE::Get_Star_Date_Strings(dates, MOX::save_game_stardates);
         LOADSAVE::Get_Save_Game_Date_Strings(MOX::save_game_dates);
 
-        if (!MULTPLAY::Add_Load_MP_Game_Screen_Fields()) {
+        if (!MULTPLAY::Add_Load_MP_Game_Screen_Fields(owner)) {
             return -1;
         }
 
@@ -520,7 +520,7 @@ namespace MULTPLAY {
                     } else {
                         const char* fmt = HAROLD::H_Message(0xFD /* HESTR_0FD_SAVE_D_IS_NOT_A_VALID_ */);
                         snprintf(warning_msg, sizeof(warning_msg), fmt, i + 1);
-                        GENDRAW::Warning_Box(warning_msg);
+                        GENDRAW::Warning_Box(owner, warning_msg);
                         result = -1;
                     }
                 }
@@ -591,12 +591,12 @@ namespace MULTPLAY {
         MOX::mp_screen->sel_anim_frame = 0;
     }
 
-    int8_t __cdecl Add_Load_MP_Game_Screen_Fields(void) {
+    int8_t Add_Load_MP_Game_Screen_Fields(game::s_game& owner) {
         int8_t valid_games;
         int16_t y_offset;
         int16_t field_id;
 
-        valid_games = MULTPLAY::Get_Valid_MP_Save_Games(MOX::mp_screen->save_slot_valid);
+        valid_games = MULTPLAY::Get_Valid_MP_Save_Games(owner, MOX::mp_screen->save_slot_valid);
 
         if (valid_games != 0) {
             y_offset = 0;
@@ -671,7 +671,7 @@ namespace MULTPLAY {
 
                     if (strcmp(MOX::settings.net_game_name, netcode::Net_Get_Game_Name(owner, i)) == 0) {
                         snprintf(warning_msg, sizeof(warning_msg), HAROLD::H_Message(0xFF /* HESTR_0FF_S_IS_ALREADY_A_GAME_NA */), MOX::settings.net_game_name);
-                        GENDRAW::Warning_Box(warning_msg);
+                        GENDRAW::Warning_Box(owner, warning_msg);
                         already_exists = true;
                         is_valid = false;
                     }
@@ -1384,7 +1384,7 @@ namespace MULTPLAY {
 
                 fonts::Print(banner_x, text_y, plr->name);
                 if (fonts::Get_String_Width(plr->name) < 152) {
-                    fonts::Print_Right(banner_x + 205, text_y, HACCESS::Race_Name_String(factions::From_Player(plr->id)));
+                    fonts::Print_Right(banner_x + 205, text_y, HACCESS::Race_Name_String(owner.world, factions::From_Player(plr->id)));
                 }
                 banner_active_count++;
             }
@@ -1591,7 +1591,7 @@ namespace MULTPLAY {
                 }
 
                 fonts::Set_Font_Style((uint16_t)(uint8_t)MOX::mp_screen->subscreen_mode, font_colors);
-                char* race_name = HACCESS::Race_Name_String(factions::From_Player(plr->id));
+                char* race_name = HACCESS::Race_Name_String(owner.world, factions::From_Player(plr->id));
                 char buffer[100];
                 snprintf(buffer, sizeof(buffer), MOX::s_fmt_scanned_star_info, plr->name, race_name);
 
@@ -1887,7 +1887,7 @@ namespace MULTPLAY {
             map.cur_map_scale = map.max_map_scale;
         }
 
-        MOX::zoom_count = static_cast<int16_t>(HAROLD::Map_Scale_To_Zoom_Count());
+        MOX::zoom_count = static_cast<int16_t>(HAROLD::Map_Scale_To_Zoom_Count(world));
     }
 
     void __cdecl Hotseat_Draw_Next_Player(game::s_game& owner) {

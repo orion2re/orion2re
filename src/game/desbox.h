@@ -55,13 +55,13 @@ namespace DESBOX {
     void Print_Weapon_Mod_Help_Description(game::s_game& owner, int16_t mod_id);
     // Resolves replacement-list click/help hits and reports the matching row.
     // field_id: Scanned field id from fields::Scan_Input().
-    // target_field: Input field id from fields::Get_Input().
+    // target_field: Input field id from fields::Get_Input.
     // out_field_index: Receives the visible row index when a row is scanned.
     // out_visible_row: Receives the absolute row index for the matched field.
     int16_t __cdecl Scan_Replacement_Fields(int16_t field_id, int16_t target_field, int16_t* out_field_index, int16_t* out_visible_row);
-    void Update_Weapon_Replacement(const game::s_game_state& world, int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx);
+    void Update_Weapon_Replacement(game::s_game& owner, int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx);
     void __cdecl Set_New_Weapon_Modifications(uint16_t* modifications);
-    void Print_Weapon_Modification_Message(const game::s_game_state& world, int16_t mod_idx);
+    void Print_Weapon_Modification_Message(game::s_game& owner, int16_t mod_idx);
     int16_t __cdecl Update_Field_Item_Chosen(int16_t weapon_idx);
     int __cdecl qsort_by_research_cost(const void* a, const void* b);
 

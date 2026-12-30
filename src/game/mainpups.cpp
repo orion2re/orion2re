@@ -894,9 +894,9 @@ namespace MAINPUPS {
         Clear_New_Officer_Slots();
 
         if (on_officer_screen_flag != 0) {
-            Load_New_Officer_Popup_For_Officer_Screen();
+            Load_New_Officer_Popup_For_Officer_Screen(world);
         } else {
-            Load_New_Officer_Popup();
+            Load_New_Officer_Popup(world);
         }
 
         Do_Popup_Setup(owner, star_idx, anims[10]);
@@ -1114,7 +1114,7 @@ namespace MAINPUPS {
         g_officer = officer_idx;
 
         Clear_New_Officer_Slots();
-        Load_Officer_Gains_Level_Popup();
+        Load_Officer_Gains_Level_Popup(owner.world);
         Do_Popup_Setup(owner, star_handle, anims[10]);
 
         fields::Deactivate_Auto_Function();
@@ -1692,23 +1692,23 @@ namespace MAINPUPS {
         return selection_result;
     }
 
-    void __cdecl Load_New_Officer_Popup() {
+    void Load_New_Officer_Popup(const game::s_game_state& world) {
         allocate::Push_Block(MOX::screen_seg);
 
         anims[10] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x30, MOX::screen_seg);
         anims[12] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x31, MOX::screen_seg);
         anims[13] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x32, MOX::screen_seg);
-        anims[11] = OFFICER::Load_Officer_Picture(legacy_world::Encode_Player_Slot(popup_player), g_officer, MOX::screen_seg, 0, 0);
+        anims[11] = OFFICER::Load_Officer_Picture(world, legacy_world::Encode_Player_Slot(popup_player), g_officer, MOX::screen_seg, 0, 0);
 
         OFFICER::Load_Officer_Skill_Icons(MOX::screen_seg);
     }
 
-    void __cdecl Load_New_Officer_Popup_For_Officer_Screen() {
+    void Load_New_Officer_Popup_For_Officer_Screen(const game::s_game_state& world) {
         allocate::Push_Block(MOX::screen_seg);
         anims[10] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x39, MOX::screen_seg);
         anims[12] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x3A, MOX::screen_seg);
         anims[13] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x3B, MOX::screen_seg);
-        anims[11] = OFFICER::Load_Officer_Picture(legacy_world::Encode_Player_Slot(popup_player), g_officer, MOX::screen_seg, 0, 0);
+        anims[11] = OFFICER::Load_Officer_Picture(world, legacy_world::Encode_Player_Slot(popup_player), g_officer, MOX::screen_seg, 0, 0);
         if (on_officer_screen_flag == 0) {
             OFFICER::Load_Officer_Skill_Icons(MOX::screen_seg);
         }
@@ -2543,12 +2543,12 @@ namespace MAINPUPS {
         return game::NO_STAR;
     }
 
-    void __cdecl Load_Officer_Gains_Level_Popup() {
+    void Load_Officer_Gains_Level_Popup(const game::s_game_state& world) {
         allocate::Push_Block(MOX::screen_seg);
 
         anims[10] = (s_animation_header*)farload::Far_Reload_Next(COLONY::MAINPUPS_LBX, 0x33, MOX::screen_seg);
 
-        anims[11] = OFFICER::Load_Officer_Picture(
+        anims[11] = OFFICER::Load_Officer_Picture(world,
             MOX::Legacy_Local_Player_Slot(),
             MAINPUPS::g_officer,
             MOX::screen_seg,

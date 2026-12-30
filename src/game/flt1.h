@@ -45,7 +45,7 @@ namespace FLT1 {
      * @param scanned_icon_idx Receives the hovered icon index, or -1.
      * @param clicked_icon_idx Receives the clicked icon index, or -1.
      */
-    int16_t __cdecl Scan_Small_Ship_Icons(int16_t scanned_field_id, int16_t clicked_field_id, int16_t* scanned_icon_idx, int16_t* clicked_icon_idx);
+    int16_t Scan_Small_Ship_Icons(const game::s_game_state& world, int16_t scanned_field_id, int16_t clicked_field_id, int16_t* scanned_icon_idx, int16_t* clicked_icon_idx);
 
     void __cdecl Allocate_Fltscrn_Next_Screen_Seg();
 

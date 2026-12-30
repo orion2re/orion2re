@@ -288,7 +288,7 @@ namespace CMBTDRW1 {
             MOX::detail_fleet_icon_seg = (s_animation_header*)farload::Far_Reload_Next("flticons.lbx", race, MOX::screen_seg);
         } else {
             int16_t mode = is_editable ? 0 : 2;
-            MOX::detail_fleet_icon_seg = (s_animation_header*)OFFICER::Load_Officer_Picture(0, leader_slots::Encode(MOX::global_combat_data.officer_id), MOX::screen_seg, 0, mode);
+            MOX::detail_fleet_icon_seg = (s_animation_header*)OFFICER::Load_Officer_Picture(world, 0, leader_slots::Encode(MOX::global_combat_data.officer_id), MOX::screen_seg, 0, mode);
         }
 
         fields::Mark_Fields();
@@ -1380,7 +1380,7 @@ namespace CMBTDRW1 {
         fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 1);
     }
 
-    int16_t __cdecl Board_Popup(int16_t min_val, int16_t max_val, char* msg, int16_t* out_val) {
+    int16_t Board_Popup(game::s_game& owner, int16_t min_val, int16_t max_val, char* msg, int16_t* out_val) {
         int16_t result = 1;
         int16_t done = 0;
 
@@ -1401,7 +1401,7 @@ namespace CMBTDRW1 {
         Draw_Main_Combat_Screen();
         fields::Draw_Visible_Fields_Back();
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Deactivate_Auto_Function();
         fields::Assign_Auto_Function(Draw_Board_Popup, 1);
         fields::Clear_Fields();
@@ -1416,11 +1416,11 @@ namespace CMBTDRW1 {
 
         video::Set_Page_Off();
         Draw_Board_Popup();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
         while (!done) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             fields::Scan_Input();
 
             if (input == btn_capture) {
@@ -1449,7 +1449,7 @@ namespace CMBTDRW1 {
             if (!done) {
                 video::Set_Page_Off();
                 Draw_Board_Popup();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
         }
 
@@ -1457,7 +1457,7 @@ namespace CMBTDRW1 {
         fields::Clear_Fields();
         fields::Assign_Auto_Function(Draw_Main_Combat_Screen, 1);
         Refresh_Combat_Screen_Full();
-        COMBAT1::Assign_Combat_Grids(game::current_state, MOX::cur_ship);
+        COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
 
         *out_val = g_var;
 

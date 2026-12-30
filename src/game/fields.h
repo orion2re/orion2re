@@ -392,7 +392,6 @@ namespace fields {
 
     void __cdecl Assign_Auto_Function(MOX2::action_func_t fn, int16_t delay);
 
-    int16_t __cdecl Get_Input();
     int16_t Get_Input(game::s_game& owner);
 
     void __cdecl Enable_Mouse_Wait();

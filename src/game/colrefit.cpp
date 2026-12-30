@@ -207,7 +207,7 @@ namespace COLREFIT {
 
             if (ship) {
                 if (ship->d.picture_num == 44) {
-                    GENDRAW::Help(ESTRINGS::E_Strings(0x23F));
+                    GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23F));
                     COLONY::full_draw = 1;
                 } else {
                     const auto colony = world.colonies.find(COLONY::screen_colony_id);
@@ -235,11 +235,11 @@ namespace COLREFIT {
                                 return key;
                             }
                         } else {
-                            GENDRAW::Help(ESTRINGS::E_Strings(0x23D));
+                            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23D));
                             COLONY::full_draw = 1;
                         }
                     } else {
-                        GENDRAW::Help(ESTRINGS::E_Strings(0x23E));
+                        GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x23E));
                         COLONY::full_draw = 1;
                     }
                 }
@@ -559,7 +559,7 @@ namespace COLREFIT {
                     esc = 1;
                     return -3;
                 }
-                GENDRAW::Help(ESTRINGS::E_Strings(0x323));
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x323));
                 esc = 0;
             }
             if (*selected_field_id + fields[design_idx + 5] == 0) {

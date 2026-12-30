@@ -75,7 +75,7 @@ namespace COLONY {
                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 return true;
             }
-            GENDRAW::Help(invalid);
+                    GENDRAW::Message_Box(owner, invalid);
         }
         return false;
     }
@@ -373,7 +373,7 @@ namespace COLONY {
             }
         }
 
-        Reset_Field_Mode();
+        Reset_Field_Mode(owner);
         fields::Clear_Fields();
         FAKEBUTS::Clear_Fake_Buttons();
         fields::Deactivate_Auto_Function();
@@ -425,7 +425,7 @@ namespace COLONY {
         const auto officer_idx = leader_slots::Encode(world.stars.at(COLONY::star_handle).officer_id[MOX::local_player.id]);
 
         if (officer_idx != -1) {
-            c_anims[30] = OFFICER::Load_Officer_Picture(
+            c_anims[30] = OFFICER::Load_Officer_Picture(world,
                 (int32_t)MOX::Legacy_Local_Player_Slot(),
                 (int16_t)officer_idx,
                 MOX::screen_seg,
@@ -747,29 +747,29 @@ namespace COLONY {
 
         if (quote.status == purchase::already_bought) {
             if (!production::Refund_Purchase(world, colony_idx, player)) {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_HAVE_ALREADY_BOUGHT_THIS_PRODUCT));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_HAVE_ALREADY_BOUGHT_THIS_PRODUCT));
                 COLONY::Show_Colony_Screen();
             }
             return;
         }
 
         if (quote.status == purchase::blockaded) {
-            GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_WHILE_THIS_STAR_IS_BLOCKADED));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_WHILE_THIS_STAR_IS_BLOCKADED));
             COLONY::Show_Colony_Screen();
             return;
         }
 
         if (quote.status == purchase::continuous) {
-            GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_HOUSING_OR_TRADE_GOODS_AS_THEY_ARE_SETTINGS_NOT_SPECIFIC_ITEMS));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_CANNOT_BUY_HOUSING_OR_TRADE_GOODS_AS_THEY_ARE_SETTINGS_NOT_SPECIFIC_ITEMS));
             COLONY::Show_Colony_Screen();
             return;
         }
 
         if (quote.status == purchase::no_product || quote.status == purchase::no_gain) {
             if (quote.status == purchase::no_gain) {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_CANNOT_SPEND_BCS_TO_GET_THIS_FASTER_THAN_IN_A_SINGLE_TURN));
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_CANNOT_SPEND_BCS_TO_GET_THIS_FASTER_THAN_IN_A_SINGLE_TURN));
             } else {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_YOU_HAVE_NO_PRODUCT_SELECTED_TO_BUY));
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_YOU_HAVE_NO_PRODUCT_SELECTED_TO_BUY));
             }
             COLONY::Show_Colony_Screen();
             return;
@@ -786,9 +786,9 @@ namespace COLONY {
             if (quote.status == purchase::unaffordable) {
                 const auto short_by = static_cast<int16_t>(uint16_t(quote.cost) - uint16_t(world.players.at(player.id).bc));
                 snprintf(buf, sizeof(buf), ESTRINGS::E_Strings(ESTR_YOU_CANNOT_AFFORD_THIS_INCREASE_IN_PRODUCTION_YOU_ARE_SHORT_BY_D_BC), short_by);
-                GENDRAW::Help(buf);
+                GENDRAW::Message_Box(owner, buf);
             } else {
-                GENDRAW::Help(ESTRINGS::E_Strings(ESTR_PURCHASING_FAILED_UNEXPECTEDLY_PLEASE_TELL_ERIC));
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_PURCHASING_FAILED_UNEXPECTEDLY_PLEASE_TELL_ERIC));
             }
             COLONY::Show_Colony_Screen();
         }
@@ -1091,7 +1091,7 @@ namespace COLONY {
 
         if (colony_fields[5] == field_val) {
             if (cheats != 0) {
-                Do_Cheats();
+                Do_Cheats(owner);
                 Show_Colony_Screen();
                 return 1;
             }
@@ -1138,7 +1138,7 @@ namespace COLONY {
         if (colony_fields[6] == field_val || _shortcut_previous_colony == field_val) {
             game::id_colony new_colony = Get_Next_Colony(world, colony_handle, 0);
             if (new_colony != colony_handle) {
-                Set_Colony_Screen_To_New_Colony(world, new_colony);
+                Set_Colony_Screen_To_New_Colony(owner, new_colony);
                 return 0;
             }
         } else if (colony_fields[20] == field_val) {
@@ -1157,7 +1157,7 @@ namespace COLONY {
         } else if (colony_fields[7] == field_val || _shortcut_next_colony == field_val) {
             game::id_colony new_colony = Get_Next_Colony(world, colony_handle, 1);
             if (new_colony != colony_handle) {
-                Set_Colony_Screen_To_New_Colony(world, new_colony);
+                Set_Colony_Screen_To_New_Colony(owner, new_colony);
                 return 0;
             }
         } else if (colony_fields[2] == field_val || _shortcut_return == field_val) {

@@ -22,7 +22,7 @@ namespace NEXTTURN {
         return winner;
     }
 
-    void Do_Autosave(const game::s_game& owner) {
+    void Do_Autosave(game::s_game& owner) {
         int32_t autosave_interval = 1;
 
         if (MOX::game_type == 2 || MOX::game_type == 3) {

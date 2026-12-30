@@ -487,7 +487,7 @@ DOCTEST_TEST_CASE("reload requests before resource initialization are ignored") 
     DOCTEST_CHECK(CONFIG_REFRESH::Resource_Reload_Pending());
     CONFIG_REFRESH::Resources_Unloaded();
     DOCTEST_CHECK_FALSE(CONFIG_REFRESH::Resource_Reload_Pending());
-    CONFIG_REFRESH::Reload_Resources_Between_Screens();
+    CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
 }
 
 DOCTEST_TEST_CASE("real resources switch repeatedly without consuming screen storage or renaming saves") {
@@ -514,7 +514,7 @@ DOCTEST_TEST_CASE("real resources switch repeatedly without consuming screen sto
         CONFIG_REFRESH::Request_Resource_Reload();
         CONFIG_REFRESH::Request_Resource_Reload();
         DOCTEST_REQUIRE(CONFIG_REFRESH::Resource_Reload_Pending());
-        CONFIG_REFRESH::Reload_Resources_Between_Screens();
+        CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
         DOCTEST_CHECK_FALSE(CONFIG_REFRESH::Resource_Reload_Pending());
         DOCTEST_CHECK(MOX::screen_seg == screen);
         DOCTEST_CHECK(allocate::Get_Max_Block_Space(screen) == capacity);
@@ -544,7 +544,7 @@ DOCTEST_TEST_CASE("real resources switch repeatedly without consuming screen sto
         memset(screen, 0xCD, capacity);
         DOCTEST_CHECK(((char*)MOX::main_game_button_seg)[0] == expected);
         void* art = MOX::main_game_button_seg;
-        CONFIG_REFRESH::Reload_Resources_Between_Screens();
+        CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
         DOCTEST_CHECK(MOX::main_game_button_seg == art);
         DOCTEST_CHECK(((uint8_t*)screen)[0] == 0xCD);
     }
@@ -586,11 +586,11 @@ DOCTEST_TEST_CASE("all mod mount and priority transitions reload strings and art
     for (const auto& source : cases) {
         fixture.Mount(source.mods);
         CONFIG_REFRESH::Request_Resource_Reload();
-        CONFIG_REFRESH::Reload_Resources_Between_Screens();
+        CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
         for (const auto& target : cases) {
             fixture.Mount(target.mods);
             CONFIG_REFRESH::Request_Resource_Reload();
-            CONFIG_REFRESH::Reload_Resources_Between_Screens();
+            CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
             DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == target.expected);
             DOCTEST_CHECK(((char*)MOX::main_game_button_seg)[0] == target.expected);
             DOCTEST_CHECK(game::current_state.leaders[0].title[0] == target.expected);
@@ -637,7 +637,7 @@ DOCTEST_TEST_CASE("saved mods and canonical launch restoration refresh resources
     DOCTEST_CHECK(loaded);
     CONFIG_REFRESH::Resources_Loaded();
     CONFIG_REFRESH::Request_Resource_Reload();
-    CONFIG_REFRESH::Reload_Resources_Between_Screens();
+    CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
     DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'B');
     config::s_config_state saved;
     DOCTEST_REQUIRE(config::Initialize_Tracked_Defaults(&saved));
@@ -651,14 +651,14 @@ DOCTEST_TEST_CASE("saved mods and canonical launch restoration refresh resources
             &diagnostic));
         DOCTEST_REQUIRE(CONFIG_REFRESH::Resource_Reload_Pending());
         DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'B');
-        CONFIG_REFRESH::Reload_Resources_Between_Screens();
+        CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
         DOCTEST_CHECK(COLSUM::print_research_value == COLSUM::RESEARCH_VALUE_CLASSIC);
         DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'M');
         DOCTEST_CHECK(((char*)MOX::main_game_button_seg)[0] == 'M');
 
         DOCTEST_REQUIRE(config::Restore_Launch_Config(game::current_game, &diagnostic));
         DOCTEST_REQUIRE(CONFIG_REFRESH::Resource_Reload_Pending());
-        CONFIG_REFRESH::Reload_Resources_Between_Screens();
+        CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
         DOCTEST_CHECK(COLSUM::print_research_value == COLSUM::RESEARCH_VALUE_CLASSIC);
         DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'B');
         DOCTEST_CHECK(((char*)MOX::main_game_button_seg)[0] == 'B');
@@ -848,16 +848,16 @@ DOCTEST_TEST_CASE("colony auto-select preserves a remembered orbit owned by the 
     state.colonies[12].owner = legacy_world::Decode_Player_Slot(MOX::Legacy_Local_Player_Slot());
     state.colonies[4].owner = legacy_world::Decode_Player_Slot(MOX::Legacy_Local_Player_Slot());
 
-    HACCESS::Set_All_Colony_Auto_Select_Flags();
+    HACCESS::Set_All_Colony_Auto_Select_Flags(game::current_state);
     DOCTEST_CHECK(selected == 1);
-    DOCTEST_CHECK(HACCESS::Last_Colony_Selected(0, game::id_player{0}) == game::id_colony{12});
+    DOCTEST_CHECK(HACCESS::Last_Colony_Selected(game::current_state, 0, game::id_player{0}) == game::id_colony{12});
 
     // A foreign colony in record 0 is not owned by player 0.
     test_planets::Record(remembered.id).colony_id = game::id_colony{0};
     state.colonies[0].owner = legacy_world::Decode_Player_Slot(1);
-    HACCESS::Set_All_Colony_Auto_Select_Flags();
+    HACCESS::Set_All_Colony_Auto_Select_Flags(game::current_state);
     DOCTEST_CHECK(selected == 3);
-    DOCTEST_CHECK(HACCESS::Last_Colony_Selected(0, game::id_player{0}) == game::id_colony{4});
+    DOCTEST_CHECK(HACCESS::Last_Colony_Selected(game::current_state, 0, game::id_player{0}) == game::id_colony{4});
 }
 
 DOCTEST_TEST_CASE("session settings recover missing and short files without losing live choices") {
@@ -1054,7 +1054,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
     DOCTEST_REQUIRE(config::Load_Startup_Config(game::current_game, "orion2re.cfg", "base_game", &effective, &loaded, &diagnostic));
     CONFIG_REFRESH::Resources_Loaded();
     CONFIG_REFRESH::Request_Resource_Reload();
-    CONFIG_REFRESH::Reload_Resources_Between_Screens();
+    CONFIG_REFRESH::Reload_Resources_Between_Screens(world);
     constexpr int8_t saved_history_btns = 0x05; // History tab, with two graphs selected.
     world.players[0].history_btns = saved_history_btns;
     world.rules.game_difficulty = GAME_DIFFICULTY_HARD;
@@ -1159,7 +1159,7 @@ DOCTEST_TEST_CASE("multiplayer file load restores reservations without rewriting
         DOCTEST_CHECK(world.colonies.at(founded).owner == game::id_player{0});
     }
     DOCTEST_CHECK(CONFIG_REFRESH::Resource_Reload_Pending());
-    CONFIG_REFRESH::Reload_Resources_Between_Screens();
+    CONFIG_REFRESH::Reload_Resources_Between_Screens(world);
     DOCTEST_CHECK_FALSE(CONFIG_REFRESH::Resource_Reload_Pending());
     DOCTEST_CHECK(ESTRINGS::E_Strings(126)[0] == 'B');
     if (from_popup) warning = FILEDEF::Consume_Load_Warning();
@@ -1783,7 +1783,7 @@ DOCTEST_TEST_CASE("original filename placeholder is replaced by the mod percenta
     for (bool mod : {false, true, false, true}) {
         fixture.Mount(mod);
         CONFIG_REFRESH::Request_Resource_Reload();
-        CONFIG_REFRESH::Reload_Resources_Between_Screens();
+        CONFIG_REFRESH::Reload_Resources_Between_Screens(game::current_state);
         DOCTEST_CHECK(strcmp(ESTRINGS::E_Strings(126),
                           mod ? "%sResearch: %s%d%%" : "????.lbx") == 0);
         COLSUM::Load_Colsum_Strings();

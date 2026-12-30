@@ -108,9 +108,9 @@ namespace MAINPUPS {
     void __cdecl Add_Tax_Rate_Fields();
     void __cdecl Eric_Pop_Fields();
 
-    void __cdecl Load_New_Officer_Popup_For_Officer_Screen();
+    void Load_New_Officer_Popup_For_Officer_Screen(const game::s_game_state& world);
 
-    void __cdecl Load_New_Officer_Popup();
+    void Load_New_Officer_Popup(const game::s_game_state& world);
 
     void __cdecl Update_Random_New_Officer_Fields();
 
@@ -217,7 +217,7 @@ namespace MAINPUPS {
 
     void __cdecl Add_Officer_Gains_Level_Fields();
 
-    void __cdecl Load_Officer_Gains_Level_Popup();
+    void Load_Officer_Gains_Level_Popup(const game::s_game_state& world);
 
     void __cdecl Update_Officer_Gains_Level_Fields();
 

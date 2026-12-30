@@ -851,7 +851,7 @@ namespace DESIGN {
         if (design_computer_replacement_field == clicked_field) {
             if (N_Replacements_For_Generic_Item(TECH_APPLICATION_TYPE_COMPUTER) == 0) {
                 const char* msg = HAROLD::H_Message(HESTR_050_YOU_MAY_NOT_UPGRADE_TH);
-                GENDRAW::Warning_Box(msg);
+                GENDRAW::Warning_Box(owner, msg);
             } else {
                 MOX::design_screen_replacement_item = MOX::design->computer_type;
                 MOX::design_screen_replacement_type = TECH_APPLICATION_TYPE_COMPUTER;
@@ -867,7 +867,7 @@ namespace DESIGN {
         if (design_shield_replacement_field == clicked_field) {
             if (Has_Damper_Field()) {
                 const char* msg = HAROLD::H_Message(HESTR_051_YOU_MAY_NOT_PLACE_SHIE);
-                GENDRAW::Warning_Box(msg);
+                GENDRAW::Warning_Box(owner, msg);
                 return;
             }
 
@@ -883,7 +883,7 @@ namespace DESIGN {
                 *out_status = 99;
             } else {
                 const char* msg = HAROLD::H_Message(HESTR_052_YOU_MAY_NOT_UPGRADE_TH);
-                GENDRAW::Warning_Box(msg);
+                GENDRAW::Warning_Box(owner, msg);
             }
         }
     }

@@ -70,7 +70,7 @@ namespace COLONY {
     void Col_Calc_Wrapper(game::s_game_state&, game::id_colony) {
     }
 
-    void __cdecl Reset_Field_Mode() {
+    void Reset_Field_Mode(game::s_game&) {
     }
 }
 
@@ -81,7 +81,7 @@ namespace ESTRINGS {
 }
 
 namespace GENDRAW {
-    void __cdecl Help(const char*) {
+    void Message_Box(game::s_game&, const char*) {
         ++TEST_COLMOVE::help_call_count;
     }
 

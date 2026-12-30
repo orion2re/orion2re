@@ -13,19 +13,11 @@ namespace HACCESS {
         return 0;
     }
 
-    int16_t __cdecl Ship_Icon_Star_Id(int16_t ship_icon_idx) {
-        return Ship_Icon_Star_Id(game::current_state, ship_icon_idx);
-    }
-
     int16_t Ship_Icon_Star_Id(const game::s_game_state& world, int16_t ship_icon_idx) {
         int16_t node_idx = MOX::ship_icon[ship_icon_idx].node_idx;
         int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
 
         return game::Ship_Orbit_Row(world, ship_slots::At(world, ship_idx).position);
-    }
-
-    game::owner_slot __cdecl Ship_Owner(int16_t ship_idx) {
-        return Ship_Owner(game::current_state, ship_idx);
     }
 
     game::owner_slot Ship_Owner(const game::s_game_state& world, int16_t ship_idx) {
@@ -130,7 +122,7 @@ namespace HACCESS {
         return state.stars.contains(destination) ? destination : game::NO_STAR;
     }
 
-    void __cdecl Set_Colony_Auto_Select_For_Star(int16_t star_idx, game::id_player player, game::id_planet* out_planet_idx) {
+    void Set_Colony_Auto_Select_For_Star(game::s_game_state& world, int16_t star_idx, game::id_player player, game::id_planet* out_planet_idx) {
         game::id_colony colony_found = game::NO_COLONY;
         bool found = false;
         *out_planet_idx = game::NO_PLANET;
@@ -141,16 +133,16 @@ namespace HACCESS {
                 break;
             }
 
-            const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[i];
             if (planet_idx != game::NO_PLANET) {
                 *out_planet_idx = planet_idx;
-                game::id_colony colony_idx = game::current_state.planets.at(planet_idx).colony_id;
+                game::id_colony colony_idx = world.planets.at(planet_idx).colony_id;
 
                 if (colony_idx != game::NO_COLONY) {
                     colony_found = colony_idx;
                     // Check if colony belongs to the player and is not an outpost
-                    if (game::current_state.colonies.at(colony_idx).outpost_flag == 0 && game::current_state.colonies.at(colony_idx).owner == player) {
-                        game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).last_planet_selected[player.id] = (int8_t)i;
+                    if (world.colonies.at(colony_idx).outpost_flag == 0 && world.colonies.at(colony_idx).owner == player) {
+                        world.stars.at(game::Star_Key_At_Row(world, star_idx)).last_planet_selected[player.id] = (int8_t)i;
                         found = true;
                     } else {
                         colony_found = game::NO_COLONY;
@@ -264,26 +256,26 @@ namespace HACCESS {
         return MOX::temp_string;
     }
 
-    game::id_colony __cdecl Last_Colony_Selected(int16_t star_idx, game::id_player player) {
+    game::id_colony Last_Colony_Selected(game::s_game_state& world, int16_t star_idx, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return game::NO_COLONY;
         auto colony_id = game::NO_COLONY;
         auto planet_idx = game::NO_PLANET;
 
-        int8_t last_sel_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).last_planet_selected[player.id];
+        int8_t last_sel_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).last_planet_selected[player.id];
 
         if (last_sel_idx >= 0 && last_sel_idx < 5) {
-            planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[last_sel_idx];
+            planet_idx = world.stars.at(game::Star_Key_At_Row(world, star_idx)).orbit_planet_ids[last_sel_idx];
         }
 
-        if (game::current_state.planets.contains(planet_idx)) {
-            colony_id = game::current_state.planets.at(planet_idx).colony_id;
+        if (world.planets.contains(planet_idx)) {
+            colony_id = world.planets.at(planet_idx).colony_id;
         }
 
-        if (!game::current_state.colonies.contains(colony_id) || game::current_state.colonies.at(colony_id).owner != player) {
-            Set_Colony_Auto_Select_For_Star(star_idx, player, &planet_idx);
+        if (!world.colonies.contains(colony_id) || world.colonies.at(colony_id).owner != player) {
+            Set_Colony_Auto_Select_For_Star(world, star_idx, player, &planet_idx);
 
-            if (game::current_state.planets.contains(planet_idx)) {
-                return game::current_state.planets.at(planet_idx).colony_id;
+            if (world.planets.contains(planet_idx)) {
+                return world.planets.at(planet_idx).colony_id;
             }
             return game::NO_COLONY;
         }
@@ -310,9 +302,8 @@ namespace HACCESS {
         }
     }
 
-    void __cdecl Clear_All_Star_Relocations(game::id_player player) {
+    void Clear_All_Star_Relocations(game::s_game_state& state, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
-        auto& state = game::current_state;
         for (auto& [id, star] : state.stars) {
             auto& destination = star.relocate_ship_to[player.id];
             if (state.stars.contains(destination)) destination = game::NO_STAR;
@@ -325,39 +316,11 @@ namespace HACCESS {
         return MOX::temp_string;
     }
 
-    int16_t __cdecl Design_Weapon(game::id_player player, int16_t design_idx, int16_t weapon_idx) {
-        return game::current_state.players.at(player.id).ship_designs[design_idx].ship_weapon[weapon_idx].type;
-    }
-
-    int8_t __cdecl Design_Weapon_Count(game::id_player player, int16_t design_idx, int16_t weapon_idx) {
-        return game::current_state.players.at(player.id).ship_designs[design_idx].ship_weapon[weapon_idx].count;
-    }
-
-    uint16_t __cdecl Design_Weapon_Specials(game::id_player player, int16_t design_idx, int16_t weapon_idx) {
-        return game::current_state.players.at(player.id).ship_designs[design_idx].ship_weapon[weapon_idx].specials;
-    }
-
-    int8_t __cdecl Design_Weapon_Firing_Arc(game::id_player player, int16_t design_idx, int16_t weapon_idx) {
-        return game::current_state.players.at(player.id).ship_designs[design_idx].ship_weapon[weapon_idx].firing_arc;
-    }
-
-    int8_t __cdecl Design_Weapon_Ammo(game::id_player player, int16_t design_idx, int16_t weapon_idx) {
-        return game::current_state.players.at(player.id).ship_designs[design_idx].ship_weapon[weapon_idx].ammo;
-    }
-
-    int8_t __cdecl Design_Picture_Num(game::id_player player, int16_t design_idx) {
-        return game::current_state.players.at(player.id).ship_designs[design_idx].picture_num;
-    }
-
     game::id_ship Fleet_Movement_Ship_Key(const game::s_game_state& world, int16_t icon_idx) {
         if (icon_idx < 0 || icon_idx >= MOX::fleet_box.count || icon_idx >= std::ssize(MOX::fleet_movement_icon)) return game::NO_SHIP;
         const auto node = MOX::fleet_movement_icon[icon_idx].ship_node_idx;
         if (node < 0 || node >= std::ssize(MOX::ship_node)) return game::NO_SHIP;
         return game::Ship_Key_At_Slot(world, MOX::ship_node[node].ship_idx);
-    }
-
-    game::owner_slot __cdecl Ship_Stack_Owner(int16_t stack_idx) {
-        return HACCESS::Ship_Owner(MOX::ship_node[stack_idx].ship_idx);
     }
 
     game::owner_slot Ship_Stack_Owner(const game::s_game_state& world, int16_t stack_idx) {
@@ -396,10 +359,10 @@ namespace HACCESS {
         return i;
     }
 
-    char* __cdecl Race_Name_String(game::owner_slot owner) {
+    char* Race_Name_String(const game::s_game_state& world, game::owner_slot owner) {
         char local_buffer[20];
 
-        Race_Name(owner, local_buffer, sizeof(local_buffer));
+        Race_Name(world, owner, local_buffer, sizeof(local_buffer));
 
         strlcpy(MOX::temp_string, local_buffer, sizeof(MOX::temp_string));
 
@@ -436,11 +399,6 @@ namespace HACCESS {
             }
         }
         return -1;
-    }
-
-    int16_t __cdecl N_Colonies_At_Star(int16_t star_index, game::id_player owner_filter) {
-        const auto& state = game::current_state;
-        return N_Colonies_At_Star(state, game::Star_Key_At_Row(state, star_index), owner_filter);
     }
 
     int16_t N_Colonies_At_Star(const game::s_game_state& state, game::id_star star, game::id_player owner_filter) {
@@ -515,10 +473,6 @@ namespace HACCESS {
         return ship_slots::At(world, ship_idx).y;
     }
 
-    bool Player_Can_Order_Ship(game::id_player player, const s_ship_data* ship) {
-        return Player_Can_Order_Ship(game::current_state, player, ship);
-    }
-
     bool Player_Can_Order_Ship(const game::s_game_state& world, game::id_player player, const s_ship_data* ship) {
         return ship && player.id < MAX_PLAYERS && factions::Player(ship->owner) == player &&
             SHIPMOVE::Can_Order_Ship(world, *ship);
@@ -573,20 +527,16 @@ namespace HACCESS {
         return keys;
     }
 
-    bool __cdecl Player_Has_Tech(int16_t tech_idx, game::id_player player) {
-        return player.id < MAX_PLAYERS && game::current_state.players[player.id].tech_applications[tech_idx] == TECH_RESEARCH_STATUS_RESEARCHED;
-    }
-
-    int16_t __cdecl Ship_Stack_Star_Id(int16_t node_idx) {
+    int16_t Ship_Stack_Star_Id(const game::s_game_state& world, int16_t node_idx) {
         int16_t ship_idx = MOX::ship_node[node_idx].ship_idx;
-        return game::Ship_Orbit_Row(game::current_state, ship_slots::At(game::current_state, ship_idx).position);
+        return game::Ship_Orbit_Row(world, ship_slots::At(world, ship_idx).position);
     }
 
-    int16_t __cdecl N_Star_Relocations(game::id_player player) {
+    int16_t N_Star_Relocations(const game::s_game_state& world, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return 0;
         int16_t relocation_count = 0;
 
-        const auto& stars = game::current_state.stars;
+        const auto& stars = world.stars;
         for (const auto& [id, star] : stars) {
             if (stars.contains(star.relocate_ship_to[player.id])) ++relocation_count;
         }
@@ -597,10 +547,6 @@ namespace HACCESS {
     void Clear_Star_Relocation(game::s_game_state& state, game::id_star source, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
         if (auto star = state.stars.find(source); star != state.stars.end()) star->second.relocate_ship_to[player.id] = game::NO_STAR;
-    }
-
-    game::id_player __cdecl Orion_Owner() {
-        return Orion_Owner(game::current_state);
     }
 
     game::id_player Orion_Owner(const game::s_game_state& state) {
@@ -647,10 +593,6 @@ namespace HACCESS {
         return false;
     }
 
-    void __cdecl Race_Name(game::owner_slot owner, char* race_name_out, uint32_t race_name_out_size) {
-        Race_Name(game::current_state, owner, race_name_out, race_name_out_size);
-    }
-
     void Race_Name(const game::s_game_state& world, game::owner_slot owner, char* race_name_out, uint32_t race_name_out_size) {
         if (race_name_out == nullptr || race_name_out_size == 0) {
             return;
@@ -665,18 +607,18 @@ namespace HACCESS {
         }
     }
 
-    void __cdecl Set_All_Colony_Auto_Select_Flags() {
-        for (auto& [star_id, star_record] : game::current_state.stars) {
+    void Set_All_Colony_Auto_Select_Flags(game::s_game_state& world) {
+        for (auto& [star_id, star_record] : world.stars) {
             bool found_valid = false;
             int8_t last_selected = star_record.last_planet_selected[MOX::Legacy_Local_Player_Slot()];
 
             if (last_selected >= 0 && last_selected < 5) {
                 const auto id = star_record.orbit_planet_ids[last_selected];
-                const auto planet = game::current_state.planets.find(id);
-                if (planet != game::current_state.planets.end()) {
+                const auto planet = world.planets.find(id);
+                if (planet != world.planets.end()) {
                     const auto colony_id = planet->second.colony_id;
-                    found_valid = game::current_state.colonies.contains(colony_id) &&
-                        legacy_world::Encode_Player_Slot(game::current_state.colonies.at(colony_id).owner) == MOX::Legacy_Local_Player_Slot();
+                    found_valid = world.colonies.contains(colony_id) &&
+                        legacy_world::Encode_Player_Slot(world.colonies.at(colony_id).owner) == MOX::Legacy_Local_Player_Slot();
                 }
             }
 
@@ -684,9 +626,9 @@ namespace HACCESS {
                 for (int16_t slot = 0; slot < 5; ++slot) {
                     const auto planet_idx = star_record.orbit_planet_ids[slot];
                     if (planet_idx != game::NO_PLANET) {
-                        const auto colony_id = game::current_state.planets.at(planet_idx).colony_id;
-                        if (game::current_state.colonies.contains(colony_id)) {
-                            s_colony* colony = &game::current_state.colonies.at(colony_id);
+                        const auto colony_id = world.planets.at(planet_idx).colony_id;
+                        if (world.colonies.contains(colony_id)) {
+                            const s_colony* colony = &world.colonies.at(colony_id);
                             if (colony->outpost_flag == 0) {
                                 if (legacy_world::Encode_Player_Slot(colony->owner) == (int8_t)MOX::Legacy_Local_Player_Slot()) {
                                     star_record.last_planet_selected[MOX::Legacy_Local_Player_Slot()] = (int8_t)slot;
@@ -729,13 +671,13 @@ namespace HACCESS {
         }
     }
 
-    void __cdecl Build_Saved_Ship_Array() {
+    void Build_Saved_Ship_Array(const game::s_game_state& world) {
         MOX::fleet_box_ship_ids.clear();
 
         if ((MOX::ship_stack_count > 0) && (MOX::fleet_box.count > 0)) {
             for (int16_t saved_ship_idx = 0; saved_ship_idx < MOX::fleet_box.count; ++saved_ship_idx) {
                 const int32_t ship_node_idx = MOX::fleet_movement_icon[saved_ship_idx].ship_node_idx;
-                const auto key = game::Ship_Key_At_Slot(game::current_state, MOX::ship_node[ship_node_idx].ship_idx);
+                const auto key = game::Ship_Key_At_Slot(world, MOX::ship_node[ship_node_idx].ship_idx);
                 if (key != game::NO_SHIP) MOX::fleet_box_ship_ids.insert(key);
             }
         }

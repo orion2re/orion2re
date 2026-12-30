@@ -443,7 +443,7 @@ namespace CMBTDRW1 {
 }
 
 namespace BEAMS {
-    void Beam_SFX(const game::s_game_state&,
+    void Beam_SFX(game::s_game&,
         int16_t, int16_t, int16_t, int16_t, int16_t, int16_t,
         s_beam_fx_entry*, int16_t
     ) {
@@ -465,7 +465,7 @@ namespace CMBTFIR2 {
         50, 20, 0, 10, 20, 50, 100, 0, 80, 80, 10, 30, 0, 15,
     };
 
-    int16_t __cdecl Damage_From_Ship_Exploding(int16_t ship_idx) {
+    int16_t Damage_From_Ship_Exploding(game::s_game&, int16_t ship_idx) {
         explosion_damage_source = ship_idx;
         return 42;
     }

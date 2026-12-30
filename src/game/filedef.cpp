@@ -63,7 +63,7 @@ namespace FILEDEF {
         return written && closed;
     }
 
-    bool Save_Game(const game::s_game& owner, int16_t slot_index) {
+    bool Save_Game(game::s_game& owner, int16_t slot_index) {
         uint32_t random_seed = owner.world.random_seed;
 
         HAROLD::Save_Mouse_List();
@@ -81,7 +81,7 @@ namespace FILEDEF {
         uint8_t* save_buffer = static_cast<uint8_t*>(malloc(SAVEGAME::BUFFER_CAPACITY));
         if (save_buffer == nullptr) {
             char error_message[] = "Error saving game.\n";
-            GENDRAW::Message_Box(error_message);
+            GENDRAW::Message_Box(owner, error_message);
             HAROLD::Restore_Mouse_List();
             return false;
         }
@@ -93,7 +93,7 @@ namespace FILEDEF {
                 MOX::save_game_description[description_slot_index].description,
                 random_seed,
                 &save_error)) {
-            GENDRAW::Warning_Box(save_error.c_str());
+            GENDRAW::Warning_Box(owner, save_error.c_str());
             free(save_buffer);
             HAROLD::Restore_Mouse_List();
             return false;
@@ -103,7 +103,7 @@ namespace FILEDEF {
 
         if (fp == nullptr) {
             char error_message[] = "Error saving game.\n";
-            GENDRAW::Message_Box(error_message);
+            GENDRAW::Message_Box(owner, error_message);
             free(save_buffer);
             HAROLD::Restore_Mouse_List();
             return false;
@@ -119,7 +119,7 @@ namespace FILEDEF {
 
         HAROLD::Restore_Mouse_List();
         if (!written || !closed) {
-            GENDRAW::Message_Box("Error saving game.");
+            GENDRAW::Message_Box(owner, "Error saving game.");
             return false;
         }
         RUSS::Assert_Settings();
@@ -189,7 +189,7 @@ namespace FILEDEF {
         if (!Read_Game_For_Play(
                 owner, &reader, &metadata, &saved_settings, &random_seed, &load_error)) {
             if (!load_error.empty()) {
-                GENDRAW::Warning_Box(load_error.c_str());
+                GENDRAW::Warning_Box(owner, load_error.c_str());
             } else {
                 const char* fmt = nullptr;
                 switch (MOX::settings.language) {
@@ -202,7 +202,7 @@ namespace FILEDEF {
                 if (fmt) {
                     snprintf(error_message, sizeof(error_message), fmt, slot_index + 1);
                 }
-                GENDRAW::Warning_Box(error_message);
+                GENDRAW::Warning_Box(owner, error_message);
             }
             video::Set_Page_Off();
             graphics::Fill(0, 0, 639, 479, 0);
@@ -249,7 +249,7 @@ namespace FILEDEF {
         RUSS::Assert_Settings();
         MAINSCR::Update_Star_Owners(world);
         RUSS::Assert_Settings();
-        HAROLD::Load_Leader_Titles();
+        HAROLD::Load_Leader_Titles(owner.world);
 
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             if (world.players[i].dead_field != 0) {

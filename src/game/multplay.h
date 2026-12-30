@@ -24,7 +24,7 @@ namespace MULTPLAY {
     int16_t Warning_Box_Has_Opponent_Pressed(game::s_game& owner);
 
     /* Fills valid_types_out with multiplayer-compatible save types and returns whether any valid slots exist. */
-    int8_t __cdecl Get_Valid_MP_Save_Games(int8_t* valid_types_out);
+    int8_t Get_Valid_MP_Save_Games(game::s_game& owner, int8_t* valid_types_out);
 
     /* Draws the main multiplayer setup screen. */
     void __cdecl Draw_MP_Setup_Screen();
@@ -39,7 +39,7 @@ namespace MULTPLAY {
     void Change_MP_Game_Name(game::s_game& owner);
 
     /* Adds the multiplayer load-screen fields and returns whether any valid saves were added. */
-    int8_t __cdecl Add_Load_MP_Game_Screen_Fields();
+    int8_t Add_Load_MP_Game_Screen_Fields(game::s_game& owner);
 
     /* Runs the multiplayer load-game screen and returns the selected slot or -1. */
     int16_t Load_Multi_Player_Game_Screen(game::s_game& owner);

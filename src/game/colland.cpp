@@ -209,7 +209,7 @@ namespace COLLAND {
             timer::Release_Time(1);
         } while (input_result == 0);
 
-        COLONY::Reset_Field_Mode();
+        COLONY::Reset_Field_Mode(owner);
         ::fields::Clear_Fields();
         ::fields::Deactivate_Auto_Function();
 

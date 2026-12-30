@@ -154,7 +154,7 @@ namespace CMBTAI {
         int16_t action_result = 0;
         do {
             int16_t target_idx = Choose_Target(owner.world, MOX::cur_ship);
-            if (fields::Get_Input() == MOX::auto_button) {
+            if (fields::Get_Input(owner) == MOX::auto_button) {
                 Toggle_Auto_Combat_Flags(owner);
             }
 
@@ -171,7 +171,7 @@ namespace CMBTAI {
                 }
             }
 
-            if (fields::Get_Input() == MOX::auto_button) {
+            if (fields::Get_Input(owner) == MOX::auto_button) {
                 Toggle_Auto_Combat_Flags(owner);
             }
 
@@ -270,7 +270,7 @@ namespace CMBTAI {
 
                     video::Set_Page_Off();
                     CMBTDRW1::Draw_Main_Combat_Screen();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     Ai_Stasis_Check(ship->owner);
                     if (advance_weapon) {
                         weapon_idx++;
@@ -295,7 +295,7 @@ namespace CMBTAI {
             }
         }
 
-        if (fields::Get_Input() == MOX::auto_button) {
+        if (fields::Get_Input(owner) == MOX::auto_button) {
             Toggle_Auto_Combat_Flags(owner);
         }
 
@@ -945,7 +945,7 @@ namespace CMBTAI {
                 strlcat(msg_buffer, ship->name, sizeof(msg_buffer));
 
                 palette::Refresh_Palette();
-                GENDRAW::Message_Box(msg_buffer);
+            GENDRAW::Message_Box(owner, msg_buffer);
                 CMBTDRW1::Refresh_Combat_Screen_Full();
             }
         }

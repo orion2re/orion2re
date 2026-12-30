@@ -381,7 +381,7 @@ namespace INITGAME {
 
             // Determine and set the default auto-selection logic for this star
             game::id_planet selected_planet_idx;
-            HACCESS::Set_Colony_Auto_Select_For_Star(star_idx, MOX::local_player, &selected_planet_idx);
+            HACCESS::Set_Colony_Auto_Select_For_Star(world, star_idx, MOX::local_player, &selected_planet_idx);
         }
     }
 

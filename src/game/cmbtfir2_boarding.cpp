@@ -9,7 +9,7 @@ namespace CMBTFIR2 {
         return (int16_t)struct_::Test_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 1);
     }
 
-    int16_t __cdecl Init_Boarding_Action(int16_t unit_idx, int16_t* boarding_choice_out) {
+    int16_t Init_Boarding_Action(game::s_game& owner, int16_t unit_idx, int16_t* boarding_choice_out) {
         char message_buffer[80];
         int16_t boarding_strength;
 
@@ -17,7 +17,7 @@ namespace CMBTFIR2 {
 
         boarding_strength = (MOX::combat_data[unit_idx].marine_count + 1) / 2;
 
-        return CMBTDRW1::Board_Popup(0, boarding_strength, message_buffer, boarding_choice_out);
+        return CMBTDRW1::Board_Popup(owner, 0, boarding_strength, message_buffer, boarding_choice_out);
     }
 
     void Select_Raid_Internal(game::s_game_state& world, int16_t ship_idx, int16_t* raid_type, int16_t* component_idx) {

@@ -214,7 +214,7 @@ namespace RACESEL {
         ERIC::Fast_Fade_In();
 
         while (true) {
-            int16_t input_field = fields::Get_Input();
+            int16_t input_field = fields::Get_Input(owner);
             int16_t scan_idx = fields::Scan_Input();
             displayed_race = scan_idx - field_ids[0];
             if (displayed_race < 0 || displayed_race > 13) {
@@ -228,7 +228,7 @@ namespace RACESEL {
 
                     if (!can_request) {
                         KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
-                        GENDRAW::Message_Box(msg_buffer);
+                        GENDRAW::Message_Box(owner, msg_buffer);
                         video::Set_Page_Back();
                         auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                         animate::Draw(0, 0, anim);
@@ -375,7 +375,7 @@ namespace RACESEL {
                     if (!can_request) {
                         fclose(race_file);
                         KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
-                        GENDRAW::Message_Box(msg_buffer);
+                        GENDRAW::Message_Box(owner, msg_buffer);
                         video::Set_Page_Back();
                         auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
                         animate::Draw(0, 0, anim);
@@ -483,7 +483,7 @@ namespace RACESEL {
         while (true) {
             finished = 0;
             MOX::FULL_DRAW_SCREEN_FLAG = 0;
-            input_id = fields::Get_Input();
+            input_id = fields::Get_Input(owner);
 
             if (input_id != 0) {
                 for (int32_t group_button_index = 0; group_button_index < 0x24; ++group_button_index) {
@@ -492,7 +492,7 @@ namespace RACESEL {
 
                         if (selected_group == 1 && raceopt::option_toggle[9] == 1) {
                             KEN::Ken_Get_Text_Message(0x49, warning_text, sizeof(warning_text));
-                            GENDRAW::Warning_Box(warning_text);
+                            GENDRAW::Warning_Box(owner, warning_text);
                             video::Set_Page_Back();
                             raceopt::Draw_Race_Option_Background();
                             video::Copy_Back_To_Off();
@@ -515,7 +515,7 @@ namespace RACESEL {
 
                                 if (pick_total < raceopt::pick_rules.negative_limit) {
                                     KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
-                                    GENDRAW::Warning_Box(warning_text);
+                                    GENDRAW::Warning_Box(owner, warning_text);
                                     video::Set_Page_Back();
                                     raceopt::Draw_Race_Option_Background();
                                     video::Copy_Back_To_Off();
@@ -545,7 +545,7 @@ namespace RACESEL {
 
                             if (pick_total < raceopt::pick_rules.negative_limit) {
                                 KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
-                                GENDRAW::Warning_Box(warning_text);
+                                GENDRAW::Warning_Box(owner, warning_text);
                                 video::Set_Page_Back();
                                 raceopt::Draw_Race_Option_Background();
                                 video::Copy_Back_To_Off();
@@ -573,7 +573,7 @@ namespace RACESEL {
 
                             if (raceopt::negative_picks < raceopt::pick_rules.negative_limit) {
                                 KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
-                                GENDRAW::Warning_Box(warning_text);
+                                GENDRAW::Warning_Box(owner, warning_text);
                                 video::Set_Page_Back();
                                 raceopt::Draw_Race_Option_Background();
                                 video::Copy_Back_To_Off();
@@ -631,7 +631,7 @@ namespace RACESEL {
                 if (input_id == raceopt::accept) {
                     if (raceopt::picks < 0) {
                         KEN::Ken_Get_Text_Message(0x4B, warning_text, sizeof(warning_text));
-                        GENDRAW::Warning_Box(warning_text);
+                        GENDRAW::Warning_Box(owner, warning_text);
                         video::Set_Page_Back();
                         raceopt::Draw_Race_Option_Background();
                         video::Copy_Back_To_Off();
@@ -862,7 +862,7 @@ namespace RACESEL {
             }
 
             cancel_field_id = fields::Add_Hot_Key("\x1B");
-            const int16_t input_field_id = fields::Get_Input();
+            const int16_t input_field_id = fields::Get_Input(owner);
 
             for (int16_t flag_index = 0; flag_index < MAX_PLAYERS; ++flag_index) {
                 if (field_ids[flag_index] == input_field_id) {
@@ -880,7 +880,7 @@ namespace RACESEL {
                         RACESEL::color_flag[flag_index] = 1;
                     } else {
                         KEN::Ken_Get_Text_Message(0x69, message_text, sizeof(message_text));
-                        GENDRAW::Message_Box(message_text);
+                        GENDRAW::Message_Box(owner, message_text);
                     }
                 }
             }

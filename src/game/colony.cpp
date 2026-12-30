@@ -538,9 +538,9 @@ namespace COLONY {
         }
     }
 
-    bool __cdecl Colonize_Planet(game::id_planet planet_idx) {
-        if (game::current_state.planets.at(planet_idx).colony_id == game::NO_COLONY) {
-            return INITGAME::Init_Colony(game::current_state, game::NO_COLONY,
+    bool Colonize_Planet(game::s_game_state& world, game::id_planet planet_idx) {
+        if (world.planets.at(planet_idx).colony_id == game::NO_COLONY) {
+            return INITGAME::Init_Colony(world, game::NO_COLONY,
                 planet_idx, MOX::local_player) != game::NO_COLONY;
         }
 
@@ -970,7 +970,7 @@ namespace COLONY {
             char* planet_name = HACCESS::Get_Planet_Name(world, colony->planet_id);
             char* format = ESTRINGS::E_Strings(ESTR_S_JUST_COLONIZED_PLACE_YOUR_ORDERS_FOR_FUTURE_PRODUCTION);
             snprintf(buffer, sizeof(buffer), format, planet_name);
-            GENDRAW::Help(buffer);
+            GENDRAW::Message_Box(owner, buffer);
             Show_Colony_Screen();
             colony->just_produced = COLONY_PRODUCTION_NONE;
             return;
@@ -980,7 +980,7 @@ namespace COLONY {
             char* planet_name = HACCESS::Get_Planet_Name(world, colony->planet_id);
             char* format = ESTRINGS::E_Strings(ESTR_S_JUST_CONQUERED_PLACE_YOUR_ORDERS_FOR_FUTURE_PRODUCTION);
             snprintf(buffer, sizeof(buffer), format, planet_name);
-            GENDRAW::Help(buffer);
+            GENDRAW::Message_Box(owner, buffer);
             Show_Colony_Screen();
             colony->just_produced = COLONY_PRODUCTION_NONE;
             return;
@@ -990,7 +990,7 @@ namespace COLONY {
             char* planet_name = HACCESS::Get_Planet_Name(world, colony->planet_id);
             char* format = ESTRINGS::E_Strings(ESTR_S_JUST_LIBERATED_PLACE_YOUR_ORDERS_FOR_FUTURE_PRODUCTION);
             snprintf(buffer, sizeof(buffer), format, planet_name);
-            GENDRAW::Help(buffer);
+            GENDRAW::Message_Box(owner, buffer);
             Show_Colony_Screen();
             colony->just_produced = COLONY_PRODUCTION_NONE;
             return;
@@ -1000,7 +1000,7 @@ namespace COLONY {
         char* planet_name = HACCESS::Get_Planet_Name(world, colony->planet_id);
         char* format = ESTRINGS::E_Strings(ESTR_S_FINISHED_BUILDING_S_PLACE_YOUR_ORDERS_FOR_FUTURE_PRODUCTION);
         snprintf(buffer, sizeof(buffer), format, planet_name, selection_name);
-        GENDRAW::Help(buffer);
+        GENDRAW::Message_Box(owner, buffer);
         Show_Colony_Screen();
         colony->just_produced = COLONY_PRODUCTION_NONE;
     }
@@ -1021,10 +1021,6 @@ namespace COLONY {
             std::move(std::begin(queue) + 1, std::end(queue), std::begin(queue));
             queue[std::size(queue) - 1] = COLONY_PRODUCTION_NONE;
         }
-    }
-
-    void __cdecl Fix_Colony_Queue(game::id_colony colony_idx) {
-        Fix_Colony_Queue(game::current_state.colonies.at(colony_idx));
     }
 
     void __cdecl Defragment_Colony_Queue(game::id_colony colony_idx) {
@@ -1066,27 +1062,29 @@ namespace COLONY {
         }
     }
 
-    void __cdecl Reset_Field_Mode() {
-        int16_t unemployed_index = COLMOVE::Get_First_Unemployed(game::current_state, COLONY::colony_handle);
+    void Reset_Field_Mode(game::s_game& owner) {
+        auto& world = owner.world;
+        int16_t unemployed_index = COLMOVE::Get_First_Unemployed(world, COLONY::colony_handle);
 
         if (unemployed_index != -1) {
             if (COLONY::field_mode == 1) {
-                COLMOVE::Clear_Cluster(game::current_state);
+                COLMOVE::Clear_Cluster(world);
             } else if (COLONY::field_mode == 2) {
-                COLONY::Drop_Military(game::current_state);
+                COLONY::Drop_Military(owner);
             }
 
-            COLONY::Col_Calc_Wrapper(game::current_state, COLONY::colony_handle);
+            COLONY::Col_Calc_Wrapper(world, COLONY::colony_handle);
         }
 
         COLONY::field_mode = 0;
     }
 
-    void Drop_Military(game::s_game_state& world) {
+    void Drop_Military(game::s_game& owner) {
+        auto& world = owner.world;
         char* help_text;
 
         help_text = ESTRINGS::E_Strings(ESTR_NO_SHIPS_IN_THIS_HALF_FINISHED_GAME_AND_NO_INTERFACE_FOR_PUTTING_THIS_GUY_ON_ONE);
-        GENDRAW::Help(help_text);
+        GENDRAW::Message_Box(owner, help_text);
 
         Show_Colony_Screen();
 
@@ -1094,7 +1092,7 @@ namespace COLONY {
 
         Clear_Move_Military();
         Col_Calc_Wrapper(world, COLONY::colony_handle);
-        Reset_Field_Mode();
+        Reset_Field_Mode(owner);
     }
 
     void Show_Food_Production(game::s_game& owner, game::id_colony colony_idx) {
@@ -1412,7 +1410,7 @@ namespace COLONY {
                 if (*p_clicked_id == job_fields[i]) {
                     int16_t pop_index = Get_Selected_Pop(world, i);
                     if (pop_index != -1) {
-                        Pickup_Colonists(world, pop_index);
+                        Pickup_Colonists(owner, pop_index);
                         *p_clicked_id = 0;
                     }
                 }
@@ -1449,7 +1447,8 @@ namespace COLONY {
         }
     }
 
-    void Set_Colony_Screen_To_New_Colony(game::s_game_state& world, game::id_colony colony_idx) {
+    void Set_Colony_Screen_To_New_Colony(game::s_game& owner, game::id_colony colony_idx) {
+        auto& world = owner.world;
         Cleanup_Colony_Queue(world, colony_handle);
 
         const auto planet_idx = world.colonies.at(colony_idx).planet_id;
@@ -1457,7 +1456,7 @@ namespace COLONY {
         MOX::screen_star_id = world.planets.at(planet_idx).star_id;
         screen_colony_id = colony_idx;
 
-        Reset_Field_Mode();
+        Reset_Field_Mode(owner);
         fields::Clear_Fields();
         FAKEBUTS::Clear_Fake_Buttons();
         fields::Deactivate_Auto_Function();
@@ -1487,7 +1486,7 @@ namespace COLONY {
 
                 if (!quote) {
                     char* help_text = ESTRINGS::E_Strings(0x243);
-                    GENDRAW::Help(help_text);
+                    GENDRAW::Message_Box(owner, help_text);
                     Restore_Control();
                     Restore_Control();
                 } else {
@@ -1515,9 +1514,10 @@ namespace COLONY {
         }
     }
 
-    void Pickup_Colonists(game::s_game_state& world, int16_t colonists) {
+    void Pickup_Colonists(game::s_game& owner, int16_t colonists) {
+        auto& world = owner.world;
         field_mode = 1;
-        COLMOVE::Get_Cluster(world, colony_handle, colonists);
+        COLMOVE::Get_Cluster(owner, colony_handle, colonists);
         full_draw = 1;
         Col_Calc_Wrapper(world, colony_handle);
     }
@@ -1692,7 +1692,7 @@ namespace COLONY {
                                 COLONY::screen_colony_id = col_idx;
 
                                 COLONY::Cleanup_Colony_Queue(world, COLONY::colony_handle);
-                                COLONY::Reset_Field_Mode();
+                                COLONY::Reset_Field_Mode(owner);
                                 fields::Clear_Fields();
                                 FAKEBUTS::Clear_Fake_Buttons();
                                 fields::Deactivate_Auto_Function();
@@ -1742,14 +1742,15 @@ namespace COLONY {
             MAINPUPS::Build_Generic_Planet_Or_Colony_Description_String_Formatted(owner.world, COLONY::planet_display_handle, description, sizeof(description));
             COLONY::drawing_display = 0;
             COLONY::planet_display_handle = game::NO_PLANET;
-            GENDRAW::Help(description);
+            GENDRAW::Message_Box(owner, description);
             COLONY::Restore_Control();
         }
 
         return 1;
     }
 
-    void __cdecl Do_Cheats() {
+    void Do_Cheats(game::s_game& owner) {
+        auto& world = owner.world;
         char input_buf[20];
 
         // Copy menu title into buffer
@@ -1772,9 +1773,9 @@ namespace COLONY {
         if (strcasecmp(input_buf, ESTRINGS::E_Strings(ESTR_P)) == 0) {
             uint16_t production_spent;
 
-            memcpy(&production_spent, &game::current_state.colonies.at(COLONY::colony_handle).production_spent, sizeof(production_spent));
+            memcpy(&production_spent, &world.colonies.at(COLONY::colony_handle).production_spent, sizeof(production_spent));
             production_spent += 100;
-            memcpy(&game::current_state.colonies.at(COLONY::colony_handle).production_spent, &production_spent, sizeof(production_spent));
+            memcpy(&world.colonies.at(COLONY::colony_handle).production_spent, &production_spent, sizeof(production_spent));
 
             COLONY::full_draw = 1;
         }
@@ -1782,9 +1783,9 @@ namespace COLONY {
         if (strcasecmp(input_buf, ESTRINGS::E_Strings(ESTR_Q)) == 0) {
             uint16_t production_spent;
 
-            memcpy(&production_spent, &game::current_state.colonies.at(COLONY::colony_handle).production_spent, sizeof(production_spent));
+            memcpy(&production_spent, &world.colonies.at(COLONY::colony_handle).production_spent, sizeof(production_spent));
             production_spent += 10000;
-            memcpy(&game::current_state.colonies.at(COLONY::colony_handle).production_spent, &production_spent, sizeof(production_spent));
+            memcpy(&world.colonies.at(COLONY::colony_handle).production_spent, &production_spent, sizeof(production_spent));
 
             COLONY::full_draw = 1;
             return;
@@ -1792,20 +1793,20 @@ namespace COLONY {
 
         if (strcasecmp(input_buf, ESTRINGS::E_Strings(ESTR_C1)) == 0) {
             if (COLONY::drawing_display == 2) {
-                if (!COLONY::Colonize_Planet(COLONY::planet_display_handle)) {
-                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_PLANET_ALREADY_COLONIZED));
+                if (!COLONY::Colonize_Planet(world, COLONY::planet_display_handle)) {
+                    GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_PLANET_ALREADY_COLONIZED));
                     COLONY::Restore_Control();
                     return;
                 }
             }
         } else if (strcasecmp(input_buf, ESTRINGS::E_Strings(ESTR_F)) == 0) {
-            game::current_state.players.at(MOX::local_player.id).n_freighters += 5;
+            world.players.at(MOX::local_player.id).n_freighters += 5;
             return;
         } else if (strcasecmp(input_buf, ESTRINGS::E_Strings(ESTR_B)) == 0) {
-            game::current_state.players.at(MOX::local_player.id).bc += 100;
+            world.players.at(MOX::local_player.id).bc += 100;
             return;
         } else {
-            COLONY::Col_Calc_Wrapper(game::current_state, COLONY::colony_handle);
+            COLONY::Col_Calc_Wrapper(world, COLONY::colony_handle);
         }
     }
 
@@ -1848,7 +1849,7 @@ namespace COLONY {
                     const auto player = MOX::local_player;
                     const auto quote = production::Quote_Building_Scrap(world, colony, player, static_cast<int16_t>(bldg_id), production::e_scrap::surface);
                     if (!quote) {
-                        GENDRAW::Help(ESTRINGS::E_Strings(0x243));
+                        GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x243));
                         Show_Colony_Screen();
                         return;
                     }
@@ -1909,7 +1910,7 @@ namespace COLONY {
         COLONY::scanned_military = -1;
 
         if (COLONY::field_mode == 2 && *input_field != 0) {
-            COLONY::Drop_Military(owner.world);
+            COLONY::Drop_Military(owner);
             *input_field = 0;
         }
 

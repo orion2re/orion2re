@@ -377,7 +377,7 @@ namespace FLT1 {
         }
 
         if (MOX::scanned_small_ship > -1) {
-            OFFICER::Print_Galmap_Scanned_Ship(MOX::scanned_small_ship);
+            OFFICER::Print_Galmap_Scanned_Ship(owner.world, MOX::scanned_small_ship);
         }
 
         if (MOX::small_ship_stack_ptr > -1) {
@@ -525,7 +525,7 @@ namespace FLT1 {
                 relocate_button_mode = 0;
                 mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
             } else if (input == (int16_t)0xFBAF) {
-                HACCESS::Clear_All_Star_Relocations(MOX::local_player);
+                HACCESS::Clear_All_Star_Relocations(world, MOX::local_player);
                 char msg_buf_76[200];
                 strlcpy(msg_buf_76, HAROLD::H_Message(0x76), sizeof(msg_buf_76));
                 HAROLD::User_Box(owner, &MOX::draw_fleet_screen_to_back, msg_buf_76, 0);
@@ -576,7 +576,7 @@ namespace FLT1 {
                     } else {
                         if (const auto first_ship_entry = world.ships.find(First_Selected_Ship(world)); first_ship_entry != world.ships.end()) {
                             auto* first_ship = &first_ship_entry->second;
-                            if (HACCESS::Player_Can_Order_Ship(MOX::local_player, first_ship)) {
+                            if (HACCESS::Player_Can_Order_Ship(world, MOX::local_player, first_ship)) {
                                 FLT2::Fltscrn_Move_Ships(owner, clicked_star_id);
                             } else {
                                 Cant_Order_Ship_Message(owner, first_ship);
@@ -593,7 +593,7 @@ namespace FLT1 {
                 }
             }
 
-            int16_t ret_small = Scan_Small_Ship_Icons(scan_val.full, input, &hovered_icon_idx, &clicked_icon_idx);
+            int16_t ret_small = Scan_Small_Ship_Icons(world, scan_val.full, input, &hovered_icon_idx, &clicked_icon_idx);
             if (ret_small == 0) {
                 MOX::draw_fleet_screen_to_back = 1;
                 MOX::scroll_bar->thumb_center_y = MOX::scroll_bar->track_len_px;
@@ -737,7 +737,7 @@ namespace FLT1 {
             EVANHELP::Set_Fleet_Screen_Help_List(MOX::n_fltscrn_big_icons_added);
 
             if (MOX::fix_palette != 0) {
-                FLT2::Fix_Palette(owner, HACCESS::Ship_Owner(MOX::ship_node[MOX::ship_stack_start[MOX::small_ship_stack_ptr]].ship_idx));
+                FLT2::Fix_Palette(owner, HACCESS::Ship_Owner(world, MOX::ship_node[MOX::ship_stack_start[MOX::small_ship_stack_ptr]].ship_idx));
             }
 
             if (exit_flag == 0) {
@@ -770,7 +770,7 @@ namespace FLT1 {
         MOX::reloaded_ship_palette = 0;
     }
 
-    int16_t __cdecl Scan_Small_Ship_Icons(int16_t scanned_field_id, int16_t clicked_field_id, int16_t* scanned_icon_idx, int16_t* clicked_icon_idx) {
+    int16_t Scan_Small_Ship_Icons(const game::s_game_state& world, int16_t scanned_field_id, int16_t clicked_field_id, int16_t* scanned_icon_idx, int16_t* clicked_icon_idx) {
         int16_t result = -1;
         bool found = false;
 
@@ -783,7 +783,7 @@ namespace FLT1 {
             }
             if (MOX::ship_icon[i].stack_id == clicked_field_id) {
                 result = 0;
-                SHIPS::Overlapped_Ship_Icon_Button(&i, 7, 4);
+                SHIPS::Overlapped_Ship_Icon_Button(world, &i, 7, 4);
                 *clicked_icon_idx = i;
                 MOX::small_ship_stack_ptr = HACCESS::Ship_Stack_From_Ship_Icon(i);
                 Restore_Current_Fleet_Summary();

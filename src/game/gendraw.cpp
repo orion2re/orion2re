@@ -17,20 +17,8 @@ namespace GENDRAW {
 
     static void Message_Box_Exploding(game::s_game& owner, const char* text);
 
-    void __cdecl Message_Box(const char* text) {
-        Message_Box(game::current_game, text);
-    }
-
     void Message_Box(game::s_game& owner, const char* text) {
         TEXTBOX::Do_Text_Box(owner, nullptr, text, 0);
-    }
-
-    void __cdecl Help(const char* message) {
-        Message_Box(message);
-    }
-
-    void __cdecl Warning_Box(const char* message) {
-        Warning_Box(game::current_game, message);
     }
 
     void Warning_Box(game::s_game& owner, const char* message) {

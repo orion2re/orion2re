@@ -643,7 +643,7 @@ namespace FLEETPOP {
         }
 
         if (rebuild_saved_ship_array) {
-            HACCESS::Build_Saved_Ship_Array();
+            HACCESS::Build_Saved_Ship_Array(world);
         }
 
         int16_t visible_icon_end =

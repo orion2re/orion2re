@@ -27,10 +27,6 @@ namespace HAROLD {
         return has_colony;
     }
 
-    uint8_t __cdecl N_Planets_In_System(int16_t star_idx) {
-        return N_Planets_In_System(game::current_state, star_idx);
-    }
-
     uint8_t N_Planets_In_System(const game::s_game_state& state, int16_t star_idx) {
         uint8_t count = 0;
 
@@ -69,24 +65,6 @@ namespace HAROLD {
         }
 
         memcpy(out_name, lbx_name, sizeof("HERODATA.LBX"));
-    }
-
-    /** Returns whether the star's name matches Orion. */
-    bool __cdecl Star_Is_Orion(int16_t star_idx) {
-        const char* orion_str = HOMEGEN::s_Orion;
-        const char* star_name = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).name;
-
-        for (int i = 0; i < 6; ++i) {
-            if (star_name[i] != orion_str[i]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** Returns whether the star's spectral class falls in the habitable range. */
-    bool __cdecl Habitable_Spectral_Class(int16_t star_idx) {
-        return game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).spectral_class < STAR_CLASS_BLACK_HOLE;
     }
 
     /** Returns whether the system contains outposts but no full colonies. */
@@ -170,10 +148,6 @@ namespace HAROLD {
         return ((int32_t)value * (int32_t)MOX::cur_map_scale) / 10;
     }
 
-    uint8_t __cdecl N_Satellites(int16_t star_index) {
-        return N_Satellites(game::current_state, star_index);
-    }
-
     uint8_t N_Satellites(const game::s_game_state& state, int16_t star_index) {
         uint8_t count = 0;
 
@@ -212,10 +186,6 @@ namespace HAROLD {
         }
 
         return unique_count;
-    }
-
-    void __cdecl Set_Wormhole_Id(int16_t star_idx, uint8_t* star_bitmap) {
-        Set_Wormhole_Id(game::current_state, star_idx, star_bitmap);
     }
 
     void Set_Wormhole_Id(game::s_game_state& state, int16_t star_idx, const uint8_t* star_bitmap) {
@@ -293,14 +263,6 @@ namespace HAROLD {
         state.stars.at(state.star_order[star_idx]).wormhole_star_id = game::NO_STAR;
     }
 
-    bool __cdecl Empty_System(int16_t star_idx) {
-        return N_Satellites(star_idx) == 0;
-    }
-
-    bool __cdecl Is_Home_Star(int16_t star_idx) {
-        return Home_Player_At_Star(star_idx) != game::NO_PLAYER;
-    }
-
     int16_t N_Food_Planets_In_System(const game::s_game_state& state, int16_t system_index) {
         int16_t food_planet_count = 0;
 
@@ -321,12 +283,12 @@ namespace HAROLD {
         return food_planet_count;
     }
 
-    void __cdecl Set_Player_Font_Style(game::owner_slot owner, bool apply_selected_color_offset) {
+    void Set_Player_Font_Style(const game::s_game_state& world, game::owner_slot owner, bool apply_selected_color_offset) {
         s_colors style;
 
         int16_t style_idx = Zoom_Level_Font_Style();
 
-        Get_Player_Font_Colors(owner, style_idx, &style, apply_selected_color_offset);
+        Get_Player_Font_Colors(world, owner, style_idx, &style, apply_selected_color_offset);
 
         fonts::Set_Font_Style(style_idx, &style);
     }
@@ -405,14 +367,14 @@ namespace HAROLD {
         return world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_colony.test(player);
     }
 
-    bool __cdecl Player_Has_Jumpgate(game::id_player player, int16_t star_idx) {
-        const auto jumpgate_bits = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).has_jumpgate;
+    bool Player_Has_Jumpgate(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
+        const auto jumpgate_bits = world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_jumpgate;
 
         return jumpgate_bits.test(player);
     }
 
-    bool __cdecl Player_Has_Stargate(game::id_player player, int16_t star_idx) {
-        const auto stargate_bits = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).has_stargate;
+    bool Player_Has_Stargate(const game::s_game_state& world, game::id_player player, int16_t star_idx) {
+        const auto stargate_bits = world.stars.at(game::Star_Key_At_Row(world, star_idx)).has_stargate;
 
         return stargate_bits.test(player);
     }
@@ -441,10 +403,6 @@ namespace HAROLD {
     /**
      * Finds the player whose home planet is in the specified star system.
      */
-    game::id_player __cdecl Home_Player_At_Star(int16_t star_idx) {
-        return Home_Player_At_Star(game::current_state, star_idx);
-    }
-
     game::id_player Home_Player_At_Star(const game::s_game_state& state, int16_t star_idx) {
         auto found = game::NO_PLAYER;
 
@@ -467,11 +425,6 @@ namespace HAROLD {
         return found;
     }
 
-    int16_t __cdecl Planet_Type(int16_t star_idx, int16_t star_planet) {
-        const auto planet_idx = game::current_state.stars.at(game::Star_Key_At_Row(game::current_state, star_idx)).orbit_planet_ids[star_planet];
-        return (int16_t)game::current_state.planets.at(planet_idx).planet_type;
-    }
-
     /**
      * Calculates how many colonies each player owns in a specific star system.
      *
@@ -480,10 +433,6 @@ namespace HAROLD {
      * @param total_count Pointer to variable that receives the number of unique players owning colonies in this system.
      * @param have_contact If true, only counts owners that the current player has diplomatic contact with.
      */
-    void __cdecl Colony_Owners(int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact) {
-        Colony_Owners(game::current_state, star_idx, player_counts, total_count, have_contact);
-    }
-
     void Colony_Owners(const game::s_game_state& world, int16_t star_idx, int16_t* player_counts, int16_t* total_count, bool have_contact) {
         *total_count = 0;
         for (int i = 0; i < MAX_PLAYERS; ++i) {
@@ -546,10 +495,6 @@ namespace HAROLD {
      * @param size The number of elements in the list.
      * @param use_clock If non-zero, uses clock() % size for indices; otherwise uses Random_(size) - 1.
      */
-    void __cdecl Randomize_List(int16_t* list, int16_t size, uint8_t use_clock) {
-        Randomize_List(game::current_state, list, size, use_clock);
-    }
-
     void Randomize_List(game::s_game_state& state, int16_t* list, int16_t size, uint8_t use_clock) {
         // The number of shuffle iterations is 1.5 * size
         int32_t iterations = (static_cast<int32_t>(size) * 3) / 2;
@@ -624,7 +569,7 @@ namespace HAROLD {
         }
     }
 
-    void __cdecl Load_Leader_Titles() {
+    void Load_Leader_Titles(game::s_game_state& world) {
         if (MOX::screen_seg != NULL) {
             char lbx_filename[20];
             Get_Officer_Data_LBX_Name(lbx_filename);
@@ -642,8 +587,7 @@ namespace HAROLD {
 
                 if (record_ptr != nullptr) {
                     char* src_title = (char*)record_ptr + 15;
-                    auto& state = game::current_state;
-                    char* dest_title = state.leaders.at(i).title;
+                    char* dest_title = world.leaders.at(i).title;
 
                     while ((*dest_title++ = *src_title++) != '\0');
                 }
@@ -651,10 +595,6 @@ namespace HAROLD {
                 allocate::Pop_Block(MOX::screen_seg);
             }
         }
-    }
-
-    bool __cdecl Contact_With_Player(game::id_player player, game::id_player target) {
-        return Contact_With_Player(game::current_state, player, target);
     }
 
     bool Contact_With_Player(const game::s_game_state& world, game::id_player player, game::id_player target) {
@@ -741,10 +681,6 @@ namespace HAROLD {
         }
 
         return winner;
-    }
-
-    game::id_player __cdecl Star_Owner(int16_t star_idx, game::id_player viewer) {
-        return Star_Owner(game::current_state, star_idx, viewer);
     }
 
     game::id_player Star_Owner(const game::s_game_state& world, int16_t star_idx, game::id_player viewer) {
@@ -882,12 +818,8 @@ namespace HAROLD {
         return default_galaxy_size;
     }
 
-    bool __cdecl Has_Massive_Star_Count() {
-        return MAP_SCALE::Uses_Extended_Scaling_(std::ssize(game::current_state.stars), ORIGINAL_MAX_STARS);
-    }
-
-    int16_t __cdecl Map_Scale_Star_Size_To_Zoom_Level(int16_t star_idx) {
-        return Map_Scale_Star_Size_To_Zoom_Level(game::current_state, star_idx);
+    static bool Has_Massive_Star_Count(const game::s_game_state& world) {
+        return MAP_SCALE::Uses_Extended_Scaling_(std::ssize(world.stars), ORIGINAL_MAX_STARS);
     }
 
     int16_t Map_Scale_Star_Size_To_Zoom_Level(const game::s_game_state& world, int16_t star_idx) {
@@ -913,8 +845,8 @@ namespace HAROLD {
         return MAP_SCALE::Classic_Zoom_Level_For_Scale_(scale, max_zoom);
     }
 
-    int16_t __cdecl Map_Scale_To_Zoom_Count() {
-        if (Has_Massive_Star_Count()) {
+    int16_t Map_Scale_To_Zoom_Count(const game::s_game_state& world) {
+        if (Has_Massive_Star_Count(world)) {
             return MAP_SCALE::Extended_Zoom_Level_For_Scale_(
                 MOX::cur_map_scale,
                 MOX::max_map_scale,
@@ -932,7 +864,7 @@ namespace HAROLD {
         }
     }
 
-    int16_t __cdecl Increment_Zoom_Count_With_Limit() {
+    int16_t Increment_Zoom_Count_With_Limit(const game::s_game_state& world) {
         int32_t next_zoom = (int32_t)MOX::zoom_count + 1;
 
         if (next_zoom >= (int32_t)MOX::max_zoom_count) {
@@ -941,7 +873,7 @@ namespace HAROLD {
 
         MOX::zoom_count = (int16_t)next_zoom;
 
-        int16_t mapped_zoom = Map_Scale_To_Zoom_Count();
+        int16_t mapped_zoom = Map_Scale_To_Zoom_Count(world);
 
         // Check if the mapped zoom level is lower or equal to the incremented zoom count
         if (mapped_zoom <= MOX::zoom_count) {
@@ -952,10 +884,10 @@ namespace HAROLD {
         return 1;
     }
 
-    int16_t __cdecl Get_Map_Scale(int16_t layer_type) {
+    int16_t Get_Map_Scale(const game::s_game_state& world, int16_t layer_type) {
         int16_t scale;
 
-        if (Has_Massive_Star_Count()) {
+        if (Has_Massive_Star_Count(world)) {
             scale = MAP_SCALE::Extended_Scale_For_Zoom_Level_(
                 MOX::max_map_scale,
                 MOX::max_zoom_count,
@@ -1022,16 +954,7 @@ namespace HAROLD {
     void __cdecl Planet_Data_Screen() {
     }
 
-    int16_t __cdecl N_Player_Ships(game::owner_slot owner) {
-        int16_t ship_count = 0;
-        auto& state = game::current_state;
-        ship_slots::Visit_Records(state, [&](const s_ship_data& ship) {
-            if (ship.owner == owner && ship.status < 3) ++ship_count;
-        });
-        return ship_count;
-    }
-
-    void __cdecl Get_Player_Font_Colors(game::owner_slot owner, int16_t style_idx, s_colors* style_buf, bool apply_selected_color_offset) {
+    void Get_Player_Font_Colors(const game::s_game_state& world, game::owner_slot owner, int16_t style_idx, s_colors* style_buf, bool apply_selected_color_offset) {
         uint8_t base_color_idx = 1;
         uint8_t mode = 0;
         int16_t limit_color = 14;
@@ -1042,7 +965,7 @@ namespace HAROLD {
             mode = 1;
             limit_color = 11;
         } else if (const auto player = factions::Player(owner); player != game::NO_PLAYER) {
-            uint8_t p_color = game::current_state.players[player.id].color;
+            uint8_t p_color = world.players[player.id].color;
             if (p_color == 3) {
                 base_color_idx = 12;
                 mode = 2;

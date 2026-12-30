@@ -297,7 +297,7 @@ namespace BEAMS {
                 }
 
                 Adjust_Shield_Display_Status(&shield_status);
-                Draw_Shield_Hit(owner.world, start_x, start_y, ship_idx, 0, 0, hit_rotation, shield_status);
+                Draw_Shield_Hit(owner, start_x, start_y, ship_idx, 0, 0, hit_rotation, shield_status);
                 Draw_Damage_Message_Queue();
 
                 timer::Release_Time(1);
@@ -489,7 +489,8 @@ namespace BEAMS {
     }
 
     /** Draw the current shield-hit frame for the target ship or planet. */
-    void Draw_Shield_Hit(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx, int16_t is_special, int16_t is_heavy, int16_t hit_rotation, int16_t frame_index) {
+    void Draw_Shield_Hit(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx, int16_t is_special, int16_t is_heavy, int16_t hit_rotation, int16_t frame_index) {
+        const auto& world = owner.world;
         int16_t base_rot = BEAMS::Rot_To_Base_Rot(hit_rotation);
         int16_t rot_method = BEAMS::Rot_To_Rot_Method(hit_rotation);
 
@@ -655,7 +656,7 @@ namespace BEAMS {
         animate::Draw(x, y, sprite1);
 
         allocate::Pop_Block(MOX::screen_seg);
-        fields::Get_Input();
+        fields::Get_Input(owner);
     }
 
     /** Queue a damage popup next to a missile target. */
@@ -1241,7 +1242,8 @@ namespace BEAMS {
      * Drive the full beam-weapon visual sequence for one attack exchange.
      * @param fx_entries Beam effect entries to play in sequence.
      */
-    void Beam_SFX(const game::s_game_state& world, int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target) {
+    void Beam_SFX(game::s_game& owner, int16_t attacker_ship_id, int16_t attacker_x, int16_t attacker_y, int16_t target_id, int16_t target_x, int16_t target_y, s_beam_fx_entry* fx_entries, int16_t is_non_ship_target) {
+        const auto& world = owner.world;
         int16_t current_fx_idx[2] = {0, -1};
         int16_t frame_idx[2] = {0, 0};
         int16_t rand_offsets[6] = {0, 0, 0, 0, 0, 0};
@@ -1459,7 +1461,7 @@ namespace BEAMS {
 
                                             g_firing_reflected_beam_flag = 1;
                                             g_reflection_state_flag = 2;
-                                            Beam_SFX(world, target_id, target_x, target_y, attacker_ship_id, attacker_x, attacker_y, reflected_fx, 0);
+                                            Beam_SFX(owner, target_id, target_x, target_y, attacker_ship_id, attacker_x, attacker_y, reflected_fx, 0);
                                             reflection_field_display_status = 0;
                                             g_firing_reflected_beam_flag = 0;
 
@@ -1538,7 +1540,7 @@ namespace BEAMS {
                         int16_t max_radius = shield_diam / 2;
                         int16_t dx = target_center_x - max_radius;
                         int16_t dy = target_center_y - max_radius;
-                        Draw_Shield_Hit(world, dx, dy, target_id, shield_special != 0, 0, hit_facing, (int16_t)draw_facing);
+                        Draw_Shield_Hit(owner, dx, dy, target_id, shield_special != 0, 0, hit_facing, (int16_t)draw_facing);
                     } else {
                         int16_t shield_size = Ship_Size_To_Shield_Size(MOX::combat_data[target_id].size_class);
                         int16_t shield_diam = shield_diameters[shield_size];
@@ -1551,7 +1553,7 @@ namespace BEAMS {
                         int16_t max_radius = shield_diam / 2;
                         int16_t dx = target_center_x - max_radius;
                         int16_t dy = target_center_y - max_radius;
-                        Draw_Shield_Hit(world, dx, dy, target_id, shield_special != 0, specials, hit_facing, (int16_t)draw_facing);
+                        Draw_Shield_Hit(owner, dx, dy, target_id, shield_special != 0, specials, hit_facing, (int16_t)draw_facing);
                     }
 
                     if (reflection_field_display_status != 0) {
@@ -1616,7 +1618,7 @@ namespace BEAMS {
 
                 Draw_Damage_Message_Queue();
                 timer::Release_Time(1);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 video::Clip_Off();
                 graphics::Reset_Window();
             } while (!bExitLoop);

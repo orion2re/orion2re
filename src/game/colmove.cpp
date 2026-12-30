@@ -23,13 +23,14 @@ namespace COLMOVE {
         COLONY::Reset_Mouse_Picture();
     }
 
-    void Get_Cluster(game::s_game_state& world, game::id_colony colony_idx, int16_t start_pop_idx) {
+    void Get_Cluster(game::s_game& owner, game::id_colony colony_idx, int16_t start_pop_idx) {
+        auto& world = owner.world;
         s_colony* colony = &world.colonies.at(colony_idx);
 
         if (POP::Is_Native(colony->pop[start_pop_idx]) && !native_population_transfer) {
             char* message = ESTRINGS::E_Strings(0x17e /* ESTR_NATIVES_CANNOT_BE_MOVED_TO_ANOTHER_JOB_OR_PLANET */);
-            GENDRAW::Help(message);
-            COLONY::Reset_Field_Mode();
+            GENDRAW::Message_Box(owner, message);
+            COLONY::Reset_Field_Mode(owner);
             return;
         }
 
@@ -101,16 +102,16 @@ namespace COLMOVE {
 
         bool Confirm_Transfer(game::s_game& owner, const s_settler_settle_result& transfer, int16_t moved, int16_t remaining, int& last_warning);
 
-        void Show_Job_Error(e_stop error) {
+        void Show_Job_Error(game::s_game& owner, e_stop error) {
             switch (error) {
                 case e_stop::native_locked:
-                    GENDRAW::Help(ESTRINGS::E_Strings(0x17e)); break;
+                    GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x17e)); break;
                 case e_stop::native_job:
-                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_A_NATIVE_NATIVES_CAN_ONLY_FARM_OR_MINE)); break;
+                    GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_A_NATIVE_NATIVES_CAN_ONLY_FARM_OR_MINE)); break;
                 case e_stop::android_job:
-                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_AN_ANDROID_AND_CANNOT_BE_RECONFIGURED_FOR_ANOTHER_JOB)); break;
+                    GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_THIS_COLONIST_IS_AN_ANDROID_AND_CANNOT_BE_RECONFIGURED_FOR_ANOTHER_JOB)); break;
                 case e_stop::job_full:
-                    GENDRAW::Help(ESTRINGS::E_Strings(ESTR_NO_ROOM_FOR_ANOTHER_COLONIST_IN_THIS_JOB_FIELD)); break;
+                    GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(ESTR_NO_ROOM_FOR_ANOTHER_COLONIST_IN_THIS_JOB_FIELD)); break;
                 default: break;
             }
         }
@@ -247,7 +248,7 @@ namespace COLMOVE {
                 if (moved) ERIC::String_Builder2(message, sizeof(message), lines, ESTRINGS::E_Strings(0x80), (int32_t)moved);
                 TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x1D6), message);
             } else {
-                GENDRAW::Help(ESTRINGS::E_Strings(0xE4));
+                GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0xE4));
             }
             COLONY::Clear_Mouse_Picture();
         }
@@ -274,7 +275,7 @@ namespace COLMOVE {
         auto& world = owner.world;
         const auto source = cluster_colony_n;
         if (!world.colonies.contains(colony_idx)) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x210));
+            GENDRAW::Message_Box(owner, ESTRINGS::E_Strings(0x210));
             return;
         }
         const auto entry = world.colonies.find(source);
@@ -300,7 +301,7 @@ namespace COLMOVE {
                 COLONY::full_draw = 1;
                 return;
             default:
-                Show_Job_Error(result.stop);
+                Show_Job_Error(owner, result.stop);
                 return;
         }
 
@@ -317,18 +318,19 @@ namespace COLMOVE {
 
         if (cluster_colony_n == source && world.colonies.contains(source) && Get_First_Unemployed(world, source) == -1) {
             COLONY::Reset_Mouse_Picture();
-            COLONY::Reset_Field_Mode();
+            COLONY::Reset_Field_Mode(owner);
             cluster_colony_n = game::NO_COLONY;
         }
     }
 
-    uint8_t Give_Colonist_New_Job(game::s_game_state& world, game::id_colony colony_idx, int16_t pop_idx, int16_t new_job, bool inter_colony_transfer) {
+    uint8_t Give_Colonist_New_Job(game::s_game& owner, game::id_colony colony_idx, int16_t pop_idx, int16_t new_job, bool inter_colony_transfer) {
+        auto& world = owner.world;
         auto& colony = world.colonies.at(colony_idx);
         if (pop_idx < 0 || pop_idx >= colony.n_pops || colony.n_pops > MAX_COLONY_POPULATION ||
             new_job < ECON_FOOD || new_job > ECON_RESEARCH) return 0;
         const auto result = Assign_Job(colony, pop_idx, new_job, inter_colony_transfer);
         if (result == e_stop::complete) return 1;
-        Show_Job_Error(result);
+        Show_Job_Error(owner, result);
         return 0;
     }
 

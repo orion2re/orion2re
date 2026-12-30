@@ -951,7 +951,7 @@ namespace RACESCRN {
                                 if (net_cancel_requested == 0) {
                                     if (NETMOX::No_AI_Diplomacy_Allowed() != 0) {
                                         JIM::Get_Text_Message("billtex2.lbx", 27, message_buffer, 80);
-                                        GENDRAW::Message_Box(message_buffer);
+                                        GENDRAW::Message_Box(owner, message_buffer);
                                     } else {
                                         DIP_SCRN::Diplomacy_Screen(owner, target);
                                         NETMOX::Net_End_AI_Diplomacy(owner);
@@ -1001,12 +1001,12 @@ namespace RACESCRN {
                                 net_state = 0;
                                 if (NETMOX::Human_Hit_Next_Turn(target) != 0) {
                                     JIM::Get_Text_Message("billtext.lbx", 55, message_buffer, 80);
-                                    GENDRAW::Message_Box(message_buffer);
+                                    GENDRAW::Message_Box(owner, message_buffer);
                                     NETMOX::Net_End_Human_Diplomacy();
                                 } else {
                                     if (human_rejected != 0) {
                                         JIM::Get_Text_Message("billtext.lbx", 56, message_buffer, 80);
-                                        GENDRAW::Message_Box(message_buffer);
+                                        GENDRAW::Message_Box(owner, message_buffer);
                                         NETMOX::Net_End_Human_Diplomacy();
                                     } else {
                                         if (NETMOX::Net_May_Begin_Human_Diplomacy() != 0) {

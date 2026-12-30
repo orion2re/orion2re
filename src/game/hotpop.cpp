@@ -6,7 +6,7 @@ namespace HOTPOP {
     s_animation_header* hot_pop_background_seg;
     s_animation_header* grid_background[4];
 
-    void __cdecl Fade_Into_Hotseat_Screen() {
+    void Fade_Into_Hotseat_Screen(game::s_game& owner) {
         ERIC::Fast_Fade_Out();
 
         fonts::Load_Palette(11, 0, 255);
@@ -20,7 +20,7 @@ namespace HOTPOP {
         animate::Draw(0, 0, HOTPOP::grid_background[0]);
 
         palette::Clear_Palette_Changes(0, 255);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         ERIC::Fast_Fade_In();
 
@@ -38,7 +38,7 @@ namespace HOTPOP {
         grid_background[3] = (s_animation_header*)farload::Far_Reload_Next(MULTPLAY::s_MULTIGM_LBX, 0x0E, MOX::screen_seg);
     }
 
-    void __cdecl Init_Hotseat_Screen(int16_t* out_join_button_field, int16_t* out_accept_button_field, int16_t* out_cancel_button_field) {
+    void Init_Hotseat_Screen(game::s_game& owner, int16_t* out_join_button_field, int16_t* out_accept_button_field, int16_t* out_cancel_button_field) {
         int16_t base_x;
         int16_t base_y;
         int16_t anim_w;
@@ -47,7 +47,7 @@ namespace HOTPOP {
         HOTPOP::Reload_Hotseat_Screen();
 
         if (HOTPOP::hotseat_human_players > 0) {
-            HOTPOP::Fade_Into_Hotseat_Screen();
+            HOTPOP::Fade_Into_Hotseat_Screen(owner);
         }
 
         fields::Clear_Fields();
@@ -87,7 +87,7 @@ namespace HOTPOP {
         char warning_buf[200];
 
         MOX::hot_seat_flag = 3;
-        Init_Hotseat_Screen(&btn_join, &btn_accept, &btn_cancel);
+        Init_Hotseat_Screen(owner, &btn_join, &btn_accept, &btn_cancel);
 
         center_x = (640 - animate::Get_Width(HOTPOP::hot_pop_background_seg)) / 2;
         center_y = (480 - animate::Get_Height(HOTPOP::hot_pop_background_seg)) / 2;
@@ -102,7 +102,7 @@ namespace HOTPOP {
         struct_::Clear_Structure(temp_player, sizeof(s_player));
 
         do {
-            input = fields::Get_Input();
+            input = fields::Get_Input(owner);
 
             if (HOTPOP::hotseat_human_players == 0) {
                 input = btn_join;
@@ -160,7 +160,7 @@ namespace HOTPOP {
                     HOTPOP::hotseat_human_players++;
                 }
 
-                Init_Hotseat_Screen(&btn_join, &btn_accept, &btn_cancel);
+                Init_Hotseat_Screen(owner, &btn_join, &btn_accept, &btn_cancel);
                 if (MOX::settings.number_of_players == HOTPOP::hotseat_human_players) {
                     exit_code = 2;
                 }
@@ -189,7 +189,7 @@ namespace HOTPOP {
 
             video::Set_Page_Off();
             HOTPOP::Draw_Hotseat_Screen();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
 
         } while (true);
     }

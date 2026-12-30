@@ -80,7 +80,7 @@ namespace NEWGAME {
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
         while (!exit_screen) {
-            int16_t input = fields::Get_Input();
+            int16_t input = fields::Get_Input(owner);
             FAKEBUTS::Evaluate_Click_Thru_Fields(input);
 
             if (input == NEWGAME::fields[6] || input == NEWGAME::fields[7]) {

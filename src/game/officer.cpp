@@ -53,10 +53,10 @@ namespace OFFICER {
     const char s__00551100[1] = "";
 
     namespace {
-        int16_t Displayed_Leader_Count() {
+        int16_t Displayed_Leader_Count(const game::s_game_state& world) {
             int16_t count = 0;
             for (int16_t leader_idx = 0; leader_idx < MAX_LEADERS; ++leader_idx) {
-                if (Leader_Is_Displayed(current_state.leaders.at(leader_idx))) {
+                if (Leader_Is_Displayed(world.leaders.at(leader_idx))) {
                     ++count;
                 }
             }
@@ -76,8 +76,8 @@ namespace OFFICER {
                 0, 450, s__00551100, MOX::officer_dn_button_seg, "]", 0x28);
         }
 
-        void Change_Leader_Page(int16_t direction) {
-            const int16_t leader_count = Displayed_Leader_Count();
+        void Change_Leader_Page(const game::s_game_state& world, int16_t direction) {
+            const int16_t leader_count = Displayed_Leader_Count(world);
             const int16_t last_page = leader_count > 0
                 ? static_cast<int16_t>((leader_count - 1) / LEADERS_PER_PAGE)
                 : 0;
@@ -89,8 +89,8 @@ namespace OFFICER {
                 leader_page = 0;
             }
 
-            Build_Captain_Id_List();
-            Get_Officer_Pictures();
+            Build_Captain_Id_List(world);
+            Get_Officer_Pictures(world);
             EVANHELP::Set_Officer_Screen_Help();
             MOX::officer_selected = -1;
             MOX::officer_scanned = -1;
@@ -425,7 +425,7 @@ namespace OFFICER {
                 return;
             }
 
-            const auto& leader = current_state.leaders.at(leader_idx);
+            const auto& leader = owner.world.leaders.at(leader_idx);
             if (leader.status != -1) {
                 snprintf(
                     message,
@@ -438,8 +438,8 @@ namespace OFFICER {
             }
 
             const int16_t owned = leader.type == LEADER_TYPE_COLONY
-                ? N_Star_Officers_Owned_By_Player(MOX::local_player)
-                : N_Fleet_Officers_Owned_By_Player(MOX::local_player);
+                ? N_Star_Officers_Owned_By_Player(owner.world, MOX::local_player)
+                : N_Fleet_Officers_Owned_By_Player(owner.world, MOX::local_player);
             if (owned >= Leader_Type_Limit()) {
                 const int16_t message_id = leader.type == LEADER_TYPE_COLONY
                     ? HESTR_11E_YOU_CANNOT_HAVE_S_AS_Y
@@ -614,7 +614,7 @@ namespace OFFICER {
 
         if (Is_Fleet_Officer_Screen() && MOX::small_ship_stack_ptr > -1) {
             int16_t ship_id = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
-            KEN::Load_Player_Ship_Palette(owner.world, HACCESS::Ship_Stack_Owner(ship_id));
+            KEN::Load_Player_Ship_Palette(owner.world, HACCESS::Ship_Stack_Owner(owner.world, ship_id));
         }
 
         palstore::Darken_Palette(100);
@@ -697,7 +697,7 @@ namespace OFFICER {
         FLT1::Draw_Fltscrn_Small_Ship_Icons(owner.world);
 
         if (MOX::scanned_small_ship > -1) {
-            Print_Galmap_Scanned_Ship(MOX::scanned_small_ship);
+            Print_Galmap_Scanned_Ship(world, MOX::scanned_small_ship);
         }
 
         if (MOX::small_ship_stack_ptr > -1 && is_fleet_screen) {
@@ -843,7 +843,7 @@ namespace OFFICER {
             MOX::officer_scrn_type = LEADER_TYPE_SHIP;
         }
 
-        Reload_Officer_Screen_Pictures();
+        Reload_Officer_Screen_Pictures(owner);
         SHIPS::Build_Ship_Icons(world);
         FLT::Set_Fltscrn_Small_Ship_Icon_XYs(owner.world, 0x132, 0xEB, 0x13E, 0xA9);
 
@@ -853,7 +853,7 @@ namespace OFFICER {
             }
 
             if (MOX::small_ship_stack_ptr != -1 &&
-                HACCESS::Ship_Stack_Owner(
+                HACCESS::Ship_Stack_Owner(world,
                     MOX::ship_stack_start[MOX::small_ship_stack_ptr]) !=
                     factions::From_Player(MOX::local_player)) {
                 MOX::small_ship_stack_ptr = -1;
@@ -907,9 +907,9 @@ namespace OFFICER {
             int16_t scanned_id = fields::Scan_Input();
 
             if (leaders_no_limit != 0 && input == leader_page_up_btn) {
-                Change_Leader_Page(-1);
+                Change_Leader_Page(world, -1);
             } else if (leaders_no_limit != 0 && input == leader_page_down_btn) {
-                Change_Leader_Page(1);
+                Change_Leader_Page(world, 1);
             }
 
             if (cancel_btn == input) {
@@ -942,7 +942,7 @@ namespace OFFICER {
 
             if (officer_button_mode == -1) {
                 int16_t scanned_ship_id, scanned_ship_idx;
-                if (FLT1::Scan_Small_Ship_Icons(scanned_id, input, &scanned_ship_id, &scanned_ship_idx) != 0) {
+                if (FLT1::Scan_Small_Ship_Icons(world, scanned_id, input, &scanned_ship_id, &scanned_ship_idx) != 0) {
                     if (scanned_ship_id > -1) {
                         MOX::scanned_small_ship = scanned_ship_id;
                         MOX::galaxy_map_scanned_star = game::NO_STAR;
@@ -954,7 +954,7 @@ namespace OFFICER {
                         Clear_Chosen_Ship();
                         needs_help_reset = 1;
                     }
-                    Reload_Officer_Screen_Pictures();
+                    Reload_Officer_Screen_Pictures(owner);
                 }
             }
             if (officer_button_mode == -1 && is_fleet) {
@@ -1474,8 +1474,8 @@ namespace OFFICER {
                     if (plan && Officer_Screen_User_Box(owner, final_msg, 1) != 0 && MOX::local_player == plan->leader.employer &&
                         SHIPMOVE::Confirm_Officer_Routes(owner, plan->routes) && MOX::local_player == plan->leader.employer &&
                         Apply_Release(world, *plan, true, true)) {
-                        Build_Captain_Id_List();
-                        Get_Officer_Pictures();
+                        Build_Captain_Id_List(world);
+                        Get_Officer_Pictures(world);
                         EVANHELP::Set_Officer_Screen_Help();
                         officer_button_mode = -1;
                         MOX::officer_selected = -1;
@@ -1539,16 +1539,6 @@ namespace OFFICER {
                 Find_Selected_Leader(owner, field2);
             }
         }
-    }
-
-    void __cdecl Dismiss_Officer(int16_t officer_idx) {
-        const auto plan = Plan_Release(current_state, leader_slots::Decode(officer_idx));
-        if (!plan || !Apply_Release(current_state, *plan, true, true)) return;
-        Build_Captain_Id_List();
-        Get_Officer_Pictures();
-        EVANHELP::Set_Officer_Screen_Help();
-
-        OFFICER::officer_button_mode = -1;
     }
 
     bool __cdecl Leader_Can_Be_Assigned(int16_t leader_idx) {
@@ -1881,7 +1871,7 @@ namespace OFFICER {
             if (star_idx >= 0) SYS::Init_System_Display(owner, star_idx);
             MOX::draw_officer_to_back = 1;
             OFFICER::officer_star_chosen = OFFICER::officer_star_displayed;
-            OFFICER::Reload_Officer_Screen_Pictures();
+            OFFICER::Reload_Officer_Screen_Pictures(owner);
 
             *out_flag = 1;
             MOX::draw_officer_to_back = 1;
@@ -1892,7 +1882,7 @@ namespace OFFICER {
 
         if (MOX::small_ship_stack_ptr != -1) {
             int16_t stack_id = MOX::ship_stack_start[MOX::small_ship_stack_ptr];
-            if (HACCESS::Ship_Stack_Owner(stack_id) != factions::From_Player(MOX::local_player)) {
+            if (HACCESS::Ship_Stack_Owner(owner.world, stack_id) != factions::From_Player(MOX::local_player)) {
                 MOX::small_ship_stack_ptr = -1;
             }
         }
@@ -1900,7 +1890,7 @@ namespace OFFICER {
         FLT2::Build_Fltscrn_Big_Icon_Fields(owner.world,
             MOX::small_ship_stack_ptr,
             MOX::scroll_bar->first_visible_row);
-        OFFICER::Reload_Officer_Screen_Pictures();
+        OFFICER::Reload_Officer_Screen_Pictures(owner);
 
         MOX::draw_officer_to_back = 1;
         OFFICER::offscrn_skip_draw_ships = 1;
@@ -2104,7 +2094,7 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Print_Galmap_Scanned_Ship(int16_t icon_idx) {
+    void Print_Galmap_Scanned_Ship(const game::s_game_state& world, int16_t icon_idx) {
         int16_t ship_stack_head_node_idx = MOX::ship_icon[icon_idx].node_idx;
         int16_t ship_idx = MOX::ship_node[ship_stack_head_node_idx].ship_idx;
         int16_t owner = static_cast<int16_t>(factions::Legacy_Code(ship_slots::At(game::current_state, ship_idx).owner));
@@ -2128,9 +2118,9 @@ namespace OFFICER {
         if (ship_stack_head_node_idx >= SHIP_NODE_UI_TAG_BASE) {
             int16_t decoded_node_idx = ship_stack_head_node_idx - SHIP_NODE_UI_TAG_BASE +
                 RACE_ONLY_SHIP_NODE_FIRST_INDEX;
-            HACCESS::Race_Name(HACCESS::Ship_Stack_Owner(decoded_node_idx), race_name, sizeof(race_name));
+            HACCESS::Race_Name(world, HACCESS::Ship_Stack_Owner(world, decoded_node_idx), race_name, sizeof(race_name));
         } else if (owner > 8) {
-            HACCESS::Race_Name(HACCESS::Ship_Stack_Owner(ship_stack_head_node_idx), race_name, sizeof(race_name));
+            HACCESS::Race_Name(world, HACCESS::Ship_Stack_Owner(world, ship_stack_head_node_idx), race_name, sizeof(race_name));
         }
 
         if (race_name[0] != '\0') {
@@ -2166,7 +2156,7 @@ namespace OFFICER {
             fonts::Set_Font_Style_Outline(1, &mox_colors);
             fonts::Set_Font_Spacing(1);
 
-            HACCESS::Race_Name(factions::From_Legacy(owner), race_name, sizeof(race_name));
+            HACCESS::Race_Name(world, factions::From_Legacy(owner), race_name, sizeof(race_name));
 
             char construction_buffer[512];
             char temp_sprintf_buf[256];
@@ -2237,12 +2227,13 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Reload_Officer_Screen_Pictures() {
+    void Reload_Officer_Screen_Pictures(game::s_game& owner) {
+        auto& world = owner.world;
         bitmap::Get_Bitmap_Size(100, 100);
 
-        auto& player = game::current_state.players.at(MOX::local_player.id);
+        auto& player = world.players.at(MOX::local_player.id);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         MAINSCR::Allocate_First_Screen_Seg(5);
         FLT1::Allocate_Fltscrn_Next_Screen_Seg();
 
@@ -2256,22 +2247,22 @@ namespace OFFICER {
             MAX_LEADERS * sizeof(s_prev_leader_data)));
 
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
-            const auto& leader = current_state.leaders.at(i);
+            const auto& leader = world.leaders.at(i);
             prev_leaders[i].status = leader.status;
-            const auto* ship = leader.type == LEADER_TYPE_SHIP ? game::Find_Leader_Ship(current_state, leader) : nullptr;
+            const auto* ship = leader.type == LEADER_TYPE_SHIP ? game::Find_Leader_Ship(world, leader) : nullptr;
             prev_leaders[i].ship_location = ship ? ship->id : game::NO_SHIP;
             prev_leaders[i].eta = static_cast<short>(leader.eta);
             prev_leaders[i].star_location = leader.star_location;
 
             if (leader.type == LEADER_TYPE_COLONY) {
                 if (prev_leaders[i].status == 0 || prev_leaders[i].status == 4) {
-                    prev_leaders[i].star_location = current_state.planets.at(player.home_planet_id).star_id;
+                    prev_leaders[i].star_location = world.planets.at(player.home_planet_id).star_id;
                 }
             }
         }
 
-        Build_Captain_Id_List();
-        RUSS::Mox_Update();
+        Build_Captain_Id_List(world);
+        RUSS::Mox_Update(owner);
 
         const char* lbx = PTR_s_OFFICER_LBX;
         MOX::officer_main_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 0, MOX::screen_seg));
@@ -2281,7 +2272,7 @@ namespace OFFICER {
         MOX::officer_ship_ldrs_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 4, MOX::screen_seg));
         MOX::officer_up_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 5, MOX::screen_seg));
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::officer_dn_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 6, MOX::screen_seg));
         MOX::officer_prev_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 7, MOX::screen_seg));
@@ -2292,7 +2283,7 @@ namespace OFFICER {
         MOX::officer_return_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 12, MOX::screen_seg));
         MOX::officer_cancel_hire_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 13, MOX::screen_seg));
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::selected_box_seg = (s_animation_header*)farload::Far_Reload_Next(lbx, 14, MOX::screen_seg);
         MOX::scanned_box_seg = (s_animation_header*)farload::Far_Reload_Next(lbx, 15, MOX::screen_seg);
@@ -2302,16 +2293,16 @@ namespace OFFICER {
         MOX::dull_officer_pool_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 19, MOX::screen_seg));
         MOX::dull_officer_dismiss_button_seg = reinterpret_cast<s_animation_header*>(farload::Far_Reload_Next(lbx, 20, MOX::screen_seg));
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::officer_normal_window_seg = (s_animation_header*)farload::Far_Reload_Next(lbx, 0x8D, MOX::screen_seg);
         MOX::officer_bright_window_seg = (s_animation_header*)farload::Far_Reload_Next(lbx, 0x8E, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::temp_officers_pict = (s_animation_header**)allocate::Allocate_Next_Block(MOX::screen_seg, 0x30);
 
-        Get_Officer_Pictures();
+        Get_Officer_Pictures(world);
         Load_Officer_Skill_Name_Descriptions();
         Load_Officer_Skill_Icons(MOX::screen_seg);
         Reload_Offscrn_Small_Ship_Icons();
@@ -2624,7 +2615,8 @@ namespace OFFICER {
         }
     }
 
-    s_animation_header* __cdecl Load_Officer_Picture(
+    s_animation_header* Load_Officer_Picture(
+        const game::s_game_state& world,
         int32_t unused,
         int16_t leader_idx,
         s_animation_header* dest,
@@ -2640,7 +2632,7 @@ namespace OFFICER {
             pic_offset = 0x115;
         }
 
-        int32_t frame_index = pic_offset + current_state.leaders.at(leader_idx).pict_num;
+        int32_t frame_index = pic_offset + world.leaders.at(leader_idx).pict_num;
 
         if (use_far_reload == 0) {
             return (s_animation_header*)farload::Far_Reload_Next(PTR_s_OFFICER_LBX, frame_index, dest);
@@ -2695,7 +2687,7 @@ namespace OFFICER {
         }
     }
 
-    void __cdecl Get_Officer_Pictures() {
+    void Get_Officer_Pictures(const game::s_game_state& world) {
         int16_t picture_slot_index = 0;
 
         if (MOX::n_fltscrn_officers > 0) {
@@ -2703,7 +2695,7 @@ namespace OFFICER {
                 const int16_t officer_id = MOX::officer_id_list[picture_slot_index];
 
                 if (officer_id > -1) {
-                    s_animation_header* picture = OFFICER::Load_Officer_Picture(
+                    s_animation_header* picture = OFFICER::Load_Officer_Picture(world,
                         (int32_t)MOX::Legacy_Local_Player_Slot(),
                         officer_id,
                         reinterpret_cast<s_animation_header*>(MOX::officer_pictures_screen_seg),
@@ -2713,7 +2705,7 @@ namespace OFFICER {
                     OFFICER::ldrpict[picture_slot_index].pic = picture;
                     OFFICER::ldrpict[picture_slot_index].officer_id = MOX::officer_id_list[picture_slot_index];
 
-                    picture = OFFICER::Load_Darkened_Officer_Picture(
+                    picture = OFFICER::Load_Darkened_Officer_Picture(world,
                         MOX::local_player,
                         officer_id,
                         MOX::officer_pictures_screen_seg,
@@ -3559,8 +3551,8 @@ namespace OFFICER {
         strlcpy(output, HAROLD::H_Message(0x110 /* HESTR_110_THE */), output_size);
     }
 
-    s_animation_header* __cdecl Load_Darkened_Officer_Picture(game::id_player player_key, int16_t leader_idx, void* buffer, uint8_t load_now) {
-        const int16_t image_id = static_cast<int16_t>(current_state.leaders.at(leader_idx).pict_num + 0x8f);
+    s_animation_header* Load_Darkened_Officer_Picture(const game::s_game_state& world, game::id_player player_key, int16_t leader_idx, void* buffer, uint8_t load_now) {
+        const int16_t image_id = static_cast<int16_t>(world.leaders.at(leader_idx).pict_num + 0x8f);
 
         if (load_now != 0) {
             return (s_animation_header*)farload::Far_Reload(PTR_s_OFFICER_LBX, image_id, buffer);

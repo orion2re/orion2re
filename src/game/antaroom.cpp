@@ -24,7 +24,7 @@ namespace ANTAROOM {
         JIM::Play_Streaming_Music(0x78, -1, 1);
     }
 
-    void __cdecl Main_Antaran_Room_Screen(int16_t message_set_index) {
+    void Main_Antaran_Room_Screen(game::s_game& owner, int16_t message_set_index) {
         fields::Clear_Fields();
         fields::Deactivate_Help_List();
         fields::Enable_Draw_All_Fields();
@@ -53,13 +53,13 @@ namespace ANTAROOM {
 
             int16_t hidden_field = fields::Add_Hidden_Field(0, 0, 639, 479, "", 0);
 
-            if (fields::Get_Input() == hidden_field || key::Keyboard_Status()) {
+            if (fields::Get_Input(owner) == hidden_field || key::Keyboard_Status()) {
                 is_done = true;
             }
 
             if (!is_done) {
                 Draw_Main_Antaran_Room_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(2);
             }
         }

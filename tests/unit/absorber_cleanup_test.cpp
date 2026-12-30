@@ -4,28 +4,34 @@
 #include "game/cmbtfir2.h"
 
 namespace TEST_ABSORBER_CLEANUP {
-    void Reset_();
+    void Reset_(game::s_game_state& world);
     void Set_Special_(int16_t ship_idx, int16_t special_id);
     int Warning_Count_();
     const char* Last_Warning_();
     int Combat_Refresh_Count_();
 }
 
-DOCTEST_TEST_CASE("absorber overload uses the overload explosion") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+namespace {
+    struct s_absorber_fixture {
+        game::s_game owner;
+    };
+}
+
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "absorber overload uses the overload explosion") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     MOX::combat_data[1].reflected_damage_pool = INT16_MAX;
     TEST_ABSORBER_CLEANUP::Set_Special_(1, SPECIAL_QUANTUM_DETONATOR);
 
     DOCTEST_CHECK(
-        CMBTFIR2::Damage_From_Ship_Exploding(1) == 30 * 5 * 77);
+        CMBTFIR2::Damage_From_Ship_Exploding(owner, 1) == 30 * 5 * 77);
 }
 
-DOCTEST_TEST_CASE("visible absorber overload displays its warning") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "visible absorber overload displays its warning") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     MOX::combat_data[1].reflected_damage_pool = INT16_MAX;
     MOX::apply_damage_to_planet = 1;
 
-    CMBTFIR2::Damage_From_Ship_Exploding(1);
+    CMBTFIR2::Damage_From_Ship_Exploding(owner, 1);
 
     DOCTEST_CHECK(TEST_ABSORBER_CLEANUP::Warning_Count_() == 1);
     DOCTEST_CHECK(
@@ -34,26 +40,26 @@ DOCTEST_TEST_CASE("visible absorber overload displays its warning") {
     DOCTEST_CHECK(TEST_ABSORBER_CLEANUP::Combat_Refresh_Count_() == 1);
 }
 
-DOCTEST_TEST_CASE("quantum detonator keeps its normal explosion multiplier") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "quantum detonator keeps its normal explosion multiplier") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     TEST_ABSORBER_CLEANUP::Set_Special_(1, SPECIAL_QUANTUM_DETONATOR);
 
     DOCTEST_CHECK(
-        CMBTFIR2::Damage_From_Ship_Exploding(1) == 30 * 5 * 3);
+        CMBTFIR2::Damage_From_Ship_Exploding(owner, 1) == 30 * 5 * 3);
 }
 
-DOCTEST_TEST_CASE("configured explosion multipliers affect their respective damage stages") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "configured explosion multipliers affect their respective damage stages") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     CMBTFIR2::ship_explosion = {7, 4};
 
-    DOCTEST_CHECK(CMBTFIR2::Damage_From_Ship_Exploding(1) == 30 * 7);
+    DOCTEST_CHECK(CMBTFIR2::Damage_From_Ship_Exploding(owner, 1) == 30 * 7);
 
     TEST_ABSORBER_CLEANUP::Set_Special_(1, SPECIAL_QUANTUM_DETONATOR);
-    DOCTEST_CHECK(CMBTFIR2::Damage_From_Ship_Exploding(1) == 30 * 7 * 4);
+    DOCTEST_CHECK(CMBTFIR2::Damage_From_Ship_Exploding(owner, 1) == 30 * 7 * 4);
 }
 
-DOCTEST_TEST_CASE("computerless ships have no damageable computer subsystem") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "computerless ships have no damageable computer subsystem") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     s_combat_data* ship = &MOX::combat_data[1];
     TECHDATA::hull_data[HULL_CRUISER].computer_hp = 5;
 
@@ -70,8 +76,8 @@ DOCTEST_TEST_CASE("computerless ships have no damageable computer subsystem") {
     DOCTEST_CHECK(ship->computer_current_hits == 5);
 }
 
-DOCTEST_TEST_CASE("bomb and anti-missile rocket subsystem hits ignore rack capacity") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "bomb and anti-missile rocket subsystem hits ignore rack capacity") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     s_combat_data* ship = &MOX::combat_data[1];
 
     ship->weapons[0].weapon_id = WEAPON_NUCLEAR_BOMB;
@@ -103,11 +109,11 @@ DOCTEST_TEST_CASE("bomb and anti-missile rocket subsystem hits ignore rack capac
     DOCTEST_CHECK(ship->weapon_total_hits[3] == 12);
 }
 
-DOCTEST_TEST_CASE("configured subsystem hit points retain the unsigned word domain") {
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "configured subsystem hit points retain the unsigned word domain") {
     const uint16_t hit_values[] = {32767, 32768, UINT16_MAX};
 
     for (uint16_t hit_value : hit_values) {
-        TEST_ABSORBER_CLEANUP::Reset_();
+        TEST_ABSORBER_CLEANUP::Reset_(owner.world);
         s_combat_data* ship = &MOX::combat_data[1];
         ship->ftl_type = DRIVE_NUCLEAR_DRIVE;
         ship->computer_type = COMPUTER_ELECTRONIC_COMPUTER;
@@ -127,21 +133,21 @@ DOCTEST_TEST_CASE("configured subsystem hit points retain the unsigned word doma
     }
 }
 
-DOCTEST_TEST_CASE("configured systems repair percentage scales internal repair") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "configured systems repair percentage scales internal repair") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     s_combat_data* ship = &MOX::combat_data[1];
     ship->structure_damage = 100;
     ship->drive_max_hits = 200;
     ship->drive_current_hits = 0;
     CMBTFIR2::systems_repair_percent = 25;
 
-    CMBTFIR2::Repair_Combat_Ship(game::current_state, game::current_combat, 1, 20, MOX::in_nebula_flag != 0);
+    CMBTFIR2::Repair_Combat_Ship(owner.world, game::current_combat, 1, 20, MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(ship->drive_current_hits == 5);
 }
 
-DOCTEST_TEST_CASE("internal repair pool follows signed machine-width boundaries") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "internal repair pool follows signed machine-width boundaries") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     s_combat_data* ship = &MOX::combat_data[1];
     ship->drive_max_hits = 200;
     ship->drive_current_hits = 0;
@@ -151,13 +157,13 @@ DOCTEST_TEST_CASE("internal repair pool follows signed machine-width boundaries"
     ship->weapon_hits[0] = 20000;
     CMBTFIR2::systems_repair_percent = UINT16_MAX;
 
-    CMBTFIR2::Repair_Combat_Ship(game::current_state, game::current_combat, 1, 255, MOX::in_nebula_flag != 0);
+    CMBTFIR2::Repair_Combat_Ship(owner.world, game::current_combat, 1, 255, MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(ship->drive_current_hits == 1);
 }
 
-DOCTEST_TEST_CASE("satellite internals use station hull rows") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "satellite internals use station hull rows") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     s_combat_data* ship = &MOX::combat_data[1];
     ship->ship_id = game::NO_SHIP;
     ship->ftl_type = DRIVE_NO_DRIVE;
@@ -175,8 +181,8 @@ DOCTEST_TEST_CASE("satellite internals use station hull rows") {
     DOCTEST_CHECK(ship->shield_max_hits == 13);
 }
 
-DOCTEST_TEST_CASE("station repair uses each station armor row for armor bonuses") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "station repair uses each station armor row for armor bonuses") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
     s_combat_data* ship = &MOX::combat_data[1];
     ship->ship_id = game::NO_SHIP;
     ship->ftl_type = DRIVE_NO_DRIVE;
@@ -188,13 +194,13 @@ DOCTEST_TEST_CASE("station repair uses each station armor row for armor bonuses"
     TECHDATA::hull_data[HULL_BATTLESTATION].armor_hp = 200;
     TECHDATA::armor[ARMOR_TRITANIUM_ARMOR].ships_bonus = 50;
 
-    CMBTFIR2::Repair_Combat_Ship(game::current_state, game::current_combat, 1, 100, MOX::in_nebula_flag != 0);
+    CMBTFIR2::Repair_Combat_Ship(owner.world, game::current_combat, 1, 100, MOX::in_nebula_flag != 0);
 
     DOCTEST_CHECK(ship->armor_remaining == 100);
 }
 
-DOCTEST_TEST_CASE("combat satellite identity distinguishes Antaran combat records") {
-    TEST_ABSORBER_CLEANUP::Reset_();
+DOCTEST_TEST_CASE_FIXTURE(s_absorber_fixture, "combat satellite identity distinguishes Antaran combat records") {
+    TEST_ABSORBER_CLEANUP::Reset_(owner.world);
 
     s_combat_data& planet = MOX::combat_data[0];
     planet.owner = factions::From_Legacy(MAX_PLAYERS);
