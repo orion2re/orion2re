@@ -55,7 +55,7 @@ namespace MAINMENU {
     /**
      * Reloads the main menu background and button animations from LBX data.
      */
-    void __cdecl Reload_Main_Menu_Screen();
+    void Reload_Main_Menu_Screen(game::s_game& owner);
 
     /**
      * Plays the opening file animation and returns the selected menu hotkey code.
@@ -101,7 +101,7 @@ namespace MAINMENU {
     /**
      * Draws the current main menu screen state.
      */
-    void __cdecl Draw_Main_Menu_Screen();
+    void Draw_Main_Menu_Screen(game::s_game& owner);
 
     /**
      * Replaces the active help list for the main menu.
@@ -151,5 +151,5 @@ namespace MAINMENU {
     /**
      * Loads the scrolling credits text and scratch bitmap.
      */
-    void __cdecl Load_Credits();
+    void Load_Credits(game::s_game& owner);
 } // namespace MAINMENU

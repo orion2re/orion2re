@@ -578,7 +578,7 @@ namespace timer {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Sync_Update() {
+    void Mox_Sync_Update(game::s_game&) {
     }
 }
 

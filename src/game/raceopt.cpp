@@ -196,7 +196,7 @@ namespace raceopt {
         Set_Race_Option_Help_List();
         fields::Clear_Fields();
         Reload_Option_Strings();
-        Reload_Racial_Option_Screen();
+        Reload_Racial_Option_Screen(owner);
         Calculate_EM_Picks();
 
         int16_t orig_picks = picks;
@@ -225,7 +225,7 @@ namespace raceopt {
         Draw_Racial_Option_Screen();
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         ERIC::Fast_Fade_In();
 
         KEN::Ken_Get_Text_Message(77, message_line, sizeof(message_line));
@@ -239,7 +239,7 @@ namespace raceopt {
         video::Copy_Back_To_Off();
         video::Set_Page_Off();
         Draw_Racial_Option_Screen();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         bool done = false;
         while (!done) {
@@ -259,7 +259,7 @@ namespace raceopt {
                         video::Copy_Back_To_Off();
                         video::Set_Page_Off();
                         Draw_Racial_Option_Screen();
-                        RUSS::Mox_Sync_Update();
+                        RUSS::Mox_Sync_Update(owner);
                         button_variable[1] = 0;
                     } else {
                         if (previous_button_values[group] == choice) {
@@ -276,7 +276,7 @@ namespace raceopt {
                                 video::Copy_Back_To_Off();
                                 video::Set_Page_Off();
                                 Draw_Racial_Option_Screen();
-                                RUSS::Mox_Sync_Update();
+                                RUSS::Mox_Sync_Update(owner);
                                 button_variable[group] = previous_button_values[group];
                             } else {
                                 button_variable[group] = choice;
@@ -311,7 +311,7 @@ namespace raceopt {
                             video::Copy_Back_To_Off();
                             video::Set_Page_Off();
                             Draw_Racial_Option_Screen();
-                            RUSS::Mox_Sync_Update();
+                            RUSS::Mox_Sync_Update(owner);
                             option_toggle[i] = 0;
                         }
 
@@ -346,7 +346,7 @@ namespace raceopt {
                     video::Copy_Back_To_Off();
                     video::Set_Page_Off();
                     Draw_Racial_Option_Screen();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                 } else {
                     done = true;
                 }
@@ -364,7 +364,7 @@ namespace raceopt {
                 Add_Race_Options_Fields_EM(baseline_flags, orig_picks);
                 video::Set_Page_Off();
                 Draw_Racial_Option_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
 
                 for (int i = 0; i < 10; ++i) {
                     previous_button_values[i] = button_variable[i];
@@ -619,22 +619,22 @@ namespace raceopt {
         }
     }
 
-    void __cdecl Reload_Racial_Option_Screen() {
+    void Reload_Racial_Option_Screen(game::s_game& owner) {
         allocate::Push_Block(MOX::screen_seg);
 
         special_button_seg = (s_animation_header*)
             farload::Far_Reload_Next("RACEOPT.LBX", 1, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         default_button_seg = (uint8_t*)farload::Far_Reload_Next("RACEOPT.LBX", 2, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         accept_button_seg = (uint8_t*)farload::Far_Reload_Next("RACEOPT.LBX", 3, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         off_button_seg = (s_animation_header*)
             farload::Far_Reload_Next("RACEOPT.LBX", 5, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         Reload_Option_Strings();
     }

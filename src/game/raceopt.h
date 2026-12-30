@@ -145,7 +145,7 @@ namespace raceopt {
     void __cdecl Reload_Option_Strings();
 
     /** Reloads the race-option screen graphics and text resources. */
-    void __cdecl Reload_Racial_Option_Screen();
+    void Reload_Racial_Option_Screen(game::s_game& owner);
 
     /**
      * Converts an EM trait buffer into the race-option UI state.

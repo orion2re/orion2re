@@ -42,7 +42,7 @@ namespace NEWGAME {
     /**
      * Reloads the new game background and option animations from LBX resources.
      */
-    void __cdecl Reload_Newgame_Screen();
+    void Reload_Newgame_Screen(game::s_game& owner);
 
     /**
      * Copies persisted game settings into the screen-local selection variables.

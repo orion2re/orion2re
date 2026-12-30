@@ -57,10 +57,10 @@ namespace INITGAME {
 
             struct_::Copy_Structure(player.traits, RACESEL::race_specials[race_idx], sizeof(player.traits));
             struct_::Copy_Structure(player.evolutionary_upgrade_traits, RACESEL::race_specials[race_idx], sizeof(player.evolutionary_upgrade_traits));
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             RACECUST::Race_Customization(state, player, MOX::settings.game_difficulty);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             for (int16_t trait_idx = 1; trait_idx < 10; ++trait_idx) {
                 uint8_t trait_value = (uint8_t)player.traits[trait_idx];
@@ -72,7 +72,7 @@ namespace INITGAME {
                     trait_value ? raceopt::pick_rules.primary[trait_idx - 1][trait_value - 1].value : 0;
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             int16_t color_idx = (int16_t)(game_random::Random(state, 8) - 1);
             while (true) {
@@ -94,21 +94,21 @@ namespace INITGAME {
             }
 
             player.color = (uint8_t)color_idx;
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             allocate::Push_Block(MOX::screen_seg);
             const uint32_t name_index = race_idx * 8 + game_random::Random(state, 8) - 1;
             auto* player_name = static_cast<char*>(farload::Far_Reload_Next_Data(
                 "RACENAME.LBX", 0, MOX::screen_seg, name_index, 1, 20));
             string_overrides::Apply_String("RACENAME.LBX", name_index + 1, player_name, 20);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             allocate::Pop_Block(MOX::screen_seg);
             strlcpy(player.name, player_name, sizeof(player.name));
         }
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         KEN::Init_NPC_Personalities_Objectives_Themes(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         const int32_t starting_money = (int32_t)Starting_Money(state);
         for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
@@ -119,7 +119,7 @@ namespace INITGAME {
             player.contact[player_idx] = 1;
             player.player_done_flags = 0;
             player.bc = starting_money;
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             player.spies[player_idx] = 0;
             player.history_btns = 0x4F; // Reference tab with all four history graphs selected.
@@ -130,9 +130,9 @@ namespace INITGAME {
                 player.last_tech_report_date[other_player_idx] = state.stardate;
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             TECHINIT::Init_Player_Tech(state, player.id);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             const orion2re::lua::game::s_player_setup_event setup_event{player.id};
             orion2re::lua::game::Player_Setup(owner, &setup_event);
             INITSHIP::Init_Ship_Designs(state, player.id);
@@ -142,11 +142,11 @@ namespace INITGAME {
         }
 
         state.players.at(MOX::local_player.id).contact[MOX::Legacy_Local_Player_Slot()] = 1;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         HOMEGEN::Assign_Home_Star_Names(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         diplomac::Init_Diplomatic_Relations(state);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
     void Init_Players(game::s_game& owner) {

@@ -180,7 +180,7 @@ namespace MAINMENU {
             if (!finished) {
                 video::Set_Page_Off();
                 file_ani::thunk_Draw_File_Animation();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
             timer::Release_Time(1);
@@ -236,14 +236,14 @@ namespace MAINMENU {
             : -1000;
     }
 
-    void __cdecl Reload_Main_Menu_Screen() {
+    void Reload_Main_Menu_Screen(game::s_game& owner) {
         int16_t entry_index = 3;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         main_menu_background = (s_animation_header*)farload::Far_Reload_Next("MAINMENU.LBX", 2, MOX::screen_seg);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         for (int32_t i = 0; i < 6; ++i) {
             mainmenu->fields[i].field0_0x0 = (s_animation_header*)farload::Far_Reload_Next("MAINMENU.LBX", entry_index, MOX::screen_seg);
@@ -253,7 +253,7 @@ namespace MAINMENU {
             mainmenu->fields[i].field = -1000;
 
             entry_index += 3;
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         }
     }
 
@@ -317,7 +317,7 @@ namespace MAINMENU {
 
         animate::Draw(0, 0, mainmenu_last_seg);
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         fields::Deactivate_Help_List();
 
         MOX::previous_screen = SCREEN_MAIN_MENU;
@@ -329,7 +329,7 @@ namespace MAINMENU {
         return result;
     }
 
-    void __cdecl Draw_Main_Menu_Screen() {
+    void Draw_Main_Menu_Screen(game::s_game& owner) {
         s_colors color_buffer;
 
         if (MOX::FULL_DRAW_SCREEN_FLAG != 0) {
@@ -337,7 +337,7 @@ namespace MAINMENU {
             graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
             animate::Draw(0, 0, main_menu_background);
             video::Copy_Off_To_Back();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             credit_x = 0x42;
             credit_y_slot.dword = 0x1A6;
             delay_count = 10;
@@ -504,14 +504,14 @@ namespace MAINMENU {
     void Credits_Screen(game::s_game& owner) {
         video::Set_Refresh_Full();
         fields::Clear_Fields();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         mainmenu_first_seg = (s_animation_header*)farload::Far_Reload(
             "MAINMENU.LBX", 1, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         main_menu_background = (s_animation_header*)farload::Far_Reload_Next(
             "MAINMENU.LBX", 2, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         file_ani::Open_File_Animation("MAINMENU.LBX", 0);
         const uint32_t buffer_size = Get_File_Animation_Block_Space();
@@ -530,10 +530,10 @@ namespace MAINMENU {
         file_ani::Set_File_Animation_Frame(0);
         file_ani::Draw_File_Animation();
         video::Copy_Off_To_Back();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
-        Load_Credits();
-        RUSS::Mox_Update();
+        Load_Credits(owner);
+        RUSS::Mox_Update(owner);
 
         fields::Clear_Fields();
         const int16_t dismiss_field =
@@ -551,7 +551,7 @@ namespace MAINMENU {
             if (!screen_exit) {
                 video::Set_Page_Off();
                 Draw_Credits_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
             timer::Release_Time(3);
         }
@@ -629,22 +629,22 @@ namespace MAINMENU {
         FILEDEF::Consume_Load_Warning();
         video::Set_Refresh_Full();
         fields::Clear_Fields();
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         mainmenu_first_seg = (s_animation_header*)farload::Far_Reload("MAINMENU.LBX", 1, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         mod_list_active = show_mod_list;
         if (mod_list_active) {
             credit_num = 0;
         } else {
-            MAINMENU::Load_Credits();
+            MAINMENU::Load_Credits(owner);
         }
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::game_type = 0;
         mainmenu = (s_main_menu*)allocate::Allocate_First_Block(MOX::global_data_seg, sizeof(s_main_menu));
         _gametype = allocate::Allocate_Next_Block(MOX::global_data_seg, 40);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         // Initialize main menu structure fields to -1
         memset(mainmenu, 0xFF, sizeof(s_main_menu));
@@ -652,7 +652,7 @@ namespace MAINMENU {
         LOADSAVE::game_popup_fields = (s_game_popup_fields*)allocate::Allocate_Next_Block(MOX::global_data_seg, sizeof(*LOADSAVE::game_popup_fields));
         MOX::save_game_dates = (char*)allocate::Allocate_Next_Block(MOX::global_data_seg, 1000);
         MOX::save_game_stardates = (char*)allocate::Allocate_Next_Block(MOX::global_data_seg, 1000);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         // Consume the startup request before drawing or animating the menu.
         if (autoload_save_slot >= 0) {
@@ -674,7 +674,7 @@ namespace MAINMENU {
         }
 
         if (MOX2::pan_main_menu_panel != 0) {
-            Reload_Main_Menu_Screen();
+            Reload_Main_Menu_Screen(owner);
             MOX2::pan_main_menu_panel = 0;
             MISC::Fade_Into_Screen(owner, Main_Menu_Fade_Function2, &fade_data, 5);
             video::Set_Refresh_Full();
@@ -690,14 +690,14 @@ namespace MAINMENU {
 
             if (full_redraw) {
                 MOX::FULL_DRAW_SCREEN_FLAG = 0;
-                Reload_Main_Menu_Screen();
+                Reload_Main_Menu_Screen(owner);
                 MISC::Fade_Into_Screen(owner, Main_Menu_Fade_Function, &fade_data, 5);
             } else if (MOX::previous_screen == SCREEN_MAIN_MENU) {
-                Reload_Main_Menu_Screen();
+                Reload_Main_Menu_Screen(owner);
                 video::Set_Page_Off();
                 graphics::Fill(0, 0, 639, 479, 0);
                 animate::Draw(0, 0, (s_animation_header*)main_menu_background);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             } else {
                 goto STENCIL_SETUP;
             }
@@ -711,7 +711,7 @@ namespace MAINMENU {
         graphics::Fill(0, 0, 639, 479, 0);
         animate::Draw(0, 0, (s_animation_header*)main_menu_background);
         video::Copy_Back_To_Off();
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
 
         int16_t hotkey_n = fields::Add_Hot_Key("N");
         bool screen_exit = false;
@@ -792,8 +792,8 @@ namespace MAINMENU {
 
             if (!screen_exit) {
                 video::Set_Page_Off();
-                Draw_Main_Menu_Screen();
-                RUSS::Mox_Sync_Update();
+                Draw_Main_Menu_Screen(owner);
+                RUSS::Mox_Sync_Update(owner);
             }
 
             timer::Release_Time(3);
@@ -807,25 +807,25 @@ namespace MAINMENU {
         } while (true);
     }
 
-    void __cdecl Load_Credits() {
+    void Load_Credits(game::s_game& owner) {
         char path[20];
         char* data;
         int16_t credit_idx;
         int32_t entry_idx;
 
         Init_Credits(path, sizeof(path));
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         // Load entry 0 to get the total number of credits
         data = (char*)farload::Far_Reload_Next_Data(path, 0, MOX::screen_seg, 0, 1, 127);
         entry_idx = 1;
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         max_credits = (int16_t)atoi(data);
         credits = (char(*)[2][127])allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(*credits) * (uint32_t)max_credits);
 
         for (credit_idx = 0; credit_idx < max_credits; ++credit_idx) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             // Load first line of credit entry
             allocate::Push_Block(MOX::screen_seg);
@@ -852,7 +852,7 @@ namespace MAINMENU {
 
         uint32_t bitmap_size = bitmap::Get_Bitmap_Size(289, 14);
         bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bitmap_size);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
     int32_t __cdecl Get_File_Animation_Block_Space() {

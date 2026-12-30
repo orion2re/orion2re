@@ -141,7 +141,7 @@ namespace CMBTSPEC {
                 animate::Draw(offset_x + rel_x, offset_y + rel_y, MOX::draw_ship_bitmap);
                 video::Clip_Off();
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
         }
@@ -287,7 +287,7 @@ namespace CMBTSPEC {
             animate::Draw(draw_x, draw_y, anim);
             video::Clip_Off();
             graphics::Reset_Window();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
 
@@ -526,7 +526,7 @@ namespace CMBTSPEC {
                     CMBTDRW1::Draw_Ship(owner.world, source_ship_idx, (MOX::combat_data[source_ship_idx].x - MOX::cur_combat_x) * 20, (MOX::combat_data[source_ship_idx].y - MOX::cur_combat_y) * 20);
                     graphics::Reset_Window();
                     video::Clip_Off();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(2);
                 }
             }
@@ -547,7 +547,7 @@ namespace CMBTSPEC {
                 Draw_Stasis_Ball(owner.world, target_ship_idx, ball_frame, 0, 0);
                 video::Clip_Off();
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
 
                 ball_frame += ball_step_increment;
@@ -594,7 +594,7 @@ namespace CMBTSPEC {
                 video::Clip_Off();
                 graphics::Reset_Window();
 
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 CMBTSPEC::Draw_Gyro_Special_Effect(owner, source_idx, target_idx);
             }
 
@@ -635,7 +635,7 @@ namespace CMBTSPEC {
                     CMBTDRW1::Draw_Ship(owner.world, target_idx, screen_x, screen_y);
                     graphics::Reset_Window();
                     video::Clip_Off();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     rotations_left--;
                 } while (rotations_left != 0);
             }
@@ -717,7 +717,7 @@ namespace CMBTSPEC {
                 video::Clip_Off();
                 palette::Restore_Glass_Remap_Block(MOX::shield_remap_colors);
                 CMBTDRW1::Draw_Main_Combat_Screen(owner);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
 
@@ -771,7 +771,7 @@ namespace CMBTSPEC {
 
             special::Absolute_Interpolate_Line(&curr_x, &curr_y, start_x, start_y, missile_x_rel, missile_y_rel, speed);
             CMBTSPEC::Draw_Anti_Missile_Rocket_Picture(curr_x, curr_y);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
     }
@@ -841,7 +841,7 @@ namespace CMBTSPEC {
                     video::Clip_Off();
                     graphics::Reset_Window();
                     BEAMS::Draw_Damage_Message_Queue();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(1);
                 }
             }
@@ -894,7 +894,7 @@ namespace CMBTSPEC {
 
             video::Clip_Off();
             graphics::Reset_Window();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(1);
         }
 
@@ -954,7 +954,7 @@ namespace CMBTSPEC {
             if (MOX::super_fast_flag == 0 && (frame % draw_interval == 0 || hit)) {
                 video::Set_Page_Off();
                 CMBTDRW1::Draw_Main_Combat_Screen(owner);
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
             if (CMBTMIS::Launch_Target_Lost(game::current_combat, missile_idx, target_unit_idx, is_targeting_missile)) {
                 CMBTMIS::Retarget_Missile(owner.world, game::current_combat, missile_idx);
@@ -1027,7 +1027,7 @@ namespace CMBTSPEC {
 
                 graphics::Reset_Window();
                 video::Clip_Off();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(2);
             }
 
@@ -1120,7 +1120,7 @@ namespace CMBTSPEC {
 
                 travel_frame_idx = (travel_frame_idx + 1) % travel_frames;
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 special::Absolute_Interpolate_Line(&current_x, &current_y, start_x, start_y, dest_x, dest_y, step);
             }
 
@@ -1170,7 +1170,7 @@ namespace CMBTSPEC {
                 palette::Restore_Glass_Remap_Block(MOX::shield_remap_colors);
                 video::Clip_Off();
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
 
                 impact_frame_idx += frame_inc;
             }
@@ -1301,7 +1301,7 @@ namespace CMBTSPEC {
 
                 video::Clip_Off();
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
 
@@ -1410,13 +1410,13 @@ namespace CMBTSPEC {
 
                 video::Clip_Off();
                 graphics::Reset_Window();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
             }
 
             video::Set_Page_Off();
             CMBTDRW1::Draw_Main_Combat_Screen(owner);
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
             CMBTDRW1::Refresh_Combat_Screen_Full(owner);
         }
@@ -1527,7 +1527,7 @@ namespace CMBTSPEC {
 
                 graphics::Reset_Window();
                 video::Clip_Off();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
 
                 frame += step;
@@ -1572,7 +1572,7 @@ namespace CMBTSPEC {
 
             video::Clip_Off();
             graphics::Reset_Window();
-            RUSS::Mox_Sync_Update();
+            RUSS::Mox_Sync_Update(owner);
             timer::Release_Time(2);
 
             frame += step;
@@ -1934,7 +1934,7 @@ namespace CMBTSPEC {
 
                     video::Clip_Off();
                     graphics::Reset_Window();
-                    RUSS::Mox_Sync_Update();
+                    RUSS::Mox_Sync_Update(owner);
                     timer::Release_Time(1);
 
                     ship_collapse_3_val -= step * 10;

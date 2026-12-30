@@ -154,7 +154,7 @@ namespace FILEDEF {
 
         snprintf(filename, sizeof(filename), "SAVE%d.GAM", slot_index + 1);
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
         RUSS::Assert_Settings();
 
         FILE* file = fopen_case(filename, "rb");

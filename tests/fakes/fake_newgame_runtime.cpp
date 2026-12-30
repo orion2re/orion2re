@@ -56,7 +56,7 @@ namespace struct_ {
 }
 
 namespace RUSS {
-    void __cdecl Mox_Update() {}
+    void Mox_Update(game::s_game&) {}
 }
 
 namespace RACESEL {

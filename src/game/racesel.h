@@ -64,7 +64,7 @@ namespace RACESEL {
     /**
      * Loads race-selection graphics, race data, and the saved custom-race preview into screen memory.
      */
-    void __cdecl Reload_Race_Selection_Screen();
+    void Reload_Race_Selection_Screen(game::s_game& owner);
     /**
      * Shows the animated naming popup and writes the chosen or fallback ruler name to the caller buffer.
      * @param output_name Destination buffer for the resulting ruler name.
