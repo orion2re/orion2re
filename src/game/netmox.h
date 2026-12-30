@@ -138,9 +138,9 @@ namespace NETMOX {
 
     int32_t Mox_Send_Message(game::s_game& owner, int16_t recipient_net_id, uint16_t msg_type, void* packet, uint32_t packet_len);
 
-    bool Decode_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player expected_player);
+    bool Decode_Game_Orders(game::s_game& owner, const void* data, uint32_t len, game::id_player expected_player);
     bool Validate_Game_Orders(const game::s_game_state& world, const void* data, uint32_t len, std::string* diagnostic);
-    bool Try_Decode_Game_Orders(game::s_game_state& world, void* data, uint32_t len, std::string* diagnostic);
+    bool Try_Decode_Game_Orders(game::s_game& owner, void* data, uint32_t len, std::string* diagnostic);
 
     // Encode the ordinary peer orders payload without touching the live session.
     bool Write_Game_Orders(const game::s_game_state& world, game::id_player sender, SERIAL::Writer_& writer,

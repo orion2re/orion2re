@@ -1374,11 +1374,8 @@ namespace NETMOX {
     }
 
     // Explicit encode/apply stay update-free even when supplied the live world.
-    enum class e_order_path { codec, network };
-
     static bool Write_Game_Orders_Impl(const game::s_game_state& world, game::id_player sender,
-        SERIAL::Writer_& writer, std::span<const uint8_t> deassignments, e_order_path path) {
-        const bool service_network = path == e_order_path::network;
+        SERIAL::Writer_& writer, std::span<const uint8_t> deassignments, game::s_game* service_owner) {
         if (sender.id >= MAX_PLAYERS || world.player_count <= 0 || sender.id >= static_cast<unsigned>(world.player_count) ||
             world.stars.size() > MAX_STARS || world.ship_slots.size() > MAX_SHIPS ||
             (!deassignments.empty() && deassignments.size() != MAX_LEADERS)) return false;
@@ -1386,7 +1383,7 @@ namespace NETMOX {
         writer.Write_Int32(world.stardate);
         writer.Write_Uint8(static_cast<uint8_t>(sender.id));
         NETPROTO::Write_Player(writer, world.players.at(sender.id), world);
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         writer.Write_Uint16(static_cast<uint16_t>(world.stars.size()));
         for (const auto& [id, star] : world.stars) {
@@ -1410,7 +1407,7 @@ namespace NETMOX {
             writer.Write_Uint32(id.id);
             NETPROTO::Write_Star_Order(writer, order);
         }
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         writer.Write_Uint32(world.next_colony_id);
         for (const auto& [id, colony] : world.colonies) {
@@ -1420,7 +1417,7 @@ namespace NETMOX {
             }
         }
         writer.Write_Uint32(game::NO_COLONY.id);
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         writer.Write_Int16(static_cast<int16_t>(world.ship_slots.size()));
         for (int16_t i = 0; i < std::ssize(world.ship_slots); ++i) {
@@ -1432,7 +1429,7 @@ namespace NETMOX {
             }
         }
         writer.Write_Int16(-1);
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
         for (int16_t i = 0; i < MAX_LEADERS; ++i) {
             const auto& leader = world.leaders.at(i);
             if (leader.employer == sender || (!deassignments.empty() && deassignments[i] != 0)) {
@@ -1445,7 +1442,7 @@ namespace NETMOX {
 
     bool Write_Game_Orders(const game::s_game_state& world, game::id_player sender, SERIAL::Writer_& writer,
         std::span<const uint8_t> leader_deassignments) {
-        return Write_Game_Orders_Impl(world, sender, writer, leader_deassignments, e_order_path::codec);
+        return Write_Game_Orders_Impl(world, sender, writer, leader_deassignments, nullptr);
     }
 
     void Send_Game_Orders(game::s_game& owner) {
@@ -1457,7 +1454,7 @@ namespace NETMOX {
         NETPROTO::Packet_Writer_ writer(packet, NETMOX_MAX_GAME_DATA_PAYLOAD_BYTES, "invalid game orders payload");
         Net_Debug_Log("Send_Game_Orders_: player=%d stardate=%u sync=%u",
             (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)world.stardate, (unsigned int)net.sync_state);
-        if (!Write_Game_Orders_Impl(world, sender, writer, deassigned_leaders, e_order_path::network)) {
+        if (!Write_Game_Orders_Impl(world, sender, writer, deassigned_leaders, &owner)) {
             allocate::Pop_Block(MOX::screen_seg);
             return;
         }
@@ -1892,11 +1889,10 @@ namespace NETMOX {
     }
 
     static void Commit_Game_Orders(game::s_game_state& state, game::id_player sender,
-        const s_prepared_game_orders& orders, e_order_path path) {
-        const bool service_network = path == e_order_path::network;
+        const s_prepared_game_orders& orders, game::s_game* service_owner) {
         const auto player_idx = sender.id;
         player_roster::Install(state, player_idx, orders.player);
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         for (const auto& [id, order] : orders.star_updates) {
                 const auto flags = order.flags;
@@ -1962,7 +1958,7 @@ namespace NETMOX {
                 star->surrender_to[player_idx] = SERIAL::Decode_Star_Surrender(order.surrender_to);
         }
 
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         state.next_colony_id = std::max(state.next_colony_id, orders.next_colony_id);
         if (state.creation_budget.enabled) state.creation_budget.colonies[player_idx] -= orders.new_colonies;
@@ -1972,10 +1968,10 @@ namespace NETMOX {
             state.planets.at(colony.planet_id).colony_id = id;
             std::erase(state.colony_reservations[player_idx], id);
 
-            if (service_network) RUSS::Mox_Update();
+            if (service_owner) RUSS::Mox_Update(*service_owner);
         }
 
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         for (int16_t i = 0; i < static_cast<int16_t>(state.ship_slots.size()); ++i) {
             if (orders.claimed[i] || state.ship_slots[i] == game::NO_SHIP) continue;
@@ -1993,7 +1989,7 @@ namespace NETMOX {
         state.next_ship_id = orders.next_ship_id;
         for (const auto& [sender_row, ship] : orders.ship_orders) ship_slots::Put(state, orders.local_rows[sender_row], ship);
 
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
 
         int leader_idx_prev = 0;
         for (const auto& leader : orders.leader_orders) {
@@ -2015,7 +2011,7 @@ namespace NETMOX {
             }
         }
 
-        if (service_network) RUSS::Mox_Update();
+        if (service_owner) RUSS::Mox_Update(*service_owner);
     }
 
     bool Validate_Game_Orders(const game::s_game_state& world, game::id_player sender,
@@ -2028,29 +2024,30 @@ namespace NETMOX {
     }
 
     static bool Apply_Game_Orders_Impl(game::s_game_state& world, game::id_player sender,
-        const void* data, uint32_t len, std::string* diagnostic, e_order_path path) {
+        const void* data, uint32_t len, std::string* diagnostic, game::s_game* service_owner) {
         if (diagnostic) *diagnostic = "Invalid game orders payload.";
         s_prepared_game_orders orders;
         if (!Prepare_Game_Orders(world, data, len, sender, orders, diagnostic)) return false;
-        Commit_Game_Orders(world, sender, orders, path);
+        Commit_Game_Orders(world, sender, orders, service_owner);
         if (diagnostic) diagnostic->clear();
         return true;
     }
 
     bool Apply_Game_Orders(game::s_game_state& world, game::id_player sender,
         const void* data, uint32_t len, std::string* diagnostic) {
-        return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, e_order_path::codec);
+        return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, nullptr);
     }
 
-    static bool Decode_Live_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player sender, std::string* diagnostic) {
+    static bool Decode_Live_Game_Orders(game::s_game& owner, const void* data, uint32_t len, game::id_player sender, std::string* diagnostic) {
+        auto& world = owner.world;
         Scoped_Net_Update_Suspension_ suspend_net_updates;
         Net_Debug_Log("Decode_Game_Orders_: local_player=%d sender_player=%u len=%u stardate=%u",
             (int)MOX::Legacy_Local_Player_Slot(), (unsigned int)sender.id, (unsigned int)len, (unsigned int)world.stardate);
-        return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, e_order_path::network);
+        return Apply_Game_Orders_Impl(world, sender, data, len, diagnostic, &owner);
     }
 
-    bool Decode_Game_Orders(game::s_game_state& world, const void* data, uint32_t len, game::id_player expected_player) {
-        return Decode_Live_Game_Orders(world, data, len, expected_player, nullptr);
+    bool Decode_Game_Orders(game::s_game& owner, const void* data, uint32_t len, game::id_player expected_player) {
+        return Decode_Live_Game_Orders(owner, data, len, expected_player, nullptr);
     }
 
     static std::optional<game::id_player> Reported_Game_Orders_Player(const void* data, uint32_t len, std::string* diagnostic) {
@@ -2066,9 +2063,9 @@ namespace NETMOX {
         return player && Validate_Game_Orders(world, *player, data, len, diagnostic);
     }
 
-    bool Try_Decode_Game_Orders(game::s_game_state& world, void* data, uint32_t len, std::string* diagnostic) {
+    bool Try_Decode_Game_Orders(game::s_game& owner, void* data, uint32_t len, std::string* diagnostic) {
         const auto player = Reported_Game_Orders_Player(data, len, diagnostic);
-        return player && Decode_Live_Game_Orders(world, data, len, *player, diagnostic);
+        return player && Decode_Live_Game_Orders(owner, data, len, *player, diagnostic);
     }
 
     game::id_player Get_Next_AI_Talker(game::s_game_state& world, game::id_player target) {

@@ -53,7 +53,7 @@ namespace NETMOX {
         int16_t, uint16_t, void*, uint32_t) {
         return 1;
     }
-    bool Decode_Game_Orders(game::s_game_state&, const void*, uint32_t, game::id_player) { return true; }
+    bool Decode_Game_Orders(game::s_game&, const void*, uint32_t, game::id_player) { return true; }
     void Broadcast_Game_Data_Differential(game::s_game&, uint8_t) {}
     int8_t Decode_Broadcast_Game_Data_Differential(game::s_game&,
         void*, size_t, uint8_t) {

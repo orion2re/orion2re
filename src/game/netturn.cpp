@@ -241,7 +241,7 @@ namespace NETTURN {
                 const bool valid = player < world.player_count;
                 const bool connected = valid && world.players[player].network_player_id != -1;
                 const bool accepted = !connected || NETMOX::Decode_Game_Orders(
-                    world, NETMOX::net.network_data_ptr, NETMOX::net.total_bytes_received, world.players[player].id);
+                    owner, NETMOX::net.network_data_ptr, NETMOX::net.total_bytes_received, world.players[player].id);
                 NETMOX::net.network_data_ptr = nullptr;
                 NETMOX::net.total_bytes_received = 0;
                 allocate::Pop_Block(MOX::screen_seg);

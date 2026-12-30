@@ -1604,7 +1604,7 @@ DOCTEST_TEST_CASE("independent reserved ship orders merge without aliasing eithe
     for (uint32_t peer = 1; peer <= 2; ++peer) {
         auto& packet = orders[peer - 1];
         DOCTEST_REQUIRE(NETMOX::Validate_Game_Orders(game::current_state, packet.data(), packet.size(), &diagnostic));
-        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, packet.data(), packet.size(), game::id_player{peer}));
+        DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_game, packet.data(), packet.size(), game::id_player{peer}));
     }
     DOCTEST_CHECK(keys[0] != keys[1]);
     DOCTEST_CHECK(test_colonies::Record(0).producing[0] == game::Queued_Ship_Product(keys[0]));
@@ -1639,7 +1639,7 @@ DOCTEST_TEST_CASE("ship slot collisions are rejected before any orders mutate ho
     std::string diagnostic;
     DOCTEST_CHECK_FALSE(NETMOX::Validate_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(diagnostic.find("collision") != std::string::npos);
-    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(game::current_state, orders.data(), orders.size(), &diagnostic));
+    DOCTEST_CHECK_FALSE(NETMOX::Try_Decode_Game_Orders(game::current_game, orders.data(), orders.size(), &diagnostic));
     DOCTEST_CHECK(state == *before);
 }
 
@@ -1751,12 +1751,12 @@ DOCTEST_TEST_CASE("only live peer-order entry points service the game, including
 
     DOCTEST_REQUIRE(NETMOX::Apply_Game_Orders(world, sender, bytes.data(), bytes.size(), nullptr));
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
-    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_state, bytes.data(), bytes.size() - 1, sender));
+    DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_game, bytes.data(), bytes.size() - 1, sender));
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count == after_send);
 
     world.colonies.at(game::id_colony{0}).production_spent = 0;
     world.colonies.at(game::id_colony{1}).production_spent = 0;
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, bytes.data(), bytes.size(), sender));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_game, bytes.data(), bytes.size(), sender));
     // Five section boundaries and one update per colony.
     DOCTEST_CHECK(TEST_NETMOX_UI::mox_update_count - after_send == 7);
     DOCTEST_CHECK((world.colonies.at(game::id_colony{0}).production_spent == 10));
@@ -1794,7 +1794,7 @@ DOCTEST_TEST_CASE("game orders preserve expanded freight storage") {
     std::memset(player->settlers, 0, sizeof(player->settlers));
 
     DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(
-        game::current_state, g_game_orders_payload.data(),
+        game::current_game, g_game_orders_payload.data(),
         static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1}));
 
     DOCTEST_CHECK(player->settlers_freighted == MAX_FREIGHTED_SETTLERS);
@@ -1839,7 +1839,7 @@ DOCTEST_TEST_CASE("game orders preserve the advanced XP of a deassigned leader")
     leader.xp = 59;
 
     DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(
-        game::current_state, g_game_orders_payload.data(),
+        game::current_game, g_game_orders_payload.data(),
         static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1}));
 
     DOCTEST_CHECK(leader.xp == 60);
@@ -1889,7 +1889,7 @@ DOCTEST_TEST_CASE("rejected game orders do not apply earlier sections") {
         test_stars::Record(0).ignore_colony_ships &= game::player_bitmap::From_Byte(~2);
         const auto before = state;
         const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
-        DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(),
+        DOCTEST_CHECK_FALSE(NETMOX::Decode_Game_Orders(game::current_game, g_game_orders_payload.data(),
             mode == 1 ? bytes - 1 : bytes, game::id_player{mode == 2 ? 2u : 1u}));
         DOCTEST_CHECK(state == before);
         DOCTEST_CHECK((game::current_state.players[1].bc == 17));
@@ -1929,7 +1929,7 @@ DOCTEST_TEST_CASE("game orders require both ship identity and a valid wide desti
         test_ships::Rows(game::current_state)[0].position.Set({game::e_ship_location::at_star, game::id_star{0}});
         game::current_state.players[1].bc = 17;
         const auto before = state;
-        const bool decoded = NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(),
+        const bool decoded = NETMOX::Decode_Game_Orders(game::current_game, g_game_orders_payload.data(),
             static_cast<uint32_t>(g_game_orders_payload.size()), game::id_player{1});
         if (mode == 0) {
             DOCTEST_CHECK(decoded);
@@ -1975,13 +1975,13 @@ DOCTEST_TEST_CASE("orders reconcile a collision between peer ship rows by stable
     test_ships::Rows(game::current_state)[0].owner = factions::From_Legacy(0);
     test_ships::Rows(game::current_state).Set_Key_At_Row(0, host_ship);
     const auto bytes = static_cast<uint32_t>(g_game_orders_payload.size());
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(), bytes, game::id_player{1}));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_game, g_game_orders_payload.data(), bytes, game::id_player{1}));
     DOCTEST_CHECK(state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].id == host_ship);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].id == peer_ship);
     DOCTEST_CHECK(game::Queued_Ship_Key(state.colonies.at(game::id_colony{1}).producing[0]) == peer_ship);
     DOCTEST_CHECK(game::Queued_Ship_Key(state.colonies.at(game::id_colony{1}).just_produced) == peer_ship);
-    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(), bytes, game::id_player{1}));
+    DOCTEST_REQUIRE(NETMOX::Decode_Game_Orders(game::current_game, g_game_orders_payload.data(), bytes, game::id_player{1}));
     DOCTEST_CHECK(state.ship_slots.size() == 2);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[1].id == peer_ship);
 }
@@ -2151,7 +2151,7 @@ DOCTEST_TEST_CASE("online orders admit only current-lane creations within host-i
     }
     const auto before = std::make_unique<game::s_game_state>(state);
     const auto decode = [&]() {
-        return NETMOX::Decode_Game_Orders(game::current_state, g_game_orders_payload.data(), g_game_orders_payload.size(), game::id_player{1});
+        return NETMOX::Decode_Game_Orders(game::current_game, g_game_orders_payload.data(), g_game_orders_payload.size(), game::id_player{1});
     };
     DOCTEST_CHECK(decode() == valid);
     if (valid) {

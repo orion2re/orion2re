@@ -50,7 +50,7 @@ namespace COMBFIND {
     static s_automated_target Choose_Automated_Target(game::s_game_state& world, AIDATA::s_state& ai,
         game::s_star_destination destination, game::owner_slot attacker,
         const s_battle_search& search, const s_combfind_target& candidates);
-    static bool Pick_Encounter(game::s_game_state& world, s_battle_search& search, s_combfind_target& candidates,
+    static bool Pick_Encounter(game::s_game& owner, s_battle_search& search, s_combfind_target& candidates,
         int16_t& row, game::owner_slot& attacker);
     static void Update_Pending_Attackers(s_battle_search& search, int16_t row, game::owner_slot first, game::owner_slot second);
     static bool Some_Star_Player_Is_Busy(const game::s_game_state& world, const s_star_presence& presence);
@@ -168,7 +168,7 @@ namespace COMBFIND {
             while (search.count > 0) {
                 int16_t star_idx;
                 auto attacker = game::NO_OWNER;
-                Pick_Encounter(world, search, targets, star_idx, attacker);
+                Pick_Encounter(owner, search, targets, star_idx, attacker);
                 const auto attacker_idx = attacker.code;
                 if (star_idx != -1) {
                     const auto destination = game::Destination_At_Row(world, star_idx);
@@ -735,14 +735,15 @@ namespace COMBFIND {
         }
     }
 
-    static bool Pick_Encounter(game::s_game_state& world, s_battle_search& search, s_combfind_target& candidates,
+    static bool Pick_Encounter(game::s_game& owner, s_battle_search& search, s_combfind_target& candidates,
         int16_t& row, game::owner_slot& attacker) {
+        auto& world = owner.world;
         int16_t star_list_idx = search.count - 1;
         row = -1;
         attacker = game::NO_OWNER;
 
         while (star_list_idx >= 0) {
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             row = search.battle_stars[star_list_idx];
 
@@ -2704,7 +2705,7 @@ namespace COMBFIND {
 
         int16_t star_id;
         auto attacker = game::NO_OWNER;
-        Pick_Encounter(world, search, target, star_id, attacker);
+        Pick_Encounter(owner, search, target, star_id, attacker);
         const auto attacker_id = attacker.code;
 
         if (star_id == -1) {
