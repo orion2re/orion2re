@@ -34,6 +34,11 @@ namespace {
         return &game::current_state;
     }
 
+    void Apply_Test_Production(game::s_game_state& world) {
+        COLCALC::Apply_Production(world, AIDATA::state, game::id_colony{0},
+            ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+    }
+
     s_colony* Prepare_Growth_Modifier_() {
         TEST_COLONY_POP_GROWTH::Reset_();
 
@@ -334,7 +339,7 @@ DOCTEST_TEST_CASE("configured building converts derived Toxic climate to Barren"
 DOCTEST_TEST_CASE("population growth preserves the classic base modifier") {
     s_colony* colony = Prepare_Growth_Modifier_();
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 100);
 }
@@ -345,7 +350,7 @@ DOCTEST_TEST_CASE("population growth passes the final native value through the L
     colony->pop[1] = {};
     TEST_COLONY_POP_GROWTH::Set_Population_Growth_Adjustment_(25);
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 125);
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Population_Growth_Calls_() == 1);
@@ -372,7 +377,7 @@ DOCTEST_TEST_CASE("population growth rules receive races at capacity") {
     }
     TEST_COLONY_POP_GROWTH::Set_Population_Growth_Adjustment_(25);
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 25);
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Population_Growth_Calls_() == 1);
@@ -395,7 +400,7 @@ DOCTEST_TEST_CASE("population growth widens the configured formula before taking
     game::current_state.players[1].traits[TRAIT_POP_GROWTH_BONUS] = -100;
     COLCALC::growth_formula_factor = INT32_MAX;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Population_Growth_Calls_() == 2);
     DOCTEST_CHECK(colony->pop_growth[0] == 18390);
@@ -405,7 +410,7 @@ DOCTEST_TEST_CASE("Cloning Center growth uses the configured bonus") {
     s_colony* colony = Prepare_Growth_Modifier_();
     colony->buildings[BUILDING_CLONING_CENTER] = 1;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 200);
 
@@ -413,7 +418,7 @@ DOCTEST_TEST_CASE("Cloning Center growth uses the configured bonus") {
     colony->buildings[BUILDING_CLONING_CENTER] = 1;
     COLCALC::cloning_center_growth_bonus = 37;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 137);
 }
@@ -422,7 +427,7 @@ DOCTEST_TEST_CASE("general population growth modifier is independent of Housing"
     s_colony* colony = Prepare_Growth_Modifier_();
     COLCALC::growth_rate_bonus.general_modifier = 40;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK((colony->producing[0] != COLONY_PRODUCTION_HOUSING));
     DOCTEST_CHECK(colony->pop_growth[0] == 140);
@@ -431,12 +436,12 @@ DOCTEST_TEST_CASE("general population growth modifier is independent of Housing"
 DOCTEST_TEST_CASE("Housing may ignore the total population divisor") {
     s_colony* colony = Prepare_Housing_Growth_Modifier_();
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
     const int16_t classic_growth = colony->pop_growth[0];
 
     colony = Prepare_Housing_Growth_Modifier_();
     COLCALC::housing_no_popagg = 1;
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] - classic_growth == 200);
 }
@@ -447,7 +452,7 @@ DOCTEST_TEST_CASE("population growth uses configured technology modifiers") {
     game::current_state.players[0].tech_applications[TECH_APP_MICROBIOTICS] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 107);
 
@@ -459,7 +464,7 @@ DOCTEST_TEST_CASE("population growth uses configured technology modifiers") {
     game::current_state.players[0].tech_applications[TECH_APP_UNIVERSAL_ANTIDOTE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 113);
 
@@ -472,7 +477,7 @@ DOCTEST_TEST_CASE("population growth uses configured technology modifiers") {
     game::current_state.players[0].tech_applications[TECH_APP_UNIVERSAL_ANTIDOTE] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 120);
 }
@@ -484,7 +489,7 @@ DOCTEST_TEST_CASE("population growth uses configured event modifiers") {
     TEST_COLONY_POP_GROWTH::Set_Population_Boom_(true);
     TEST_COLONY_POP_GROWTH::Set_Plague_(true);
 
-    COLCALC::Colony_Pop_Grows(game::id_colony{0}, colony);
+    COLCALC::Colony_Pop_Grows(game::current_game, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->pop_growth[0] == 89);
 }
@@ -492,7 +497,7 @@ DOCTEST_TEST_CASE("population growth uses configured event modifiers") {
 DOCTEST_TEST_CASE("classic Housing growth may create a farmer") {
     s_colony* colony = Prepare_Housing_Growth_();
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 0);
@@ -502,7 +507,7 @@ DOCTEST_TEST_CASE("configured Housing growth bypasses farmer assignment") {
     s_colony* colony = Prepare_Housing_Growth_();
     COLCALC::housing_creates_no_farmers = 1;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 1);
@@ -513,7 +518,7 @@ DOCTEST_TEST_CASE("new farmer food threshold requires strictly greater base food
     colony->producing[0] = COLONY_PRODUCTION_NONE;
     COLCALC::new_farmer_food_threshold = 2;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 1);
@@ -523,7 +528,7 @@ DOCTEST_TEST_CASE("new farmer food threshold requires strictly greater base food
     colony->food2_per_farmer = 3;
     COLCALC::new_farmer_food_threshold = 2;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 2);
     DOCTEST_CHECK(New_Colonist_Job_(colony) == 0);
@@ -551,7 +556,7 @@ DOCTEST_TEST_CASE("farmer selection uses unsigned food before applying Housing s
         COLCALC::housing_creates_no_farmers =
             test_case.housing_creates_no_farmers;
 
-        COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+        COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
         DOCTEST_REQUIRE(colony->n_pops == 2);
         DOCTEST_CHECK(New_Colonist_Job_(colony) == test_case.expected_job);
@@ -1041,7 +1046,7 @@ DOCTEST_TEST_CASE("uncolonized planet special worth saturates without signed ove
 DOCTEST_TEST_CASE("classic starvation preserves the final population") {
     s_colony* colony = Prepare_Starving_Colony_();
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->n_pops == 1);
 }
@@ -1052,7 +1057,7 @@ DOCTEST_TEST_CASE("configured extinction allows a human colony to starve out") {
     game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     COLCALC::planet_extinction = 1;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->n_pops == 0);
 }
@@ -1061,7 +1066,7 @@ DOCTEST_TEST_CASE("configured extinction preserves the final AI population") {
     s_colony* colony = Prepare_Starving_Colony_();
     COLCALC::planet_extinction = 1;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_CHECK(colony->n_pops == 1);
 }
@@ -1078,7 +1083,7 @@ DOCTEST_TEST_CASE("extinction stops after removing the last pop of an unprotecte
     game::current_state.players[0].objectives = PLAYER_OBJECTIVE_HUMAN;
     COLCALC::planet_extinction = 1;
 
-    COLCALC::Apply_Colony_Pop_Growth(game::id_colony{0}, colony);
+    COLCALC::Apply_Colony_Pop_Growth(game::current_state, game::id_colony{0}, colony);
 
     DOCTEST_REQUIRE(colony->n_pops == 1);
     DOCTEST_CHECK((colony->pop[0] == s_colony_pop{}));
@@ -1089,7 +1094,7 @@ DOCTEST_TEST_CASE("extinction stops after removing the last pop of an unprotecte
 DOCTEST_TEST_CASE("classic zero colony survives while settlers are inbound") {
     Prepare_Zero_Colony_With_Inbound_Settlers_();
 
-    COLCALC::Ghost_Colony_Stuff(game::id_colony{0});
+    COLCALC::Ghost_Colony_Stuff(game::current_state, game::id_colony{0});
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Destroy_Colony_Reason_() == -1);
 }
@@ -1098,7 +1103,7 @@ DOCTEST_TEST_CASE("configured zero colony is lost despite inbound settlers") {
     Prepare_Zero_Colony_With_Inbound_Settlers_();
     COLCALC::zero_colony_lost = 1;
 
-    COLCALC::Ghost_Colony_Stuff(game::id_colony{0});
+    COLCALC::Ghost_Colony_Stuff(game::current_state, game::id_colony{0});
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Destroy_Colony_Reason_() == 3);
 }
@@ -1139,7 +1144,7 @@ DOCTEST_TEST_CASE("completed fields use independent ship-design rebuild policies
         DESIGN::rebuild_ship_designs_after_field[TECH_FIELD_PHYSICS] = false;
         DESIGN::rebuild_ship_designs_after_field[TECH_FIELD_COLD_FUSION] = true;
 
-        COLCALC::Give_Player_Field(player, test_case.field_id, 0);
+        COLCALC::Give_Player_Field(game::current_state, player, test_case.field_id, 0, MOX::Tech_Grant_Context());
 
         DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Init_Ship_Designs_Calls_() ==
             static_cast<int>(test_case.rebuild));
@@ -1295,7 +1300,7 @@ DOCTEST_TEST_CASE("completed building grants no maintenance cash") {
     TECHDATA::buildings[BUILDING_MARINE_BARRACKS].maintenance = 3;
     game::current_state.players[0].bc = 20;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK((game::current_state.players[0].bc == 20));
 }
@@ -1317,7 +1322,7 @@ DOCTEST_TEST_CASE("import preserves a damaged paid order until production cancel
     DOCTEST_CHECK(world.players[0].bc == 1000);
     DOCTEST_CHECK(static_cast<int>(colony->bought_outright) == 50);
     DOCTEST_CHECK(colony->producing[0] == game::colony_product{COLONY_PRODUCTION_QUEUED_SHIP_BASE});
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(world);
     DOCTEST_CHECK(world.players[0].bc == 1100);
     DOCTEST_CHECK(static_cast<int>(colony->bought_outright) == 0);
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] != 0);
@@ -1335,7 +1340,7 @@ DOCTEST_TEST_CASE("production cancels a retired queued hull and finishes the nex
     TECHDATA::buildings[BUILDING_MARINE_BARRACKS].cost = 60;
     colony->bought_outright = 50;
     world.players[0].bc = 1000;
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(world);
     DOCTEST_CHECK(hull.status == 5);
     DOCTEST_CHECK(hull.just_built == 0);
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] != 0);
@@ -1363,7 +1368,7 @@ DOCTEST_TEST_CASE("new ship crew is normalized before same-turn combat") {
         MOX::crew_data[CREW_QUALITY_GREEN].experience = 32768;
         MOX::crew_data[CREW_QUALITY_REGULAR].experience = 65535;
 
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(game::current_state);
 
         const s_ship_data& ship = test_ships::Rows(game::current_state)[0];
         DOCTEST_CHECK(ship.crew_quality == test_case.expected_quality);
@@ -1380,7 +1385,7 @@ DOCTEST_TEST_CASE("refit completion preserves existing crew state") {
     test_ships::Rows(game::current_state)[0].crew_quality = CREW_QUALITY_ELITE;
     test_ships::Rows(game::current_state)[0].crew_experience = UINT16_MAX;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].crew_quality == CREW_QUALITY_ELITE);
     DOCTEST_CHECK(test_ships::Rows(game::current_state)[0].crew_experience == UINT16_MAX);
@@ -1407,11 +1412,11 @@ DOCTEST_TEST_CASE("production cancels queued refits for the wrong owner or syste
         TECHDATA::buildings[BUILDING_MARINE_BARRACKS].cost = 60;
         colony->bought_outright = 50;
         world.players[0].bc = 1000;
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(world);
         DOCTEST_CHECK(hull == before);
         DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] != 0);
         DOCTEST_CHECK(world.players[0].bc == 1100);
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(world);
         DOCTEST_CHECK(world.players[0].bc == 1100);
     }
 }
@@ -1435,7 +1440,7 @@ DOCTEST_TEST_CASE("freighter completion widens configured unsigned cash bonus") 
         COLCALC::freighters_cash_bonus = test_case.bonus;
         game::current_state.players[0].bc = 20;
 
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(game::current_state);
 
         DOCTEST_CHECK((game::current_state.players[0].bc == test_case.expected_bc));
         DOCTEST_CHECK(game::current_state.players[0].n_freighters == 5);
@@ -1447,7 +1452,7 @@ DOCTEST_TEST_CASE("successful spy completion grants no maintenance cash") {
     TEST_COLONY_POP_GROWTH::Set_Add_Spy_Result_(1);
     game::current_state.players[0].bc = 20;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK((game::current_state.players[0].bc == 20));
 }
@@ -1457,7 +1462,7 @@ DOCTEST_TEST_CASE("failed spy completion refunds half its production cost") {
     TEST_COLONY_POP_GROWTH::Set_Add_Spy_Result_(0);
     game::current_state.players[0].bc = 20;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK((game::current_state.players[0].bc == 70));
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Deleted_Product_() == COLONY_PRODUCTION_SPY);
@@ -1466,7 +1471,7 @@ DOCTEST_TEST_CASE("failed spy completion refunds half its production cost") {
 DOCTEST_TEST_CASE("classic production completes at most one queued item") {
     s_colony* colony = Prepare_Multiple_Products_(120);
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(TEST_COLONY_POP_GROWTH::Custom_Autobuild_Calls_() == 0);
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
@@ -1479,7 +1484,7 @@ DOCTEST_TEST_CASE("multibuild spends one production pool across queued items") {
     s_colony* colony = Prepare_Multiple_Products_(120);
     COLCALC::multibuild = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_RESEARCH_LAB] == 1);
@@ -1492,7 +1497,7 @@ DOCTEST_TEST_CASE("non-building multibuild stops after a building") {
     COLCALC::multibuild = 1;
     COLCALC::multibuild_nonbuilding_products_only = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_RESEARCH_LAB] == 0);
@@ -1504,7 +1509,7 @@ DOCTEST_TEST_CASE("non-building multibuild flag has no effect without multibuild
     s_colony* colony = Prepare_Multiple_Products_(120);
     COLCALC::multibuild_nonbuilding_products_only = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_RESEARCH_LAB] == 0);
@@ -1518,7 +1523,7 @@ DOCTEST_TEST_CASE("non-building multibuild stops when a building follows freight
     COLCALC::multibuild = 1;
     COLCALC::multibuild_nonbuilding_products_only = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(game::current_state.players[0].n_freighters == 5);
     DOCTEST_CHECK(colony->buildings[BUILDING_RESEARCH_LAB] == 0);
@@ -1536,7 +1541,7 @@ DOCTEST_TEST_CASE("non-building multibuild completes successive non-building pro
     COLCALC::multibuild_nonbuilding_products_only = 1;
     TEST_COLONY_POP_GROWTH::Set_Add_Spy_Result_(1);
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(game::current_state.players[0].n_freighters == 5);
     DOCTEST_CHECK((colony->producing[0] != COLONY_PRODUCTION_SPY));
@@ -1549,7 +1554,7 @@ DOCTEST_TEST_CASE("non-building multibuild stops after a building before freight
     COLCALC::multibuild = 1;
     COLCALC::multibuild_nonbuilding_products_only = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK(game::current_state.players[0].n_freighters == 0);
@@ -1561,7 +1566,7 @@ DOCTEST_TEST_CASE("multibuild preserves production insufficient for the next ite
     s_colony* colony = Prepare_Multiple_Products_(100);
     COLCALC::multibuild = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK(colony->buildings[BUILDING_RESEARCH_LAB] == 0);
@@ -1576,7 +1581,7 @@ DOCTEST_TEST_CASE("multibuild banks the entire remainder when reaching Trade Goo
     colony->maintenance[ECON_INDUSTRY] = 10;
     COLCALC::multibuild = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK((colony->producing[0] == COLONY_PRODUCTION_TRADE_GOODS));
@@ -1592,7 +1597,7 @@ DOCTEST_TEST_CASE("multibuild retains stored and current production at Trade Goo
     colony->maintenance[ECON_INDUSTRY] = 10;
     COLCALC::multibuild = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK((colony->producing[0] == COLONY_PRODUCTION_TRADE_GOODS));
@@ -1616,7 +1621,7 @@ DOCTEST_TEST_CASE("multibuild banks unused PP from four builds without convertin
     colony->producing[4] = COLONY_PRODUCTION_TRADE_GOODS;
     COLCALC::multibuild = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(game::current_state.players[0].n_freighters == 20);
     DOCTEST_CHECK((colony->producing[0] == COLONY_PRODUCTION_TRADE_GOODS));
@@ -1624,12 +1629,12 @@ DOCTEST_TEST_CASE("multibuild banks unused PP from four builds without convertin
     DOCTEST_CHECK((colony->production[ECON_INDUSTRY] == 1000));
     DOCTEST_CHECK((game::current_state.players[0].bc == 0));
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
     DOCTEST_CHECK((colony->production_spent == 5040));
     colony->producing[0] = COLONY_PRODUCTION_FREIGHTERS;
     colony->producing[1] = COLONY_PRODUCTION_NONE;
     colony->production[ECON_INDUSTRY] = 0;
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
     DOCTEST_CHECK(game::current_state.players[0].n_freighters == 25);
     DOCTEST_CHECK((colony->production_spent == 4800));
 }
@@ -1647,12 +1652,12 @@ DOCTEST_TEST_CASE("multibuild does not bank industry while already producing Tra
     colony->maintenance[ECON_INDUSTRY] = 10;
     COLCALC::multibuild = 1;
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK((colony->production_spent == 20));
     DOCTEST_CHECK((colony->production[ECON_INDUSTRY] == 100));
     DOCTEST_CHECK((game::current_state.players[0].bc == 0));
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
     DOCTEST_CHECK((colony->production_spent == 20));
     DOCTEST_CHECK((colony->production[ECON_INDUSTRY] == 100));
     DOCTEST_CHECK((game::current_state.players[0].bc == 0));
@@ -1661,7 +1666,7 @@ DOCTEST_TEST_CASE("multibuild does not bank industry while already producing Tra
     TECHDATA::buildings[BUILDING_MARINE_BARRACKS].cost = 60;
     colony->production[ECON_INDUSTRY] = 10;
     colony->maintenance[ECON_INDUSTRY] = 10;
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 0);
     DOCTEST_CHECK((colony->production_spent == 20));
 }
@@ -1676,7 +1681,7 @@ DOCTEST_TEST_CASE("multibuild does not bank industry with no product or AI Trade
         colony->production[ECON_INDUSTRY] = 100;
         COLCALC::multibuild = 1;
 
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(game::current_state);
 
         DOCTEST_CHECK((colony->production_spent == 20));
         DOCTEST_CHECK((colony->production[ECON_INDUSTRY] == 100));
@@ -1695,14 +1700,14 @@ DOCTEST_TEST_CASE("legacy autobuild cannot spend production on a Trade Goods inc
         COLCALC::multibuild = 1;
         TEST_COLONY_POP_GROWTH::Set_Legacy_Autobuild_Product_(BUILDING_MARINE_BARRACKS);
 
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(game::current_state);
 
         DOCTEST_CHECK((colony->producing[0] == BUILDING_MARINE_BARRACKS));
         DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 0);
         DOCTEST_CHECK((colony->production_spent == 20));
 
         colony->production[ECON_INDUSTRY] = 0;
-        COLCALC::Apply_Production(game::id_colony{0});
+        Apply_Test_Production(game::current_state);
         DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 0);
         DOCTEST_CHECK((colony->production_spent == 20));
     }
@@ -1717,14 +1722,14 @@ DOCTEST_TEST_CASE("legacy autobuild Trade Goods after a building starts next tur
     COLCALC::multibuild = 1;
     TEST_COLONY_POP_GROWTH::Set_Legacy_Autobuild_Product_(COLONY_PRODUCTION_TRADE_GOODS);
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
 
     DOCTEST_CHECK(colony->buildings[BUILDING_MARINE_BARRACKS] == 1);
     DOCTEST_CHECK((colony->producing[0] == COLONY_PRODUCTION_TRADE_GOODS));
     DOCTEST_CHECK((colony->production_spent == 40));
     DOCTEST_CHECK((game::current_state.players[0].bc == 0));
 
-    COLCALC::Apply_Production(game::id_colony{0});
+    Apply_Test_Production(game::current_state);
     DOCTEST_CHECK((colony->production_spent == 40));
     DOCTEST_CHECK((game::current_state.players[0].bc == 0));
 }

@@ -11,7 +11,6 @@ using game::current_state;
 #include "lua/lua_game.h"
 
 namespace COLCALC {
-    static void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id);
     static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony,
         game::id_player new_owner, game::id_player queued_owner);
     static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrendering, game::id_player recipient,
@@ -987,8 +986,8 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Colony_Pop_Grows(game::id_colony colony_id, s_colony* colony) {
-        Pop_Grows(game::current_game, current_state, colony_id, colony, current_state.rules.game_difficulty);
+    void Colony_Pop_Grows(game::s_game& owner, game::id_colony colony_id, s_colony* colony) {
+        Pop_Grows(owner, owner.world, colony_id, colony, owner.world.rules.game_difficulty);
     }
 
     void Post_Import_Computing(game::s_game& owner, game::s_game_state& world, game::id_colony colony_id, s_colony* colony, int16_t difficulty) {
@@ -1732,10 +1731,6 @@ namespace COLCALC {
         return count;
     }
 
-    void Ensure_Uncreative_Field_OK(s_player* player, int field_idx, const game::s_tech_grant_context& context) {
-        Ensure_Uncreative_Field_OK(current_state, player, field_idx, context);
-    }
-
     void Ensure_Uncreative_Field_OK(game::s_game_state& state, s_player* player, int field_idx, const game::s_tech_grant_context& context) {
         if (player == nullptr || field_idx < 0 || field_idx >= TECH_FIELD_COUNT) return;
         int selected_tech_id = -1;
@@ -2162,7 +2157,6 @@ namespace COLCALC {
         }
     }
 
-    static void Apply_Colony_Pop_Growth(game::s_game_state& state, game::id_colony colony_id, s_colony* colony);
     static void Apply_Assimilation(game::s_game_state& state, game::id_colony colony_id, s_colony* colony);
 
     e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id) {
@@ -2178,11 +2172,7 @@ namespace COLCALC {
         return e_colony_population_step::processed;
     }
 
-    void __cdecl Apply_Colony_Pop_Growth(game::id_colony colony_id, s_colony* colony) {
-        Apply_Colony_Pop_Growth(current_state, colony_id, colony);
-    }
-
-    static void Apply_Colony_Pop_Growth(game::s_game_state& state, game::id_colony colony_id, s_colony* colony) {
+    void Apply_Colony_Pop_Growth(game::s_game_state& state, game::id_colony colony_id, s_colony* colony) {
         if (EVENTS::Event_Check_Space_Anomaly(state, colony_id) != 0) {
             return;
         }
@@ -2594,10 +2584,6 @@ namespace COLCALC {
         }
 
         star.surrender_to[old_owner] = game::star_surrender_order::None();
-    }
-
-    void __cdecl Give_Player_Field(s_player* player, int field_id, char get_all_flag) {
-        Give_Player_Field(current_state, player, field_id, get_all_flag, MOX::Tech_Grant_Context());
     }
 
     void Give_Player_Field(game::s_game_state& state, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context) {
@@ -3615,11 +3601,6 @@ namespace COLCALC {
         colony->occupation_points = static_cast<char>(occupation_points);
     }
 
-    void __cdecl Apply_Production(game::id_colony colony_id) {
-        Apply_Production(current_state, AIDATA::state, colony_id,
-            ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
-    }
-
     void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer) {
         const auto it = state.colonies.find(colony_id);
@@ -3945,11 +3926,7 @@ namespace COLCALC {
         colony->production_spent = static_cast<int16_t>(production_pool);
     }
 
-    void __cdecl Ghost_Colony_Stuff(game::id_colony colony_id) {
-        Ghost_Colony_Stuff(current_state, colony_id);
-    }
-
-    static void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id) {
+    void Ghost_Colony_Stuff(game::s_game_state& state, game::id_colony colony_id) {
         const auto* colony = &state.colonies.at(colony_id);
         int32_t building_idx = 0;
         int32_t surviving_building_count = 0;

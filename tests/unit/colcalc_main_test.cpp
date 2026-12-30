@@ -816,13 +816,13 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "tech grant guards leave state unc
     COLCALC::Player_Gets_Tech_App(game::current_state, nullptr, 0, MOX::Tech_Grant_Context());
     const int invalid_fields[] = {-1, TECH_FIELD_COUNT};
     for (int field : invalid_fields) {
-        COLCALC::Ensure_Uncreative_Field_OK(&players[0], field, {});
+        COLCALC::Ensure_Uncreative_Field_OK(game::current_state, &players[0], field, {});
         COLCALC::Advance_Player_Field(&players[0], field, false);
-        COLCALC::Give_Player_Field(&players[0], field, 0);
+        COLCALC::Give_Player_Field(game::current_state, &players[0], field, 0, MOX::Tech_Grant_Context());
     }
-    COLCALC::Ensure_Uncreative_Field_OK(nullptr, 0, {});
+    COLCALC::Ensure_Uncreative_Field_OK(game::current_state, nullptr, 0, {});
     COLCALC::Advance_Player_Field(nullptr, 0, false);
-    COLCALC::Give_Player_Field(nullptr, 0, 0);
+    COLCALC::Give_Player_Field(game::current_state, nullptr, 0, 0, MOX::Tech_Grant_Context());
     DOCTEST_CHECK(memcmp(&before, &players[0], sizeof(before)) == 0);
 }
 

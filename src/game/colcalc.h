@@ -314,17 +314,16 @@ namespace COLCALC {
 
 
 
-    void __cdecl Apply_Colony_Pop_Growth(game::id_colony colony_id, s_colony* colony);
+    void Apply_Colony_Pop_Growth(game::s_game_state& world, game::id_colony colony_id, s_colony* colony);
 
     extern int8_t assimilation_rate_by_government[GOVERNMENT_COUNT];
 
 
 
-    void __cdecl Apply_Production(game::id_colony colony_id);
     void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
-    void __cdecl Ghost_Colony_Stuff(game::id_colony colony_id);
+    void Ghost_Colony_Stuff(game::s_game_state& world, game::id_colony colony_id);
 
     void Apply_All_Colony_Changes(game::s_game_state& state, AIDATA::s_state& ai,
         std::optional<game::id_player> allocation_peer = std::nullopt);
@@ -465,7 +464,7 @@ namespace COLCALC {
 
     void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id);
 
-    void __cdecl Colony_Pop_Grows(game::id_colony colony_id, s_colony* colony);
+    void Colony_Pop_Grows(game::s_game& owner, game::id_colony colony_id, s_colony* colony);
 
     void __cdecl Colony_Specialty(s_colony* colony);
 
@@ -545,7 +544,6 @@ namespace COLCALC {
 
     void __cdecl Advance_Player_Field(s_player* plr, int32_t field_id, bool skip_first_advance);
 
-    void Ensure_Uncreative_Field_OK(s_player* player, int field_idx, const game::s_tech_grant_context& context);
     void Ensure_Uncreative_Field_OK(game::s_game_state& state, s_player* player, int field_idx, const game::s_tech_grant_context& context);
 
 
@@ -576,7 +574,6 @@ namespace COLCALC {
 
     void __cdecl Resolve_Research_Completion(s_player* player, bool keep_points, int64_t points_spent);
 
-    void __cdecl Give_Player_Field(s_player* player, int field_id, char get_all_flag);
     void Give_Player_Field(game::s_game_state& state, s_player* player, int field_id, char get_all_flag, const game::s_tech_grant_context& context);
 
     void __cdecl Compute_Player_Total_Known_Tech_Cost(s_player* player);
