@@ -120,7 +120,7 @@ namespace GENDRAW {
 }
 
 namespace CMBTDRW1 {
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
         combat_refresh_count++;
     }
 }

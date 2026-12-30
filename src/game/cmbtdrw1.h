@@ -20,7 +20,7 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Board_Popup();
 
     void __cdecl Draw_Internals_Display(int16_t x_off, int16_t y_off);
-    void __cdecl Full_Draw_Combat_Screen();
+    void Full_Draw_Combat_Screen(game::s_game& owner);
     /** Highlights reachable combat-grid cells for the currently selected ship. */
     void __cdecl Draw_Legal_Boxes();
     /** Draws the compact status panel for the given ship or planet at the requested panel position. */
@@ -52,9 +52,9 @@ namespace CMBTDRW1 {
 
     void __cdecl Draw_Special_Status_Display();
 
-    void __cdecl Draw_Main_Combat_Screen();
+    void Draw_Main_Combat_Screen(game::s_game& owner);
 
-    void __cdecl Refresh_Combat_Screen_Full();
+    void Refresh_Combat_Screen_Full(game::s_game& owner);
 
     void Draw_Super_Fast_Screen(game::s_game& owner);
 

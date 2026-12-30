@@ -281,14 +281,14 @@ namespace COMBINIT {
         Ship_Center_Offsets(i, x, y);
     }
 
-    void Snap_Center_Combat_Screen(const game::s_game_state&, int16_t, int16_t) {
+    void Snap_Center_Combat_Screen(game::s_game&, int16_t, int16_t) {
     }
 }
 
 namespace CMBTDRW1 {
     int16_t Relative_Bearing_From_Center(const s_combat_data&, int16_t, int16_t, int16_t, int16_t) { return 0; }
 
-    void __cdecl Full_Draw_Combat_Screen() { ++TEST_CMBTSPEC::full_draw_calls; }
+    void Full_Draw_Combat_Screen(game::s_game&) { ++TEST_CMBTSPEC::full_draw_calls; }
     int16_t Ship_On_Screen(const game::s_game_state&, int16_t) {
         return 1;
     }
@@ -306,7 +306,7 @@ namespace CMBTDRW1 {
         return 0;
     }
 
-    void __cdecl Draw_Main_Combat_Screen() {
+    void Draw_Main_Combat_Screen(game::s_game&) {
     }
 
     void Draw_Ship(const game::s_game_state&, int16_t, int16_t, int16_t) {
@@ -321,7 +321,7 @@ namespace CMBTDRW1 {
         *y = 0;
     }
 
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
     }
 }
 

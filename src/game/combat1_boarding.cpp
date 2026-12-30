@@ -34,7 +34,7 @@ namespace COMBAT1 {
             if (warning != nullptr) {
                 palette::Refresh_Palette();
                 GENDRAW::Warning_Box(owner, warning);
-                CMBTDRW1::Refresh_Combat_Screen_Full();
+                CMBTDRW1::Refresh_Combat_Screen_Full(owner);
             }
         } else if (factions::Legacy_Code(target->owner) > 8) {
             can_board = false;
@@ -64,7 +64,7 @@ namespace COMBAT1 {
                     palette::Refresh_Palette();
                     GENDRAW::Warning_Box(owner,
                         "Damper Field prevents transporter boarding.");
-                    CMBTDRW1::Refresh_Combat_Screen_Full();
+                    CMBTDRW1::Refresh_Combat_Screen_Full(owner);
                 } else {
                     int16_t bearing = CMBTDRW1::Relative_Bearing(owner.world, game::current_combat, defender_idx, attacker_idx);
                     int16_t shield_idx = CMBTFIRE::Facing_Shield(bearing);
@@ -73,7 +73,7 @@ namespace COMBAT1 {
                         KEN::Ken_Get_Text_Message(0x45, msg_buffer, sizeof(msg_buffer));
                         palette::Refresh_Palette();
                         GENDRAW::Warning_Box(owner, msg_buffer);
-                        CMBTDRW1::Refresh_Combat_Screen_Full();
+                        CMBTDRW1::Refresh_Combat_Screen_Full(owner);
                     }
                     if (COMBINIT::Does_Combat_Ship_Have_Special(defender_idx, SPECIAL_HARD_SHIELDS) != 0) {
                         can_board = false;
@@ -88,7 +88,7 @@ namespace COMBAT1 {
                 KEN::Ken_Get_Text_Message((int16_t)msg_idx, msg_buffer, sizeof(msg_buffer));
                 palette::Refresh_Palette();
                 GENDRAW::Warning_Box(owner, msg_buffer);
-                CMBTDRW1::Refresh_Combat_Screen_Full();
+                CMBTDRW1::Refresh_Combat_Screen_Full(owner);
             }
         } else {
             int16_t marines_sent;
@@ -117,13 +117,13 @@ namespace COMBAT1 {
                 if (result == 1) { // Raid
                     if (MOX::combat_data[MOX::cur_ship].special_status_flag == 1) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 2);
+                            CMBTSPEC::Draw_Cloak(owner, MOX::cur_ship, 2);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 2;
                         Recalculate_Combat_Ship(world, game::current_combat, MOX::cur_ship);
                     } else if (MOX::combat_data[MOX::cur_ship].special_status_flag == 4) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 5);
+                            CMBTSPEC::Draw_Cloak(owner, MOX::cur_ship, 5);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 6;
                     }
@@ -133,13 +133,13 @@ namespace COMBAT1 {
                 } else if (result == 2) { // Capture
                     if (MOX::combat_data[MOX::cur_ship].special_status_flag == 1) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 2);
+                            CMBTSPEC::Draw_Cloak(owner, MOX::cur_ship, 2);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 2;
                         Recalculate_Combat_Ship(world, game::current_combat, MOX::cur_ship);
                     } else if (MOX::combat_data[MOX::cur_ship].special_status_flag == 4) {
                         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                            CMBTSPEC::Draw_Cloak(world, MOX::cur_ship, 5);
+                            CMBTSPEC::Draw_Cloak(owner, MOX::cur_ship, 5);
                         }
                         MOX::combat_data[MOX::cur_ship].special_status_flag = 6;
                     }

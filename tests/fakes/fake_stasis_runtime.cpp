@@ -335,7 +335,7 @@ namespace COMBINIT {
             has_high_energy_focus;
     }
 
-    void Snap_Center_Combat_Screen(const game::s_game_state&, int16_t, int16_t) {
+    void Snap_Center_Combat_Screen(game::s_game&, int16_t, int16_t) {
     }
 
     void __cdecl Ship_Center_Offsets(

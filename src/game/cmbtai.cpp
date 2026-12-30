@@ -137,7 +137,7 @@ namespace CMBTAI {
         }
 
         if (!CMBTDRW1::Ship_Completely_On_Screen(owner.world, MOX::cur_ship)) {
-            COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
+            COMBINIT::Snap_Center_Combat_Screen(owner, ship->x, ship->y);
         }
 
         if (((Is_Ship_Out_Of_Ammo(MOX::cur_ship) && ships_without_ammo_stay == 0) ||
@@ -270,7 +270,7 @@ namespace CMBTAI {
                     }
 
                     video::Set_Page_Off();
-                    CMBTDRW1::Draw_Main_Combat_Screen();
+                    CMBTDRW1::Draw_Main_Combat_Screen(owner);
                     RUSS::Mox_Sync_Update(owner);
                     Ai_Stasis_Check(owner.world, ship->owner);
                     if (advance_weapon) {
@@ -947,7 +947,7 @@ namespace CMBTAI {
 
                 palette::Refresh_Palette();
             GENDRAW::Message_Box(owner, msg_buffer);
-                CMBTDRW1::Refresh_Combat_Screen_Full();
+                CMBTDRW1::Refresh_Combat_Screen_Full(owner);
             }
         }
     }

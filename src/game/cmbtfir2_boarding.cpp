@@ -430,7 +430,7 @@ namespace CMBTFIR2 {
         target->marine_count = (int8_t)marines;
         *raiders = target_raiders;
 
-        CMBTDRW1::Refresh_Combat_Screen_Full();
+        CMBTDRW1::Refresh_Combat_Screen_Full(owner);
     }
 
     void Resolve_Capture(game::s_game& owner, int16_t attacker_idx, int16_t defender_idx, int16_t attacker_marines, int16_t target_x, int16_t target_y) {
@@ -558,6 +558,6 @@ namespace CMBTFIR2 {
         }
 
         sound::Fadeout_Sound(sound_handle, 10);
-        CMBTDRW1::Refresh_Combat_Screen_Full();
+        CMBTDRW1::Refresh_Combat_Screen_Full(owner);
     }
 } // namespace CMBTFIR2

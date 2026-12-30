@@ -171,7 +171,7 @@ namespace COMBAT1 {
 
     void __cdecl Assign_Mouse_Images();
 
-    void Set_Cur_Ship_To(const game::s_game_state& world, int16_t ship_idx);
+    void Set_Cur_Ship_To(game::s_game& owner, int16_t ship_idx);
 
     void __cdecl Set_Combat_Help_Fields();
 
@@ -190,9 +190,9 @@ namespace COMBAT1 {
     void Do_Combat_Turn(game::s_game& owner, game::owner_slot active_owner, int16_t time_warp_only);
     // Restores an eligible ordinary cloak after its configured firing delay.
     // ship_idx: combat ship index whose ordinary cloak state should be maintained.
-    void Update_Ordinary_Cloak(const game::s_game_state& world, int16_t ship_idx);
+    void Update_Ordinary_Cloak(game::s_game& owner, int16_t ship_idx);
     // Applies end-of-round phasing-cloak timer countdown and reversion for all combat ships.
-    void Update_Phasing_Cloak_Timers(const game::s_game_state& world, game::s_combat_context& combat, bool time_warp_only);
+    void Update_Phasing_Cloak_Timers(game::s_game& owner, game::s_combat_context& combat, bool time_warp_only);
     int16_t Check_For_Winner(const game::s_game_state& world);
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
     int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx);

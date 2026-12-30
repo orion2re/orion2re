@@ -288,7 +288,7 @@ namespace BEAMS {
             do {
                 timer::Mark_Time();
                 video::Set_Page_Off();
-                CMBTDRW1::Draw_Main_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 graphics::Set_Window(0, 0, 0x27F, 0x15E);
                 video::Clip_On();
 
@@ -454,7 +454,7 @@ namespace BEAMS {
         do {
             timer::Mark_Time();
             video::Set_Page_Off();
-            CMBTDRW1::Draw_Main_Combat_Screen();
+            CMBTDRW1::Draw_Main_Combat_Screen(owner);
             graphics::Set_Window(0, 0, 639, 350);
             video::Clip_On();
             BEAMS::Draw_Damage_Message_Queue();
@@ -1296,7 +1296,7 @@ namespace BEAMS {
                 int16_t has_reflected = 0;
                 timer::Mark_Time();
                 video::Set_Page_Off();
-                CMBTDRW1::Draw_Main_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 graphics::Set_Window(0, 0, 0x27f, 0x15e);
                 video::Clip_On();
 
@@ -1471,7 +1471,7 @@ namespace BEAMS {
 
                                             timer::Mark_Time();
                                             video::Set_Page_Off();
-                                            CMBTDRW1::Draw_Main_Combat_Screen();
+                                            CMBTDRW1::Draw_Main_Combat_Screen(owner);
                                             graphics::Set_Window(0, 0, 0x27f, 0x15e);
                                             video::Clip_On();
                                             if (MOX::dont_draw_ship == target_id && is_non_ship_target == 0) {

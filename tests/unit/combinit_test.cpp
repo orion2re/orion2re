@@ -316,20 +316,20 @@ DOCTEST_TEST_CASE("500 ships per side deploy without overlap in either orientati
 
 DOCTEST_TEST_CASE("large battlefield camera clamps and wraps parallax without truncation") {
     TEST_COMBINIT::Reset_();
-    game::s_game_state world;
+    game::s_game owner;
     MOX::combat_grid_height = MAX_COMBAT_GRID_HEIGHT;
     MOX::cur_combat_x = 0;
     MOX::cur_combat_y = 0;
     MOX::combat_near_y = 0;
     MOX::combat_mid_y = 0;
     MOX::combat_far_y = 0;
-    COMBINIT::Snap_Center_Combat_Screen(world, 80, 339);
+    COMBINIT::Snap_Center_Combat_Screen(owner, 80, 339);
     DOCTEST_CHECK(MOX::cur_combat_x == 49);
     DOCTEST_CHECK(MOX::cur_combat_y == 322);
     DOCTEST_CHECK(MOX::combat_near_y == (322 * 160) % 480);
     DOCTEST_CHECK(MOX::combat_mid_y == (322 * 80) % 480);
     DOCTEST_CHECK(MOX::combat_far_y == (322 * 20) % 480);
-    COMBINIT::Snap_Center_Combat_Screen(world, 0, 0);
+    COMBINIT::Snap_Center_Combat_Screen(owner, 0, 0);
     DOCTEST_CHECK(MOX::combat_near_y == 0);
     DOCTEST_CHECK(MOX::combat_mid_y == 0);
     DOCTEST_CHECK(MOX::combat_far_y == 0);
@@ -504,7 +504,7 @@ DOCTEST_TEST_CASE("fighter garrison replacement restores fixed ammunition") {
     TEST_COMBINIT::Reset_();
     TEST_COMBINIT::Set_Depleted_Fighter_Garrison_();
 
-    COMBINIT::End_Of_Turn_Bookeeping(game::current_state);
+    COMBINIT::End_Of_Turn_Bookeeping(game::current_game);
 
     DOCTEST_CHECK(TEST_COMBINIT::Fighter_Count_() == 5);
     DOCTEST_CHECK(TEST_COMBINIT::Fighter_Ammo_() == 1);

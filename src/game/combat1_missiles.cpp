@@ -91,7 +91,7 @@ namespace COMBAT1 {
 
                 if (screen_updated != 0) {
                     video::Set_Page_Off();
-                    CMBTDRW1::Draw_Main_Combat_Screen();
+                    CMBTDRW1::Draw_Main_Combat_Screen(owner);
                     RUSS::Mox_Sync_Update(owner);
                 }
 

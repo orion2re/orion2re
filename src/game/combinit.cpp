@@ -1784,7 +1784,7 @@ namespace COMBINIT {
             }
             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                 if (CMBTDRW1::Ship_Completely_On_Screen(owner.world, i) == 0) {
-                    COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
+                    COMBINIT::Snap_Center_Combat_Screen(owner, ship->x, ship->y);
                 }
 
                 BEAMS::Add_Damage_Indicator_For_Ship(owner.world,

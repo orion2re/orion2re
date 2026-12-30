@@ -88,7 +88,7 @@ DOCTEST_TEST_CASE("intermediate initiative cloak maintenance applies only to TWF
     TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
     TEST_COMBAT1::Set_Phasing_Cloak_(1, false);
 
-    COMBAT1::Update_Phasing_Cloak_Timers(game::current_state, game::current_combat, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_game, game::current_combat, true);
 
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(0) == 1);
     DOCTEST_CHECK(TEST_COMBAT1::Phasing_Timer_(1) == 2);
@@ -98,9 +98,9 @@ DOCTEST_TEST_CASE("phasing cloak expiry draws in legacy order before changing st
     TEST_COMBAT1::Reset_();
     TEST_COMBAT1::Set_Phasing_Cloak_(0, true);
     auto& live = game::current_combat;
-    COMBAT1::Update_Phasing_Cloak_Timers(game::current_state, live, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_game, live, true);
     DOCTEST_CHECK(TEST_COMBAT1::cloak_draws.empty());
-    COMBAT1::Update_Phasing_Cloak_Timers(game::current_state, live, true);
+    COMBAT1::Update_Phasing_Cloak_Timers(game::current_game, live, true);
     DOCTEST_CHECK((TEST_COMBAT1::cloak_draws == std::vector<std::array<int16_t, 3>>{{0, 5, 4}, {0, 1, 4}}));
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
 }
@@ -118,7 +118,7 @@ DOCTEST_TEST_CASE("ordinary recloaking accepts every enabled working cloak") {
         TEST_COMBAT1::Set_Ordinary_Cloak_(0, special_id, 2);
         COMBAT1::recloak_next_turn = 1;
 
-        COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
+        COMBAT1::Update_Ordinary_Cloak(game::current_game, 0);
 
         DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
         DOCTEST_CHECK(TEST_COMBAT1::Cloak_Draw_Count_() == 1);
@@ -130,13 +130,13 @@ DOCTEST_TEST_CASE("classic ordinary recloaking waits one start of turn") {
     TEST_COMBAT1::Set_Ordinary_Cloak_(
         0, SPECIAL_PHASING_CLOAK, 2);
 
-    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_game, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 2);
 
     COMBAT1::Init_Ship_For_Start_Of_Turn(game::current_state, game::current_combat, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 3);
 
-    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_game, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 1);
 }
 
@@ -146,14 +146,14 @@ DOCTEST_TEST_CASE("ordinary recloaking rejects disabled or damaged cloaks") {
         0, SPECIAL_STEALTH_FIELD, 2);
     COMBAT1::recloak_next_turn = 1;
     CMBTFIR2::combat_bonus.stealth_field_beam_defense = 0;
-    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_game, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 2);
 
     TEST_COMBAT1::Reset_();
     TEST_COMBAT1::Set_Ordinary_Cloak_(
         0, SPECIAL_CLOAKING_DEVICE, 2, true);
     COMBAT1::recloak_next_turn = 1;
-    COMBAT1::Update_Ordinary_Cloak(game::current_state, 0);
+    COMBAT1::Update_Ordinary_Cloak(game::current_game, 0);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_State_(0) == 2);
     DOCTEST_CHECK(TEST_COMBAT1::Cloak_Draw_Count_() == 0);
 }

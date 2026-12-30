@@ -488,7 +488,7 @@ namespace sound {
 }
 
 namespace CMBTDRW1 {
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
     }
 
     int16_t __cdecl Relative_Bearing(int16_t, int16_t) {
@@ -521,7 +521,7 @@ namespace CMBTMOV1 {
 }
 
 namespace CMBTSPEC {
-    void Draw_Cloak(const game::s_game_state&, int16_t, int16_t) {
+    void Draw_Cloak(game::s_game&, int16_t, int16_t) {
     }
 }
 

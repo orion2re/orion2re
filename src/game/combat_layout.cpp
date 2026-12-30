@@ -254,7 +254,8 @@ namespace COMBINIT {
         }
     }
 
-    void Snap_Center_Combat_Screen(const game::s_game_state& world, int16_t target_x, int16_t target_y) {
+    void Snap_Center_Combat_Screen(game::s_game& owner, int16_t target_x, int16_t target_y) {
+        const auto& world = owner.world;
         int16_t new_combat_x;
         int16_t new_combat_y;
         int16_t delta_x;
@@ -327,7 +328,7 @@ namespace COMBINIT {
 
         COMBAT1::Add_Tactical_Combat_Fields(world);
         COMBAT1::Assign_Combat_Grids(world, MOX::cur_ship);
-        CMBTDRW1::Refresh_Combat_Screen_Full();
+        CMBTDRW1::Refresh_Combat_Screen_Full(owner);
     }
 
     void Scroll_Combat_Screen(game::s_game& owner) {
@@ -349,7 +350,7 @@ namespace COMBINIT {
                 mouse::Pointer_Y() <= 0x1DB /* 475 */) {
                 COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
                 COMBAT1::Add_Tactical_Combat_Fields(owner.world);
-                CMBTDRW1::Refresh_Combat_Screen_Full();
+                CMBTDRW1::Refresh_Combat_Screen_Full(owner);
                 MOX::last_ship_status = -1;
                 return;
             }

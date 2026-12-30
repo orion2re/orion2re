@@ -101,13 +101,13 @@ DOCTEST_TEST_CASE("tractor attachment recalculates the target before continuing 
     MOX::combat_data[0].y = 6;
     MOX::combat_data[1].x = 7;
     MOX::combat_data[1].y = 8;
-    const game::s_game_state world;
-    CMBTSPEC::Tractor_Beam(world, 0, 1);
+    game::s_game owner;
+    CMBTSPEC::Tractor_Beam(owner, 0, 1);
     DOCTEST_CHECK((MOX::combat_data[0].special_cooldown == 1));
     DOCTEST_CHECK(TEST_CMBTSPEC::recalculate_calls == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::recalculated_ship == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::reset_movement);
-    CMBTSPEC::Draw_Continuing_Tractor(world, 0);
+    CMBTSPEC::Draw_Continuing_Tractor(owner.world, 0);
     DOCTEST_CHECK(TEST_CMBTSPEC::remaining_queries == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::last_allocation == 59900);
     DOCTEST_CHECK(TEST_CMBTSPEC::Bitmap_Line_X1_() == 100);
@@ -120,8 +120,8 @@ DOCTEST_TEST_CASE("transporter beam restores the saved drawing window") {
     TEST_CMBTSPEC::Reset_();
     TEST_CMBTSPEC::Set_Frames_(3);
     const int16_t expected[] = {3, 4, 100, 120};
-    const game::s_game_state world;
-    CMBTSPEC::Draw_Transporter_Bomb_Beam(world, 0, 100, 40);
+    game::s_game owner;
+    CMBTSPEC::Draw_Transporter_Bomb_Beam(owner, 0, 100, 40);
     DOCTEST_CHECK(TEST_CMBTSPEC::glass_count == 8);
     DOCTEST_CHECK(TEST_CMBTSPEC::restore_window_calls == 1);
     for (int i = 0; i < 4; ++i) DOCTEST_CHECK(TEST_CMBTSPEC::window[i] == expected[i]);
@@ -306,8 +306,8 @@ DOCTEST_TEST_CASE("Anti-Missile Rockets use the executable hit threshold") {
         MOX::missile[0].type = WEAPON_MERCULITE_MISSILE;
         MOX::missile[0].quantity = 1;
 
-        game::s_game_state world;
-        CMBTSPEC::Anti_Missile_Rockets(world, 0, 0, 0, 0, 0, 0);
+        game::s_game owner;
+        CMBTSPEC::Anti_Missile_Rockets(owner, 0, 0, 0, 0, 0, 0);
 
         DOCTEST_CHECK((MOX::missile[0].quantity == test_case.expected_quantity));
         DOCTEST_CHECK(MOX::combat_data[0].weapons[0].shots_left == 0);
@@ -412,8 +412,8 @@ DOCTEST_TEST_CASE("cloak animation accepts the positive uint7 step domain") {
         MOX::speedx2_flag = test_case.speedx2;
         MOX::net_flag = test_case.network;
 
-        const game::s_game_state world;
-        CMBTSPEC::Draw_Cloak(world, 0, 1);
+        game::s_game owner;
+        CMBTSPEC::Draw_Cloak(owner, 0, 1);
 
         DOCTEST_CHECK(
             TEST_CMBTSPEC::Cloak_Frame_Count_() == test_case.expected_frames);

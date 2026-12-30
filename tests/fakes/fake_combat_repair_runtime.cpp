@@ -530,7 +530,7 @@ namespace COMBAT1 {
         return 0;
     }
 
-    void Update_Phasing_Cloak_Timers(const game::s_game_state&, game::s_combat_context&, bool warp) {
+    void Update_Phasing_Cloak_Timers(game::s_game&, game::s_combat_context&, bool warp) {
         Trace_Round(warp ? "maintain warp" : "finish " + std::to_string(MOX::combat_turn));
     }
 
@@ -567,7 +567,7 @@ namespace video {
 
 namespace CMBTDRW1 {
     void Draw_Super_Fast_Screen(game::s_game&) { Trace_Round("show"); }
-    void __cdecl Refresh_Combat_Screen_Full() {
+    void Refresh_Combat_Screen_Full(game::s_game&) {
     }
 
     void Scroll_Draw_Combat_Screen(const game::s_game_state&) {

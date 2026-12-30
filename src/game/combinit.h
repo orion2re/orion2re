@@ -292,7 +292,7 @@ namespace COMBINIT {
     // Centers the visible combat map near a target grid position.
     // target_x: Combat-grid X coordinate to center on.
     // target_y: Combat-grid Y coordinate to center on.
-    void Snap_Center_Combat_Screen(const game::s_game_state& world, int16_t target_x, int16_t target_y);
+    void Snap_Center_Combat_Screen(game::s_game& owner, int16_t target_x, int16_t target_y);
 
     // Scrolls the combat camera while the pointer is at the screen edge.
     void Scroll_Combat_Screen(game::s_game& owner);
@@ -313,7 +313,7 @@ namespace COMBINIT {
     void Reactivate_Combat_Missiles_For_Pass(bool time_warp_only);
     void Reactivate_Combat_Missiles_For_Pass(game::s_combat_context& combat, bool time_warp_only);
     // Runs end-of-turn tactical combat maintenance.
-    void End_Of_Turn_Bookeeping(const game::s_game_state& world);
+    void End_Of_Turn_Bookeeping(game::s_game& owner);
     // Resolves post-combat cleanup and strategic side effects.
     // star_idx: Star index for the battle, or NUM_STARS for Antares.
     // colony_pop_lost: Population lost during the battle.

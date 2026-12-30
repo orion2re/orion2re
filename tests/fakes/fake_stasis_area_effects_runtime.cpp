@@ -205,7 +205,7 @@ namespace video {
 } // namespace video
 
 namespace CMBTDRW1 {
-    void __cdecl Draw_Main_Combat_Screen() {
+    void Draw_Main_Combat_Screen(game::s_game&) {
     }
 } // namespace CMBTDRW1
 
@@ -277,7 +277,7 @@ namespace CMBTAI {
 } // namespace CMBTAI
 
 namespace CMBTSPEC {
-    void Draw_Cloak(const game::s_game_state&, int16_t ship, int16_t mode) {
+    void Draw_Cloak(game::s_game&, int16_t ship, int16_t mode) {
         cloak_draw_count++;
         TEST_COMBAT1::cloak_draws.push_back({ship, mode, MOX::combat_data[ship].special_status_flag});
     }

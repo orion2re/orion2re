@@ -34,7 +34,7 @@ namespace CMBTSPEC {
      * @param ship_idx Combat ship index to animate.
      * @param cloak_type Cloak effect variant to display.
      */
-    void Draw_Cloak(const game::s_game_state& world, int16_t ship_idx, int16_t cloak_type);
+    void Draw_Cloak(game::s_game& owner, int16_t ship_idx, int16_t cloak_type);
 
     /** Draws the persistent tractor beam between a ship and its stored target.
      * @param ship_idx Combat ship index emitting the beam.
@@ -128,7 +128,7 @@ namespace CMBTSPEC {
      * @param missile_idx Missile index being targeted.
      * @param tech_level Anti-missile tech level affecting visuals.
      */
-    void Draw_Anti_Missile_Rockets(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y, int16_t missile_idx, int16_t tech_level);
+    void Draw_Anti_Missile_Rockets(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y, int16_t missile_idx, int16_t tech_level);
 
     /** Draws the small anti-missile rocket marker at a screen position.
      * @param x Screen x position in pixels.
@@ -144,7 +144,7 @@ namespace CMBTSPEC {
      * @param weapon_slot_idx Weapon slot used for the attack.
      * @param tech_level Anti-missile tech level affecting hit chance.
      */
-    void Anti_Missile_Rockets(game::s_game_state& world, int16_t ship_idx, int16_t ship_x, int16_t ship_y, int16_t missile_idx, int16_t weapon_slot_idx, int16_t tech_level);
+    void Anti_Missile_Rockets(game::s_game& owner, int16_t ship_idx, int16_t ship_x, int16_t ship_y, int16_t missile_idx, int16_t weapon_slot_idx, int16_t tech_level);
 
     /** Plays the gyro destabilizer effect and applies its structural damage.
      * @param source_idx Combat ship index using the special.
@@ -157,7 +157,7 @@ namespace CMBTSPEC {
      * @param source_ship_idx Combat ship index emitting the effect.
      * @param target_ship_idx Combat ship index being struck.
      */
-    void Draw_Gyro_Special_Effect(const game::s_game_state& world, int16_t source_ship_idx, int16_t target_ship_idx);
+    void Draw_Gyro_Special_Effect(game::s_game& owner, int16_t source_ship_idx, int16_t target_ship_idx);
 
     /** Resolves a plasma web attack between two combat ships.
      * @param attacker_idx Combat ship index firing the web.
@@ -177,14 +177,14 @@ namespace CMBTSPEC {
      * @param source_ship_idx Combat ship index applying the tractor beam.
      * @param target_ship_idx Combat ship index being tractored.
      */
-    void Tractor_Beam(const game::s_game_state& world, int16_t source_ship_idx, int16_t target_ship_idx);
+    void Tractor_Beam(game::s_game& owner, int16_t source_ship_idx, int16_t target_ship_idx);
 
     /** Draws the transporter bomb beam from a ship to a target point.
      * @param ship_idx Combat ship index emitting the beam.
      * @param target_x Target x position in pixels.
      * @param target_y Target y position in pixels.
      */
-    void Draw_Transporter_Bomb_Beam(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y);
+    void Draw_Transporter_Bomb_Beam(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y);
 
     /** Animates a launched missile until impact, retarget, or travel exhaustion.
      * @param missile_idx Missile index being advanced.

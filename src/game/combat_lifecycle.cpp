@@ -425,7 +425,7 @@ namespace COMBINIT {
             Plasma_Web_Damage(owner, game::NO_OWNER, false);
             winner = COMBAT1::Check_For_Winner(owner.world);
             if (winner == 0) {
-                COMBAT1::Update_Phasing_Cloak_Timers(owner.world, combat, true);
+                COMBAT1::Update_Phasing_Cloak_Timers(owner, combat, true);
                 Recharge_Shields(true);
                 Repair_All_Combat_Ships(owner.world, combat, true);
                 Refresh_Combat_Stats(owner.world, true);
@@ -440,12 +440,13 @@ namespace COMBINIT {
         }
 
         ++combat.combat_turn;
-        End_Of_Turn_Bookeeping(owner.world);
+        End_Of_Turn_Bookeeping(owner);
         return winner;
     }
 
-    void End_Of_Turn_Bookeeping(const game::s_game_state& world) {
-        COMBAT1::Update_Phasing_Cloak_Timers(world, game::current_combat, false);
+    void End_Of_Turn_Bookeeping(game::s_game& owner) {
+        const auto& world = owner.world;
+        COMBAT1::Update_Phasing_Cloak_Timers(owner, game::current_combat, false);
         Recharge_Shields(false);
         Repair_All_Combat_Ships(world, game::current_combat, false);
 

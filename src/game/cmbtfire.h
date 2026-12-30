@@ -176,7 +176,7 @@ namespace CMBTFIRE {
     void Fire_Special_Weapon(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y, int16_t target_idx, int16_t weapon_slot_idx, int16_t target_type);
 
     /** Applies the Black Hole Generator effect to the target ship. */
-    void BHG(const game::s_game_state& world, int16_t source_idx, int16_t target_idx);
+    void BHG(game::s_game& owner, int16_t source_idx, int16_t target_idx);
 
     /** Clears the stasis state and weapon availability effects from a ship. */
     void __cdecl Remove_Stasis_Beam(int16_t ship_idx);

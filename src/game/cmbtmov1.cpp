@@ -66,7 +66,7 @@ namespace CMBTMOV1 {
                         CMBTSPEC::Draw_Continuing_Tractor(owner.world, i);
                     }
                 }
-                CMBTDRW1::Draw_Main_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
                 CMBTDRW1::Draw_Ship(owner.world, ship_idx, screen_x, screen_y);
@@ -120,7 +120,7 @@ namespace CMBTMOV1 {
             } else {
                 timer::Mark_Time();
                 video::Set_Page_Off();
-                CMBTDRW1::Draw_Main_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 fonts::Set_Font_Style(3, &MOX::combat_green);
                 KEN::Ken_Get_Text_Message(55, message_buffer, sizeof(message_buffer));
                 fonts::Print(20, 8, message_buffer);
@@ -209,7 +209,7 @@ namespace CMBTMOV1 {
             if (MOX::super_fast_flag == 0) {
                 CMBTSPEC::Start_Ship_Engine_SFX();
                 video::Set_Page_Off();
-                CMBTDRW1::Full_Draw_Combat_Screen();
+                CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
                 if (MOX::ship_status_display == 0) {
                     CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
@@ -223,7 +223,7 @@ namespace CMBTMOV1 {
 
                 MOX::last_ship_status = 666;
                 MOX::draw_active_missiles = 0;
-                CMBTDRW1::Draw_Main_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 MOX::draw_active_missiles = 1;
                 fields::Draw_Visible_Fields();
                 video::Copy_Off_To_Back();
@@ -282,7 +282,7 @@ namespace CMBTMOV1 {
                             for (int16_t t = 0; t < tractor_count; ++t) {
                                 CMBTSPEC::Draw_Moving_Tractor(owner.world, tractor_ships[t], cur_x_px, cur_y_px);
                             }
-                            CMBTDRW1::Draw_Main_Combat_Screen();
+                            CMBTDRW1::Draw_Main_Combat_Screen(owner);
                             graphics::Set_Window(0, 0, 639, 350);
                             video::Clip_On();
                         }
@@ -414,7 +414,7 @@ namespace CMBTMOV1 {
 
         CMBTMOV1::Rotate_Ship(owner, ship_idx, target_facing, (int16_t)dx, (int16_t)dy);
         COMBAT1::Assign_Combat_Grids(owner.world, ship_idx);
-        CMBTDRW1::Refresh_Combat_Screen_Full();
+        CMBTDRW1::Refresh_Combat_Screen_Full(owner);
     }
 
     void Draw_Teleporting_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_x, int16_t target_y) {
@@ -434,7 +434,7 @@ namespace CMBTMOV1 {
         }
 
         if (!CMBTMIS::On_Combat_Screen(target_x, target_y)) {
-            COMBINIT::Snap_Center_Combat_Screen(owner.world, target_x, target_y);
+            COMBINIT::Snap_Center_Combat_Screen(owner, target_x, target_y);
         }
 
         MOX::dont_draw_ship = ship_idx;
@@ -449,7 +449,7 @@ namespace CMBTMOV1 {
         allocate::Push_Block(MOX::screen_seg);
         anim = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, 0x2584);
         video::Set_Page_Off();
-        CMBTDRW1::Full_Draw_Combat_Screen();
+        CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
         if (MOX::speedx2_flag == 1 || MOX::net_flag != 0) {
             step = 2;
@@ -467,7 +467,7 @@ namespace CMBTMOV1 {
         vanish_in = 100;
 
         do {
-            CMBTDRW1::Draw_Main_Combat_Screen();
+            CMBTDRW1::Draw_Main_Combat_Screen(owner);
             graphics::Set_Window(0, 0, 639, 350);
             video::Clip_On();
 

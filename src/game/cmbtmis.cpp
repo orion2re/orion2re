@@ -572,7 +572,7 @@ namespace CMBTMIS {
             if (target_is_missile == 0) {
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                     if (!CMBTDRW1::Ship_Completely_On_Screen(world, target_unit_idx)) {
-                        COMBINIT::Snap_Center_Combat_Screen(world, x / 20, y / 20);
+                        COMBINIT::Snap_Center_Combat_Screen(owner, x / 20, y / 20);
                     }
                     int16_t offset_x, offset_y;
                     COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &offset_x, &offset_y);
@@ -589,7 +589,7 @@ namespace CMBTMIS {
                         while (!BEAMS::Done_Drawing_Damage_Message_Queue()) {
                             timer::Mark_Time();
                             video::Set_Page_Off();
-                            CMBTDRW1::Draw_Main_Combat_Screen();
+                            CMBTDRW1::Draw_Main_Combat_Screen(owner);
                             graphics::Set_Window(0, 0, 639, 350);
                             video::Clip_On();
 
@@ -818,13 +818,13 @@ namespace CMBTMIS {
 
         if (missile->target_is_missile) {
             if (!Missile_On_Combat_Screen(target_unit_idx)) {
-                COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::missile[target_unit_idx].x / 20, MOX::missile[target_unit_idx].y / 20);
+                COMBINIT::Snap_Center_Combat_Screen(owner, MOX::missile[target_unit_idx].x / 20, MOX::missile[target_unit_idx].y / 20);
             }
             target_x_scr = MOX::missile[target_unit_idx].x - MOX::cur_combat_x * 20;
             target_y_scr = MOX::missile[target_unit_idx].y - MOX::cur_combat_y * 20;
         } else {
             if (!CMBTDRW1::Ship_Completely_On_Screen(owner.world, target_unit_idx)) {
-                COMBINIT::Snap_Center_Combat_Screen(owner.world, MOX::combat_data[target_unit_idx].x, MOX::combat_data[target_unit_idx].y);
+                COMBINIT::Snap_Center_Combat_Screen(owner, MOX::combat_data[target_unit_idx].x, MOX::combat_data[target_unit_idx].y);
             }
             target_x_scr = x - MOX::cur_combat_x * 20;
             target_y_scr = y - MOX::cur_combat_y * 20;
@@ -844,7 +844,7 @@ namespace CMBTMIS {
             timer::Mark_Time();
             video::Set_Page_Off();
             missile->type = WEAPON_NO_WEAPONS;
-            CMBTDRW1::Draw_Main_Combat_Screen();
+            CMBTDRW1::Draw_Main_Combat_Screen(owner);
             missile->type = missile_type;
 
             if (!missile->target_is_missile && missile->target_unit_idx == MOX::dont_draw_ship) {
@@ -880,7 +880,7 @@ namespace CMBTMIS {
             while (!BEAMS::Done_Drawing_Damage_Message_Queue()) {
                 timer::Mark_Time();
                 video::Set_Page_Off();
-                CMBTDRW1::Draw_Main_Combat_Screen();
+                CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
                 if (target_unit_idx == MOX::dont_draw_ship) {

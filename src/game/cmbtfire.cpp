@@ -1577,7 +1577,7 @@ namespace CMBTFIRE {
 
         if (MOX::apply_damage_to_planet != 0 && MOX::super_fast_flag == 0) {
             if (CMBTDRW1::Ship_Completely_On_Screen(world, target_ship_idx) == 0) {
-                COMBINIT::Snap_Center_Combat_Screen(world, MOX::combat_data[target_ship_idx].x, MOX::combat_data[target_ship_idx].y);
+                COMBINIT::Snap_Center_Combat_Screen(owner, MOX::combat_data[target_ship_idx].x, MOX::combat_data[target_ship_idx].y);
             }
 
             beam_fx_entries[0].weapon_id = 0x2e;

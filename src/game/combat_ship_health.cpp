@@ -262,7 +262,7 @@ namespace CMBTFIR2 {
         if (ship.reflected_damage_pool == INT16_MAX && MOX::apply_damage_to_planet != 0) {
             palette::Refresh_Palette();
             GENDRAW::Warning_Box(owner, "Absorber Overloaded");
-            CMBTDRW1::Refresh_Combat_Screen_Full();
+            CMBTDRW1::Refresh_Combat_Screen_Full(owner);
         }
         return damage;
     }
