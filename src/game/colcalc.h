@@ -297,39 +297,28 @@ namespace COLCALC {
     extern char* d_from_1_battlestation_msg;
     extern char* d_from_1_fortress_msg;
 
-    uint8_t __cdecl Colony_Can_Build_Product(s_colony* colony, game::colony_product product);
 
-    bool __cdecl Room_For_Another_Dude(s_colony* colony, int race_idx);
 
     void Format_Food2(uint16_t food2, char* buffer, uint32_t buffer_size);
 
     int32_t __cdecl Production_Cost_To_Buy(int32_t product_cost, int32_t production_spent);
 
-    int32_t __cdecl Colony_Cost_To_Buy_Given_Product(s_colony* colony, game::colony_product product, int32_t production_spent);
 
-    int32_t __cdecl Colony_Cost_To_Buy_Producing_Product(s_colony* colony);
 
     bool Colony_Can_Afford_To_Buy_Product(const game::s_game_state& world, game::id_colony colony_idx);
 
-    int32_t __cdecl Colony_Product_Cost(s_colony* colony, game::colony_product product_id);
 
-    int32_t __cdecl Colony_Producing_Product_Cost(s_colony* colony);
 
-    int32_t __cdecl Ship_Type_Cost_For_Player(int32_t ship_type, game::id_player player_idx);
     int32_t Ship_Type_Cost_For_Player(const game::s_game_state& world, int32_t ship_type, game::id_player player);
 
-    void __cdecl Colony_Buy_Outright(game::id_colony colony_idx);
 
-    int16_t __cdecl Colony_N_Turns_To_Produce(s_colony* colony);
 
 
     void __cdecl Apply_Colony_Pop_Growth(game::id_colony colony_id, s_colony* colony);
 
     extern int8_t assimilation_rate_by_government[GOVERNMENT_COUNT];
 
-    void __cdecl Apply_Assimilation(game::id_colony colony_id, s_colony* colony);
 
-    void __cdecl Produce_Ground_Military(s_colony* colony);
 
     void __cdecl Apply_Production(game::id_colony colony_id);
     void Apply_Production(game::s_game_state& state, AIDATA::s_state& ai, game::id_colony colony_id,
@@ -342,39 +331,29 @@ namespace COLCALC {
     // The live follow-up depends on occupancy before growth, not after it.
     enum class e_colony_population_step { suspended, empty_at_start, processed };
     e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id);
-    void __cdecl Do_Surrenders();
     void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
     void All_Colony_Calculations(game::s_game& owner);
     void Refresh_Colony_Economy(game::s_game& owner);
     void Apply_All_Player_Changes(game::s_game& owner, const game::s_tech_grant_context* supplied_grant = nullptr);
     /** Refreshes system blockade flags without applying diplomatic penalties. */
     void Recompute_Blockade_Flags(game::s_game_state& world);
-    void __cdecl Compute_Blockades();
     void Compute_Blockades(game::s_game_state& world);
 
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
     void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state& state, const s_colony& colony);
 
-    void __cdecl Colony_Environmental_Stuff(s_colony* colony);
 
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data* star);
     void Compute_Star_Colony_Stuff(const game::s_game_state& state, s_star_data& star);
 
-    int32_t __cdecl Mixed_Race_Morale_Penalty(s_colony* colony);
 
     const char* Combatant_Name(const game::s_game_state& world, game::owner_slot owner);
 
-    game::id_leader __cdecl Colony_Officer(const s_colony* colony);
 
-    short __cdecl Colony_Race_Pop_Limit(const s_colony* colony, int16_t population_group);
     short Colony_Race_Pop_Limit(const game::s_game_state& world, const s_colony* colony, int16_t population_group);
 
-    int16_t __cdecl Get_Player_Max_Population(game::id_player player_idx);
     int16_t Get_Player_Max_Population(const game::s_game_state& state, game::id_player player);
-    int __cdecl Best_Leader_Diplomat_Bonus(game::id_player player_idx);
     int Best_Leader_Diplomat_Bonus(const game::s_game_state& state, game::id_player player);
 
-    bool __cdecl Star_Has_Asteroid_Or_Gas_Giant(int16_t star_index);
 
     /**
      * Sums building construction costs for each player's completed colonies.
@@ -421,9 +400,6 @@ namespace COLCALC {
 
     char* __cdecl Load_Colcalc_Strings(char* strings);
 
-    int16_t __cdecl Colony_Industry_Per_Worker(const s_colony* colony, game::id_player player, s_colony_job_production* out);
-    int16_t __cdecl Colony_Food2_Per_Farmer(const s_colony* colony, game::id_player player, s_colony_job_production* out);
-    int16_t __cdecl Colony_Research_Per_Scientist(const s_colony* colony, s_colony_job_production* out);
 
     bool __cdecl Biomorphic_Fungi_Applies(int16_t food2_per_farmer);
 
@@ -434,7 +410,6 @@ namespace COLCALC {
      * Recomputes a colony's local production and maintenance state before empire-wide import distribution.
      * @param colony Colony to prepare.
      */
-    void __cdecl Pre_Import_Computing(game::id_colony colony_id, s_colony* colony);
 
     /**
      * Distributes empire food imports among a player's colonies and optionally finalizes one target colony.
@@ -449,13 +424,10 @@ namespace COLCALC {
     /**
      * Recomputes colony-derived control and infrastructure flags for every star system.
      */
-    void __cdecl Compute_All_Star_Colony_Stuff();
     void Compute_All_Star_Colony_Stuff(game::s_game_state& state);
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data* star);
 
     void Star_Colony_Calculation(game::s_game& owner, game::id_star star, game::id_player player);
 
-    void __cdecl Init_Surrenders();
     void Init_Surrenders(game::s_game_state& state);
 
     void Surrender_Empire(game::s_game_state& state, game::id_player player, game::id_player target);
@@ -466,14 +438,12 @@ namespace COLCALC {
 
     void __cdecl Do_Colony_Owner_Change_Star_Colony_Stuff(s_colony* colony);
 
-    void __cdecl Do_Surrender_Star(int16_t star_idx, game::id_player old_owner, game::id_player new_owner);
+    void Do_Surrender_Star(game::s_game_state& world, game::id_star star, game::id_player old_owner, game::id_player new_owner);
 
-    bool __cdecl May_Surrender_Empire(game::id_player player_idx, game::id_player target_idx);
     bool May_Surrender_Empire(const game::s_game_state& state, game::id_player player, game::id_player target);
 
     int32_t __cdecl Sort_star_weights(const void* a, const void* b);
 
-    int16_t __cdecl Get_Surrender_System(game::id_player player_idx, game::id_player target_player_idx, int16_t selection_mode);
     int16_t Get_Surrender_System(game::s_game_state& state, game::id_player player, game::id_player target, int16_t selection_mode);
 
     void __cdecl No_Op1();
@@ -486,18 +456,13 @@ namespace COLCALC {
 
     int32_t __cdecl Chance_For_Research_Breakthrough(const s_player* plr);
 
-    game::id_colony __cdecl Get_First_Player_Colony_Idx(game::id_player player_idx);
-
-    inline bool __cdecl Monster_At_Star(int16_t star_idx);
-
-    void __cdecl Delete_Obsolete_Artifical_Planets_Under_Construction(int16_t star_idx);
 
 
-    uint8_t __cdecl Leader_At_Anomaly(s_leader_data* leader);
+
+
     uint8_t Leader_At_Anomaly(const game::s_game_state& world, const s_leader_data* leader);
 
 
-    void __cdecl Colony_Calculation(game::id_colony colony_idx);
     void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony colony_id);
 
     void __cdecl Colony_Pop_Grows(game::id_colony colony_id, s_colony* colony);
@@ -506,7 +471,6 @@ namespace COLCALC {
 
 
 
-    void __cdecl Colony_Environmental_Stuff(s_colony* colony);
     void Colony_Environmental_Stuff(const game::s_game_state& world, s_colony& colony);
 
     /**
@@ -515,7 +479,6 @@ namespace COLCALC {
      * @param debug_out Optional output buffer for the morale breakdown.
      */
 
-    void __cdecl Colony_Industry_Maintenance(game::id_colony colony_id, s_colony* colony);
 
     /**
      * Computes colony industry output, pollution, and optional production breakdown text.
@@ -529,7 +492,6 @@ namespace COLCALC {
 
     int Colony_Job_Production(const game::s_game_state& world, s_colony* colony, short econ_type, s_colony_job_production* out);
 
-    int16_t __cdecl Colony_Pop_Prod_Produced(const s_colony* colony, const s_colony_pop* pop_unit, int16_t mode);
     int16_t Colony_Pop_Prod_Produced(const game::s_game_state& world, const s_colony* colony, const s_colony_pop* pop_unit, int16_t mode);
 
     extern char tmp_quotient[20];
@@ -544,27 +506,23 @@ namespace COLCALC {
 
 
 
-    void __cdecl Colony_Food_Maintenance(game::id_colony colony_id, s_colony* colony);
 
     void __cdecl Colony_Replicators(s_colony* colony);
 
 
-    void __cdecl Colony_Industry_To_Tax(s_colony* colony);
 
 
-    void __cdecl Colony_BC_Maintenance(game::id_colony colony_id, s_colony* colony);
+    void Colony_BC_Maintenance(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony);
 
-    bool __cdecl Colony_Is_Blockaded(s_colony* colony);
 
     int __cdecl Calc_Player_Climate(const s_player* player, int climate);
 
     int __cdecl Size_And_Climate_Max_Population(int8_t size, int climate, uint8_t is_immune);
 
-    int16_t __cdecl Size_And_Climate_Race_Pop_Limit(int8_t size, int climate, int16_t population_group);
+    int16_t Size_And_Climate_Race_Pop_Limit(const game::s_game_state& world, int8_t size, int climate, int16_t population_group);
 
     int32_t __cdecl Tribute_Received_From(game::id_player receiver, const s_player& payer);
 
-    bool __cdecl Player_May_Get_Tech_App(const s_player* plr, int tech_app);
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist);
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist,
         const s_tech_app_data& application);
@@ -603,11 +561,9 @@ namespace COLCALC {
 
     void __cdecl Compute_Potential_Colony_Info(const s_player* plr, const s_planet_data* planet, s_potential_colony_info* results);
 
-    int16_t __cdecl Planet_Max_Population_For_Player(s_planet_data* planet, game::id_player player_idx);
 
-    bool __cdecl Housing_Is_Useless(s_colony* colony);
 
-    int16_t __cdecl N_Colonies_And_Outposts_At_Star(int16_t star_index);
+    int16_t N_Colonies_And_Outposts_At_Star(const game::s_game_state& world, int16_t star_index);
 
     int16_t N_Living_Human_Players(const game::s_game_state& world);
 
@@ -625,14 +581,13 @@ namespace COLCALC {
 
     void __cdecl Compute_Player_Total_Known_Tech_Cost(s_player* player);
 
-    short __cdecl N_Prods_In_Colony_Queue(game::id_colony colony_idx, short item_id);
 
     int16_t __cdecl Colony_Planetary_Shield(s_colony* colony);
 
     void Show_Command_Points(game::s_game& owner, game::id_player player_idx);
     int16_t Get_System_Population(const game::s_game_state& world, game::id_player player_idx, int16_t star_idx);
 
-    int16_t __cdecl Get_Possible_Surrender_Systems(game::id_player player_idx, game::id_player target_player_idx, int16_t* star_list);
+    int16_t Get_Possible_Surrender_Systems(const game::s_game_state& world, game::id_player player, game::id_player target, int16_t* star_list);
 
     // Explicit-world economy refresh used by detached gameplay operations.
     void Do_Player_Colony_Calculations(game::s_game_state& world, game::id_player player);

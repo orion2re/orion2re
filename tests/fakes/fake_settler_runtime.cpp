@@ -39,10 +39,7 @@ namespace COLCALC {
         if (planet != state.planets.end() && planet->second.max_population != 0) {
             return planet->second.max_population;
         }
-        return Colony_Race_Pop_Limit(colony, race);
-    }
-    int16_t __cdecl Colony_Race_Pop_Limit(const s_colony*, int16_t race_idx) {
-        return pop_limits[race_idx];
+        return pop_limits[race];
     }
 }
 

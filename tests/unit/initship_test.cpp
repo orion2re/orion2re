@@ -229,9 +229,6 @@ namespace COLCALC {
     int32_t Ship_Type_Cost_For_Player(const game::s_game_state&, int32_t, game::id_player) {
         return 100;
     }
-    int32_t __cdecl Ship_Type_Cost_For_Player(int32_t type, game::id_player player) {
-        return Ship_Type_Cost_For_Player(game::current_state, type, player);
-    }
 } // namespace COLCALC
 
 DOCTEST_TEST_CASE("point-defense damage per space uses the requested design space") {

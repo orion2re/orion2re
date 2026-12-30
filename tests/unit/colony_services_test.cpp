@@ -93,7 +93,7 @@ DOCTEST_TEST_CASE("blockades report the attacking and defending empires to diplo
     state.spare_ship_owners[2] = factions::From_Legacy(NONPLAYER_SHIP_TYPE_GUARDIAN);
     game::current_state.players[0].treaty[1] = 4;
     test_stars::Record(0).has_colony = game::player_bitmap::From_Byte(2);
-    COLCALC::Compute_Blockades();
+    COLCALC::Compute_Blockades(game::current_state);
     DOCTEST_CHECK((test_stars::Record(0).blockaded == game::player_bitmap::From_Byte(2)));
     DOCTEST_CHECK((test_stars::Record(0).blockaded_by[1] == game::player_bitmap::From_Byte(1)));
     DOCTEST_CHECK((state.stars.at(*spare_star).blockaded.none()));
@@ -212,13 +212,13 @@ DOCTEST_TEST_CASE("empire surrender transfers assets caps spies and recalculates
     services.spies[1][1] = 50;
     services.spies[0][0] = 10;
     services.spies[0][1] = 20;
-    COLCALC::Init_Surrenders();
-    DOCTEST_REQUIRE(COLCALC::May_Surrender_Empire(game::id_player{0}, game::id_player{1}));
+    COLCALC::Init_Surrenders(game::current_state);
+    DOCTEST_REQUIRE(COLCALC::May_Surrender_Empire(game::current_state, game::id_player{0}, game::id_player{1}));
     COLCALC::Surrender_Empire(game::current_state, game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK(factions::Legacy_Code(test_ships::Rows(game::current_state)[0].owner) == 0);
     DOCTEST_CHECK(test_colonies::Record(0).owner == game::id_player{0});
 
-    COLCALC::Do_Surrenders();
+    COLCALC::Do_Surrenders(game::current_state, MOX::Tech_Grant_Context());
     DOCTEST_CHECK((factions::Legacy_Code(test_ships::Rows(game::current_state)[0].owner) == 1));
     DOCTEST_CHECK((test_ships::Rows(game::current_state)[0].officer_id == game::NO_LEADER));
     DOCTEST_CHECK((services.deassigned == std::vector<int16_t>{0}));
@@ -246,7 +246,7 @@ DOCTEST_TEST_CASE("star surrender returns the old colony leader to the pool") {
     leader.employer = game::id_player{0};
     leader.type = LEADER_TYPE_COLONY;
     leader.location = 0;
-    COLCALC::Do_Surrender_Star(0, game::id_player{0}, game::id_player{1});
+    COLCALC::Do_Surrender_Star(game::current_state, game::Star_Key_At_Row(game::current_state, 0), game::id_player{0}, game::id_player{1});
     DOCTEST_CHECK((TEST_COLONY_POP_GROWTH::services.queue_owners == std::vector{game::id_player{0}}));
     DOCTEST_CHECK((services.pooled == std::vector<int16_t>{1}));
     DOCTEST_CHECK((test_stars::Record(0).officer_id[0] == game::NO_LEADER));
@@ -267,11 +267,11 @@ DOCTEST_TEST_CASE("surrender eligibility uses recipient range and excludes the c
     DOCTEST_CHECK(COLCALC::May_Surrender_Star(game::current_state, game::Star_Key_At_Row(game::current_state, 0), game::id_player{0}, game::id_player{1}));
     DOCTEST_CHECK((services.normal_ranges == std::vector<std::array<int16_t, 2>>{{0, 1}, {0, 1}}));
     int16_t stars[2] = {-1, -1};
-    DOCTEST_CHECK(COLCALC::Get_Possible_Surrender_Systems(game::id_player{0}, game::id_player{1}, stars) == 1);
+    DOCTEST_CHECK(COLCALC::Get_Possible_Surrender_Systems(game::current_state, game::id_player{0}, game::id_player{1}, stars) == 1);
     DOCTEST_CHECK(stars[0] == 0);
     DOCTEST_CHECK((services.ranges == std::vector<std::array<int16_t, 3>>{{0, 1, 9}, {1, 1, 9}}));
     services.in_range = false;
-    DOCTEST_CHECK(COLCALC::Get_Possible_Surrender_Systems(game::id_player{0}, game::id_player{1}, stars) == 0);
+    DOCTEST_CHECK(COLCALC::Get_Possible_Surrender_Systems(game::current_state, game::id_player{0}, game::id_player{1}, stars) == 0);
 }
 
 DOCTEST_TEST_CASE("only arrived colony leaders query their star anomaly") {
@@ -282,10 +282,10 @@ DOCTEST_TEST_CASE("only arrived colony leaders query their star anomaly") {
     leader.type = LEADER_TYPE_COLONY;
     leader.location = 0;
     services.anomaly_result = 1;
-    DOCTEST_CHECK(COLCALC::Leader_At_Anomaly(&leader) == 1);
+    DOCTEST_CHECK(COLCALC::Leader_At_Anomaly(game::current_state, &leader) == 1);
     services.anomaly_result = 0;
-    DOCTEST_CHECK(COLCALC::Leader_At_Anomaly(&leader) == 0);
+    DOCTEST_CHECK(COLCALC::Leader_At_Anomaly(game::current_state, &leader) == 0);
     leader.eta = 1;
-    DOCTEST_CHECK(COLCALC::Leader_At_Anomaly(&leader) == 0);
+    DOCTEST_CHECK(COLCALC::Leader_At_Anomaly(game::current_state, &leader) == 0);
     DOCTEST_CHECK((services.anomalies == std::vector<int16_t>{0, 0}));
 }

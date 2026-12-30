@@ -1458,7 +1458,8 @@ namespace MAINSCR {
         s_player* current_player = &owner.world.players.at(MOX::local_player.id);
 
         do {
-            if (COLCALC::Player_May_Get_Tech_App(current_player, (int)tech_app_idx)) {
+            if (COLCALC::Player_May_Get_Tech_App(current_player, (int)tech_app_idx,
+                    owner.world.rules.strategic_combat_flag != 0, owner.world.rules.xenons_exist != 0)) {
                 num_granted++;
                 COLCALC::Player_Gets_Tech_App(owner.world, current_player, tech_app_idx, MOX::Tech_Grant_Context());
             }

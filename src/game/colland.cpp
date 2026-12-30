@@ -221,7 +221,7 @@ namespace COLLAND {
         const auto planet_idx = world.colonies.at(COLONY::colony_handle).planet_id;
         int16_t star_idx = game::Star_Row(world, world.planets.at(planet_idx).star_id);
 
-        if (COLCALC::N_Colonies_And_Outposts_At_Star(star_idx) == 1 && MOX::settings.animations_on) {
+        if (COLCALC::N_Colonies_And_Outposts_At_Star(world, star_idx) == 1 && MOX::settings.animations_on) {
             int16_t cy = namestar::Star_Name_Popup_Screen_Center_Y();
             int16_t cx = namestar::Star_Name_Popup_Screen_Center_X();
             namestar::Change_Star_Name_Popup(owner, cx, cy, star_idx, 1);

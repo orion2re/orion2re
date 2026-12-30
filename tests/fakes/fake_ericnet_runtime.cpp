@@ -116,31 +116,18 @@ namespace COLBLDG {
 }
 
 namespace COLCALC {
-    uint8_t __cdecl Colony_Can_Build_Product(s_colony*, game::colony_product) {
+    uint8_t Colony_Can_Build_Product(const game::s_game_state&, s_colony*, game::colony_product) {
         test::fakes::colony_can_build_product_count++;
         return 0;
     }
-    uint8_t Colony_Can_Build_Product(const game::s_game_state&, s_colony* colony, game::colony_product product) {
-        return Colony_Can_Build_Product(colony, product);
-    }
-
-    short __cdecl Colony_Race_Pop_Limit(const s_colony*, int16_t) {
+    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony*, int16_t) {
         return 10;
     }
 
-    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony* colony, int16_t group) {
-        return Colony_Race_Pop_Limit(colony, group);
-    }
-
-    void __cdecl Compute_Star_Colony_Stuff(s_star_data*) {}
     void Compute_Star_Colony_Stuff(const game::s_game_state&, s_star_data&) {}
-    void __cdecl Colony_Environmental_Stuff(s_colony* colony) {
-        test::fakes::environmental_refresh_count++;
-        test::fakes::last_environmental_colony = colony;
-    }
-    void __cdecl Colony_Calculation(game::id_colony) {}
     void Colony_Environmental_Stuff(const game::s_game_state&, s_colony& colony) {
-        Colony_Environmental_Stuff(&colony);
+        test::fakes::environmental_refresh_count++;
+        test::fakes::last_environmental_colony = &colony;
     }
     void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {}
     void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony, int16_t) {}

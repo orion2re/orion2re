@@ -142,7 +142,7 @@ namespace COLCALC {
         return 20;
     }
 
-    int32_t __cdecl Colony_Producing_Product_Cost(s_colony*) {
+    int32_t Colony_Product_Cost(const game::s_game_state&, const s_colony*, game::colony_product) {
         return product_cost;
     }
 }

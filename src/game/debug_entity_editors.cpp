@@ -547,7 +547,7 @@ namespace debug_game_editors {
             }
             debug_game_widgets::Player_Reference(world, "Allocated to", &colony.allocated_to);
             ImGui::Text("Legacy officer slot: %d (not an assignment)", (int)colony.legacy_officer_slot);
-            ImGui::Text("Effective officer: %d (calculated)", leader_slots::Encode(COLCALC::Colony_Officer(&colony)));
+            ImGui::Text("Effective officer: %d (calculated)", leader_slots::Encode(COLCALC::Colony_Officer(world, &colony)));
             ImGui::Text("Outpost: %s", colony.outpost_flag != 0 ? "yes" : "no");
             if (colony.outpost_flag != 0) {
                 const bool network_game = MOX::game_type == 2 || MOX::game_type == 3;
@@ -739,15 +739,15 @@ namespace debug_game_editors {
                     live_colony.producing[0] != COLONY_PRODUCTION_NONE &&
                     !BUILD_QUEUE::Colony_Production_Is_Continuous_Project(
                         live_colony.producing[0]) &&
-                    COLCALC::Colony_Cost_To_Buy_Producing_Product(
+                    COLCALC::Colony_Cost_To_Buy_Producing_Product(world,
                         &world.colonies.at(g_colony_editor.index)) > 0 &&
-                    !COLCALC::Colony_Is_Blockaded(
+                    !COLCALC::Colony_Is_Blockaded(world,
                         &world.colonies.at(g_colony_editor.index)) &&
                     COLCALC::Colony_Can_Afford_To_Buy_Product(world,
                         g_colony_editor.index);
                 ImGui::BeginDisabled(!can_buy);
                 if (ImGui::Button("Buy current product")) {
-                    COLCALC::Colony_Buy_Outright(g_colony_editor.index);
+                    COLCALC::Colony_Buy_Outright(world, g_colony_editor.index);
                     g_colony_operation_status = "Current product bought outright.";
                     Refresh_Colony_State_(owner);
                     Load_Colony_(world, g_colony_editor.index);

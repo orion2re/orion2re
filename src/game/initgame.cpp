@@ -244,7 +244,7 @@ namespace INITGAME {
 
         bool finalization_succeeded = false;
         if (MAPGEN::Finalize_Configured_New_Game(owner, &finalization_succeeded, generation.get())) {
-            COLCALC::Compute_All_Star_Colony_Stuff();
+            COLCALC::Compute_All_Star_Colony_Stuff(world);
             COLCALC::All_Colony_Calculations(owner);
             MAINSCR::Update_Star_Owners(world);
         }

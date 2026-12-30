@@ -33,12 +33,8 @@ namespace MOX {
 }
 
 namespace COLCALC {
-    bool __cdecl Player_May_Get_Tech_App(const s_player*, int) {
+    bool Player_May_Get_Tech_App(const s_player*, int, bool, bool) {
         return player_may_get_tech;
-    }
-
-    bool Player_May_Get_Tech_App(const s_player* player, int app, bool, bool) {
-        return Player_May_Get_Tech_App(player, app);
     }
 
     bool May_Surrender_Empire(const game::s_game_state&, game::id_player, game::id_player) {

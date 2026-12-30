@@ -1132,7 +1132,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured research bonuses drive
     planet->planet_special = SYSTEM_SPECIAL_ANCIENT_ARTIFACTS;
 
     s_colony_job_production breakdown = {};
-    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(
+    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(game::current_state,
         colony, &breakdown) == 106);
     DOCTEST_CHECK(breakdown.base_prod == 7);
     DOCTEST_CHECK((breakdown.artifacts_bonus == 11));
@@ -1142,7 +1142,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured research bonuses drive
     DOCTEST_CHECK(breakdown.buildings_prod[BUILDING_RESEARCH_LAB] == 17);
 
     planet->planet_special = SYSTEM_SPECIAL_ORION_STAR;
-    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(
+    DOCTEST_CHECK(COLCALC::Colony_Research_Per_Scientist(game::current_state,
         colony, nullptr) == 108);
 
     memset(colony->buildings, 0, sizeof(colony->buildings));
@@ -1334,7 +1334,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured worker production stay
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     s_colony_job_production breakdown = {};
-    DOCTEST_CHECK(COLCALC::Colony_Industry_Per_Worker(
+    DOCTEST_CHECK(COLCALC::Colony_Industry_Per_Worker(game::current_state,
         colony, game::id_player{0}, &breakdown) == 19);
     DOCTEST_CHECK(breakdown.base_prod == 4);
     DOCTEST_CHECK(
@@ -1379,7 +1379,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "worker production cache preserves
         COLCALC::minerals_per_mine[MINERAL_RESOURCE_ULTRA_POOR] = value;
         COLCALC::production_worker_bonus = {};
 
-        COLCALC::Pre_Import_Computing(game::id_colony{0}, colony);
+        COLCALC::Pre_Import_Computing(game::current_state, game::id_colony{0}, colony);
 
         DOCTEST_CHECK(colony->industry_per_worker == value);
         DOCTEST_CHECK(COLCALC::Colony_Empire_Base_Industry_Produced(
@@ -1459,7 +1459,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "configured planet climate modifie
         COLCALC::climate_maintenance_modifiers[PLANET_CLIMATE_TOXIC] =
             test_case.modifier;
         colony->climate = PLANET_CLIMATE_TOXIC;
-        COLCALC::Colony_BC_Maintenance(game::id_colony{0}, colony);
+        COLCALC::Colony_BC_Maintenance(game::current_state, game::id_colony{0}, colony);
         DOCTEST_CHECK((uint8_t)colony->maintenance[ECON_BC] ==
                       test_case.expected_maintenance);
     }
@@ -2072,7 +2072,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "Food Replicator BC cost is applie
         colony->buildings[BUILDING_AUTOMATED_FACTORY] = 1;
         colony->n_food_replicated = 2;
 
-        COLCALC::Colony_BC_Maintenance(game::id_colony{0}, colony);
+        COLCALC::Colony_BC_Maintenance(game::current_state, game::id_colony{0}, colony);
 
         DOCTEST_CHECK((uint8_t)colony->maintenance[ECON_BC] == test_case.expected_maintenance);
     }

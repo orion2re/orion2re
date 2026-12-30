@@ -176,19 +176,19 @@ namespace {
 DOCTEST_TEST_CASE("government mixed-race policy preserves the classic default") {
     s_colony* colony = Prepare_Mixed_Race_Colony_();
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(colony) == -4);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == -4);
 
     COLCALC::ignore_mixed_race_penalty[GOVERNMENT_FEDERATION] = 1;
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(colony) == 0);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == 0);
 
     game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] = GOVERNMENT_DEMOCRACY;
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(colony) == -4);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == -4);
 
     COLCALC::ignore_mixed_race_penalty[GOVERNMENT_DEMOCRACY] = 1;
 
-    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(colony) == 0);
+    DOCTEST_CHECK(COLCALC::Mixed_Race_Morale_Penalty(game::current_state, colony) == 0);
 }
 
 DOCTEST_TEST_CASE("Alien Control Center mixed-race restriction is Federation-only") {
@@ -213,19 +213,19 @@ DOCTEST_TEST_CASE("Alien Control Center mixed-race restriction is Federation-onl
         game::current_state.players[0].traits[TRAIT_CURRENT_GOVERNMENT] =
             test_case.government;
 
-        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
             colony, BUILDING_ALIEN_CONTROL_CENTER) ==
             test_case.classic_result);
 
         COLCALC::ignore_mixed_race_penalty[test_case.government] = 1;
 
-        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
             colony, BUILDING_ALIEN_CONTROL_CENTER) ==
             test_case.configured_result);
 
         colony->pop[1].conquered = true;
 
-        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+        DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
             colony, BUILDING_ALIEN_CONTROL_CENTER) == 1);
     }
 }
@@ -260,16 +260,16 @@ DOCTEST_TEST_CASE("Dimensional Portal is limited to one per player per system") 
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     other_colony->buildings[BUILDING_DIMENSIONAL_PORTAL] = 1;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_DIMENSIONAL_PORTAL) == 1);
 
     other_colony->owner = legacy_world::Decode_Player_Slot(0);
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_DIMENSIONAL_PORTAL) == 2);
 
     other_colony->buildings[BUILDING_DIMENSIONAL_PORTAL] = 0;
     other_colony->producing[0] = BUILDING_DIMENSIONAL_PORTAL;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_DIMENSIONAL_PORTAL) == 2);
 }
 
@@ -277,12 +277,12 @@ DOCTEST_TEST_CASE("Weather Controller preserves classic climate eligibility") {
     s_colony* colony = Prepare_Weather_Controller_();
 
     colony->food2_per_farmer = 0;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_WEATHER_CONTROLLER) == 2);
 
     colony->food2_per_farmer = 2;
     colony->climate = PLANET_CLIMATE_RADIATED;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_WEATHER_CONTROLLER) == 1);
 }
 
@@ -291,20 +291,20 @@ DOCTEST_TEST_CASE("Weather Controller uses the configured climate") {
     COLCALC::weather_control_climate = PLANET_CLIMATE_DESERT;
 
     colony->climate = PLANET_CLIMATE_BARREN;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_WEATHER_CONTROLLER) == 2);
 
     colony->climate = PLANET_CLIMATE_DESERT;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_WEATHER_CONTROLLER) == 1);
 
     COLCALC::weather_control_climate = PLANET_CLIMATE_RADIATED;
     colony->climate = PLANET_CLIMATE_TOXIC;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_WEATHER_CONTROLLER) == 1);
 
     colony->climate = PLANET_CLIMATE_RADIATED;
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state,
         colony, BUILDING_WEATHER_CONTROLLER) == 2);
 }
 
@@ -316,18 +316,18 @@ DOCTEST_TEST_CASE("configured building converts derived Toxic climate to Barren"
     colony->planet_id = game::id_planet{0};
     test_planets::Record(0).climate = PLANET_CLIMATE_TOXIC;
 
-    COLCALC::Colony_Environmental_Stuff(colony);
+    COLCALC::Colony_Environmental_Stuff(game::current_state, *colony);
     DOCTEST_CHECK(colony->climate == PLANET_CLIMATE_TOXIC);
 
     COLCALC::terraform_toxic_building = BUILDING_ATMOSPHERE_RENEWER;
     colony->buildings[BUILDING_ATMOSPHERE_RENEWER] = 1;
-    COLCALC::Colony_Environmental_Stuff(colony);
+    COLCALC::Colony_Environmental_Stuff(game::current_state, *colony);
 
     DOCTEST_CHECK(colony->climate == PLANET_CLIMATE_BARREN);
     DOCTEST_CHECK(test_planets::Record(0).climate == PLANET_CLIMATE_TOXIC);
 
     colony->buildings[BUILDING_ATMOSPHERE_RENEWER] = 0;
-    COLCALC::Colony_Environmental_Stuff(colony);
+    COLCALC::Colony_Environmental_Stuff(game::current_state, *colony);
     DOCTEST_CHECK(colony->climate == PLANET_CLIMATE_TOXIC);
 }
 
@@ -570,14 +570,14 @@ DOCTEST_TEST_CASE("reported population capacities do not exceed colony storage")
     planet->size = PLANET_SIZE_HUGE;
     planet->climate = PLANET_CLIMATE_GAIA;
 
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(planet, game::id_player{0}) == 42);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 42);
 
     s_colony* colony = &test_colonies::Record(0);
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_GAIA;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 42);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 42);
 
     COLCALC::population_capacity.size[PLANET_SIZE_HUGE] =
         previous_max_population;
@@ -641,12 +641,12 @@ DOCTEST_TEST_CASE("population table overrides are independent of formula setting
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 1) == 18);
 
     COLCALC::population_capacity_table_enabled = true;
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 7);
     game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 11);
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, MAX_PLAYERS) == 11);
     DOCTEST_CHECK(COLCALC::Size_And_Climate_Max_Population(
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_BARREN, 0) == 3);
@@ -677,25 +677,25 @@ DOCTEST_TEST_CASE("population tables preserve climate adjustments bonuses and st
     planet->colony_id = game::NO_COLONY;
     planet->size = PLANET_SIZE_SMALL;
     planet->climate = PLANET_CLIMATE_TUNDRA;
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(planet, game::id_player{0}) == 13);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 13);
     game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(planet, game::id_player{0}) == 35);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 35);
     game::current_state.players[0].traits[TRAIT_SUBTERRANEAN] = 1;
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(planet, game::id_player{0}) == 39);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 39);
 
     s_colony* colony = &test_colonies::Record(0);
     colony->owner = legacy_world::Decode_Player_Slot(0);
     colony->planet_id = game::id_planet{0};
     colony->climate = PLANET_CLIMATE_TUNDRA;
     colony->buildings[BUILDING_BIOSPHERES] = 1;
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 41);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 41);
     game::current_state.players[0].tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] =
         TECH_RESEARCH_STATUS_RESEARCHED;
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 42);
-    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(planet, game::id_player{0}) == 42);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 42);
+    DOCTEST_CHECK(COLCALC::Planet_Max_Population_For_Player(game::current_state, planet, game::id_player{0}) == 42);
 
     COLCALC::aquatic_treats_tundra_as_swamp = 1;
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
                       PLANET_SIZE_SMALL, PLANET_CLIMATE_TUNDRA, 0) == 11);
 
     normal = previous_normal;
@@ -718,11 +718,10 @@ DOCTEST_TEST_CASE("Android room check supports a capacity of exactly 42") {
     test_planets::Record(SERIAL::Encode_Legacy_Planet_Reference(colony->planet_id)).size = PLANET_SIZE_HUGE;
 
     DOCTEST_REQUIRE(
-        COLCALC::Colony_Race_Pop_Limit(
+        COLCALC::Colony_Race_Pop_Limit(game::current_state,
             colony, (int16_t)POP::RACE_ANDROID) == 42);
     DOCTEST_CHECK(
-        COLCALC::Room_For_Another_Dude(
-            colony, (int)POP::RACE_ANDROID));
+        SETTLER::Room_For_Another(game::current_state, colony, (int16_t)POP::RACE_ANDROID, 0));
 
     colony->n_pops = 42;
     for (int32_t i = 0; i < 42; ++i) {
@@ -730,8 +729,7 @@ DOCTEST_TEST_CASE("Android room check supports a capacity of exactly 42") {
     }
 
     DOCTEST_CHECK_FALSE(
-        COLCALC::Room_For_Another_Dude(
-            colony, (int)POP::RACE_ANDROID));
+        SETTLER::Room_For_Another(game::current_state, colony, (int16_t)POP::RACE_ANDROID, 0));
 
     COLCALC::population_capacity.size[PLANET_SIZE_HUGE] =
         previous_max_population;
@@ -746,11 +744,11 @@ DOCTEST_TEST_CASE("Biospheres population bonus is configurable") {
     colony->climate = PLANET_CLIMATE_GAIA;
     colony->buildings[BUILDING_BIOSPHERES] = 1;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 27);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 27);
 
     COLCALC::pop_bonus_biospheres = 7;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 32);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 32);
 }
 
 DOCTEST_TEST_CASE("Advanced City Planning population bonus is configurable") {
@@ -763,11 +761,11 @@ DOCTEST_TEST_CASE("Advanced City Planning population bonus is configurable") {
     game::current_state.players[0].tech_applications[TECH_APP_ADVANCED_CITY_PLANNING] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 30);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 30);
 
     COLCALC::population_bonus.advanced_city_planning = 7;
 
-    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(colony, 0) == 32);
+    DOCTEST_CHECK(COLCALC::Colony_Race_Pop_Limit(game::current_state, colony, 0) == 32);
 }
 
 DOCTEST_TEST_CASE("Tolerant population capacity uses the configured percentage") {
@@ -775,12 +773,12 @@ DOCTEST_TEST_CASE("Tolerant population capacity uses the configured percentage")
     game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] = 1;
     DOCTEST_REQUIRE(game::current_state.players[0].traits[TRAIT_ENVIRONMENT_IMMUNE] == 1);
 
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
         PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 5);
 
     COLCALC::population_bonus.tolerant = 50;
 
-    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(
+    DOCTEST_CHECK(COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
         PLANET_SIZE_SMALL, PLANET_CLIMATE_TOXIC, 0) == 8);
 }
 
@@ -790,7 +788,7 @@ DOCTEST_TEST_CASE("Subterranean population bonus is configurable by planet size"
 
     for (int size = 0; size < PLANET_SIZE_COUNT; ++size) {
         DOCTEST_CHECK(
-            COLCALC::Size_And_Climate_Race_Pop_Limit(
+            COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
                 (int8_t)size, PLANET_CLIMATE_GAIA, 0) ==
             COLCALC::population_capacity.size[size] +
                 COLCALC::pop_bonus_subterranean[size]);
@@ -799,7 +797,7 @@ DOCTEST_TEST_CASE("Subterranean population bonus is configurable by planet size"
     COLCALC::pop_bonus_subterranean[PLANET_SIZE_SMALL] = 9;
 
     DOCTEST_CHECK(
-        COLCALC::Size_And_Climate_Race_Pop_Limit(
+        COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
             PLANET_SIZE_SMALL, PLANET_CLIMATE_GAIA, 0) == 19);
 }
 
@@ -903,13 +901,13 @@ DOCTEST_TEST_CASE("Aquatic Tundra population uses the configured climate treatme
     game::current_state.players[0].traits[TRAIT_AQUATIC] = 1;
 
     DOCTEST_CHECK(
-        COLCALC::Size_And_Climate_Race_Pop_Limit(
+        COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
             PLANET_SIZE_SMALL, PLANET_CLIMATE_TUNDRA, 0) == 8);
 
     COLCALC::aquatic_treats_tundra_as_swamp = 1;
 
     DOCTEST_CHECK(
-        COLCALC::Size_And_Climate_Race_Pop_Limit(
+        COLCALC::Size_And_Climate_Race_Pop_Limit(game::current_state,
             PLANET_SIZE_SMALL, PLANET_CLIMATE_TUNDRA, 0) == 4);
 }
 
@@ -981,17 +979,17 @@ DOCTEST_TEST_CASE("Biomorphic Fungi climate policy is shared by colony and AI fo
     game::current_state.players[0].tech_applications[TECH_APP_BIOMORPHIC_FUNGI] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
-    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(colony, game::id_player{0}, nullptr) == 2);
+    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(game::current_state, colony, game::id_player{0}, nullptr) == 2);
 
     COLCALC::fungi_climate = COLCALC::FUNGI_CLIMATE_REVERSED;
-    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(colony, game::id_player{0}, nullptr) == 0);
+    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(game::current_state, colony, game::id_player{0}, nullptr) == 0);
 
     planet->food_per_farmer = 4;
-    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(colony, game::id_player{0}, nullptr) == 6);
+    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(game::current_state, colony, game::id_player{0}, nullptr) == 6);
 
     COLCALC::fungi_climate = COLCALC::FUNGI_CLIMATE_UNITED;
     COLCALC::food_farmer_bonus.biomorphic_fungi = 3;
-    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(colony, game::id_player{0}, nullptr) == 7);
+    DOCTEST_CHECK(COLCALC::Colony_Food2_Per_Farmer(game::current_state, colony, game::id_player{0}, nullptr) == 7);
 }
 
 DOCTEST_TEST_CASE("uncolonized planet AI food worth is configurable per half-food unit") {
@@ -1155,13 +1153,13 @@ DOCTEST_TEST_CASE("Capitol eligibility follows the configured technology table")
     TECHDATA::technology_applications[TECH_APP_CAPITOL].tech_field_id = 1;
 
     DOCTEST_CHECK(COLCALC::Player_May_Get_Tech_App(
-        &player, TECH_APP_CAPITOL));
+        &player, TECH_APP_CAPITOL, game::current_state.rules.strategic_combat_flag != 0, game::current_state.rules.xenons_exist != 0));
 
     player.tech_applications[TECH_APP_CAPITOL] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     DOCTEST_CHECK_FALSE(COLCALC::Player_May_Get_Tech_App(
-        &player, TECH_APP_CAPITOL));
+        &player, TECH_APP_CAPITOL, game::current_state.rules.strategic_combat_flag != 0, game::current_state.rules.xenons_exist != 0));
 }
 
 DOCTEST_TEST_CASE("Capitol can be built when the player has no homeworld") {
@@ -1174,7 +1172,7 @@ DOCTEST_TEST_CASE("Capitol can be built when the player has no homeworld") {
     player->home_planet_id = game::NO_PLANET;
     player->tech_applications[TECH_APP_CAPITOL] = TECH_RESEARCH_STATUS_RESEARCHED;
 
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(colony, BUILDING_CAPITOL) == 1);
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(game::current_state, colony, BUILDING_CAPITOL) == 1);
 }
 
 DOCTEST_TEST_CASE("Spy production requires Spy Network technology") {
@@ -1184,13 +1182,13 @@ DOCTEST_TEST_CASE("Spy production requires Spy Network technology") {
     colony->owner = legacy_world::Decode_Player_Slot(0);
 
     DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
-        colony, COLONY_PRODUCTION_SPY) == 0);
+        game::current_state, colony, COLONY_PRODUCTION_SPY) == 0);
 
     game::current_state.players[0].tech_applications[TECH_APP_SPY_NETWORK] =
         TECH_RESEARCH_STATUS_RESEARCHED;
 
     DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(
-        colony, COLONY_PRODUCTION_SPY) == 1);
+        game::current_state, colony, COLONY_PRODUCTION_SPY) == 1);
 }
 
 DOCTEST_TEST_CASE("landing ship costs are selected independently") {
@@ -1200,9 +1198,9 @@ DOCTEST_TEST_CASE("landing ship costs are selected independently") {
     COLCALC::lander_ship_cost.outpost_ship = 200;
     COLCALC::lander_ship_cost.transport_ship = 80;
 
-    DOCTEST_CHECK(COLCALC::Ship_Type_Cost_For_Player(SHIP_TYPE_COLONY, game::id_player{0}) == 600);
-    DOCTEST_CHECK(COLCALC::Ship_Type_Cost_For_Player(SHIP_TYPE_OUTPOST, game::id_player{0}) == 200);
-    DOCTEST_CHECK(COLCALC::Ship_Type_Cost_For_Player(SHIP_TYPE_TRANSPORT, game::id_player{0}) == 80);
+    DOCTEST_CHECK(COLCALC::Ship_Type_Cost_For_Player(game::current_state, SHIP_TYPE_COLONY, game::id_player{0}) == 600);
+    DOCTEST_CHECK(COLCALC::Ship_Type_Cost_For_Player(game::current_state, SHIP_TYPE_OUTPOST, game::id_player{0}) == 200);
+    DOCTEST_CHECK(COLCALC::Ship_Type_Cost_For_Player(game::current_state, SHIP_TYPE_TRANSPORT, game::id_player{0}) == 80);
 }
 
 DOCTEST_TEST_CASE("Android production costs are selected independently") {
@@ -1213,9 +1211,9 @@ DOCTEST_TEST_CASE("Android production costs are selected independently") {
     COLCALC::misc_costs.android_worker = 40;
     COLCALC::misc_costs.android_scientist = 60;
 
-    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(colony, COLONY_PRODUCTION_FARMER) == 30);
-    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(colony, COLONY_PRODUCTION_WORKER) == 40);
-    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(colony, COLONY_PRODUCTION_SCIENTIST) == 60);
+    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state, colony, COLONY_PRODUCTION_FARMER) == 30);
+    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state, colony, COLONY_PRODUCTION_WORKER) == 40);
+    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state, colony, COLONY_PRODUCTION_SCIENTIST) == 60);
 }
 
 DOCTEST_TEST_CASE("Spy and terraforming costs use configured unsigned values") {
@@ -1227,7 +1225,7 @@ DOCTEST_TEST_CASE("Spy and terraforming costs use configured unsigned values") {
     COLCALC::misc_costs.spy = 120;
     COLCALC::misc_costs.terraforming_step = 250;
 
-    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(
+    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state,
         colony, COLONY_PRODUCTION_SPY) == 120);
 
     struct s_cost_case {
@@ -1242,7 +1240,7 @@ DOCTEST_TEST_CASE("Spy and terraforming costs use configured unsigned values") {
 
     for (const s_cost_case& test_case : cases) {
         test_planets::Record(0).n_terraforms = test_case.terraform_count;
-        DOCTEST_CHECK(COLCALC::Colony_Product_Cost(
+        DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state,
             colony, BUILDING_TERRAFORMING) == test_case.expected_cost);
     }
 }
@@ -1253,7 +1251,7 @@ DOCTEST_TEST_CASE("freighter reduction applies only to Feudal governments") {
     s_colony* colony = &test_colonies::Record(0);
     colony->owner = legacy_world::Decode_Player_Slot(0);
 
-    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(
+    DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state,
         colony, COLONY_PRODUCTION_FREIGHTERS) == 50);
 
     COLCALC::misc_costs.freighters = 48;
@@ -1281,11 +1279,11 @@ DOCTEST_TEST_CASE("freighter reduction applies only to Feudal governments") {
             test_case.government;
 
         COLCALC::feudal_affects_freighters = 0;
-        DOCTEST_CHECK(COLCALC::Colony_Product_Cost(
+        DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state,
             colony, COLONY_PRODUCTION_FREIGHTERS) == 48);
 
         COLCALC::feudal_affects_freighters = 1;
-        DOCTEST_CHECK(COLCALC::Colony_Product_Cost(
+        DOCTEST_CHECK(COLCALC::Colony_Product_Cost(game::current_state,
             colony, COLONY_PRODUCTION_FREIGHTERS) ==
             test_case.enabled_cost);
     }

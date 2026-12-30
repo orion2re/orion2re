@@ -291,7 +291,7 @@ namespace COLSUM {
                 format = s_colony_scan_info_formats[language < 5 ? language : 0];
             }
 
-            snprintf(buffer, sizeof(buffer), format, sign_str, MOX::planet_size_string[planet->size], MOX::planet_climate_string[climate_idx], MOX::planet_gravity_string[planet->gravity_class], MOX::mineral_class_string[planet->mineral_class], (uint32_t)(uint8_t)colony->n_pops, (int32_t)max_pop, sign_str, inbound_population, (int32_t)total_roundoff, (int32_t)total_growth, population_change, (int32_t)colony->production_spent + colony->bought_outright, COLCALC::Colony_Producing_Product_Cost(colony), net_production, "\x1B"
+            snprintf(buffer, sizeof(buffer), format, sign_str, MOX::planet_size_string[planet->size], MOX::planet_climate_string[climate_idx], MOX::planet_gravity_string[planet->gravity_class], MOX::mineral_class_string[planet->mineral_class], (uint32_t)(uint8_t)colony->n_pops, (int32_t)max_pop, sign_str, inbound_population, (int32_t)total_roundoff, (int32_t)total_growth, population_change, (int32_t)colony->production_spent + colony->bought_outright, COLCALC::Colony_Product_Cost(world, colony, colony->producing[0]), net_production, "\x1B"
                 "0");
 
             BILL::Squeeze_Print_Formatted_Paragraph(13, 354, 80, 88, buffer, 0);

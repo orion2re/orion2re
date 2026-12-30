@@ -207,39 +207,22 @@ namespace COLCALC {
         {25, 25, 25, 25, 25, 25, 40, 60, 80, 100},
     };
 
-    game::id_leader __cdecl Colony_Officer(const s_colony*) {
+    game::id_leader Colony_Officer(const game::s_game_state&, const s_colony*) {
         return leader_slots::Decode(colony_officer);
     }
 
-    game::id_leader Colony_Officer(const game::s_game_state&, const s_colony* colony) {
-        return Colony_Officer(colony);
-    }
-
-    int16_t __cdecl Colony_Race_Pop_Limit(const s_colony*, int16_t) {
+    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony*, int16_t) {
         return MAX_COLONY_POPULATION;
     }
 
-    short Colony_Race_Pop_Limit(const game::s_game_state&, const s_colony* colony, int16_t group) {
-        return Colony_Race_Pop_Limit(colony, group);
-    }
-
-    int16_t __cdecl Colony_Food2_Per_Farmer(
+    int16_t Colony_Food2_Per_Farmer(const game::s_game_state&,
         const s_colony*, game::id_player, s_colony_job_production*) {
         return 1;
     }
 
-    int16_t Colony_Food2_Per_Farmer(const game::s_game_state&,
-        const s_colony* colony, game::id_player player, s_colony_job_production* out) {
-        return Colony_Food2_Per_Farmer(colony, player, out);
-    }
-
-    bool __cdecl Player_May_Get_Tech_App(const s_player* player, int tech_app) {
+    bool Player_May_Get_Tech_App(const s_player* player, int tech_app, bool, bool) {
         return player->tech_applications[tech_app] !=
             TECH_RESEARCH_STATUS_RESEARCHED;
-    }
-
-    bool Player_May_Get_Tech_App(const s_player* player, int tech_app, bool, bool) {
-        return Player_May_Get_Tech_App(player, tech_app);
     }
 
     void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app, const game::s_tech_grant_context&) {

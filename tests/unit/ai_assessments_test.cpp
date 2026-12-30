@@ -960,7 +960,7 @@ DOCTEST_TEST_CASE("detached autobuild eligibility uses its own tech and system q
     uint16_t buildable[BUILDING_COUNT]{};
     AIBUILD::Find_Buildable_Buildings(*world, &target, buildable);
     DOCTEST_CHECK(buildable[BUILDING_ARTEMIS_SYSTEM_NET] == 1);
-    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(&live.colonies.at(*colony), BUILDING_ARTEMIS_SYSTEM_NET) == 0);
+    DOCTEST_CHECK(COLCALC::Colony_Can_Build_Product(live, &live.colonies.at(*colony), BUILDING_ARTEMIS_SYSTEM_NET) == 0);
     test::s_saved_value saved_rules{AIBUILD::rules};
     for (auto& candidate : AIBUILD::rules.autobuild.candidates) candidate.enabled = false;
     auto& choice = AIBUILD::rules.autobuild.candidates[BUILDING_ARTEMIS_SYSTEM_NET];

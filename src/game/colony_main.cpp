@@ -1150,7 +1150,7 @@ namespace COLONY {
             }
         } else if (colony_fields[19] == field_val) {
             s_colony* colony = &world.colonies.at(colony_handle);
-            colony->production_spent = static_cast<int16_t>(COLCALC::Colony_Producing_Product_Cost(colony));
+            colony->production_spent = static_cast<int16_t>(COLCALC::Colony_Product_Cost(world, colony, colony->producing[0]));
             MAINSCR::Set_Player_Cheated_Flag(owner.world, MOX::local_player, 6);
             ERICNET::Mox_Play_Sound(51 /* 0x33 */);
             return 1;

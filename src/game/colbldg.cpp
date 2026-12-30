@@ -1969,7 +1969,7 @@ namespace COLBLDG {
         }
 
         if (selected_field_id != nullptr) {
-            COLCALC::Colony_Calculation(COLONY::colony_handle);
+            COLCALC::Recalculate_Colony_And_Player(owner, COLONY::colony_handle);
         }
 
         Calculate_Military_Array(world);
