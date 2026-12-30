@@ -52,7 +52,7 @@ namespace OFFICER {
     std::optional<s_hire_plan> Plan_Hire(const game::s_game_state& world, game::id_player player,
         game::id_leader officer, bool offer);
     bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept,
-        const game::s_tech_grant_context& context);
+        const game::s_tech_grant_context& context, bool publish_deassignment);
 
     struct s_release_plan {
         game::id_leader officer;
@@ -64,5 +64,5 @@ namespace OFFICER {
         bool operator==(const s_release_plan&) const = default;
     };
     std::optional<s_release_plan> Plan_Release(game::s_game_state& world, game::id_leader officer);
-    bool Apply_Release(game::s_game_state& world, const s_release_plan& plan, bool dismiss, bool accept_route_warning);
+    bool Apply_Release(game::s_game_state& world, const s_release_plan& plan, bool dismiss, bool accept_route_warning, bool publish_deassignment);
 }

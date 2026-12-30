@@ -291,11 +291,7 @@ namespace EVENTS {
 }
 
 namespace OFFICER {
-    void __cdecl Deassign_Officer(game::id_leader leader) {
-        Deassign_Officer(game::current_state, leader);
-    }
-
-    void Deassign_Officer(game::s_game_state& state, game::id_leader leader) {
+    void Deassign_Officer(game::s_game_state& state, game::id_leader leader, bool) {
         TEST_COLONY_POP_GROWTH::services.deassigned.push_back(leader_slots::Encode(leader));
         auto& officer = state.leaders.at(leader.id);
         officer.location = -1;

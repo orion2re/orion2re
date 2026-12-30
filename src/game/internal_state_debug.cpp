@@ -375,7 +375,7 @@ namespace INTERNAL_STATE_DEBUG {
             }
             Clear_Hire_References_(world, g_selected_leader);
             OFFICER::Set_Officer_To_Player(world, leader_slots::Decode(g_selected_leader),
-                legacy_world::Decode_Player_Slot(g_transfer_player), 1, MOX::Tech_Grant_Context());
+                legacy_world::Decode_Player_Slot(g_transfer_player), 1, MOX::Tech_Grant_Context(), true);
             Refresh_Leader_State_(owner);
             Load_Leader_(world, g_selected_leader);
             g_leader_status = "Leader moved to another player.";

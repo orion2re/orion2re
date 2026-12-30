@@ -193,7 +193,7 @@ namespace COLCALC {
                 for (int16_t i = 0; i < MAX_LEADERS; ++i) {
                     const auto& leader = state.leaders.at(i);
                     if (leader.status == 5 && game::Leader_Assignment_Row(state, leader) == star_idx) {
-                        OFFICER::Deassign_Officer(state, leader_slots::Decode(i));
+                        OFFICER::Deassign_Officer(state, leader_slots::Decode(i), true);
                     }
                 }
                 star.system_special = SYSTEM_SPECIAL_NO_SPECIAL;

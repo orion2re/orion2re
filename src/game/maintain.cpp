@@ -259,7 +259,7 @@ namespace maintain {
                 if (player->id != game::NO_PLAYER && state.leaders.at(leader_idx).employer == player->id) {
                     const auto leader = state.leaders.at(leader_idx).id;
                     if (OFFICER::Officer_Maintenance(state, player->id, leader) > 0) {
-                        OFFICER::Deassign_Officer(state, leader);
+                        OFFICER::Deassign_Officer(state, leader, true);
                         searched_without_removal = false;
                         COLCALC::Do_Player_Colony_Calculations(owner, player->id);
 

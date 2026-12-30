@@ -1063,7 +1063,7 @@ namespace MAINPUPS {
                     g_special = SYSTEM_SPECIAL_NO_SPECIAL;
 
                     uint8_t can_join = OFFICER::Marooned_Hero_At_Star_Can_Join(
-                        owner.world, game::Star_Key_At_Slot(owner.world, star_idx), &leader, MOX::local_player, MOX::Tech_Grant_Context());
+                        owner.world, game::Star_Key_At_Slot(owner.world, star_idx), &leader, MOX::local_player, MOX::Tech_Grant_Context(), true);
 
                     if (leader != game::NO_LEADER) {
                         if (can_join == 0) Marooned_Officer_Fails_Popup(owner, star_idx, leader_slots::Encode(leader));
@@ -1666,7 +1666,7 @@ namespace MAINPUPS {
 
             g_special = SYSTEM_SPECIAL_NO_SPECIAL;
             can_join = OFFICER::Marooned_Hero_At_Star_Can_Join(owner.world,
-                game::Star_Key_At_Slot(owner.world, g_star_n), &hero, MOX::local_player, MOX::Tech_Grant_Context());
+                game::Star_Key_At_Slot(owner.world, g_star_n), &hero, MOX::local_player, MOX::Tech_Grant_Context(), true);
             if (hero != game::NO_LEADER) {
                 if (can_join == 0) Marooned_Officer_Fails_Popup(owner, g_star_n, leader_slots::Encode(hero));
                 else Marooned_Officer_Joins_Popup(owner, g_star_n, leader_slots::Encode(hero));

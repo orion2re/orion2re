@@ -119,7 +119,7 @@ namespace COLCALC {
             state.players[0].research_accumulated == 12;
     }
 
-    void Do_Surrenders(game::s_game_state&, const game::s_tech_grant_context&) {}
+    void Do_Surrenders(game::s_game_state&, const game::s_tech_grant_context&, bool) {}
     void Compute_Blockades(game::s_game_state&) { TEST_NEXTTURN::bookkeeping_order.emplace_back("blockades"); }
 }
 
@@ -193,7 +193,7 @@ namespace npcdiplo {
 }
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state*, game::s_game_state&, const game::s_tech_grant_context&) {}
+    void Do_AI_Leaders(AIDATA::s_state*, game::s_game_state&, const game::s_tech_grant_context&, bool) {}
 }
 
 namespace AIBUILD {

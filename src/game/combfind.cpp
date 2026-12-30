@@ -1533,8 +1533,8 @@ namespace COMBFIND {
             if (winner == game::NO_PLAYER) return;
             auto& player = world.players[winner.id];
             player.captured_orion = 1;
-            OFFICER::Give_Player_Loknar_Special(world, winner, row, results.info.orion_techs, &results.info.rescued_hero_id,
-                MOX::Tech_Grant_Context());
+            OFFICER::Give_Player_Loknar_Special(world, winner, row, results.info.orion_techs, &results.info.rescued_hero_id);
+            MAINSCR::Update_Ship_Icons_In_Between_Turns(world);
             if (player.objectives == PLAYER_OBJECTIVE_HUMAN &&
                 (MOX::game_type == 0 || MOX::game_type == 1 || world.rules.strategic_combat_flag == 0)) {
                 ERIC::Play_Take_Orion_Flic(owner);

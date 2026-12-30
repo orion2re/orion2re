@@ -620,7 +620,7 @@ namespace FLT1 {
                 fields::Clear_Fields();
                 fields::Deactivate_Auto_Function();
                 MOX::galaxy_map_scanned_star = game::NO_STAR;
-                OFFICER::Move_From_Limbo_To_Pool();
+                OFFICER::Move_From_Limbo_To_Pool(owner.world);
                 exit_flag = 1;
             }
 

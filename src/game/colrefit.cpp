@@ -229,7 +229,7 @@ namespace COLREFIT {
                                     return game::NO_SHIP;
                                 }
                                 if (move_officer) {
-                                    OFFICER::Move_Officer_To_Pool(officer);
+                                    OFFICER::Move_Officer_To_Pool(owner.world, officer);
                                     ship->officer_id = game::NO_LEADER;
                                 }
                                 return key;

@@ -331,7 +331,7 @@ namespace COLCALC {
     // The live follow-up depends on occupancy before growth, not after it.
     enum class e_colony_population_step { suspended, empty_at_start, processed };
     e_colony_population_step Advance_Colony_Population(game::s_game_state& state, game::id_colony colony_id);
-    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant);
+    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant, bool publish_deassignment);
     void All_Colony_Calculations(game::s_game& owner);
     void Refresh_Colony_Economy(game::s_game& owner);
     void Apply_All_Player_Changes(game::s_game& owner, const game::s_tech_grant_context* supplied_grant = nullptr);

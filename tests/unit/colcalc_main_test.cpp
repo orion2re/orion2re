@@ -376,7 +376,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_production_state, "system gifts precede empire surre
     COLCALC::Surrender_Star(state, gift_star, giver, gift_recipient);
     COLCALC::Surrender_Empire(state, giver, heir);
     const game::s_tech_grant_context tech_grant{};
-    COLCALC::Do_Surrenders(state, tech_grant);
+    COLCALC::Do_Surrenders(state, tech_grant, false);
 
     DOCTEST_CHECK(state.colonies.at(gift).owner == gift_recipient);
     DOCTEST_CHECK(state.colonies.at(gift).producing[0] == COLONY_PRODUCTION_NONE);

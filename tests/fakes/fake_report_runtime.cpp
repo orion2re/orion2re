@@ -193,7 +193,7 @@ namespace OFFICER {
         return s_hire_plan{player, officer, world.leaders.at(officer.id), world.stardate, 0, offer};
     }
 
-    bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept, const game::s_tech_grant_context&) {
+    bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept, const game::s_tech_grant_context&, bool) {
         if (Plan_Hire(world, plan.player, plan.officer, plan.offer) != plan) return false;
         auto& leader = world.leaders.at(plan.officer.id);
         leader.status = accept ? 0 : 4;

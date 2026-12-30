@@ -577,7 +577,7 @@ namespace council {
                 COLCALC::Surrender_Empire(state, member.id, opposition);
             }
         }
-        COLCALC::Do_Surrenders(state, tech_grant);
+        COLCALC::Do_Surrenders(state, tech_grant, true);
         diplomac::Break_Trade(state, opposition, local);
         diplomac::Break_Research(state, opposition, local);
         diplomac::Break_Tribute(state, opposition, local);

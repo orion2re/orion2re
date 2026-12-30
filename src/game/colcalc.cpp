@@ -15,7 +15,7 @@ namespace COLCALC {
     static void Do_Surrender_Colony(game::s_game_state& state, game::id_colony colony_id, s_colony& colony,
         game::id_player new_owner, game::id_player queued_owner);
     static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrendering, game::id_player recipient,
-        const game::s_tech_grant_context& tech_grant);
+        const game::s_tech_grant_context& tech_grant, bool publish_deassignment);
     static void Eliminate_Player(game::s_game_state& state, s_player* player);
 
     static uint64_t Integer_Square_Root(uint64_t value) {
@@ -1960,7 +1960,7 @@ namespace COLCALC {
         }
     }
 
-    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant) {
+    void Do_Surrenders(game::s_game_state& state, const game::s_tech_grant_context& tech_grant, bool publish_deassignment) {
         for (const auto star : state.star_order) {
             for (int16_t player_idx = 0; player_idx < state.player_count; ++player_idx) {
                 const auto target = state.stars.at(star).surrender_to[player_idx].Ordered_Recipient();
@@ -1973,7 +1973,7 @@ namespace COLCALC {
         for (int16_t player_idx = 0; player_idx < (int16_t)state.player_count; ++player_idx) {
             const auto& player = state.players[player_idx];
             if (const auto target = player.surrender_to; target != game::NO_PLAYER) {
-                Do_Surrender_Empire(state, player.id, target, tech_grant);
+                Do_Surrender_Empire(state, player.id, target, tech_grant, publish_deassignment);
             }
         }
     }
@@ -2068,7 +2068,7 @@ namespace COLCALC {
     }
 
     static void Do_Surrender_Empire(game::s_game_state& state, game::id_player surrender_key, game::id_player receiver_key,
-        const game::s_tech_grant_context& tech_grant) {
+        const game::s_tech_grant_context& tech_grant, bool publish_deassignment) {
         int surrender_id = legacy_world::Encode_Player_Slot(surrender_key);
         int receiver_id = legacy_world::Encode_Player_Slot(receiver_key);
         s_player* surrender_plr = &state.players[surrender_id];
@@ -2088,7 +2088,7 @@ namespace COLCALC {
             if (factions::Legacy_Code(ship->owner) == (int8_t)surrender_id) {
                 ship->owner = factions::From_Legacy((int8_t)receiver_id);
                 if (ship->officer_id != game::NO_LEADER) {
-                    OFFICER::Deassign_Officer(state, ship->officer_id);
+                    OFFICER::Deassign_Officer(state, ship->officer_id, publish_deassignment);
                     ship->officer_id = game::NO_LEADER;
                 }
             }

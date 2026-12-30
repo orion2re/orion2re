@@ -363,7 +363,7 @@ namespace FLT2 {
 
             if (visited == 0 &&
                 world.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] == 0 &&
-                OFFICER::One_Leader_With_Galactic_Lore(MOX::local_player) == 0) {
+                OFFICER::One_Leader_With_Galactic_Lore(world, MOX::local_player) == 0) {
                 if (HAROLD::Contact_With_One_Colony(world, game::Star_Row(world, MOX::galaxy_map_scanned_star)) == 0) {
                     status = 8;
                 } else {
@@ -647,7 +647,7 @@ namespace FLT2 {
             } else {
                 const bool has_info = HAROLD::Player_Has_Visited(world, MOX::local_player, star_idx) ||
                     world.players.at(MOX::local_player.id).traits[TRAIT_OMNISCIENCE] != 0 ||
-                    OFFICER::One_Leader_With_Galactic_Lore(MOX::local_player) ||
+                    OFFICER::One_Leader_With_Galactic_Lore(world, MOX::local_player) ||
                     HAROLD::Contact_With_One_Colony(world, star_idx);
                 if (!has_info) {
                     loc_str = HAROLD::H_Message(0x9C);
@@ -839,7 +839,7 @@ namespace FLT2 {
             animate::Draw(0xF2, 0x11C, pict);
 
             if (world.leaders.at(leader_idx).eta > 0) {
-                OFFICER::Print_ETA_On_Officer_Picture(leader_idx, 0xF2, 0x11C, width);
+                OFFICER::Print_ETA_On_Officer_Picture(world, leader_idx, 0xF2, 0x11C, width);
                 width += 2;
                 height += 2;
                 MISC::Draw_Highlight_Box(0xF0, 0x11A, width, height, &highlight_colors.colors[0]);

@@ -123,24 +123,15 @@ namespace OFFICER {
 
     void Officers_Screen(game::s_game& owner);
 
-    void __cdecl Deassign_Officer(game::id_leader leader);
-    void Deassign_Officer(game::s_game_state& state, game::id_leader leader);
-    inline void Deassign_Officer(int16_t catalog_slot) { Deassign_Officer(leader_slots::Decode(catalog_slot)); }
+    void Deassign_Officer(game::s_game_state& state, game::id_leader leader, bool publish_deassignment);
 
-    void __cdecl Move_Officer_To_Pool(game::id_leader leader);
     void Move_Officer_To_Pool(game::s_game_state& state, game::id_leader leader);
-    inline void Move_Officer_To_Pool(int16_t catalog_slot) { Move_Officer_To_Pool(leader_slots::Decode(catalog_slot)); }
 
-    void __cdecl Allocate_Adv_Civ_Game_Officers();
     void Allocate_Adv_Civ_Game_Officers(game::s_game_state& state);
 
-    bool __cdecl One_Leader_With_Galactic_Lore(game::id_player player_idx);
+    bool One_Leader_With_Galactic_Lore(const game::s_game_state& world, game::id_player player_idx);
 
-    int16_t __cdecl Officer_Maintenance(game::id_player player, game::id_leader leader);
     int16_t Officer_Maintenance(const game::s_game_state& world, game::id_player player, game::id_leader leader);
-    inline int16_t Officer_Maintenance(game::id_player player, int16_t catalog_slot) {
-        return Officer_Maintenance(player, leader_slots::Decode(catalog_slot));
-    }
 
     int32_t Officer_Cost(const game::s_game_state& state, game::id_player player, game::id_leader leader);
 
@@ -194,14 +185,10 @@ namespace OFFICER {
     int8_t Officer_Made_Level_Report(game::s_game& owner, game::id_player player_idx, int8_t process_popups);
     void Check_For_Officer_Level(game::s_game& owner);
     void Decrement_Officer_ETA(game::s_game& owner);
-    void __cdecl Random_Officer_Check(game::id_player player_idx);
     void Random_Officer_Check(game::s_game_state& state, game::id_player player);
-    void __cdecl Generate_Random_Officer(game::id_player player_index);
     void Assert_Marooned_Leaders(const game::s_game_state& world);
 
-    void __cdecl Kill_Officer(game::id_leader leader);
     void Kill_Officer(game::s_game_state& state, game::id_leader leader);
-    inline void Kill_Officer(int16_t catalog_slot) { Kill_Officer(leader_slots::Decode(catalog_slot)); }
 
     void Give_Officer_XP(game::s_game& owner, game::id_player player, game::id_leader leader, int16_t xp_amount);
 
@@ -223,7 +210,7 @@ namespace OFFICER {
      * @param out_current_icon_idx Receives the currently hovered icon index.
      * @param out_scanned_icon_idx Receives the clicked or activated icon index.
      */
-    uint32_t __cdecl Scan_Offscrn_Big_Icon_Fields(int16_t current_field_id, int16_t scanned_field_id, int16_t* out_current_icon_idx, int16_t* out_scanned_icon_idx);
+    uint32_t Scan_Offscrn_Big_Icon_Fields(const game::s_game_state& world, int16_t current_field_id, int16_t scanned_field_id, int16_t* out_current_icon_idx, int16_t* out_scanned_icon_idx);
 
     int16_t Officer_Screen_User_Box(game::s_game& owner, const char* message, int16_t type);
 
@@ -238,11 +225,11 @@ namespace OFFICER {
 
     void __cdecl Ai_Assign_Leader_To_Ship(game::s_game_state& state, s_player* player, game::id_leader leader, s_ship_data* ship);
 
-    bool __cdecl Leader_Can_Be_Assigned(int16_t leader_idx);
+    bool Leader_Can_Be_Assigned(const game::s_game_state& world, int16_t leader_idx);
 
     char* Leader_Name(const game::s_game_state& world, int16_t leader_idx, char include_title);
 
-    void __cdecl Print_ETA_On_Officer_Picture(int16_t leader_idx, int16_t x, int16_t y, int16_t w);
+    void Print_ETA_On_Officer_Picture(const game::s_game_state& world, int16_t leader_idx, int16_t x, int16_t y, int16_t w);
 
     extern char* officer_skill_description_string[27];
 
@@ -261,23 +248,17 @@ namespace OFFICER {
 
     void Find_Selected_Leader(game::s_game& owner, int16_t leader_idx);
 
-    void Give_Player_Loknar_Special(game::id_player player_idx, int16_t combat_star, int16_t* techs, int16_t* num_techs);
     void Give_Player_Loknar_Special(game::s_game_state& state, game::id_player player, int16_t combat_star,
-        int16_t* techs, int16_t* num_techs, const game::s_tech_grant_context& tech_grant);
-
-    void __cdecl Get_Available_Antaran_Tech(game::id_player player_idx, int16_t* available_techs, int16_t* available_count);
-
-    void __cdecl Get_Random_Antaran_Tech(game::id_player player_idx, int16_t count, int16_t* tech_list, int16_t* num_techs);
+        int16_t* techs, int16_t* num_techs);
 
     void Rescued_Loknar_Popup(game::s_game& owner, int16_t* tech_app_ids, int16_t tech_app_count);
 
-    void __cdecl Make_Loknar_Message(char* output, uint32_t output_size, const int16_t* tech_app_ids, int16_t tech_app_count);
+    void Make_Loknar_Message(const game::s_game_state& world, char* output, uint32_t output_size, const int16_t* tech_app_ids, int16_t tech_app_count);
 
     int16_t N_Fleet_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player);
 
     int16_t N_Star_Officers_Owned_By_Player(const game::s_game_state& state, game::id_player player);
 
-    int16_t __cdecl Chance_To_Hire_Hero(game::id_player player_idx);
 
     bool Player_Can_Hire_More_Officers(const game::s_game_state& state, game::id_player player);
 
@@ -309,21 +290,13 @@ namespace OFFICER {
 
     void Get_Officer_Costs(const game::s_game_state& world, int16_t officer_idx, int32_t* out_cost, int16_t* out_maintenance);
 
-    void __cdecl Set_Officer_To_Player(game::id_leader officer, game::id_player player, uint8_t is_instant);
-    void Set_Officer_To_Player(game::s_game_state& state, game::id_leader officer, game::id_player player, uint8_t is_instant, const game::s_tech_grant_context& context);
-    inline void Set_Officer_To_Player(int16_t catalog_slot, game::id_player player, uint8_t is_instant) {
-        Set_Officer_To_Player(leader_slots::Decode(catalog_slot), player, is_instant);
-    }
-
-    void __cdecl Give_Leader_Specials_To_Player(int16_t officer_idx, game::id_player player_idx);
-
-    void __cdecl Hire_Officer(game::id_player player_idx, int16_t leader_idx);
+    void Set_Officer_To_Player(game::s_game_state& state, game::id_leader officer, game::id_player player, uint8_t is_instant, const game::s_tech_grant_context& context, bool publish_deassignment);
 
     void Check_For_Colony_Calculation_Update(game::s_game& owner);
 
-    void __cdecl Move_From_Limbo_To_Pool();
+    void Move_From_Limbo_To_Pool(game::s_game_state& world);
 
-    void __cdecl Save_Officers_Original_Colony_Id();
+    void Save_Officers_Original_Colony_Id(const game::s_game_state& world);
 
 
     void __cdecl Draw_Colony_Box();
@@ -340,13 +313,10 @@ namespace OFFICER {
     uint8_t Hire_Officer_Popup(game::s_game& owner, game::id_player player_num, int16_t officer_id);
 
 
-    game::id_leader __cdecl Select_Leader_For_Hire(game::id_player player);
-
-    int8_t __cdecl Leader_Available_For_Hire(int16_t leader_idx);
 
 
 
-    bool Marooned_Hero_At_Star_Can_Join(game::s_game_state& state, game::id_star star, game::id_leader* hero, game::id_player player, const game::s_tech_grant_context& context);
+    bool Marooned_Hero_At_Star_Can_Join(game::s_game_state& state, game::id_star star, game::id_leader* hero, game::id_player player, const game::s_tech_grant_context& context, bool publish_deassignment);
 
     void Ai_Assign_Leader_To_Star(game::s_game_state& world, game::id_player player, game::id_leader leader, s_star_data& star);
 
@@ -356,7 +326,7 @@ namespace OFFICER {
 
     bool __cdecl Officer_Is_Female(int16_t officer_idx);
 
-    void __cdecl Get_Italian_The(int16_t leader_idx, char* dest, uint32_t dest_size);
+    void Get_Italian_The(const game::s_game_state& world, int16_t leader_idx, char* dest, uint32_t dest_size);
 
     void Wrapper_For_Officer_Popup_Help_Fields(game::s_game& owner, int16_t field_x, int16_t officer_idx);
 
@@ -390,5 +360,4 @@ namespace OFFICER {
 
     int16_t Get_Skill_Data_Max_Pixel_Width(const game::s_game_state& world, int16_t leader_idx);
 
-    int16_t __cdecl Get_Advanced_Government_Type(game::id_player player_idx);
 } // namespace OFFICER

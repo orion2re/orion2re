@@ -7,7 +7,7 @@ struct s_leader_data;
 
 namespace aileader {
     /** Updates AI leader hiring, marooned-hero checks, and automatic leader assignment for non-human players. */
-    void Do_AI_Leaders(AIDATA::s_state* ai, game::s_game_state& world, const game::s_tech_grant_context& context);
+    void Do_AI_Leaders(AIDATA::s_state* ai, game::s_game_state& world, const game::s_tech_grant_context& context, bool publish_deassignment);
 
     /**
      * Assigns an unassigned fleet officer to the best eligible ship for a player.
