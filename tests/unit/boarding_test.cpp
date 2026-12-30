@@ -46,7 +46,7 @@ DOCTEST_TEST_CASE("boarding defensive range uses real movement and turning costs
     MOX::combat_data[0].weapons[0].shots_left = 1;
     TECHDATA::weapons[WEAPON_LASER_CANNON].type = WEAPON_TYPE_BEAM;
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(1, 0, 0) == 5);
-    DOCTEST_CHECK(CMBTFIR2::Max_Defensive_Fire_Range(0) == 5);
+    DOCTEST_CHECK(CMBTFIR2::Max_Defensive_Fire_Range(game::current_state, game::current_combat, 0) == 5);
     MOX::combat_data[1].facing_dir = (MOX::combat_data[1].facing_dir + 8) % 16;
     DOCTEST_CHECK(CMBTMOV1::Turn_Cost(1) == 2);
     DOCTEST_CHECK(CMBTMOV1::Move_Cost(1, 0, 0) == 21);
@@ -544,7 +544,7 @@ DOCTEST_TEST_CASE("shield generator damage refreshes stored shield capacity") {
     ship.shield_arc_current[3] = 80;
     int16_t remaining_damage = 1;
 
-    CMBTFIR2::Apply_Internal_Damage(1, &remaining_damage, 2, 0, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 2, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK((ship.shield_arc_max == 100));
     DOCTEST_CHECK((ship.shield_arc_current[0] == 100));
@@ -570,8 +570,8 @@ DOCTEST_TEST_CASE("subsystem damage floors unsigned hit points and returns exces
         ship.*test_case.current_hits = UINT16_MAX;
         int16_t remaining_damage = 100;
 
-        CMBTFIR2::Apply_Internal_Damage(
-            1, &remaining_damage, test_case.system, 0, 0);
+        CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat,
+            1, &remaining_damage, test_case.system, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
         DOCTEST_CHECK(ship.*test_case.current_hits == UINT16_MAX - 100);
         DOCTEST_CHECK(remaining_damage == 0);
@@ -579,8 +579,8 @@ DOCTEST_TEST_CASE("subsystem damage floors unsigned hit points and returns exces
         ship.*test_case.current_hits = 50;
         remaining_damage = 75;
 
-        CMBTFIR2::Apply_Internal_Damage(
-            1, &remaining_damage, test_case.system, 0, 0);
+        CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat,
+            1, &remaining_damage, test_case.system, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
         DOCTEST_CHECK(ship.*test_case.current_hits == 0);
         DOCTEST_CHECK(remaining_damage == (test_case.system == 5 ? 0 : 25));
@@ -601,7 +601,7 @@ DOCTEST_TEST_CASE("destroyed multi-phased shields reduce shield capacity") {
     ship.shield_arc_current[3] = 80;
     int16_t remaining_damage = 10;
 
-    CMBTFIR2::Apply_Internal_Damage(1, &remaining_damage, 9, 0, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK(struct_::Test_Bit_Field(
         ship.special_device_damage_flags,
@@ -623,7 +623,7 @@ DOCTEST_TEST_CASE("destroying the sole enabled Stealth Field decloaks its ship")
     CMBTFIR2::combat_bonus.stealth_field_beam_defense = 50;
     int16_t remaining_damage = 1;
 
-    CMBTFIR2::Apply_Internal_Damage(1, &remaining_damage, 9, 0, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK(ship.special_status_flag == 2);
 }
@@ -640,7 +640,7 @@ DOCTEST_TEST_CASE("destroying one ordinary cloak preserves another working cloak
     CMBTFIR2::combat_bonus.stealth_field_beam_defense = 50;
     int16_t remaining_damage = 1;
 
-    CMBTFIR2::Apply_Internal_Damage(1, &remaining_damage, 9, 0, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 1, &remaining_damage, 9, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK(ship.special_status_flag == 1);
 }

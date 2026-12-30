@@ -123,7 +123,7 @@ namespace RACERPRT {
                     JIM::Get_Text_Message("billtext.lbx", 0x4B, spy_status_text, 0x28);
                 } else {
                     JIM::Get_Text_Message("billtext.lbx", 0x4A, spy_status_text, 0x28);
-                    JIM::Decode_Text_Stat(spy_status_text, spy_count, 0x28);
+                    JIM::Decode_Text_Stat(owner.world, spy_status_text, spy_count, 0x28);
                 }
             }
 

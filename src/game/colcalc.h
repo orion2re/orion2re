@@ -429,8 +429,7 @@ namespace COLCALC {
     bool __cdecl Biomorphic_Fungi_Applies(int16_t food2_per_farmer);
 
     void Twiddle_Initial_Homeworlds(game::s_game& owner);
-    void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony* colony);
-    void Twiddle_Initial_Homeworld(game::s_game_state& state, game::id_colony colony_id, s_colony& colony);
+    void Twiddle_Initial_Homeworld(game::s_game& owner, game::id_colony colony_id, s_colony& colony);
 
     /**
      * Recomputes a colony's local production and maintenance state before empire-wide import distribution.
@@ -510,7 +509,6 @@ namespace COLCALC {
     void __cdecl Colony_Specialty(s_colony* colony);
 
 
-    void __cdecl Update_Player_Stats(s_player* player);
 
     void __cdecl Colony_Environmental_Stuff(s_colony* colony);
     void Colony_Environmental_Stuff(const game::s_game_state& world, s_colony& colony);
@@ -520,7 +518,6 @@ namespace COLCALC {
      * @param colony Colony to evaluate.
      * @param debug_out Optional output buffer for the morale breakdown.
      */
-    void __cdecl Colony_Morale(s_colony* colony, STRBUILD::s_builder* debug_out);
 
     void __cdecl Colony_Industry_Maintenance(game::id_colony colony_id, s_colony* colony);
 
@@ -529,13 +526,12 @@ namespace COLCALC {
      * @param colony Colony to evaluate.
      * @param debug_out Optional output buffer for the industry summary.
      */
-    void __cdecl Colony_Industry_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out);
 
     void Show_Industry_Production(game::s_game& owner, game::id_colony colony_idx);
 
     void Show_Research_Production(game::s_game& owner, game::id_colony colony_idx);
 
-    int __cdecl Colony_Job_Production(s_colony* colony, short econ_type, s_colony_job_production* out);
+    int Colony_Job_Production(const game::s_game_state& world, s_colony* colony, short econ_type, s_colony_job_production* out);
 
     int16_t __cdecl Colony_Pop_Prod_Produced(const s_colony* colony, const s_colony_pop* pop_unit, int16_t mode);
     int16_t Colony_Pop_Prod_Produced(const game::s_game_state& world, const s_colony* colony, const s_colony_pop* pop_unit, int16_t mode);
@@ -548,7 +544,6 @@ namespace COLCALC {
      * @param colony Colony to evaluate.
      * @param debug_out Optional output buffer for the food summary.
      */
-    void __cdecl Colony_Food_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out);
 
 
 
@@ -557,11 +552,9 @@ namespace COLCALC {
 
     void __cdecl Colony_Replicators(s_colony* colony);
 
-    void __cdecl Colony_Research_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out);
 
     void __cdecl Colony_Industry_To_Tax(s_colony* colony);
 
-    void __cdecl Colony_BC_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_buf);
 
     void __cdecl Colony_BC_Maintenance(game::id_colony colony_id, s_colony* colony);
 
@@ -580,7 +573,6 @@ namespace COLCALC {
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist,
         const s_tech_app_data& application);
 
-    void __cdecl Player_Gets_Tech_App(s_player* plr, int16_t tech_app_id);
     void Player_Gets_Tech_App(game::s_game_state& state, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context);
 
     inline bool __cdecl Field_Is_Gray_Box(int32_t field_id) {
@@ -610,7 +602,6 @@ namespace COLCALC {
      * @param plr Player to update.
      * @param debug_out Optional output buffer for the maintenance summary.
      */
-    void __cdecl Compute_Player_Maintenance(s_player* plr, STRBUILD::s_builder* debug_out);
 
     int16_t __cdecl Get_Govt_Type_Tech_App(int16_t govt_type);
 

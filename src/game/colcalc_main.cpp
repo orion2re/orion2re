@@ -5,10 +5,6 @@ using game::current_state;
 #include "strbuild.h"
 
 namespace COLCALC {
-    void __cdecl Colony_Morale(s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Morale(current_state, colony, debug_out);
-    }
-
     void Colony_Morale(const game::s_game_state& world, s_colony* colony, STRBUILD::s_builder* debug_out) {
         int8_t owner = legacy_world::Encode_Player_Slot(colony->owner);
         const s_player* player = &world.players[owner];
@@ -123,18 +119,15 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony* colony) {
-        Twiddle_Initial_Homeworld(current_state, colony_id, *colony);
-    }
-
-    void Twiddle_Initial_Homeworld(game::s_game_state& state, game::id_colony colony_id, s_colony& record) {
+    void Twiddle_Initial_Homeworld(game::s_game& owner, game::id_colony colony_id, s_colony& record) {
+        auto& state = owner.world;
         auto* colony = &record;
         const auto recalculate = [&] { Recalculate_Colony(state, colony_id, record); };
         s_colony_pop* p_pop = colony->pop;
         s_colony_pop* p_pop_end = &p_pop[colony->n_pops];
         s_colony_pop* last_adjusted_pop = nullptr;
 
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         // Convert all initial population to Scientists
         for (auto* p = p_pop; p < p_pop_end; ++p) {
@@ -459,10 +452,6 @@ namespace COLCALC {
         colony->production[ECON_INDUSTRY] -= final_industry_cost;
     }
 
-    void __cdecl Update_Player_Stats(s_player* plr) {
-        Update_Player_Stats(current_state, plr);
-    }
-
     void Update_Player_Stats(game::s_game_state& world, s_player* plr) {
         Update_Player_Stats(world, plr, world.rules.game_difficulty);
     }
@@ -585,10 +574,6 @@ namespace COLCALC {
 
         Compute_Player_Maintenance(world, plr, nullptr, difficulty);
         plr->surplus_bc = plr->bc_produced - static_cast<int16_t>(plr->total_maintenance);
-    }
-
-    void __cdecl Player_Gets_Tech_App(s_player* plr, int16_t tech_app_id) {
-        Player_Gets_Tech_App(current_state, plr, tech_app_id, MOX::Tech_Grant_Context());
     }
 
     void Player_Gets_Tech_App(game::s_game_state& state, s_player* plr, int16_t tech_app_id, const game::s_tech_grant_context& context) {
@@ -826,12 +811,8 @@ namespace COLCALC {
         return (final.final_prod + 10) / 20;
     }
 
-    void __cdecl Compute_Player_Maintenance(s_player* plr, STRBUILD::s_builder* debug_out) {
-        Compute_Player_Maintenance(current_state, plr, debug_out);
-    }
-
-    int __cdecl Colony_Job_Production(s_colony* colony, short econ_type, s_colony_job_production* out) {
-        return Job_Production(current_state, colony, econ_type, out, current_state.rules.game_difficulty);
+    int Colony_Job_Production(const game::s_game_state& world, s_colony* colony, short econ_type, s_colony_job_production* out) {
+        return Job_Production(world, colony, econ_type, out, world.rules.game_difficulty);
     }
 
     void Compute_Player_Maintenance(game::s_game_state& world, s_player* plr, STRBUILD::s_builder* debug_out) {
@@ -1043,10 +1024,6 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Colony_BC_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_buf) {
-        Colony_BC_Production(current_state, colony_id, colony, debug_buf);
-    }
-
     void Colony_BC_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_buf) {
         Colony_BC_Production(world, colony_id, colony, debug_buf, world.rules.game_difficulty);
     }
@@ -1214,10 +1191,6 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Colony_Research_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Research_Production(current_state, colony_id, colony, debug_out);
-    }
-
     void Colony_Research_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
         Colony_Research_Production(world, colony_id, colony, debug_out, world.rules.game_difficulty);
     }
@@ -1339,10 +1312,6 @@ namespace COLCALC {
         }
     }
 
-    void __cdecl Colony_Food_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Food_Production(current_state, colony_id, colony, debug_out);
-    }
-
     void Colony_Food_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
         Colony_Food_Production(world, colony_id, colony, debug_out, world.rules.game_difficulty);
     }
@@ -1462,10 +1431,6 @@ namespace COLCALC {
             STRBUILD::Sprintf(debug_out, "%s", "\r");
             STRBUILD::Sprintf(debug_out, "\t%+d\t%s\r", (int)colony->production[ECON_FOOD], COLCALC::total_food_produced_msg);
         }
-    }
-
-    void __cdecl Colony_Industry_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {
-        Colony_Industry_Production(current_state, colony_id, colony, debug_out);
     }
 
     void Colony_Industry_Production(const game::s_game_state& world, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* debug_out) {

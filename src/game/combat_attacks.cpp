@@ -319,16 +319,16 @@ namespace COMBAT {
         }
 
         COMBINIT::Load_Tactical_Colony(MOX::cmbt_colony_id, 0);
-        CMBTFIR2::Set_Combat_Ordnance_Values();
+        CMBTFIR2::Set_Combat_Ordnance_Values(owner.world, game::current_combat, MOX::ordnance_bonus);
 
         MOX::combat_data[0].x = 0;
         MOX::combat_data[0].y = 0;
 
         if (MOX::combat_total_ship_count > 0) {
             for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
-                MOX::combat_data[i].tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(i);
-                MOX::combat_data[i].tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(i, 0);
-                MOX::combat_data[i].tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(i, 1);
+                MOX::combat_data[i].tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(owner.world, game::current_combat, i);
+                MOX::combat_data[i].tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(owner.world, game::current_combat, i, 0);
+                MOX::combat_data[i].tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(owner.world, game::current_combat, i, 1);
                 COMBINIT::Init_Special_Devices(i);
             }
         }

@@ -482,38 +482,24 @@ namespace INITSHIP {
 }
 
 namespace COLCALC {
-    void Colony_Morale(const game::s_game_state&, s_colony* c, STRBUILD::s_builder* out) { Colony_Morale(c, out); }
-    void Colony_Industry_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out) { Colony_Industry_Production(id, c, out); }
-    void Colony_Industry_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Industry_Production(id, c, out); }
-    void Colony_Food_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out) { Colony_Food_Production(id, c, out); }
-    void Colony_Food_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Food_Production(id, c, out); }
-    void Colony_Research_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out) { Colony_Research_Production(id, c, out); }
-    void Colony_Research_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Research_Production(id, c, out); }
-    void Colony_BC_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out) { Colony_BC_Production(id, c, out); }
-    void Colony_BC_Production(const game::s_game_state&, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_BC_Production(id, c, out); }
+    void Colony_Industry_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Industry_Production(world, id, c, out); }
+    void Colony_Food_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Food_Production(world, id, c, out); }
+    void Colony_Research_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_Research_Production(world, id, c, out); }
+    void Colony_BC_Production(const game::s_game_state& world, game::id_colony id, s_colony* c, STRBUILD::s_builder* out, int16_t) { Colony_BC_Production(world, id, c, out); }
     void Pass_Out_Imports(game::s_game_state&, game::id_player p, game::id_colony id) { Pass_Out_Imports(p, id); }
     void Pass_Out_Imports(game::s_game_state&, game::id_player p, game::id_colony id, int16_t) { Pass_Out_Imports(p, id); }
     void Pass_Out_Imports(game::s_game&, game::s_game_state&, game::id_player p, game::id_colony id, int16_t) { Pass_Out_Imports(p, id); }
-    void Update_Player_Stats(game::s_game_state&, s_player* player) { Update_Player_Stats(player); }
-    void Update_Player_Stats(game::s_game_state&, s_player* player, int16_t) { Update_Player_Stats(player); }
-    void __cdecl Twiddle_Initial_Homeworld(game::id_colony colony_id, s_colony*) {
+    void Update_Player_Stats(game::s_game_state& world, s_player* player, int16_t) { Update_Player_Stats(world, player); }
+    void Twiddle_Initial_Homeworld(game::s_game&, game::id_colony colony_id, s_colony&) {
         TEST_COLONY_POP_GROWTH::services.homeworlds.push_back(static_cast<int16_t>(colony_id.id));
     }
-    void Twiddle_Initial_Homeworld(game::s_game_state&, game::id_colony colony_id, s_colony& colony) {
-        Twiddle_Initial_Homeworld(colony_id, &colony);
-    }
-
     void Compute_Player_Maintenance(game::s_game_state& world, s_player* player, STRBUILD::s_builder* builder) {
         TEST_COLONY_POP_GROWTH::services.maintenance_summary_player = (int16_t)(player - world.players.data());
         STRBUILD::Cat(builder, "Maintenance detail");
     }
 
-    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app_id) {
-        player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
-    }
-
     void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
-        Player_Gets_Tech_App(player, tech_app_id);
+        player->tech_applications[tech_app_id] = TECH_RESEARCH_STATUS_RESEARCHED;
     }
 
     int16_t Colony_Empire_Base_Food2_Produced(
@@ -531,37 +517,37 @@ namespace COLCALC {
         return 4;
     }
 
-    void __cdecl Colony_Morale(s_colony*, STRBUILD::s_builder*) {
+    void Colony_Morale(const game::s_game_state&, s_colony*, STRBUILD::s_builder*) {
     }
 
-    void __cdecl Colony_Industry_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* builder) {
+    void Colony_Industry_Production(const game::s_game_state&, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* builder) {
         if (builder != nullptr) {
             TEST_COLONY_POP_GROWTH::services.industry_summary_colony = static_cast<int16_t>(colony_id.id);
             STRBUILD::Cat(builder, "Industry detail");
         }
     }
 
-    void __cdecl Colony_Food_Production(game::id_colony, s_colony*, STRBUILD::s_builder*) {
+    void Colony_Food_Production(const game::s_game_state&, game::id_colony, s_colony*, STRBUILD::s_builder*) {
     }
 
     void __cdecl Colony_Replicators(s_colony*) {
     }
 
-    void __cdecl Colony_Research_Production(game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* builder) {
+    void Colony_Research_Production(const game::s_game_state&, game::id_colony colony_id, s_colony* colony, STRBUILD::s_builder* builder) {
         if (builder != nullptr) {
             TEST_COLONY_POP_GROWTH::services.research_summary_colony = static_cast<int16_t>(colony_id.id);
             STRBUILD::Cat(builder, "Research detail");
         }
     }
 
-    void __cdecl Colony_BC_Production(game::id_colony, s_colony*, STRBUILD::s_builder*) {
+    void Colony_BC_Production(const game::s_game_state&, game::id_colony, s_colony*, STRBUILD::s_builder*) {
     }
 
     void __cdecl Pass_Out_Imports(game::id_player, game::id_colony) {
     }
 
-    void __cdecl Update_Player_Stats(s_player* player) {
-        TEST_COLONY_POP_GROWTH::services.stats.push_back((int16_t)(player - game::current_state.players.data()));
+    void Update_Player_Stats(game::s_game_state& world, s_player* player) {
+        TEST_COLONY_POP_GROWTH::services.stats.push_back((int16_t)(player - world.players.data()));
     }
 }
 

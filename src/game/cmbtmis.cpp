@@ -270,7 +270,7 @@ namespace CMBTMIS {
                 int16_t internal = 0;
                 const auto emissions = hit.specials & WEAPON_MOD_FLAG_EMISSION_GUIDANCE;
                 if constexpr (legacy_target) {
-                    CMBTFIRE::Apply_Ship_Damage(hit.target, &absorbed, &internal, arc, hit.specials, hit.weapon_flags, 0, 0, emissions);
+                    CMBTFIRE::Apply_Ship_Damage(world, hit.target, &absorbed, &internal, arc, hit.specials, hit.weapon_flags, 0, 0, emissions);
                 } else {
                     CMBTFIRE::Apply_Unit_Damage(world, combat, hit.target, &absorbed, &internal, arc,
                         hit.specials, hit.weapon_flags, 0, 0, emissions, environment);
@@ -553,7 +553,7 @@ namespace CMBTMIS {
                 CMBTFIR2::Resolve_Capture(owner, missile->source_unit_idx, target_unit_idx, missile->quantity, x, y);
                 missile->fighter_count = 0;
             } else {
-                const auto strike = CMBTFIRE::Fire_Live_Fighter_Strike(missile_idx, type, shield_idx, target_is_missile);
+                const auto strike = CMBTFIRE::Fire_Live_Fighter_Strike(world, missile_idx, type, shield_idx, target_is_missile);
                 if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
                     Fighter_Combat_SFX(owner, missile_idx, x, y, strike.absorbed, strike.internal);
                 }

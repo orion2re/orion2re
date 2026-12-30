@@ -212,7 +212,7 @@ namespace CMBTFIRE {
                             weapon->specials, flag, &shot.target_damage, &shot.target_shield_damage, &shot.source_damage);
                         if (shot.source_damage > 0) {
                             const auto arc = Facing_Shield(CMBTDRW1::Relative_Bearing(world, game::current_combat, source_ship_idx, target_ship_idx));
-                            Apply_Ship_Damage(source_ship_idx, &shot.source_damage, &shot.source_shield_damage, arc,
+                            Apply_Ship_Damage(world, source_ship_idx, &shot.source_damage, &shot.source_shield_damage, arc,
                                 0, TECHDATA::weapons[weapon->weapon_id].natural_mods, 0, 0, 0);
                         } else {
                             shot.source_damage = 0;
@@ -243,7 +243,7 @@ namespace CMBTFIRE {
                     Spend_Flyer_Shot(*weapon, weapon_type_class);
                     break;
                 case WEAPON_TYPE_BOMB:
-                    total_hits_on_target = Fire_Bomb(source_ship_idx, target_ship_idx, weapon_slot_idx);
+                    total_hits_on_target = Fire_Bomb(world, source_ship_idx, target_ship_idx, weapon_slot_idx);
                     weapon->shots_left = 0;
                     --weapon->ammo;
                     break;
@@ -271,7 +271,7 @@ namespace CMBTFIRE {
                     if (MOX::super_fast_flag == 0) {
                         video::Set_Page_Back();
                         CMBTDRW1::Draw_Ship_Status(14, 0x178, MOX::cur_ship);
-                        CMBTDRW1::Draw_Grey_Damage_Bars(14, 0x178, MOX::cur_ship);
+                        CMBTDRW1::Draw_Grey_Damage_Bars(world, 14, 0x178, MOX::cur_ship);
                         CMBTDRW1::Draw_Crew_Level_Stars(MOX::cur_ship, 15, 0x17B);
                         video::Set_Page_Off();
                     }

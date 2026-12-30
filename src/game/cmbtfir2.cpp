@@ -1,6 +1,5 @@
 #include "pch.h"
 
-using game::current_state;
 
 namespace CMBTFIR2 {
     namespace {
@@ -50,10 +49,6 @@ namespace CMBTFIR2 {
         .alternate_chance = {100, 95, 90, 80, 70, 50, 30, 10},
     };
 
-    int16_t __cdecl Helmsman_Bonus(game::id_leader leader_idx) {
-        return Helmsman_Bonus(current_state, leader_idx);
-    }
-
     int16_t Helmsman_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if (!(skills & (LEADER_SHIP_SKILL_HELMSMAN | LEADER_SHIP_SKILL_HELMSMAN2))) return 0;
@@ -61,19 +56,11 @@ namespace CMBTFIR2 {
             OFFICER::Owned_Officer_Level(world, leader_idx));
     }
 
-    int16_t __cdecl Weaponry_Bonus(game::id_leader leader_idx) {
-        return Weaponry_Bonus(current_state, leader_idx);
-    }
-
     int16_t Weaponry_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if (!(skills & (LEADER_SHIP_SKILL_WEAPONRY | LEADER_SHIP_SKILL_WEAPONRY2))) return 0;
         return Officer_Ship_Combat_Bonus(skills, LEADER_SHIP_SKILL_WEAPONRY, LEADER_SHIP_SKILL_WEAPONRY2,
             OFFICER::Owned_Officer_Level(world, leader_idx));
-    }
-
-    int16_t __cdecl Engineer_Bonus(game::id_leader leader_idx) {
-        return Engineer_Bonus(current_state, leader_idx);
     }
 
     int16_t Engineer_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
@@ -110,19 +97,11 @@ namespace CMBTFIR2 {
         return bonus;
     }
 
-    int16_t __cdecl Fighter_Pilot_Bonus(game::id_leader leader_idx) {
-        return Fighter_Pilot_Bonus(current_state, leader_idx);
-    }
-
     /**
      * @brief Calculates the Galactic Lore bonus for a leader.
      * @param leader_idx Index of the leader in the global leaders array.
      * @return The calculated bonus value.
      */
-    int16_t __cdecl Galactic_Lore_Bonus(game::id_leader leader_idx) {
-        return Galactic_Lore_Bonus(current_state, leader_idx);
-    }
-
     int16_t Galactic_Lore_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
         int16_t bonus = 0;
         uint32_t special_skills = world.leaders.at(leader_idx.id).special_skills;
@@ -140,10 +119,6 @@ namespace CMBTFIR2 {
         return bonus;
     }
 
-    void __cdecl Set_Combat_Ordnance_Values() {
-        Set_Combat_Ordnance_Values(current_state, game::current_combat, MOX::ordnance_bonus);
-    }
-
     void Set_Combat_Ordnance_Values(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t (&ordnance)[15]) {
         ordnance[combat.attacking_faction.code] = Get_Fleet_Ordnance_Bonus(world, combat, combat.attacking_faction) + 100;
@@ -153,10 +128,6 @@ namespace CMBTFIR2 {
     int16_t __cdecl Crew_Defense_Bonus(int16_t combat_idx) {
         int8_t quality = MOX::combat_data[combat_idx].crew_quality;
         return MOX::crew_data[quality].defense;
-    }
-
-    int16_t __cdecl Fleet_Defensive_Bonus(game::owner_slot owner, int16_t mode, int16_t* bonus_val_ptr) {
-        return Fleet_Defensive_Bonus(current_state, game::current_combat, owner, mode, bonus_val_ptr);
     }
 
     int16_t Fleet_Defensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
@@ -177,10 +148,6 @@ namespace CMBTFIR2 {
     }
 
     static int16_t Ship_Specials_Defensive_Bonus(const s_combat_data& ship, int16_t target_type, int16_t* field_bonus_out);
-
-    int16_t __cdecl Defensive_Combat_Bonus(int16_t combat_unit_idx, int16_t target_type) {
-        return Defensive_Combat_Bonus(current_state, game::current_combat, combat_unit_idx, target_type);
-    }
 
     int16_t Defensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t combat_unit_idx, int16_t target_type) {
@@ -251,10 +218,6 @@ namespace CMBTFIR2 {
         return Ship_Specials_Offensive_Bonus(MOX::combat_data[ship_idx]);
     }
 
-    int16_t __cdecl Fleet_Offensive_Bonus(game::owner_slot owner) {
-        return Fleet_Offensive_Bonus(current_state, game::current_combat, owner);
-    }
-
     int16_t Fleet_Offensive_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int16_t size_bonus = 0;
         int16_t special_bonus = 0;
@@ -312,10 +275,6 @@ namespace CMBTFIR2 {
         return max_lore_bonus + size_bonus + max_weaponry_bonus + special_bonus;
     }
 
-    int16_t __cdecl Offensive_Combat_Bonus(int16_t ship_idx) {
-        return Offensive_Combat_Bonus(current_state, game::current_combat, ship_idx);
-    }
-
     int16_t Offensive_Combat_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx) {
         const auto& ship = combat.combat_data[ship_idx];
         const auto owner = factions::Player(ship.owner);
@@ -349,10 +308,6 @@ namespace CMBTFIR2 {
 
     void __cdecl Set_Teleporter_Used(int16_t ship_idx) {
         struct_::Set_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 0);
-    }
-
-    int16_t __cdecl Get_Fleet_Ordnance_Bonus(game::owner_slot owner) {
-        return Get_Fleet_Ordnance_Bonus(current_state, game::current_combat, owner);
     }
 
     int16_t Get_Fleet_Ordnance_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
@@ -396,10 +351,6 @@ namespace CMBTFIR2 {
         return max_bonus;
     }
 
-    int16_t __cdecl Get_Fleet_Pilot_Bonus(game::owner_slot owner) {
-        return Get_Fleet_Pilot_Bonus(current_state, game::current_combat, owner);
-    }
-
     int16_t Get_Fleet_Pilot_Bonus(const game::s_game_state& world, const game::s_combat_context& combat, game::owner_slot owner) {
         int16_t max_bonus = 0;
         for (int16_t i = 0; i < combat.combat_total_ship_count; ++i) {
@@ -410,10 +361,6 @@ namespace CMBTFIR2 {
         }
 
         return max_bonus;
-    }
-
-    int16_t Leader_Ordnance_Bonus(game::id_leader leader_idx) {
-        return Leader_Ordnance_Bonus(current_state, leader_idx);
     }
 
     int16_t Leader_Ordnance_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
@@ -428,10 +375,6 @@ namespace CMBTFIR2 {
         }
 
         return bonus;
-    }
-
-    int16_t __cdecl Max_Defensive_Fire_Range(int16_t ship_idx) {
-        return Max_Defensive_Fire_Range(game::current_state, game::current_combat, ship_idx);
     }
 
     int16_t Max_Defensive_Fire_Range(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx) {
@@ -564,11 +507,6 @@ namespace CMBTFIR2 {
 
     int16_t __cdecl Combat_Ship_Done(int16_t ship_idx) {
         return struct_::Test_Bit_Field(&MOX::combat_data[ship_idx].combat_status_flags, 2);
-    }
-
-    void __cdecl Apply_Internal_Damage(int16_t target_ship_idx, int16_t* remaining_damage, int16_t sys_index, int16_t count, int16_t flag) {
-        Apply_Internal_Damage(game::current_state, game::current_combat, target_ship_idx,
-            remaining_damage, sys_index, count, flag, Live_Damage_Environment());
     }
 
     s_tactical_damage_environment Live_Damage_Environment() {
@@ -754,7 +692,7 @@ namespace CMBTFIR2 {
         COMBAT1::Recalculate_Combat_Ship(world, combat, target_ship_idx);
     }
 
-    int16_t __cdecl Get_Fleet_Commando_Bonus(game::owner_slot owner) {
+    int16_t Get_Fleet_Commando_Bonus(const game::s_game_state& world, game::owner_slot owner) {
         int16_t max_bonus = 0;
 
         for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
@@ -762,7 +700,7 @@ namespace CMBTFIR2 {
 
             if (ship.owner == owner && ship.is_captured == 0 && ship.unit_status == 0) {
                 if (ship.officer_id != game::NO_LEADER) {
-                    int16_t bonus = CMBTFIR2::Commando_Bonus(ship.officer_id);
+                    int16_t bonus = CMBTFIR2::Commando_Bonus(world, ship.officer_id);
                     if (bonus > max_bonus) {
                         max_bonus = bonus;
                     }
@@ -773,15 +711,15 @@ namespace CMBTFIR2 {
         return max_bonus;
     }
 
-    int16_t __cdecl Commando_Bonus(game::id_leader leader_idx) {
-        const auto& leader = current_state.leaders.at(leader_idx.id);
+    int16_t Commando_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
+        const auto& leader = world.leaders.at(leader_idx.id);
 
         if (leader.general_skills & LEADER_GENERAL_SKILL_COMMANDO) {
-            return OFFICER::Owned_Officer_Level(leader_idx) * 2 + 2;
+            return OFFICER::Owned_Officer_Level(world, leader_idx) * 2 + 2;
         }
 
         if (leader.general_skills & LEADER_GENERAL_SKILL_COMMANDO2) {
-            return (OFFICER::Owned_Officer_Level(leader_idx) + 1) * 3;
+            return (OFFICER::Owned_Officer_Level(world, leader_idx) + 1) * 3;
         }
 
         return 0;
@@ -791,7 +729,7 @@ namespace CMBTFIR2 {
         return MOX::crew_data[MOX::combat_data[ship_idx].crew_quality].ground;
     }
 
-    int16_t __cdecl Get_Fleet_Security_Bonus(game::owner_slot owner) {
+    int16_t Get_Fleet_Security_Bonus(const game::s_game_state& world, game::owner_slot owner) {
         int16_t max_bonus = 0;
 
         if (MOX::combat_total_ship_count > 0) {
@@ -800,7 +738,7 @@ namespace CMBTFIR2 {
 
                 if (ship.owner == owner && ship.is_captured == 0 && ship.unit_status == 0) {
                     if (ship.officer_id != game::NO_LEADER) {
-                        int16_t current_bonus = CMBTFIR2::Security_Bonus(ship.officer_id);
+                        int16_t current_bonus = CMBTFIR2::Security_Bonus(world, ship.officer_id);
                         if (current_bonus > max_bonus) {
                             max_bonus = current_bonus;
                         }
@@ -812,14 +750,14 @@ namespace CMBTFIR2 {
         return max_bonus;
     }
 
-    int16_t __cdecl Security_Bonus(game::id_leader leader_idx) {
-        const auto skills = current_state.leaders.at(leader_idx.id).special_skills;
+    int16_t Security_Bonus(const game::s_game_state& world, game::id_leader leader_idx) {
+        const auto skills = world.leaders.at(leader_idx.id).special_skills;
         if ((skills & LEADER_SHIP_SKILL_SECURITY) != 0) {
-            return OFFICER::Owned_Officer_Level(leader_idx) * 2 + 2;
+            return OFFICER::Owned_Officer_Level(world, leader_idx) * 2 + 2;
         }
 
         if ((skills & LEADER_SHIP_SKILL_SECURITY2) != 0) {
-            return (OFFICER::Owned_Officer_Level(leader_idx) + 1) * 3;
+            return (OFFICER::Owned_Officer_Level(world, leader_idx) + 1) * 3;
         }
 
         return 0;

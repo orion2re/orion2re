@@ -670,7 +670,7 @@ namespace COMBINIT {
                 Load_Colony_Defense(colony_idx);
             }
 
-            if ((CMBTFIRE::Does_Combat_Planet_Have_Defenses() & COMBAT_PLANET_DEFENSE_STELLAR_CONVERTER) != 0) {
+            if ((CMBTFIRE::Combat_Planet_Defenses(world, combat) & COMBAT_PLANET_DEFENSE_STELLAR_CONVERTER) != 0) {
                 features.stellar_converter = true;
             }
 
@@ -833,7 +833,7 @@ namespace COMBINIT {
                 palette::Set_Palette_Gradient(144, 32, 0, 0, 0, 0, 0, 0);
             }
 
-            CMBTFIR2::Set_Combat_Ordnance_Values();
+            CMBTFIR2::Set_Combat_Ordnance_Values(world, combat, MOX::ordnance_bonus);
             RUSS::Mox_Update();
             Load_Individual_Ship_Pictures(MOX::attacking_faction);
             RUSS::Mox_Update();
@@ -855,7 +855,7 @@ namespace COMBINIT {
             COMBAT1::Add_Tactical_Combat_Fields(world);
             RUSS::Mox_Update();
 
-            combat_winner = COMBAT1::Check_For_Winner();
+            combat_winner = COMBAT1::Check_For_Winner(world);
             fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 1);
             mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
@@ -1763,7 +1763,7 @@ namespace COMBINIT {
                 int16_t arc_damage = ship->plasma_web_damage;
                 int16_t arc_struct_damage = 0;
 
-                CMBTFIRE::Apply_Ship_Damage(
+                CMBTFIRE::Apply_Ship_Damage(owner.world,
                     i,
                     &arc_damage,
                     &arc_struct_damage,

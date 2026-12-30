@@ -549,7 +549,7 @@ namespace CMBTDRW1 {
                 strlcpy(local_ship_name, MOX::combat_data[MOX::cur_ship].name, sizeof(local_ship_name));
                 BILL::Squeeze_Print_Centered(59, 362, local_ship_name, 88);
                 Draw_Ship_Status(14, 376, MOX::cur_ship);
-                Draw_Grey_Damage_Bars(14, 376, MOX::cur_ship);
+                Draw_Grey_Damage_Bars(game::current_state, 14, 376, MOX::cur_ship);
                 Draw_Crew_Level_Stars(MOX::cur_ship, 15, 379);
             }
             RUSS::Mox_Update();
@@ -757,7 +757,7 @@ namespace CMBTDRW1 {
                                     BILL::Squeeze_Print_Centered(445, 362, ship_name, 89);
 
                                     Draw_Ship_Status(400, 376, hov_ship);
-                                    Draw_Grey_Damage_Bars(400, 376, hov_ship);
+                                    Draw_Grey_Damage_Bars(game::current_state, 400, 376, hov_ship);
                                     Draw_Crew_Level_Stars(hov_ship, 401, 379);
 
                                     if (page_flag == 1) {
@@ -923,7 +923,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Grey_Damage_Bars(int16_t x, int16_t y, int16_t ship_idx) {
+    void Draw_Grey_Damage_Bars(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx) {
         s_animation_header* seg;
 
         seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x2B, MOX::global_cache_seg);
@@ -936,13 +936,13 @@ namespace CMBTDRW1 {
             seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x57, MOX::global_cache_seg);
             animate::Draw(x + 1, y + 0x4F, seg);
 
-            if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0) {
+            if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) != 0) {
                 int16_t struct_dmg = MOX::combat_data[ship_idx].structure_damage;
 
                 seg = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x58, MOX::global_cache_seg);
                 animate::Draw(x + 1, y + 0x55, seg);
 
-                int16_t armor_idx = INITSHIP::Best_Armor(MOX::combat_data[0].owner);
+                int16_t armor_idx = INITSHIP::Best_Armor(world, MOX::combat_data[0].owner);
                 int32_t denom = CMBTFIRE::Ground_Defense_Structure(
                     TECHDATA::armor[armor_idx].ships_bonus);
                 int16_t bar_len = ((struct_dmg * 88) / denom) / 2;
@@ -3230,7 +3230,7 @@ namespace CMBTDRW1 {
                 if (is_planet) {
                     if (factions::Legacy_Code(MOX::global_combat_data.owner) == NONPLAYER_SHIP_TYPE_ANTARAN) {
                         shield_strength = 0;
-                    } else if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0 &&
+                    } else if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) != 0 &&
                         COMBINIT::Does_Combat_Ship_Have_Special(
                             0, SPECIAL_DAMPER_FIELD) == 0) {
                         const int16_t shield_type =

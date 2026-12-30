@@ -321,7 +321,7 @@ namespace CMBTMOV1 {
         ship->x = dest_x_px / 20;
         ship->y = dest_y_px / 20;
         ship->ai_range_tactic =
-            (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(ship_idx);
+            (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(owner.world, game::current_combat, ship_idx);
         MOX::dont_draw_ship = -1;
         MOX::cur_ship = ship_idx;
         MOX::shields_flag = old_shields_flag;

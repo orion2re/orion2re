@@ -365,9 +365,9 @@ namespace COMBINIT {
             if (time_warp_only && !Does_Combat_Ship_Have_Special(i, SPECIAL_TIME_WARP_FACILITATOR)) continue;
             auto& ship = MOX::combat_data[i];
             ship.current_speed = COMBAT1::Calc_Current_Speed(world, game::current_combat, i);
-            ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(i);
-            ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(i, 0);
-            ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(i, 1);
+            ship.tac_val_attack = CMBTFIR2::Offensive_Combat_Bonus(world, game::current_combat, i);
+            ship.tac_val_defense = CMBTFIR2::Defensive_Combat_Bonus(world, game::current_combat, i, 0);
+            ship.tac_val_evade = CMBTFIR2::Defensive_Combat_Bonus(world, game::current_combat, i, 1);
         }
     }
 
@@ -387,43 +387,43 @@ namespace COMBINIT {
 
         if (MOX::combat_init == 0) {
             COMBAT1::Do_Combat_Turn(owner, first, false);
-            COMBAT1::Check_For_Winner();
+            COMBAT1::Check_For_Winner(owner.world);
             Plasma_Web_Damage(owner, second, false);
             show();
 
-            winner = COMBAT1::Check_For_Winner();
+            winner = COMBAT1::Check_For_Winner(owner.world);
             if (winner == 0) {
                 CMBTAI::fleet_target = -1;
                 COMBAT1::Do_Combat_Turn(owner, second, false);
-                COMBAT1::Check_For_Winner();
+                COMBAT1::Check_For_Winner(owner.world);
             }
             Plasma_Web_Damage(owner, first, false);
             show();
 
-            winner = COMBAT1::Check_For_Winner();
+            winner = COMBAT1::Check_For_Winner(owner.world);
             if (winner == 0) {
                 CMBTAI::fleet_target = -1;
                 COMBAT1::Do_Combat_Turn(owner, first, true);
-                COMBAT1::Check_For_Winner();
+                COMBAT1::Check_For_Winner(owner.world);
                 Increment_Bhg(owner, first, true);
             }
             show();
 
-            winner = COMBAT1::Check_For_Winner();
+            winner = COMBAT1::Check_For_Winner(owner.world);
             if (winner == 0) {
                 CMBTAI::fleet_target = -1;
                 COMBAT1::Do_Combat_Turn(owner, second, true);
-                COMBAT1::Check_For_Winner();
+                COMBAT1::Check_For_Winner(owner.world);
                 Increment_Bhg(owner, second, true);
             }
             show();
-            winner = COMBAT1::Check_For_Winner();
+            winner = COMBAT1::Check_For_Winner(owner.world);
         } else {
             constexpr game::owner_slot all_sides{0};
             COMBAT1::Do_Combat_Turn(owner, all_sides, false);
             Increment_Bhg(owner, all_sides, false);
             Plasma_Web_Damage(owner, game::NO_OWNER, false);
-            winner = COMBAT1::Check_For_Winner();
+            winner = COMBAT1::Check_For_Winner(owner.world);
             if (winner == 0) {
                 COMBAT1::Update_Phasing_Cloak_Timers(owner.world, combat, true);
                 Recharge_Shields(true);
@@ -434,7 +434,7 @@ namespace COMBINIT {
                 COMBAT1::Do_Combat_Turn(owner, all_sides, true);
                 Increment_Bhg(owner, all_sides, true);
                 Plasma_Web_Damage(owner, game::NO_OWNER, true);
-                winner = COMBAT1::Check_For_Winner();
+                winner = COMBAT1::Check_For_Winner(owner.world);
             }
             show();
         }

@@ -77,7 +77,7 @@ namespace council {
     void Main_Council_Screen(game::s_game& owner);
 
     /* Draws the main council screen and its current message and vote state. */
-    void __cdecl Draw_Main_Council_Screen();
+    void Draw_Main_Council_Screen(game::s_game& owner);
 
     /* Processes input for the main council screen until the current step is dismissed. */
     void Control_Main_Council_Screen(game::s_game& owner);

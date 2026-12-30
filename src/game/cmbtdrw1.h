@@ -25,7 +25,7 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Legal_Boxes();
     /** Draws the compact status panel for the given ship or planet at the requested panel position. */
     void __cdecl Draw_Ship_Status(int16_t x, int16_t y, int16_t ship_idx);
-    void __cdecl Draw_Grey_Damage_Bars(int16_t x, int16_t y, int16_t ship_idx);
+    void Draw_Grey_Damage_Bars(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
     void __cdecl Draw_Crew_Level_Stars(int16_t ship_idx, int16_t x, int16_t y);
     void Draw_Reduced_Combat_Map(const game::s_game_state& world);
     void __cdecl Draw_Current_Ship_Blip();

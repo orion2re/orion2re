@@ -481,7 +481,7 @@ namespace CMBTFIRE {
         return damage / 4;
     }
 
-    int16_t __cdecl Does_Combat_Planet_Have_Defenses() {
+    int16_t Combat_Planet_Defenses(const game::s_game_state&, const game::s_combat_context&) {
         return planet_defenses;
     }
 
@@ -524,7 +524,7 @@ namespace CMBTFIRE {
 } // namespace CMBTFIRE
 
 namespace INITSHIP {
-    int16_t Best_Armor(game::owner_slot) {
+    int16_t Best_Armor(const game::s_game_state&, game::owner_slot) {
         return best_armor;
     }
 
@@ -780,10 +780,10 @@ DOCTEST_TEST_CASE("ground defense AI hits retain the full configured structure v
     CMBTFIRE::ground_defense_armor_multiplier = 10000;
 
     planet_defenses = 1;
-    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(0) == 100000);
+    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(game::current_state, 0) == 100000);
 
     planet_defenses = 0x0F;
-    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(0) == 400000);
+    DOCTEST_CHECK(CMBTAI::Get_Total_Hits(game::current_state, 0) == 400000);
 
     CMBTFIRE::ground_defense_armor_multiplier = 100;
     planet_defenses = 0;
@@ -1257,9 +1257,9 @@ DOCTEST_TEST_CASE("tactical combat turn limit uses the configured maximum") {
 
     COMBAT1::max_combat_turns = 5;
     MOX::combat_turn = 5;
-    DOCTEST_CHECK(COMBAT1::Check_For_Winner() == 0);
+    DOCTEST_CHECK(COMBAT1::Check_For_Winner(game::current_state) == 0);
     MOX::combat_turn = 6;
-    DOCTEST_CHECK(COMBAT1::Check_For_Winner() == -1);
+    DOCTEST_CHECK(COMBAT1::Check_For_Winner(game::current_state) == -1);
     COMBAT1::max_combat_turns = 50;
 }
 
@@ -2106,7 +2106,7 @@ DOCTEST_TEST_CASE("missile threat uses the requested missile") {
     MOX::missile[1].type = WEAPON_MERCULITE_MISSILE;
     MOX::missile[1].owner = factions::From_Legacy(0);
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 1) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 1) == 1);
 }
 
 DOCTEST_TEST_CASE("overloaded launched missile can penetrate shields") {
@@ -2120,7 +2120,7 @@ DOCTEST_TEST_CASE("overloaded launched missile can penetrate shields") {
     MOX::missile[0].owner = factions::From_Legacy(0);
     MOX::missile[0].specials = WEAPON_MOD_FLAG_OVERLOADED;
     MOX::ordnance_bonus[0] = 100;
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("Hard Shields stop inherent Shield Piercing in expected damage") {
@@ -2194,7 +2194,7 @@ DOCTEST_TEST_CASE("only the three standard torpedoes are unshootable") {
         MOX::missile[0].type = weapon_id;
         MOX::missile[0].owner = factions::From_Legacy(0);
 
-        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 0);
+        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 0);
     }
 }
 
@@ -2206,7 +2206,7 @@ DOCTEST_TEST_CASE("Dragon Breath remains a shootable torpedo threat") {
     MOX::missile[0].owner = factions::From_Legacy(0);
     MOX::ordnance_bonus[0] = 100;
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("fighter threat follows the maximum damage clip setting") {
@@ -2233,7 +2233,7 @@ DOCTEST_TEST_CASE("fighter threat follows the maximum damage clip setting") {
         MOX::missile[0].owner = factions::From_Legacy(0);
         MOX::ordnance_bonus[0] = 100;
 
-        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) ==
+        DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) ==
             value.expected_threat);
     }
 }
@@ -2254,7 +2254,7 @@ DOCTEST_TEST_CASE("fighter threat applies point defense before ordnance") {
     MOX::missile[0].owner = factions::From_Legacy(0);
     MOX::ordnance_bonus[0] = 150;
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("fighter expected damage retains the 1.50 absorber exception") {
@@ -2343,10 +2343,10 @@ DOCTEST_TEST_CASE("nebula disables ordinary shields in missile prediction") {
     MOX::ordnance_bonus[0] = 100;
     MOX::in_nebula_flag = 1;
 
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 1);
 
     struct_::Set_Bit_Field(MOX::combat_data[1].special_device_flags, SPECIAL_HARD_SHIELDS);
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 0);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 0);
 }
 
 DOCTEST_TEST_CASE("expected missile damage applies absorber before MIRV") {
@@ -2380,11 +2380,11 @@ DOCTEST_TEST_CASE("heavy fighter threat checks each beam and bomb payload") {
     MOX::missile[0].type = WEAPON_HEAVY_FIGHTER;
     MOX::missile[0].owner = factions::From_Legacy(0);
     MOX::ordnance_bonus[0] = 100;
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 1);
 
     TECHDATA::weapons[WEAPON_LASER_CANNON].max_damage = 20;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 5;
-    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(1, 0) == 1);
+    DOCTEST_CHECK(CMBTAI::Will_Missile_Do_Damage(game::current_state, 1, 0) == 1);
 }
 
 DOCTEST_TEST_CASE("simulated movement restores missile bearing") {

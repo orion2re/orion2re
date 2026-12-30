@@ -162,9 +162,9 @@ namespace CMBTAI {
         return false;
     }
 
-    int16_t __cdecl Will_Missile_Do_Damage(int16_t target_idx, int16_t missile_idx) {
+    int16_t Will_Missile_Do_Damage(const game::s_game_state& world, int16_t target_idx, int16_t missile_idx) {
         return Missile_Can_Damage_Unit(MOX::combat_data[target_idx], MOX::missile[missile_idx],
-            target_idx == 0, target_idx == 0 && CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0,
+            target_idx == 0, target_idx == 0 && CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) != 0,
             MOX::in_nebula_flag != 0, {MOX::ordnance_bonus, MOX::fighter_beam_type, MOX::fighter_bomb_type});
     }
     int32_t Expected_Beam_Bomb_Damage(const game::s_game_state& world, int16_t ship_idx, int16_t weapon_slot_idx, int16_t target_idx, int16_t count, int16_t distance, int16_t target_type_flag) {
@@ -402,7 +402,7 @@ namespace CMBTAI {
         int32_t result_damage = 0;
 
         if (target_ship_idx == 0) {
-            if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0) {
+            if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) != 0) {
                 shield_reduction = MOX::combat_data[0].shield_arc_current[0];
             } else {
                 shield_reduction = MOX::combat_data[0].shield_arc_current[1];

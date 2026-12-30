@@ -787,7 +787,7 @@ namespace INFO {
         fonts::Set_Font_Style(2, stat_color);
 
         JIM::Get_Text_Message("billtext.lbx", 27, msg_stat, 64);
-        JIM::Decode_Text_Stat(msg_stat, net_income, 64);
+        JIM::Decode_Text_Stat(world, msg_stat, net_income, 64);
         fonts::Print_Centered(105, 196, msg_stat);
     }
 
@@ -2027,7 +2027,7 @@ namespace INFO {
         JIM::Get_Text_Message("billtext.lbx", 8, str_year, 40);
         fonts::Print_Centered(0x1a0, 0x1f, str_year);
         JIM::Get_Text_Message("billtext.lbx", 0x1a, str_date, 60);
-        JIM::Decode_Text_Year(str_date, 60);
+        JIM::Decode_Text_Year(owner.world, str_date, 60);
 
         const auto& world = owner.world;
         int16_t msg_count = MSG_::N_Msgs_For_Player(world, MOX::local_player);

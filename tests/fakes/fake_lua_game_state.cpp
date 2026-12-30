@@ -162,11 +162,7 @@ namespace CONFIG_REFRESH {
 } // namespace CONFIG_REFRESH
 
 namespace COLCALC {
-    void __cdecl Player_Gets_Tech_App(s_player*, int16_t) {
-    }
-
-    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app_id, const game::s_tech_grant_context&) {
-        Player_Gets_Tech_App(player, tech_app_id);
+    void Player_Gets_Tech_App(game::s_game_state&, s_player*, int16_t, const game::s_tech_grant_context&) {
     }
 
 } // namespace COLCALC

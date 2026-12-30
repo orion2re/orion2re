@@ -309,7 +309,7 @@ DOCTEST_TEST_CASE("missile damage keeps launch armor after source ship capture")
     MOX::missile[0].source_unit_idx = 1;
 
     int16_t damage = 1;
-    CMBTFIRE::Apply_Damage_To_Missile(0, &damage, 0, 0);
+    CMBTFIRE::Apply_Damage_To_Missile(game::current_state, 0, &damage, 0, 0);
 
     DOCTEST_CHECK(TEST_STASIS::Last_Missile_Hits_Owner_() == 1);
 }
@@ -364,7 +364,7 @@ DOCTEST_TEST_CASE("fighter beams apply the fleet ordnance bonus") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(
+        CMBTFIRE::Fire_Fighter_Beam(game::current_state,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == value.expected_destroyed);
@@ -407,7 +407,7 @@ DOCTEST_TEST_CASE("fighter point defense uses widened ordnance damage") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(
+        CMBTFIRE::Fire_Fighter_Beam(game::current_state,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == value.expected_destroyed);
@@ -447,7 +447,7 @@ DOCTEST_TEST_CASE("fighter beam maximum damage follows the clip setting") {
 
         int16_t total_damage = 0;
         int16_t total_struct_damage = 0;
-        CMBTFIRE::Fire_Fighter_Beam(
+        CMBTFIRE::Fire_Fighter_Beam(game::current_state,
             0, 0, 1, &total_damage, &total_struct_damage);
 
         DOCTEST_CHECK(total_damage == 0);
@@ -479,7 +479,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     CMBTFIRE::marine_kill_damage_blocker = SPECIAL_DAMPER_FIELD;
     int16_t damage = 10;
     int16_t shield_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(
+    CMBTFIRE::Apply_Ship_Damage(game::current_state,
         1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
     DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 1);
 
@@ -491,7 +491,7 @@ DOCTEST_TEST_CASE("marine-killing weapons honor the configured blocker") {
     struct_::Set_Bit_Field(ship.special_device_flags, SPECIAL_TRANSPORTERS);
     damage = 10;
     shield_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(
+    CMBTFIRE::Apply_Ship_Damage(game::current_state,
         1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
     DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 0);
 
@@ -520,7 +520,7 @@ DOCTEST_TEST_CASE("marine-killing weapons use the full positive byte divisor") {
 
         int16_t damage = 255;
         int16_t shield_damage = 0;
-        CMBTFIRE::Apply_Ship_Damage(
+        CMBTFIRE::Apply_Ship_Damage(game::current_state,
             1, &damage, &shield_damage, 0, 0, WEAPON_NATURAL_FLAG_KILLS_MARINES, 0, 0, 0);
 
         DOCTEST_CHECK(TEST_STASIS::Crew_Kills_() == 1);
@@ -537,21 +537,21 @@ DOCTEST_TEST_CASE("planetary shields block biological weapons according to the s
     int16_t damage = 100;
 
     MOX::combat_data[0].shield_type = BUILDING_BARRIER_SHIELD;
-    CMBTFIRE::Apply_Damage_To_Planet(
+    CMBTFIRE::Apply_Damage_To_Planet(game::current_state,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 0));
 
     MOX::combat_data[0].shield_type = BUILDING_FLUX_SHIELD;
     damage = 100;
     COMBINIT::planet.shields_block_bioweapons = 0;
-    CMBTFIRE::Apply_Damage_To_Planet(
+    CMBTFIRE::Apply_Damage_To_Planet(game::current_state,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 1));
 
     MOX::combat_bomb_result = {};
     damage = 100;
     COMBINIT::planet.shields_block_bioweapons = 1;
-    CMBTFIRE::Apply_Damage_To_Planet(
+    CMBTFIRE::Apply_Damage_To_Planet(game::current_state,
         &damage, 0, WEAPON_NATURAL_FLAG_BIOLOGICAL);
     DOCTEST_CHECK((MOX::combat_bomb_result.bio_hits_remaining == 0));
 
@@ -578,7 +578,7 @@ DOCTEST_TEST_CASE("structural analyzer applies its configured damage bonus") {
 
         int16_t damage = 103;
         int16_t shield_damage = 0;
-        CMBTFIRE::Apply_Ship_Damage(
+        CMBTFIRE::Apply_Ship_Damage(game::current_state,
             1, &damage, &shield_damage, 0, 0, 0, value.has_structural_analyzer, 0, 0);
 
         DOCTEST_CHECK(damage == value.expected_damage);
@@ -621,7 +621,7 @@ DOCTEST_TEST_CASE("fighter bombs select the source empire weapon and missile-own
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].max_damage = 10;
     TECHDATA::weapons[WEAPON_NUCLEAR_BOMB].natural_mods = WEAPON_NATURAL_FLAG_IGNORES_SHIELDS;
     int16_t damage = -1, internal = -1;
-    CMBTFIRE::Fire_Fighter_Bomb(0, 0, &damage, &internal);
+    CMBTFIRE::Fire_Fighter_Bomb(game::current_state, 0, 0, &damage, &internal);
     DOCTEST_CHECK(damage == 30);
     DOCTEST_CHECK(internal == 0);
     DOCTEST_CHECK(TEST_STASIS::Captured_Internal_Damage_() == 30);
@@ -649,7 +649,7 @@ DOCTEST_TEST_CASE("absorber charge addition wraps at the signed word boundary") 
     int16_t damage = 12000;
     int16_t system_damage = 0;
 
-    CMBTFIRE::Apply_Ship_Damage(
+    CMBTFIRE::Apply_Ship_Damage(game::current_state,
         1, &damage, &system_damage, 0, 0, 0, 0, 0, 0);
 
     DOCTEST_CHECK(ship.reflected_damage_pool == -32536);
@@ -665,7 +665,7 @@ DOCTEST_TEST_CASE("ship ESD applies and reports the configured bonus once") {
 
     int16_t damage = 7;
     int16_t system_damage = 0;
-    CMBTFIRE::Apply_Ship_Damage(
+    CMBTFIRE::Apply_Ship_Damage(game::current_state,
         1, &damage, &system_damage, 0, 0, WEAPON_NATURAL_FLAG_EXTRA_STRUCTURAL_DAMAGE, 0, 0, 0);
 
     DOCTEST_CHECK(ship.structure_damage == 3);
@@ -1115,11 +1115,11 @@ DOCTEST_TEST_CASE("spherical ship range uses configured center-to-edge boundary"
 
     MOX::combat_data[1].x = 4;
     MOX::combat_data[1].y = 2;
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 1, TARGET_TYPE_SHIP, CMBTFIRE::SPHERICAL_EFFECT_PULSAR));
 
     MOX::combat_data[1].x = 5;
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 1, TARGET_TYPE_SHIP, CMBTFIRE::SPHERICAL_EFFECT_PULSAR));
 }
 
@@ -1130,11 +1130,11 @@ DOCTEST_TEST_CASE("spherical flyer range includes its configured point boundary"
 
     MOX::missile[0].x = 80;
     MOX::missile[0].y = 32;
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_SPATIAL_COMPRESSOR));
 
     MOX::missile[0].x = 81;
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_SPATIAL_COMPRESSOR));
 }
 
@@ -1149,12 +1149,12 @@ DOCTEST_TEST_CASE("spherical effects select independent configured radii") {
         102,
     };
 
-    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK_FALSE(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_PULSAR));
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_SPATIAL_COMPRESSOR));
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_PLASMA_FLUX));
-    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(
+    DOCTEST_CHECK(CMBTFIRE::Spherical_Effect_In_Range(game::current_state, game::current_combat,
         0, 0, TARGET_TYPE_MISSILE, CMBTFIRE::SPHERICAL_EFFECT_DRIVE_EXPLOSION));
 }

@@ -66,7 +66,7 @@ namespace CMBTFIR2 {
                     while (total_damage > 0 && !CMBTFIRE::Is_Combat_Ship_Dead(ship_idx)) {
                         int16_t damage = artemis_system_net.single_hit_damage;
                         int16_t sys_damage = 0;
-                        CMBTFIRE::Apply_Ship_Damage(
+                        CMBTFIRE::Apply_Ship_Damage(world,
                             ship_idx, &damage, &sys_damage, 0, 0, artemis_system_net.inherent_modifications, 0, 0, 0);
                         total_damage -= artemis_system_net.counter;
                     }
@@ -98,7 +98,7 @@ namespace CMBTFIR2 {
 
         COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &center_x_offset, &center_y_offset);
 
-        if (CMBTAI::Will_Missile_Do_Damage(ship_idx, missile_idx) == 0) return;
+        if (CMBTAI::Will_Missile_Do_Damage(owner.world, ship_idx, missile_idx) == 0) return;
         const auto& flyer = MOX::missile[missile_idx];
         if (!Final_Fire_Target_Eligible(flyer)) return;
         auto& ship = MOX::combat_data[ship_idx];

@@ -19,11 +19,11 @@ DOCTEST_TEST_CASE("stasis disables wide area jammer") {
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_WIDE_AREA_JAMMER);
 
     int16_t base_bonus = 0;
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(game::owner_slot{0}, 1, &base_bonus) == 70);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}, 1, &base_bonus) == 70);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(0, true);
     base_bonus = 0;
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(game::owner_slot{0}, 1, &base_bonus) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Defensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}, 1, &base_bonus) == 0);
 }
 
 DOCTEST_TEST_CASE("breaking an unused duplicate Stasis Field preserves its target") {
@@ -43,7 +43,7 @@ DOCTEST_TEST_CASE("breaking an unused duplicate Stasis Field preserves its targe
     DOCTEST_REQUIRE(source.weapons[1].shots_left == 1);
 
     int16_t damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(0, &damage, 3, 1, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 1, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK((MOX::combat_data[1].stasis_source_idx == 0));
     DOCTEST_CHECK(source.weapons[1].shots_left == 0);
@@ -65,7 +65,7 @@ DOCTEST_TEST_CASE("breaking a committed duplicate Stasis Field releases one targ
     DOCTEST_REQUIRE(source.weapons[0].shots_left == 0);
 
     int16_t damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(0, &damage, 3, 0, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 0, 0, CMBTFIR2::Live_Damage_Environment());
 
     DOCTEST_CHECK((MOX::combat_data[1].stasis_source_idx == COMBAT_SHIP_NONE));
 }
@@ -89,12 +89,12 @@ DOCTEST_TEST_CASE("breaking duplicate Black Hole Generators follows slot reserva
     DOCTEST_REQUIRE(source.weapons[1].shots_left == 1);
 
     int16_t damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(0, &damage, 3, 1, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 1, 0, CMBTFIR2::Live_Damage_Environment());
     DOCTEST_CHECK((MOX::combat_data[1].black_hole_source_idx == 0));
     DOCTEST_CHECK(MOX::combat_data[1].black_hole_flag == 1);
 
     damage = 1;
-    CMBTFIR2::Apply_Internal_Damage(0, &damage, 3, 0, 0);
+    CMBTFIR2::Apply_Internal_Damage(game::current_state, game::current_combat, 0, &damage, 3, 0, 0, CMBTFIR2::Live_Damage_Environment());
     DOCTEST_CHECK((MOX::combat_data[1].black_hole_source_idx == COMBAT_SHIP_NONE));
     DOCTEST_CHECK(MOX::combat_data[1].black_hole_flag == 0);
 }
@@ -121,7 +121,7 @@ DOCTEST_TEST_CASE("fleet jammer de-duplication retains onboard inertial defense"
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_INERTIAL_NULLIFIER);
     TEST_STASIS_AREA_EFFECTS::Set_Special_(1, SPECIAL_WIDE_AREA_JAMMER);
 
-    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(0, 1) == 120);
+    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(game::current_state, game::current_combat, 0, 1) == 120);
 }
 
 DOCTEST_TEST_CASE("planetary defenses optionally receive racial defense") {
@@ -131,10 +131,10 @@ DOCTEST_TEST_CASE("planetary defenses optionally receive racial defense") {
     game::current_state.players[0].traits[TRAIT_SHIP_DEFENSE] = 20;
     CMBTFIR2::satellite_racial_defense_bonus = false;
 
-    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(0, 1) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(game::current_state, game::current_combat, 0, 1) == 0);
 
     CMBTFIR2::satellite_racial_defense_bonus = true;
-    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(0, 1) == 20);
+    DOCTEST_CHECK(CMBTFIR2::Defensive_Combat_Bonus(game::current_state, game::current_combat, 0, 1) == 20);
     CMBTFIR2::satellite_racial_defense_bonus = false;
 }
 
@@ -146,10 +146,10 @@ DOCTEST_TEST_CASE("stasis disables satellite attack bonus") {
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_HUGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 10);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 10);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(1, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("Star Base fleet attack bonus is configurable and disabled by stasis") {
@@ -160,13 +160,13 @@ DOCTEST_TEST_CASE("Star Base fleet attack bonus is configurable and disabled by 
     station.ftl_type = DRIVE_NO_DRIVE;
     station.size_class = SHIP_SIZE_LARGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
 
     CMBTFIR2::combat_bonus.starbase_fleet_beam_offense = 17;
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 17);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 17);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(1, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("Battle Scanner tactical offense uses the configured bonus") {
@@ -189,7 +189,7 @@ DOCTEST_TEST_CASE("ordinary no-drive ships do not receive satellite attack bonus
     ship.ftl_type = DRIVE_NO_DRIVE;
     ship.size_class = SHIP_SIZE_HUGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("generated no-drive Antaran ships do not receive satellite attack bonuses") {
@@ -202,10 +202,10 @@ DOCTEST_TEST_CASE("generated no-drive Antaran ships do not receive satellite att
     ship.ftl_type = DRIVE_NO_DRIVE;
     ship.size_class = SHIP_SIZE_HUGE;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{MAX_PLAYERS}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{MAX_PLAYERS}) == 0);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(1, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{MAX_PLAYERS}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{MAX_PLAYERS}) == 0);
 }
 
 DOCTEST_TEST_CASE("satellite attack bonuses remain tied to station tier") {
@@ -217,7 +217,7 @@ DOCTEST_TEST_CASE("satellite attack bonuses remain tied to station tier") {
     station.size_class = SHIP_SIZE_TITAN;
     COMBINIT::satellite_size_class_plus_one = 1;
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 10);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 10);
 
     COMBINIT::satellite_size_class_plus_one = 0;
 }
@@ -229,10 +229,10 @@ DOCTEST_TEST_CASE("stasis disables scout lab") {
     MOX::combat_data[0].ftl_type = 1;
     TEST_STASIS_AREA_EFFECTS::Set_Special_(0, SPECIAL_SCOUT_LAB);
 
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 20);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 20);
 
     TEST_STASIS_AREA_EFFECTS::Set_In_Stasis_(0, true);
-    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::owner_slot{0}) == 0);
+    DOCTEST_CHECK(CMBTFIR2::Fleet_Offensive_Bonus(game::current_state, game::current_combat, game::owner_slot{0}) == 0);
 }
 
 DOCTEST_TEST_CASE("final fire selects missile defenses by weapon identity and active state") {

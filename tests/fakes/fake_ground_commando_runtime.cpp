@@ -242,14 +242,11 @@ namespace COLCALC {
         return Player_May_Get_Tech_App(player, tech_app);
     }
 
-    void __cdecl Player_Gets_Tech_App(s_player* player, int16_t tech_app) {
+    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app, const game::s_tech_grant_context&) {
         player->tech_applications[tech_app] = TECH_RESEARCH_STATUS_RESEARCHED;
         ++granted_tech_count;
     }
 
-    void Player_Gets_Tech_App(game::s_game_state&, s_player* player, int16_t tech_app, const game::s_tech_grant_context&) {
-        Player_Gets_Tech_App(player, tech_app);
-    }
 
     void Do_Colony_Owner_Change_Star_Colony_Stuff(game::s_game_state&, const s_colony&) {
     }

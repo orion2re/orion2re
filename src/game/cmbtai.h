@@ -9,7 +9,7 @@ namespace CMBTAI {
     extern uint8_t human_fleet_auto_retreat;
 
     /** Returns the AI combat posture for the specified player. */
-    int8_t Get_Player_Mode(const game::s_game_state& world, game::owner_slot owner);
+    int8_t Get_Player_Mode(game::s_game& game_owner, game::owner_slot owner);
 
     /** Checks whether the specified player should retreat from tactical combat. */
     int16_t Retreat_Check(const game::s_game_state& world, game::owner_slot owner);
@@ -18,17 +18,17 @@ namespace CMBTAI {
     int16_t __cdecl Get_Effective_Weapon_Damage(int16_t ship_idx, int16_t slot_idx);
 
     /** Returns the total remaining survivability score for a combat unit. */
-    int32_t __cdecl Get_Total_Hits(int16_t ship_idx);
+    int32_t Get_Total_Hits(const game::s_game_state& world, int16_t ship_idx);
 
     /** Estimates total missile pressure for a player and reports leftover beam strength. */
-    int16_t __cdecl Get_Effective_Missile_Strength(game::owner_slot owner, int16_t* beam_strength);
+    int16_t Get_Effective_Missile_Strength(game::s_game& game_owner, game::owner_slot owner, int16_t* beam_strength);
 
     /** Estimates how many missiles a point-defense weapon can remove from a volley. */
-    int16_t __cdecl Average_Missile_Kills(int16_t ship_idx, int16_t weapon_slot_idx, int16_t missile_count, int16_t missile_type, int16_t* remaining_pd_count, int16_t missile_idx);
+    int16_t Average_Missile_Kills(const game::s_game_state& world, int16_t ship_idx, int16_t weapon_slot_idx, int16_t missile_count, int16_t missile_type, int16_t* remaining_pd_count, int16_t missile_idx);
 
-    int16_t __cdecl Get_Long_Range_Beam_Strength(game::owner_slot owner);
+    int16_t Get_Long_Range_Beam_Strength(game::s_game& game_owner, game::owner_slot owner);
 
-    int16_t __cdecl Get_Effective_Beam_Strength(game::owner_slot owner);
+    int16_t Get_Effective_Beam_Strength(game::s_game& game_owner, game::owner_slot owner);
 
     void Toggle_Auto_Combat_Flags(game::s_game& owner);
 
@@ -40,7 +40,7 @@ namespace CMBTAI {
 
     void __cdecl Release_Smallest_Ship_From_Stasis(game::owner_slot owner);
 
-    int16_t __cdecl Ai_Stasis_Check(game::owner_slot owner);
+    int16_t Ai_Stasis_Check(const game::s_game_state& world, game::owner_slot owner);
 
     int16_t Select_Ship_To_Target(const game::s_game_state& world, int16_t ship_idx);
 
@@ -54,7 +54,7 @@ namespace CMBTAI {
 
     int16_t Auto_Move_Ship(game::s_game& owner, int16_t ship_idx, int16_t target_idx);
 
-    bool __cdecl Does_Ship_Have_Missiles_Incoming(int16_t ship_idx);
+    bool Does_Ship_Have_Missiles_Incoming(const game::s_game_state& world, int16_t ship_idx);
 
     /** Selects the best current target, preferring either ships or missiles by score. */
     int16_t Get_Current_Target(const game::s_game_state& world, int16_t ship_idx, int16_t reference_target_idx);
@@ -85,7 +85,7 @@ namespace CMBTAI {
     int16_t Range_To_Missile(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t unit_idx, int16_t missile_idx);
 
-    int16_t __cdecl Will_Missile_Do_Damage(int16_t target_idx, int16_t missile_idx);
+    int16_t Will_Missile_Do_Damage(const game::s_game_state& world, int16_t target_idx, int16_t missile_idx);
     struct s_flyer_loadout {
         const int16_t (&ordnance)[15];
         const int16_t (&fighter_beams)[9];

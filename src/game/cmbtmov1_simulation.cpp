@@ -79,7 +79,7 @@ namespace CMBTMOV1 {
 
                         saved.Save(i);
                         if (CMBTMIS::Move_Missile(owner, i, sx, sy, move_speed)) {
-                            if (CMBTAI::Will_Missile_Do_Damage(ship_idx, i) && missile->is_active == 1) {
+                            if (CMBTAI::Will_Missile_Do_Damage(owner.world, ship_idx, i) && missile->is_active == 1) {
                                 impact_detected = 1;
                             }
                         }
@@ -171,7 +171,7 @@ namespace CMBTMOV1 {
 
                         saved.Save(i);
                         if (CMBTMIS::Move_Missile(owner, i, current_x + center_x, current_y + center_y, missile_speed)) {
-                            if (CMBTAI::Will_Missile_Do_Damage(ship_idx, i)) {
+                            if (CMBTAI::Will_Missile_Do_Damage(owner.world, ship_idx, i)) {
                                 if (missile->is_active == 1) {
                                     impact_flag = 1;
                                 }

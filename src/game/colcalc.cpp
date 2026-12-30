@@ -196,7 +196,7 @@ namespace COLCALC {
         RUSS::Mox_Update(owner);
 
         for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(state)) {
-            Twiddle_Initial_Homeworld(state, roster_id, roster_colony);
+            Twiddle_Initial_Homeworld(owner, roster_id, roster_colony);
         }
 
         SHIPMOVE::Update_All_Ship_Ranges(state);

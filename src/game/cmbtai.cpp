@@ -14,14 +14,14 @@ namespace CMBTAI {
  * If so, releases the smallest enemy ship from stasis to prevent a combat deadlock.
  * Returns the number of enemy ships that are NOT in stasis.
  */
-    int16_t __cdecl Ai_Stasis_Check(game::owner_slot owner) {
+    int16_t Ai_Stasis_Check(const game::s_game_state& world, game::owner_slot owner) {
         const auto enemy_player = owner == MOX::attacking_faction ? MOX::defending_faction : MOX::attacking_faction;
         int16_t total_enemy_ships = 0;
         int16_t ships_in_stasis = 0;
 
         // Determine starting index: if planet exists, it is at index 0.
         // If not, we skip index 0.
-        int16_t start_idx = (CMBTFIRE::Does_Combat_Planet_Have_Defenses() <= 0);
+        int16_t start_idx = (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) <= 0);
 
         for (int16_t i = start_idx; i < MOX::combat_total_ship_count; ++i) {
             s_combat_data* ship = &MOX::combat_data[i];
@@ -86,7 +86,8 @@ namespace CMBTAI {
         }
     }
 
-    int8_t Get_Player_Mode(const game::s_game_state& world, game::owner_slot owner) {
+    int8_t Get_Player_Mode(game::s_game& game_owner, game::owner_slot owner) {
+        const auto& world = game_owner.world;
         const auto player_idx = owner.code;
         const auto opponent = owner == MOX::attacking_faction ? MOX::defending_faction : MOX::attacking_faction;
         int16_t player_missile_limit;
@@ -102,12 +103,12 @@ namespace CMBTAI {
             return (int8_t)0xFF;
         }
 
-        player_eff_missile = Get_Effective_Missile_Strength(owner, &player_missile_limit);
-        player_lr_beam = Get_Long_Range_Beam_Strength(owner);
-        opponent_eff_missile = Get_Effective_Missile_Strength(opponent, &opponent_missile_limit);
-        player_eff_beam = Get_Effective_Beam_Strength(owner);
-        opponent_eff_beam = Get_Effective_Beam_Strength(opponent);
-        opponent_lr_beam = Get_Long_Range_Beam_Strength(opponent);
+        player_eff_missile = Get_Effective_Missile_Strength(game_owner, owner, &player_missile_limit);
+        player_lr_beam = Get_Long_Range_Beam_Strength(game_owner, owner);
+        opponent_eff_missile = Get_Effective_Missile_Strength(game_owner, opponent, &opponent_missile_limit);
+        player_eff_beam = Get_Effective_Beam_Strength(game_owner, owner);
+        opponent_eff_beam = Get_Effective_Beam_Strength(game_owner, opponent);
+        opponent_lr_beam = Get_Long_Range_Beam_Strength(game_owner, opponent);
 
         // Check if the player is in a strong tactical position
         if ((opponent_eff_missile + opponent_lr_beam < player_eff_missile + player_lr_beam) &&
@@ -148,7 +149,7 @@ namespace CMBTAI {
             }
         }
 
-        Ai_Stasis_Check(ship->owner);
+        Ai_Stasis_Check(owner.world, ship->owner);
         COMBAT1::Assign_Combat_Grids(owner.world, MOX::cur_ship);
 
         int16_t action_result = 0;
@@ -188,7 +189,7 @@ namespace CMBTAI {
                     bool advance_weapon = false;
 
                     if (weapon_id == WEAPON_SPATIAL_COMPRESSOR) {
-                        if (!Does_Ship_Have_Missiles_Incoming(MOX::cur_ship)) {
+                        if (!Does_Ship_Have_Missiles_Incoming(owner.world, MOX::cur_ship)) {
                             // Proceed to other checks
                         } else {
                             skip_fire = true;
@@ -204,7 +205,7 @@ namespace CMBTAI {
                     }
 
                     if (!skip_fire && weapon_id == WEAPON_STASIS_FIELD) {
-                        if (Ai_Stasis_Check(ship->owner) < 2) {
+                        if (Ai_Stasis_Check(owner.world, ship->owner) < 2) {
                             skip_fire = true;
                         }
                     }
@@ -271,7 +272,7 @@ namespace CMBTAI {
                     video::Set_Page_Off();
                     CMBTDRW1::Draw_Main_Combat_Screen();
                     RUSS::Mox_Sync_Update(owner);
-                    Ai_Stasis_Check(ship->owner);
+                    Ai_Stasis_Check(owner.world, ship->owner);
                     if (advance_weapon) {
                         weapon_idx++;
                     }
@@ -328,13 +329,13 @@ namespace CMBTAI {
             if (COMBAT1::Enemy_Dissipator_Exists(owner) == 0) {
                 for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
                     if (i == 0) {
-                        if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0) {
+                        if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) {
                             continue;
                         }
                     }
 
                     if (MOX::combat_data[i].unit_status == 0 && MOX::combat_data[i].is_captured == 0) {
-                        int32_t hits = CMBTAI::Get_Total_Hits(i);
+                        int32_t hits = CMBTAI::Get_Total_Hits(world, i);
                         ship_remaining_hits[i] = hits;
 
                         int32_t hit_value = hits;
@@ -357,7 +358,7 @@ namespace CMBTAI {
 
                         for (int16_t j = 0; j < MOX::combat_total_ship_count; ++j) {
                             if (j == 0) {
-                                if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0) {
+                                if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) {
                                     continue;
                                 }
                             }
@@ -411,7 +412,7 @@ namespace CMBTAI {
         return retreat_result;
     }
 
-    int16_t __cdecl Get_Long_Range_Beam_Strength(game::owner_slot owner) {
+    int16_t Get_Long_Range_Beam_Strength(game::s_game& game_owner, game::owner_slot owner) {
         int32_t total_strength = 0;
 
         for (int16_t ship_idx = 0; ship_idx < MOX::combat_total_ship_count; ++ship_idx) {
@@ -452,13 +453,13 @@ namespace CMBTAI {
                     }
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
         }
 
         return total_strength > INT16_MAX ? INT16_MAX : (int16_t)total_strength;
     }
 
-    int16_t __cdecl Get_Effective_Beam_Strength(game::owner_slot owner) {
+    int16_t Get_Effective_Beam_Strength(game::s_game& game_owner, game::owner_slot owner) {
         int32_t total_strength = 0;
         int16_t ship_idx = 0;
 
@@ -475,7 +476,7 @@ namespace CMBTAI {
                         }
                     }
                 }
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(game_owner);
             }
         }
 
@@ -537,7 +538,7 @@ namespace CMBTAI {
         int16_t damage_dealt = 0;
         int16_t damage_received = 0;
 
-        int32_t total_hits = CMBTAI::Get_Total_Hits(target_idx);
+        int32_t total_hits = CMBTAI::Get_Total_Hits(world, target_idx);
 
         if (CMBTMOV1::Ship_Is_In_Stasis(target_idx)) {
             return -20000;
@@ -700,14 +701,14 @@ namespace CMBTAI {
         }
     }
 
-    bool __cdecl Does_Ship_Have_Missiles_Incoming(int16_t ship_idx) {
+    bool Does_Ship_Have_Missiles_Incoming(const game::s_game_state& world, int16_t ship_idx) {
         bool has_incoming = false;
 
         for (int32_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
             s_missile* missile = &MOX::missile[i];
 
             if (missile->target_unit_idx == ship_idx && missile->type > 0 && missile->target_is_missile == 0) {
-                if (CMBTAI::Will_Missile_Do_Damage(ship_idx, (int16_t)i)) {
+                if (CMBTAI::Will_Missile_Do_Damage(world, ship_idx, (int16_t)i)) {
                     // Check if the missile is hostile to the ship owner
                     if (factions::Legacy_Code(MOX::combat_data[ship_idx].owner) != CMBTMIS::Missile_Owner((int16_t)i).code) {
                         has_incoming = true;
@@ -1002,7 +1003,7 @@ namespace CMBTAI {
         int16_t best_target_idx = -1;
         int32_t best_value = -5000;
 
-        int16_t start_idx = (CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0) ? 1 : 0;
+        int16_t start_idx = (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) ? 1 : 0;
 
         for (int16_t target_idx = start_idx; target_idx < MOX::combat_total_ship_count; ++target_idx) {
             if (MOX::combat_data[target_idx].unit_status == 0 &&
@@ -1100,12 +1101,12 @@ namespace CMBTAI {
         }
 
         if (target_idx == 0) {
-            int32_t total_hits = CMBTAI::Get_Total_Hits(0);
+            int32_t total_hits = CMBTAI::Get_Total_Hits(world, 0);
             if (total_damage > (total_hits * 3) / 2) {
                 overkill = 1;
             }
         } else {
-            int32_t total_hits = CMBTAI::Get_Total_Hits(target_idx);
+            int32_t total_hits = CMBTAI::Get_Total_Hits(world, target_idx);
             if (total_damage > total_hits) {
                 overkill = 1;
             }
@@ -1141,13 +1142,14 @@ namespace CMBTAI {
         }
     }
 
-    int16_t __cdecl Get_Effective_Missile_Strength(game::owner_slot owner, int16_t* beam_strength) {
+    int16_t Get_Effective_Missile_Strength(game::s_game& game_owner, game::owner_slot owner, int16_t* beam_strength) {
+        const auto& world = game_owner.world;
         const auto target_player = owner == MOX::attacking_faction ? MOX::defending_faction : MOX::attacking_faction;
         int16_t shield_points;
         int32_t missile_counts[11];
         int32_t total_quantity = 0;
 
-        int16_t best_shield = INITSHIP::Best_Ship_Shield(target_player);
+        int16_t best_shield = INITSHIP::Best_Ship_Shield(world, target_player);
         if (best_shield == SPECIAL_DAMPER_FIELD) {
             shield_points = 100;
         } else {
@@ -1191,7 +1193,7 @@ namespace CMBTAI {
                     }
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
         }
 
         for (int16_t i = 0; i < MAX_COMBAT_FLYERS; ++i) {
@@ -1208,11 +1210,11 @@ namespace CMBTAI {
                     total_quantity += msl->quantity;
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
         }
 
         if (total_quantity <= 0) {
-            *beam_strength = CMBTAI::Get_Effective_Beam_Strength(target_player);
+            *beam_strength = CMBTAI::Get_Effective_Beam_Strength(game_owner, target_player);
         } else {
             int16_t current_ordinal = 0;
             while (missile_counts[current_ordinal] == 0 && current_ordinal < 7) {
@@ -1241,7 +1243,7 @@ namespace CMBTAI {
                                     const int16_t evaluated_count = missile_counts[current_ordinal] > INT16_MAX
                                         ? INT16_MAX
                                         : (int16_t)missile_counts[current_ordinal];
-                                    int16_t kills = Average_Missile_Kills(i, j, evaluated_count, msl_type, &remaining_pd_count, -1);
+                                    int16_t kills = Average_Missile_Kills(world, i, j, evaluated_count, msl_type, &remaining_pd_count, -1);
                                     missile_counts[current_ordinal] -= (int16_t)kills;
 
                                     while (missile_counts[current_ordinal] == 0 && current_ordinal < 7) {
@@ -1263,7 +1265,7 @@ namespace CMBTAI {
                         }
                     }
                 }
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(game_owner);
             }
         }
 
@@ -1286,14 +1288,14 @@ namespace CMBTAI {
         return total_effective_strength > INT16_MAX ? INT16_MAX : (int16_t)total_effective_strength;
     }
 
-    int16_t __cdecl Average_Missile_Kills(int16_t ship_idx, int16_t weapon_slot_idx, int16_t msl_count, int16_t msl_type, int16_t* remaining_pd_count, int16_t missile_idx) {
+    int16_t Average_Missile_Kills(const game::s_game_state& world, int16_t ship_idx, int16_t weapon_slot_idx, int16_t msl_count, int16_t msl_type, int16_t* remaining_pd_count, int16_t missile_idx) {
         int16_t kills = 0;
         int16_t slot_weapon_id = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].weapon_id;
         uint16_t specials = MOX::combat_data[ship_idx].weapons[weapon_slot_idx].specials;
         int16_t range;
 
         if (missile_idx > -1) {
-            range = Range_To_Missile(game::current_state, game::current_combat, ship_idx, missile_idx);
+            range = Range_To_Missile(world, game::current_combat, ship_idx, missile_idx);
         } else {
             range = 2;
         }
@@ -1308,13 +1310,13 @@ namespace CMBTAI {
         int16_t current_health = *remaining_pd_count;
 
         if (TECHDATA::weapons[msl_type].type != WEAPON_TYPE_TORPEDO) {
-            int64_t hit_chance = (CMBTMIS::Missile_Dcv(game::current_state, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
+            int64_t hit_chance = (CMBTMIS::Missile_Dcv(world, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
                                      MOX::combat_data[ship_idx].tac_val_attack -
                                      MOX::ranged_to_hit_penalty[range]) +
                 40;
 
             if (hit_chance < 95) {
-                hit_chance = (CMBTMIS::Missile_Dcv(game::current_state, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
+                hit_chance = (CMBTMIS::Missile_Dcv(world, game::current_combat, msl_type, factions::From_Legacy(target_player)) -
                                  MOX::combat_data[ship_idx].tac_val_attack -
                                  MOX::ranged_to_hit_penalty[range]) +
                     40;
@@ -1330,7 +1332,7 @@ namespace CMBTAI {
             }
 
             int64_t avg_dmg_per_missile = ((100 - hit_chance) * base_dmg) / 100;
-            int64_t total_hits = CMBTMIS::Get_Missile_Hits(game::current_state, msl_type, factions::From_Legacy(0), 0) * 10;
+            int64_t total_hits = CMBTMIS::Get_Missile_Hits(world, msl_type, factions::From_Legacy(0), 0) * 10;
             int64_t divisor;
 
             if (total_hits < avg_dmg_per_missile) {
@@ -1381,14 +1383,14 @@ namespace CMBTAI {
             player_id = MOX::defending_faction.code;
         }
 
-        if (player_id < game::current_state.player_count) {
-            int16_t attacker_bonus = CMBTFIR2::Get_Fleet_Commando_Bonus(factions::From_Legacy(player_id));
+        if (player_id < world.player_count) {
+            int16_t attacker_bonus = CMBTFIR2::Get_Fleet_Commando_Bonus(world, factions::From_Legacy(player_id));
             int16_t defender_bonus = CMBTFIR2::Crew_Boarding_Combat_Bonus(ship_idx);
             defender_bonus += COMBINIT::Does_Combat_Ship_Have_Special(
                                   ship_idx, SPECIAL_SECURITY_STATIONS) *
                 invasion::troop.bonus.security_stations;
-            defender_bonus += CMBTFIR2::Get_Fleet_Commando_Bonus(ship->owner);
-            defender_bonus += CMBTFIR2::Get_Fleet_Security_Bonus(ship->owner);
+            defender_bonus += CMBTFIR2::Get_Fleet_Commando_Bonus(world, ship->owner);
+            defender_bonus += CMBTFIR2::Get_Fleet_Security_Bonus(world, ship->owner);
 
             s_invasion_side_info attacker_info;
             s_invasion_side_info defender_info;
@@ -1469,7 +1471,7 @@ namespace CMBTAI {
 
         score += ((((dist_enemy * 2) - dist_friendly) * 2 - friendly_rack4 + enemy_rack4) * 5) - friendly_other;
 
-        if (marine_count_sum > 0 && player_id < game::current_state.player_count) {
+        if (marine_count_sum > 0 && player_id < world.player_count) {
             int16_t strength_diff = strength_attacker - strength_defender;
             uint16_t ship_marines = ship->marine_count;
 
@@ -1497,7 +1499,7 @@ namespace CMBTAI {
 
             if (ship_marines < marine_count_sum) {
                 int32_t diff = marine_count_sum - ship_marines;
-                if (game::current_state.players[player_id].traits[TRAIT_TELEPATHIC] != 0) {
+                if (world.players[player_id].traits[TRAIT_TELEPATHIC] != 0) {
                     score += diff * 10;
                 } else {
                     score += diff * 5;

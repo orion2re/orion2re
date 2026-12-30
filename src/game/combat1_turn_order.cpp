@@ -128,7 +128,7 @@ namespace COMBAT1 {
             world.players[MOX::attacking_faction.code].objectives == PLAYER_OBJECTIVE_HUMAN;
 
         if (MOX::cmbt_colony_id != game::NO_COLONY &&
-            CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0 &&
+            CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0 &&
             (!attacker_is_human || MOX::auto_combat_flag[0] == 1) &&
             side_counts[0] > 0) {
             side_counts[0]--;
@@ -177,9 +177,9 @@ namespace COMBAT1 {
         return result;
     }
 
-    int16_t __cdecl Check_For_Winner() {
+    int16_t Check_For_Winner(const game::s_game_state& world) {
         const auto& combat = game::current_combat;
-        const bool defended = combat.combat_data[0].unit_status != 5 && CMBTFIRE::Does_Combat_Planet_Have_Defenses() != 0;
+        const bool defended = combat.combat_data[0].unit_status != 5 && CMBTFIRE::Combat_Planet_Defenses(world, combat) != 0;
         const auto [attacker_count, defender_count, winner] = Evaluate_Combat_Outcome(combat, defended, max_combat_turns);
 
         if (winner != 0 && MOX::net_flag != 0) {
@@ -334,7 +334,7 @@ namespace COMBAT1 {
                 continue;
             }
             if (ship_idx == 0 &&
-                CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0) {
+                CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) {
                 continue;
             }
 
@@ -385,7 +385,7 @@ namespace COMBAT1 {
                 continue;
             }
             if (ship_idx == 0 &&
-                CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0) {
+                CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) {
                 MOX::ship_turn_order[i] = -1;
                 continue;
             }
@@ -454,11 +454,11 @@ namespace COMBAT1 {
         return 1;
     }
 
-    static bool Classic_Ship_Is_Selectable(int16_t ship_idx) {
+    static bool Classic_Ship_Is_Selectable(const game::s_game_state& world, int16_t ship_idx) {
         if (ship_idx < 0 || ship_idx >= MOX::combat_total_ship_count) {
             return false;
         }
-        if (ship_idx == 0 && CMBTFIRE::Does_Combat_Planet_Have_Defenses() == 0) {
+        if (ship_idx == 0 && CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) == 0) {
             return false;
         }
         const int8_t owner = factions::Legacy_Code(MOX::combat_data[ship_idx].owner);
@@ -468,13 +468,13 @@ namespace COMBAT1 {
             CMBTFIR2::Combat_Ship_Done(ship_idx) == 0;
     }
 
-    static bool Side_Has_Selectable_Classic_Ship(game::owner_slot owner) {
+    static bool Side_Has_Selectable_Classic_Ship(const game::s_game_state& world, game::owner_slot owner) {
         for (int16_t i = 0; i < MAX_COMBAT_SHIPS; ++i) {
             const int16_t ship_idx = MOX::ship_turn_order[i];
             if (ship_idx == -10) {
                 break;
             }
-            if (Classic_Ship_Is_Selectable(ship_idx) &&
+            if (Classic_Ship_Is_Selectable(world, ship_idx) &&
                 MOX::combat_data[ship_idx].owner == owner) {
                 return true;
             }
@@ -518,9 +518,9 @@ namespace COMBAT1 {
         }
 
         const bool attacker_present =
-            Side_Has_Selectable_Classic_Ship(MOX::attacking_faction);
+            Side_Has_Selectable_Classic_Ship(world, MOX::attacking_faction);
         const bool defender_present =
-            Side_Has_Selectable_Classic_Ship(MOX::defending_faction);
+            Side_Has_Selectable_Classic_Ship(world, MOX::defending_faction);
         bool attacker_waiting = MOX::attacking_faction.code >= 0 &&
             MOX::attacking_faction.code < 15 &&
             side_waiting[MOX::attacking_faction.code];
@@ -551,7 +551,7 @@ namespace COMBAT1 {
             const int16_t current_ptr =
                 (int16_t)((start_ptr + step) % order_count);
             const int16_t ship_idx = MOX::ship_turn_order[current_ptr];
-            if (!Classic_Ship_Is_Selectable(ship_idx)) {
+            if (!Classic_Ship_Is_Selectable(world, ship_idx)) {
                 continue;
             }
 

@@ -261,8 +261,8 @@ namespace COMBAT1 {
     void Do_Combat_Turn(game::s_game& owner, game::owner_slot active_owner, int16_t time_warp_only) {
         const auto active_player_id = active_owner.code;
         time_warp_phase_active = time_warp_only != 0;
-        MOX::player_mode[MOX::attacking_faction.code] = CMBTAI::Get_Player_Mode(owner.world, MOX::attacking_faction);
-        MOX::player_mode[MOX::defending_faction.code] = CMBTAI::Get_Player_Mode(owner.world, MOX::defending_faction);
+        MOX::player_mode[MOX::attacking_faction.code] = CMBTAI::Get_Player_Mode(owner, MOX::attacking_faction);
+        MOX::player_mode[MOX::defending_faction.code] = CMBTAI::Get_Player_Mode(owner, MOX::defending_faction);
 
         for (int16_t i = 0; i < 15; ++i) {
             MOX::side_end_of_turn[i] = 0;
@@ -709,7 +709,7 @@ namespace COMBAT1 {
                                                         if (MOX::net_flag != 0 && MOX::local_player != MOX::net_destination) {
                                                             Send_Tactical_Combat_Message(owner, MOX::net_destination, TACTICAL_NET_MSG_SELECT_SHIP, tgt_idx, 0, 0);
                                                         }
-                                                        Set_Cur_Ship_To(tgt_idx);
+                                                        Set_Cur_Ship_To(owner.world, tgt_idx);
                                                         if (MOX::net_flag != 0) {
                                                             NETMOX::Net_Debug_Log("Wait_Until_Net_Opponent_Finished: caller=%s:%d", __FILE__, __LINE__);
                                                             CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 1);
@@ -948,7 +948,7 @@ namespace COMBAT1 {
                                                     break;
                                                 case TACTICAL_NET_MSG_SELECT_SHIP:
                                                     if (MOX::combat_init == 0) {
-                                                        Set_Cur_Ship_To(f10);
+                                                        Set_Cur_Ship_To(owner.world, f10);
                                                     }
                                                     break;
                                                 case TACTICAL_NET_MSG_BOARDING_ACTION:
@@ -1081,7 +1081,7 @@ namespace COMBAT1 {
                                 }
                             }
                         }
-                        MOX::combat_data[i].ai_range_tactic = (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(i);
+                        MOX::combat_data[i].ai_range_tactic = (int8_t)CMBTFIR2::Max_Defensive_Fire_Range(owner.world, game::current_combat, i);
                     }
                 }
             }
@@ -1395,9 +1395,9 @@ namespace COMBAT1 {
         mouse::Set_Mouse_List(MOX::combat_mouse_grid, COMBAT_MOUSE_COUNT);
     }
 
-    void __cdecl Set_Cur_Ship_To(int16_t ship_idx) {
+    void Set_Cur_Ship_To(const game::s_game_state& world, int16_t ship_idx) {
         if (ship_idx == 0) {
-            if (CMBTFIRE::Does_Combat_Planet_Have_Defenses() <= 0) {
+            if (CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat) <= 0) {
                 return;
             }
         }

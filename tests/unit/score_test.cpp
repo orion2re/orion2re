@@ -5,7 +5,6 @@
 #include "doctest/doctest.h"
 
 namespace {
-    auto& players = game::current_state.players;
     struct fatal_exit {};
 } // namespace
 
@@ -31,9 +30,10 @@ namespace exitm {
 } // namespace exitm
 
 DOCTEST_TEST_CASE("hotseat player scores align temporary state and restore the screen arena") {
-    players = ::player_roster::Make_Roster();
+    game::s_game_state world;
+    auto& players = world.players;
     MOX::settings = {};
-    game::current_state.player_count = 2;
+    world.player_count = 2;
     allocate::mark_stack_pos[0] = 0;
     players[1].player_defeated[0] = 1;
     players[1].tech_fields[0] = 3;
@@ -49,8 +49,8 @@ DOCTEST_TEST_CASE("hotseat player scores align temporary state and restore the s
         const uint32_t saved = header->current;
 
         for (int16_t player_idx : {1, 0, 1}) {
-            const auto player = game::current_state.players[player_idx].id;
-            DOCTEST_CHECK(SCORE::Player_Score(game::current_state, player) == (player_idx == 1 ? 59 : 0));
+            const auto player = players[player_idx].id;
+            DOCTEST_CHECK(SCORE::Player_Score(world, player) == (player_idx == 1 ? 59 : 0));
             DOCTEST_CHECK(SCORE::hi->player == player);
             DOCTEST_CHECK((uintptr_t)SCORE::hi % alignof(s_hiscore) == 0);
             DOCTEST_CHECK(allocate::Get_Max_Block_Space(SCORE::hi) == sizeof(s_hiscore));

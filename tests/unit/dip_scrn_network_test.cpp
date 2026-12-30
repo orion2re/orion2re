@@ -22,7 +22,7 @@ namespace DIP_SCRN {
     int16_t response_message;
     int16_t old_response_message;
 
-    void __cdecl Get_Human_Surrender_Message(game::id_player player_id) {
+    void Get_Human_Surrender_Message(const game::s_game_state&, game::id_player player_id) {
         displayed_surrender_player = player_id;
     }
 

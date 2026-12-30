@@ -177,7 +177,7 @@ namespace CMBTAI {
                     continue;
                 }
                 if (CMBTMIS::Missile_Owner(i).code != factions::Legacy_Code(MOX::combat_data[unit_idx].owner)) {
-                    if (CMBTAI::Will_Missile_Do_Damage(unit_idx, i)) {
+                    if (CMBTAI::Will_Missile_Do_Damage(world, unit_idx, i)) {
                         int8_t weapon_type_class = TECHDATA::weapons[missile->type].type;
                         if (weapon_type_class == WEAPON_TYPE_MISSILE || weapon_type_class == WEAPON_TYPE_FIGHTER) {
                             int32_t current_value = CMBTAI::Target_Missile_Value(world, unit_idx, i, 1);
@@ -200,7 +200,7 @@ namespace CMBTAI {
         return best_missile_idx;
     }
 
-    int32_t __cdecl Get_Total_Hits(int16_t ship_idx) {
+    int32_t Get_Total_Hits(const game::s_game_state& world, int16_t ship_idx) {
         int32_t total_hits = 0;
 
         if (ship_idx != 0) {
@@ -214,10 +214,10 @@ namespace CMBTAI {
             total_hits += COMBINIT::Calc_Combat_Shield_Max(ship_idx);
         } else {
             int16_t owner = factions::Legacy_Code(MOX::combat_data[0].owner);
-            int16_t best_armor_idx = INITSHIP::Best_Armor(factions::From_Legacy(owner));
+            int16_t best_armor_idx = INITSHIP::Best_Armor(world, factions::From_Legacy(owner));
             int32_t defense_value = CMBTFIRE::Ground_Defense_Structure(
                 TECHDATA::armor[best_armor_idx].ships_bonus);
-            int16_t planet_defenses = CMBTFIRE::Does_Combat_Planet_Have_Defenses();
+            int16_t planet_defenses = CMBTFIRE::Combat_Planet_Defenses(world, game::current_combat);
 
             for (int16_t i = 0; i < 4; ++i) {
                 if (planet_defenses & (1 << i)) {
@@ -336,7 +336,7 @@ namespace CMBTAI {
             final_value = -10000;
         }
 
-        if (!Will_Missile_Do_Damage(missile->target_unit_idx, m_idx)) {
+        if (!Will_Missile_Do_Damage(world, missile->target_unit_idx, m_idx)) {
             final_value = -10000;
         }
 

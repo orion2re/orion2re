@@ -500,7 +500,7 @@ namespace CMBTFIR2 {
 }
 
 namespace INITSHIP {
-    int16_t Best_Armor(game::owner_slot) {
+    int16_t Best_Armor(const game::s_game_state&, game::owner_slot) {
         return 0;
     }
 }

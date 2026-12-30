@@ -1059,7 +1059,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_combat_state, "live and supplied ordnance damage con
     game_random::Random(100); // The live adapter receives an already successful hit.
     int16_t damage = 14;
     int16_t shield = 0;
-    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
+    DOCTEST_CHECK(CMBTFIRE::Apply_Ship_Damage(game::current_state, 2, &damage, &shield, 2, 0, 0, 0, 0, 0) == 3);
     DOCTEST_CHECK((damage == hit.absorbed && shield == hit.internal));
     DOCTEST_CHECK((target.armor_remaining == units[2].armor_remaining));
     DOCTEST_CHECK(target.marine_count == units[2].marine_count);

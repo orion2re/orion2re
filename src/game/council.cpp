@@ -92,7 +92,7 @@ namespace council {
             }
 
             if (done == 0) {
-                Draw_Main_Council_Screen();
+                Draw_Main_Council_Screen(owner);
                 RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(2);
             }
@@ -148,7 +148,7 @@ namespace council {
         MISC::Fade_Into_Screen(owner, MAINSCR::Draw_Main_Screen, &MOX::draw_main_screen_to_back, 0);
     }
 
-    void __cdecl Draw_Main_Council_Screen() {
+    void Draw_Main_Council_Screen(game::s_game& owner) {
         int16_t x_coords[6] = {44, 520, 143, 444, 215, 377};
         int16_t y_coords[6] = {96, 100, 148, 149, 169, 168};
         char buffer[40];
@@ -170,11 +170,11 @@ namespace council {
         for (int i = 0; i < 2; ++i) {
             if (council::council_nominee_vote_total[i] < 1) {
                 strlcpy(buffer, council::council_no_votes_message, sizeof(buffer));
-                JIM::Decode_Text_Race(buffer, council::council_nominee_[i], sizeof(buffer));
+                JIM::Decode_Text_Race(owner.world, buffer, council::council_nominee_[i], sizeof(buffer));
             } else {
                 char* msg = (council::council_nominee_vote_total[i] < 2) ? council::council_vote_message : council::council_votes_message;
                 strlcpy(buffer, msg, sizeof(buffer));
-                JIM::Decode_Text_Name_And_Stat(buffer, council::council_nominee_[i], council::council_nominee_vote_total[i], sizeof(buffer));
+                JIM::Decode_Text_Name_And_Stat(owner.world, buffer, council::council_nominee_[i], council::council_nominee_vote_total[i], sizeof(buffer));
             }
             fonts::Print(print_x, 30, buffer);
             print_x += 421;
@@ -232,7 +232,7 @@ namespace council {
         }
 
         JIM::Get_Text_Message("jimtext.lbx", 23 /* COUNCIL_VOTE_CAST_INFO */, title_msg, sizeof(title_msg));
-        JIM::Decode_Text_Stat(title_msg, council::council_vote_cast, sizeof(title_msg));
+        JIM::Decode_Text_Stat(owner.world, title_msg, council::council_vote_cast, sizeof(title_msg));
 
         if (MOX::local_player == council::council_nominee_[0]) {
             JIM::Get_Text_Message("jimtext.lbx", 24 /* ME */, list_items[0], sizeof(list_items[0]));
@@ -495,22 +495,22 @@ namespace council {
 
             case 1:
                 JIM::Get_Text_Message("jimtext.lbx", 16, council_message, 200);
-                JIM::Decode_Text_Name_And_Name(council_message, council_nominee_[0], council_nominee_[1], 200);
+                JIM::Decode_Text_Name_And_Name(world, council_message, council_nominee_[0], council_nominee_[1], 200);
                 break;
 
             case 2:
                 JIM::Get_Text_Message("jimtext.lbx", 17, council_message, 200);
-                JIM::Decode_Text_Name_And_Stat(council_message, council_nominee_[council_vote_for], council_vote_cast, 200);
+                JIM::Decode_Text_Name_And_Stat(world, council_message, council_nominee_[council_vote_for], council_vote_cast, 200);
                 break;
 
             case 3:
                 JIM::Get_Text_Message("jimtext.lbx", 18, council_message, 200);
-                JIM::Decode_Text_Name_And_Stat(council_message, council_voter, council_vote_cast, 200);
+                JIM::Decode_Text_Name_And_Stat(world, council_message, council_voter, council_vote_cast, 200);
                 break;
 
             case 4:
                 JIM::Get_Text_Message("jimtext.lbx", 19, council_message, 200);
-                JIM::Decode_Text_Race(council_message, council_nominee_[council_vote_for], 200);
+                JIM::Decode_Text_Race(world, council_message, council_nominee_[council_vote_for], 200);
                 break;
 
             case 5:
@@ -521,7 +521,7 @@ namespace council {
                 JIM::Get_Text_Message("jimtext.lbx", 21, council_message, 200);
                 if (world.council.phase == game::e_council_phase::local_nominee_won) {
                     JIM::Get_Text_Message("jimtext.lbx", 22, temp_buffer, sizeof(temp_buffer));
-                    JIM::Decode_Text_Race(temp_buffer, winning_player, sizeof(temp_buffer));
+                    JIM::Decode_Text_Race(world, temp_buffer, winning_player, sizeof(temp_buffer));
                     strlcat(council_message, temp_buffer, 210);
                 }
                 break;

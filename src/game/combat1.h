@@ -171,7 +171,7 @@ namespace COMBAT1 {
 
     void __cdecl Assign_Mouse_Images();
 
-    void __cdecl Set_Cur_Ship_To(int16_t ship_idx);
+    void Set_Cur_Ship_To(const game::s_game_state& world, int16_t ship_idx);
 
     void __cdecl Set_Combat_Help_Fields();
 
@@ -193,7 +193,7 @@ namespace COMBAT1 {
     void Update_Ordinary_Cloak(const game::s_game_state& world, int16_t ship_idx);
     // Applies end-of-round phasing-cloak timer countdown and reversion for all combat ships.
     void Update_Phasing_Cloak_Timers(const game::s_game_state& world, game::s_combat_context& combat, bool time_warp_only);
-    int16_t __cdecl Check_For_Winner();
+    int16_t Check_For_Winner(const game::s_game_state& world);
     int16_t Calc_Current_Speed(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship_idx);
     int16_t Get_Number_Of_Ships_In_Stasis(const game::s_combat_context& combat, int16_t source_ship_idx);
     bool Enemy_Dissipator_Exists(const game::s_combat_context& combat, game::owner_slot owner);

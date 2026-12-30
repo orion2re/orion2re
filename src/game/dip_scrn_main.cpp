@@ -674,7 +674,7 @@ namespace DIP_SCRN {
                         } else if (world.players[listener_player_id].diplomacy_proposal_gold_bribe[speaker_player_id] == 0) {
                             if (const auto slot = game::Star_Slot(world, world.players[listener_player_id].diplomacy_proposal_system_bribe[speaker_player_id]); slot >= 0) {
                                 JIM::Get_Text_Message(s_jimtext2_lbx, 0x3A, temp_buf, 50);
-                                JIM::Decode_Text_System(temp_buf, slot, 50);
+                                JIM::Decode_Text_System(world, temp_buf, slot, 50);
                                 replacement = temp_buf;
                             }
                         } else {
@@ -684,7 +684,7 @@ namespace DIP_SCRN {
                     } else {
                         strlcpy(temp_buf, percent_tribute_treaty_buffer, sizeof(temp_buf));
                         int stat_val = (world.players[listener_player_id].diplomacy_proposal_tribute_bribe[speaker_player_id] == 1) ? 5 : 10;
-                        JIM::Decode_Text_Stat(temp_buf, stat_val, 40);
+                        JIM::Decode_Text_Stat(world, temp_buf, stat_val, 40);
                         replacement = temp_buf;
                     }
                     break;
@@ -812,7 +812,7 @@ namespace DIP_SCRN {
     void Get_Human_Gift_Response(game::s_game& owner, game::id_player sender, game::id_player target, int16_t gift_type, int16_t gift_arg) {
         if (MOX::game_type == 1) {
             DIP_SCRN::old_response_message = DIP_SCRN::response_message;
-            DIP_SCRN::Get_Human_Offer_Gift_Message(sender, gift_type, gift_arg);
+            DIP_SCRN::Get_Human_Offer_Gift_Message(owner.world, sender, gift_type, gift_arg);
             DIP_SCRN::Diplomacy_Load_New_Ambassador(owner, sender);
             DIP_SCRN::Diplomacy_Display_Response(owner);
             DIP_SCRN::Diplomacy_Load_New_Ambassador(owner, target);
@@ -1429,10 +1429,10 @@ namespace DIP_SCRN {
 
         if (world.players.at(current_ambassador.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
             strlcpy(local_str, player_number_name_buffer, sizeof(local_str));
-            JIM::Decode_Text_Name_And_Stat(local_str, current_ambassador, legacy_world::Encode_Player_Slot(current_ambassador) + 1, 0x78);
+            JIM::Decode_Text_Name_And_Stat(owner.world, local_str, current_ambassador, legacy_world::Encode_Player_Slot(current_ambassador) + 1, 0x78);
         } else {
             strlcpy(local_str, player_name_ambassador_buffer, sizeof(local_str));
-            JIM::Decode_Text_Race(local_str, current_ambassador, 0x78);
+            JIM::Decode_Text_Race(owner.world, local_str, current_ambassador, 0x78);
         }
 
         fonts::Print_Centered(0x140, 0xA, local_str);

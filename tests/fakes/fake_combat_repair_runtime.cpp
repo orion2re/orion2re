@@ -538,7 +538,7 @@ namespace COMBAT1 {
         Trace_Round(std::string(warp ? "pass warp " : "pass ") + std::to_string(owner.code));
     }
 
-    int16_t __cdecl Check_For_Winner() {
+    int16_t Check_For_Winner(const game::s_game_state&) {
         Trace_Round("winner");
         return round_winner;
     }
@@ -634,8 +634,8 @@ namespace CMBTFIRE {
 namespace CMBTFIR2 {
     s_combat_bonus combat_bonus = {};
 
-    int16_t __cdecl Offensive_Combat_Bonus(int16_t) { return 0; }
-    int16_t __cdecl Defensive_Combat_Bonus(int16_t, int16_t) { return 0; }
+    int16_t Offensive_Combat_Bonus(const game::s_game_state&, const game::s_combat_context&, int16_t) { return 0; }
+    int16_t Defensive_Combat_Bonus(const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t) { return 0; }
 
     int16_t Engineer_Bonus(const game::s_game_state&, game::id_leader) { return 0; }
 

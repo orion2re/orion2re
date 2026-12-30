@@ -254,7 +254,7 @@ namespace CMBTFIRE {
         return 0;
     }
 
-    uint16_t __cdecl Apply_Ship_Damage(
+    uint16_t Apply_Ship_Damage(game::s_game_state&,
         int16_t, int16_t*, int16_t*, int16_t, uint16_t, uint16_t inherent_modifications, int16_t, int16_t, int16_t) {
         artemis_damage_count++;
         artemis_inherent_modifications = inherent_modifications;
@@ -267,7 +267,7 @@ namespace CMBTFIRE {
 } // namespace CMBTFIRE
 
 namespace CMBTAI {
-    int16_t __cdecl Will_Missile_Do_Damage(int16_t, int16_t) {
+    int16_t Will_Missile_Do_Damage(const game::s_game_state&, int16_t, int16_t) {
         return 1;
     }
 

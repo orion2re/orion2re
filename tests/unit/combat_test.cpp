@@ -102,6 +102,7 @@ namespace orion2re::lua::game {
 } // namespace orion2re::lua::game
 
 namespace MOX {
+    int16_t ordnance_bonus[15];
     s_animation_header* screen_seg;
 
     s_colony* colony = colonies;
@@ -203,14 +204,14 @@ namespace COMBINIT {
 } // namespace COMBINIT
 
 namespace CMBTFIR2 {
-    void __cdecl Set_Combat_Ordnance_Values() {
+    void Set_Combat_Ordnance_Values(const game::s_game_state&, const game::s_combat_context&, int16_t (&)[15]) {
     }
 
-    int16_t __cdecl Offensive_Combat_Bonus(int16_t) {
+    int16_t Offensive_Combat_Bonus(const game::s_game_state&, const game::s_combat_context&, int16_t) {
         return 0;
     }
 
-    int16_t __cdecl Defensive_Combat_Bonus(int16_t, int16_t) {
+    int16_t Defensive_Combat_Bonus(const game::s_game_state&, const game::s_combat_context&, int16_t, int16_t) {
         return 0;
     }
 } // namespace CMBTFIR2

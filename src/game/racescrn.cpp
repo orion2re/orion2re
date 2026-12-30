@@ -194,13 +194,13 @@ namespace RACESCRN {
                         strlcat(treaty_text_buffer, "\r", sizeof(treaty_text_buffer));
                         strlcpy(treaty_segment_buffer, giving_treaty_buffer, sizeof(treaty_segment_buffer));
                         int stat_num = (world.players.at(MOX::local_player.id).tribute_treaty[display->player.id] == 1) ? 5 : 10;
-                        JIM::Decode_Text_Stat(treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
+                        JIM::Decode_Text_Stat(world, treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
                     } else if (world.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] != 0) {
                         strlcat(treaty_text_buffer, "\r", sizeof(treaty_text_buffer));
                         strlcpy(treaty_segment_buffer, receiving_treaty_buffer, sizeof(treaty_segment_buffer));
                         int stat_num = (world.players.at(display->player.id).tribute_treaty[MOX::Legacy_Local_Player_Slot()] == 1) ? 5 : 10;
-                        JIM::Decode_Text_Stat(treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
+                        JIM::Decode_Text_Stat(world, treaty_segment_buffer, stat_num, sizeof(treaty_segment_buffer));
                         strlcat(treaty_text_buffer, treaty_segment_buffer, sizeof(treaty_text_buffer));
                     }
 
@@ -603,12 +603,12 @@ namespace RACESCRN {
         if (RACESCRN::net_state == 1) {
             animate::Draw(0x85, 0xBF, (s_animation_header*)RACESCRN::netbox_seg);
             strlcpy(text_buffer, RACESCRN::diplomacy_net_requesting_buffer, sizeof(text_buffer));
-            JIM::Decode_Text_Race(text_buffer, NETMOX::Net_Diplomacy_With(), sizeof(text_buffer));
+            JIM::Decode_Text_Race(owner.world, text_buffer, NETMOX::Net_Diplomacy_With(), sizeof(text_buffer));
             FMTPARA::Print_Formatted_Paragraph(0x8F, 0xDA, 0x15E, text_buffer, 2);
         } else if (RACESCRN::net_state == 2) {
             animate::Draw(0x85, 0xBF, (s_animation_header*)RACESCRN::netbox_seg);
             strlcpy(text_buffer, RACESCRN::diplomacy_net_wait_buffer, sizeof(text_buffer));
-            JIM::Decode_Text_Race(text_buffer, NETMOX::Net_Diplomacy_With(), sizeof(text_buffer));
+            JIM::Decode_Text_Race(owner.world, text_buffer, NETMOX::Net_Diplomacy_With(), sizeof(text_buffer));
             FMTPARA::Print_Formatted_Paragraph(0x8F, 0xD1, 0x15E, text_buffer, 2);
         }
     }
@@ -908,7 +908,7 @@ namespace RACESCRN {
                                 break;
                             }
                             strlcpy(message_buffer, declare_war_buffer, sizeof(message_buffer));
-                            JIM::Decode_Text_Race(message_buffer, target, sizeof(message_buffer));
+                            JIM::Decode_Text_Race(owner.world, message_buffer, target, sizeof(message_buffer));
                             if (GENDRAW::Do_Confirmation_Box(owner, message_buffer) == 1) {
                                 owner.world.players.at(MOX::local_player.id).delayed_diplomacy_orders[target_player_idx] = 0;
                             }

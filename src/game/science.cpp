@@ -30,7 +30,7 @@ namespace SCIENCE {
         JIM::Get_Text_Message("billtext.lbx", 3, text_buffer, sizeof(text_buffer));
         const auto planet = world.planets.find(id);
         const int16_t star = planet == world.planets.end() ? -1 : game::Star_Row(world, planet->second.star_id);
-        JIM::Decode_Text_Message(text_buffer, game::NO_PLAYER, star, -1, -1, game::NO_PLAYER, -1, TECH_FIELD_INVALID, sizeof(text_buffer), id);
+        JIM::Decode_Text_Message(owner.world, text_buffer, game::NO_PLAYER, star, -1, -1, game::NO_PLAYER, -1, TECH_FIELD_INVALID, sizeof(text_buffer), id);
 
         char* trooper_anim = BILL::Cache_Player_Trooper_Anim(owner.world);
         SCIENCE::Science_Room(owner, trooper_anim, tech_count, captured_tech_ids, text_buffer);
@@ -56,7 +56,7 @@ namespace SCIENCE {
         void* animation_block = allocate::Allocate_First_Block(MOX::screen_seg, 0x7C830);
         file_ani::Set_File_Animation_Buffer(animation_block);
         JIM::Get_Text_Message("billtext.lbx", 0, message_text, sizeof(message_text));
-        JIM::Decode_Text_Name_And_Tech(message_text, MOX::local_player, tech_idx, sizeof(message_text));
+        JIM::Decode_Text_Name_And_Tech(owner.world, message_text, MOX::local_player, tech_idx, sizeof(message_text));
         snprintf(
             scientist_animation,
             sizeof(scientist_animation),
@@ -103,7 +103,7 @@ namespace SCIENCE {
         animation_block = allocate::Allocate_First_Block(MOX::screen_seg, 0x7C830);
         file_ani::Set_File_Animation_Buffer(animation_block);
         JIM::Get_Text_Message("billtext.lbx", 2, message_text, sizeof(message_text));
-        JIM::Decode_Text_Tech_And_Other_Name(message_text, MOX::local_player, tech_idx, victim, sizeof(message_text));
+        JIM::Decode_Text_Tech_And_Other_Name(owner.world, message_text, MOX::local_player, tech_idx, victim, sizeof(message_text));
         spy_anim = BILL::Cache_Player_Spy_Anim(owner.world);
         SCIENCE::Science_Room(owner, spy_anim, 1, &discovered_tech, message_text);
         file_ani::Reset_File_Animation_Buffer();
@@ -420,7 +420,7 @@ namespace SCIENCE {
 
             if (researched_tech_count != 0) {
                 JIM::Get_Text_Message("billtext.lbx", 1, decoded_text, 0xFA);
-                JIM::Decode_Text_Field(decoded_text, research_field, 0xFA);
+                JIM::Decode_Text_Field(owner.world, decoded_text, research_field, 0xFA);
 
                 snprintf(
                     science_room_lbx,
