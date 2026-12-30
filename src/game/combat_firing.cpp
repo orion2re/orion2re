@@ -270,9 +270,9 @@ namespace CMBTFIRE {
                     entry.result_flags = secondary_damage_total > 0;
                     if (MOX::super_fast_flag == 0) {
                         video::Set_Page_Back();
-                        CMBTDRW1::Draw_Ship_Status(world, 14, 0x178, MOX::cur_ship);
+                        CMBTDRW1::Draw_Ship_Status(owner, 14, 0x178, MOX::cur_ship);
                         CMBTDRW1::Draw_Grey_Damage_Bars(world, 14, 0x178, MOX::cur_ship);
-                        CMBTDRW1::Draw_Crew_Level_Stars(MOX::cur_ship, 15, 0x17B);
+                        CMBTDRW1::Draw_Crew_Level_Stars(owner, MOX::cur_ship, 15, 0x17B);
                         video::Set_Page_Off();
                     }
                 }

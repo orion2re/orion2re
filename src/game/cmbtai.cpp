@@ -942,7 +942,7 @@ namespace CMBTAI {
 
                 ship->is_captured = 0;
 
-                KEN::Ken_Get_Text_Message(0x4c, msg_buffer, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x4c, msg_buffer, 0x50);
                 strlcat(msg_buffer, ship->name, sizeof(msg_buffer));
 
                 palette::Refresh_Palette();

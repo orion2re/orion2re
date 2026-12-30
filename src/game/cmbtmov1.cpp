@@ -122,7 +122,7 @@ namespace CMBTMOV1 {
                 video::Set_Page_Off();
                 CMBTDRW1::Draw_Main_Combat_Screen(owner);
                 fonts::Set_Font_Style(3, &MOX::combat_green);
-                KEN::Ken_Get_Text_Message(55, message_buffer, sizeof(message_buffer));
+                KEN::Ken_Get_Text_Message(owner, 55, message_buffer, sizeof(message_buffer));
                 fonts::Print(20, 8, message_buffer);
                 RUSS::Mox_Sync_Update(owner);
                 timer::Release_Time(1);
@@ -212,14 +212,14 @@ namespace CMBTMOV1 {
                 CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
                 if (MOX::ship_status_display == 0) {
-                    CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
+                    CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
                 } else {
-                    CMBTDRW1::Draw_Special_Status_Display();
+                    CMBTDRW1::Draw_Special_Status_Display(owner);
                 }
 
                 graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                 graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                CMBTDRW1::Draw_Internals_Display(401, 379);
+                CMBTDRW1::Draw_Internals_Display(owner, 401, 379);
 
                 MOX::last_ship_status = 666;
                 MOX::draw_active_missiles = 0;

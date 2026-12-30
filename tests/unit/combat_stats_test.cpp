@@ -645,7 +645,7 @@ namespace fonts {
 } // namespace fonts
 
 namespace KEN {
-    void __cdecl Ken_Get_Text_Message(int32_t, char* buffer, int16_t buffer_size) {
+    void Ken_Get_Text_Message(game::s_game&, int32_t, char* buffer, int16_t buffer_size) {
         if (buffer_size > 0) {
             buffer[0] = '\0';
         }
@@ -839,7 +839,7 @@ DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
         printed_count_color = 0;
         printed_label_color = 0;
 
-        CMBTDRW1::Draw_Weapon_Status_Display(game::current_state, test_case.target, -1);
+        CMBTDRW1::Draw_Weapon_Status_Display(game::current_game, test_case.target, -1);
 
         DOCTEST_CHECK(printed_count_color == test_case.count_color);
         DOCTEST_CHECK(printed_label_color == test_case.label_color);
@@ -850,11 +850,12 @@ DOCTEST_TEST_CASE("weapon HUD colors the count separately from the label") {
 }
 
 DOCTEST_TEST_CASE("weapon status is empty without a selected ship") {
+    game::s_game owner;
     MOX::combat_total_ship_count = 1;
     for (int16_t cur_ship : {-1, 1}) {
         MOX::cur_ship = cur_ship;
         font_style_selected = false;
-        CMBTDRW1::Draw_Weapon_Status_Display(game::current_state, -1, -1);
+        CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
         DOCTEST_CHECK_FALSE(font_style_selected);
     }
 }

@@ -70,7 +70,7 @@ namespace COMBAT1 {
                     int16_t shield_idx = CMBTFIRE::Facing_Shield(bearing);
                     if (target->shield_arc_current[shield_idx] > 0) {
                         can_board = false;
-                        KEN::Ken_Get_Text_Message(0x45, msg_buffer, sizeof(msg_buffer));
+                        KEN::Ken_Get_Text_Message(owner, 0x45, msg_buffer, sizeof(msg_buffer));
                         palette::Refresh_Palette();
                         GENDRAW::Warning_Box(owner, msg_buffer);
                         CMBTDRW1::Refresh_Combat_Screen_Full(owner);
@@ -85,7 +85,7 @@ namespace COMBAT1 {
 
         if (!can_board) {
             if (msg_idx != 0) {
-                KEN::Ken_Get_Text_Message((int16_t)msg_idx, msg_buffer, sizeof(msg_buffer));
+                KEN::Ken_Get_Text_Message(owner, (int16_t)msg_idx, msg_buffer, sizeof(msg_buffer));
                 palette::Refresh_Palette();
                 GENDRAW::Warning_Box(owner, msg_buffer);
                 CMBTDRW1::Refresh_Combat_Screen_Full(owner);

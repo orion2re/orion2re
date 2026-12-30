@@ -570,7 +570,7 @@ namespace CMBTDRW1 {
     void Refresh_Combat_Screen_Full(game::s_game&) {
     }
 
-    void Scroll_Draw_Combat_Screen(const game::s_game_state&) {
+    void Scroll_Draw_Combat_Screen(game::s_game&) {
         ++scroll_draw_count;
     }
 }

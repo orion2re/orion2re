@@ -13,7 +13,7 @@ namespace CMBTFIR2 {
         char message_buffer[80];
         int16_t boarding_strength;
 
-        KEN::Ken_Get_Text_Message(41 /* 0x29 */, message_buffer, sizeof(message_buffer));
+        KEN::Ken_Get_Text_Message(owner, 41 /* 0x29 */, message_buffer, sizeof(message_buffer));
 
         boarding_strength = (MOX::combat_data[unit_idx].marine_count + 1) / 2;
 
@@ -283,18 +283,18 @@ namespace CMBTFIR2 {
             }
         };
 
-        KEN::Ken_Get_Text_Message(42, temp_str, sizeof(temp_str));
+        KEN::Ken_Get_Text_Message(owner, 42, temp_str, sizeof(temp_str));
         strlcpy(title_str, temp_str, sizeof(title_str));
         strlcat(title_str, target->name, sizeof(title_str));
 
-        KEN::Ken_Get_Text_Message(92, temp_str, sizeof(temp_str));
+        KEN::Ken_Get_Text_Message(owner, 92, temp_str, sizeof(temp_str));
         append(temp_str);
 
         append_number(attacker_strength);
 
         append("          ");
 
-        KEN::Ken_Get_Text_Message(93, temp_str, sizeof(temp_str));
+        KEN::Ken_Get_Text_Message(owner, 93, temp_str, sizeof(temp_str));
         append(temp_str);
 
         append_number(target_strength);
@@ -302,7 +302,7 @@ namespace CMBTFIR2 {
         append("\n\n");
 
         if (total_damage <= 0) {
-            KEN::Ken_Get_Text_Message(47, temp_str, sizeof(temp_str));
+            KEN::Ken_Get_Text_Message(owner, 47, temp_str, sizeof(temp_str));
             append(temp_str);
         } else {
             int16_t is_dead = CMBTFIRE::Is_Combat_Ship_Dead(target_idx);
@@ -311,31 +311,31 @@ namespace CMBTFIR2 {
             }
 
             if (raid_results[0] > 0) {
-                KEN::Ken_Get_Text_Message(43, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 43, temp_str, sizeof(temp_str));
                 append(temp_str);
             }
 
             if (raid_results[1] > 0) {
-                KEN::Ken_Get_Text_Message(44, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 44, temp_str, sizeof(temp_str));
                 append(temp_str);
 
                 if (target->shield_current_hits < 1) {
-                    KEN::Ken_Get_Text_Message(46, temp_str, sizeof(temp_str));
+                    KEN::Ken_Get_Text_Message(owner, 46, temp_str, sizeof(temp_str));
                 } else {
-                    KEN::Ken_Get_Text_Message(45, temp_str, sizeof(temp_str));
+                    KEN::Ken_Get_Text_Message(owner, 45, temp_str, sizeof(temp_str));
                 }
                 append(temp_str);
             }
 
             if (raid_results[2] > 0) {
-                KEN::Ken_Get_Text_Message(21, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 21, temp_str, sizeof(temp_str));
                 append(temp_str);
                 append(" ");
 
                 if (target->computer_current_hits < 1) {
-                    KEN::Ken_Get_Text_Message(46, temp_str, sizeof(temp_str));
+                    KEN::Ken_Get_Text_Message(owner, 46, temp_str, sizeof(temp_str));
                 } else {
-                    KEN::Ken_Get_Text_Message(45, temp_str, sizeof(temp_str));
+                    KEN::Ken_Get_Text_Message(owner, 45, temp_str, sizeof(temp_str));
                 }
                 append(temp_str);
             }
@@ -352,7 +352,7 @@ namespace CMBTFIR2 {
                     }
                     append(" ");
 
-                    KEN::Ken_Get_Text_Message(46, temp_str, sizeof(temp_str));
+                    KEN::Ken_Get_Text_Message(owner, 46, temp_str, sizeof(temp_str));
                     append(temp_str);
                 }
             }
@@ -365,7 +365,7 @@ namespace CMBTFIR2 {
                     append(TECHDATA::specials[special_id].name);
                     append(" ");
 
-                    KEN::Ken_Get_Text_Message(target->special_hits[k] > 0 ? 45 : 46, temp_str, sizeof(temp_str));
+                    KEN::Ken_Get_Text_Message(owner, target->special_hits[k] > 0 ? 45 : 46, temp_str, sizeof(temp_str));
                     append(temp_str);
                 }
             }
@@ -378,9 +378,9 @@ namespace CMBTFIR2 {
             append(" ");
 
             if (lost < 2) {
-                KEN::Ken_Get_Text_Message(94, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 94, temp_str, sizeof(temp_str));
             } else {
-                KEN::Ken_Get_Text_Message(95, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 95, temp_str, sizeof(temp_str));
             }
             append(temp_str);
         }
@@ -392,9 +392,9 @@ namespace CMBTFIR2 {
             append(" ");
 
             if (lost < 2) {
-                KEN::Ken_Get_Text_Message(96, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 96, temp_str, sizeof(temp_str));
             } else {
-                KEN::Ken_Get_Text_Message(97, temp_str, sizeof(temp_str));
+                KEN::Ken_Get_Text_Message(owner, 97, temp_str, sizeof(temp_str));
             }
             append(temp_str);
         }
@@ -488,7 +488,7 @@ namespace CMBTFIR2 {
         char header_buf[80];
         char msg_buf[500];
 
-        KEN::Ken_Get_Text_Message(0x30, tmp_buf, sizeof(tmp_buf));
+        KEN::Ken_Get_Text_Message(owner, 0x30, tmp_buf, sizeof(tmp_buf));
         strlcpy(header_buf, tmp_buf, sizeof(header_buf));
         strlcat(header_buf, defender->name, sizeof(header_buf));
 
@@ -503,13 +503,13 @@ namespace CMBTFIR2 {
 
         // fmtpara 0x1A + '2' switches the paragraph to centered alignment.
         strlcpy(msg_buf, "\0322", sizeof(msg_buf));
-        KEN::Ken_Get_Text_Message(0x5C, tmp_buf, sizeof(tmp_buf));
+        KEN::Ken_Get_Text_Message(owner, 0x5C, tmp_buf, sizeof(tmp_buf));
         strlcat(msg_buf, tmp_buf, sizeof(msg_buf));
         // fmtpara 0x18 + 'B' inserts paragraph variable 6, and \aX175. moves the text cursor horizontally.
         strlcat(msg_buf, "\030B6\aX175.", sizeof(msg_buf));
-        KEN::Ken_Get_Text_Message(0x5D, tmp_buf, sizeof(tmp_buf));
+        KEN::Ken_Get_Text_Message(owner, 0x5D, tmp_buf, sizeof(tmp_buf));
         strlcat(msg_buf, tmp_buf, sizeof(msg_buf));
-        KEN::Ken_Get_Text_Message(0x64, tmp_buf, sizeof(tmp_buf));
+        KEN::Ken_Get_Text_Message(owner, 0x64, tmp_buf, sizeof(tmp_buf));
         // fmtpara 0x18 + 'B' inserts variables 7, 0, 3, and 1, while the alignment codes and
         // \aX cursor moves lay out the boarding-strength summary across centered columns.
         strlcat(msg_buf, "\030B7\n\0321\030B0\aX80.\0321\030B3\aX255.\0320\n\0321\030B1\aX80.\0320\aX82. ", sizeof(msg_buf));
@@ -544,7 +544,7 @@ namespace CMBTFIR2 {
             result_msg_id = 0x33;
         }
 
-        KEN::Ken_Get_Text_Message(result_msg_id, tmp_buf, sizeof(tmp_buf));
+        KEN::Ken_Get_Text_Message(owner, result_msg_id, tmp_buf, sizeof(tmp_buf));
         strlcat(msg_buf, tmp_buf, sizeof(msg_buf));
 
         int32_t sound_handle = ERICNET::Mox_Play_Sound(0x43);

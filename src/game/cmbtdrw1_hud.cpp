@@ -222,7 +222,8 @@ namespace CMBTDRW1 {
         graphics::Dot(x + 3, y + 4, base + 4);
         graphics::Dot(x + 4, y + 4, base + 1);
     }
-    void Draw_Weapon_Status_Display(const game::s_game_state& world, int16_t target_ship_idx, int16_t target_missile_idx) {
+    void Draw_Weapon_Status_Display(game::s_game& owner, int16_t target_ship_idx, int16_t target_missile_idx) {
+        const auto& world = owner.world;
         s_colors color_b0 = {{0x53, 0x56, 0x56, 0x56, 0x56, 0x56, 0x56, 0x56}};
         s_colors color_b8 = {{0x50, 0x53, 0x53, 0x53, 0x53, 0x53, 0x53, 0x53}};
         s_colors color_a8 = {{0xdf, 0xdc, 0xdc, 0xdc, 0xdc, 0xdc, 0xdc, 0xdc}};
@@ -349,26 +350,26 @@ namespace CMBTDRW1 {
                         strlcat(weapon_label, " ", sizeof(weapon_label));
                         snprintf(ammo_text, sizeof(ammo_text), "%i", ammo);
                         strlcat(weapon_label, ammo_text, sizeof(weapon_label));
-                        KEN::Ken_Get_Text_Message(85, arc_text, 80);
+                        KEN::Ken_Get_Text_Message(owner, 85, arc_text, 80);
                         strlcat(weapon_label, arc_text, sizeof(weapon_label));
                     }
                 } else if (weapon_type_class == WEAPON_TYPE_BEAM) {
                     strlcat(weapon_label, " (", sizeof(weapon_label));
                     switch (arc) {
                         case WEAPON_FIRING_ARC_FORWARD:
-                            KEN::Ken_Get_Text_Message(3, arc_text, 80);
+                            KEN::Ken_Get_Text_Message(owner, 3, arc_text, 80);
                             strlcat(weapon_label, arc_text, sizeof(weapon_label));
                             break;
                         case WEAPON_FIRING_ARC_FORWARD_EXTENDED:
-                            KEN::Ken_Get_Text_Message(4, arc_text, 80);
+                            KEN::Ken_Get_Text_Message(owner, 4, arc_text, 80);
                             strlcat(weapon_label, arc_text, sizeof(weapon_label));
                             break;
                         case WEAPON_FIRING_ARC_BACK_EXTENDED:
-                            KEN::Ken_Get_Text_Message(6, arc_text, 80);
+                            KEN::Ken_Get_Text_Message(owner, 6, arc_text, 80);
                             strlcat(weapon_label, arc_text, sizeof(weapon_label));
                             break;
                         case WEAPON_FIRING_ARC_REAR:
-                            KEN::Ken_Get_Text_Message(5, arc_text, 80);
+                            KEN::Ken_Get_Text_Message(owner, 5, arc_text, 80);
                             strlcat(weapon_label, arc_text, sizeof(weapon_label));
                             break;
                         case WEAPON_FIRING_ARC_ALL_SECTORS:

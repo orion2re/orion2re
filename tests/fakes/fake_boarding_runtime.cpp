@@ -455,7 +455,7 @@ namespace RUSS {
 }
 
 namespace KEN {
-    void __cdecl Ken_Get_Text_Message(int32_t msg_index, char* buffer, int16_t message_arg) {
+    void Ken_Get_Text_Message(game::s_game&, int32_t msg_index, char* buffer, int16_t message_arg) {
         const char* message = "";
         switch (msg_index) {
         case 21: message = "Computer "; break;

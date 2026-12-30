@@ -1172,7 +1172,8 @@ namespace CMBTMIS {
         }
     }
 
-    void Draw_Missile_Status(const game::s_game_state& world, int16_t x_off, int16_t y_off, int16_t missile_idx) {
+    void Draw_Missile_Status(game::s_game& owner, int16_t x_off, int16_t y_off, int16_t missile_idx) {
+        const auto& world = owner.world;
         char status_str[40];
         char msg_buf[80];
         s_animation_header* anim;
@@ -1186,7 +1187,7 @@ namespace CMBTMIS {
         CMBTMIS::Draw_Missile(world, missile_idx, x_off + 44, y_off + 44, 1);
         fonts::Set_Font_Style(0, &MOX::combat_green);
 
-        KEN::Ken_Get_Text_Message(52, msg_buf, 80);
+        KEN::Ken_Get_Text_Message(owner, 52, msg_buf, 80);
         strlcpy(status_str, msg_buf, sizeof(status_str));
 
         if (MOX::missile[missile_idx].target_is_missile == 0) {
@@ -1204,7 +1205,7 @@ namespace CMBTMIS {
         int16_t weapon_type = MOX::missile[missile_idx].type;
         if (TECHDATA::weapons[weapon_type].type == WEAPON_TYPE_MISSILE) {
             int16_t msg_id = (MOX::missile[missile_idx].quantity == 1) ? 53 : 107;
-            KEN::Ken_Get_Text_Message(msg_id, msg_buf, 80);
+            KEN::Ken_Get_Text_Message(owner, msg_id, msg_buf, 80);
             strlcat(status_str, msg_buf, sizeof(status_str));
         } else if (TECHDATA::weapons[weapon_type].type == WEAPON_TYPE_FIGHTER) {
             strlcat(status_str, " ", sizeof(status_str));
@@ -1221,7 +1222,7 @@ namespace CMBTMIS {
             strlcat(status_str, weapon_name, sizeof(status_str));
         } else {
             int16_t msg_id = (MOX::missile[missile_idx].quantity == 1) ? 54 : 108;
-            KEN::Ken_Get_Text_Message(msg_id, msg_buf, 80);
+            KEN::Ken_Get_Text_Message(owner, msg_id, msg_buf, 80);
             strlcat(status_str, msg_buf, sizeof(status_str));
         }
 

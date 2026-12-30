@@ -270,7 +270,7 @@ namespace CMBTMIS {
         const CMBTFIR2::s_tactical_damage_environment& environment);
 
     /** Draws the status panel for a selected missile or fighter group. */
-    void Draw_Missile_Status(const game::s_game_state& world, int16_t x_off, int16_t y_off, int16_t missile_idx);
+    void Draw_Missile_Status(game::s_game& owner, int16_t x_off, int16_t y_off, int16_t missile_idx);
 
     /** Draws all active missiles in back-to-front order for the current combat view. */
     void Draw_Missiles(const game::s_game_state& world);

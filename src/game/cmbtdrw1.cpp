@@ -384,7 +384,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Internals_Display(int16_t x_off, int16_t y_off) {
+    void Draw_Internals_Display(game::s_game& owner, int16_t x_off, int16_t y_off) {
         char msg_buffer[80];
         char itoa_buffer[80];
 
@@ -395,7 +395,7 @@ namespace CMBTDRW1 {
 
             fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
             fonts::Set_Outline_Color(0, 0);
-            KEN::Ken_Get_Text_Message(36, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 36, msg_buffer, 80);
             fonts::Print_Centered(445, 362, msg_buffer);
 
             fonts::Set_Font_Style_Shadow_Down(1, &MOX::combat_green);
@@ -403,10 +403,10 @@ namespace CMBTDRW1 {
 
             int16_t current_y = y_off + 4;
             if (ship->ftl_type == 0) {
-                KEN::Ken_Get_Text_Message(37, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 37, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
             } else {
-                KEN::Ken_Get_Text_Message(14, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 14, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
                 snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->drive_current_hits);
                 fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
@@ -414,40 +414,40 @@ namespace CMBTDRW1 {
 
             current_y += 10;
             if (ship->shield_type == 0) {
-                KEN::Ken_Get_Text_Message(38, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 38, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
             } else {
-                KEN::Ken_Get_Text_Message(39, msg_buffer, 80);
+                KEN::Ken_Get_Text_Message(owner, 39, msg_buffer, 80);
                 fonts::Print(x_off + 4, current_y, msg_buffer);
                 snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->shield_current_hits);
                 fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
             }
 
             current_y += 10;
-            KEN::Ken_Get_Text_Message(21, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 21, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->computer_current_hits);
             fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
 
             current_y += 10;
-            KEN::Ken_Get_Text_Message(16, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 16, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->structure_max - ship->structure_damage);
             fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
 
             current_y += 10;
-            KEN::Ken_Get_Text_Message(18, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 18, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             snprintf(itoa_buffer, sizeof(itoa_buffer), "%i", ship->armor_remaining);
             fonts::Print_Right(x_off + 85, current_y, itoa_buffer);
 
             current_y = y_off + 64;
-            KEN::Ken_Get_Text_Message(40, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 40, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             fonts::Print_Integer_Right(x_off + 85, current_y, ship->current_speed);
 
             current_y = y_off + 75;
-            KEN::Ken_Get_Text_Message(90, msg_buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 90, msg_buffer, 80);
             fonts::Print(x_off + 4, current_y, msg_buffer);
             fonts::Print_Integer_Right(x_off + 85, current_y, ship->movement_left);
         }
@@ -469,7 +469,7 @@ namespace CMBTDRW1 {
             RUSS::Mox_Update(owner);
 
             if (MOX::cur_ship > -1) {
-                Draw_Internals_Display(401, 379);
+                Draw_Internals_Display(owner, 401, 379);
             }
             RUSS::Mox_Update(owner);
 
@@ -549,9 +549,9 @@ namespace CMBTDRW1 {
                 fonts::Set_Outline_Color(0, 0);
                 strlcpy(local_ship_name, MOX::combat_data[MOX::cur_ship].name, sizeof(local_ship_name));
                 BILL::Squeeze_Print_Centered(59, 362, local_ship_name, 88);
-                Draw_Ship_Status(world, 14, 376, MOX::cur_ship);
+                Draw_Ship_Status(owner, 14, 376, MOX::cur_ship);
                 Draw_Grey_Damage_Bars(world, 14, 376, MOX::cur_ship);
-                Draw_Crew_Level_Stars(MOX::cur_ship, 15, 379);
+                Draw_Crew_Level_Stars(owner, MOX::cur_ship, 15, 379);
             }
             RUSS::Mox_Update(owner);
 
@@ -570,7 +570,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Special_Status_Display() {
+    void Draw_Special_Status_Display(game::s_game& owner) {
         s_colors color_active;
         s_colors color_inactive;
         s_colors color_damaged;
@@ -617,7 +617,7 @@ namespace CMBTDRW1 {
         if (visible_special_count == 0) {
             fonts::Set_Font_Style_Shadow_Down(2, &MOX::combat_green);
             fonts::Set_Outline_Color(0, 0);
-            KEN::Ken_Get_Text_Message(7, msg_buffer, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 7, msg_buffer, 0x50);
             fonts::Print_Centered(187 /* 0xbb */, 418 /* 0x1a2 */, msg_buffer);
         }
     }
@@ -731,10 +731,10 @@ namespace CMBTDRW1 {
                 int16_t hov_ship = MOX::combat_grid[hov_grid_x + MOX::cur_combat_x][hov_grid_y + MOX::cur_combat_y];
 
                 if (MOX::ship_status_display != 0) {
-                    Draw_Special_Status_Display();
+                    Draw_Special_Status_Display(owner);
                 } else {
                     if (hovered_missile > -1) {
-                        Draw_Weapon_Status_Display(world, -1, hovered_missile);
+                        Draw_Weapon_Status_Display(owner, -1, hovered_missile);
                         graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                         fonts::Set_Font_Style_Shadow_Down(1, &MOX::combat_green);
                         fonts::Set_Outline_Color(0, 0);
@@ -742,11 +742,11 @@ namespace CMBTDRW1 {
                         char* weapon_name = TECHDATA::weapons[MOX::missile[hovered_missile].type].name;
                         BILL::Squeeze_Print_Centered(445, 365, weapon_name, 89);
 
-                        CMBTMIS::Draw_Missile_Status(world, 401, 379, hovered_missile);
+                        CMBTMIS::Draw_Missile_Status(owner, 401, 379, hovered_missile);
                         new_last_ship_status = -1;
                     } else {
                         if ((ptr_img == 12 || ptr_img == 1) && hov_ship != -1 && hov_ship < MOX::combat_total_ship_count) {
-                            Draw_Weapon_Status_Display(world, hov_ship, -1);
+                            Draw_Weapon_Status_Display(owner, hov_ship, -1);
                             if (hov_ship != MOX::last_ship_status) {
                                 if (MOX::combat_data[hov_ship].unit_status == 0) {
                                     video::Set_Page_Back();
@@ -758,9 +758,9 @@ namespace CMBTDRW1 {
                                     strlcpy(ship_name, MOX::combat_data[hov_ship].name, sizeof(ship_name));
                                     BILL::Squeeze_Print_Centered(445, 362, ship_name, 89);
 
-                                    Draw_Ship_Status(world, 400, 376, hov_ship);
+                                    Draw_Ship_Status(owner, 400, 376, hov_ship);
                                     Draw_Grey_Damage_Bars(world, 400, 376, hov_ship);
-                                    Draw_Crew_Level_Stars(hov_ship, 401, 379);
+                                    Draw_Crew_Level_Stars(owner, hov_ship, 401, 379);
 
                                     if (page_flag == 1) {
                                         video::Set_Page_Off();
@@ -770,7 +770,7 @@ namespace CMBTDRW1 {
                                     video::Set_Page_Back();
                                     graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                                     graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                                    Draw_Internals_Display(401, 379);
+                                    Draw_Internals_Display(owner, 401, 379);
 
                                     if (page_flag == 1) {
                                         video::Set_Page_Off();
@@ -781,10 +781,10 @@ namespace CMBTDRW1 {
                         } else {
                             if (MOX::last_ship_status != 666 /* 0x29A */) {
                                 video::Set_Page_Back();
-                                Draw_Weapon_Status_Display(world, -1, -1);
+                                Draw_Weapon_Status_Display(owner, -1, -1);
                                 graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                                 graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                                Draw_Internals_Display(401, 379);
+                                Draw_Internals_Display(owner, 401, 379);
 
                                 if (page_flag == 1) {
                                     video::Set_Page_Off();
@@ -798,13 +798,13 @@ namespace CMBTDRW1 {
                 if (MOX::last_ship_status != 666 /* 0x29A */) {
                     video::Set_Page_Back();
                     if (MOX::ship_status_display == 0) {
-                        Draw_Weapon_Status_Display(world, -1, -1);
+                        Draw_Weapon_Status_Display(owner, -1, -1);
                     } else {
-                        Draw_Special_Status_Display();
+                        Draw_Special_Status_Display(owner);
                     }
                     graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
                     graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-                    Draw_Internals_Display(401, 379);
+                    Draw_Internals_Display(owner, 401, 379);
 
                     if (page_flag == 1) {
                         video::Set_Page_Off();
@@ -1108,15 +1108,15 @@ namespace CMBTDRW1 {
             CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
             if (MOX::ship_status_display == 0) {
-                CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
+                CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
             } else {
-                CMBTDRW1::Draw_Special_Status_Display();
+                CMBTDRW1::Draw_Special_Status_Display(owner);
             }
 
             graphics::Interlaced_Fill(0x191, 0x16a, 0x1e9, 0x176, 0, 199 /* 0xc7 */);
             graphics::Interlaced_Fill(0x191, 0x17b, 0x1e8, 0x1d3, 0, 199 /* 0xc7 */);
 
-            CMBTDRW1::Draw_Internals_Display(0x191, 0x17b);
+            CMBTDRW1::Draw_Internals_Display(owner, 0x191, 0x17b);
             MOX::last_ship_status = 666 /* 0x29a */;
 
             video::Copy_Back_To_Off();
@@ -1126,7 +1126,7 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Draw_Crew_Level_Stars(int16_t ship_idx, int16_t x, int16_t y) {
+    void Draw_Crew_Level_Stars(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y) {
         int16_t current_x;
         int16_t counter;
         char buffer[80];
@@ -1146,7 +1146,7 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style(2, &MOX::combat_green);
 
         if (MOX::combat_data[ship_idx].officer_id != game::NO_LEADER) {
-            KEN::Ken_Get_Text_Message(86, buffer, 80);
+            KEN::Ken_Get_Text_Message(owner, 86, buffer, 80);
             fonts::Print_Right(x + 87, y + 2, buffer);
         }
     }
@@ -1245,9 +1245,9 @@ namespace CMBTDRW1 {
 
         if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count) {
             if (MOX::ship_status_display == 0) {
-                CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
+                CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
             } else {
-                CMBTDRW1::Draw_Special_Status_Display();
+                CMBTDRW1::Draw_Special_Status_Display(owner);
             }
         }
 
@@ -1255,7 +1255,7 @@ namespace CMBTDRW1 {
         graphics::Interlaced_Fill(0x191, 0x17b, 0x1e8, 0x1d3, 0x0, 199 /* 0xc7 */);
 
         if (MOX::cur_ship >= 0 && MOX::cur_ship < MOX::combat_total_ship_count) {
-            CMBTDRW1::Draw_Internals_Display(0x191, 0x17b);
+            CMBTDRW1::Draw_Internals_Display(owner, 0x191, 0x17b);
         }
         MOX::last_ship_status = 666 /* 0x29a */;
 
@@ -1363,9 +1363,9 @@ namespace CMBTDRW1 {
         CMBTDRW1::Full_Draw_Combat_Screen(owner);
 
         if (MOX::ship_status_display == 0) {
-            CMBTDRW1::Draw_Weapon_Status_Display(owner.world, -1, -1);
+            CMBTDRW1::Draw_Weapon_Status_Display(owner, -1, -1);
         } else {
-            CMBTDRW1::Draw_Special_Status_Display();
+            CMBTDRW1::Draw_Special_Status_Display(owner);
         }
 
         CMBTDRW1::Draw_Main_Combat_Screen(owner);
@@ -1595,7 +1595,8 @@ namespace CMBTDRW1 {
         return combined_result;
     }
 
-    void Scroll_Draw_Combat_Screen(const game::s_game_state& world) {
+    void Scroll_Draw_Combat_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         graphics::Set_Window(0, 0, 639, 350);
         video::Clip_On();
 
@@ -1679,13 +1680,13 @@ namespace CMBTDRW1 {
 
         if (MOX::last_ship_status != 666 /* 0x29a */) {
             if (MOX::ship_status_display == 0) {
-                Draw_Weapon_Status_Display(world, -1, -1);
+                Draw_Weapon_Status_Display(owner, -1, -1);
             } else {
-                Draw_Special_Status_Display();
+                Draw_Special_Status_Display(owner);
             }
             graphics::Interlaced_Fill(401, 362, 489, 374, 0, 199);
             graphics::Interlaced_Fill(401, 379, 488, 467, 0, 199);
-            Draw_Internals_Display(401, 379);
+            Draw_Internals_Display(owner, 401, 379);
         }
 
         if (MOX::order_info_flag == 0) {
@@ -1775,7 +1776,8 @@ namespace CMBTDRW1 {
      * It combines the world-to-screen coordinate transformation (multiplied by 20)
      * with local ship-specific centering offsets.
      */
-    void Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx) {
+    void Draw_Ship_Status(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx) {
+        const auto& world = owner.world;
         if (x < 0x14) {
             graphics::Fill(0xf, 0x17b, 0x66, 0x1c5, 0);
             s_animation_header* anim = (s_animation_header*)buffer::Buffer_Reload("combat.lbx", 0x2d, MOX::global_cache_seg);
@@ -1796,7 +1798,7 @@ namespace CMBTDRW1 {
                 char value_text[12];
 
                 fonts::Set_Font_Style(0, &MOX::combat_green);
-                KEN::Ken_Get_Text_Message(0, combat_text_segment, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0, combat_text_segment, 0x50);
                 strlcpy(colony_status_text, combat_text_segment, sizeof(colony_status_text));
 
                 if (MOX::cmbt_colony_id == game::NO_COLONY) {
@@ -1809,14 +1811,14 @@ namespace CMBTDRW1 {
                 strlcat(colony_status_text, "  ", sizeof(colony_status_text));
                 if (MOX::cmbt_colony_id != game::NO_COLONY) {
                     if (world.colonies.at(MOX::cmbt_colony_id).military[1] > 0) {
-                        KEN::Ken_Get_Text_Message(1, combat_text_segment, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 1, combat_text_segment, 0x50);
                         strlcat(colony_status_text, combat_text_segment, sizeof(colony_status_text));
                         snprintf(value_text, sizeof(value_text), "%i", world.colonies.at(MOX::cmbt_colony_id).military[1]);
                         strlcat(colony_status_text, value_text, sizeof(colony_status_text));
                         strlcat(colony_status_text, "  ", sizeof(colony_status_text));
                     }
                     if (world.colonies.at(MOX::cmbt_colony_id).military[0] > 0) {
-                        KEN::Ken_Get_Text_Message(2, combat_text_segment, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 2, combat_text_segment, 0x50);
                         strlcat(colony_status_text, combat_text_segment, sizeof(colony_status_text));
                         snprintf(value_text, sizeof(value_text), "%i", world.colonies.at(MOX::cmbt_colony_id).military[0]);
                         strlcat(colony_status_text, value_text, sizeof(colony_status_text));
@@ -2071,7 +2073,7 @@ namespace CMBTDRW1 {
                 fonts::Set_Font_Style_Shadow_Down(1, &shadow_color);
 
                 char disabled_ship_text[80];
-                KEN::Ken_Get_Text_Message(0x47, disabled_ship_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x47, disabled_ship_text, 0x50);
                 fonts::Print_Centered(x + 45, y + 70, disabled_ship_text);
             }
         }
@@ -2647,8 +2649,8 @@ namespace CMBTDRW1 {
         }
     }
 
-    static void Copy_Crew_Quality_Without_Parenthetical(char* out_text, size_t out_text_size, int32_t crew_quality) {
-        strlcpy(out_text, CMBTDRW1::Crew_Quality_String(crew_quality), out_text_size);
+    static void Copy_Crew_Quality_Without_Parenthetical(game::s_game& owner, char* out_text, size_t out_text_size, int32_t crew_quality) {
+        strlcpy(out_text, CMBTDRW1::Crew_Quality_String(owner, crew_quality), out_text_size);
         char* paren = strchr(out_text, '(');
         if (paren != nullptr) {
             *paren = '\0';
@@ -2802,7 +2804,7 @@ namespace CMBTDRW1 {
             text_colors.colors[6] = CMBTDRW1::green[4];
             text_colors.colors[7] = CMBTDRW1::green[4];
 
-            CMBTDRW1::Draw_Ship_Status(world, (int16_t)(view_x + 0x0A), (int16_t)(view_y + 0x18), MOX::ship_data_id);
+            CMBTDRW1::Draw_Ship_Status(owner, (int16_t)(view_x + 0x0A), (int16_t)(view_y + 0x18), MOX::ship_data_id);
 
             player_idx = factions::Legacy_Code(MOX::global_combat_data.owner);
             if (player_idx < 9) {
@@ -2892,7 +2894,7 @@ namespace CMBTDRW1 {
 
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
 
-        KEN::Ken_Get_Text_Message(8, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 8, message_text, 0x50);
         row_y = static_cast<int16_t>(view_y + 0x1A);
         fonts::Print_Centered(view_x + 0xA7, row_y, message_text);
 
@@ -2909,21 +2911,21 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
 
         row_y = static_cast<int16_t>(row_y + 0x0F);
-        KEN::Ken_Get_Text_Message(9, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 9, message_text, 0x50);
         fonts::Print(view_x + 0x6F, row_y, message_text);
 
         Build_Signed_Bonus_String(line_text, sizeof(line_text), MOX::global_combat_data.tac_val_attack);
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
         row_y = static_cast<int16_t>(row_y + 0x0C);
-        KEN::Ken_Get_Text_Message(10, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 10, message_text, 0x50);
         fonts::Print(view_x + 0x6F, row_y, message_text);
 
         Build_Signed_Bonus_String(line_text, sizeof(line_text), MOX::global_combat_data.tac_val_defense);
         fonts::Print_Right(view_x + 0xD6, row_y, line_text);
 
         row_y = static_cast<int16_t>(row_y + 0x0C);
-        KEN::Ken_Get_Text_Message(11, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 11, message_text, 0x50);
         fonts::Print(view_x + 0x6F, row_y, message_text);
 
         snprintf(line_text, sizeof(line_text), "%d%s", static_cast<int32_t>(MOX::global_combat_data.tac_val_evade), "%");
@@ -2931,7 +2933,7 @@ namespace CMBTDRW1 {
 
         if (static_cast<uint8_t>(factions::Legacy_Code(MOX::global_combat_data.owner)) < NONPLAYER_SHIP_TYPE_GUARDIAN) {
             fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
-            Copy_Crew_Quality_Without_Parenthetical(
+            Copy_Crew_Quality_Without_Parenthetical(owner,
                 line_text,
                 sizeof(line_text),
                 static_cast<int32_t>(MOX::global_combat_data.crew_quality));
@@ -2940,7 +2942,7 @@ namespace CMBTDRW1 {
 
         row_y = static_cast<int16_t>(row_y + 0x20);
         if (!is_planet && MOX::global_combat_data.marine_count != 0xFF) {
-            KEN::Ken_Get_Text_Message(12, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 12, message_text, 0x50);
             fonts::Print(view_x + 0x6F, row_y, message_text);
             fonts::Print_Integer_Right(
                 view_x + 0xD6,
@@ -2961,7 +2963,7 @@ namespace CMBTDRW1 {
             fonts::Set_Font_Style_Shadow_Down(4, &damaged_colors);
             fonts::Set_Outline_Color(0, 1);
 
-            KEN::Ken_Get_Text_Message(13, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 13, message_text, 0x50);
             fonts::Print(left_panel_x, view_y + 0x03, message_text);
             fonts::Print_Right(view_x + 0x143, view_y + 0x03, message_text);
         }
@@ -2976,7 +2978,7 @@ namespace CMBTDRW1 {
 
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
 
-        KEN::Ken_Get_Text_Message(
+        KEN::Ken_Get_Text_Message(owner,
             uses_standard_layout ? 14 : 0x57,
             message_text,
             0x50);
@@ -3001,7 +3003,7 @@ namespace CMBTDRW1 {
         if (uses_standard_layout) {
             fonts::Print(right_panel_x, row_y, TECHDATA::armor[MOX::global_combat_data.armor_type].name);
         } else {
-            KEN::Ken_Get_Text_Message(0x58, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 0x58, message_text, 0x50);
             fonts::Print(right_panel_x, row_y, message_text);
         }
 
@@ -3026,7 +3028,7 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
 
         if (uses_standard_layout) {
-            KEN::Ken_Get_Text_Message(15, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 15, message_text, 0x50);
             const int32_t ftl_speed = is_planet ? 0 : Ship_View_FTL_Speed(world, MOX::global_combat_data);
             snprintf(
                 line_text,
@@ -3039,7 +3041,7 @@ namespace CMBTDRW1 {
         }
 
         if (!is_planet) {
-            KEN::Ken_Get_Text_Message(0x59, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 0x59, message_text, 0x50);
             snprintf(
                 line_text,
                 sizeof(line_text),
@@ -3058,7 +3060,7 @@ namespace CMBTDRW1 {
                     TECHDATA::armor[best_armor].ships_bonus)),
                 " ",
                 [&]() -> const char* {
-                    KEN::Ken_Get_Text_Message(16, message_text, 0x50);
+                    KEN::Ken_Get_Text_Message(owner, 16, message_text, 0x50);
                     return message_text;
                 }());
         }
@@ -3069,7 +3071,7 @@ namespace CMBTDRW1 {
             row_y = static_cast<int16_t>(row_y + 0x0C);
         }
 
-        KEN::Ken_Get_Text_Message(17, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 17, message_text, 0x50);
         snprintf(
             line_text,
             sizeof(line_text),
@@ -3081,7 +3083,7 @@ namespace CMBTDRW1 {
 
         if (uses_standard_layout) {
             if (is_planet) {
-                KEN::Ken_Get_Text_Message(0x14, line_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x14, line_text, 0x50);
                 fonts::Print(
                     right_value_x + fonts::Get_String_Width("^ "),
                     row_y,
@@ -3108,7 +3110,7 @@ namespace CMBTDRW1 {
                     }
                 }
 
-                KEN::Ken_Get_Text_Message(0x5B, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x5B, message_text, 0x50);
                 snprintf(
                     line_text,
                     sizeof(line_text),
@@ -3125,7 +3127,7 @@ namespace CMBTDRW1 {
 
         if (uses_standard_layout) {
             fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
-            KEN::Ken_Get_Text_Message(0x15, message_text, 0x50);
+            KEN::Ken_Get_Text_Message(owner, 0x15, message_text, 0x50);
             fonts::Print(left_panel_x, row_y, message_text);
 
             fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
@@ -3192,7 +3194,7 @@ namespace CMBTDRW1 {
 
             fonts::Set_Font_Style_Shadow_Down(1, &text_colors);
             if (MOX::global_combat_data.computer_current_hits > 0) {
-                KEN::Ken_Get_Text_Message(0x16, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x16, message_text, 0x50);
                 snprintf(
                     line_text,
                     sizeof(line_text),
@@ -3201,7 +3203,7 @@ namespace CMBTDRW1 {
                         TECHDATA::computers[MOX::global_combat_data.computer_type].bonus));
                 fonts::Print(left_value_x, row_y, line_text);
             } else {
-                KEN::Ken_Get_Text_Message(0x17, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x17, message_text, 0x50);
                 fonts::Print(left_value_x, row_y, message_text);
             }
 
@@ -3227,7 +3229,7 @@ namespace CMBTDRW1 {
                     Weakest_Shield_Arc(),
                     maximum);
             } else {
-                KEN::Ken_Get_Text_Message(0x18, message_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x18, message_text, 0x50);
                 int32_t shield_strength = MOX::global_combat_data.shield_arc_max;
                 if (is_planet) {
                     if (factions::Legacy_Code(MOX::global_combat_data.owner) == NONPLAYER_SHIP_TYPE_ANTARAN) {
@@ -3252,13 +3254,13 @@ namespace CMBTDRW1 {
         }
 
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
-        KEN::Ken_Get_Text_Message(0x19, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x19, message_text, 0x50);
         fonts::Print(left_panel_x, row_y, message_text);
 
-        KEN::Ken_Get_Text_Message(0x1A, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x1A, message_text, 0x50);
         fonts::Print(left_panel_x + 0x96, row_y, message_text);
 
-        KEN::Ken_Get_Text_Message(0x1B, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x1B, message_text, 0x50);
         fonts::Print(left_panel_x + 0xC8, row_y, message_text);
 
         graphics::Interlaced_Fill(
@@ -3291,19 +3293,19 @@ namespace CMBTDRW1 {
                 strlcpy(arc_text, " (", sizeof(arc_text));
                 switch (weapon_arc) {
                     case WEAPON_FIRING_ARC_FORWARD:
-                        KEN::Ken_Get_Text_Message(3, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 3, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_FORWARD_EXTENDED:
-                        KEN::Ken_Get_Text_Message(4, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 4, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_BACK_EXTENDED:
-                        KEN::Ken_Get_Text_Message(6, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 6, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_REAR:
-                        KEN::Ken_Get_Text_Message(5, message_text, 0x50);
+                        KEN::Ken_Get_Text_Message(owner, 5, message_text, 0x50);
                         strlcat(arc_text, message_text, sizeof(arc_text));
                         break;
                     case WEAPON_FIRING_ARC_ALL_SECTORS:
@@ -3336,7 +3338,7 @@ namespace CMBTDRW1 {
                             const int16_t ammo_box_x = static_cast<int16_t>(left_panel_x + 0x99);
 
                             if (slot.ammo == 0) {
-                                KEN::Ken_Get_Text_Message(0x1C, message_text, 0x50);
+                                KEN::Ken_Get_Text_Message(owner, 0x1C, message_text, 0x50);
                                 fonts::Print(ammo_box_x, row_y, message_text);
                             } else {
                                 int16_t box_x = ammo_box_x;
@@ -3364,7 +3366,7 @@ namespace CMBTDRW1 {
                 }
 
                 if (slot.specials == 0) {
-                    KEN::Ken_Get_Text_Message(0x1D, message_text, 0x50);
+                    KEN::Ken_Get_Text_Message(owner, 0x1D, message_text, 0x50);
                     fonts::Print(left_panel_x + 0xCB, row_y, message_text);
                 } else {
                     uint16_t mod_bits = slot.specials;
@@ -3390,7 +3392,7 @@ namespace CMBTDRW1 {
         fonts::Set_Font_Style_Shadow_Down(2, &heading_colors);
         row_y = static_cast<int16_t>(row_y + 0x07);
 
-        KEN::Ken_Get_Text_Message(0x1E, message_text, 0x50);
+        KEN::Ken_Get_Text_Message(owner, 0x1E, message_text, 0x50);
         fonts::Print(left_panel_x, row_y, message_text);
 
         row_y = static_cast<int16_t>(row_y + 0x10);
@@ -3438,34 +3440,34 @@ namespace CMBTDRW1 {
         animate::Draw(view_x - 0x09, view_y - 0x09, (s_animation_header*)MOX::scan_ship_seg);
     }
 
-    char* __cdecl Crew_Quality_String(int16_t crew_quality) {
+    char* Crew_Quality_String(game::s_game& owner, int16_t crew_quality) {
         char format_text[80];
 
         MOX::temp_string[0] = '\0';
 
         switch (crew_quality) {
             case CREW_QUALITY_GREEN:
-                KEN::Ken_Get_Text_Message(0x1f, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x1f, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 0);
                 return MOX::temp_string;
 
             case CREW_QUALITY_REGULAR:
-                KEN::Ken_Get_Text_Message(0x20, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x20, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 100);
                 return MOX::temp_string;
 
             case CREW_QUALITY_VETERAN:
-                KEN::Ken_Get_Text_Message(0x21, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x21, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 200);
                 return MOX::temp_string;
 
             case CREW_QUALITY_ELITE:
-                KEN::Ken_Get_Text_Message(0x22, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x22, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 300);
                 return MOX::temp_string;
 
             case CREW_QUALITY_ULTRA_ELITE:
-                KEN::Ken_Get_Text_Message(0x23, format_text, 0x50);
+                KEN::Ken_Get_Text_Message(owner, 0x23, format_text, 0x50);
                 snprintf(MOX::temp_string, sizeof(MOX::temp_string), format_text, 300);
                 break;
 

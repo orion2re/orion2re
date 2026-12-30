@@ -19,14 +19,14 @@ namespace CMBTDRW1 {
 
     void __cdecl Draw_Board_Popup();
 
-    void __cdecl Draw_Internals_Display(int16_t x_off, int16_t y_off);
+    void Draw_Internals_Display(game::s_game& owner, int16_t x_off, int16_t y_off);
     void Full_Draw_Combat_Screen(game::s_game& owner);
     /** Highlights reachable combat-grid cells for the currently selected ship. */
     void __cdecl Draw_Legal_Boxes();
     /** Draws the compact status panel for the given ship or planet at the requested panel position. */
-    void Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
+    void Draw_Ship_Status(game::s_game& owner, int16_t x, int16_t y, int16_t ship_idx);
     void Draw_Grey_Damage_Bars(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
-    void __cdecl Draw_Crew_Level_Stars(int16_t ship_idx, int16_t x, int16_t y);
+    void Draw_Crew_Level_Stars(game::s_game& owner, int16_t ship_idx, int16_t x, int16_t y);
     void Draw_Reduced_Combat_Map(const game::s_game_state& world);
     void Draw_Current_Ship_Blip(const game::s_game_state& world);
 
@@ -48,9 +48,9 @@ namespace CMBTDRW1 {
     void Draw_Shield_Arcs(const game::s_game_state& world);
 
     /** Draws the current weapon list, highlighting legality against the hovered ship or missile target. */
-    void Draw_Weapon_Status_Display(const game::s_game_state& world, int16_t target_ship_idx, int16_t target_missile_idx);
+    void Draw_Weapon_Status_Display(game::s_game& owner, int16_t target_ship_idx, int16_t target_missile_idx);
 
-    void __cdecl Draw_Special_Status_Display();
+    void Draw_Special_Status_Display(game::s_game& owner);
 
     void Draw_Main_Combat_Screen(game::s_game& owner);
 
@@ -62,7 +62,7 @@ namespace CMBTDRW1 {
 
     void Display_Combat_View_Ship(game::s_game& owner, int16_t ship_idx);
 
-    void Scroll_Draw_Combat_Screen(const game::s_game_state& world);
+    void Scroll_Draw_Combat_Screen(game::s_game& owner);
 
     void __cdecl Create_Ship_Darken_Map();
 
@@ -104,5 +104,5 @@ namespace CMBTDRW1 {
 
     void Remap_Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y);
 
-    char* __cdecl Crew_Quality_String(int16_t crew_quality);
+    char* Crew_Quality_String(game::s_game& owner, int16_t crew_quality);
 } // namespace CMBTDRW1
