@@ -27,7 +27,7 @@ namespace SCIENCE {
         void* animation_buffer = allocate::Allocate_First_Block(MOX::screen_seg, 0x7C830);
         file_ani::Set_File_Animation_Buffer(animation_buffer);
 
-        JIM::Get_Text_Message("billtext.lbx", 3, text_buffer, sizeof(text_buffer));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 3, text_buffer, sizeof(text_buffer));
         const auto planet = world.planets.find(id);
         const int16_t star = planet == world.planets.end() ? -1 : game::Star_Row(world, planet->second.star_id);
         JIM::Decode_Text_Message(owner.world, text_buffer, game::NO_PLAYER, star, -1, -1, game::NO_PLAYER, -1, TECH_FIELD_INVALID, sizeof(text_buffer), id);
@@ -55,7 +55,7 @@ namespace SCIENCE {
         allocate::Push_Block(MOX::screen_seg);
         void* animation_block = allocate::Allocate_First_Block(MOX::screen_seg, 0x7C830);
         file_ani::Set_File_Animation_Buffer(animation_block);
-        JIM::Get_Text_Message("billtext.lbx", 0, message_text, sizeof(message_text));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0, message_text, sizeof(message_text));
         JIM::Decode_Text_Name_And_Tech(owner.world, message_text, MOX::local_player, tech_idx, sizeof(message_text));
         snprintf(
             scientist_animation,
@@ -102,7 +102,7 @@ namespace SCIENCE {
         allocate::Push_Block(MOX::screen_seg);
         animation_block = allocate::Allocate_First_Block(MOX::screen_seg, 0x7C830);
         file_ani::Set_File_Animation_Buffer(animation_block);
-        JIM::Get_Text_Message("billtext.lbx", 2, message_text, sizeof(message_text));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 2, message_text, sizeof(message_text));
         JIM::Decode_Text_Tech_And_Other_Name(owner.world, message_text, MOX::local_player, tech_idx, victim, sizeof(message_text));
         spy_anim = BILL::Cache_Player_Spy_Anim(owner.world);
         SCIENCE::Science_Room(owner, spy_anim, 1, &discovered_tech, message_text);
@@ -183,7 +183,7 @@ namespace SCIENCE {
         bitmap::Draw_Bitmap_To_Mouse(0, 0, (s_animation_header*)SCIENCE::science_mouse_bitmap, 0);
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
 
-        JIM::Get_Text_Message("billtext.lbx", 4, bill_text, sizeof(bill_text));
+        JIM::Get_Text_Message(owner, "billtext.lbx", 4, bill_text, sizeof(bill_text));
 
         buffer::Buffer_Reload("SCIENCE.LBX", 1, MOX::global_cache_seg);
         palette::Set_Palette_Changes(0, 0xFF);
@@ -419,7 +419,7 @@ namespace SCIENCE {
             }
 
             if (researched_tech_count != 0) {
-                JIM::Get_Text_Message("billtext.lbx", 1, decoded_text, 0xFA);
+                JIM::Get_Text_Message(owner, "billtext.lbx", 1, decoded_text, 0xFA);
                 JIM::Decode_Text_Field(owner.world, decoded_text, research_field, 0xFA);
 
                 snprintf(

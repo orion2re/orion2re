@@ -228,9 +228,9 @@ namespace raceopt {
         RUSS::Mox_Sync_Update(owner);
         ERIC::Fast_Fade_In(owner);
 
-        KEN::Ken_Get_Text_Message(77, message_line, sizeof(message_line));
+        KEN::Ken_Get_Text_Message(owner, 77, message_line, sizeof(message_line));
         strlcpy(message_text, message_line, sizeof(message_text));
-        KEN::Ken_Get_Text_Message(78, message_line, sizeof(message_line));
+        KEN::Ken_Get_Text_Message(owner, 78, message_line, sizeof(message_line));
         strlcat(message_text, message_line, sizeof(message_text));
         GENDRAW::Message_Box(owner, message_text);
 
@@ -252,7 +252,7 @@ namespace raceopt {
                     int choice = i % 4;
 
                     if (group == 1 && option_toggle[9] == 1) {
-                        KEN::Ken_Get_Text_Message(73, message_text, 120);
+                        KEN::Ken_Get_Text_Message(owner, 73, message_text, 120);
                         GENDRAW::Warning_Box(owner, message_text);
                         video::Set_Page_Back();
                         Draw_Race_Option_Background();
@@ -269,7 +269,7 @@ namespace raceopt {
                             int cost_idx = i + (-3 - i) / 4;
                             if (Pick_Cost_From_Ui_Index(cost_idx) + negative_picks <
                                 pick_rules.negative_limit) {
-                                KEN::Ken_Get_Text_Message(74, message_text, 80);
+                                KEN::Ken_Get_Text_Message(owner, 74, message_text, 80);
                                 GENDRAW::Warning_Box(owner, message_text);
                                 video::Set_Page_Back();
                                 Draw_Race_Option_Background();
@@ -304,7 +304,7 @@ namespace raceopt {
                     } else {
                         Calculate_EM_Picks();
                         if (negative_picks < pick_rules.negative_limit) {
-                            KEN::Ken_Get_Text_Message(74, message_text, 80);
+                            KEN::Ken_Get_Text_Message(owner, 74, message_text, 80);
                             GENDRAW::Warning_Box(owner, message_text);
                             video::Set_Page_Back();
                             Draw_Race_Option_Background();
@@ -339,7 +339,7 @@ namespace raceopt {
 
             if (accept == input) {
                 if (picks < 0) {
-                    KEN::Ken_Get_Text_Message(75, message_text, 80);
+                    KEN::Ken_Get_Text_Message(owner, 75, message_text, 80);
                     GENDRAW::Warning_Box(owner, message_text);
                     video::Set_Page_Back();
                     Draw_Race_Option_Background();

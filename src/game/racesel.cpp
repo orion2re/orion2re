@@ -227,7 +227,7 @@ namespace RACESEL {
                         (MOX::game_type == 0 || MOX::game_type == 1) ? 1 : NETSTART::Request_Race(owner, (uint8_t)i);
 
                     if (!can_request) {
-                        KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
+                        KEN::Ken_Get_Text_Message(owner, 72, msg_buffer, sizeof(msg_buffer));
                         GENDRAW::Message_Box(owner, msg_buffer);
                         video::Set_Page_Back();
                         auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
@@ -374,7 +374,7 @@ namespace RACESEL {
 
                     if (!can_request) {
                         fclose(race_file);
-                        KEN::Ken_Get_Text_Message(72, msg_buffer, sizeof(msg_buffer));
+                        KEN::Ken_Get_Text_Message(owner, 72, msg_buffer, sizeof(msg_buffer));
                         GENDRAW::Message_Box(owner, msg_buffer);
                         video::Set_Page_Back();
                         auto anim = (s_animation_header*)buffer::Buffer_Reload("RACEOPT.LBX", 0, MOX::global_cache_seg);
@@ -491,7 +491,7 @@ namespace RACESEL {
                         int16_t selected_group = static_cast<int16_t>(group_button_index / 4);
 
                         if (selected_group == 1 && raceopt::option_toggle[9] == 1) {
-                            KEN::Ken_Get_Text_Message(0x49, warning_text, sizeof(warning_text));
+                            KEN::Ken_Get_Text_Message(owner, 0x49, warning_text, sizeof(warning_text));
                             GENDRAW::Warning_Box(owner, warning_text);
                             video::Set_Page_Back();
                             raceopt::Draw_Race_Option_Background();
@@ -514,7 +514,7 @@ namespace RACESEL {
                                     static_cast<int32_t>(raceopt::negative_picks);
 
                                 if (pick_total < raceopt::pick_rules.negative_limit) {
-                                    KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
+                                    KEN::Ken_Get_Text_Message(owner, 0x4A, warning_text, sizeof(warning_text));
                                     GENDRAW::Warning_Box(owner, warning_text);
                                     video::Set_Page_Back();
                                     raceopt::Draw_Race_Option_Background();
@@ -544,7 +544,7 @@ namespace RACESEL {
                                 static_cast<int32_t>(raceopt::negative_picks);
 
                             if (pick_total < raceopt::pick_rules.negative_limit) {
-                                KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
+                                KEN::Ken_Get_Text_Message(owner, 0x4A, warning_text, sizeof(warning_text));
                                 GENDRAW::Warning_Box(owner, warning_text);
                                 video::Set_Page_Back();
                                 raceopt::Draw_Race_Option_Background();
@@ -572,7 +572,7 @@ namespace RACESEL {
                             raceopt::Calculate_Picks();
 
                             if (raceopt::negative_picks < raceopt::pick_rules.negative_limit) {
-                                KEN::Ken_Get_Text_Message(0x4A, warning_text, sizeof(warning_text));
+                                KEN::Ken_Get_Text_Message(owner, 0x4A, warning_text, sizeof(warning_text));
                                 GENDRAW::Warning_Box(owner, warning_text);
                                 video::Set_Page_Back();
                                 raceopt::Draw_Race_Option_Background();
@@ -630,7 +630,7 @@ namespace RACESEL {
 
                 if (input_id == raceopt::accept) {
                     if (raceopt::picks < 0) {
-                        KEN::Ken_Get_Text_Message(0x4B, warning_text, sizeof(warning_text));
+                        KEN::Ken_Get_Text_Message(owner, 0x4B, warning_text, sizeof(warning_text));
                         GENDRAW::Warning_Box(owner, warning_text);
                         video::Set_Page_Back();
                         raceopt::Draw_Race_Option_Background();
@@ -759,7 +759,7 @@ namespace RACESEL {
         string_overrides::Apply_String("RACENAME.LBX", name_index + 1, temp_ruler_name, sizeof(original_name));
         strlcpy(original_name, RACESEL::temp_ruler_name, sizeof(original_name));
 
-        KEN::Ken_Get_Text_Message(0x6A, popup_text, sizeof(popup_text));
+        KEN::Ken_Get_Text_Message(owner, 0x6A, popup_text, sizeof(popup_text));
 
         const int16_t center_y = namestar::Star_Name_Popup_Screen_Center_Y();
         const int16_t center_x = namestar::Star_Name_Popup_Screen_Center_X();
@@ -879,7 +879,7 @@ namespace RACESEL {
                         *selected_color = static_cast<uint8_t>(flag_index);
                         RACESEL::color_flag[flag_index] = 1;
                     } else {
-                        KEN::Ken_Get_Text_Message(0x69, message_text, sizeof(message_text));
+                        KEN::Ken_Get_Text_Message(owner, 0x69, message_text, sizeof(message_text));
                         GENDRAW::Message_Box(owner, message_text);
                     }
                 }

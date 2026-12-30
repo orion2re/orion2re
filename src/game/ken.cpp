@@ -121,6 +121,14 @@ namespace KEN {
         }
     }
 
+    void Ken_Get_Text_Message(game::s_game& owner, int32_t msg_index, char* buffer, int16_t message_arg) {
+        if (msg_index >= 0x50) {
+            JIM::Get_Text_Message(owner, "KENTEXT1.LBX", (int16_t)(msg_index - 0x50), buffer, message_arg);
+        } else {
+            JIM::Get_Text_Message(owner, "KENTEXT.LBX", (int16_t)msg_index, buffer, message_arg);
+        }
+    }
+
     void Init_NPC_Personalities_Objectives_Themes(game::s_game_state& state) {
         for (int i = 0; i < state.player_count; i++) {
             auto& player = state.players[i];

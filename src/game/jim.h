@@ -49,6 +49,7 @@ namespace JIM {
      * @param max_len Capacity of dest, including the terminator.
      */
     void __cdecl Get_Text_Message(const char* filename, int16_t message_index, char* dest, int16_t max_len);
+    void Get_Text_Message(game::s_game& owner, const char* filename, int16_t message_index, char* dest, int16_t max_len);
     void Read_Text_Message(const char* filename, int16_t message_index, char* dest, int16_t max_len, uint8_t language);
 
     void Decode_Text_Name_And_Tech(const game::s_game_state& world, char* buffer, game::id_player player, int16_t tech_idx, int16_t max_len);

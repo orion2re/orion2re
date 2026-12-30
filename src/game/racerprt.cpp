@@ -67,17 +67,17 @@ namespace RACERPRT {
         }
 
         if (num_alliances == 0) {
-            JIM::Get_Text_Message("billtext.lbx", 0x1D, alliance_race_list, 0x28);
+            JIM::Get_Text_Message(owner, "billtext.lbx", 0x1D, alliance_race_list, 0x28);
             strlcat(alliance_race_list, string::s_Newline, sizeof(alliance_race_list));
         }
         if (num_wars == 0) {
-            JIM::Get_Text_Message("billtext.lbx", 0x1E, war_race_list, 0x28);
+            JIM::Get_Text_Message(owner, "billtext.lbx", 0x1E, war_race_list, 0x28);
             strlcat(war_race_list, string::s_Newline, sizeof(war_race_list));
         }
 
         RUSS::Mox_Update(owner);
-        JIM::Get_Text_Message("billtext.lbx", 0x1F, spy_status_text, 0x28);
-        JIM::Get_Text_Message("billtext.lbx", 0x20, war_heading_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x1F, spy_status_text, 0x28);
+        JIM::Get_Text_Message(owner, "billtext.lbx", 0x20, war_heading_text, 0x28);
         RUSS::Mox_Update(owner);
 
         /* fmtpara: '\n' inserts paragraph breaks between the treaty headings and their race-name lists. */
@@ -115,14 +115,14 @@ namespace RACERPRT {
 
             if (spy_count == 0) {
                 fonts::Set_Font_Style(3, &RACERPRT::report_normal_color);
-                JIM::Get_Text_Message("billtext.lbx", 0x1C, spy_status_text, 0x28);
+                JIM::Get_Text_Message(owner, "billtext.lbx", 0x1C, spy_status_text, 0x28);
             } else {
                 RACESCRN::Draw_Icon_Group(&spy_icon_group);
                 fonts::Set_Font_Style(2, &RACERPRT::report_normal_color);
                 if (spy_count <= 1) {
-                    JIM::Get_Text_Message("billtext.lbx", 0x4B, spy_status_text, 0x28);
+                    JIM::Get_Text_Message(owner, "billtext.lbx", 0x4B, spy_status_text, 0x28);
                 } else {
-                    JIM::Get_Text_Message("billtext.lbx", 0x4A, spy_status_text, 0x28);
+                    JIM::Get_Text_Message(owner, "billtext.lbx", 0x4A, spy_status_text, 0x28);
                     JIM::Decode_Text_Stat(owner.world, spy_status_text, spy_count, 0x28);
                 }
             }

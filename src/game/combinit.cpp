@@ -494,9 +494,9 @@ namespace COMBINIT {
             if (HAROLD::Player_Has_Artemis_Net(&state.players[MOX::defending_faction.code], &state.stars.at(destination.star_id.get()))) {
                 abort_tactical = CMBTFIR2::Apply_Combat_Artemis_Net(owner.world, 0);
                 if (abort_tactical == 0) {
-                    KEN::Ken_Get_Text_Message(0x53, msg_buf, 80);
+                    KEN::Ken_Get_Text_Message(owner, 0x53, msg_buf, 80);
                 } else {
-                    KEN::Ken_Get_Text_Message(0x52, msg_buf, 80);
+                    KEN::Ken_Get_Text_Message(owner, 0x52, msg_buf, 80);
                 }
                 palette::Refresh_Palette();
                 GENDRAW::Message_Box(owner, msg_buf);

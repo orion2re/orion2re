@@ -450,11 +450,11 @@ namespace COMBAT1 {
                                     if (input_val == MOX::self_destruct_button) {
                                         char buf[80];
                                         if (MOX::cur_ship == 0) {
-                                            KEN::Ken_Get_Text_Message(56, buf, sizeof(buf));
+                                            KEN::Ken_Get_Text_Message(owner, 56, buf, sizeof(buf));
                                             palette::Refresh_Palette();
                         GENDRAW::Message_Box(owner, buf);
                                         } else {
-                                            KEN::Ken_Get_Text_Message(57, buf, sizeof(buf));
+                                            KEN::Ken_Get_Text_Message(owner, 57, buf, sizeof(buf));
                                             palette::Refresh_Palette();
                                             if (GENDRAW::Do_Confirmation_Box(owner, buf) != 0) {
                                                 MOX::order_info_flag = 1 - MOX::order_info_flag;
@@ -589,7 +589,7 @@ namespace COMBAT1 {
                                             }
                                             if (msg_id != 0) {
                                                 char buf[80];
-                                                KEN::Ken_Get_Text_Message(msg_id, buf, sizeof(buf));
+                                                KEN::Ken_Get_Text_Message(owner, msg_id, buf, sizeof(buf));
                                                 palette::Refresh_Palette();
                             GENDRAW::Message_Box(owner, buf);
                                                 CMBTDRW1::Refresh_Combat_Screen_Full(owner);
@@ -613,7 +613,7 @@ namespace COMBAT1 {
                                         MOX::skan_flag = 0;
                                         if (CMBTFIR2::Already_Boarded(MOX::cur_ship) != 0) {
                                             char buf[80];
-                                            KEN::Ken_Get_Text_Message(60, buf, sizeof(buf));
+                                            KEN::Ken_Get_Text_Message(owner, 60, buf, sizeof(buf));
                                             palette::Refresh_Palette();
                             GENDRAW::Message_Box(owner, buf);
                                             CMBTDRW1::Refresh_Combat_Screen_Full(owner);
@@ -718,7 +718,7 @@ namespace COMBAT1 {
                                                 } else {
                                                     if (CMBTMOV1::Ship_Is_In_Stasis(tgt_idx) != 0) {
                                                         char buf[80];
-                                                        KEN::Ken_Get_Text_Message(61, buf, sizeof(buf));
+                                                        KEN::Ken_Get_Text_Message(owner, 61, buf, sizeof(buf));
                                                         palette::Set_Palette_Gradient(144, 32, 0, 0, 0, 0, 0, 0);
                                                         palette::Refresh_Palette();
                                                         if (GENDRAW::Do_Confirmation_Box(owner, buf) != 0) {
@@ -734,7 +734,7 @@ namespace COMBAT1 {
                                                         CMBTDRW1::Refresh_Combat_Screen_Full(owner);
                                                     } else if (MOX::combat_data[tgt_idx].special_status_flag == 4) {
                                                         char buf[80];
-                                                        KEN::Ken_Get_Text_Message(80, buf, sizeof(buf));
+                                                        KEN::Ken_Get_Text_Message(owner, 80, buf, sizeof(buf));
                                                         palette::Refresh_Palette();
                 GENDRAW::Message_Box(owner, buf);
                                                         CMBTDRW1::Refresh_Combat_Screen_Full(owner);
