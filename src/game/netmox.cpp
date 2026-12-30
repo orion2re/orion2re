@@ -161,17 +161,19 @@ namespace NETMOX {
             }
         }
 
-        void Build_Drop_Out_Info_From_Local_State(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* packet) {
+        void Build_Drop_Out_Info_From_Local_State(game::s_game& owner, game::id_player player, s_net_pack_drop_out_info* packet) {
+            auto& world = owner.world;
             const auto player_idx = player.id;
             world.players[player_idx].network_player_id = -1;
-            RUSS::Make_Player_Into_AI(world, player);
+            RUSS::Make_Player_Into_AI(owner, player);
 
             packet->player_data = NETPROTO::Encode_Player(world.players[player_idx], world);
 
             NETPROTO::Write_Star_Surrender(packet->star_surrender_to, world, player);
         }
 
-        void Apply_Drop_Out_Info(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* drop_out_info, bool promote_recovery_coordinator) {
+        void Apply_Drop_Out_Info(game::s_game& owner, game::id_player player, s_net_pack_drop_out_info* drop_out_info, bool promote_recovery_coordinator) {
+            auto& world = owner.world;
             if (!player_roster::Contains(world, player) || drop_out_info == nullptr) {
                 return;
             }
@@ -186,7 +188,7 @@ namespace NETMOX {
                 net.host_election_winner_id = -1;
             }
 
-            RUSS::Make_Player_Into_AI(world, player);
+            RUSS::Make_Player_Into_AI(owner, player);
 
             player_roster::Install(world, player_idx, decoded);
 
@@ -1483,7 +1485,7 @@ namespace NETMOX {
         s_net_pack_drop_out_info packet{};
 
         world.players[player_idx].network_player_id = -1;
-        RUSS::Make_Player_Into_AI(world, player);
+        RUSS::Make_Player_Into_AI(owner, player);
 
         packet.player_data = NETPROTO::Encode_Player(world.players[player_idx], world);
 
@@ -1535,7 +1537,7 @@ namespace NETMOX {
         int16_t disconnected_network_id = owner.world.players[player_idx].network_player_id;
         s_net_pack_player_disconnected_info_ packet{};
         packet.player_idx = (int16_t)player_idx;
-        Build_Drop_Out_Info_From_Local_State(owner.world, player, &packet.drop_out_info);
+        Build_Drop_Out_Info_From_Local_State(owner, player, &packet.drop_out_info);
         Apply_Drop_Out_Bookkeeping(owner.world, player, disconnected_network_id, true);
 
         Mox_Send_Message(owner, (int16_t)netadapter::NETADAPTER_BROADCAST_EXCLUDING_SELF, NET_PACKET_PLAYER_DISCONNECTED, &packet, (uint16_t)sizeof(packet));
@@ -2518,17 +2520,17 @@ namespace NETMOX {
         Mox_Send_Message(owner, network_player_id, NET_PACKET_DRAGON_INFO, packet.data(), writer.Length());
     }
 
-    void Decode_Drop_Out_Info(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* drop_out_info) {
-        Apply_Drop_Out_Info(world, player, drop_out_info, false);
+    void Decode_Drop_Out_Info(game::s_game& owner, game::id_player player, s_net_pack_drop_out_info* drop_out_info) {
+        Apply_Drop_Out_Info(owner, player, drop_out_info, false);
     }
 
-    void Decode_Player_Disconnected_Info(game::s_game_state& world, void* data, uint32_t len) {
+    void Decode_Player_Disconnected_Info(game::s_game& owner, void* data, uint32_t len) {
         if (data == nullptr || len != sizeof(s_net_pack_player_disconnected_info_)) {
             return;
         }
 
         s_net_pack_player_disconnected_info_* packet = (s_net_pack_player_disconnected_info_*)data;
-        Apply_Drop_Out_Info(world, legacy_world::Decode_Player_Slot(packet->player_idx), &packet->drop_out_info, true);
+        Apply_Drop_Out_Info(owner, legacy_world::Decode_Player_Slot(packet->player_idx), &packet->drop_out_info, true);
     }
 
     void Send_Battle_Results(game::s_game& owner, game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,

@@ -193,14 +193,14 @@ namespace npcdiplo {
 }
 
 namespace aileader {
-    void Do_AI_Leaders(AIDATA::s_state*, game::s_game_state&, const game::s_tech_grant_context&, bool) {}
+    void Do_AI_Leaders(AIDATA::s_state*, game::s_game&, const game::s_tech_grant_context&, bool) {}
 }
 
 namespace AIBUILD {
 }
 
 namespace aidudes {
-    void Run_Colony_AI(game::s_game_state&, AIDATA::s_state&, int16_t, std::optional<game::id_player>) {}
+    void Run_Colony_AI(game::s_game&, AIDATA::s_state&, int16_t, std::optional<game::id_player>) {}
 }
 
 namespace AIMOVE {

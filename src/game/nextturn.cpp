@@ -38,8 +38,8 @@ namespace NEXTTURN {
         diplomac::Prepare_Turn_Diplomacy(world, ai);
         npcdiplo::NPC_Diplomacy(world);
         diplomac::Diplomacy_Growth(world, ai);
-        aileader::Do_AI_Leaders(&ai, world, MOX::Tech_Grant_Context(), true);
-        aidudes::Run_Colony_AI(world, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
+        aileader::Do_AI_Leaders(&ai, owner, MOX::Tech_Grant_Context(), true);
+        aidudes::Run_Colony_AI(owner, ai, MOX::cur_combat_x, ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         AIMOVE::Move_All_AI(&ai, world, rules.game_difficulty, rules.strategic_combat_flag,
             ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
         COLONIZE::All_AI_Colonize(world);

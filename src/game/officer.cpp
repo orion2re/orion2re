@@ -311,8 +311,9 @@ namespace OFFICER {
         return s_hire_plan{player, officer, leader, world.stardate, Officer_Cost(world, player, officer), offer};
     }
 
-    bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept,
+    bool Apply_Hire(game::s_game& owner, const s_hire_plan& plan, bool accept,
         const game::s_tech_grant_context& context, bool publish_deassignment) {
+        auto& world = owner.world;
         if (Plan_Hire(world, plan.player, plan.officer, plan.offer) != plan || (!plan.offer && !accept)) return false;
         auto& player = world.players[plan.player.id];
         if (accept && player.bc < plan.cost) return false;
@@ -329,11 +330,11 @@ namespace OFFICER {
         // Report offers historically apply the leader effects before charging;
         // the officer-screen hire charges first.
         if (!plan.offer) player.bc -= plan.cost;
-        Set_Officer_To_Player(world, plan.officer, plan.player, accept, context, publish_deassignment);
+        Set_Officer_To_Player(owner, plan.officer, plan.player, accept, context, publish_deassignment);
         if (plan.offer) {
             if (accept) {
                 player.bc -= plan.cost;
-                COLCALC::Do_Player_Colony_Calculations(world, plan.player, world.rules.game_difficulty);
+                COLCALC::Do_Player_Colony_Calculations(owner, plan.player);
                 if (rejected_offer_keeps_timer != 0) player.stardate_last_offered_hero = static_cast<uint16_t>(world.stardate - 1);
             }
             player.officer_for_hire = game::NO_LEADER;
@@ -348,7 +349,7 @@ namespace OFFICER {
         const auto player = MOX::local_player;
         const auto plan = Plan_Hire(owner.world, player, leader_slots::Decode(leader_idx), false);
         const bool approved = plan && Hire_Officer_Popup(owner, player, leader_idx) != 0;
-        const bool result = approved && MOX::local_player == player && Apply_Hire(owner.world, *plan, true, MOX::Tech_Grant_Context(), true);
+        const bool result = approved && MOX::local_player == player && Apply_Hire(owner, *plan, true, MOX::Tech_Grant_Context(), true);
 
         if (result != 0) {
             officer_button_mode = -1;
@@ -2021,7 +2022,8 @@ namespace OFFICER {
         }
     }
 
-    void Set_Officer_To_Player(game::s_game_state& state, game::id_leader officer, game::id_player player_key, uint8_t is_instant, const game::s_tech_grant_context& context, bool publish_deassignment) {
+    void Set_Officer_To_Player(game::s_game& owner, game::id_leader officer, game::id_player player_key, uint8_t is_instant, const game::s_tech_grant_context& context, bool publish_deassignment) {
+        auto& state = owner.world;
         if (player_key.id >= MAX_PLAYERS || officer.id >= state.leaders.size()) return;
         auto& target = state.leaders.at(officer.id);
         int16_t count = 0;
@@ -2061,7 +2063,7 @@ namespace OFFICER {
         }
 
         if (target.type == LEADER_TYPE_COLONY) {
-            COLCALC::Do_Player_Colony_Calculations(state, player_key, state.rules.game_difficulty);
+            COLCALC::Do_Player_Colony_Calculations(owner, player_key);
         }
     }
 
@@ -3343,7 +3345,8 @@ namespace OFFICER {
         return result;
     }
 
-    bool Marooned_Hero_At_Star_Can_Join(game::s_game_state& state, game::id_star star, game::id_leader* hero, game::id_player player_key, const game::s_tech_grant_context& context, bool publish_deassignment) {
+    bool Marooned_Hero_At_Star_Can_Join(game::s_game& owner, game::id_star star, game::id_leader* hero, game::id_player player_key, const game::s_tech_grant_context& context, bool publish_deassignment) {
+        auto& state = owner.world;
         bool found = false;
         auto deassign_id = game::NO_LEADER;
         bool can_join = false;
@@ -3383,7 +3386,7 @@ namespace OFFICER {
             auto& leader = state.leaders.at(hero->id);
             leader.employer = player_key;
             leader.Clear_Location();
-            Set_Officer_To_Player(state, *hero, player_key, 1, context, publish_deassignment);
+            Set_Officer_To_Player(owner, *hero, player_key, 1, context, publish_deassignment);
             Move_Officer_To_Pool(state, *hero);
         }
 

@@ -728,7 +728,7 @@ namespace NETSTART {
             for (int32_t i = 0; i < world.player_count; i++) {
                 if (world.players[i].network_player_id == -1) {
                     if (world.players[i].objectives == PLAYER_OBJECTIVE_HUMAN) {
-                        RUSS::Make_Player_Into_AI(world, world.players[i].id);
+                        RUSS::Make_Player_Into_AI(owner, world.players[i].id);
                     }
                 } else {
                     world.players[i].objectives = PLAYER_OBJECTIVE_HUMAN;

@@ -290,7 +290,7 @@ namespace OFFICER {
 
     void Get_Officer_Costs(const game::s_game_state& world, int16_t officer_idx, int32_t* out_cost, int16_t* out_maintenance);
 
-    void Set_Officer_To_Player(game::s_game_state& state, game::id_leader officer, game::id_player player, uint8_t is_instant, const game::s_tech_grant_context& context, bool publish_deassignment);
+    void Set_Officer_To_Player(game::s_game& owner, game::id_leader officer, game::id_player player, uint8_t is_instant, const game::s_tech_grant_context& context, bool publish_deassignment);
 
     void Check_For_Colony_Calculation_Update(game::s_game& owner);
 
@@ -316,7 +316,7 @@ namespace OFFICER {
 
 
 
-    bool Marooned_Hero_At_Star_Can_Join(game::s_game_state& state, game::id_star star, game::id_leader* hero, game::id_player player, const game::s_tech_grant_context& context, bool publish_deassignment);
+    bool Marooned_Hero_At_Star_Can_Join(game::s_game& owner, game::id_star star, game::id_leader* hero, game::id_player player, const game::s_tech_grant_context& context, bool publish_deassignment);
 
     void Ai_Assign_Leader_To_Star(game::s_game_state& world, game::id_player player, game::id_leader leader, s_star_data& star);
 

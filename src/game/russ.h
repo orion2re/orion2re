@@ -81,7 +81,7 @@ namespace RUSS {
     /** Replaces a player slot with AI settings and recalculates its colonies.
      * @param player Player to convert.
      */
-    void Make_Player_Into_AI(game::s_game_state& world, game::id_player player);
+    void Make_Player_Into_AI(game::s_game& owner, game::id_player player);
 
     /** Compares two ratios without converting them to floating point.
      * @param first_numerator Numerator of the first ratio.

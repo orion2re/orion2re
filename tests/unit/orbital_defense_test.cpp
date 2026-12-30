@@ -77,7 +77,7 @@ DOCTEST_TEST_CASE("AI defense pricing uses classic roster row zero, not the cand
         expected_price_colony = &evaluated;
     }
 
-    aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), TEST_ORBITAL_DEFENSE::World_(), MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
+    aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), game::current_game, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
 
     const auto& priced = TEST_ORBITAL_DEFENSE::priced_colonies;
     DOCTEST_REQUIRE_FALSE(priced.empty());
@@ -112,7 +112,9 @@ DOCTEST_TEST_CASE("AI refits pool the captain in the supplied world") {
     leader.id = captain;
     leader.status = 1;
     leader.ship_location = ship;
-    auto candidate = std::make_unique<game::s_game_state>(live);
+    auto owner = std::make_unique<game::s_game>();
+    auto* candidate = &owner->world;
+    *candidate = live;
     candidate->players[0].ship_designs[SHIP_SIZE_SMALL].cost = 200;
     auto* ai = TEST_ORBITAL_DEFENSE::State_();
     auto& refit = ai->players[0].refits.emplace_back();
@@ -122,7 +124,7 @@ DOCTEST_TEST_CASE("AI refits pool the captain in the supplied world") {
     allocations[AIBUILD::ALLOCATION_REFITS] = allocations[0];
     allocations[AIBUILD::ALLOCATION_REFITS].enabled = true;
 
-    aidudes::Assign_Empire_Building(ai, candidate.get(), 0, 0, 35000, 0, game::id_player{0});
+    aidudes::Assign_Empire_Building(ai, *owner, 0, 0, 35000, 0, game::id_player{0});
     DOCTEST_CHECK(candidate->ships.at(ship).status == 4);
     DOCTEST_CHECK(candidate->ships.at(ship).officer_id == game::NO_LEADER);
     DOCTEST_CHECK(candidate->leaders[captain.id].status == 0);
@@ -142,7 +144,7 @@ DOCTEST_TEST_CASE("AI station orders cannot create doubled defenses in the attac
                 TEST_ORBITAL_DEFENSE::Reset_(candidate + 6, large_ships);
                 if (existing >= 0) ERICNET::Add_Building(game::current_state, game::id_colony{0}, stations[existing]);
 
-                aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), TEST_ORBITAL_DEFENSE::World_(), MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
+                aidudes::Assign_Empire_Building(TEST_ORBITAL_DEFENSE::State_(), game::current_game, MOX::settings.game_difficulty, MOX::settings.strategic_combat_flag, 35000, 0, legacy_world::Player_Id(0));
 
                 DOCTEST_REQUIRE(TEST_ORBITAL_DEFENSE::choice_calls == 1);
                 const bool eligible = candidate > existing;

@@ -65,7 +65,7 @@ namespace aidudes {
     /**
      * Runs the colony-allocation passes after tax policy has already been chosen.
      */
-    void __cdecl Colony_AI_Given_Tax(AIDATA::s_state* ai, s_ai_colony_context* ctx,
+    void Colony_AI_Given_Tax(AIDATA::s_state* ai, game::s_game& owner, s_ai_colony_context* ctx,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
 
@@ -103,7 +103,7 @@ namespace aidudes {
     /**
      * Balances empire-wide worker and scientist assignments across unblockaded colonies.
      */
-    void __cdecl Assign_Additional_Research_Industry(s_ai_colony_context* ctx);
+    void Assign_Additional_Research_Industry(game::s_game& owner, s_ai_colony_context* ctx);
 
     void __cdecl Grab_Scientist(game::s_game_state* world, AIDATA::s_colony_assignment* colony);
 
@@ -113,33 +113,33 @@ namespace aidudes {
      * Selects a shared emergency build project for colonies with open queues.
      * @param player_idx Player whose colonies are being updated.
      */
-    void Assign_Empire_Building(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
+    void Assign_Empire_Building(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_idx, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Revalidates researching colonies after assignment changes.
      */
-    void __cdecl Industry_Sanity_Check(s_ai_colony_context* ctx);
+    void Industry_Sanity_Check(game::s_game& owner, s_ai_colony_context* ctx);
 
     /**
      * Adds extra farmers until the empire's food and freighter shortages are resolved.
      */
-    void __cdecl Assign_Additional_Unblockaded_Farmers(s_ai_colony_context* ctx);
+    void Assign_Additional_Unblockaded_Farmers(game::s_game& owner, s_ai_colony_context* ctx);
 
     /**
      * Runs the full colony-AI pass for one player.
      * @param player_idx AI player index to process.
      */
-    void Colony_AI(AIDATA::s_state* ai, game::s_game_state* world, int16_t difficulty, int16_t strategic_combat,
+    void Colony_AI(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, game::id_player player_idx, std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**
      * Runs colony AI for every active player.
      */
-    void __cdecl All_Colony_AI(AIDATA::s_state* ai, game::s_game_state& world, int16_t difficulty, int16_t strategic_combat,
+    void All_Colony_AI(AIDATA::s_state* ai, game::s_game& owner, int16_t difficulty, int16_t strategic_combat,
         int32_t stardate, int16_t combat_x, std::optional<game::id_player> allocation_peer = std::nullopt);
 
-    void Run_Colony_AI(game::s_game_state& world, AIDATA::s_state& ai, int16_t combat_x,
+    void Run_Colony_AI(game::s_game& owner, AIDATA::s_state& ai, int16_t combat_x,
         std::optional<game::id_player> allocation_peer = std::nullopt);
 
     /**

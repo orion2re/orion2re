@@ -1415,7 +1415,11 @@ namespace COLCALC {
     }
 
     void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player_key) {
-        Do_Player_Colony_Calculations(owner, owner.world, player_key, owner.world.rules.game_difficulty);
+        Do_Player_Colony_Calculations(owner, player_key, owner.world.rules.game_difficulty);
+    }
+
+    void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player_key, int16_t difficulty) {
+        Do_Player_Colony_Calculations(owner, owner.world, player_key, difficulty);
     }
 
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player_key) {
@@ -1442,7 +1446,11 @@ namespace COLCALC {
     }
 
     void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player_key) {
-        Do_Player_Colony_Post_Production(owner, owner.world, player_key, owner.world.rules.game_difficulty);
+        Do_Player_Colony_Post_Production(owner, player_key, owner.world.rules.game_difficulty);
+    }
+
+    void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player_key, int16_t difficulty) {
+        Do_Player_Colony_Post_Production(owner, owner.world, player_key, difficulty);
     }
 
     bool Player_May_Get_Tech_App(const s_player* plr, int tech_app, bool strategic_combat, bool xenons_exist) {
@@ -1713,7 +1721,11 @@ namespace COLCALC {
     }
 
     void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony colony_id) {
-        Recalculate_Colony_And_Player(owner, owner.world, colony_id, owner.world.rules.game_difficulty);
+        Recalculate_Colony_And_Player(owner, colony_id, owner.world.rules.game_difficulty);
+    }
+
+    void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony colony_id, int16_t difficulty) {
+        Recalculate_Colony_And_Player(owner, owner.world, colony_id, difficulty);
     }
 
     int16_t N_Colonies_And_Outposts_At_Star(const game::s_game_state& world, int16_t star_index) {

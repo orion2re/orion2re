@@ -17,6 +17,9 @@ namespace COLCALC {
     void Do_Player_Colony_Post_Production(game::s_game_state& world, game::id_player player, int16_t difficulty);
     void Recalculate_Colony_And_Player(game::s_game_state& world, game::id_colony id, int16_t difficulty);
     void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony id);
+    void Do_Player_Colony_Calculations(game::s_game& owner, game::id_player player, int16_t difficulty);
+    void Do_Player_Colony_Post_Production(game::s_game& owner, game::id_player player, int16_t difficulty);
+    void Recalculate_Colony_And_Player(game::s_game& owner, game::id_colony id, int16_t difficulty);
     void Pre_Import_Computing(game::s_game_state& world, game::id_colony id, s_colony* colony, int16_t difficulty);
     void Post_Import_Computing(game::s_game& owner, game::s_game_state& world, game::id_colony id, s_colony* colony, int16_t difficulty);
     void Pass_Out_Imports(game::s_game& owner, game::s_game_state& world, game::id_player player, game::id_colony id, int16_t difficulty);

@@ -221,9 +221,9 @@ namespace NETMOX {
     inline constexpr size_t COMBAT_DESTINATION_BYTES = sizeof(uint8_t) + sizeof(uint32_t);
     inline constexpr size_t CHANGE_RELATIONS_BYTES = 5 * sizeof(int16_t) + COMBAT_DESTINATION_BYTES;
 
-    void Decode_Drop_Out_Info(game::s_game_state& world, game::id_player player, s_net_pack_drop_out_info* drop_out_info);
+    void Decode_Drop_Out_Info(game::s_game& owner, game::id_player player, s_net_pack_drop_out_info* drop_out_info);
 
-    void Decode_Player_Disconnected_Info(game::s_game_state& world, void* data, uint32_t len);
+    void Decode_Player_Disconnected_Info(game::s_game& owner, void* data, uint32_t len);
 
     void Send_Battle_Results(game::s_game& owner, game::s_star_destination destination, game::owner_slot attacker, game::owner_slot target,
         game::owner_slot defender, game::id_planet combat_planet_id, int16_t combat_result,

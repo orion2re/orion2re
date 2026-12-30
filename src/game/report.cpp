@@ -560,7 +560,7 @@ namespace REPORT {
             if (hire_flag != 0) {
                 if (const auto plan = OFFICER::Plan_Hire(world, player_key, offer, true)) {
                     const bool accepted = MAINPUPS::Random_New_Officer_Popup(owner, player_key);
-                    OFFICER::Apply_Hire(world, *plan, accepted, MOX::Tech_Grant_Context(), true);
+                    OFFICER::Apply_Hire(owner, *plan, accepted, MOX::Tech_Grant_Context(), true);
                 }
             }
         }

@@ -144,8 +144,8 @@ namespace RUSS {
         sound::Sound_Update();
         NETMOX::Mox_Net_Update(owner);
     }
-    void Make_Player_Into_AI(game::s_game_state& world, game::id_player player) {
-        world.players.at(player.id).objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
+    void Make_Player_Into_AI(game::s_game& owner, game::id_player player) {
+        owner.world.players.at(player.id).objectives = PLAYER_OBJECTIVE_DIPLOMATIC;
     }
 } // namespace RUSS
 

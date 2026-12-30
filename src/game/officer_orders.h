@@ -51,7 +51,7 @@ namespace OFFICER {
     };
     std::optional<s_hire_plan> Plan_Hire(const game::s_game_state& world, game::id_player player,
         game::id_leader officer, bool offer);
-    bool Apply_Hire(game::s_game_state& world, const s_hire_plan& plan, bool accept,
+    bool Apply_Hire(game::s_game& owner, const s_hire_plan& plan, bool accept,
         const game::s_tech_grant_context& context, bool publish_deassignment);
 
     struct s_release_plan {

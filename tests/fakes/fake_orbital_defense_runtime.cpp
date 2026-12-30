@@ -146,7 +146,9 @@ namespace COLCALC {
         TEST_ORBITAL_DEFENSE::priced_colonies.push_back(colony);
         return 100;
     }
-    void Do_Player_Colony_Calculations(game::s_game_state&, game::id_player, int16_t) {}
+    void Do_Player_Colony_Calculations(game::s_game&, game::id_player, int16_t) {}
+
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony, int16_t) {}
 } // namespace COLCALC
 
 namespace EVENTS {

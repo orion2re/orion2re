@@ -623,11 +623,11 @@ namespace MAINSCR {
             case NET_PACKET_PLAYER_ABDICATED:
             case NET_PACKET_PLAYER_SURRENDERED: {
                 if (payload_len != sizeof(s_net_pack_drop_out_info)) break;
-                NETMOX::Decode_Drop_Out_Info(world, sender_key, (s_net_pack_drop_out_info*)payload);
+                NETMOX::Decode_Drop_Out_Info(owner, sender_key, (s_net_pack_drop_out_info*)payload);
                 break;
             }
             case NET_PACKET_PLAYER_DISCONNECTED: {
-                NETMOX::Decode_Player_Disconnected_Info(world, payload, payload_len);
+                NETMOX::Decode_Player_Disconnected_Info(owner, payload, payload_len);
                 break;
             }
             case NET_PACKET_PLAYER_RACE_SELECTED: {

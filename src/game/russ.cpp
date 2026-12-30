@@ -131,7 +131,7 @@ namespace RUSS {
             RUSS::all_ai_game = 1;
 
             if (owner.world.players.at(MOX::local_player.id).objectives == PLAYER_OBJECTIVE_HUMAN) {
-                Make_Player_Into_AI(owner.world, MOX::local_player);
+                Make_Player_Into_AI(owner, MOX::local_player);
             }
 
             NETMOX::net.all_ai_game_sync_flag = 1;
@@ -208,7 +208,8 @@ namespace RUSS {
         platform::Toggle_Pages_Stub(owner);
     }
 
-    void Make_Player_Into_AI(game::s_game_state& world, game::id_player player) {
+    void Make_Player_Into_AI(game::s_game& owner, game::id_player player) {
+        auto& world = owner.world;
         if (player.id >= MAX_PLAYERS) return;
         world.players[player.id].objectives = (uint8_t)game_random::Random(world, 5);
 
@@ -220,7 +221,7 @@ namespace RUSS {
             }
         }
 
-        COLCALC::Do_Player_Colony_Calculations(world, player);
+        COLCALC::Do_Player_Colony_Calculations(owner, player);
     }
 
     int32_t __cdecl Compare_Ratios(uint32_t first_numerator, uint32_t first_denominator, uint32_t second_numerator, uint32_t second_denominator) {

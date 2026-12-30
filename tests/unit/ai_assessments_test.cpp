@@ -1173,7 +1173,9 @@ DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied col
         colony.food2_per_farmer = 2;
     }
     live.stars.at(stars[0]).blockaded.set(owner);
-    auto world = std::make_unique<game::s_game_state>(live);
+    auto ai_owner = std::make_unique<game::s_game>();
+    auto* world = &ai_owner->world;
+    *world = live;
     world->stars.at(stars[0]).blockaded.reset(owner);
     world->stars.at(stars[1]).blockaded.set(owner);
     world->planets.at(planets[0]).food_per_farmer = 16;
@@ -1182,7 +1184,7 @@ DOCTEST_TEST_CASE("colony AI classifies, sorts and recalculates the supplied col
     const auto old_player = live.players[0];
 
     AIDATA::s_state ai{};
-    aidudes::All_Colony_AI(&ai, *world, GAME_DIFFICULTY_TUTOR, 0, 35000, 0);
+    aidudes::All_Colony_AI(&ai, *ai_owner, GAME_DIFFICULTY_TUTOR, 0, 35000, 0);
     const auto& work = ai.players[0].colony_work;
     DOCTEST_CHECK(work.complete);
     DOCTEST_REQUIRE(work.colonies.size() == 2);
@@ -1200,8 +1202,8 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     test::s_game_state fixture;
     constexpr game::id_player owner{0}, rival{1};
     constexpr game::id_ship escort{90000};
-    auto world = std::make_unique<game::s_game_state>();
-    auto& state = *world;
+    auto ai_owner = std::make_unique<game::s_game>();
+    auto& state = ai_owner->world;
     state.player_count = 2;
     state.stardate = 35000;
     state.rules.game_difficulty = GAME_DIFFICULTY_TUTOR;
@@ -1254,7 +1256,9 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     ai.ships[escort].strengths[rival.id] = 100;
     ai.colonies[*colony].other_player_arrivals = 1;
 
-    auto poor = std::make_unique<game::s_game_state>(state);
+    auto poor_owner = std::make_unique<game::s_game>();
+    auto* poor = &poor_owner->world;
+    *poor = state;
     poor->players[owner.id].bc = 0;
     BILL::Set_Their_Spy_Number(*poor, owner, owner, spy::MAX_SPIES_PER_TARGET);
     auto poor_ai = ai;
@@ -1263,7 +1267,7 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     game::current_state.random_seed = 17;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    aidudes::Run_Colony_AI(state, ai, 0);
+    aidudes::Run_Colony_AI(*ai_owner, ai, 0);
     DOCTEST_CHECK(ai.players[owner.id].build.spies.current == 2);
     DOCTEST_CHECK(ai.players[owner.id].build.spies.additional_wanted == 3);
     DOCTEST_CHECK(ai.players[owner.id].colony_work.complete);
@@ -1272,7 +1276,7 @@ DOCTEST_TEST_CASE("the AI colony pass assesses spies and rushes orders in the su
     DOCTEST_CHECK(player.bc == 1000 - price);
     DOCTEST_CHECK(state.random_seed == 229283573u); // Three needs rolls, rush buy, freighter check.
 
-    aidudes::Run_Colony_AI(*poor, poor_ai, 0);
+    aidudes::Run_Colony_AI(*poor_owner, poor_ai, 0);
     DOCTEST_CHECK(poor_ai.players[owner.id].build.spies.current == spy::MAX_SPIES_PER_TARGET);
     DOCTEST_CHECK(poor_ai.players[owner.id].build.spies.additional_wanted == 0);
     DOCTEST_CHECK(poor_ai.players[owner.id].colony_work.complete);
@@ -1295,7 +1299,9 @@ DOCTEST_TEST_CASE("detached empire production recalculates the world whose order
     DOCTEST_REQUIRE(colony);
     live.planets.at(*planet).food_per_farmer = 2;
     live.colonies.at(*colony).food2_per_farmer = 22;
-    auto world = std::make_unique<game::s_game_state>(live);
+    auto ai_owner = std::make_unique<game::s_game>();
+    auto* world = &ai_owner->world;
+    *world = live;
     auto& draft = world->colonies.at(*colony);
     world->planets.at(*planet).food_per_farmer = 8;
     std::ranges::fill(draft.producing, COLONY_PRODUCTION_NONE);
@@ -1316,7 +1322,7 @@ DOCTEST_TEST_CASE("detached empire production recalculates the world whose order
     const auto live_colony = live.colonies.at(*colony);
     const auto live_player = live.players[0];
     AIDATA::s_state ai{};
-    aidudes::Assign_Empire_Building(&ai, world.get(), 0, 0, 35000, 0, game::id_player{0});
+    aidudes::Assign_Empire_Building(&ai, *ai_owner, 0, 0, 35000, 0, game::id_player{0});
     DOCTEST_CHECK(draft.food2_per_farmer == 8);
     DOCTEST_CHECK(live.colonies.at(*colony) == live_colony);
     DOCTEST_CHECK(live.players[0] == live_player);
@@ -1332,7 +1338,9 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
     DOCTEST_REQUIRE(planet);
     const auto colony = game::Create_Colony(live, {.owner = 0, .planet_id = *planet, .n_pops = 1});
     DOCTEST_REQUIRE(colony);
-    auto world = std::make_unique<game::s_game_state>(live);
+    auto ai_owner = std::make_unique<game::s_game>();
+    auto* world = &ai_owner->world;
+    *world = live;
     world->next_ship_id = 90000;
     auto& player = world->players[0];
     player.ship_speed = player.ship_range = 5;
@@ -1365,7 +1373,7 @@ DOCTEST_TEST_CASE("detached empire production queues a new hull without allocati
     const auto live_next_id = live.next_ship_id;
     const auto live_seed = game::current_state.random_seed;
     world->random_seed = 0;
-    aidudes::Assign_Empire_Building(&ai, world.get(), 0, 1, 35000, 0, game::id_player{0});
+    aidudes::Assign_Empire_Building(&ai, *ai_owner, 0, 1, 35000, 0, game::id_player{0});
     const auto key = game::Queued_Ship_Key(order.producing[0]);
     DOCTEST_REQUIRE(key == game::id_ship{90000});
     DOCTEST_REQUIRE(world->ships.contains(key));
@@ -1822,8 +1830,8 @@ DOCTEST_TEST_CASE("detached settlement and fleet preflight consult their own eve
 
 DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     test::s_game_state fixture;
-    auto storage = std::make_unique<game::s_game_state>();
-    auto& world = *storage;
+    auto owner = std::make_unique<game::s_game>();
+    auto& world = owner->world;
     world.player_count = 1;
     world.players[0].objectives = PLAYER_OBJECTIVE_MILITARIST;
     world.players[0].bc = 1000;
@@ -1843,7 +1851,7 @@ DOCTEST_TEST_CASE("AI hiring and rescue change only the supplied roster") {
     const auto expected_cost = OFFICER::Officer_Cost(world, game::id_player{0}, world.leaders[0].id);
     DOCTEST_REQUIRE(expected_cost > 0);
     AIDATA::s_state ai{};
-    aileader::Do_AI_Leaders(&ai, world, {}, false);
+    aileader::Do_AI_Leaders(&ai, *owner, {}, false);
     DOCTEST_CHECK(world.players[0].bc == 1000 - expected_cost);
     DOCTEST_CHECK(world.players[0].officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK(world.leaders[0].employer == game::id_player{0});
@@ -2095,7 +2103,8 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     test::s_game_state fixture;
     test::s_saved_value keep_timer{OFFICER::rejected_offer_keeps_timer};
     OFFICER::rejected_offer_keeps_timer = 1;
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     constexpr game::id_player owner{0};
     constexpr game::id_leader captain{1};
     world->player_count = 2;
@@ -2112,21 +2121,25 @@ DOCTEST_TEST_CASE("officer offers accept, decline and release only against the a
     const auto quote = OFFICER::Plan_Hire(*world, owner, captain, true);
     DOCTEST_REQUIRE(quote);
     const game::s_tech_grant_context context{};
-    auto declined = std::make_unique<game::s_game_state>(*world);
-    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*declined, *quote, false, context, false));
+    auto declined_owner = std::make_unique<game::s_game>();
+    auto* declined = &declined_owner->world;
+    *declined = *world;
+    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*declined_owner, *quote, false, context, false));
     DOCTEST_CHECK(declined->players[owner.id].bc == 10000);
     DOCTEST_CHECK(declined->leaders[captain.id].status == 4);
     DOCTEST_CHECK((declined->players[owner.id].stardate_last_offered_hero == 35004));
-    auto legacy_accept = std::make_unique<game::s_game_state>(*world);
+    auto legacy_owner = std::make_unique<game::s_game>();
+    auto* legacy_accept = &legacy_owner->world;
+    *legacy_accept = *world;
     OFFICER::rejected_offer_keeps_timer = 0;
-    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*legacy_accept, *quote, true, context, false));
+    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*legacy_owner, *quote, true, context, false));
     DOCTEST_CHECK((legacy_accept->players[owner.id].stardate_last_offered_hero == 35004));
     OFFICER::rejected_offer_keeps_timer = 1;
     ++leader.xp;
-    DOCTEST_CHECK_FALSE(OFFICER::Apply_Hire(*world, *quote, true, context, false));
+    DOCTEST_CHECK_FALSE(OFFICER::Apply_Hire(*game_owner, *quote, true, context, false));
     DOCTEST_CHECK(player.officer_for_hire == captain);
     --leader.xp;
-    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*world, *quote, true, context, false));
+    DOCTEST_REQUIRE(OFFICER::Apply_Hire(*game_owner, *quote, true, context, false));
     DOCTEST_CHECK(player.bc == 10000 - quote->cost);
     DOCTEST_CHECK(player.officer_for_hire == game::NO_LEADER);
     DOCTEST_CHECK((player.stardate_last_offered_hero == 35011));
