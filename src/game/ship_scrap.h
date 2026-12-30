@@ -36,7 +36,7 @@ namespace ship_scrap {
     bool Is_Current(const game::s_game_state& world, const s_plan& plan);
 
     // Commit a prepared and approved player order; stale plans make no changes.
-    std::optional<s_result> Apply(game::s_game_state& world, const s_plan& plan,
+    std::optional<s_result> Apply(game::s_game& owner, const s_plan& plan,
         e_recovery recovery, const game::s_tech_grant_context& context);
 
     std::optional<s_salvage> Recover_Technology(game::s_game_state& world, const s_ship_data& ship,

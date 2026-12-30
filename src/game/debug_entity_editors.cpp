@@ -771,7 +771,7 @@ namespace debug_game_editors {
                     g_autobuild_preset >= BUILD_QUEUE::PRESET_COUNT);
                 if (ImGui::Button("Apply preset")) {
                     g_colony_operation_status = BUILD_QUEUE::Apply_Preset_To_Colony(
-                                                    world,
+                                                    owner,
                                                     g_colony_editor.index,
                                                     g_autobuild_preset,
                                                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player))

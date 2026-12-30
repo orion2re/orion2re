@@ -99,8 +99,9 @@ namespace ship_scrap {
         return result;
     }
 
-    std::optional<s_result> Apply(game::s_game_state& world, const s_plan& plan,
+    std::optional<s_result> Apply(game::s_game& owner, const s_plan& plan,
         e_recovery recovery, const game::s_tech_grant_context& context) {
+        auto& world = owner.world;
         if (!Is_Current(world, plan)) return std::nullopt;
 
         s_result result;
@@ -129,7 +130,7 @@ namespace ship_scrap {
         }
         for (const auto& entry : plan.ships) SHIPS::Kill_Ship(world, world.ships.at(entry.id));
         SHIPMOVE::Recalculate_All_Moving_Fleets(world);
-        COLCALC::Do_Player_Colony_Calculations(world, plan.player, world.rules.game_difficulty);
+        COLCALC::Do_Player_Colony_Calculations(owner, plan.player);
         return result;
     }
 }

@@ -787,7 +787,7 @@ namespace COLSUM {
         for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
             if (field == colony_build_queue_hotkeys[preset] &&
                 COLONY::g_colony_n != game::NO_COLONY) {
-                BUILD_QUEUE::Apply_Preset_To_Colony(world, COLONY::g_colony_n, preset,
+                BUILD_QUEUE::Apply_Preset_To_Colony(owner, COLONY::g_colony_n, preset,
                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 Update_Col_List(world);
                 COLONY::full_draw = 1;
@@ -795,7 +795,7 @@ namespace COLSUM {
                 return true;
             }
             if (field == empire_build_queue_hotkeys[preset]) {
-                BUILD_QUEUE::Apply_Preset_To_Empire(world, MOX::local_player, preset,
+                BUILD_QUEUE::Apply_Preset_To_Empire(owner, MOX::local_player, preset,
                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player));
                 Update_Col_List(world);
                 COLONY::full_draw = 1;

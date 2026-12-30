@@ -14,7 +14,8 @@
 #include "../fixtures/game_state.h"
 
 DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "player production orders validate and commit on the supplied world") {
-    auto world = std::make_unique<game::s_game_state>();
+    auto game_owner = std::make_unique<game::s_game>();
+    auto* world = &game_owner->world;
     constexpr game::id_player owner{0};
     world->player_count = 1;
     world->stardate = 35000;
@@ -79,15 +80,15 @@ DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "player production orders validate
         const auto surface = production::Quote_Building_Scrap(*world, colony, owner, BUILDING_BIOSPHERES, production::e_scrap::surface);
         const auto orbital = production::Quote_Building_Scrap(*world, colony, owner, BUILDING_STAR_BASE, production::e_scrap::satellite);
         DOCTEST_REQUIRE((surface && orbital));
-        DOCTEST_REQUIRE(production::Apply_Building_Scrap(*world, *surface));
+        DOCTEST_REQUIRE(production::Apply_Building_Scrap(*game_owner, *surface));
         DOCTEST_CHECK(yard.buildings[BUILDING_BIOSPHERES] == 0);
         DOCTEST_CHECK(world->players[0].bc == 1000 + surface->refund);
-        DOCTEST_CHECK_FALSE(production::Apply_Building_Scrap(*world, *orbital));
+        DOCTEST_CHECK_FALSE(production::Apply_Building_Scrap(*game_owner, *orbital));
         DOCTEST_CHECK(yard.buildings[BUILDING_STAR_BASE] == 1);
         ++world->stardate;
         const auto refreshed = production::Quote_Building_Scrap(*world, colony, owner, BUILDING_STAR_BASE, production::e_scrap::satellite);
         DOCTEST_REQUIRE(refreshed);
-        DOCTEST_REQUIRE(production::Apply_Building_Scrap(*world, *refreshed));
+        DOCTEST_REQUIRE(production::Apply_Building_Scrap(*game_owner, *refreshed));
         DOCTEST_CHECK(yard.buildings[BUILDING_STAR_BASE] == 0);
         DOCTEST_CHECK(yard.buildings_scrapped_this_turn == 1);
     }

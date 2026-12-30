@@ -459,13 +459,14 @@ namespace COLBLDG {
         Add_Militarys_Fields();
     }
 
-    bool Apply_Build_Queue_Hotkey(game::s_game_state& world, int16_t field_id) {
+    bool Apply_Build_Queue_Hotkey(game::s_game& owner, int16_t field_id) {
+        auto& world = owner.world;
         for (int preset = 0; preset < BUILD_QUEUE::PRESET_COUNT; ++preset) {
             if (field_id != build_queue_hotkeys[preset]) {
                 continue;
             }
             Do_Exit_Screen_Cleanup(world);
-            if (BUILD_QUEUE::Apply_Preset_To_Colony(world, COLONY::colony_handle, preset,
+            if (BUILD_QUEUE::Apply_Preset_To_Colony(owner, COLONY::colony_handle, preset,
                     ship_slots::Peer_For_Game_Type(MOX::game_type, MOX::local_player))) {
                 memcpy(current_item, world.colonies.at(COLONY::colony_handle).producing, sizeof(current_item));
                 active_prod[0] = -1;
@@ -1686,7 +1687,7 @@ namespace COLBLDG {
             return;
         }
 
-        if (Apply_Build_Queue_Hotkey(owner.world, input_field)) {
+        if (Apply_Build_Queue_Hotkey(owner, input_field)) {
             *selected_field_id = 0;
             return;
         }

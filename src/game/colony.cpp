@@ -1488,7 +1488,7 @@ namespace COLONY {
                     snprintf(local_buffer, sizeof(local_buffer), fmt, bld_name, quote->refund);
 
                     if (GENDRAW::Do_Confirmation_Box(owner, local_buffer) != 0 && colony_handle == colony && MOX::local_player == player &&
-                        production::Apply_Building_Scrap(world, *quote)) {
+                        production::Apply_Building_Scrap(owner, *quote)) {
                         Remove_Satellite_From_Array(world, building_idx);
                     }
                     Restore_Control();
@@ -1845,7 +1845,7 @@ namespace COLONY {
 
                     snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x107), CR_Building_Name((int16_t)bldg_id), quote->refund);
                     if (GENDRAW::Do_Confirmation_Box(owner, buffer) && colony_handle == colony && MOX::local_player == player &&
-                        production::Apply_Building_Scrap(world, *quote)) {
+                        production::Apply_Building_Scrap(owner, *quote)) {
                         Turn_To_Rubble_CR_Bldg(world, (int16_t)bldg_id);
                     }
 

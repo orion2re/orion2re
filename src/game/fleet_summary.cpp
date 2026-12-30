@@ -138,7 +138,7 @@ namespace FLT1 {
         }
 
         const auto recovery = interactive ? ship_scrap::e_recovery::refund_and_salvage : ship_scrap::e_recovery::none;
-        const auto result = ship_scrap::Apply(world, *plan, recovery, MOX::Tech_Grant_Context());
+        const auto result = ship_scrap::Apply(owner, *plan, recovery, MOX::Tech_Grant_Context());
         if (!result) return false;
         std::vector<std::string> recovered;
         for (const auto& salvage : result->salvaged) recovered.push_back(Salvage_Message(salvage));

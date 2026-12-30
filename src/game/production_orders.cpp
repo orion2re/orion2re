@@ -106,11 +106,12 @@ namespace production {
             TECHDATA::buildings[building].cost / 2, record.last_turn_building_destroyed, record.buildings_scrapped_this_turn};
     }
 
-    bool Apply_Building_Scrap(game::s_game_state& world, const s_building_scrap_quote& quote) {
+    bool Apply_Building_Scrap(game::s_game& owner, const s_building_scrap_quote& quote) {
+        auto& world = owner.world;
         if (Quote_Building_Scrap(world, quote.colony, quote.owner, quote.building, quote.kind) != quote) return false;
         COLONY::Record_Building_Scrap(&world.colonies.at(quote.colony), static_cast<uint16_t>(world.stardate));
         ERICNET::Remove_Building(world, quote.colony, quote.building);
-        COLCALC::Recalculate_Colony_And_Player(world, quote.colony);
+        COLCALC::Recalculate_Colony_And_Player(owner, quote.colony);
         world.players[quote.owner.id].bc += quote.refund;
         return true;
     }

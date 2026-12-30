@@ -362,7 +362,7 @@ namespace BUILD_QUEUE {
             }
         }
 
-        bool Apply(game::s_game_state& world, game::id_colony colony_idx, const uint8_t* list, bool recalculate,
+        bool Apply(game::s_game_state& world, game::id_colony colony_idx, const uint8_t* list,
             std::optional<game::id_player> allocation_peer) {
             if (!world.colonies.contains(colony_idx) || list == nullptr) {
                 return false;
@@ -503,9 +503,6 @@ namespace BUILD_QUEUE {
             if (original_front != colony.producing[0]) {
                 colony.bought_outright = 0;
             }
-            if (recalculate) {
-                COLCALC::Recalculate_Colony_And_Player(world, colony_idx);
-            }
             return true;
         }
     } // namespace
@@ -532,25 +529,27 @@ namespace BUILD_QUEUE {
         return preset >= 0 ? preset : -2;
     }
 
-    bool Apply_Preset_To_Colony(game::s_game_state& world, game::id_colony colony_idx, int preset_idx,
+    bool Apply_Preset_To_Colony(game::s_game& owner, game::id_colony colony_idx, int preset_idx,
         std::optional<game::id_player> allocation_peer) {
-        return preset_idx >= 0 && preset_idx < PRESET_COUNT &&
-            Apply(world, colony_idx, presets[preset_idx], true, allocation_peer);
+        if (preset_idx < 0 || preset_idx >= PRESET_COUNT ||
+            !Apply(owner.world, colony_idx, presets[preset_idx], allocation_peer)) return false;
+        COLCALC::Recalculate_Colony_And_Player(owner, colony_idx);
+        return true;
     }
 
-    void Apply_Preset_To_Empire(game::s_game_state& world, game::id_player player, int preset_idx,
+    void Apply_Preset_To_Empire(game::s_game& owner, game::id_player player, int preset_idx,
         std::optional<game::id_player> allocation_peer) {
         if (player.id >= MAX_PLAYERS || preset_idx < 0 || preset_idx >= PRESET_COUNT) {
             return;
         }
-        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(world)) {
+        for (auto& [roster_id, roster_colony] : game::Colonies_In_Slot_Order(owner.world)) {
             const auto colony_idx = roster_id;
             s_colony& colony = roster_colony;
             if (colony.owner == player && colony.outpost_flag == 0) {
-                Apply(world, colony_idx, presets[preset_idx], true, allocation_peer);
+                Apply_Preset_To_Colony(owner, colony_idx, preset_idx, allocation_peer);
             }
         }
-        COLCALC::Do_Player_Colony_Calculations(world, player);
+        COLCALC::Do_Player_Colony_Calculations(owner, player);
     }
 
     bool Apply_Custom_Autobuild(game::s_game_state& world, game::id_colony colony_idx,
@@ -561,7 +560,7 @@ namespace BUILD_QUEUE {
         }
         const int preset_idx = Decode_Autobuild_Preset(
             world.colonies.at(colony_idx).auto_building);
-        return preset_idx >= 0 && Apply(world, colony_idx, presets[preset_idx], false, allocation_peer);
+        return preset_idx >= 0 && Apply(world, colony_idx, presets[preset_idx], allocation_peer);
     }
 
     void Apply_Custom_Autobuild_For_Player(game::s_game_state& world, game::id_player player,

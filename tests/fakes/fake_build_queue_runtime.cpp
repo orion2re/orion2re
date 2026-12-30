@@ -139,11 +139,11 @@ namespace COLCALC {
         return false;
     }
 
-    void Recalculate_Colony_And_Player(game::s_game_state&, game::id_colony) {
+    void Recalculate_Colony_And_Player(game::s_game&, game::id_colony) {
         ++TEST_BUILD_QUEUE::colony_calculations;
     }
 
-    void Do_Player_Colony_Calculations(game::s_game_state&, game::id_player) {
+    void Do_Player_Colony_Calculations(game::s_game&, game::id_player) {
         ++TEST_BUILD_QUEUE::player_calculations;
     }
 }

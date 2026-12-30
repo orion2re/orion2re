@@ -2312,8 +2312,8 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
     test::s_game_state fixture;
     test::s_saved_value percent{maintain::ship_scrap_refund_percent};
     maintain::ship_scrap_refund_percent = 25;
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& world = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& world = draft->world;
     constexpr game::id_player owner{0};
     constexpr game::id_ship captured{90000}, ordinary{90001}, spared{90002};
     constexpr game::id_leader captain{0};
@@ -2363,18 +2363,20 @@ DOCTEST_TEST_CASE("scrap orders refund, salvage and retire only the approved hul
 
     // A changed refund invalidates the approval even if the hull records are unchanged.
     maintain::ship_scrap_refund_percent = 40;
-    DOCTEST_CHECK_FALSE(ship_scrap::Apply(world, *plan, ship_scrap::e_recovery::refund_and_salvage, passed_context));
+    DOCTEST_CHECK_FALSE(ship_scrap::Apply(*draft, *plan, ship_scrap::e_recovery::refund_and_salvage, passed_context));
     DOCTEST_CHECK(world == *before);
     maintain::ship_scrap_refund_percent = 25;
-    auto no_recovery = std::make_unique<game::s_game_state>(world);
-    const auto retired = ship_scrap::Apply(*no_recovery, *plan, ship_scrap::e_recovery::none, passed_context);
+    auto no_recovery_owner = std::make_unique<game::s_game>();
+    auto* no_recovery = &no_recovery_owner->world;
+    *no_recovery = world;
+    const auto retired = ship_scrap::Apply(*no_recovery_owner, *plan, ship_scrap::e_recovery::none, passed_context);
     DOCTEST_REQUIRE(retired);
     DOCTEST_CHECK(retired->refund == 0);
     DOCTEST_CHECK(retired->salvaged.empty());
     DOCTEST_CHECK(no_recovery->random_seed == 141);
     DOCTEST_CHECK(no_recovery->ships.at(captured).status == 5);
 
-    const auto result = ship_scrap::Apply(world, *plan, ship_scrap::e_recovery::refund_and_salvage, passed_context);
+    const auto result = ship_scrap::Apply(*draft, *plan, ship_scrap::e_recovery::refund_and_salvage, passed_context);
     DOCTEST_REQUIRE(result);
     DOCTEST_CHECK(result->refund == 30);
     DOCTEST_CHECK(player.bc == 42);

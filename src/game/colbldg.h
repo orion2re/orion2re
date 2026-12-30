@@ -197,7 +197,7 @@ namespace COLBLDG {
 
     void Update_Fields(const game::s_game_state& world);
 
-    bool Apply_Build_Queue_Hotkey(game::s_game_state& world, int16_t field_id);
+    bool Apply_Build_Queue_Hotkey(game::s_game& owner, int16_t field_id);
 
     void Draw_Build_Queue_Popup(game::s_game& owner);
 
