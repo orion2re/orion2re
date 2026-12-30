@@ -1564,7 +1564,7 @@ namespace MAINSCR {
         }
 
         if (key == all_ai_cheat) {
-            RUSS::Make_All_AI_Game();
+            RUSS::Make_All_AI_Game(owner);
             Set_Player_Cheated_Flag(world, MOX::local_player, 7);
             return;
         }

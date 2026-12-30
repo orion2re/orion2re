@@ -106,7 +106,6 @@ namespace TECHDATA {
 }
 
 namespace DESIGN {
-    int16_t Calculate_Design(const game::s_game_state&, game::id_player player, s_ship_design* design, uint8_t* speed) { return Calculate_Design(player, design, speed); }
     int16_t Miniaturization_Level(const s_player&, int16_t) { return 0; }
     int16_t Tech_Level(const game::s_game_state&, game::id_player, int16_t) { return 0; }
     int16_t __cdecl Shield_Space(int16_t, int16_t) { return 0; }
@@ -123,7 +122,7 @@ namespace DESIGN {
         strlcpy(out_name, "Race Doom Star", out_name_size);
     }
 
-    int16_t __cdecl Calculate_Design(game::id_player, s_ship_design*, uint8_t* combat_speed) {
+    int16_t Calculate_Design(const game::s_game_state&, game::id_player, s_ship_design*, uint8_t* combat_speed) {
         *combat_speed = 0;
         return 0;
     }

@@ -118,7 +118,7 @@ namespace MOX2 {
                     MOX::previous_screen = SCREEN_NEW_GAME;
                     break;
                 case SCREEN_HALL_OF_FAME:
-                    SCORE::Hall_Of_Fame_Screen(-1);
+                    SCORE::Hall_Of_Fame_Screen(owner, -1);
                     MOX::previous_screen = SCREEN_HALL_OF_FAME;
                     MOX::current_screen = SCREEN_MAIN_MENU;
                     break;

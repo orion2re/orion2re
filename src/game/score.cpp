@@ -78,7 +78,8 @@ namespace SCORE {
             MOX::screen_seg);
     }
 
-    void __cdecl Draw_Hi_Score_Screen() {
+    void Draw_Hi_Score_Screen(game::s_game& owner) {
+        const auto& world = owner.world;
         if (SCORE::hi->is_first_draw != 0) {
             graphics::Fill(0, 0, 639, 479, 0);
             SCORE::hi->is_first_draw = 0;
@@ -86,14 +87,14 @@ namespace SCORE {
 
         animate::Draw(0, 0, SCORE::hi->main_background_anim);
 
-        SCORE::Draw_Time_Score();
-        SCORE::Draw_Population_Score();
-        SCORE::Draw_Elimination_Score();
-        SCORE::Draw_Captured_Colonies_Score();
-        SCORE::Draw_Technology_Score();
-        SCORE::Draw_Orion_Score();
-        SCORE::Draw_Antares_Score();
-        SCORE::Draw_Council_Score();
+        SCORE::Draw_Time_Score(world);
+        SCORE::Draw_Population_Score(world);
+        SCORE::Draw_Elimination_Score(world);
+        SCORE::Draw_Captured_Colonies_Score(world);
+        SCORE::Draw_Technology_Score(world);
+        SCORE::Draw_Orion_Score(world);
+        SCORE::Draw_Antares_Score(world);
+        SCORE::Draw_Council_Score(world);
         SCORE::Draw_Total_Score();
     }
 
@@ -114,6 +115,7 @@ namespace SCORE {
     }
 
     void End_Of_Game_Hi_Score(game::s_game& owner, game::id_player player) {
+        const auto& world = owner.world;
         const auto player_idx = player.id;
         char buffer[500];
         int16_t current_score;
@@ -140,19 +142,19 @@ namespace SCORE {
         }
 
         if (rank_index > -1) {
-            if (game::current_state.players[player_idx].cheated != 0) {
+            if (world.players[player_idx].cheated != 0) {
                 MISC::Get_LBX_Message(0x17, buffer);
-                GENDRAW::Warning_Box(buffer);
+                GENDRAW::Warning_Box(owner, buffer);
                 mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
                 cheated = true;
                 rank_index = -1;
             } else {
                 if (current_score >= max_hof_score) {
-                    snprintf(buffer, sizeof(buffer), HAROLD::H_Message(0x27), game::current_state.players[player_idx].name);
+                    snprintf(buffer, sizeof(buffer), HAROLD::H_Message(0x27), world.players[player_idx].name);
                 } else {
-                    snprintf(buffer, sizeof(buffer), HAROLD::H_Message(0x28), game::current_state.players[player_idx].name);
+                    snprintf(buffer, sizeof(buffer), HAROLD::H_Message(0x28), world.players[player_idx].name);
                 }
-                GENDRAW::Warning_Box(buffer);
+                GENDRAW::Warning_Box(owner, buffer);
             }
 
             if (!cheated) {
@@ -164,11 +166,11 @@ namespace SCORE {
                     strlcpy(hof.race_names[i], hof.race_names[i + 1], sizeof(hof.race_names[i]));
                 }
 
-                strlcpy(hof.player_names[rank_index], game::current_state.players[player_idx].name, sizeof(hof.player_names[rank_index]));
+                strlcpy(hof.player_names[rank_index], world.players[player_idx].name, sizeof(hof.player_names[rank_index]));
                 hof.scores[rank_index] = current_score;
-                hof.race_ids[rank_index] = (int16_t)(uint8_t)game::current_state.players[player_idx].race;
-                hof.difficulties[rank_index] = game::current_state.rules.game_difficulty;
-                strlcpy(hof.race_names[rank_index], game::current_state.players[player_idx].race_name, sizeof(hof.race_names[rank_index]));
+                hof.race_ids[rank_index] = (int16_t)(uint8_t)world.players[player_idx].race;
+                hof.difficulties[rank_index] = world.rules.game_difficulty;
+                strlcpy(hof.race_names[rank_index], world.players[player_idx].race_name, sizeof(hof.race_names[rank_index]));
             }
 
             if (rank_index > -1 && !cheated) {
@@ -176,12 +178,12 @@ namespace SCORE {
             }
         }
 
-        Hall_Of_Fame_Screen(rank_index);
+        Hall_Of_Fame_Screen(owner, rank_index);
         MOX::current_screen = SCREEN_MAIN_MENU;
         MOX::previous_screen = SCREEN_HALL_OF_FAME;
     }
 
-    void __cdecl Create_Default_HOF_File() {
+    void Create_Default_HOF_File(game::s_game_state& world) {
         FILE* file = fopen_case("HOF.M2", "wb");
 
         memset(&hof, 0, sizeof(s_hof));
@@ -194,8 +196,8 @@ namespace SCORE {
         }
 
         for (int i = 0; i < 10; ++i) {
-            int16_t idx1 = (int16_t)game_random::Random(11) + 1;
-            int16_t idx2 = (int16_t)game_random::Random(11) + 1;
+            int16_t idx1 = (int16_t)game_random::Random(world, 11) + 1;
+            int16_t idx2 = (int16_t)game_random::Random(world, 11) + 1;
             if (idx2 != idx1) {
                 int16_t swapped_index = indices[idx1];
                 indices[idx1] = indices[idx2];
@@ -204,8 +206,8 @@ namespace SCORE {
         }
 
         for (int i = 0; i < 8; ++i) {
-            int16_t idx1 = (int16_t)game_random::Random(8) + 1;
-            int16_t idx2 = (int16_t)game_random::Random(8) + 1;
+            int16_t idx1 = (int16_t)game_random::Random(world, 8) + 1;
+            int16_t idx2 = (int16_t)game_random::Random(world, 8) + 1;
             if (idx2 != idx1) {
                 char temp_name[20];
                 strlcpy(temp_name, default_names[idx1], sizeof(temp_name));
@@ -218,8 +220,8 @@ namespace SCORE {
         int16_t rand_range = 10;
 
         for (int i = 0; i < 10; ++i) {
-            int16_t r1 = (int16_t)game_random::Random(rand_range + 1);
-            int16_t r2 = (int16_t)game_random::Random(5);
+            int16_t r1 = (int16_t)game_random::Random(world, rand_range + 1);
+            int16_t r2 = (int16_t)game_random::Random(world, 5);
 
             hof.scores[i] = score_base + (r2 * 10) + ((r1 - 1) * 15);
             hof.difficulties[i] = (int8_t)(i % GAME_DIFFICULTY_COUNT);
@@ -274,7 +276,7 @@ namespace SCORE {
         return SCORE::hof.version;
     }
 
-    void __cdecl Hall_Of_Fame_Screen(int16_t entry_to_flash_idx) {
+    void Hall_Of_Fame_Screen(game::s_game& owner, int16_t entry_to_flash_idx) {
         int16_t input_val;
         int16_t scan_val;
         bool exit_screen = false;
@@ -288,7 +290,7 @@ namespace SCORE {
         strlcpy(SCORE::difficulty_string[GAME_DIFFICULTY_IMPOSSIBLE], ESTRINGS::E_Strings(0x148), sizeof(SCORE::difficulty_string[GAME_DIFFICULTY_IMPOSSIBLE]));
 
         if (SCORE::HOF_Version_Number() != 0x82) {
-            SCORE::Create_Default_HOF_File();
+            SCORE::Create_Default_HOF_File(owner.world);
         }
 
         fields::Disable_Cancel();
@@ -302,7 +304,7 @@ namespace SCORE {
 
         do {
             SCORE::hi->prev_input_state = SCORE::hi->current_input_state;
-            input_val = fields::Get_Input();
+            input_val = fields::Get_Input(owner);
             scan_val = fields::Scan_Input();
             SCORE::hi->current_input_state = scan_val;
 
@@ -313,7 +315,7 @@ namespace SCORE {
             if (SCORE::hi->screen_field_handle == input_val) {
                 exit_screen = true;
             } else if (SCORE::hi->exit_hotkey_handle == input_val) {
-                SCORE::Create_Default_HOF_File();
+                SCORE::Create_Default_HOF_File(owner.world);
                 SCORE::hi->timer_ticks = 0;
                 SCORE::entry_to_flash = -1;
                 SCORE::Init_Hall_Of_Fame_Screen();
@@ -330,7 +332,7 @@ namespace SCORE {
             if (!exit_screen) {
                 video::Set_Page_Off();
                 SCORE::Draw_Hall_Of_Fame_Screen();
-                RUSS::Mox_Sync_Update();
+                RUSS::Mox_Sync_Update(owner);
             }
 
         } while (!exit_screen);
@@ -463,7 +465,7 @@ namespace SCORE {
         fields::Deactivate_Help_List();
 
         if (SCORE::Read_HOF_File() == 0) {
-            SCORE::Create_Default_HOF_File();
+            SCORE::Create_Default_HOF_File(owner.world);
         }
 
         fields::Assign_Auto_Function(SCORE::Draw_Hi_Score_Screen, 1);
@@ -475,8 +477,8 @@ namespace SCORE {
 
         SCORE::Get_Hi_Score_Colors();
         SCORE::Add_Hi_Score_Screen_Fields();
-        SCORE::Init_Hi_Score(player);
-        SCORE::Build_Captured_Colonists_Array(player);
+        SCORE::Init_Hi_Score(owner.world, player);
+        SCORE::Build_Captured_Colonists_Array(owner.world, player);
 
         MISC::Fade_Into_Screen(owner, SCORE::Draw_Hi_Score_Screen, &SCORE::hi->is_first_draw, 12);
         remap::Update_Glass_Remap_Colors();
@@ -492,12 +494,12 @@ namespace SCORE {
             }
 
             video::Set_Page_Off();
-            SCORE::Draw_Hi_Score_Screen();
+            SCORE::Draw_Hi_Score_Screen(owner);
             RUSS::Mox_Sync_Update(owner);
         }
 
         video::Set_Page_Off();
-        SCORE::Draw_Hi_Score_Screen();
+        SCORE::Draw_Hi_Score_Screen(owner);
         video::Copy_Off_To_Back();
         video::Set_Refresh_Stencil();
 
@@ -600,25 +602,25 @@ namespace SCORE {
         }
     }
 
-    void __cdecl Draw_Reg_Pop() {
-        SCORE::Draw_Pop(0, 4, SCORE::hi->reg_pop);
+    void Draw_Reg_Pop(const game::s_game_state& world) {
+        SCORE::Draw_Pop(world, 0, 4, SCORE::hi->reg_pop);
     }
 
-    void __cdecl Draw_Population_Score() {
+    void Draw_Population_Score(const game::s_game_state& world) {
         char buffer[80];
         int raw_population = (int)SCORE::hi->raw_population;
         char* format = (char*)HAROLD::H_Message(0x15C /* HESTR_15C_D_POPULATION */);
 
         snprintf(buffer, sizeof(buffer), format, raw_population);
 
-        SCORE::Draw_Generic_Score(
+        SCORE::Draw_Generic_Score(world,
             SCORE::hi->score_population,
             buffer,
             SCORE::Draw_Reg_Pop,
             0x168);
     }
 
-    void __cdecl Draw_Elimination_Score() {
+    void Draw_Elimination_Score(const game::s_game_state& world) {
         char message_buffer[80];
         int16_t num_defeated = SCORE::hi->num_opponents_defeated;
 
@@ -631,10 +633,10 @@ namespace SCORE {
             snprintf(message_buffer, sizeof(message_buffer), fmt, (int32_t)num_defeated);
         }
 
-        SCORE::Draw_Generic_Score(SCORE::hi->score_elimination, message_buffer, SCORE::Draw_Eliminated_Race_Pictures, 0x168);
+        SCORE::Draw_Generic_Score(world, SCORE::hi->score_elimination, message_buffer, SCORE::Draw_Eliminated_Race_Pictures, 0x168);
     }
 
-    void __cdecl Draw_Captured_Colonies_Score(void) {
+    void Draw_Captured_Colonies_Score(const game::s_game_state& world) {
         char buffer[80];
         int16_t message_id;
         const char* format;
@@ -648,17 +650,17 @@ namespace SCORE {
         format = HAROLD::H_Message(message_id);
         snprintf(buffer, sizeof(buffer), format, (int32_t)SCORE::hi->raw_captured_colonies);
 
-        SCORE::Draw_Generic_Score(SCORE::hi->score_captured_colonists, buffer, SCORE::Draw_Cap_Pop, 0x168 /* 360 */);
+        SCORE::Draw_Generic_Score(world, SCORE::hi->score_captured_colonists, buffer, SCORE::Draw_Cap_Pop, 0x168 /* 360 */);
     }
 
-    void __cdecl Draw_Cap_Pop() {
-        SCORE::Draw_Pop(1, 2, SCORE::hi->raw_captured_population);
+    void Draw_Cap_Pop(const game::s_game_state& world) {
+        SCORE::Draw_Pop(world, 1, 2, SCORE::hi->raw_captured_population);
     }
 
-    void __cdecl Draw_Time_Score() {
+    void Draw_Time_Score(const game::s_game_state& world) {
         char buffer[80];
         int16_t score = SCORE::hi->score_time;
-        int16_t stardate_calc = (int16_t)((uint16_t)game::current_state.stardate + 30536 /* 0x7748 */);
+        int16_t stardate_calc = (int16_t)((uint16_t)world.stardate + 30536 /* 0x7748 */);
 
         fonts::Set_Font_Style(4, &SCORE::hi->colors);
         fonts::Set_Font_Spacing(1);
@@ -673,7 +675,7 @@ namespace SCORE {
         SCORE::hi->next_draw_y = font_height + 146 /* 0x92 */;
     }
 
-    void __cdecl Draw_Eliminated_Race_Pictures(void) {
+    void Draw_Eliminated_Race_Pictures(const game::s_game_state& world) {
         int8_t player_idx;
         int16_t base_y;
         int16_t current_x;
@@ -691,11 +693,11 @@ namespace SCORE {
         any_drawn = false;
         i = 0;
 
-        if (game::current_state.player_count > 0) {
+        if (world.player_count > 0) {
             do {
-                uint16_t defeated_score = game::current_state.players[player_idx].player_defeated[i];
+                uint16_t defeated_score = world.players[player_idx].player_defeated[i];
                 if (defeated_score != 0) {
-                    uint8_t race = (uint8_t)game::current_state.players[i].race;
+                    uint8_t race = (uint8_t)world.players[i].race;
                     s_animation_header* icon_anim = SCORE::hi->race_icon_anims[race];
 
                     icon_width = animate::Get_Width(icon_anim);
@@ -718,14 +720,14 @@ namespace SCORE {
                     fonts::Set_Font_Style_Outline(1, &SCORE::hi->colors);
                     fonts::Set_Outline_Color(2, 1);
 
-                    int16_t name_width = fonts::Get_String_Width(game::current_state.players[i].name);
+                    int16_t name_width = fonts::Get_String_Width(world.players[i].name);
                     int16_t font_height = fonts::Get_Font_Height();
                     int16_t name_y = (icon_height - font_height) + icon_y - 1;
 
                     if (icon_width < name_width) {
-                        fonts::Print(current_x + 1, name_y, game::current_state.players[i].name);
+                        fonts::Print(current_x + 1, name_y, world.players[i].name);
                     } else {
-                        fonts::Print_Centered(centerX, name_y, game::current_state.players[i].name);
+                        fonts::Print_Centered(centerX, name_y, world.players[i].name);
                     }
 
                     graphics::Reset_Window();
@@ -740,7 +742,7 @@ namespace SCORE {
                     current_x = current_x + icon_width + 4;
                 }
                 i++;
-            } while (i < game::current_state.player_count);
+            } while (i < world.player_count);
         }
 
         if (any_drawn) {
@@ -748,27 +750,27 @@ namespace SCORE {
         }
     }
 
-    void __cdecl Draw_Technology_Score() {
+    void Draw_Technology_Score(const game::s_game_state& world) {
         char* label = (char*)HAROLD::H_Message(349 /* HESTR_15D_TECHNOLOGY */);
-        SCORE::Draw_Generic_Score(SCORE::hi->score_technology, label, nullptr, 360);
+        SCORE::Draw_Generic_Score(world, SCORE::hi->score_technology, label, nullptr, 360);
     }
 
-    void __cdecl Draw_Orion_Score() {
+    void Draw_Orion_Score(const game::s_game_state& world) {
         char* label = (char*)HAROLD::H_Message(0x15B /* HESTR_15B_CAPTURED_ORION */);
-        Draw_Generic_Score(hi->score_orion, label, nullptr, 0);
+        Draw_Generic_Score(world, hi->score_orion, label, nullptr, 0);
     }
 
-    void __cdecl Draw_Antares_Score() {
+    void Draw_Antares_Score(const game::s_game_state& world) {
         char* message = (char*)HAROLD::H_Message(0x153);
-        Draw_Generic_Score(hi->score_antares, message, nullptr, 0);
+        Draw_Generic_Score(world, hi->score_antares, message, nullptr, 0);
     }
 
-    void __cdecl Draw_Council_Score(void) {
+    void Draw_Council_Score(const game::s_game_state& world) {
         int16_t council_score = SCORE::hi->score_council;
 
         if (council_score > 0) {
             const char* message = HAROLD::H_Message(342 /* HESTR_156_WON_COUNCIL_VOTE */);
-            SCORE::Draw_Generic_Score(council_score, (char*)message, 0, 0);
+            SCORE::Draw_Generic_Score(world, council_score, (char*)message, nullptr, 0);
         }
     }
 
@@ -878,7 +880,8 @@ namespace SCORE {
         fonts::Print_Right(499 /* 0x1F3 */, print_y, score_buf);
     }
 
-    void __cdecl Draw_Generic_Score(int16_t value, const char* label, void(__cdecl* callback)(), int width) {
+    void Draw_Generic_Score(const game::s_game_state& world, int16_t value, const char* label,
+        void(*callback)(const game::s_game_state&), int width) {
         int16_t current_y = SCORE::hi->next_draw_y;
 
         fonts::Set_Font_Style(4, &SCORE::hi->colors);
@@ -891,7 +894,7 @@ namespace SCORE {
         SCORE::hi->next_draw_y = font_height + current_y + 2;
 
         if (callback != nullptr) {
-            callback();
+            callback(world);
         }
     }
 
@@ -914,19 +917,19 @@ namespace SCORE {
         hi->screen_field_handle = fields::Add_Hidden_Field(0, 0, 639, 479, "\x1B", 41);
     }
 
-    void __cdecl Init_Hi_Score(game::id_player player) {
-        Get_Total_Population(game::current_state, player);
-        uint32_t saved_seed = game_random::Get_Random_Seed();
-        Set_Hi_Score_Pop_Icon_Ids(player);
-        game_random::Set_Random_Seed(saved_seed);
+    void Init_Hi_Score(game::s_game_state& world, game::id_player player) {
+        Get_Total_Population(world, player);
+        uint32_t saved_seed = world.random_seed;
+        Set_Hi_Score_Pop_Icon_Ids(world, player);
+        world.random_seed = saved_seed;
     }
 
-    void __cdecl Set_Hi_Score_Pop_Icon_Ids(game::id_player player) {
+    void Set_Hi_Score_Pop_Icon_Ids(game::s_game_state& world, game::id_player player) {
         int16_t race_counts[14];
         bool limit_reached = false;
         int16_t collected_count = 0;
 
-        int16_t total_pop_limit = SCORE::Get_Total_Population(game::current_state, player);
+        int16_t total_pop_limit = SCORE::Get_Total_Population(world, player);
         memset(race_counts, 0, sizeof(race_counts));
 
         allocate::Push_Block(MOX::screen_seg);
@@ -935,7 +938,7 @@ namespace SCORE {
         s_hiscore_tmp_pop* temp_buffer = (s_hiscore_tmp_pop*)allocate::Allocate_Next_Block(MOX::screen_seg, alloc_size);
         memset(temp_buffer, 0, alloc_size);
 
-        for (auto& [roster_id, roster_colony] : game::current_state.colonies) {
+        for (auto& [roster_id, roster_colony] : world.colonies) {
             const auto col_idx = roster_id;
             if (limit_reached) break;
 
@@ -948,7 +951,7 @@ namespace SCORE {
                         continue;
                     }
 
-                    int16_t race_id = (int16_t)(uint8_t)game::current_state.players[effective_player.id].race;
+                    int16_t race_id = (int16_t)(uint8_t)world.players[effective_player.id].race;
 
                     if (race_id < 14) {
                         if (collected_count == total_pop_limit) {
@@ -969,8 +972,8 @@ namespace SCORE {
 
         if (population_limit > 0) {
             for (int16_t i = population_limit; i > 0; --i) {
-                int16_t idx1 = (int16_t)game_random::Random(population_limit) - 1;
-                int16_t idx2 = (int16_t)game_random::Random(population_limit) - 1;
+                int16_t idx1 = (int16_t)game_random::Random(world, population_limit) - 1;
+                int16_t idx2 = (int16_t)game_random::Random(world, population_limit) - 1;
 
                 s_hiscore_tmp_pop swap_tmp = temp_buffer[idx1];
                 temp_buffer[idx1] = temp_buffer[idx2];
@@ -1017,7 +1020,7 @@ namespace SCORE {
         return (int)(*(const uint8_t*)a) - (int)(*(const uint8_t*)b);
     }
 
-    void __cdecl Build_Captured_Colonists_Array(game::id_player player) {
+    void Build_Captured_Colonists_Array(game::s_game_state& world, game::id_player player) {
         const auto player_idx = player.id;
         uint32_t original_seed;
         uint16_t weights[MAX_PLAYERS];
@@ -1025,15 +1028,15 @@ namespace SCORE {
         int16_t colonies;
 
         captured_count = 0;
-        original_seed = game_random::Get_Random_Seed();
+        original_seed = world.random_seed;
         memset(weights, 0, sizeof(weights));
 
         for (int16_t i = 0; i < MAX_PLAYERS; ++i) {
-            if (i != player_idx && game::current_state.players[player_idx].first_contact[i] == 1) {
+            if (i != player_idx && world.players[player_idx].first_contact[i] == 1) {
                 weights[i] = 2;
             }
 
-            if (game::current_state.players[player_idx].player_defeated[i] != 0) {
+            if (world.players[player_idx].player_defeated[i] != 0) {
                 weights[i] = 5;
             }
         }
@@ -1047,10 +1050,10 @@ namespace SCORE {
 
         if (SCORE::hi->raw_captured_population > 0) {
             for (int16_t i = 0; i < SCORE::hi->raw_captured_population; ++i) {
-                int16_t choice = RUSS::Get_Weighted_Choice_Short(weights, MAX_PLAYERS);
-                if (choice >= 0 && choice < game::current_state.player_count && choice != player_idx) {
+                int16_t choice = RUSS::Get_Weighted_Choice_Short(world, weights, MAX_PLAYERS);
+                if (choice >= 0 && choice < world.player_count && choice != player_idx) {
                     captured_count++;
-                    SCORE::hi->captured_pop_race_ids[i] = game::current_state.players[choice].race;
+                    SCORE::hi->captured_pop_race_ids[i] = world.players[choice].race;
                 }
             }
         }
@@ -1058,7 +1061,7 @@ namespace SCORE {
         qsort(SCORE::hi->captured_pop_race_ids, 16, sizeof(SCORE::hi->captured_pop_race_ids[0]), SCORE::ascending_qsort_uchar);
 
         SCORE::hi->raw_captured_population = captured_count;
-        game_random::Set_Random_Seed(original_seed);
+        world.random_seed = original_seed;
     }
 
     void __cdecl Load_Hi_Score_Screen() {
@@ -1097,7 +1100,7 @@ namespace SCORE {
         SCORE::hi->temp_colors = *MISC::Font_Colors2(4, 208 /* 0xD0 */, 210 /* 0xD2 */);
     }
 
-    void __cdecl Draw_Pop(uint8_t is_captured, int16_t max_pop, int16_t current_pop) {
+    void Draw_Pop(const game::s_game_state& world, uint8_t is_captured, int16_t max_pop, int16_t current_pop) {
         int16_t space;
         s_animation_header* anim;
         int16_t y_start;
@@ -1108,7 +1111,7 @@ namespace SCORE {
 
         y_start = SCORE::hi->next_draw_y;
 
-        anim = COLONY::C_Anims(game::current_state, 13);
+        anim = COLONY::C_Anims(world, 13);
         remap::Calculate_Picture_Remap_Colors(anim);
 
         if (current_pop < max_pop * 48) {
@@ -1128,9 +1131,9 @@ namespace SCORE {
                 if (i < max_pop * 97) {
                     if (is_captured == 0) {
                         const auto& pop = SCORE::hi->pop_units[i];
-                        const auto colony = game::current_state.colonies.find(pop.colony_id.get());
-                        if (colony == game::current_state.colonies.end()) continue;
-                        anim = COLONY::Colony_Pop_Anim(game::current_state, colony->second, pop.icon_id);
+                        const auto colony = world.colonies.find(pop.colony_id.get());
+                        if (colony == world.colonies.end()) continue;
+                        anim = COLONY::Colony_Pop_Anim(world, colony->second, pop.icon_id);
                     } else {
                         anim = COLONY::Colony_Pop_Icon(
                             (uint16_t)(uint8_t)SCORE::hi->captured_pop_race_ids[i]);

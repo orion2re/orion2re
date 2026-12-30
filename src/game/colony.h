@@ -176,7 +176,7 @@ namespace COLONY {
     bool __cdecl XY_In_Bldg_Poly(int16_t x, int16_t y, int16_t bldg_type, int32_t bldg_id);
 
     void __cdecl Update_Colony_Palette();
-    void Make_Bldg_Array_For_Colony(const game::s_game_state& world, game::id_colony colony_handle, uint8_t flag);
+    void Make_Bldg_Array_For_Colony(game::s_game_state& world, game::id_colony colony_handle, uint8_t flag);
     void __cdecl Reset_Mouse_Picture();
     void __cdecl Clear_Mouse_Picture();
     void __cdecl Picture_To_Mouse(s_animation_header* anim_header);
@@ -252,7 +252,7 @@ namespace COLONY {
 
     int16_t __cdecl CR_To_XY(int16_t col, int16_t row, int16_t axis);
 
-    void __cdecl Insert_Bldg_Into_Array(game::id_colony colony, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front);
+    void Insert_Bldg_Into_Array(game::s_game_state& world, game::id_colony colony, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front);
 
     void __cdecl Sort_Bldg_Array_Columns();
 
@@ -304,13 +304,13 @@ namespace COLONY {
 
     void Draw_Colony_Info_Pop(const game::s_game_state& world);
 
-    void __cdecl Draw_Colony_Info_Morale();
+    void Draw_Colony_Info_Morale(const game::s_game_state& world);
 
     void Draw_Info_Name_And_Pop(const game::s_game_state& world);
 
     void Draw_Info_Build(game::s_game_state& world);
 
-    void __cdecl Draw_Current_Production_Graph();
+    void Draw_Current_Production_Graph(const game::s_game_state& world);
 
     void __cdecl Draw_Turn_Count();
 

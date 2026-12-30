@@ -829,12 +829,12 @@ namespace SHIPMOVE {
         return std::clamp(base_speed * numerator / denominator, 1, UINT8_MAX - 1);
     }
 
-    int32_t Effective_FTL_Speed(game::owner_slot owner, int16_t drive, bool has_phase_shifter) {
+    int32_t Effective_FTL_Speed(const game::s_game_state& world, game::owner_slot owner, int16_t drive, bool has_phase_shifter) {
         if (drive <= DRIVE_NO_DRIVE || drive >= DRIVE_COUNT) {
             return 0;
         }
         const int32_t base_speed = factions::Player(owner) != game::NO_PLAYER
-            ? INITSHIP::Get_FTL_Speed(owner, drive)
+            ? INITSHIP::Get_FTL_Speed(world, owner, drive)
             : TECHDATA::drives[drive].warp_speed;
         return has_phase_shifter ? Phase_Shifter_Speed(base_speed) : base_speed;
     }

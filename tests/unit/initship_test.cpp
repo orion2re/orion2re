@@ -175,10 +175,10 @@ namespace COMBINIT {
 } // namespace COMBINIT
 
 namespace DESIGN {
-    int32_t Weapon_Space(const game::s_game_state&, game::owner_slot owner, int16_t weapon, int16_t count, int16_t arc, int16_t ammo, int16_t specials) { return Weapon_Space(owner, weapon, count, arc, ammo, specials); }
-    int16_t Calculate_Design(const game::s_game_state&, game::id_player player, s_ship_design* design, uint8_t*) { return Cost_Of_Design(player, design); }
+    static int16_t Test_Design_Cost(game::id_player player, s_ship_design* design);
+    int16_t Calculate_Design(const game::s_game_state&, game::id_player player, s_ship_design* design, uint8_t*) { return Test_Design_Cost(player, design); }
     void __cdecl Apply_Government_Cost_Reduction(int8_t, int32_t*) {}
-    int32_t __cdecl Weapon_Space(game::owner_slot owner, int16_t weapon_idx,
+    int32_t Weapon_Space(const game::s_game_state&, game::owner_slot owner, int16_t weapon_idx,
         int16_t quantity, int16_t firing_arc, int16_t ammo, int16_t specials) {
         ++weapon_space_calls;
         DOCTEST_CHECK(owner == kPlayerOwner);
@@ -190,7 +190,7 @@ namespace DESIGN {
         return weapon_space_result;
     }
 
-    int16_t __cdecl Cost_Of_Design(game::id_player player, s_ship_design* design) {
+    static int16_t Test_Design_Cost(game::id_player player, s_ship_design* design) {
         ++design_cost_calls;
         DOCTEST_CHECK(player == kPlayerId);
         DOCTEST_CHECK((design->ftl_type == kDrive));
@@ -208,7 +208,7 @@ namespace DESIGN {
     void __cdecl Get_Ship_Design_Name(int16_t, int16_t, int16_t, char*, int32_t) {
     }
 
-    void __cdecl Cost_Reduction_For_Govt_Type(game::id_player, int32_t*) {
+    void Cost_Reduction_For_Govt_Type(const game::s_game_state&, game::id_player, int32_t*) {
     }
 } // namespace DESIGN
 
@@ -237,13 +237,13 @@ namespace COLCALC {
 DOCTEST_TEST_CASE("point-defense damage per space uses the requested design space") {
     Reset_Initship_();
     TECHDATA::weapons[kTacticalBeamWeapon].max_damage = 10;
-    DOCTEST_CHECK(INITSHIP::Point_Defense_Damage_Per_Space(kTacticalBeamWeapon, kPlayerId) == 50);
+    DOCTEST_CHECK(INITSHIP::Point_Defense_Damage_Per_Space(game::current_state, kTacticalBeamWeapon, kPlayerId) == 50);
     DOCTEST_CHECK(weapon_space_calls == 1);
 }
 
 DOCTEST_TEST_CASE("automatic equipment changes recalculate each design cost") {
     Reset_Initship_();
-    INITSHIP::Update_Automatic_Design_Equipment(game::current_state.players[kPlayer].id);
+    INITSHIP::Update_Automatic_Design_Equipment(game::current_state, game::current_state.players[kPlayer].id);
     DOCTEST_CHECK(design_cost_calls == SHIP_SIZE_COUNT);
     for (const auto& design : players[kPlayer].ship_designs) {
         DOCTEST_CHECK((design.cost == design_cost_result));
@@ -258,10 +258,10 @@ DOCTEST_TEST_CASE("fuel selection ignores unresearched longer-range cells") {
     TECHDATA::fuel[FUEL_DEUTERIUM_FUEL_CELLS].tech_app_id = TECH_APP_DEUTERIUM_FUEL_CELLS;
     TECHDATA::fuel[FUEL_DEUTERIUM_FUEL_CELLS].ship_range = 6;
     players[kPlayer].tech_applications[TECH_APP_STANDARD_FUEL_CELLS] = TECH_RESEARCH_STATUS_RESEARCHED;
-    DOCTEST_CHECK(INITSHIP::Best_Ship_Fuel(kPlayerOwner) == FUEL_STANDARD_FUEL_CELLS);
+    DOCTEST_CHECK(INITSHIP::Best_Ship_Fuel(game::current_state, kPlayerOwner) == FUEL_STANDARD_FUEL_CELLS);
     players[kPlayer].tech_applications[TECH_APP_DEUTERIUM_FUEL_CELLS] = TECH_RESEARCH_STATUS_RESEARCHED;
-    DOCTEST_CHECK(INITSHIP::Best_Ship_Fuel(kPlayerOwner) == FUEL_DEUTERIUM_FUEL_CELLS);
-    DOCTEST_CHECK(INITSHIP::Best_Ship_Fuel(game::owner_slot{MAX_PLAYERS}) == FUEL_THORIUM_FUEL_CELLS);
+    DOCTEST_CHECK(INITSHIP::Best_Ship_Fuel(game::current_state, kPlayerOwner) == FUEL_DEUTERIUM_FUEL_CELLS);
+    DOCTEST_CHECK(INITSHIP::Best_Ship_Fuel(game::current_state, game::owner_slot{MAX_PLAYERS}) == FUEL_THORIUM_FUEL_CELLS);
 }
 
 DOCTEST_TEST_CASE("ships repair at an owned colony but not an empty star") {
@@ -810,18 +810,18 @@ DOCTEST_TEST_CASE("Trans-Dimensional FTL speed uses the configured bonus") {
     Reset_Initship_();
     players[kPlayer].traits[TRAIT_TRANS_DIMENSIONAL] = 1;
 
-    DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(game::current_state.players[kPlayer].id) == 4);
-    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(kPlayerOwner, kDrive) == 4);
+    DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(game::current_state, game::current_state.players[kPlayer].id) == 4);
+    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(game::current_state, kPlayerOwner, kDrive) == 4);
 
     INITSHIP::td_ftl_bonus = 5;
 
-    DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(game::current_state.players[kPlayer].id) == 7);
-    DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(game::NO_PLAYER) == 1);
-    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(kPlayerOwner, kDrive) == 7);
+    DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(game::current_state, game::current_state.players[kPlayer].id) == 7);
+    DOCTEST_CHECK(INITSHIP::Calc_Player_FTL_Speed(game::current_state, game::NO_PLAYER) == 1);
+    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(game::current_state, kPlayerOwner, kDrive) == 7);
 
     players[kPlayer].traits[TRAIT_TRANS_DIMENSIONAL] = 0;
-    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(kPlayerOwner, kDrive) == 2);
-    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(game::owner_slot{MAX_PLAYERS}, kDrive) == 1);
+    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(game::current_state, kPlayerOwner, kDrive) == 2);
+    DOCTEST_CHECK(INITSHIP::Get_FTL_Speed(game::current_state, game::owner_slot{MAX_PLAYERS}, kDrive) == 1);
 }
 
 DOCTEST_TEST_CASE("planetary defenses select torpedoes only when enabled") {

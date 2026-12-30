@@ -75,7 +75,7 @@ namespace SCORE {
     int16_t __cdecl HOF_Version_Number();
 
     /** Creates a default hall-of-fame file with shuffled placeholder entries. */
-    void __cdecl Create_Default_HOF_File();
+    void Create_Default_HOF_File(game::s_game_state& world);
 
     /** Reads and normalizes the hall-of-fame file into SCORE::hof. */
     int8_t __cdecl Read_HOF_File();
@@ -111,52 +111,53 @@ namespace SCORE {
     void __cdecl Write_HOF_File();
 
     /** Draws the time-score row. */
-    void __cdecl Draw_Time_Score();
+    void Draw_Time_Score(const game::s_game_state& world);
 
     /** Draws one labeled score row with dotted fill and a right-aligned value. */
     void __cdecl Print_Score_String(int16_t x, int16_t y, int16_t score, const char* label);
 
     /** Draws the population-score row. */
-    void __cdecl Draw_Population_Score();
+    void Draw_Population_Score(const game::s_game_state& world);
 
     /** Draws a generic score row and then invokes an optional detail callback. */
-    void __cdecl Draw_Generic_Score(int16_t value, const char* label, void(__cdecl* callback)(), int width);
+    void Draw_Generic_Score(const game::s_game_state& world, int16_t value, const char* label,
+        void(*callback)(const game::s_game_state&), int width);
 
     /** Draws defeated-race portraits for the elimination score section. */
-    void __cdecl Draw_Eliminated_Race_Pictures();
+    void Draw_Eliminated_Race_Pictures(const game::s_game_state& world);
 
     /** Draws the elimination-score row. */
-    void __cdecl Draw_Elimination_Score();
+    void Draw_Elimination_Score(const game::s_game_state& world);
 
     /** Draws the captured-colonies score row. */
-    void __cdecl Draw_Captured_Colonies_Score();
+    void Draw_Captured_Colonies_Score(const game::s_game_state& world);
 
     /** Draws captured population icons for the captured-colonies section. */
-    void __cdecl Draw_Cap_Pop();
+    void Draw_Cap_Pop(const game::s_game_state& world);
 
     /** Draws the technology-score row. */
-    void __cdecl Draw_Technology_Score();
+    void Draw_Technology_Score(const game::s_game_state& world);
 
     /** Draws the Orion-score row. */
-    void __cdecl Draw_Orion_Score();
+    void Draw_Orion_Score(const game::s_game_state& world);
 
     /** Draws the Antares-score row. */
-    void __cdecl Draw_Antares_Score();
+    void Draw_Antares_Score(const game::s_game_state& world);
 
     /** Draws the council-victory score row when applicable. */
-    void __cdecl Draw_Council_Score(void);
+    void Draw_Council_Score(const game::s_game_state& world);
 
     /** Draws the total-score summary row. */
     void __cdecl Draw_Total_Score();
 
     /** Draws population icons for either regular or captured population. */
-    void __cdecl Draw_Pop(uint8_t is_captured, int16_t max_pop, int16_t current_pop);
+    void Draw_Pop(const game::s_game_state& world, uint8_t is_captured, int16_t max_pop, int16_t current_pop);
 
     /** Draws the regular-population icon section. */
-    void __cdecl Draw_Reg_Pop();
+    void Draw_Reg_Pop(const game::s_game_state& world);
 
     /** Draws the full high-score report screen. */
-    void __cdecl Draw_Hi_Score_Screen();
+    void Draw_Hi_Score_Screen(game::s_game& owner);
 
     /** Loads the high-score report screen assets and buffers. */
     void __cdecl Load_Hi_Score_Screen();
@@ -168,13 +169,13 @@ namespace SCORE {
     void __cdecl Add_Hi_Score_Screen_Fields();
 
     /** Initializes population/icon state for a player's high-score report. */
-    void __cdecl Init_Hi_Score(game::id_player player);
+    void Init_Hi_Score(game::s_game_state& world, game::id_player player);
 
     /** Returns the total colony population owned by the specified player. */
     int16_t Get_Total_Population(const game::s_game_state& world, game::id_player player);
 
     /** Chooses population icon race/icon pairs for the player's score report. */
-    void __cdecl Set_Hi_Score_Pop_Icon_Ids(game::id_player player);
+    void Set_Hi_Score_Pop_Icon_Ids(game::s_game_state& world, game::id_player player);
 
     /**
      * Selects one matching temporary population entry for a race and returns its colony/pop indices.
@@ -190,13 +191,13 @@ namespace SCORE {
     int __cdecl ascending_qsort_uchar(const void* a, const void* b);
 
     /** Builds the captured-colonist race list shown in the score report. */
-    void __cdecl Build_Captured_Colonists_Array(game::id_player player);
+    void Build_Captured_Colonists_Array(game::s_game_state& world, game::id_player player);
 
     /** Updates the hall of fame after the end-of-game score screen completes. */
     void End_Of_Game_Hi_Score(game::s_game& owner, game::id_player player);
 
     /** Runs the hall-of-fame screen, optionally flashing the specified entry. */
-    void __cdecl Hall_Of_Fame_Screen(int16_t entry_to_flash_idx);
+    void Hall_Of_Fame_Screen(game::s_game& owner, int16_t entry_to_flash_idx);
 
     /** Calculates a player's final score without opening the score UI. */
     int16_t Do_Calculate_Hi_Score(const game::s_game_state& world, game::id_player player);

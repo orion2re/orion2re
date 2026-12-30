@@ -42,7 +42,7 @@ namespace COLBOMB {
 }
 
 namespace COLGCBT {
-    void __cdecl Colony_Combat_Screen(s_invasion_side_info*, s_invasion_side_info*, uint32_t, game::id_colony) {
+    void Colony_Combat_Screen(game::s_game&, s_invasion_side_info*, s_invasion_side_info*, uint32_t, game::id_colony) {
         DOCTEST_FAIL_CHECK("unexpected ground combat");
     }
 }

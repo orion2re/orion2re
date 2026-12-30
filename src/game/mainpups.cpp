@@ -2419,15 +2419,15 @@ namespace MAINPUPS {
         } else if (field_id == -mp_fields[14]) {
             TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x108), ESTRINGS::E_Strings(0x263));
         } else if (field_id == mp_fields[15]) {
-            if (ERIC::Player_Can_Mind_Control_Colony_With_Help(factions::Player(MAINPUPS::g_data_ptr->attacking_faction), MAINPUPS::g_data_ptr->colony_idx)) {
+            if (ERIC::Player_Can_Mind_Control_Colony_With_Help(owner, factions::Player(MAINPUPS::g_data_ptr->attacking_faction), MAINPUPS::g_data_ptr->colony_idx)) {
                 *close_popup_flag = 1;
                 return 4;
             }
         } else if (field_id == -mp_fields[15]) {
-            if (ERIC::Player_Can_Mind_Control_Colony(factions::Player(MAINPUPS::g_data_ptr->attacking_faction), MAINPUPS::g_data_ptr->colony_idx)) {
+            if (ERIC::Player_Can_Mind_Control_Colony(owner.world, factions::Player(MAINPUPS::g_data_ptr->attacking_faction), MAINPUPS::g_data_ptr->colony_idx)) {
                 TEXTBOX::Text_Box(owner, ESTRINGS::E_Strings(0x175), ESTRINGS::E_Strings(0x264));
             } else {
-                ERIC::Player_Can_Mind_Control_Colony_With_Help(factions::Player(MAINPUPS::g_data_ptr->attacking_faction), MAINPUPS::g_data_ptr->colony_idx);
+                ERIC::Player_Can_Mind_Control_Colony_With_Help(owner, factions::Player(MAINPUPS::g_data_ptr->attacking_faction), MAINPUPS::g_data_ptr->colony_idx);
             }
         } else if (field_id == mp_fields[16]) {
             *selection_idx_ptr = 2;
@@ -2840,7 +2840,7 @@ namespace MAINPUPS {
             mp_fields[15] = -1000;
         } else {
             s_animation_header* anim;
-            if (ERIC::Player_Can_Mind_Control_Colony(attacker, g_data_ptr->colony_idx)) {
+            if (ERIC::Player_Can_Mind_Control_Colony(world, attacker, g_data_ptr->colony_idx)) {
                 anim = anims[20];
             } else {
                 anim = anims[21];

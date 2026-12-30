@@ -25,6 +25,7 @@ namespace COMBFIND {
             uint32_t seed = owner.world.random_seed;
 
             COLGCBT::Colony_Combat_Screen(
+                owner,
                 &res->info.attacker_invasion,
                 &res->info.defender_invasion,
                 res->info.ground_defense_strength,

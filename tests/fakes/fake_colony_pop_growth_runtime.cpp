@@ -449,9 +449,9 @@ namespace DESIGN {
         return Cost_Of_Design(player, design);
     }
 
-    void __cdecl Cost_Reduction_For_Govt_Type(
+    void Cost_Reduction_For_Govt_Type(const game::s_game_state& world,
         game::id_player player, int32_t* cost) {
-        Apply_Government_Cost_Reduction(game::current_state.players[player.id].traits[TRAIT_CURRENT_GOVERNMENT], cost);
+        Apply_Government_Cost_Reduction(world.players[player.id].traits[TRAIT_CURRENT_GOVERNMENT], cost);
     }
 
     void __cdecl Apply_Government_Cost_Reduction(int8_t government, int32_t* cost) {
@@ -472,8 +472,7 @@ namespace DESIGN {
 }
 
 namespace INITSHIP {
-    void Update_Player_Ship_Designs(game::s_game_state&, game::id_player player, const game::s_tech_grant_context&) { Update_Player_Ship_Designs(player); }
-    void __cdecl Update_Player_Ship_Designs(game::id_player player) {
+    void Update_Player_Ship_Designs(game::s_game_state&, game::id_player player, const game::s_tech_grant_context&) {
         TEST_COLONY_POP_GROWTH::services.designs.push_back(legacy_world::Encode_Player_Slot(player));
     }
 

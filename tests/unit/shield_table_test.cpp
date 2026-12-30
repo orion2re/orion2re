@@ -311,7 +311,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round w
     DOCTEST_CHECK(heavy.specials ==
                   (WEAPON_MOD_FLAG_HEAVY_MOUNT |
                    WEAPON_MOD_FLAG_ARMOR_PIERCING));
-    const int expected_space = DESIGN::Weapon_Space(
+    const int expected_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0}, WEAPON_LASER_CANNON, 1, WEAPON_FIRING_ARC_360,
         0, heavy.specials);
     DOCTEST_CHECK(heavy.count ==
@@ -360,7 +360,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "normal satellite beam banks share cos
     COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
 
     const uint16_t expected_mods = WEAPON_MOD_FLAG_ARMOR_PIERCING;
-    const int normal_space = DESIGN::Weapon_Space(
+    const int normal_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0},
         WEAPON_LASER_CANNON,
         1,
@@ -429,7 +429,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "point-defense satellite banks share c
 
     const uint16_t expected_mods =
         WEAPON_MOD_FLAG_POINT_DEFENSE | WEAPON_MOD_FLAG_CONTINUOUS;
-    const int pd_space = DESIGN::Weapon_Space(
+    const int pd_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0},
         WEAPON_LASER_CANNON,
         1,
@@ -498,14 +498,14 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute al
         WEAPON_MOD_FLAG_OVERLOADED;
     const uint16_t costed_mods =
         expected_mods & (uint16_t)~WEAPON_MOD_FLAG_ECCM;
-    const int missile_space = DESIGN::Weapon_Space(
+    const int missile_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0},
         WEAPON_NUCLEAR_MISSILE,
         1,
         WEAPON_FIRING_ARC_360,
         20,
         costed_mods);
-    const int charged_eccm_space = DESIGN::Weapon_Space(
+    const int charged_eccm_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0},
         WEAPON_NUCLEAR_MISSILE,
         1,
@@ -798,10 +798,10 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet defenses use configured eligib
         WEAPON_MOD_FLAG_OVERLOADED;
     const uint16_t missile_cost_mods =
         expected_missile_mods & (uint16_t)~WEAPON_MOD_FLAG_ECCM;
-    const int missile_space = DESIGN::Weapon_Space(
+    const int missile_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0}, WEAPON_NUCLEAR_MISSILE, 1, WEAPON_FIRING_ARC_360,
         5, missile_cost_mods);
-    const int charged_eccm_space = DESIGN::Weapon_Space(
+    const int charged_eccm_space = DESIGN::Weapon_Space(game::current_state,
         game::owner_slot{0}, WEAPON_NUCLEAR_MISSILE, 1, WEAPON_FIRING_ARC_360,
         5, expected_missile_mods);
     DOCTEST_REQUIRE(missile_space > 0);
@@ -1093,25 +1093,25 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon arc cost and space modifiers a
 
     const int16_t extended = WEAPON_FIRING_ARC_FORWARD_EXTENDED;
     const int16_t all_round = WEAPON_FIRING_ARC_360;
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(weapon, 1, extended, 0, 0) == 101);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::owner_slot{0}, weapon, 1, extended, 0, 0) == 102);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, extended, 0, 0) == 101);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, extended, 0, 0) == 102);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, extended, 0, 0) == 102);
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(weapon, 1, all_round, 0, 0) == 103);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::owner_slot{0}, weapon, 1, all_round, 0, 0) == 104);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, all_round, 0, 0) == 103);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, all_round, 0, 0) == 104);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, all_round, 0, 0) == 104);
 
     const int16_t combined = extended | all_round;
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(weapon, 1, combined, 0, 0) == 101);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::owner_slot{0}, weapon, 1, combined, 0, 0) == 102);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, combined, 0, 0) == 101);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, combined, 0, 0) == 102);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, combined, 0, 0) == 102);
 
     DESIGN::arc_cost_and_space[DESIGN::WEAPON_ARC_MODIFIER_EXTENDED] =
         {0, 255};
-    DOCTEST_CHECK(DESIGN::Weapon_Cost(weapon, 1, extended, 0, 0) == 100);
-    DOCTEST_CHECK(DESIGN::Weapon_Space(game::owner_slot{0}, weapon, 1, extended, 0, 0) == 355);
+    DOCTEST_CHECK(DESIGN::Weapon_Cost(game::current_state, weapon, 1, extended, 0, 0) == 100);
+    DOCTEST_CHECK(DESIGN::Weapon_Space(game::current_state, game::owner_slot{0}, weapon, 1, extended, 0, 0) == 355);
     DOCTEST_CHECK(DESIGN::One_Weapon_Space_Without_M_Level(
                       weapon, extended, 0, 0) == 355);
 }
@@ -1133,11 +1133,11 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "weapon space for NPC owners does not 
     record.tech_fields[TECH_FIELD_ADVANCED_CHEMISTRY] = TECH_RESEARCH_STATUS_RESEARCHED;
 
     const auto space = [&](game::owner_slot owner) {
-        return DESIGN::Weapon_Space(owner, weapon, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
+        return DESIGN::Weapon_Space(game::current_state, owner, weapon, 1, WEAPON_FIRING_ARC_FORWARD, 0, 0);
     };
     const auto baseline = DESIGN::One_Weapon_Space_Without_M_Level(weapon, WEAPON_FIRING_ARC_FORWARD, 0, 0);
-    DOCTEST_CHECK(DESIGN::Tech_Level(player, app) == 1);
-    DOCTEST_CHECK(DESIGN::Tech_Level(game::NO_PLAYER, app) == 0);
+    DOCTEST_CHECK(DESIGN::Tech_Level(game::current_state, player, app) == 1);
+    DOCTEST_CHECK(DESIGN::Tech_Level(game::current_state, game::NO_PLAYER, app) == 0);
     DOCTEST_CHECK(space(game::owner_slot{MAX_PLAYERS}) == baseline);
     DOCTEST_CHECK(space(game::NO_OWNER) == baseline);
 }

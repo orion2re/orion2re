@@ -2110,20 +2110,21 @@ namespace COMBFIND {
         COLBOMB::Colony_Bombing_Screen(owner, &bomb);
     }
 
-    static void Show_Live_Invasion(game::s_game_state& world, game::id_colony colony, s_battle_results_info& info) {
+    static void Show_Live_Invasion(game::s_game& owner, game::id_colony colony, s_battle_results_info& info) {
         if (!Can_Show_Colony_Battle()) return;
-        const auto seed = world.random_seed;
+        const auto seed = owner.world.random_seed;
         ERIC::Force_Fade_To_Colony_Palette(1);
-        COLGCBT::Colony_Combat_Screen(&info.attacker_invasion, &info.defender_invasion, info.ground_defense_strength, colony);
+        COLGCBT::Colony_Combat_Screen(owner, &info.attacker_invasion, &info.defender_invasion, info.ground_defense_strength, colony);
         ERIC::Force_Fade_To_Colony_Palette(0);
-        world.random_seed = seed;
+        owner.world.random_seed = seed;
     }
 
-    static void Show_Live_Defender_Invasion(game::s_game_state& world, game::id_player defender, game::id_colony colony, s_battle_results_info& info) {
+    static void Show_Live_Defender_Invasion(game::s_game& owner, game::id_player defender, game::id_colony colony, s_battle_results_info& info) {
+        const auto& world = owner.world;
         const auto& victim = world.players[defender.id];
         if (victim.objectives != PLAYER_OBJECTIVE_HUMAN) return;
         if (world.rules.strategic_combat_flag == 0 || (MOX::game_type != 2 && MOX::game_type != 3) ||
-            victim.network_player_id == NETMOX::net.local_net_id) Show_Live_Invasion(world, colony, info);
+            victim.network_player_id == NETMOX::net.local_net_id) Show_Live_Invasion(owner, colony, info);
     }
 
     bool Resolve_Automated_Colony_Victory(game::s_game& game_owner, std::span<const game::id_ship> keys,
@@ -2253,7 +2254,7 @@ namespace COMBFIND {
             const auto target = world.colonies.find(colony_id);
             if (!destroyed && !surrendered && target != world.colonies.end() && target->second.planet_id == planet_id &&
                 target->second.owner == defender && invasion::Invade(world, attacker, remaining, colony_id, results.info, tech_grant, satellites)) {
-                Show_Live_Defender_Invasion(world, defender, colony_id, results.info);
+                Show_Live_Defender_Invasion(game_owner, defender, colony_id, results.info);
                 change_relations(-10000, defender, 10, 0);
                 if (const auto captured = world.colonies.find(colony_id); captured != world.colonies.end() &&
                     captured->second.planet_id == planet_id && captured->second.owner == attacker) record_capture();
@@ -2363,7 +2364,7 @@ namespace COMBFIND {
                 return true;
             case e_colony_choice::invasion: {
                 if (!invasion::Invade(world, attacker, fleet, colony_id, results.info, tech_grant, satellites)) return false;
-                Show_Live_Invasion(world, colony_id, results.info);
+                Show_Live_Invasion(game_owner, colony_id, results.info);
                 show_captured_tech(results.info.captured_tech_planet_id.get());
                 relation(0);
                 const auto live = world.colonies.find(colony_id);
@@ -2472,7 +2473,7 @@ namespace COMBFIND {
                                 if (!apply(e_colony_choice::bombing_result) || results->bomb.colony_wiped_out != 0) {
                                     loop_done = true;
                                 } else {
-                                    if (results->info.attacker_invasion.unit_counts[1] == 0 && !has_stellar && !ERIC::Player_Can_Mind_Control_Colony(attacker, colony_idx)) {
+                                    if (results->info.attacker_invasion.unit_counts[1] == 0 && !has_stellar && !ERIC::Player_Can_Mind_Control_Colony(world, attacker, colony_idx)) {
                                         loop_done = true;
                                     }
                                 }

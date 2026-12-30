@@ -42,7 +42,7 @@ namespace SHIPMOVE {
     void __cdecl Update_Player_Ship_Range(s_player* player);
 
     // Individual ship speed before fleet, leader, or route effects.
-    int32_t Effective_FTL_Speed(game::owner_slot owner, int16_t drive, bool has_phase_shifter);
+    int32_t Effective_FTL_Speed(const game::s_game_state& world, game::owner_slot owner, int16_t drive, bool has_phase_shifter);
 
 
 

@@ -36,18 +36,18 @@ namespace DESBOX {
 
     // Builds the filtered weapon replacement list for the current player.
     // player_idx: Player whose researched weapons are eligible for display.
-    int16_t __cdecl Weapon_Choices(game::id_player player);
+    int16_t Weapon_Choices(const game::s_game_state& world, game::id_player player);
 
     bool __cdecl Have_Tractor_Beam_Weapon();
 
     void __cdecl Set_Up_Weapon_Scroll_Bar();
-    void __cdecl Space_With_Weapons();
-    int16_t __cdecl Space_With_Weapon(int16_t weapon_idx);
+    void Space_With_Weapons(const game::s_game_state& world);
+    int16_t Space_With_Weapon(const game::s_game_state& world, int16_t weapon_idx);
     // Adds the weapon-replacement dialog fields.
     // cancel_btn_field: Receives the cancel button field id.
     // screen_field: Receives the fullscreen/background field id.
-    void __cdecl Add_Replacement_Weapon_Fields(int16_t* cancel_btn_field, int16_t* screen_field);
-    void __cdecl Draw_Weapons_Replacement_Box();
+    void Add_Replacement_Weapon_Fields(const game::s_game_state& world, int16_t* cancel_btn_field, int16_t* screen_field);
+    void Draw_Weapons_Replacement_Box(game::s_game& owner);
     void __cdecl Get_Weapons_Box_Base_Dimensions();
     void __cdecl Set_Up_Weapon_Display(int16_t weapon_index);
     void __cdecl Weapon_Replacement_Help(int16_t weapon_idx);
@@ -59,9 +59,9 @@ namespace DESBOX {
     // out_field_index: Receives the visible row index when a row is scanned.
     // out_visible_row: Receives the absolute row index for the matched field.
     int16_t __cdecl Scan_Replacement_Fields(int16_t field_id, int16_t target_field, int16_t* out_field_index, int16_t* out_visible_row);
-    void __cdecl Update_Weapon_Replacement(int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx);
+    void Update_Weapon_Replacement(const game::s_game_state& world, int16_t* exit_flag, int16_t weapon_choice, int16_t slot_idx);
     void __cdecl Set_New_Weapon_Modifications(uint16_t* modifications);
-    void __cdecl Print_Weapon_Modification_Message(int16_t mod_idx);
+    void Print_Weapon_Modification_Message(const game::s_game_state& world, int16_t mod_idx);
     int16_t __cdecl Update_Field_Item_Chosen(int16_t weapon_idx);
     int __cdecl qsort_by_research_cost(const void* a, const void* b);
 
@@ -71,7 +71,7 @@ namespace DESBOX {
     void Draw_Darkened_Design_Screen(game::s_game& owner);
 
     // Populates the selectable special-system list and returns the count that can fit.
-    int16_t __cdecl Special_System_Choices();
+    int16_t Special_System_Choices(const game::s_game_state& world);
 
     void __cdecl Set_Up_Special_System_Scroll_Bar();
 
@@ -79,12 +79,12 @@ namespace DESBOX {
     // row_count: Number of rows that may be shown in the dialog.
     void __cdecl Special_System_Replacement_Box_Dimensions(int32_t, int16_t row_count);
 
-    void __cdecl Draw_Special_Systems_Replacement_Box();
+    void Draw_Special_Systems_Replacement_Box(game::s_game& owner);
 
     // Draws the visible special-system choices at the dialog origin.
     // base_x: Left edge of the replacement box.
     // base_y: Top edge of the replacement box.
-    void __cdecl Print_Special_System_Data(int16_t base_x, int16_t base_y);
+    void Print_Special_System_Data(const game::s_game_state& world, int16_t base_x, int16_t base_y);
 
     void __cdecl Draw_Special_Systems_Scroll_Bar();
 
@@ -94,9 +94,9 @@ namespace DESBOX {
 
     int16_t __cdecl Items_Selected();
 
-    void __cdecl Draw_Generic_Replacement_Box();
+    void Draw_Generic_Replacement_Box(game::s_game& owner);
 
-    void __cdecl Generic_Replacement_Box_Choices();
+    void Generic_Replacement_Box_Choices(const game::s_game_state& world);
 
     void __cdecl Generic_Replacement_Box_Dimensions();
 
@@ -124,17 +124,17 @@ namespace DESBOX {
     // item_slot_idx: Index into the current choice list.
     // out_cost: Receives the computed cost.
     // out_space: Receives the computed space.
-    void __cdecl System_Added_Cost_And_Space(int16_t item_slot_idx, int16_t* out_cost, int16_t* out_space);
+    void System_Added_Cost_And_Space(const game::s_game_state& world, int16_t item_slot_idx, int16_t* out_cost, int16_t* out_space);
 
-    int32_t __cdecl New_Mod_Space(uint8_t mod_bit_index);
+    int32_t New_Mod_Space(const game::s_game_state& world, uint8_t mod_bit_index);
 
-    int16_t __cdecl Valid_Modifications(uint8_t* mod_status_list);
+    int16_t Valid_Modifications(const game::s_game_state& world, uint8_t* mod_status_list);
 
-    void __cdecl Print_Shield_Data(int16_t x, int16_t y);
+    void Print_Shield_Data(const game::s_game_state& world, int16_t x, int16_t y);
 
-    void __cdecl Print_Computer_Data(int16_t x, int16_t y);
+    void Print_Computer_Data(const game::s_game_state& world, int16_t x, int16_t y);
 
-    void __cdecl Print_Main_Weapon_Box(int16_t x, int16_t y);
+    void Print_Main_Weapon_Box(const game::s_game_state& world, int16_t x, int16_t y);
 
     void __cdecl Draw_Weapons_Scroll_Bar();
     void __cdecl Draw_Weapons_Rack_Box(int16_t x, int16_t y);
@@ -143,7 +143,7 @@ namespace DESBOX {
 
     void __cdecl Clear_Weapon_Replacement_Fields();
 
-    int32_t __cdecl New_Arc_Space(uint8_t arc_index);
+    int32_t New_Arc_Space(const game::s_game_state& world, uint8_t arc_index);
 
     void __cdecl Get_Weapon_Mod_Field_XYs(int16_t* mod_indices, int16_t* x_coords, int16_t* y_coords);
 

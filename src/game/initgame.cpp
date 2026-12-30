@@ -273,7 +273,7 @@ namespace INITGAME {
         MOX2::Init_Map_Defaults(state);
         KEN::Ken_Init();
         HAROLD::Harold_Init();
-        ERIC::Eric_Init();
+        ERIC::Eric_Init(state);
         BILL::Bill_Init(state);
         MAINSCR::Update_Star_Owners(state);
         RUSS::Mox_Update(owner);

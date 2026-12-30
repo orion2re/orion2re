@@ -13,7 +13,7 @@ namespace DESIGN {
         char mod_str[128];
         char arc_str[128];
 
-        Build_Design_Template(&local_design);
+        Build_Design_Template(world, &local_design);
         INITSHIP::Get_Design_Combat_Bonuses(local_design, &bonus_beam_atk, &bonus_beam_def, &bonus_mis_evade);
 
         graphics::Reset_Window();
@@ -30,7 +30,7 @@ namespace DESIGN {
         fonts::Set_Font_Style(2, &style2_colors);
         fonts::Set_Font_Spacing(1);
         // Design Dock shows technology and equipment effects, not racial bonuses.
-        const int32_t ftl_speed = SHIPMOVE::Effective_FTL_Speed(
+        const int32_t ftl_speed = SHIPMOVE::Effective_FTL_Speed(world,
             game::NO_OWNER, local_design.ftl_type,
             struct_::Test_Bit_Field(local_design.special_device_flags, SPECIAL_PHASE_SHIFTER) != 0);
         snprintf(buffer, sizeof(buffer), HAROLD::H_Message(HESTR_17E_D_PARSECS_TURN), ftl_speed);
@@ -177,7 +177,7 @@ namespace DESIGN {
                 int centered_y = y_pos;
                 if (remaining > 1) centered_y += ((int)MOX::n_weapons_loaded * -13 + 0x7F) / 2 - 14;
 
-                if (Space_For_Weapon_Replacement()) {
+                if (Space_For_Weapon_Replacement(world)) {
                     fonts::Set_Font_Style(2, &style2_colors);
                     Set_Flashing_Colors(2, 2);
                     fonts::Print_Centered(0x136, centered_y, HAROLD::H_Message(HESTR_17F_ADD_NEW_WEAPON));
@@ -228,7 +228,7 @@ namespace DESIGN {
                 int centered_y = y_pos;
                 if (remaining > 1) centered_y += ((int)MOX::n_special_systems * -13 + 0x7D) / 2 - 14;
 
-                if (Space_For_System_Replacement()) {
+                if (Space_For_System_Replacement(world)) {
                     fonts::Set_Font_Style(2, &style2_colors);
                     Set_Flashing_Colors(2, 2);
                     fonts::Print_Centered(0x136, centered_y, HAROLD::H_Message(HESTR_180_ADD_NEW_SPECIAL_SYSTEM));
@@ -261,7 +261,7 @@ namespace DESIGN {
         int bottom_y = (0x18 - f_h) / 2 + 0x1BC;
 
         fonts::Print(0x18, bottom_y, HAROLD::H_Message(HESTR_185_COST));
-        fonts::Print_Integer_Right(0x87, bottom_y, (int)Printed_Design_Cost());
+        fonts::Print_Integer_Right(0x87, bottom_y, (int)Printed_Design_Cost(world));
         fonts::Print(0xA3, bottom_y, HAROLD::H_Message(HESTR_063_SPACE_AVAILABLE));
         fonts::Print_Integer_Right(0x160, bottom_y, printed_space_avail);
     }
@@ -293,7 +293,7 @@ namespace DESIGN {
             MOX::design_size = MOX::design->ship_size;
             fields::Clear_Fields();
             design_size_field = -1000;
-            Add_Design_Buttons();
+            Add_Design_Buttons(owner.world);
             MOX::draw_design_screen_to_back = 1;
             video::Set_Page_Off();
             printed_space_avail = MOX::design->hull_space - MOX::design->space_used;
@@ -303,8 +303,8 @@ namespace DESIGN {
         } else {
             MOX::draw_design_screen_to_back = 1;
             Load_Design_Screen_Pictures();
-            Build_Initial_Design_Template(MOX::local_player, design_idx);
-            MOX::original_cost = Total_Design_Cost();
+            Build_Initial_Design_Template(owner.world, MOX::local_player, design_idx);
+            MOX::original_cost = Total_Design_Cost(owner.world);
             if (MOX::refit_ship != 0) {
                 MOX::design->total_cost = 0;
             }
@@ -313,7 +313,7 @@ namespace DESIGN {
             MOX::design_size = MOX::design->ship_size;
             fields::Clear_Fields();
             design_size_field = -1000;
-            Add_Design_Buttons();
+            Add_Design_Buttons(owner.world);
             fields::Disable_Draw_All_Fields();
             video::Set_Refresh_Full();
             ERIC::Fast_Fade_Out();
@@ -346,7 +346,7 @@ namespace DESIGN {
             if (changed_design_name == 0) {
                 const char* default_name = MOX::refit_ship != 0
                     ? COLBLDG::Pending_Refit_Design()->name
-                    : HACCESS::Design_Name(MOX::local_player, design_idx);
+                    : HACCESS::Design_Name(owner.world, MOX::local_player, design_idx);
                 char* p1 = MOX::design->name;
                 const char* p2 = default_name;
                 while (*p1 && *p1 == *p2) {
@@ -371,12 +371,12 @@ namespace DESIGN {
             }
 
             if (MOX::design_clear_button == input_field) {
-                Clear_Design();
+                Clear_Design(owner.world);
                 EVANHELP::Set_Design_Screen_Help_List(MOX::design->num_weapon_slots, MOX::design->num_special_slots);
             }
 
             if (MOX::design_build_button == input_field) {
-                Update_Player_Design(MOX::local_player, design_idx);
+                Update_Player_Design(owner.world, MOX::local_player, design_idx);
                 MOX::current_screen = static_cast<SCREEN>(MOX::return_screen);
                 screen_exit_flag = 1;
                 MOX::temp_star_handle = 1;
@@ -390,7 +390,7 @@ namespace DESIGN {
             Check_Generic_Replacement_Fields(owner, input_field, &needs_refresh, &screen_exit_flag);
             Check_Weapon_Fields(owner, input_field, &needs_refresh, &screen_exit_flag);
             Check_Special_System_Fields(owner, input_field, &needs_refresh, &screen_exit_flag);
-            Check_Plus_Minus_Buttons(input_field);
+            Check_Plus_Minus_Buttons(owner.world, input_field);
 
             bool size_selected = false;
             for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
@@ -420,7 +420,7 @@ namespace DESIGN {
             for (int16_t i = 0; i < 8; ++i) {
                 int16_t weapon_slot = MOX::first_weapon_ctr + i;
                 if (MOX::weapons_count_plus_button[i] == input_field) {
-                    int32_t new_space = Weapon_Space(factions::From_Player(MOX::local_player), MOX::design->weapon_type[weapon_slot], MOX::design->weapon_count[weapon_slot] + 1, (uint8_t)MOX::design->weapon_firing_arc[weapon_slot], (uint8_t)MOX::design->weapon_ammo[weapon_slot], MOX::design->weapon_specials[weapon_slot]);
+                    int32_t new_space = Weapon_Space(owner.world, factions::From_Player(MOX::local_player), MOX::design->weapon_type[weapon_slot], MOX::design->weapon_count[weapon_slot] + 1, (uint8_t)MOX::design->weapon_firing_arc[weapon_slot], (uint8_t)MOX::design->weapon_ammo[weapon_slot], MOX::design->weapon_specials[weapon_slot]);
                     int16_t delta = (int16_t)new_space - (int16_t)MOX::design->weapon_space[weapon_slot];
                     int16_t candidate = (int16_t)MOX::design->space_used + delta;
                     if ((int32_t)candidate <= MOX::design->hull_space) {
@@ -444,14 +444,14 @@ namespace DESIGN {
             }
 
             if (needs_refresh != 0) {
-                Update_Calculated_Design_Data(MOX::local_player);
+                Update_Calculated_Design_Data(owner.world, MOX::local_player);
                 needs_refresh = 0;
             }
 
             if (update_buttons) {
                 fields::Clear_Fields();
                 design_size_field = -1000;
-                Add_Design_Buttons();
+                Add_Design_Buttons(owner.world);
             }
 
             for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
@@ -464,7 +464,7 @@ namespace DESIGN {
                         int16_t race = (uint8_t)owner.world.players.at(MOX::local_player.id).race;
                         Get_Ship_Design_Name(race, MOX::design->ship_size, pic_val, MOX::design->name, sizeof(MOX::design->name));
                     } else {
-                        Print_Ship_Size_Error_Message(i);
+                        Print_Ship_Size_Error_Message(owner, i);
                     }
                 }
             }
@@ -485,7 +485,7 @@ namespace DESIGN {
             if (MOX::design->name[0] == '\0') {
                 const char* default_name = MOX::refit_ship != 0
                     ? COLBLDG::Pending_Refit_Design()->name
-                    : HACCESS::Design_Name(MOX::local_player, design_idx);
+                    : HACCESS::Design_Name(owner.world, MOX::local_player, design_idx);
                 char* dst = MOX::design->name;
                 while ((*dst++ = *default_name++));
             }
@@ -600,7 +600,7 @@ namespace DESIGN {
     /**
      * Rebuilds the clickable controls for the current design-screen state.
      */
-    void __cdecl Add_Design_Buttons() {
+    void Add_Design_Buttons(const game::s_game_state& world) {
         for (int16_t i = 0; i < SHIP_SIZE_COUNT; ++i) {
             add_size_button_flag[i] = Add_Size_Button();
         }
@@ -615,7 +615,7 @@ namespace DESIGN {
             }
         }
 
-        bool replacement_exists_3 = Replacement_Exists(TECH_APPLICATION_TYPE_WEAPON);
+        bool replacement_exists_3 = Replacement_Exists(world, TECH_APPLICATION_TYPE_WEAPON);
         int16_t weapon_y = 0xA9;
         for (int16_t i = 0; i < 8; ++i) {
             int16_t weapon_idx = i + MOX::first_weapon_ctr;
@@ -635,7 +635,7 @@ namespace DESIGN {
                     MOX::weapons_count_minus_button[i] = fields::Add_Button_Field(0x37, weapon_y, "", MOX::minus_button_seg, "", 0x28 /* ( */);
                 }
 
-                int32_t next_weapon_space = Weapon_Space(factions::From_Player(MOX::local_player), MOX::design->weapon_type[weapon_idx], MOX::design->weapon_count[weapon_idx] + 1, (uint8_t)MOX::design->weapon_firing_arc[weapon_idx], (uint8_t)MOX::design->weapon_ammo[weapon_idx], MOX::design->weapon_specials[weapon_idx]);
+                int32_t next_weapon_space = Weapon_Space(world, factions::From_Player(MOX::local_player), MOX::design->weapon_type[weapon_idx], MOX::design->weapon_count[weapon_idx] + 1, (uint8_t)MOX::design->weapon_firing_arc[weapon_idx], (uint8_t)MOX::design->weapon_ammo[weapon_idx], MOX::design->weapon_specials[weapon_idx]);
 
                 if (MOX::design->weapon_type[weapon_idx] <= WEAPON_NO_WEAPONS ||
                     ((MOX::design->hull_space - MOX::design->space_used) - (int32_t)next_weapon_space + (int32_t)MOX::design->weapon_space[weapon_idx] < 0)) {
@@ -660,7 +660,7 @@ namespace DESIGN {
             weapon_y += 13;
         }
 
-        bool replacement_exists_9 = Replacement_Exists(TECH_APPLICATION_TYPE_SPECIAL);
+        bool replacement_exists_9 = Replacement_Exists(world, TECH_APPLICATION_TYPE_SPECIAL);
         int16_t special_y = 0x13F;
         for (int16_t i = 0; i < 8; ++i) {
             MOX::special_system_clear_button[i] = -1000;

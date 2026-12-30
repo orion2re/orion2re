@@ -165,7 +165,7 @@ namespace COLONY {
                     fonts::PSTRS(0, 0, msg);
                 }
                 Set_Colony_Font();
-                COLSYSDI::Draw_Col_Sys_Disp(7, 24 /* 0x18 */);
+                COLSYSDI::Draw_Col_Sys_Disp(world, 7, 24 /* 0x18 */);
             } else if (drawing_display == 1) {
                 if (debug_flag != 0) {
                     char* msg = ESTRINGS::E_Strings(273 /* ESTR_DRAW_GALAXY */);
@@ -237,7 +237,7 @@ namespace COLONY {
         Draw_Colony_Info_Officer(world);
         Draw_Colony_Info_Production(world);
         Draw_Colony_Info_Pop(world);
-        Draw_Colony_Info_Morale();
+        Draw_Colony_Info_Morale(world);
         Draw_Info_Name_And_Pop(world);
         Draw_Info_Build(world);
         Draw_Sys_Disp_Scanned(world);
@@ -547,9 +547,9 @@ namespace COLONY {
         }
     }
 
-    void Make_Bldg_Array_For_Colony(const game::s_game_state& world, game::id_colony colony_idx, uint8_t is_ui_view) {
-        uint32_t previous_seed = game_random::Get_Random_Seed();
-        game_random::Set_Random_Seed(colony_idx.id);
+    void Make_Bldg_Array_For_Colony(game::s_game_state& world, game::id_colony colony_idx, uint8_t is_ui_view) {
+        uint32_t previous_seed = world.random_seed;
+        world.random_seed = colony_idx.id;
 
         int16_t satellite_count = 0;
         Clear_Colony_Buidlings();
@@ -562,7 +562,7 @@ namespace COLONY {
                     if (TECHDATA::buildings[bldg_id].group == 7 /* Satellite */) {
                         Insert_Satellite_Into_Array(bldg_id, &satellite_count);
                     } else {
-                        Insert_Bldg_Into_Array(colony_idx, bldg_id, bldg_count, is_ui_view);
+                        Insert_Bldg_Into_Array(world, colony_idx, bldg_id, bldg_count, is_ui_view);
                         bldg_count++;
                     }
                 }
@@ -573,7 +573,7 @@ namespace COLONY {
         for (int h = 0; h < housing_to_add; ++h) {
             if (bldg_count < 36) {
                 if (is_ui_view == 0 || (is_ui_view == 1 && bldg_count < 18)) {
-                    Insert_Bldg_Into_Array(colony_idx, COLONY_PRODUCTION_HOUSING, bldg_count, is_ui_view);
+                    Insert_Bldg_Into_Array(world, colony_idx, COLONY_PRODUCTION_HOUSING, bldg_count, is_ui_view);
                     bldg_count++;
                 }
             }
@@ -600,11 +600,11 @@ namespace COLONY {
                             int tc = tr;
                             bool should_swap = false;
                             if (COLONY::colony_bldgs[tr].buildings[tc] == 0) {
-                                if (game_random::Random(3) == 1) should_swap = true;
+                                if (game_random::Random(world, 3) == 1) should_swap = true;
                             } else {
-                                if (game_random::Random(3) == 1) {
+                                if (game_random::Random(world, 3) == 1) {
                                     should_swap = true;
-                                } else if (game_random::Random(3) == 1) {
+                                } else if (game_random::Random(world, 3) == 1) {
                                     should_swap = true;
                                 }
                             }
@@ -628,18 +628,18 @@ namespace COLONY {
             }
         }
 
-        COLDRAW::Build_Road_List_Based_On_Bldg_List();
+        COLDRAW::Build_Road_List_Based_On_Bldg_List(world);
 
         if (is_ui_view == 0) {
-            COLDRAW::Build_Veggie_List_Based_On_Bldg_List();
+            COLDRAW::Build_Veggie_List_Based_On_Bldg_List(world);
         } else {
             COLDRAW::Clear_Veggie_Draw_Flags();
         }
 
-        game_random::Set_Random_Seed(previous_seed);
+        world.random_seed = previous_seed;
     }
 
-    void __cdecl Insert_Bldg_Into_Array(game::id_colony colony_id, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front) {
+    void Insert_Bldg_Into_Array(game::s_game_state& world, game::id_colony colony_id, int16_t bldg_id, int16_t bldg_type, int8_t use_back_to_front) {
         int16_t row = -1;
         int16_t col = -1;
         int16_t n_houses = COLONY::N_Houses_In_Bldg_Array();
@@ -655,7 +655,7 @@ namespace COLONY {
                     for (int16_t j = 0; j < 6; ++j) {
                         if (COLONY::colony_bldgs[i].buildings[j] == 0) {
                             empty_count++;
-                            if (game_random::Random((int)empty_count) == 1) {
+                            if (game_random::Random(world, (int)empty_count) == 1) {
                                 row = i;
                                 col = j;
                             }
@@ -937,7 +937,7 @@ namespace COLONY {
                 break;
         }
 
-        COLONY::Draw_Current_Production_Graph();
+        COLONY::Draw_Current_Production_Graph(world);
 
         char* name_str = COLBLDG::Selection_Name(world, COLONY::colony_handle, producing_id);
         strlcpy(name_buffer, name_str, sizeof(name_buffer));

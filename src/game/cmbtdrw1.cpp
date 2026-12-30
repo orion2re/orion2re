@@ -252,7 +252,7 @@ namespace CMBTDRW1 {
                 combat_view_subject = Combat_View_Subject::Strategic_Ship;
             }
             MOX::ship_data_id = -1;
-            COMBINIT::Load_Display_Combat_Ship(ship->second);
+            COMBINIT::Load_Display_Combat_Ship(world, ship->second);
 
             // BUG: Potential buffer overflow if name is longer than 15 characters
 
@@ -2686,11 +2686,11 @@ namespace CMBTDRW1 {
             placeholder + 2);
     }
 
-    int32_t Ship_View_FTL_Speed(s_combat_data& ship) {
+    int32_t Ship_View_FTL_Speed(const game::s_game_state& world, s_combat_data& ship) {
         if (ship.ship_id == game::NO_SHIP) {
             return 0;
         }
-        return SHIPMOVE::Effective_FTL_Speed(
+        return SHIPMOVE::Effective_FTL_Speed(world,
             ship.owner, ship.ftl_type,
             struct_::Test_Bit_Field(ship.special_device_flags, SPECIAL_PHASE_SHIFTER) != 0);
     }
@@ -3025,7 +3025,7 @@ namespace CMBTDRW1 {
 
         if (uses_standard_layout) {
             KEN::Ken_Get_Text_Message(15, message_text, 0x50);
-            const int32_t ftl_speed = is_planet ? 0 : Ship_View_FTL_Speed(MOX::global_combat_data);
+            const int32_t ftl_speed = is_planet ? 0 : Ship_View_FTL_Speed(world, MOX::global_combat_data);
             snprintf(
                 line_text,
                 sizeof(line_text),

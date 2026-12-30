@@ -108,25 +108,25 @@ namespace TEST_ORBITAL_DEFENSE {
 } // namespace TEST_ORBITAL_DEFENSE
 
 namespace RUSS {
-    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state&, const uint32_t* weights, uint32_t count) {
-        int16_t choice = Get_Weighted_Choice_Int(const_cast<uint32_t*>(weights), (int16_t)count);
+    std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& world, const uint32_t* weights, uint32_t count) {
+        int16_t choice = Get_Weighted_Choice_Int(world, weights, (int16_t)count);
         return choice < 0 ? std::nullopt : std::optional<uint32_t>{(uint32_t)choice};
     }
 
-    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
-        int16_t choice = Get_Weighted_Choice_Short(weights, (int16_t)count);
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& world, const uint16_t* weights, uint32_t count) {
+        int16_t choice = Get_Weighted_Choice_Short(world, weights, (int16_t)count);
         return choice < 0 ? std::nullopt : std::optional<uint32_t>{(uint32_t)choice};
     }
 
     void __cdecl Mox_Update() {}
 
-    int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count) {
+    int16_t Get_Weighted_Choice_Int(game::s_game_state&, const uint32_t* weights, int16_t count) {
         DOCTEST_REQUIRE(count == 6);
         for (int16_t i = 0; i < count; ++i) if (weights[i] != 0) return i;
         return -1;
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count) {
+    int16_t Get_Weighted_Choice_Short(game::s_game_state&, const uint16_t* weights, int16_t count) {
         DOCTEST_REQUIRE(count == 9);
         ++TEST_ORBITAL_DEFENSE::choice_calls;
         for (int i = 0; i < 3; ++i) TEST_ORBITAL_DEFENSE::station_weights[i] = weights[i + 6];

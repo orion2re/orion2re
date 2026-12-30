@@ -15,9 +15,9 @@ namespace ERIC {
     void __cdecl Eric_Defaults() {
     }
 
-    void __cdecl Eric_Init() {
+    void Eric_Init(game::s_game_state& world) {
         COLONY::Init_Colonies();
-        EVENTS::Init_Events(game::current_state, game::current_state.stardate);
+        EVENTS::Init_Events(world, world.stardate);
     }
 
     void __cdecl Set_Fade_Percent(int16_t percent) {
@@ -322,16 +322,8 @@ namespace ERIC {
         });
     }
 
-    int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(game::id_player player, int16_t minimum_size, int16_t star_idx) {
-        return Player_Has_Ship_Size_Or_Larger_At_Star(game::current_state, player, minimum_size, star_idx);
-    }
-
     static int8_t Player_Has_Leader_With_General_Skill_At_Star(const game::s_game_state& state,
         game::id_player player, int16_t skill, int16_t star_idx);
-
-    int8_t __cdecl Player_Can_Mind_Control_Colony(game::id_player player_key, game::id_colony colony_idx) {
-        return Player_Can_Mind_Control_Colony(game::current_state, player_key, colony_idx);
-    }
 
     int8_t Player_Can_Mind_Control_Colony(const game::s_game_state& state, game::id_player player_key, game::id_colony colony_idx) {
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
@@ -344,31 +336,32 @@ namespace ERIC {
             state.players[colony.owner.id].traits[TRAIT_TELEPATHIC] == 0;
     }
 
-    int8_t __cdecl Player_Can_Mind_Control_Colony_With_Help(game::id_player player_key, game::id_colony colony_idx) {
+    int8_t Player_Can_Mind_Control_Colony_With_Help(game::s_game& game_owner, game::id_player player_key, game::id_colony colony_idx) {
+        const auto& world = game_owner.world;
         int player_idx = legacy_world::Encode_Player_Slot(player_key);
-        if (game::current_state.players[player_idx].traits[TRAIT_TELEPATHIC] == 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x233));
+        if (world.players[player_idx].traits[TRAIT_TELEPATHIC] == 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x233));
             return 0;
         }
 
-        const auto planet_idx = game::current_state.colonies.at(colony_idx).planet_id;
-        int16_t star_idx = game::Star_Row(game::current_state, game::current_state.planets.at(planet_idx).star_id);
+        const auto planet_idx = world.colonies.at(colony_idx).planet_id;
+        int16_t star_idx = game::Star_Row(world, world.planets.at(planet_idx).star_id);
 
-        if (Player_Has_Ship_Size_Or_Larger_At_Star(player_key, mind_control_ship_class, star_idx) == 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x24C));
+        if (Player_Has_Ship_Size_Or_Larger_At_Star(world, player_key, mind_control_ship_class, star_idx) == 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x24C));
             return 0;
         }
 
-        const auto owner = game::current_state.colonies.at(colony_idx).owner;
+        const auto owner = world.colonies.at(colony_idx).owner;
 
-        if (Player_Has_Leader_With_General_Skill_At_Star(owner, 48, star_idx) != 0 ||
-            Player_Has_Leader_With_General_Skill_At_Star(owner, 49, star_idx) != 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x200));
+        if (Player_Has_Leader_With_General_Skill_At_Star(world, owner, 48, star_idx) != 0 ||
+            Player_Has_Leader_With_General_Skill_At_Star(world, owner, 49, star_idx) != 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x200));
             return 0;
         }
 
-        if (owner.id < MAX_PLAYERS && game::current_state.players[owner.id].traits[TRAIT_TELEPATHIC] != 0) {
-            GENDRAW::Help(ESTRINGS::E_Strings(0x201));
+        if (owner.id < MAX_PLAYERS && world.players[owner.id].traits[TRAIT_TELEPATHIC] != 0) {
+            GENDRAW::Message_Box(game_owner, ESTRINGS::E_Strings(0x201));
             return 0;
         }
 
@@ -461,10 +454,6 @@ namespace ERIC {
                 }
             }
         }
-    }
-
-    int8_t __cdecl Player_Has_Leader_With_General_Skill_At_Star(game::id_player player_key, int16_t skill_idx, int16_t star_idx) {
-        return Player_Has_Leader_With_General_Skill_At_Star(game::current_state, player_key, skill_idx, star_idx);
     }
 
     static int8_t Player_Has_Leader_With_General_Skill_At_Star(const game::s_game_state& state,

@@ -213,7 +213,7 @@ namespace ESTRINGS {
 }
 
 namespace GENDRAW {
-    void __cdecl Help(const char*) {
+    void Message_Box(game::s_game&, const char*) {
     }
 }
 

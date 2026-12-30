@@ -9,14 +9,14 @@ namespace COLDRAW {
     uint8_t DAT_5a7760;
     uint8_t DAT_5a778a;
 
-    void __cdecl Draw_Info_Morale_Both(game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini) {
-        s_colony* colony = &game::current_state.colonies.at(colony_idx);
+    void Draw_Info_Morale_Both(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width, uint8_t is_mini) {
+        const s_colony* colony = &world.colonies.at(colony_idx);
         int16_t morale_div2 = (int16_t)((int8_t)colony->morale / 2);
 
         int32_t morale_count_abs = abs((int32_t)morale_div2);
         int32_t morale_count = morale_count_abs;
 
-        s_player* player = &game::current_state.players.at(colony->owner.id);
+        const s_player* player = &world.players.at(colony->owner.id);
         int8_t govt_trait = player->traits[TRAIT_CURRENT_GOVERNMENT];
 
         if (govt_trait >= GOVERNMENT_UNIFICATION) {
@@ -44,18 +44,18 @@ namespace COLDRAW {
 
                     if (morale_div2 > 0) {
                         if (is_mini != 0) {
-                            anim = COLONY::C_Anims(game::current_state, 8);
+                            anim = COLONY::C_Anims(world, 8);
                             draw_y = y + 1;
                         } else {
-                            anim = COLONY::C_Anims(game::current_state, 5);
+                            anim = COLONY::C_Anims(world, 5);
                             draw_y = y + 2;
                         }
                     } else {
                         if (is_mini != 0) {
-                            anim = COLONY::C_Anims(game::current_state, 9);
+                            anim = COLONY::C_Anims(world, 9);
                             draw_y = y + 1;
                         } else {
-                            anim = COLONY::C_Anims(game::current_state, 6);
+                            anim = COLONY::C_Anims(world, 6);
                             draw_y = y + 2;
                         }
                     }
@@ -67,11 +67,11 @@ namespace COLDRAW {
         }
     }
 
-    void __cdecl Draw_Info_Morale(game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
-        COLDRAW::Draw_Info_Morale_Both(colony_idx, x, y, width, 0);
+    void Draw_Info_Morale(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
+        COLDRAW::Draw_Info_Morale_Both(world, colony_idx, x, y, width, 0);
     }
 
-    void __cdecl Draw_Colony_PC_Bar(int16_t x, int16_t y, int16_t total, int16_t current) {
+    void Draw_Colony_PC_Bar(const game::s_game_state& world, int16_t x, int16_t y, int16_t total, int16_t current) {
         int32_t max_div = (total > 1000) ? (int32_t)total : 1000;
         int32_t capped_cur = (current < total) ? (int32_t)current : (int32_t)total;
 
@@ -88,14 +88,14 @@ namespace COLDRAW {
         graphics::Set_Window(0, 0, 639 /* 0x27F */, 479 /* 0x1DF */);
         video::Clip_On();
 
-        s_animation_header* anim_35 = COLONY::C_Anims(game::current_state, 35 /* 0x23 */);
+        s_animation_header* anim_35 = COLONY::C_Anims(world, 35 /* 0x23 */);
         animate::Set_Animation_Frame(anim_35, (int32_t)frame1);
-        anim_35 = COLONY::C_Anims(game::current_state, 35 /* 0x23 */);
+        anim_35 = COLONY::C_Anims(world, 35 /* 0x23 */);
         animate::Draw(x, y, anim_35);
 
-        s_animation_header* anim_34 = COLONY::C_Anims(game::current_state, 34 /* 0x22 */);
+        s_animation_header* anim_34 = COLONY::C_Anims(world, 34 /* 0x22 */);
         animate::Set_Animation_Frame(anim_34, (int32_t)frame2);
-        anim_34 = COLONY::C_Anims(game::current_state, 34 /* 0x22 */);
+            anim_34 = COLONY::C_Anims(world, 34 /* 0x22 */);
 
         int16_t y_final = (int16_t)(combined_y_offset + (int32_t)y + 10);
         animate::Draw(x, y_final, anim_34);
@@ -343,23 +343,23 @@ namespace COLDRAW {
         }
     }
 
-    void __cdecl Build_Road_List_Based_On_Bldg_List() {
+    void Build_Road_List_Based_On_Bldg_List(game::s_game_state& world) {
         Link_Buildings();
 
         for (int16_t x = 0; x < 6; ++x) {
             for (int16_t y = 0; y < 6; ++y) {
                 if (COLONY::colony_bldgs[x].buildings[y] != 0) {
-                    if (game_random::Random(2) == 1) {
+                    if (game_random::Random(world, 2) == 1) {
                         road_list[x][y].connections[0] = 1;
                     } else {
                         road_list[x][y].connections[1] = 1;
                     }
 
-                    if (game_random::Random(2) != 1) {
+                    if (game_random::Random(world, 2) != 1) {
                         road_list[x + 1][y].connections[0] = 1;
                     }
 
-                    if (game_random::Random(2) != 1) {
+                    if (game_random::Random(world, 2) != 1) {
                         road_list[x][y + 1].connections[1] = 1;
                     }
 
@@ -368,7 +368,7 @@ namespace COLDRAW {
                 } else {
                     if (road_list[x][y + 1].connections[2] != 0 &&
                         road_list[x][y + 1].connections[3] != 0) {
-                        if (game_random::Random(2) == 1) {
+                        if (game_random::Random(world, 2) == 1) {
                             road_list[x][y + 1].connections[3] = 0;
                         } else {
                             road_list[x][y + 1].connections[2] = 0;
@@ -382,7 +382,7 @@ namespace COLDRAW {
                             int16_t rand_y = y;
                             int16_t rand_dir = 0;
 
-                            if (Do_Pick_Random_Road_At_And_Around_CR(&rand_x, &rand_y, &rand_dir) != 0) {
+                            if (Do_Pick_Random_Road_At_And_Around_CR(world, &rand_x, &rand_y, &rand_dir) != 0) {
                                 road_list[rand_x][rand_y].connections[rand_dir] = 0;
                             }
                         }
@@ -392,7 +392,7 @@ namespace COLDRAW {
         }
     }
 
-    int16_t __cdecl Pick_Random_Road_At_And_Around_CR(int16_t* row, int16_t* col, int16_t* connection_idx, int16_t search_count) {
+    int16_t Pick_Random_Road_At_And_Around_CR(game::s_game_state& world, int16_t* row, int16_t* col, int16_t* connection_idx, int16_t search_count) {
         int16_t best_row = *row;
         int16_t best_col = *col;
         int16_t best_connection = *connection_idx;
@@ -412,7 +412,7 @@ namespace COLDRAW {
 
             if (road_list[new_row][new_col].connections[dconn] == *connection_idx) {
                 match_count++;
-                if (game_random::Random(match_count) == 1) {
+                if (game_random::Random(world, match_count) == 1) {
                     best_row = new_row;
                     best_col = new_col;
                     best_connection = dconn;
@@ -427,8 +427,8 @@ namespace COLDRAW {
         return match_count;
     }
 
-    uint8_t __cdecl Do_Pick_Random_Road_At_And_Around_CR(int16_t* row, int16_t* col, int16_t* connection_idx) {
-        return (uint8_t)Pick_Random_Road_At_And_Around_CR(row, col, connection_idx, 4);
+    uint8_t Do_Pick_Random_Road_At_And_Around_CR(game::s_game_state& world, int16_t* row, int16_t* col, int16_t* connection_idx) {
+        return (uint8_t)Pick_Random_Road_At_And_Around_CR(world, row, col, connection_idx, 4);
     }
 
     int16_t __cdecl N_Roads_Around_CR(int16_t row, int16_t col) {
@@ -452,7 +452,7 @@ namespace COLDRAW {
         return count;
     }
 
-    void __cdecl Build_Veggie_List_Based_On_Bldg_List() {
+    void Build_Veggie_List_Based_On_Bldg_List(game::s_game_state& world) {
         const auto colony = COLONY::colony_handle;
         const auto building_count = COLONY::N_Bldgs(colony);
 
@@ -467,10 +467,10 @@ namespace COLDRAW {
                 const int16_t road_count = COLDRAW::N_Roads_Around_CR(row, col);
 
                 bool should_process_cell = false;
-                if ((int32_t)game_random::Random(7) - 2 < (int32_t)road_count) {
+                if ((int32_t)game_random::Random(world, 7) - 2 < (int32_t)road_count) {
                     should_process_cell = true;
                 } else if (road_count == 0) {
-                    if (game_random::Random(building_count + 2) != 0) {
+                    if (game_random::Random(world, building_count + 2) != 0) {
                         should_process_cell = true;
                     }
                 }
@@ -489,27 +489,27 @@ namespace COLDRAW {
 
                 for (int16_t sprite_index = 0; sprite_index < 2; ++sprite_index) {
                     COLDRAW::veggie_list[row][col].sprites[sprite_index].draw_flag =
-                        (uint16_t)(game_random::Random(3) == 1);
+                        (uint16_t)(game_random::Random(world, 3) == 1);
 
                     if (COLDRAW::veggie_list[row][col].sprites[sprite_index].draw_flag == 0) {
                         continue;
                     }
 
                     const int16_t anim_entry =
-                        COLDRAW::Pick_Random_Veggie_Anim_Entry_For_Colony_CR(colony, row, col);
+                        COLDRAW::Pick_Random_Veggie_Anim_Entry_For_Colony_CR(world, colony, row, col);
 
                     COLDRAW::veggie_list[row][col].anim_entries[sprite_index] = anim_entry;
 
                     s_animation_header* const animation =
                         (s_animation_header*)buffer::Buffer_Reload(COLONY::COLVEGGIE_LBX, anim_entry, MOX::global_cache_seg);
 
-                    int32_t screen_x = game_random::Random(animate::Get_Width(animation));
+                    int32_t screen_x = game_random::Random(world, animate::Get_Width(animation));
                     screen_x -= animate::Get_Width(animation) / 2;
                     screen_x += COLONY::Bldg_Coords_To_Centered_Screen_Coord(row, col, 0);
                     COLDRAW::veggie_list[row][col].sprites[sprite_index].screen_x =
                         (int16_t)screen_x;
 
-                    int32_t screen_y = game_random::Random(animate::Get_Height(animation));
+                    int32_t screen_y = game_random::Random(world, animate::Get_Height(animation));
                     screen_y -= animate::Get_Height(animation) / 4;
                     screen_y += COLONY::Bldg_Coords_To_Centered_Screen_Coord(row, col, 1);
                     COLDRAW::veggie_list[row][col].sprites[sprite_index].screen_y =
@@ -519,8 +519,8 @@ namespace COLDRAW {
         }
     }
 
-    void __cdecl Draw_Info_Wee_Morale(game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
-        Draw_Info_Morale_Both(colony_idx, x, y, width, 1);
+    void Draw_Info_Wee_Morale(const game::s_game_state& world, game::id_colony colony_idx, int16_t x, int16_t y, int32_t width) {
+        Draw_Info_Morale_Both(world, colony_idx, x, y, width, 1);
     }
 
     void __cdecl Clear_Veggie_Draw_Flags() {
@@ -570,9 +570,9 @@ namespace COLDRAW {
         }
     }
 
-    int16_t __cdecl Pick_Random_Veggie_Anim_Entry_For_Colony_CR(game::id_colony colony_idx, int16_t row, int16_t col) {
-        int32_t random_entry = (int16_t)(game_random::Random(8) - 1);
-        int32_t veggie_type = (int16_t)COLDRAW::Veggie_Type_For_Colony(colony_idx);
+    int16_t Pick_Random_Veggie_Anim_Entry_For_Colony_CR(game::s_game_state& world, game::id_colony colony_idx, int16_t row, int16_t col) {
+        int32_t random_entry = (int16_t)(game_random::Random(world, 8) - 1);
+        int32_t veggie_type = (int16_t)COLDRAW::Veggie_Type_For_Colony(world, colony_idx);
 
         random_entry -= ((int32_t)row + (int32_t)col) / 2;
         if (random_entry <= 0) {
@@ -582,18 +582,18 @@ namespace COLDRAW {
         return (int16_t)(random_entry + veggie_type * 8);
     }
 
-    int16_t __cdecl Veggie_Type_For_Colony(game::id_colony colony_idx) {
+    int16_t Veggie_Type_For_Colony(game::s_game_state& world, game::id_colony colony_idx) {
         int16_t veggie_type = 4;
-        const auto planet_idx = game::current_state.colonies.at(colony_idx).planet_id;
-        const int32_t climate = game::current_state.planets.at(planet_idx).climate;
+        const auto planet_idx = world.colonies.at(colony_idx).planet_id;
+        const int32_t climate = world.planets.at(planet_idx).climate;
 
         switch (climate) {
             case PLANET_CLIMATE_TOXIC:
-                return (game_random::Random(2) == 1) ? 5 : 9;
+                return (game_random::Random(world, 2) == 1) ? 5 : 9;
 
             case PLANET_CLIMATE_RADIATED:
             case PLANET_CLIMATE_BARREN:
-                return (game_random::Random(2) == 1) ? 6 : 4;
+                return (game_random::Random(world, 2) == 1) ? 6 : 4;
 
             case PLANET_CLIMATE_DESERT:
                 return 8;
@@ -602,7 +602,7 @@ namespace COLDRAW {
                 return 4;
 
             case PLANET_CLIMATE_OCEAN:
-                switch (game_random::Random(4)) {
+                switch (game_random::Random(world, 4)) {
                     case 1:
                         return 7;
                     case 2:
@@ -623,7 +623,7 @@ namespace COLDRAW {
 
             case PLANET_CLIMATE_TERRAN:
             case PLANET_CLIMATE_GAIA:
-                switch (game_random::Random(4)) {
+                switch (game_random::Random(world, 4)) {
                     case 1:
                         return 12;
                     case 2:

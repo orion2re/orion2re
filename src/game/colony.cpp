@@ -732,7 +732,7 @@ namespace COLONY {
 
     void Draw_Sys_Disp_Scanned(const game::s_game_state& world) {
         if (drawing_display == 0) {
-            COLSYSDI::Draw_Col_Sys_Disp_Last_Scanned(7, 24);
+            COLSYSDI::Draw_Col_Sys_Disp_Last_Scanned(world, 7, 24);
         } else if (drawing_display == 1) {
             if (g_scanned_star != -1) {
                 const s_star_data* star = &world.stars.at(game::Star_Key_At_Row(world, g_scanned_star));
@@ -908,21 +908,21 @@ namespace COLONY {
         return player == game::NO_PLAYER ? "" : world.players[player.id].race_name;
     }
 
-    void __cdecl Draw_Colony_Info_Morale() {
-        COLDRAW::Draw_Info_Morale(COLONY::colony_handle, 310, 33, 510);
+    void Draw_Colony_Info_Morale(const game::s_game_state& world) {
+        COLDRAW::Draw_Info_Morale(world, COLONY::colony_handle, 310, 33, 510);
     }
 
-    void __cdecl Draw_Current_Production_Graph() {
-        s_colony* colony = &game::current_state.colonies.at(COLONY::colony_handle);
+    void Draw_Current_Production_Graph(const game::s_game_state& world) {
+        const s_colony* colony = &world.colonies.at(COLONY::colony_handle);
 
-        int cost = COLCALC::Colony_Producing_Product_Cost(colony);
+        int cost = COLCALC::Colony_Product_Cost(world, colony, colony->producing[0]);
         int spent = (int)colony->production_spent;
 
         if (colony->bought_outright != 0) {
             spent = cost;
         }
 
-        COLDRAW::Draw_Colony_PC_Bar(606, 43, cost, spent);
+        COLDRAW::Draw_Colony_PC_Bar(world, 606, 43, cost, spent);
     }
 
     void __cdecl Draw_Turn_Count() {
@@ -1317,7 +1317,7 @@ namespace COLONY {
         }
 
         if (COLONY::drawing_display == 0) {
-            COLSYSDI::Add_Col_Sys_Disp_Fields(7, 24, 115);
+            COLSYSDI::Add_Col_Sys_Disp_Fields(world, 7, 24, 115);
         } else if (COLONY::drawing_display == 1) {
             MOVEBOX::Add_Galaxy_Map_Fields_2(world,
                 7,

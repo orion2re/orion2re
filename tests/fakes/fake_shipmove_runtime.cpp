@@ -258,7 +258,7 @@ namespace INITSHIP {
     }
     int16_t Best_Warp_Drive(const game::s_game_state&, game::owner_slot owner) { return Best_Warp_Drive(owner); }
     int16_t Calc_Player_FTL_Speed(const game::s_game_state&, game::id_player player) { return Calc_Player_FTL_Speed(player); }
-    int16_t __cdecl Get_FTL_Speed(game::owner_slot, int16_t drive) {
+    int16_t Get_FTL_Speed(const game::s_game_state&, game::owner_slot, int16_t drive) {
         return TECHDATA::drives[drive].warp_speed;
     }
 }

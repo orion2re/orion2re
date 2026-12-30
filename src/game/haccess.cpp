@@ -319,8 +319,8 @@ namespace HACCESS {
         }
     }
 
-    char* __cdecl Design_Name(game::id_player player, int16_t design_idx) {
-        strlcpy(MOX::temp_string, game::current_state.players.at(player.id).ship_designs[design_idx].name, sizeof(MOX::temp_string));
+    char* Design_Name(const game::s_game_state& world, game::id_player player, int16_t design_idx) {
+        strlcpy(MOX::temp_string, world.players.at(player.id).ship_designs[design_idx].name, sizeof(MOX::temp_string));
 
         return MOX::temp_string;
     }

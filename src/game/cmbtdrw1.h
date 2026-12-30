@@ -99,7 +99,7 @@ namespace CMBTDRW1 {
 
     void Draw_Bombs(game::s_game& owner, int16_t attacker_idx, int16_t target_idx, int16_t weapon_id, int16_t damage);
 
-    int32_t Ship_View_FTL_Speed(s_combat_data& ship);
+    int32_t Ship_View_FTL_Speed(const game::s_game_state& world, s_combat_data& ship);
     void __cdecl Combat_Draw_View_Ship(game::s_game& owner);
 
     void Remap_Draw_Ship_Status(const game::s_game_state& world, int16_t x, int16_t y);

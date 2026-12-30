@@ -471,7 +471,7 @@ namespace RUSS {
         return Get_Weighted_Choice_Char(nullptr, count);
     }
 
-    int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count) {
+    int16_t Get_Weighted_Choice_Short(game::s_game_state&, const uint16_t* weights, int16_t count) {
         if (count == SYSTEM_SPECIAL_COUNT) {
             memcpy(last_short_weights, weights, sizeof(last_short_weights));
         }
@@ -479,8 +479,8 @@ namespace RUSS {
         return weighted_choices[weighted_choice_index++];
     }
 
-    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
-        const auto choice = Get_Weighted_Choice_Short(weights, static_cast<int16_t>(count));
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& world, const uint16_t* weights, uint32_t count) {
+        const auto choice = Get_Weighted_Choice_Short(world, weights, static_cast<int16_t>(count));
         if (choice < 0) return std::nullopt;
         return static_cast<uint32_t>(choice);
     }

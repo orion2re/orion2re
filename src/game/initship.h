@@ -52,22 +52,17 @@ namespace INITSHIP {
     void Get_Ship_Combat_Bonuses(game::s_game_state& world, int16_t strategic_combat, const s_ship_data& ship,
         int16_t* ship_defense, int16_t* ship_missile_defense, int16_t* ship_attack);
 
-    int16_t __cdecl Best_Ship_Fuel(game::owner_slot owner);
     int16_t Best_Ship_Fuel(const game::s_game_state& state, game::owner_slot owner);
 
-    void __cdecl Update_Player_Ship_Designs(game::id_player player);
     void Update_Player_Ship_Designs(game::s_game_state& state, game::id_player player, const game::s_tech_grant_context& context);
 
-    void __cdecl Update_Player_Strategic_Ship_Designs(game::id_player player);
 
-    void __cdecl Update_Automatic_Design_Equipment(game::id_player player);
+    void Update_Automatic_Design_Equipment(game::s_game_state& world, game::id_player player);
 
-    void __cdecl Update_Equipment_On_Ships_Being_Built(game::id_player player);
 
     int16_t Best_Warp_Drive(game::owner_slot faction);
     int16_t Best_Warp_Drive(const game::s_game_state& state, game::owner_slot faction);
 
-    int16_t __cdecl Calc_Player_FTL_Speed(game::id_player player);
     int16_t Calc_Player_FTL_Speed(const game::s_game_state& state, game::id_player player);
 
     int16_t Best_Armor(game::owner_slot faction);
@@ -85,10 +80,9 @@ namespace INITSHIP {
         game::owner_slot owner, uint16_t required_mods = 0);
     int16_t Best_Beam_Weapon(const game::s_game_state& state, game::owner_slot owner, uint16_t required_mods = 0);
 
-    int16_t __cdecl Best_Point_Defense_Weapon_By_Size(game::owner_slot owner);
     int16_t Best_Point_Defense_Weapon_By_Size(const game::s_game_state& state, game::owner_slot owner);
 
-    int16_t __cdecl Point_Defense_Damage_Per_Space(int16_t weapon_idx, game::id_player player);
+    int16_t Point_Defense_Damage_Per_Space(const game::s_game_state& world, int16_t weapon_idx, game::id_player player);
 
     int16_t __cdecl Best_Missile_Weapon(game::owner_slot owner);
     int16_t Best_Missile_Weapon(const game::s_game_state& state, game::owner_slot owner);
@@ -96,10 +90,8 @@ namespace INITSHIP {
     int16_t __cdecl Best_Missile_Weapon_NT(game::owner_slot owner);
     int16_t Best_Missile_Weapon_NT(const game::s_game_state& state, game::owner_slot owner);
 
-    int16_t __cdecl Best_Strat_Special_Weapon(game::owner_slot owner, int16_t size);
     int16_t Best_Strat_Special_Weapon(const game::s_game_state& state, game::owner_slot owner, int16_t size);
 
-    int16_t __cdecl Get_FTL_Speed(game::owner_slot owner, int16_t ftl_type);
     int16_t Get_FTL_Speed(const game::s_game_state& state, game::owner_slot owner, int16_t ftl_type);
 
     int16_t Get_Design_Structure(const s_ship_design& design, bool strategic_combat);
@@ -115,7 +107,6 @@ namespace INITSHIP {
 
     int16_t Get_Ship_Armor_Hits(const s_ship_data& ship);
 
-    void __cdecl Auto_Strategic_Design_Ship(game::id_player player, int16_t design_idx, s_ship_design* design);
 
     void __cdecl Load_Small_Antaran_Design(s_ship_design* design);
 
@@ -196,7 +187,7 @@ namespace INITSHIP {
     int16_t __cdecl Best_Bomb_Weapon(game::owner_slot owner);
     int16_t Best_Bomb_Weapon(game::s_game_state& world, int16_t strategic_combat, game::owner_slot owner);
 
-    int16_t __cdecl Cost_Of_Strategic_Design(game::id_player player, struct s_ship_design* design);
+    int16_t Cost_Of_Strategic_Design(const game::s_game_state& world, game::id_player player, const struct s_ship_design* design);
 
     void __cdecl Get_Design_Combat_Bonuses(s_ship_design design, int16_t* attack_bonus_out, int16_t* defense_rating_out, int16_t* missile_defense_out);
 

@@ -38,7 +38,7 @@ namespace test_eric_runtime {
 
 DOCTEST_TEST_CASE("Eric initialization delegates colony initialization before events") {
     test_eric_runtime::Reset_Utilities_();
-    ERIC::Eric_Init();
+    ERIC::Eric_Init(game::current_state);
     DOCTEST_CHECK(test_eric_runtime::colony_init_order == 1);
     DOCTEST_CHECK(test_eric_runtime::events_init_order == 2);
 }
@@ -187,8 +187,8 @@ DOCTEST_TEST_CASE("Telepath leaders protect colonies from mind control") {
         test_eric_runtime::Reset_();
         test_eric_runtime::Defender_Leader_()->general_skills = skill;
 
-        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(game::id_player{0}, game::id_colony{0}) == 0);
-        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(game::id_player{0}, game::id_colony{0}) == 0);
+        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(game::current_state, game::id_player{0}, game::id_colony{0}) == 0);
+        DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(game::current_game, game::id_player{0}, game::id_colony{0}) == 0);
         DOCTEST_CHECK(test_eric_runtime::Last_Help_String_() == 0x200);
     }
 }
@@ -198,7 +198,7 @@ DOCTEST_TEST_CASE("Assassin leaders do not protect colonies from mind control") 
     test_eric_runtime::Defender_Leader_()->general_skills =
         LEADER_GENERAL_SKILL_ASSASSIN;
 
-    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(game::id_player{0}, game::id_colony{0}) == 1);
-    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(game::id_player{0}, game::id_colony{0}) == 1);
+    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony(game::current_state, game::id_player{0}, game::id_colony{0}) == 1);
+    DOCTEST_CHECK(ERIC::Player_Can_Mind_Control_Colony_With_Help(game::current_game, game::id_player{0}, game::id_colony{0}) == 1);
     DOCTEST_CHECK(test_eric_runtime::Last_Help_String_() == -1);
 }

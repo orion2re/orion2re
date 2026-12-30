@@ -76,9 +76,9 @@ namespace COLGCBT {
         top_line = 3;
     }
 
-    void __cdecl Replace_Colgcbt_Color_With_Player_Colors(s_animation_header* anim, game::id_player player) {
+    void Replace_Colgcbt_Color_With_Player_Colors(const game::s_game_state& world, s_animation_header* anim, game::id_player player) {
         if (player.id >= MAX_PLAYERS) return;
-        uint8_t color = (uint8_t)game::current_state.players[player.id].color;
+        uint8_t color = (uint8_t)world.players[player.id].color;
 
         if (color != 2) {
             replace::Replace_Color_Range(anim, player_color_array[color], 0xC0, 8);
@@ -86,7 +86,7 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Load_Combat_Anims() {
+    void Load_Combat_Anims(const game::s_game_state& world) {
         explosion_anim = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLONY_LBX, 7, MOX::screen_seg);
 
         anims[8] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 0, MOX::screen_seg);
@@ -96,11 +96,11 @@ namespace COLGCBT {
         anims[6] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 4, MOX::screen_seg);
 
         const auto attacker = factions::Player(g_attack_ptr->faction.get());
-        Replace_Colgcbt_Color_With_Player_Colors(anims[8], attacker);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[5], attacker);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[7], attacker);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[9], attacker);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[6], attacker);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[8], attacker);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[5], attacker);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[7], attacker);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[9], attacker);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[6], attacker);
 
         anims[13] = anims[8];
         anims[10] = anims[5];
@@ -121,11 +121,11 @@ namespace COLGCBT {
         anims[26] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 9, MOX::screen_seg);
 
         const auto defender = factions::Player(g_defend_ptr->faction.get());
-        Replace_Colgcbt_Color_With_Player_Colors(anims[28], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[25], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[27], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[29], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[26], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[28], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[25], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[27], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[29], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[26], defender);
 
         anims[33] = anims[28];
         anims[30] = anims[25];
@@ -139,7 +139,7 @@ namespace COLGCBT {
         anims[39] = anims[29];
         anims[36] = anims[26];
 
-        if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+        if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
             anims[23] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 15, MOX::screen_seg);
             anims[20] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 16, MOX::screen_seg);
             anims[22] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 17, MOX::screen_seg);
@@ -153,17 +153,18 @@ namespace COLGCBT {
             anims[21] = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 14, MOX::screen_seg);
         }
 
-        Replace_Colgcbt_Color_With_Player_Colors(anims[23], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[20], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[22], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[24], defender);
-        Replace_Colgcbt_Color_With_Player_Colors(anims[21], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[23], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[20], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[22], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[24], defender);
+        Replace_Colgcbt_Color_With_Player_Colors(world, anims[21], defender);
 
         heart_anim = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 20, MOX::screen_seg);
         frame_anim = (s_animation_header*)farload::Far_Reload_Next(COLONY::COLGCBT_LBX, 21, MOX::screen_seg);
     }
 
-    void __cdecl Colony_Combat_Screen(s_invasion_side_info* attacker, s_invasion_side_info* defender, uint32_t seed, game::id_colony colony_idx) {
+    void Colony_Combat_Screen(game::s_game& owner, s_invasion_side_info* attacker, s_invasion_side_info* defender, uint32_t seed, game::id_colony colony_idx) {
+        auto& world = owner.world;
         bool is_exit = false;
         MOX2::action_func_t auto_function_ptr;
 
@@ -179,10 +180,10 @@ namespace COLGCBT {
         N_DEF_UNIT_ROWS = 3;
 
         // The colony resource loader uses the star handle to load officer art.
-        COLONY::Set_Colony_Globals(colony_idx);
+        COLONY::Set_Colony_Globals(world, colony_idx);
         COLONY::Set_Colony_Font();
-        COLONY::Load_Colony_Screen_Seg(game::current_state);
-        Load_Combat_Anims();
+        COLONY::Load_Colony_Screen_Seg(world);
+        Load_Combat_Anims(world);
 
         COLONY::using_colony_screen_palette = 1;
         COLONY::sys_disp_star_handle = COLONY::star_handle;
@@ -191,10 +192,10 @@ namespace COLGCBT {
 
         COLONY::Load_Planet_Screen();
         FLCQUEUE::Free_Flic_Queue_And_Pointers();
-        Set_Up_Troops();
+        Set_Up_Troops(world);
 
         if (COLONY::valid_colony != 0) {
-            COLONY::Make_Bldg_Array_For_Colony(game::current_state, COLONY::colony_handle, 1);
+            COLONY::Make_Bldg_Array_For_Colony(world, COLONY::colony_handle, 1);
         }
 
         mouse::Set_Mouse_List(&mouse_list_blank, 1);
@@ -213,11 +214,11 @@ namespace COLGCBT {
         Set_Help_List();
 
         graphics::Fill(0, 0, 639, 479, 0);
-        Draw_Colony_Combat_Screen();
+        Draw_Colony_Combat_Screen(owner);
 
         palstore::Darken_Palette(100);
         palette::Clear_Palette_Changes(0, 255);
-        RUSS::Mox_Sync_Update();
+        RUSS::Mox_Sync_Update(owner);
         ERIC::Fast_Fade_In();
 
         mouse::Set_Mouse_List(&MOX::mouse_list_arrow, 1);
@@ -228,16 +229,16 @@ namespace COLGCBT {
         timer::Mark_Time();
         timer::Release_Time(16);
 
-        game_random::Set_Random_Seed(seed);
+        world.random_seed = seed;
 
         do {
             timer::Mark_Time();
             JIM::Play_Streaming_Music(10, -1, 1);
             Add_Global_Fields();
-            Draw_Colony_Combat_Screen();
-            RUSS::Mox_Sync_Update();
+            Draw_Colony_Combat_Screen(owner);
+            RUSS::Mox_Sync_Update(owner);
 
-            int16_t input = ::fields::Get_Input();
+            int16_t input = ::fields::Get_Input(owner);
             ::fields::Scan_Input();
 
             if (input != 0) {
@@ -277,7 +278,7 @@ namespace COLGCBT {
         ERICHELP::Eric_Set_Help_List(colony_ground_combat_screen_help, 3);
     }
 
-    void __cdecl Draw_Summary_Box_ATK() {
+    void Draw_Summary_Box_ATK(const game::s_game_state& world) {
         int16_t row = 0;
 
         if (COLONY::full_draw != 0) {
@@ -294,7 +295,7 @@ namespace COLGCBT {
             Print_Race_Summary(g_attack_ptr, &row);
 
             row++;
-            Print_Troop_Totals(1, row * 11 + 50, g_attack_ptr);
+            Print_Troop_Totals(world, 1, row * 11 + 50, g_attack_ptr);
         }
     }
 
@@ -361,7 +362,7 @@ namespace COLGCBT {
         } while (passes != 0);
     }
 
-    void __cdecl Draw_Summary_Box_DEF() {
+    void Draw_Summary_Box_DEF(const game::s_game_state& world) {
         int16_t line_y_offset = 0;
 
         if (COLONY::full_draw != 0) {
@@ -382,7 +383,7 @@ namespace COLGCBT {
 
             line_y_offset++;
 
-            Print_Troop_Totals(0x17A, line_y_offset * 11 + 50, g_defend_ptr);
+            Print_Troop_Totals(world, 0x17A, line_y_offset * 11 + 50, g_defend_ptr);
         }
     }
 
@@ -417,7 +418,7 @@ namespace COLGCBT {
         return count;
     }
 
-    void __cdecl Spatter_Down_Starting_Troops() {
+    void Spatter_Down_Starting_Troops(game::s_game_state& world) {
         for (uint8_t side = 0; side < 2; ++side) {
             for (int16_t i = 0; i < 40; ++i) {
                 g_units[side][i].x = 0;
@@ -433,7 +434,7 @@ namespace COLGCBT {
             }
 
             while (!done) {
-                Add_Initial_Unit(side);
+                Add_Initial_Unit(world, side);
                 slots_left--;
 
                 if (slots_left == 0 || Get_Next_Troop_Type(side) == -1) {
@@ -445,10 +446,10 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Set_Up_Troops() {
+    void Set_Up_Troops(game::s_game_state& world) {
         memset(&g_units, 0, sizeof(g_units));
         Calc_Top_Line();
-        Spatter_Down_Starting_Troops();
+        Spatter_Down_Starting_Troops(world);
     }
 
     void __cdecl Add_Global_Fields() {
@@ -458,12 +459,12 @@ namespace COLGCBT {
         fields[1] = ::fields::Add_Hot_Key(ESTRINGS::E_Strings(0x87));
     }
 
-    void __cdecl Draw_Summary_Boxes() {
-        Draw_Summary_Box_ATK();
-        Draw_Summary_Box_DEF();
+    void Draw_Summary_Boxes(const game::s_game_state& world) {
+        Draw_Summary_Box_ATK(world);
+        Draw_Summary_Box_DEF(world);
     }
 
-    void __cdecl Do_Unit_Turn(s_ground_unit* unit) {
+    void Do_Unit_Turn(game::s_game_state& world, s_ground_unit* unit) {
         COLONY::Set_Colony_Font_To(1);
 
         if (unit->state == 0) {
@@ -479,7 +480,7 @@ namespace COLGCBT {
                 g_attack_ptr->round_hit_unit_type = -1;
                 COLONY::full_draw = 1;
             } else if (g_attack_ptr->round_hit_unit_type == unit->type && unit->state != 1 && unit->state != 5) {
-                if (game_random::Random(N_Left_Active_To_Process(unit)) <= 1) {
+                if (game_random::Random(world, N_Left_Active_To_Process(unit)) <= 1) {
                     unit->state = 5;
                     unit->is_hit = 0;
                     unit->anim_frame = 0;
@@ -495,7 +496,7 @@ namespace COLGCBT {
                 g_defend_ptr->round_hit_unit_type = -1;
                 COLONY::full_draw = 1;
             } else if (g_defend_ptr->round_hit_unit_type == unit->type && unit->state != 1 && unit->state != 5) {
-                if (game_random::Random(N_Left_Active_To_Process(unit)) <= 1) {
+                if (game_random::Random(world, N_Left_Active_To_Process(unit)) <= 1) {
                     unit->state = 5;
                     unit->is_hit = 0;
                     unit->anim_frame = 0;
@@ -518,9 +519,9 @@ namespace COLGCBT {
             if (unit->target == nullptr) {
                 unit->target = Pick_Target(unit->side == 0);
 
-                if (unit->target == nullptr || game_random::Random(N_Left_Of_Me_To_Process(unit)) <= 2) {
+                if (unit->target == nullptr || game_random::Random(world, N_Left_Of_Me_To_Process(unit)) <= 2) {
                     unit->target = nullptr;
-                    if (game_random::Random(2) == 1) {
+                    if (game_random::Random(world, 2) == 1) {
                         unit->state = 4;
                     } else {
                         unit->state = 2;
@@ -536,7 +537,7 @@ namespace COLGCBT {
             if (unit->target != nullptr) {
                 if (unit->target->type != -1) {
                     unit->target->is_hit = 1;
-                    Draw_Unit_Beam(unit);
+                    Draw_Unit_Beam(world, unit);
                 }
             }
         }
@@ -567,7 +568,7 @@ namespace COLGCBT {
                 }
             }
         } else {
-            Pick_Next_Action(unit);
+            Pick_Next_Action(world, unit);
         }
 
         if (unit->state != 0) {
@@ -582,12 +583,12 @@ namespace COLGCBT {
                 if (unit->anim_frame % 2 == 0) {
                     modify_x = true;
                 } else {
-                    if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED) {
+                    if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED) {
                         modify_x = true;
                     }
                 }
             } else if (unit->type == 0) {
-                if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     if (unit->anim_frame % 2 == 0 && unit->anim_frame > 1) {
                         modify_x = true;
                     }
@@ -595,7 +596,7 @@ namespace COLGCBT {
                     modify_x = true;
                 }
             } else {
-                if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED) {
                     modify_x = true;
                 }
             }
@@ -605,7 +606,7 @@ namespace COLGCBT {
             }
         }
 
-        Do_Delta_Y(unit);
+        Do_Delta_Y(world, unit);
     }
 
     void __cdecl Verify_Legal_Totals() {
@@ -644,7 +645,7 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Draw_Summary() {
+    void Draw_Summary(const game::s_game_state& world) {
         bool attackers_defeated = true;
 
         for (int32_t i = 0; i < UNIT_COUNT; ++i) {
@@ -662,8 +663,8 @@ namespace COLGCBT {
             string_id = 0x3E;
         }
 
-        char* race_name = game::current_state.players[g_attack_ptr->faction.get().code].race_name;
-        char* planet_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(COLONY::colony_handle).planet_id);
+        const char* race_name = world.players[g_attack_ptr->faction.get().code].race_name;
+        char* planet_name = HACCESS::Get_Planet_Name(world, world.colonies.at(COLONY::colony_handle).planet_id);
         char* format_str = ESTRINGS::E_Strings(string_id);
 
         char buffer[500];
@@ -698,7 +699,7 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Add_Initial_Unit(uint8_t side) {
+    void Add_Initial_Unit(game::s_game_state& world, uint8_t side) {
         int16_t base_x[2] = {0x32, 0x24e};
 
         s_ground_unit* unit = Get_First_Unit(side);
@@ -708,16 +709,16 @@ namespace COLGCBT {
 
             if (type != -1) {
                 unit->state = 2;
-                unit->x = (int16_t)(base_x[side] + game_random::Random(0x32) - 0x14);
+                unit->x = (int16_t)(base_x[side] + game_random::Random(world, 0x32) - 0x14);
 
-                if (game_random::Random(0x55) + 0x168 >= 0x1ae) {
+                if (game_random::Random(world, 0x55) + 0x168 >= 0x1ae) {
                     unit->y = 0x1ae;
                 } else {
-                    unit->y = (int16_t)(game_random::Random(0x55) + 0x168);
+                    unit->y = (int16_t)(game_random::Random(world, 0x55) + 0x168);
                 }
 
                 unit->side = side;
-                unit->y_offset = (int16_t)game_random::Random(3) - 2;
+                unit->y_offset = (int16_t)game_random::Random(world, 3) - 2;
                 unit->anim_frame = 0;
             } else {
                 unit->x = base_x[side];
@@ -725,7 +726,7 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Add_Unit(uint8_t side) {
+    void Add_Unit(game::s_game_state& world, uint8_t side) {
         int16_t start_x[2] = {-10, 640};
 
         s_ground_unit* unit = Get_First_Unit(side);
@@ -739,8 +740,8 @@ namespace COLGCBT {
                 s_animation_header* anim = Action_Anim(unit->side, unit->state, unit->type);
                 int16_t height = animate::Get_Height(anim);
 
-                if ((480 - height) > (int32_t)(game_random::Random(85) + 360)) {
-                    unit->y = (int16_t)(game_random::Random(85) + 360);
+                if ((480 - height) > (int32_t)(game_random::Random(world, 85) + 360)) {
+                    unit->y = (int16_t)(game_random::Random(world, 85) + 360);
                 } else {
                     anim = Action_Anim(unit->side, unit->state, unit->type);
                     height = animate::Get_Height(anim);
@@ -748,7 +749,7 @@ namespace COLGCBT {
                 }
 
                 unit->side = (int8_t)side;
-                unit->y_offset = (int16_t)game_random::Random(3) - 2;
+                unit->y_offset = (int16_t)game_random::Random(world, 3) - 2;
                 unit->anim_frame = 0;
                 unit->target = nullptr;
             } else {
@@ -782,7 +783,7 @@ namespace COLGCBT {
         (*row)++;
     }
 
-    void __cdecl Reinforce_Units(uint8_t side) {
+    void Reinforce_Units(game::s_game_state& world, uint8_t side) {
         int16_t slots_left = N_Slots_Left(side);
         bool done = (slots_left == 0);
 
@@ -791,7 +792,7 @@ namespace COLGCBT {
         }
 
         while (!done) {
-            Add_Unit(side);
+            Add_Unit(world, side);
             slots_left--;
             if (slots_left == 0) {
                 done = true;
@@ -799,15 +800,15 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Draw_Troops() {
+    void Draw_Troops(game::s_game_state& world) {
         Verify_Legal_Totals();
 
         for (uint8_t side = 0; side < 2; ++side) {
             for (int16_t unit_idx = 0; unit_idx < 40; ++unit_idx) {
-                Do_Unit_Turn(&g_units[side][unit_idx]);
+                Do_Unit_Turn(world, &g_units[side][unit_idx]);
             }
             Force_Firing_Pairs();
-            Reinforce_Units(side);
+            Reinforce_Units(world, side);
             Resort_Units(side);
         }
     }
@@ -873,18 +874,19 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Draw_Colony_Combat_Screen() {
-        uint32_t random_seed = game_random::Get_Random_Seed();
+    void Draw_Colony_Combat_Screen(game::s_game& owner) {
+        auto& world = owner.world;
+        uint32_t random_seed = world.random_seed;
         video::Set_Page_Off();
 
         if (COLONY::full_draw != 0) {
             graphics::Fill(0, 0, 0x27F, 0x1DF, 0);
-            animate::Draw(0, 0, COLONY::C_Anims(game::current_state, 1));
-            animate::Draw(0, 0, COLONY::C_Anims(game::current_state, 0));
+            animate::Draw(0, 0, COLONY::C_Anims(world, 1));
+            animate::Draw(0, 0, COLONY::C_Anims(world, 0));
         }
 
         COLONY::Set_Colony_Font_To(1);
-        Draw_Summary_Boxes();
+        Draw_Summary_Boxes(world);
         COLONY::Set_Colony_Font_To(1);
         COLONY::Draw_Colony_Bldgs();
 
@@ -899,13 +901,13 @@ namespace COLGCBT {
         if ((uint8_t)g_attack_ptr->current_troop_type_idx < UNIT_COUNT &&
             (uint8_t)g_defend_ptr->current_troop_type_idx < UNIT_COUNT) {
             char buffer[500];
-            char* race_name = game::current_state.players[g_attack_ptr->faction.get().code].race_name;
-            char* planet_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(COLONY::colony_handle).planet_id);
+            const char* race_name = world.players[g_attack_ptr->faction.get().code].race_name;
+            char* planet_name = HACCESS::Get_Planet_Name(world, world.colonies.at(COLONY::colony_handle).planet_id);
             snprintf(buffer, sizeof(buffer), ESTRINGS::E_Strings(0x2F), planet_name, race_name);
             fonts::Print_Centered(0x13F, 10, buffer);
 
         } else {
-            Draw_Summary();
+            Draw_Summary(world);
             if (title_changed_flag == 0) {
                 title_changed_flag = 1;
                 COLONY::full_draw = 1;
@@ -914,11 +916,11 @@ namespace COLGCBT {
 
         graphics::Set_Window(0, 0, 0x27F, 0x1DF);
         video::Clip_On();
-        Draw_Troops();
+        Draw_Troops(world);
         FLCQUEUE::Draw_Flic_Queue();
         video::Clip_Off();
 
-        game_random::Set_Random_Seed(random_seed);
+        world.random_seed = random_seed;
 
         for (;;) {
             g_ctr++;
@@ -930,7 +932,7 @@ namespace COLGCBT {
                 } else {
                     int16_t ctr = g_ctr;
                     if ((ctr % 6) == 0 || display_fast != 0) {
-                        invasion::Ground_Combat_Round(game::current_state, g_attack_ptr, g_defend_ptr, invasion::settings.roll_random_bonus);
+                        invasion::Ground_Combat_Round(world, g_attack_ptr, g_defend_ptr, invasion::settings.roll_random_bonus);
                     }
 
                     if (display_fast == 0) {
@@ -952,7 +954,7 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Print_Troop_Totals(int16_t x, int16_t y, s_invasion_side_info* side_info) {
+    void Print_Troop_Totals(const game::s_game_state& world, int16_t x, int16_t y, s_invasion_side_info* side_info) {
         int16_t active_unit_count = 0;
         int16_t valid_troop_idx = 0;
         char local_str[500];
@@ -968,8 +970,8 @@ namespace COLGCBT {
 
         for (int32_t j = 0; j < UNIT_COUNT; j++) {
             if (side_info->unit_counts[j] != 0) {
-                uint8_t race = (uint8_t)game::current_state.players[side_info->faction.get().code].race;
-                s_animation_header* anim = COLONY::Player_Troop_Anim(game::current_state, side_info->faction.get(), j, race);
+                uint8_t race = (uint8_t)world.players[side_info->faction.get().code].race;
+                s_animation_header* anim = COLONY::Player_Troop_Anim(world, side_info->faction.get(), j, race);
 
                 if (const auto player = factions::Player(g_attack_ptr->faction.get()); player != game::NO_PLAYER) {
                     COLONY::Set_Colony_Font_To_Player(1, player);
@@ -1078,14 +1080,14 @@ namespace COLGCBT {
         return lowest_unit;
     }
 
-    void __cdecl Get_Firepoint_Offsets(s_ground_unit* unit, int16_t* x_offset, int16_t* y_offset) {
+    void Get_Firepoint_Offsets(const game::s_game_state& world, s_ground_unit* unit, int16_t* x_offset, int16_t* y_offset) {
         s_animation_header* anim = Action_Anim(unit->side, unit->state, unit->type);
         int16_t width = animate::Get_Width(anim);
         animate::Get_Height(anim);
 
         if (unit->side == 0) {
             if (unit->type == 0) {
-                if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     *x_offset = width - 9;
                     *y_offset = 13;
                 } else {
@@ -1098,7 +1100,7 @@ namespace COLGCBT {
             }
         } else if (unit->side == 1) {
             if (unit->type == 0) {
-                if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     *x_offset = 9;
                     *y_offset = 13;
                 } else {
@@ -1112,14 +1114,14 @@ namespace COLGCBT {
         }
     }
 
-    void __cdecl Draw_Unit_Beam(s_ground_unit* unit) {
+    void Draw_Unit_Beam(const game::s_game_state& world, s_ground_unit* unit) {
         int16_t fire_off_x;
         int16_t fire_off_y;
-        Get_Firepoint_Offsets(unit, &fire_off_x, &fire_off_y);
+        Get_Firepoint_Offsets(world, unit, &fire_off_x, &fire_off_y);
 
         int16_t tgt_off_x;
         int16_t tgt_off_y;
-        Get_Target_Offsets(unit->target, &tgt_off_x, &tgt_off_y);
+        Get_Target_Offsets(world, unit->target, &tgt_off_x, &tgt_off_y);
 
         int16_t x1 = unit->x + fire_off_x;
         int16_t y1 = unit->y + fire_off_y;
@@ -1199,7 +1201,7 @@ namespace COLGCBT {
         unit->sound_id = ERICNET::Mox_Play_Sound(sound_id);
     }
 
-    void __cdecl Do_Delta_Y(s_ground_unit* unit) {
+    void Do_Delta_Y(const game::s_game_state& world, s_ground_unit* unit) {
         s_animation_header* seg = Action_Anim(unit->side, unit->state, unit->type);
 
         // These function calls do not use their return values, but are kept to preserve possible side effects
@@ -1212,14 +1214,14 @@ namespace COLGCBT {
             y_step_frames[unit->anim_frame] == 1;
 
         if (unit->state == 4) {
-            if ((unit->type == 0 && game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED && unit->anim_frame % 3 == 2) ||
+            if ((unit->type == 0 && world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] != TECH_RESEARCH_STATUS_RESEARCHED && unit->anim_frame % 3 == 2) ||
                 uses_y_step) {
                 unit->y += unit->y_offset;
             }
         }
     }
 
-    void __cdecl Pick_Next_Action(s_ground_unit* unit) {
+    void Pick_Next_Action(game::s_game_state& world, s_ground_unit* unit) {
         unit->anim_frame = 0;
 
         switch (unit->state) {
@@ -1247,16 +1249,16 @@ namespace COLGCBT {
             case 3:
                 if ((uint8_t)g_attack_ptr->current_troop_type_idx < UNIT_COUNT &&
                     (uint8_t)g_defend_ptr->current_troop_type_idx < UNIT_COUNT) {
-                    uint32_t rnd = game_random::Random(4);
+                    uint32_t rnd = game_random::Random(world, 4);
                     if (rnd == 1) {
                         unit->state = 4;
                     } else if (rnd == 2) {
                         unit->state = 3;
-                        unit->x += (int16_t)(game_random::Random(3) - 2);
+                        unit->x += (int16_t)(game_random::Random(world, 3) - 2);
                     } else {
                         unit->state = 4;
                         if (rnd != 3) {
-                            unit->y_offset = (int16_t)(game_random::Random(3) - 2);
+                            unit->y_offset = (int16_t)(game_random::Random(world, 3) - 2);
                         }
                     }
                 } else {
@@ -1273,13 +1275,13 @@ namespace COLGCBT {
 
                 if ((uint8_t)g_attack_ptr->current_troop_type_idx < UNIT_COUNT &&
                     (uint8_t)g_defend_ptr->current_troop_type_idx < UNIT_COUNT) {
-                    if (game_random::Random(2) == 1) {
+                    if (game_random::Random(world, 2) == 1) {
                         unit->state = 3;
                         break;
                     }
                 }
 
-                if (game_random::Random(2) == 1) {
+                if (game_random::Random(world, 2) == 1) {
                     unit->state = 2;
                 } else {
                     unit->state = 4;
@@ -1295,21 +1297,21 @@ namespace COLGCBT {
                 break;
         }
 
-        Do_Legal_Move_Check(unit);
+        Do_Legal_Move_Check(world, unit);
 
         if (unit->state == 4 && unit->type == 0 && unit->sound_handle == 0) {
             unit->sound_handle = ERICNET::Mox_Play_Sound(31);
         }
     }
 
-    void __cdecl Get_Target_Offsets(s_ground_unit* unit, int16_t* out_x, int16_t* out_y) {
+    void Get_Target_Offsets(const game::s_game_state& world, s_ground_unit* unit, int16_t* out_x, int16_t* out_y) {
         s_animation_header* anim = Action_Anim(unit->side, unit->state, unit->type);
         int16_t width = animate::Get_Width(anim);
         animate::Get_Height(anim);
 
         if (unit->side == 0) {
             if (unit->type == 0) {
-                if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     *out_x = width - 15;
                     *out_y = 14;
                 } else {
@@ -1322,7 +1324,7 @@ namespace COLGCBT {
             }
         } else if (unit->side == 1) {
             if (unit->type == 0) {
-                if (game::current_state.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
+                if (world.players[g_defend_ptr->faction.get().code].tech_applications[TECH_APP_BATTLEOIDS] == TECH_RESEARCH_STATUS_RESEARCHED) {
                     *out_x = 15;
                     *out_y = 14;
                 } else if (unit->state == 5) {
@@ -1498,7 +1500,7 @@ namespace COLGCBT {
         return coords[index];
     }
 
-    int8_t __cdecl Move_Is_Legal(s_ground_unit* unit) {
+    int8_t Move_Is_Legal(game::s_game_state& world, s_ground_unit* unit) {
         s_animation_header* anim = Action_Anim(unit->side, unit->state, unit->type);
         int16_t width = animate::Get_Width(anim);
         int16_t height = animate::Get_Height(anim);
@@ -1538,7 +1540,7 @@ namespace COLGCBT {
                         sound::Fadeout_Sound(unit->sound_handle, 10);
                         unit->sound_handle = 0;
                     }
-                    unit->y_offset = game_random::Random(3) - 2;
+                    unit->y_offset = game_random::Random(world, 3) - 2;
                     return 1;
                 }
 
@@ -1561,15 +1563,15 @@ namespace COLGCBT {
         return 1;
     }
 
-    void __cdecl Do_Legal_Move_Check(s_ground_unit* unit) {
+    void Do_Legal_Move_Check(game::s_game_state& world, s_ground_unit* unit) {
         s_animation_header* anim = Action_Anim(unit->side, unit->state, unit->type);
         int16_t height = animate::Get_Height(anim);
         int16_t frame_count = animate::Get_Animation_Frame_Count(anim);
 
         int16_t bottom = height + unit->y + (unit->y_offset * frame_count) / 5;
 
-        while (!Move_Is_Legal(unit)) {
-            switch (game_random::Random(4)) {
+        while (!Move_Is_Legal(world, unit)) {
+            switch (game_random::Random(world, 4)) {
                 case 1:
                     unit->y_offset = 0;
                     break;

@@ -570,12 +570,7 @@ namespace INITSHIP {
 } // namespace INITSHIP
 
 namespace DESIGN {
-    int32_t Weapon_Space(const game::s_game_state&, game::owner_slot owner, int16_t weapon,
-        int16_t quantity, int16_t arc, int16_t ammo, int16_t specials) {
-        return Weapon_Space(owner, weapon, quantity, arc, ammo, specials);
-    }
-
-    int32_t __cdecl Weapon_Space(
+    int32_t Weapon_Space(const game::s_game_state&,
         game::owner_slot, int16_t, int16_t quantity, int16_t, int16_t, int16_t) {
         return quantity;
     }

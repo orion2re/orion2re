@@ -365,10 +365,6 @@ namespace INITSHIP {
         }
     }
 
-    void __cdecl Update_Player_Strategic_Ship_Designs(game::id_player player) {
-        Update_Strategic_Designs(game::current_state, player, game::current_state.stardate);
-    }
-
     void Repair_Ship_Full(s_ship_data& ship) {
         ship.structural_damage = 0;
         ship.drive_damage_percent = 0;
@@ -377,10 +373,6 @@ namespace INITSHIP {
         ship.armor_damage = 0;
         for (auto& mount : ship.d.ship_weapon) mount.current_count = mount.count;
         std::ranges::fill(ship.special_device_damage_flags, 0);
-    }
-
-    void __cdecl Update_Player_Ship_Designs(game::id_player player) {
-        Update_Player_Ship_Designs(game::current_state, player, MOX::Tech_Grant_Context());
     }
 
     void Update_Player_Ship_Designs(game::s_game_state& state, game::id_player player, const game::s_tech_grant_context& context) {
@@ -402,10 +394,6 @@ namespace INITSHIP {
             aidesign::Auto_Design_Ship(&state, state.rules.game_difficulty, state.stardate, context.combat_x,
                 player, &state.players[player.id].ship_designs[i], i);
         }
-    }
-
-    int16_t __cdecl Best_Ship_Fuel(game::owner_slot owner) {
-        return Best_Ship_Fuel(game::current_state, owner);
     }
 
     int16_t Best_Ship_Fuel(const game::s_game_state& state, game::owner_slot owner) {
@@ -462,10 +450,6 @@ namespace INITSHIP {
         return owner ? Best_Researched(*owner, TECHDATA::drives, DRIVE_NUCLEAR_DRIVE, DRIVE_NO_DRIVE) : DRIVE_NO_DRIVE;
     }
 
-    int16_t __cdecl Calc_Player_FTL_Speed(game::id_player player) {
-        return Calc_Player_FTL_Speed(game::current_state, player);
-    }
-
     int16_t Calc_Player_FTL_Speed(const game::s_game_state& state, game::id_player player) {
         int16_t speed = 1;
 
@@ -479,10 +463,6 @@ namespace INITSHIP {
         }
 
         return speed;
-    }
-
-    int16_t __cdecl Get_FTL_Speed(game::owner_slot owner, int16_t drive_idx) {
-        return Get_FTL_Speed(game::current_state, owner, drive_idx);
     }
 
     int16_t Get_FTL_Speed(const game::s_game_state& state, game::owner_slot owner, int16_t drive_idx) {
@@ -500,10 +480,6 @@ namespace INITSHIP {
         }
 
         return speed;
-    }
-
-    void __cdecl Update_Equipment_On_Ships_Being_Built(game::id_player player) {
-        Update_Queued_Equipment(game::current_state, player);
     }
 
     static void Update_Queued_Equipment(game::s_game_state& state, game::id_player player) {
@@ -535,8 +511,8 @@ namespace INITSHIP {
         });
     }
 
-    void __cdecl Update_Automatic_Design_Equipment(game::id_player player_id) {
-        Update_Design_Equipment(game::current_state, player_id);
+    void Update_Automatic_Design_Equipment(game::s_game_state& world, game::id_player player_id) {
+        Update_Design_Equipment(world, player_id);
     }
 
     static void Update_Design_Equipment(game::s_game_state& state, game::id_player player_id) {
@@ -653,10 +629,6 @@ namespace INITSHIP {
     }
 
     static void Update_Strategic_Design_Weapons_Specials(s_ship_design* design, const s_player& player, int16_t design_idx);
-
-    void __cdecl Auto_Strategic_Design_Ship(game::id_player player, int16_t design_idx, s_ship_design* design) {
-        Auto_Strategic_Design(game::current_state, player, design_idx, design, game::current_state.stardate);
-    }
 
     static void Auto_Strategic_Design(const game::s_game_state& state, game::id_player player, int16_t design_idx, s_ship_design* design, int32_t stardate) {
         const auto owner = factions::From_Player(player);
@@ -945,11 +917,11 @@ namespace INITSHIP {
         *ship_attack = attack_bonus;
     }
 
-    int16_t __cdecl Cost_Of_Strategic_Design(game::id_player player, s_ship_design* design) {
+    int16_t Cost_Of_Strategic_Design(const game::s_game_state& world, game::id_player player, const s_ship_design* design) {
         int32_t hull_cost = (int16_t)TECHDATA::hull_data[(int16_t)design->size].cost;
         int32_t reduced_cost = (hull_cost * 3) / 2;
 
-        DESIGN::Cost_Reduction_For_Govt_Type(player, &reduced_cost);
+        DESIGN::Cost_Reduction_For_Govt_Type(world, player, &reduced_cost);
 
         return (int16_t)reduced_cost;
     }
@@ -1020,12 +992,6 @@ namespace INITSHIP {
         return Best_Missile_Weapon(game::current_state, owner);
     }
 
-    int16_t __cdecl Best_Point_Defense_Weapon_By_Size(game::owner_slot owner) {
-        return Best_Point_Defense_Weapon_By_Size(game::current_state, owner);
-    }
-
-    static int16_t Point_Defense_Damage_Per_Space(const game::s_game_state& state, int16_t weapon, game::id_player player);
-
     int16_t Best_Point_Defense_Weapon_By_Size(const game::s_game_state& state, game::owner_slot owner) {
         const auto player = factions::Player(owner);
         int16_t best_dmg_per_space = 0;
@@ -1056,11 +1022,7 @@ namespace INITSHIP {
         return 4;
     }
 
-    int16_t __cdecl Point_Defense_Damage_Per_Space(int16_t weapon_idx, game::id_player player) {
-        return Point_Defense_Damage_Per_Space(game::current_state, weapon_idx, player);
-    }
-
-    static int16_t Point_Defense_Damage_Per_Space(const game::s_game_state& state, int16_t weapon_idx, game::id_player player) {
+    int16_t Point_Defense_Damage_Per_Space(const game::s_game_state& state, int16_t weapon_idx, game::id_player player) {
         int16_t damage = TECHDATA::weapons[weapon_idx].max_damage;
         int32_t space = DESIGN::Weapon_Space(state, factions::From_Player(player), weapon_idx, 1, 1, 1, 4);
         int32_t scaled_damage = (int32_t)damage * 100;
@@ -1152,10 +1114,6 @@ namespace INITSHIP {
         }
 
         return best_weapon;
-    }
-
-    int16_t __cdecl Best_Strat_Special_Weapon(game::owner_slot owner, int16_t size) {
-        return Best_Strat_Special_Weapon(game::current_state, owner, size);
     }
 
     int16_t Best_Strat_Special_Weapon(const game::s_game_state& state, game::owner_slot owner, int16_t size) {

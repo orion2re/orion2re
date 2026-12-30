@@ -37,7 +37,7 @@ namespace turn_oracle {
             MOX2::Init_Map_Defaults(owner.world);
             KEN::Ken_Init();
             HAROLD::Harold_Init();
-            ERIC::Eric_Init();
+            ERIC::Eric_Init(owner.world);
             BILL::Bill_Init(owner.world);
             SERIAL::Reader_ reader(bytes.data(), static_cast<uint32_t>(bytes.size()), "invalid oracle save", true);
             SAVEGAME::s_metadata metadata = {};

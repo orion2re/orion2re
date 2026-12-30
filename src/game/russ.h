@@ -15,12 +15,10 @@ namespace RUSS {
     void __cdecl PFMT(int32_t unused1, int32_t unused2, const char* unused_str, ...);
     extern int8_t all_ai_game;
 
-    /** Returns a weighted random index from an 8-bit weight table, or -1 when all weights are zero.
+    /** Returns a weighted random index from an 8-bit weight table, or no index when all weights are zero.
      * @param weights Pointer to count weight values.
      * @param count Number of entries in weights.
      */
-    int16_t __cdecl Get_Weighted_Choice_Char(uint8_t* weights, int16_t count);
-    std::optional<uint32_t> Choose_Weighted_Index_U8(const uint8_t* weights, uint32_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U8(game::s_game_state& state, const uint8_t* weights, uint32_t count);
     int16_t Get_Weighted_Choice_Char(game::s_game_state& state, const uint8_t* weights, int16_t count);
 
@@ -28,17 +26,14 @@ namespace RUSS {
      * @param weights Pointer to count weight values.
      * @param count Number of entries in weights.
      */
-    int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t* weights, int16_t count);
-    std::optional<uint32_t> Choose_Weighted_Index_U16(const uint16_t* weights, uint32_t count);
+    int16_t Get_Weighted_Choice_Short(game::s_game_state& world, const uint16_t* weights, int16_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& state, const uint16_t* weights, uint32_t count);
 
     /** Returns a weighted random index from a 32-bit weight table, or -1 when all weights are zero.
      * @param weights Pointer to count weight values.
      * @param count Number of entries in weights.
      */
-    int16_t __cdecl Get_Weighted_Choice_Int(uint32_t* weights, int16_t count);
     int16_t Get_Weighted_Choice_Int(game::s_game_state& state, const uint32_t* weights, int16_t count);
-    std::optional<uint32_t> Choose_Weighted_Index_U32(const uint32_t* weights, uint32_t count);
     std::optional<uint32_t> Choose_Weighted_Index_U32(game::s_game_state& state, const uint32_t* weights, uint32_t count);
 
     /** Returns the display name for a star index, or a fallback name when out of range.
@@ -62,31 +57,17 @@ namespace RUSS {
     /** Placeholder settings assertion hook; the current implementation is a no-op. */
     void __cdecl Assert_Settings();
 
-    /** Randomly shuffles an array of bytes in place.
-     * @param buffer Buffer to shuffle.
-     * @param length Number of elements in the buffer.
-     */
-    void __cdecl Shuffle_Char(int8_t* buffer, int16_t length);
-
     /** Randomly shuffles an array of 16-bit integers in place.
      * @param data Buffer to shuffle.
      * @param count Number of elements in the buffer.
      */
-    void __cdecl Shuffle_Sint(int16_t* data, int16_t count);
     void Shuffle_Sint(game::s_game_state& state, int16_t* data, int16_t count);
-
-    /** Randomly shuffles an array of 32-bit integers in place.
-     * @param array Buffer to shuffle.
-     * @param count Number of elements in the buffer.
-     */
-    void __cdecl Shuffle_Int(int32_t* array, int16_t count);
 
     /** Randomly shuffles fixed-size elements in place.
      * @param buffer Buffer containing the elements to shuffle.
      * @param element_size Size of each element in bytes.
      * @param num_elements Number of elements in the buffer.
      */
-    void __cdecl Shuffle(void* buffer, int16_t element_size, int16_t num_elements);
     void Shuffle(game::s_game_state& state, void* buffer, int16_t element_size, int16_t num_elements);
 
     /** Resets an allocation segment back to its first block.
@@ -95,7 +76,7 @@ namespace RUSS {
     void __cdecl Release_All_Blocks(void* segment);
 
     /** Converts a single-player game into an all-AI game when allowed. */
-    void __cdecl Make_All_AI_Game();
+    void Make_All_AI_Game(game::s_game& owner);
 
     /** Replaces a player slot with AI settings and recalculates its colonies.
      * @param player Player to convert.

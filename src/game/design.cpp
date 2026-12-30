@@ -29,11 +29,11 @@ namespace DESIGN {
     s_animation_header* dull_minus_button_seg;
     s_animation_header* dark_build_design_button_seg;
 
-    void __cdecl Build_Initial_Design_Template(game::id_player player, int16_t design_idx) {
+    void Build_Initial_Design_Template(game::s_game_state& world, game::id_player player, int16_t design_idx) {
         s_current_design* d = MOX::design;
         s_ship_design* saved_design = MOX::refit_ship != 0
             ? COLBLDG::Pending_Refit_Design()
-            : &game::current_state.players.at(player.id).ship_designs[design_idx];
+            : &world.players.at(player.id).ship_designs[design_idx];
         if (saved_design == nullptr) {
             return;
         }
@@ -43,16 +43,16 @@ namespace DESIGN {
         strlcpy(d->name, saved_design->name, sizeof(d->name));
 
         const auto owner = factions::From_Player(player);
-        d->ftl_type = INITSHIP::Best_Warp_Drive(owner);
+        d->ftl_type = INITSHIP::Best_Warp_Drive(world, owner);
         d->drive_speed = TECHDATA::drives[d->ftl_type].warp_speed;
         d->ship_size = saved_design->size;
-        d->hull_space = DESIGN::Total_Design_Space();
+        d->hull_space = DESIGN::Total_Design_Space(world);
         d->computer_type = design_button_computer == DESIGN_BUTTON_BEHAVIOR_INTACT
             ? (uint8_t)saved_design->computer_type
-            : INITSHIP::Best_Computer(owner);
+            : INITSHIP::Best_Computer(world, owner);
         d->picture_type = saved_design->picture_num;
-        d->armor_type = INITSHIP::Best_Armor(owner);
-        d->fuel_type = INITSHIP::Best_Ship_Fuel(owner);
+        d->armor_type = INITSHIP::Best_Armor(world, owner);
+        d->fuel_type = INITSHIP::Best_Ship_Fuel(world, owner);
         d->shield = design_button_shield == DESIGN_BUTTON_BEHAVIOR_INTACT
             ? (uint8_t)saved_design->shield_type
             : INITSHIP::Best_Ship_Shield(factions::From_Player(MOX::local_player));
@@ -83,7 +83,7 @@ namespace DESIGN {
             }
 
             if (d->weapon_type[i] > 0) {
-                d->weapon_space[i] = Weapon_Space(
+            d->weapon_space[i] = Weapon_Space(world,
                     factions::From_Player(MOX::local_player),
                     d->weapon_type[i],
                     d->weapon_count[i],
@@ -113,15 +113,7 @@ namespace DESIGN {
         d->base_combat_speed = Current_Design_Combat_Speed(d);
         d->special_system_scroll_thumb_y = 140;
 
-        Update_Calculated_Design_Data(player);
-    }
-
-    int16_t __cdecl Cost_Of_Design(game::id_player player, s_ship_design* ship_design) {
-        return Calculate_Design(player, ship_design, nullptr);
-    }
-
-    int16_t __cdecl Calculate_Design(game::id_player player_id, s_ship_design* ship_design, uint8_t* combat_speed) {
-        return Calculate_Design(game::current_state, player_id, ship_design, combat_speed);
+        Update_Calculated_Design_Data(world, player);
     }
 
     int16_t Calculate_Design(const game::s_game_state& state, game::id_player player_id, s_ship_design* ship_design, uint8_t* combat_speed) {
@@ -177,10 +169,6 @@ namespace DESIGN {
         }
 
         return static_cast<int16_t>(current_design.total_cost);
-    }
-
-    uint8_t __cdecl Current_Design_Size(game::id_player player, int16_t design_idx) {
-        return static_cast<uint8_t>(game::current_state.players.at(player.id).ship_designs[design_idx].size);
     }
 
     int8_t __cdecl Count_Weapons_Loaded() {
@@ -306,8 +294,8 @@ namespace DESIGN {
         return MOX::design->shield_space;
     }
 
-    int32_t __cdecl Total_Design_Space() {
-        return Total_Design_Space_For(game::current_state.players.at(MOX::local_player.id), MOX::design->ship_size);
+    int32_t Total_Design_Space(const game::s_game_state& world) {
+        return Total_Design_Space_For(world.players.at(MOX::local_player.id), MOX::design->ship_size);
     }
 
     static int32_t Total_Design_Space_For(const s_player& player, int16_t ship_size) {
@@ -320,8 +308,8 @@ namespace DESIGN {
         return hull_size;
     }
 
-    void __cdecl Update_Calculated_Design_Data(game::id_player player) {
-        Calculate_Design_Data(game::current_state, player, *MOX::design);
+    void Update_Calculated_Design_Data(const game::s_game_state& world, game::id_player player) {
+        Calculate_Design_Data(world, player, *MOX::design);
 
         if (MOX::design->show_help != 0) {
             EVANHELP::Set_Design_Screen_Help_List(MOX::design->num_weapon_slots, MOX::design->num_special_slots);
@@ -348,10 +336,6 @@ namespace DESIGN {
         printed_cost = design.total_cost;
         design.num_special_slots = MOX::n_special_systems;
         design.num_weapon_slots = MOX::n_weapons_loaded;
-    }
-
-    void __cdecl Design_Template_Costs(game::id_player player) {
-        Calculate_Template_Costs(game::current_state, player, MOX::design);
     }
 
     static void Calculate_Template_Costs(const game::s_game_state& state, game::id_player player, s_current_design* design) {
@@ -406,8 +390,8 @@ namespace DESIGN {
         design->computer_cost = Cost_Given_M_Level(comp_base, comp_tech_level);
     }
 
-    int32_t __cdecl Total_Design_Cost() {
-        return Total_Design_Cost_For(game::current_state.players.at(MOX::local_player.id), *MOX::design);
+    int32_t Total_Design_Cost(const game::s_game_state& world) {
+        return Total_Design_Cost_For(world.players.at(MOX::local_player.id), *MOX::design);
     }
 
     static int32_t Total_Design_Cost_For(const s_player& player, const s_current_design& design) {
@@ -439,10 +423,6 @@ namespace DESIGN {
         Apply_Government_Cost_Reduction(player.traits[TRAIT_CURRENT_GOVERNMENT], &total_cost);
 
         return total_cost;
-    }
-
-    void __cdecl Design_Template_Space_Requirements(game::id_player player) {
-        Calculate_Template_Space(game::current_state, player, MOX::design);
     }
 
     static void Calculate_Template_Space(const game::s_game_state& state, game::id_player player, s_current_design* design) {
@@ -516,8 +496,8 @@ namespace DESIGN {
         }
     }
 
-    void __cdecl Cost_Reduction_For_Govt_Type(game::id_player player, int32_t* cost) {
-        int8_t government = game::current_state.players.at(player.id).traits[TRAIT_CURRENT_GOVERNMENT];
+    void Cost_Reduction_For_Govt_Type(const game::s_game_state& world, game::id_player player, int32_t* cost) {
+        int8_t government = world.players.at(player.id).traits[TRAIT_CURRENT_GOVERNMENT];
         Apply_Government_Cost_Reduction(government, cost);
     }
 
@@ -584,12 +564,12 @@ namespace DESIGN {
      * @param ship_type Hull size index.
      * @param player_idx Player whose tech level drives miniaturization.
      */
-    int32_t __cdecl Shield_Space_Given_M_Level(int16_t shield_id, int16_t ship_type, game::id_player player) {
+    int32_t Shield_Space_Given_M_Level(const game::s_game_state& world, int16_t shield_id, int16_t ship_type, game::id_player player) {
         // Calculate the base space requirement for this shield and ship type
         int16_t base_space = DESIGN::Shield_Space(shield_id, ship_type);
 
         // Determine the effective technology level for the owning player and shield's tech app
-        int16_t tech_level = DESIGN::Tech_Level(player, TECHDATA::shields[shield_id].tech_app_id);
+        int16_t tech_level = DESIGN::Tech_Level(world, player, TECHDATA::shields[shield_id].tech_app_id);
 
         // Adjust the base space requirement according to the technology level
         return DESIGN::Space_Given_M_Level(base_space, tech_level, 0);
@@ -655,10 +635,6 @@ namespace DESIGN {
         return Missile_Rack_Size(count);
     }
 
-    int32_t __cdecl Weapon_Space(game::owner_slot owner, int16_t weapon_idx, int16_t quantity, int16_t firing_arc, int16_t ammo, int16_t specials) {
-        return Weapon_Space(game::current_state, owner, weapon_idx, quantity, firing_arc, ammo, specials);
-    }
-
     int32_t Weapon_Space(const game::s_game_state& state, game::owner_slot owner, int16_t weapon_idx, int16_t quantity, int16_t firing_arc, int16_t ammo, int16_t specials) {
         // The original helpers consume this bitmap as a plain 16-bit stack word.
         // Keep the design-time interface as int16_t to match the binary even though callers use it as flags.
@@ -704,8 +680,8 @@ namespace DESIGN {
         return total_space;
     }
 
-    int16_t __cdecl Weapon_Cost(int16_t weapon_idx, int16_t count, int16_t arc, int16_t ammo, int16_t specials) {
-        return Weapon_Cost_For(game::current_state, MOX::local_player, weapon_idx, count, arc, ammo, specials);
+    int16_t Weapon_Cost(const game::s_game_state& world, int16_t weapon_idx, int16_t count, int16_t arc, int16_t ammo, int16_t specials) {
+        return Weapon_Cost_For(world, MOX::local_player, weapon_idx, count, arc, ammo, specials);
     }
 
     static int16_t Weapon_Cost_For(const game::s_game_state& state, game::id_player player, int16_t weapon_idx, int16_t count, int16_t arc, int16_t ammo, int16_t specials) {
@@ -750,11 +726,11 @@ namespace DESIGN {
         animate::Draw(0, 0, MOX::design_screen_seg);
         Draw_Down_Buttons();
         Print_Current_Design(owner.world);
-        Check_For_Auto_Repeat();
+        Check_For_Auto_Repeat(owner.world);
         JIM::Play_Streaming_Music(8, -1, 1);
     }
 
-    void __cdecl Check_For_Auto_Repeat() {
+    void Check_For_Auto_Repeat(const game::s_game_state& world) {
         int16_t mouse_btn = mouse::Mouse_Button();
         if (mouse_btn != 1) {
             repeat_count = 0;
@@ -772,7 +748,7 @@ namespace DESIGN {
                 if (MOX::design->weapon_type[i] > 0 && repeat_count > 4) {
                     done = true;
 
-                    int16_t space = (int16_t)Weapon_Space(
+                    int16_t space = (int16_t)Weapon_Space(world,
                         factions::From_Player(MOX::local_player),
                         MOX::design->weapon_type[i],
                         1,
@@ -806,23 +782,23 @@ namespace DESIGN {
         replacement_wait_ctr++;
 
         if (updated) {
-            Update_Calculated_Design_Data(MOX::local_player);
+            Update_Calculated_Design_Data(world, MOX::local_player);
         }
     }
 
-    void __cdecl Update_Player_Design(game::id_player player, int16_t design_idx) {
+    void Update_Player_Design(game::s_game_state& world, game::id_player player, int16_t design_idx) {
         const auto player_idx = legacy_world::Encode_Player_Slot(player);
         Current_Design_Shield();
         strings::Trim(MOX::design->name);
 
         if (MOX::design->name[0] == '\0') {
-            char* default_name = HACCESS::Design_Name(player, design_idx);
+            char* default_name = HACCESS::Design_Name(world, player, design_idx);
             strlcpy(MOX::design->name, default_name, sizeof(MOX::design->name));
         }
 
         s_ship_design* target_design = MOX::refit_ship != 0
             ? COLBLDG::Pending_Refit_Design()
-            : &game::current_state.players[player_idx].ship_designs[design_idx];
+            : &world.players[player_idx].ship_designs[design_idx];
         if (target_design == nullptr) {
             return;
         }
@@ -856,12 +832,12 @@ namespace DESIGN {
 
         target_design->picture_num = (int8_t)MOX::design->picture_type;
         target_design->cost = (int16_t)MOX::design->total_cost;
-        target_design->date_of_design = (uint16_t)game::current_state.stardate;
+        target_design->date_of_design = (uint16_t)world.stardate;
 
         use_augmented_engines = 0;
         target_design->combat_speed = Current_Design_Combat_Speed(MOX::design);
         target_design->speed = static_cast<uint8_t>(
-            INITSHIP::Get_FTL_Speed(factions::From_Legacy(player_idx), MOX::design->ftl_type));
+            INITSHIP::Get_FTL_Speed(world, factions::From_Legacy(player_idx), MOX::design->ftl_type));
     }
 
     /**
@@ -1014,8 +990,8 @@ namespace DESIGN {
         }
     }
 
-    void __cdecl Check_Plus_Minus_Buttons(int16_t field) {
-        uint8_t player_race = game::current_state.players.at(MOX::local_player.id).race;
+    void Check_Plus_Minus_Buttons(const game::s_game_state& world, int16_t field) {
+        uint8_t player_race = world.players.at(MOX::local_player.id).race;
         int16_t icon_index = 0;
 
         if (MOX::ship_icon_lf_button == static_cast<uint16_t>(field)) {
@@ -1047,23 +1023,23 @@ namespace DESIGN {
         }
     }
 
-    void __cdecl Clear_Design() {
+    void Clear_Design(const game::s_game_state& world) {
         const auto owner = factions::From_Player(MOX::local_player);
         s_current_design* design = MOX::design;
 
-        design->ftl_type = INITSHIP::Best_Warp_Drive(owner);
+        design->ftl_type = INITSHIP::Best_Warp_Drive(world, owner);
         design->drive_speed = TECHDATA::drives[design->ftl_type].warp_speed;
 
         if (clear_button_computer == CLEAR_BUTTON_COMPUTER_UPDATE) {
-            design->computer_type = INITSHIP::Best_Computer(owner);
+            design->computer_type = INITSHIP::Best_Computer(world, owner);
         } else if (clear_button_computer == CLEAR_BUTTON_COMPUTER_CLEAR) {
             design->computer_type = COMPUTER_NO_COMPUTER;
         }
-        design->armor_type = INITSHIP::Best_Armor(owner);
-        design->fuel_type = INITSHIP::Best_Ship_Fuel(owner);
+        design->armor_type = INITSHIP::Best_Armor(world, owner);
+        design->fuel_type = INITSHIP::Best_Ship_Fuel(world, owner);
 
         if (clear_button_shield == CLEAR_BUTTON_SHIELD_UPDATE) {
-            design->shield = INITSHIP::Best_Ship_Shield(owner);
+            design->shield = INITSHIP::Best_Ship_Shield(world, owner);
         } else if (clear_button_shield == CLEAR_BUTTON_SHIELD_CLEAR) {
             design->shield = SHIELD_NO_SHIELD;
         }
@@ -1084,7 +1060,7 @@ namespace DESIGN {
             design->special_device_space[i] = 0;
         }
 
-        Update_Calculated_Design_Data(MOX::local_player);
+        Update_Calculated_Design_Data(world, MOX::local_player);
     }
 
     void __cdecl Get_Tech_Description_Lbx_Name(char* buffer, int32_t buffer_size) {
@@ -1115,19 +1091,19 @@ namespace DESIGN {
         strlcpy(buffer, src, (size_t)buffer_size);
     }
 
-    int16_t __cdecl Printed_Design_Cost() {
+    int16_t Printed_Design_Cost(const game::s_game_state& world) {
         if (MOX::refit_ship != 0) {
-            if (const auto* ship = [&] { const auto entry = game::current_state.ships.find(COLBLDG::refitting_ship); return entry == game::current_state.ships.end() ? nullptr : &entry->second; }(); ship && ship->status != 5) {
+            if (const auto* ship = [&] { const auto entry = world.ships.find(COLBLDG::refitting_ship); return entry == world.ships.end() ? nullptr : &entry->second; }(); ship && ship->status != 5) {
                 s_ship_design new_design;
-                Build_Design_Template(&new_design);
-                return AIBUILD::Refit_Cost(&game::current_state.players.at(MOX::local_player.id), &ship->d, &new_design);
+                Build_Design_Template(world, &new_design);
+                return AIBUILD::Refit_Cost(&world.players.at(MOX::local_player.id), &ship->d, &new_design);
             }
         }
 
         return static_cast<int16_t>(printed_cost);
     }
 
-    void __cdecl Build_Design_Template(s_ship_design* template_out) {
+    void Build_Design_Template(const game::s_game_state& world, s_ship_design* template_out) {
         s_current_design* d = MOX::design;
 
         strlcpy(template_out->name, d->name, sizeof(template_out->name));
@@ -1158,7 +1134,7 @@ namespace DESIGN {
 
         template_out->picture_num = (int8_t)d->picture_type;
         template_out->cost = (int16_t)d->total_cost;
-        template_out->date_of_design = (uint16_t)game::current_state.stardate;
+        template_out->date_of_design = (uint16_t)world.stardate;
         template_out->combat_speed = Current_Design_Base_Combat_Speed(d);
     }
 
@@ -1252,7 +1228,7 @@ namespace DESIGN {
         }
     }
 
-    bool __cdecl Space_For_Weapon_Replacement() {
+    bool Space_For_Weapon_Replacement(const game::s_game_state& world) {
         bool space_found = false;
         int16_t app_idx = 0;
 
@@ -1261,10 +1237,10 @@ namespace DESIGN {
                 return true;
             }
 
-            if (game::current_state.players.at(MOX::local_player.id).tech_applications[app_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            if (world.players.at(MOX::local_player.id).tech_applications[app_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 if ((int16_t)DESBOX::Application_Type(app_idx) == TECH_APPLICATION_TYPE_WEAPON) {
                     int16_t tech_id = DESIGN::Tech_App_To_Tech_Id(app_idx, TECH_APPLICATION_TYPE_WEAPON);
-                    uint32_t space_req = DESIGN::One_Weapon_Space(tech_id);
+                    uint32_t space_req = DESIGN::One_Weapon_Space(world, tech_id);
 
                     if ((int16_t)space_req <= DESIGN::printed_space_avail) {
                         space_found = true;
@@ -1277,12 +1253,12 @@ namespace DESIGN {
         return space_found;
     }
 
-    int16_t __cdecl One_Weapon_Space(int16_t weapon_id) {
+    int16_t One_Weapon_Space(const game::s_game_state& world, int16_t weapon_id) {
         int16_t needs_racks = Weapon_Needs_Racks(weapon_id);
 
         int16_t tech_id = TECHDATA::weapons[weapon_id].tech_app_id;
         int8_t category = Miniaturization_Category(tech_id);
-        int16_t tech_lvl = Tech_Level(MOX::local_player, tech_id);
+        int16_t tech_lvl = Tech_Level(world, MOX::local_player, tech_id);
 
         int16_t base_weapon_size = TECHDATA::weapons[weapon_id].size;
         int16_t space_req = static_cast<int16_t>(Space_Given_M_Level(base_weapon_size, tech_lvl, category));
@@ -1290,7 +1266,7 @@ namespace DESIGN {
         if (needs_racks != 0) {
             tech_id = TECHDATA::weapons[weapon_id].tech_app_id;
             int8_t rack_category = Miniaturization_Category(tech_id);
-            int16_t rack_tech_lvl = Tech_Level(MOX::local_player, tech_id);
+            int16_t rack_tech_lvl = Tech_Level(world, MOX::local_player, tech_id);
             int16_t rack_base_size = Weapon_Rack_Size(2);
             int16_t rack_space = (int16_t)Space_Given_M_Level(rack_base_size, rack_tech_lvl, rack_category);
             return space_req + rack_space;
@@ -1340,7 +1316,8 @@ namespace DESIGN {
         }
     }
 
-    void __cdecl Print_Ship_Size_Error_Message(int16_t ship_size_index) {
+    void Print_Ship_Size_Error_Message(game::s_game& owner, int16_t ship_size_index) {
+        const auto& world = owner.world;
         bool is_formatted = false;
         int16_t message_id = -1;
         char planet_name_buf[80];
@@ -1366,7 +1343,7 @@ namespace DESIGN {
                 message_id = HESTR_00E_SINCE_S_CANNOT_BUILD_S;
                 if (MOX::return_screen == 0x19) {
                     game::id_colony colony_idx = DESIGN::Get_Colony_Handle();
-                    char* planet_name = HACCESS::Get_Planet_Name(game::current_state, game::current_state.colonies.at(colony_idx).planet_id);
+                    char* planet_name = HACCESS::Get_Planet_Name(world, world.colonies.at(colony_idx).planet_id);
                     is_formatted = true;
                     strlcpy(planet_name_buf, planet_name, sizeof(planet_name_buf));
                 }
@@ -1380,20 +1357,20 @@ namespace DESIGN {
             if (is_formatted) {
                 const char* hull_name = TECHDATA::hull_data[MOX::design->ship_size].name;
                 snprintf(formatted_msg, sizeof(formatted_msg), lbx_msg, planet_name_buf, hull_name);
-                GENDRAW::Message_Box(formatted_msg);
+                GENDRAW::Message_Box(owner, formatted_msg);
             } else {
-                GENDRAW::Message_Box(lbx_msg);
+                GENDRAW::Message_Box(owner, lbx_msg);
             }
         }
     }
 
-    bool __cdecl Space_For_System_Replacement() {
+    bool Space_For_System_Replacement(const game::s_game_state& world) {
         int16_t found_count = 0;
 
         for (int16_t app_idx = 0; app_idx < TECH_APP_COUNT; ++app_idx) {
             if (found_count != 0) break;
 
-            if (game::current_state.players.at(MOX::local_player.id).tech_applications[app_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
+            if (world.players.at(MOX::local_player.id).tech_applications[app_idx] == TECH_RESEARCH_STATUS_RESEARCHED) {
                 if ((int16_t)DESBOX::Application_Type(app_idx) == TECH_APPLICATION_TYPE_SPECIAL) {
                     bool device_fits = false;
 
@@ -1412,7 +1389,7 @@ namespace DESIGN {
                             if (!already_on_ship) {
                                 uint16_t tech_id = TECHDATA::specials[special_idx].tech_app_id;
                                 int8_t category = Miniaturization_Category(tech_id);
-                                int16_t tech_lvl = Tech_Level(MOX::local_player, tech_id);
+                                int16_t tech_lvl = Tech_Level(world, MOX::local_player, tech_id);
 
                                 int16_t base_space = TECHDATA::specials[special_idx].space_per_ship_type[MOX::design->ship_size];
                                 int32_t required_space = Space_Given_M_Level(base_space, tech_lvl, category);
@@ -1429,10 +1406,6 @@ namespace DESIGN {
         }
 
         return found_count > 0;
-    }
-
-    int16_t __cdecl Tech_Level(game::id_player player, int16_t tech_idx) {
-        return Tech_Level(game::current_state, player, tech_idx);
     }
 
     int16_t Tech_Level(const game::s_game_state& state, game::id_player player, int16_t tech_idx) {
@@ -1513,11 +1486,11 @@ namespace DESIGN {
         }
     }
 
-    bool __cdecl Replacement_Exists(int16_t application_type) {
+    bool Replacement_Exists(const game::s_game_state& world, int16_t application_type) {
         int16_t replacement_count =
             (application_type == TECH_APPLICATION_TYPE_SHIELD || application_type == TECH_APPLICATION_TYPE_DRIVE) ? 1 : 0;
 
-        s_player* player = &game::current_state.players.at(MOX::local_player.id);
+        const s_player* player = &world.players.at(MOX::local_player.id);
 
         for (int16_t i = 0; i < TECH_APP_COUNT; ++i) {
             if (player->tech_applications[i] == TECH_RESEARCH_STATUS_RESEARCHED) {
@@ -1723,10 +1696,6 @@ namespace DESIGN {
             *bonus1 += TECHDATA::weapon_modifications[idx].cost;
             *bonus2 += TECHDATA::weapon_modifications[idx].space;
         }
-    }
-
-    int16_t __cdecl Miniaturization_Level(game::id_player player, int16_t app_id) {
-        return Miniaturization_Level(game::current_state.players.at(player.id), app_id);
     }
 
     int16_t Miniaturization_Level(const s_player& player, int16_t app_id) {

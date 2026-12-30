@@ -23,7 +23,7 @@ namespace ERIC {
     extern uint8_t mind_control_ship_class;
 
     /* Initializes Eric-related state and dependent colony/event systems. */
-    void __cdecl Eric_Init();
+    void Eric_Init(game::s_game_state& world);
 
     /* Resets Eric-local defaults. */
     void __cdecl Eric_Defaults();
@@ -137,17 +137,14 @@ namespace ERIC {
     void Play_Amoeba_Flic(game::s_game& owner);
 
     /* Returns whether the player has a ship of at least the requested size at the star. */
-    int8_t __cdecl Player_Has_Ship_Size_Or_Larger_At_Star(game::id_player player_idx, int16_t minimum_size, int16_t star_idx);
 
     /* Returns whether the player has a leader with the given general skill at the star. */
-    int8_t __cdecl Player_Has_Leader_With_General_Skill_At_Star(game::id_player player_idx, int16_t skill_idx, int16_t star_idx);
 
     /* Returns whether the player can mind-control the target colony. */
-    int8_t __cdecl Player_Can_Mind_Control_Colony(game::id_player player_idx, game::id_colony colony_idx);
     int8_t Player_Can_Mind_Control_Colony(const game::s_game_state& state, game::id_player player, game::id_colony colony);
 
     /* Returns whether the player can mind-control the colony, showing help text on failure. */
-    int8_t __cdecl Player_Can_Mind_Control_Colony_With_Help(game::id_player player_idx, game::id_colony colony_idx);
+    int8_t Player_Can_Mind_Control_Colony_With_Help(game::s_game& owner, game::id_player player_idx, game::id_colony colony_idx);
 
     /* Forces colony-palette fade handling on the next transition. */
     void __cdecl Force_Fade_To_Colony_Palette(uint8_t flag);

@@ -445,10 +445,10 @@ namespace FMTPARA {
 }
 
 namespace RUSS {
-    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state&, const uint16_t* weights, uint32_t count) {
-        return static_cast<uint32_t>(Get_Weighted_Choice_Short(weights, static_cast<int16_t>(count)));
+    std::optional<uint32_t> Choose_Weighted_Index_U16(game::s_game_state& world, const uint16_t* weights, uint32_t count) {
+        return static_cast<uint32_t>(Get_Weighted_Choice_Short(world, weights, static_cast<int16_t>(count)));
     }
-    int16_t __cdecl Get_Weighted_Choice_Short(const uint16_t*, int16_t) {
+    int16_t Get_Weighted_Choice_Short(game::s_game_state&, const uint16_t*, int16_t) {
         static const int16_t choices[20] = {
             2, 3, 4, 5, 6, 7, 8, 9,
             10, 11, 12, 13, 14, 15, 16, 17,

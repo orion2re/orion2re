@@ -5,20 +5,20 @@ namespace COLSYSDI {
         return (s_animation_header*)buffer::Buffer_Reload(COLONY::COLSYSDI_LBX, climate * PLANET_SIZE_COUNT + planet_size + 11, MOX::global_cache_seg);
     }
 
-    void __cdecl Draw_Col_Sys_Disp(int16_t x, int16_t y) {
+    void Draw_Col_Sys_Disp(const game::s_game_state& world, int16_t x, int16_t y) {
         int16_t text_y = y + 7;
 
         for (int16_t i = 0; i < 5; i++) {
-            const auto planet_idx = game::current_state.stars.at(COLONY::sys_disp_star_handle).orbit_planet_ids[i];
+            const auto planet_idx = world.stars.at(COLONY::sys_disp_star_handle).orbit_planet_ids[i];
 
             if (planet_idx != game::NO_PLANET) {
-                s_planet_data* planet = &game::current_state.planets.at(planet_idx);
+                const s_planet_data* planet = &world.planets.at(planet_idx);
                 uint8_t climate;
 
                 if (planet->colony_id == game::NO_COLONY) {
                     climate = planet->climate;
                 } else {
-                    climate = game::current_state.colonies.at(planet->colony_id).climate;
+                    climate = world.colonies.at(planet->colony_id).climate;
                 }
 
                 if (planet->planet_type == PLANET_TYPE_PLANET) {
@@ -35,7 +35,7 @@ namespace COLSYSDI {
                 COLONY::Set_Colony_Font_To(1);
 
                 char summary_text[500];
-                Planet_Summary_String(summary_text, sizeof(summary_text), planet_idx, 1);
+                Planet_Summary_String(world, summary_text, sizeof(summary_text), planet_idx, 1);
 
                 BILL::_Print_Paragraph(x + 28, text_y, 89 - x, summary_text, 0);
             }
@@ -47,23 +47,23 @@ namespace COLSYSDI {
         }
     }
 
-    void __cdecl Draw_Col_Sys_Disp_Last_Scanned(int16_t x, int16_t y) {
-        s_colony* colony = &game::current_state.colonies.at(COLONY::colony_handle);
+    void Draw_Col_Sys_Disp_Last_Scanned(const game::s_game_state& world, int16_t x, int16_t y) {
+        const s_colony* colony = &world.colonies.at(COLONY::colony_handle);
 
         if (colony->planet_id != game::NO_PLANET) {
-            s_planet_data* planet = &game::current_state.planets.at(colony->planet_id);
+            const s_planet_data* planet = &world.planets.at(colony->planet_id);
             uint8_t climate;
 
             if (planet->colony_id == game::NO_COLONY) {
                 climate = planet->climate;
             } else {
-                climate = game::current_state.colonies.at(planet->colony_id).climate;
+                climate = world.colonies.at(planet->colony_id).climate;
             }
 
             int16_t display_row = 0;
             if (planet->orbit >= 0) {
                 do {
-                    volatile auto unused_planet_idx = game::current_state.stars.at(planet->star_id).orbit_planet_ids[display_row].id;
+                    volatile auto unused_planet_idx = world.stars.at(planet->star_id).orbit_planet_ids[display_row].id;
                     (void)unused_planet_idx;
                     display_row++;
                 } while (display_row <= planet->orbit);
@@ -83,7 +83,7 @@ namespace COLSYSDI {
         }
     }
 
-    void __cdecl Planet_Summary_String(char* summary_text, size_t summary_text_size, game::id_planet planet_idx, int16_t colony_font_style) {
+    void Planet_Summary_String(const game::s_game_state& world, char* summary_text, size_t summary_text_size, game::id_planet planet_idx, int16_t colony_font_style) {
         char* gravity_str[PLANET_GRAVITY_COUNT];
         char* mineral_str[MINERAL_RESOURCE_COUNT];
         char* size_str[PLANET_SIZE_COUNT];
@@ -97,7 +97,7 @@ namespace COLSYSDI {
 
         summary_text[0] = '\0';
 
-        s_planet_data* planet = &game::current_state.planets.at(planet_idx);
+        const s_planet_data* planet = &world.planets.at(planet_idx);
         game::id_colony colony_idx = planet->colony_id;
 
         gravity_str[PLANET_GRAVITY_LOW_G] = ESTRINGS::E_Strings(0x169);
@@ -135,7 +135,7 @@ namespace COLSYSDI {
         if (colony_idx == game::NO_COLONY) {
             climate = planet->climate;
         } else {
-            climate = game::current_state.colonies.at(colony_idx).climate;
+            climate = world.colonies.at(colony_idx).climate;
         }
 
         if (planet->planet_type != PLANET_TYPE_PLANET) {
@@ -152,20 +152,20 @@ namespace COLSYSDI {
             strlcpy(pop_str, ESTRINGS::E_Strings(0xC), sizeof(pop_str));
         } else {
             if (colony_font_style != -1) {
-                COLONY::Set_Colony_Font_To_Player((uint8_t)colony_font_style, game::current_state.colonies.at(colony_idx).owner);
+                COLONY::Set_Colony_Font_To_Player((uint8_t)colony_font_style, world.colonies.at(colony_idx).owner);
             }
-            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(planet, game::current_state.colonies.at(colony_idx).owner);
-            snprintf(pop_str, sizeof(pop_str), ESTRINGS::E_Strings(0x8), (int)game::current_state.colonies.at(colony_idx).n_pops, (int)max_pop);
+            int16_t max_pop = COLCALC::Planet_Max_Population_For_Player(world, planet, world.colonies.at(colony_idx).owner);
+            snprintf(pop_str, sizeof(pop_str), ESTRINGS::E_Strings(0x8), (int)world.colonies.at(colony_idx).n_pops, (int)max_pop);
         }
 
         if (colony_idx == game::NO_COLONY) {
             snprintf(summary_text, summary_text_size, ESTRINGS::E_Strings(0x2C), size_str[(int)planet->size], MOX::planet_climate_string[(int)climate], gravity_str[(int)planet->gravity_class], mineral_str[(int)planet->mineral_class], pop_str);
         } else {
-            snprintf(summary_text, summary_text_size, ESTRINGS::E_Strings(0x29), game::current_state.players.at(game::current_state.colonies.at(colony_idx).owner.id).race_name, gravity_str[(int)planet->gravity_class], mineral_str[(int)planet->mineral_class], pop_str);
+            snprintf(summary_text, summary_text_size, ESTRINGS::E_Strings(0x29), world.players.at(world.colonies.at(colony_idx).owner.id).race_name, gravity_str[(int)planet->gravity_class], mineral_str[(int)planet->mineral_class], pop_str);
         }
     }
 
-    void __cdecl Add_Col_Sys_Disp_Fields(int16_t x, int16_t y, int16_t end_x) {
+    void Add_Col_Sys_Disp_Fields(const game::s_game_state& world, int16_t x, int16_t y, int16_t end_x) {
         int16_t height;
         int16_t width;
         game::id_star star_handle;
@@ -181,13 +181,13 @@ namespace COLSYSDI {
         star_handle = COLONY::sys_disp_star_handle;
 
         for (i = 0; i < 5; i++) {
-            const auto id = game::current_state.stars.at(star_handle).orbit_planet_ids[i];
+            const auto id = world.stars.at(star_handle).orbit_planet_ids[i];
 
             if (id == game::NO_PLANET) {
                 COLONY::sys_disp_planet_fields[i] = -1000;
                 display_idx++;
             } else {
-                const auto& planet = game::current_state.planets.at(id);
+                const auto& planet = world.planets.at(id);
                 anim = Planet_Anims(planet.climate, planet.size);
 
                 height = animate::Get_Height(anim);

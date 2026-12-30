@@ -142,10 +142,9 @@ namespace COMBINIT {
     const char s_cmbtmisl_lbx_00551234[13] = "cmbtmisl.lbx";
     const char s_sphersfx_lbx_00551218[13] = "sphersfx.lbx";
 
-    void __cdecl Load_Display_Combat_Ship(s_ship_data& ship) {
+    void Load_Display_Combat_Ship(game::s_game_state& world, s_ship_data& ship) {
         struct_::Clear_Structure(&MOX::global_combat_data, sizeof(MOX::global_combat_data));
 
-        auto& world = game::current_state;
         const bool strategic_combat =
             world.rules.strategic_combat_flag == 1;
         if (strategic_combat) {

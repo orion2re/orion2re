@@ -34,7 +34,7 @@ namespace HACCESS {
      * @param player_idx Owning player index.
      * @param design_idx Ship design index.
      */
-    char* __cdecl Design_Name(game::id_player player, int16_t design_idx);
+    char* Design_Name(const game::s_game_state& world, game::id_player player, int16_t design_idx);
 
     int16_t __cdecl Design_Weapon(game::id_player player, int16_t design_idx, int16_t weapon_idx);
 
