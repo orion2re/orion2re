@@ -287,7 +287,7 @@ namespace CMBTAI {
                 if (target_type == TARGET_TYPE_SHIP) {
                     bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, source_idx, target_idx);
                 } else {
-                    bearing = CMBTDRW1::Relative_Bearing_XY(source_idx, MOX::missile[target_idx].x, MOX::missile[target_idx].y);
+                    bearing = CMBTDRW1::Relative_Bearing_XY(world, source_idx, MOX::missile[target_idx].x, MOX::missile[target_idx].y);
                 }
                 int16_t arc = (int16_t)CMBTDRW1::Get_Weapon_Arc(bearing);
                 count = 0;

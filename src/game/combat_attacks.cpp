@@ -318,7 +318,7 @@ namespace COMBAT {
             }
         }
 
-        COMBINIT::Load_Tactical_Colony(MOX::cmbt_colony_id, 0);
+        COMBINIT::Load_Tactical_Colony(owner, MOX::cmbt_colony_id, 0);
         CMBTFIR2::Set_Combat_Ordnance_Values(owner.world, game::current_combat, MOX::ordnance_bonus);
 
         MOX::combat_data[0].x = 0;

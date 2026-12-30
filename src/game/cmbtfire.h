@@ -253,8 +253,8 @@ namespace CMBTFIRE {
     void Apply_Damage_To_Missile(const game::s_game_state& world, int16_t missile_idx, int16_t* damage_io, uint16_t specials, uint16_t weapon_flags);
 
     /** Draws the Energy Absorber combat effect for the specified ship. */
-    void __cdecl Draw_Energy_Absorber(int16_t ship_idx, int16_t x, int16_t y);
+    void Draw_Energy_Absorber(const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y);
 
     /** Draws the Black Hole Generator overlay for the specified ship. */
-    void __cdecl Draw_BHG(int16_t ship_idx, int16_t x_adj, int16_t y_adj);
+    void Draw_BHG(const game::s_game_state& world, int16_t ship_idx, int16_t x_adj, int16_t y_adj);
 } // namespace CMBTFIRE

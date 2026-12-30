@@ -379,9 +379,9 @@ namespace CMBTMIS {
             : s_incoming_point{missile.x, missile.y};
     }
 
-    int16_t __cdecl Missile_Shield_Bearing(int16_t missile_idx, int16_t target_idx) {
+    int16_t Missile_Shield_Bearing(const game::s_game_state& world, int16_t missile_idx, int16_t target_idx) {
         const auto [x, y] = Missile_Approach_Point(game::current_combat, missile_idx);
-        return CMBTDRW1::Relative_Bearing_XY(target_idx, x, y);
+        return CMBTDRW1::Relative_Bearing_XY(world, target_idx, x, y);
     }
 
     void __cdecl Land_Returning_Fighters(

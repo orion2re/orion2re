@@ -372,7 +372,7 @@ namespace TECHDATA {
 } // namespace TECHDATA
 
 namespace COMBINIT {
-    int16_t __cdecl Combat_Planet_Size() {
+    int16_t Combat_Planet_Size(const game::s_game_state& world) {
         if (MOX::cmbt_colony_id == game::NO_COLONY) return PLANET_SIZE_MEDIUM;
         const auto planet = game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id;
         return game::current_state.planets.at(planet).size;
@@ -999,11 +999,12 @@ DOCTEST_TEST_CASE("tactical actions reject truncated and out-of-range input befo
 }
 
 DOCTEST_TEST_CASE("current ship blip is skipped without a current ship") {
+    const game::s_game_state world;
     MOX::combat_total_ship_count = 2;
     for (int16_t cur_ship : {-1, 2}) {
         MOX::cur_ship = cur_ship;
         drawn_positions.clear();
-        CMBTDRW1::Draw_Current_Ship_Blip();
+        CMBTDRW1::Draw_Current_Ship_Blip(world);
         DOCTEST_CHECK(drawn_positions.empty());
     }
 }
@@ -1038,7 +1039,7 @@ DOCTEST_TEST_CASE("current ship minimap pulse matches static blips on classic an
                 for (int16_t frame = 0; frame < 8; frame += 2) {
                     MOX::ship_frame = frame;
                     drawn_positions.clear();
-                    CMBTDRW1::Draw_Current_Ship_Blip();
+                    CMBTDRW1::Draw_Current_Ship_Blip(game::current_state);
                     DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
                     DOCTEST_CHECK(drawn_positions.front().x == static_position.x);
                     DOCTEST_CHECK(drawn_positions.front().y == static_position.y);
@@ -1076,7 +1077,7 @@ DOCTEST_TEST_CASE("current planet minimap pulse matches static planet markers") 
             DOCTEST_CHECK(static_position.y == 415 + (size == PLANET_SIZE_TINY ? 0 : size - 7));
 
             drawn_positions.clear();
-            CMBTDRW1::Draw_Current_Ship_Blip();
+            CMBTDRW1::Draw_Current_Ship_Blip(game::current_state);
             DOCTEST_REQUIRE_FALSE(drawn_positions.empty());
             DOCTEST_CHECK(drawn_positions.front().x == static_position.x);
             DOCTEST_CHECK(drawn_positions.front().y == static_position.y);
@@ -1919,14 +1920,15 @@ DOCTEST_TEST_CASE("ship range exposes tactical squares without changing legacy r
 }
 
 DOCTEST_TEST_CASE("ship to point range measures pixels before scaling") {
+    const game::s_game_state world;
     memset(combat_data, 0, sizeof(combat_data));
     ship_center_offset_x = 0;
     ship_center_offset_y = 0;
 
-    DOCTEST_CHECK(CMBTAI::Range_To_XY(0, 2, 19) == 1);
+    DOCTEST_CHECK(CMBTAI::Range_To_XY(world, 0, 2, 19) == 1);
 
     ship_center_offset_x = 20;
-    DOCTEST_CHECK(CMBTAI::Range_To_XY(0, 20, 0) == 0);
+    DOCTEST_CHECK(CMBTAI::Range_To_XY(world, 0, 20, 0) == 0);
     DOCTEST_CHECK(CMBTAI::Range_To_XY_From_Corner(0, 20, 0) == 1);
 
     ship_center_offset_x = 0;

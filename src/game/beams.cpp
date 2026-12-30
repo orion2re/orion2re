@@ -239,7 +239,7 @@ namespace BEAMS {
         }
     }
 
-    void __cdecl Add_Damage_Indicator_For_Ship(int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage) {
+    void Add_Damage_Indicator_For_Ship(const game::s_game_state& world, int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage) {
         int16_t x_center;
         int16_t y_center;
         int16_t size_offset;
@@ -247,7 +247,7 @@ namespace BEAMS {
         // Size class: 0=Tiny, 1=Small, 2=Medium, 3=Large, 4=Huge, 5=Titan/Starbase
         size_offset = (int16_t)MOX::combat_data[ship_idx].size_class * 8;
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &x_center, &y_center);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &x_center, &y_center);
 
         x_center += dx;
         y_center += dy;
@@ -506,7 +506,7 @@ namespace BEAMS {
             shield_size = BEAMS::Ship_Size_To_Shield_Size(shield_size_class);
         } else {
             shield_size_class = MOX::combat_data[0].size_class + 6;
-            shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size());
+            shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(world));
         }
 
         uint8_t diam = BEAMS::shield_diameters[shield_size];
@@ -585,11 +585,11 @@ namespace BEAMS {
         }
 
         if (ship_idx == 0) {
-            int16_t current_shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size());
+            int16_t current_shield_size = BEAMS::Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(world));
             uint8_t diam2 = BEAMS::shield_diameters[current_shield_size];
 
             int16_t c_cx, c_cy;
-            COMBINIT::Ship_Center_Offsets(ship_idx, &c_cx, &c_cy);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &c_cx, &c_cy);
 
             int16_t half_diam2 = diam2 / 2;
             int16_t x_offset = half_diam2 - c_cx;
@@ -624,7 +624,7 @@ namespace BEAMS {
             uint8_t diam2 = BEAMS::shield_diameters[current_shield_size];
 
             int16_t c_cx, c_cy;
-            COMBINIT::Ship_Center_Offsets(ship_idx, &c_cx, &c_cy);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &c_cx, &c_cy);
 
             int16_t half_diam2 = diam2 / 2;
             int16_t x_offset = half_diam2 - c_cx;
@@ -1320,7 +1320,7 @@ namespace BEAMS {
                         if (is_non_ship_target == 0) {
                             target_bearing = CMBTDRW1::Relative_Bearing(world, game::current_combat, attacker_ship_id, target_id);
                         } else {
-                            target_bearing = CMBTDRW1::Relative_Bearing_XY(attacker_ship_id, target_x, target_y);
+                            target_bearing = CMBTDRW1::Relative_Bearing_XY(world, attacker_ship_id, target_x, target_y);
                         }
                         target_bearing = CMBTFIRE::Facing_Shield(target_bearing);
 
@@ -1533,7 +1533,7 @@ namespace BEAMS {
                     }
 
                     if (target_id == 0) {
-                        int16_t shield_size = Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size());
+                        int16_t shield_size = Planet_Size_To_Shield_Size(COMBINIT::Combat_Planet_Size(world));
                         int16_t shield_diam = shield_diameters[shield_size];
                         int16_t draw_facing = shield_hit_draw_facing;
                         int16_t hit_facing = Get_SFX_Draw_Shield_Facing2(world, attacker_ship_id, target_id);
@@ -1595,7 +1595,7 @@ namespace BEAMS {
                             s_beam_fx_entry* fx = &fx_entries[fx_idx_val];
                             if (fx->accum_hit_x > 0 || fx->accum_hit_y > 0) {
                                 uint8_t hit_facing = (uint8_t)Do_Get_SFX_Draw_Shield_Facing(world, attacker_ship_id, target_id);
-                                Add_Damage_Indicator_For_Ship(target_x, target_y, target_id, hit_facing, fx->accum_hit_x, fx->accum_hit_y);
+                                Add_Damage_Indicator_For_Ship(world, target_x, target_y, target_id, hit_facing, fx->accum_hit_x, fx->accum_hit_y);
                                 ERICNET::Mox_Play_Sound(0x1d);
                                 fx->accum_hit_x = -1;
                                 fx->accum_hit_y = -1;

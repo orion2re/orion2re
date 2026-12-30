@@ -36,10 +36,10 @@ namespace CMBTDRW1 {
         return bearing;
     }
 
-    int16_t __cdecl Relative_Bearing_XY(int16_t ship_idx, int16_t target_x, int16_t target_y) {
+    int16_t Relative_Bearing_XY(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y) {
         int16_t off_x;
         int16_t off_y;
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
         return Relative_Bearing_From_Center(MOX::combat_data[ship_idx], off_x, off_y, target_x, target_y);
     }
 

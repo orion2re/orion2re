@@ -75,7 +75,7 @@ namespace CMBTAI {
 
     int16_t Range_To_Ship(const game::s_game_state& world, const game::s_combat_context& combat, int16_t ship1_idx, int16_t ship2_idx);
 
-    int16_t __cdecl Range_To_XY(int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
+    int16_t Range_To_XY(const game::s_game_state& world, int16_t ship_idx, int16_t target_x_px, int16_t target_y_px);
     int16_t Range_To_XY_With_Offset(const s_combat_data& ship, int16_t target_x_px, int16_t target_y_px,
         int16_t offset_x_px, int16_t offset_y_px);
 

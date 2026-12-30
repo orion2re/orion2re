@@ -511,8 +511,8 @@ namespace CMBTMIS {
                 target_unit_idx, x, y, missile_idx, is_seeking);
 
             int16_t bearing = is_fighter
-                ? CMBTDRW1::Relative_Bearing_XY(target_unit_idx, missile->x, missile->y)
-                : Missile_Shield_Bearing(missile_idx, target_unit_idx);
+                ? CMBTDRW1::Relative_Bearing_XY(world, target_unit_idx, missile->x, missile->y)
+                : Missile_Shield_Bearing(world, missile_idx, target_unit_idx);
             shield_hit_dir = Shield_Hit_Direction(bearing, MOX::combat_data[target_unit_idx]);
 
             if (is_fighter) {
@@ -577,7 +577,7 @@ namespace CMBTMIS {
                     int16_t offset_x, offset_y;
                     COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_unit_idx, &offset_x, &offset_y);
 
-                    BEAMS::Add_Damage_Indicator_For_Ship(
+                    BEAMS::Add_Damage_Indicator_For_Ship(world,
                         (MOX::cur_combat_x * -20) - offset_x + x,
                         (MOX::cur_combat_y * -20) - offset_y + y,
                         target_unit_idx,
@@ -628,29 +628,6 @@ namespace CMBTMIS {
         }
 
         return 0;
-    }
-
-    int16_t __cdecl Missile_Facing(int16_t missile_idx, int16_t target_idx, int16_t target_is_missile) {
-        int16_t target_x;
-        int16_t target_y;
-        int16_t off_x;
-        int16_t off_y;
-
-        if (target_is_missile == 0) {
-            COMBINIT::Ship_Center_Offsets(target_idx, &off_x, &off_y);
-
-            target_x = (int16_t)MOX::combat_data[target_idx].x * 20 + off_x;
-            target_y = (int16_t)MOX::combat_data[target_idx].y * 20 + off_y;
-        } else {
-            target_x = MOX::missile[target_idx].x;
-            target_y = MOX::missile[target_idx].y;
-        }
-
-        return CMBTMOV1::Get_Facing(
-            MOX::missile[missile_idx].x,
-            MOX::missile[missile_idx].y,
-            target_x,
-            target_y);
     }
 
     int16_t __cdecl Is_Missile_Target_Alive(int16_t missile_idx) {
@@ -898,7 +875,7 @@ namespace CMBTMIS {
             BEAMS::Draw_Damage_Message_Queue_Until_Done(owner);
         } else {
             COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_unit_idx, &off_x, &off_y);
-            BEAMS::Add_Damage_Indicator_For_Ship(target_x_scr - off_x, target_y_scr - off_y, target_unit_idx, 1, dmg, sys_dmg);
+            BEAMS::Add_Damage_Indicator_For_Ship(owner.world, target_x_scr - off_x, target_y_scr - off_y, target_unit_idx, 1, dmg, sys_dmg);
 
             while (!BEAMS::Done_Drawing_Damage_Message_Queue()) {
                 timer::Mark_Time();

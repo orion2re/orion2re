@@ -64,19 +64,20 @@ namespace TEST_SHIELD_TABLE {
     void Set_Design_Special_(int16_t special_id);
 }
 
-DOCTEST_TEST_CASE_FIXTURE(test::s_game_state, "combat planet size handles Antares and normal colonies") {
+DOCTEST_TEST_CASE("combat planet size handles Antares and normal colonies") {
+    game::s_game_state world;
     test::s_saved_value saved_colony_id{MOX::cmbt_colony_id};
 
     DOCTEST_SUBCASE("Antares has no colony") {
         MOX::cmbt_colony_id = game::NO_COLONY;
-        DOCTEST_CHECK(COMBINIT::Combat_Planet_Size() == PLANET_SIZE_MEDIUM);
+        DOCTEST_CHECK(COMBINIT::Combat_Planet_Size(world) == PLANET_SIZE_MEDIUM);
     }
 
     DOCTEST_SUBCASE("a colony uses the size of its linked planet") {
         MOX::cmbt_colony_id = game::id_colony{0};
-        test_colonies::Record(0).planet_id = game::id_planet{1};
-        test_planets::Record(1).size = PLANET_SIZE_LARGE;
-        DOCTEST_CHECK(COMBINIT::Combat_Planet_Size() == PLANET_SIZE_LARGE);
+        test_colonies::Record(0, world).planet_id = game::id_planet{1};
+        test_planets::Record(1, world).size = PLANET_SIZE_LARGE;
+        DOCTEST_CHECK(COMBINIT::Combat_Planet_Size(world) == PLANET_SIZE_LARGE);
     }
 }
 
@@ -187,7 +188,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Antaran Fortress loader uses configur
     TECHDATA::weapons[WEAPON_ION_PULSE_CANNON].size = 1;
     COMBINIT::antaran_star_fortress_space = 1500;
 
-    COMBINIT::Load_Antaran_Star_Fortress();
+    COMBINIT::Load_Antaran_Star_Fortress(game::current_state);
 
     DOCTEST_CHECK(fortress->weapons[0].weapon_id == WEAPON_LASER_CANNON);
     DOCTEST_CHECK(fortress->weapons[0].arc ==
@@ -241,7 +242,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "orbital Reinforced Hull multipliers r
         TECH_APP_NUCLEAR_MISSILE;
 
     MOX::combat_total_ship_count = 1;
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     DOCTEST_CHECK(satellite->structure_max == 255);
 }
@@ -303,7 +304,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round w
         WEAPON_MOD_FLAG_CONTINUOUS |
         WEAPON_MOD_FLAG_EMISSION_GUIDANCE;
 
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     const s_combat_weapon_slot& heavy =
         TEST_SHIELD_TABLE::Combat_Ship_()->weapons[0];
@@ -322,7 +323,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "heavy satellite beams use all-round w
     defender->tech_applications[TECH_APP_EMISSIONS_GUIDANCE_SYSTEM] =
         TECH_RESEARCH_STATUS_RESEARCHED;
     MOX::combat_total_ship_count = 1;
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
     DOCTEST_CHECK(
         (TEST_SHIELD_TABLE::Combat_Ship_(1)->weapons[0].specials &
          WEAPON_MOD_FLAG_EMISSION_GUIDANCE) != 0);
@@ -357,7 +358,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "normal satellite beam banks share cos
         WEAPON_MOD_FLAG_ARMOR_PIERCING |
         WEAPON_MOD_FLAG_AUTO_FIRE;
 
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     const uint16_t expected_mods = WEAPON_MOD_FLAG_ARMOR_PIERCING;
     const int normal_space = DESIGN::Weapon_Space(game::current_state,
@@ -414,7 +415,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "point-defense satellite banks share c
         WEAPON_MOD_FLAG_CONTINUOUS |
         WEAPON_MOD_FLAG_AUTO_FIRE;
 
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     int pd_slot = -1;
     for (int slot = 0; slot < 8; ++slot) {
@@ -516,7 +517,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute al
 
     TECHDATA::hull_data[HULL_STAR_BASE].size =
         (int16_t)(missile_space * 16);
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     int missile_count = 0;
     uint8_t missile_counts[3] = {};
@@ -552,7 +553,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "satellite missile banks distribute al
     TECHDATA::hull_data[HULL_STAR_BASE].size =
         (int16_t)(missile_space * 300);
     MOX::combat_total_ship_count = 1;
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     missile_count = 0;
     missile_slot_count = 0;
@@ -607,7 +608,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense missile ECCM installation is 
         COMBINIT::defenses_allowed_mods.missile_torp =
             test.allowed ? WEAPON_MOD_FLAG_ECCM : 0;
 
-        COMBINIT::Load_Tactical_Colony(game::id_colony{0}, 0);
+        COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
         bool found_missile_base_weapon = false;
         for (int slot = 0; slot < 8; ++slot) {
             const s_combat_weapon_slot& weapon =
@@ -622,7 +623,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense missile ECCM installation is 
 
         TECHDATA::hull_data[HULL_STAR_BASE].size = 400;
         MOX::combat_total_ship_count = 1;
-        COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+        COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
         bool found_orbital_weapon = false;
         for (int slot = 0; slot < 8; ++slot) {
             const s_combat_weapon_slot& weapon =
@@ -686,7 +687,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet extra specials follow building
                 TECH_RESEARCH_STATUS_RESEARCHED;
         }
 
-        COMBINIT::Load_Tactical_Colony(game::id_colony{0}, 0);
+        COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
 
         s_combat_data* planet = TEST_SHIELD_TABLE::Combat_Ship_();
         DOCTEST_CHECK(struct_::Test_Bit_Field(
@@ -807,7 +808,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "planet defenses use configured eligib
     DOCTEST_REQUIRE(missile_space > 0);
     DOCTEST_REQUIRE(charged_eccm_space > missile_space);
 
-    COMBINIT::Load_Tactical_Colony(game::id_colony{0}, 0);
+    COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
 
     DOCTEST_CHECK(TEST_SHIELD_TABLE::Combat_Ship_()->weapons[0].specials ==
                   (WEAPON_MOD_FLAG_HEAVY_MOUNT |
@@ -892,7 +893,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense point-defense selection uses 
             WEAPON_MOD_FLAG_POINT_DEFENSE |
             WEAPON_MOD_FLAG_AUTO_FIRE;
 
-        COMBINIT::Load_Tactical_Colony(game::id_colony{0}, 0);
+        COMBINIT::Load_Tactical_Colony(game::current_game, game::id_colony{0}, 0);
         const s_combat_weapon_slot& ground_pd =
             TEST_SHIELD_TABLE::Combat_Ship_()->weapons[1];
         DOCTEST_CHECK((ground_pd.weapon_id == test.expected_weapon));
@@ -902,7 +903,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "defense point-defense selection uses 
 
         TECHDATA::hull_data[HULL_STAR_BASE].size = 400;
         MOX::combat_total_ship_count = 1;
-        COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+        COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
         bool found_orbital_pd = false;
         for (int slot = 0; slot < 8; ++slot) {
             const s_combat_weapon_slot& weapon =
@@ -983,7 +984,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "odd satellite hull allocation matches
         0,
     };
 
-    COMBINIT::Load_Combat_Satelite(HULL_STAR_BASE);
+    COMBINIT::Load_Combat_Satelite(game::current_state, HULL_STAR_BASE);
 
     const s_combat_data* satellite =
         TEST_SHIELD_TABLE::Combat_Ship_(1);
@@ -1061,7 +1062,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_shield_state, "Megafluxers keeps all orbital allocat
     for (int16_t station_type : station_types) {
         TECHDATA::hull_data[station_type].size = 100;
         MOX::combat_total_ship_count = 1;
-        COMBINIT::Load_Combat_Satelite(station_type);
+        COMBINIT::Load_Combat_Satelite(game::current_state, station_type);
 
         int missile_count = 0;
         for (int slot = 0; slot < 8; ++slot) {

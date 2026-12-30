@@ -54,7 +54,7 @@ namespace CMBTDRW1 {
         fonts::Print_Right(630, 8, text);
     }
 
-    void __cdecl Draw_Shield_Arcs() {
+    void Draw_Shield_Arcs(const game::s_game_state& world) {
         if (MOX::cur_ship <= 0) {
             return;
         }
@@ -81,7 +81,7 @@ namespace CMBTDRW1 {
         ship_center_and_size[6] = 33;
 
         int16_t cy;
-        COMBINIT::Ship_Center_Offsets(MOX::cur_ship, ship_center_and_size, &cy);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, MOX::cur_ship, ship_center_and_size, &cy);
 
         int16_t cx = ship_center_and_size[0];
         cx += MOX::combat_data[MOX::cur_ship].x * 20;
@@ -538,7 +538,7 @@ namespace CMBTDRW1 {
                         ? int16_t{-1}
                         : MOX::combat_data[i].special_cooldown;
                     if (cooldown != -1 && cooldown != MOX::dont_draw_ship) {
-                        CMBTSPEC::Draw_Continuing_Tractor(i);
+                        CMBTSPEC::Draw_Continuing_Tractor(game::current_state, i);
                     }
                 }
             }
@@ -816,7 +816,7 @@ namespace CMBTDRW1 {
             if (MOX::shields_flag == 1) {
                 graphics::Set_Window(0, 0, 639, 350);
                 video::Clip_On();
-                Draw_Shield_Arcs();
+                Draw_Shield_Arcs(game::current_state);
                 video::Clip_Off();
                 graphics::Reset_Window();
             }
@@ -901,7 +901,7 @@ namespace CMBTDRW1 {
                 Draw_Reduced_Map_Box();
             }
         } else {
-            Draw_Current_Ship_Blip();
+            Draw_Current_Ship_Blip(game::current_state);
             Draw_Reduced_Map_Box();
         }
 
@@ -1640,7 +1640,7 @@ namespace CMBTDRW1 {
                         ? int16_t{-1}
                         : MOX::combat_data[i].special_cooldown;
                     if (cooldown != -1 && cooldown != MOX::dont_draw_ship) {
-                        CMBTSPEC::Draw_Continuing_Tractor(i);
+                        CMBTSPEC::Draw_Continuing_Tractor(world, i);
                     }
                 }
             }
@@ -2075,12 +2075,12 @@ namespace CMBTDRW1 {
         }
     }
 
-    void __cdecl Get_Ship_Center_Draw_XY(int16_t combat_idx, int16_t* x_out, int16_t* y_out) {
+    void Get_Ship_Center_Draw_XY(const game::s_game_state& world, int16_t combat_idx, int16_t* x_out, int16_t* y_out) {
         int16_t offset_x;
         int16_t offset_y;
 
         // Retrieve ship-specific centering offsets based on ship image dimensions
-        COMBINIT::Ship_Center_Offsets(combat_idx, &offset_x, &offset_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, combat_idx, &offset_x, &offset_y);
 
         // Calculate screen X coordinate: (world_x - viewport_x) * grid_size + local_offset
         // 0x14 is the grid cell size (20 pixels)
@@ -2104,7 +2104,7 @@ namespace CMBTDRW1 {
 
         int16_t ship_center_x;
         int16_t ship_center_y;
-        Get_Ship_Center_Draw_XY(ship_idx, &ship_center_x, &ship_center_y);
+        Get_Ship_Center_Draw_XY(game_owner.world, ship_idx, &ship_center_x, &ship_center_y);
 
         int16_t base_x = MOX::combat_data[ship_idx].x * 20;
         int16_t base_y = MOX::combat_data[ship_idx].y * 20;
@@ -2128,7 +2128,7 @@ namespace CMBTDRW1 {
 
         MOX::dont_draw_ship = ship_idx;
 
-        Get_Ship_Center_Draw_XY(ship_idx, &ship_center_x, &ship_center_y);
+            Get_Ship_Center_Draw_XY(game_owner.world, ship_idx, &ship_center_x, &ship_center_y);
 
         video::Set_Page_Off();
 
@@ -2349,23 +2349,23 @@ namespace CMBTDRW1 {
             !CMBTMOV1::Ship_Is_In_Stasis(ship_idx) &&
             !CMBTMOV1::Ship_In_Black_Hole(ship_idx) &&
             MOX::combat_data[ship_idx].plasma_web_damage == 0) {
-            CMBTFIRE::Draw_Energy_Absorber(ship_idx, draw_x, draw_y);
+            CMBTFIRE::Draw_Energy_Absorber(world, ship_idx, draw_x, draw_y);
         }
 
         animate::Draw(x_offset + draw_x, y_offset + draw_y, MOX::draw_ship_bitmap);
 
         if (CMBTMOV1::Ship_Is_In_Stasis(ship_idx)) {
-            CMBTSPEC::Draw_Stasis_Ball(ship_idx, 100, 0, 0);
+            CMBTSPEC::Draw_Stasis_Ball(world, ship_idx, 100, 0, 0);
             return;
         }
 
         if (MOX::combat_data[ship_idx].plasma_web_damage > 0) {
-            CMBTSPEC::Draw_Plasma_Web(ship_idx, draw_x, draw_y);
+            CMBTSPEC::Draw_Plasma_Web(world, ship_idx, draw_x, draw_y);
             return;
         }
 
         if (CMBTMOV1::Ship_In_Black_Hole(ship_idx)) {
-            CMBTFIRE::Draw_BHG(ship_idx, 0, 0);
+            CMBTFIRE::Draw_BHG(world, ship_idx, 0, 0);
         }
     }
 
@@ -2561,13 +2561,13 @@ namespace CMBTDRW1 {
         }
 
         int16_t target_x, target_y;
-        Get_Ship_Center_Draw_XY(target_idx, &target_x, &target_y);
+        Get_Ship_Center_Draw_XY(owner.world, target_idx, &target_x, &target_y);
 
         int16_t start_x, start_y;
         if (has_transporter) {
             int16_t mid_x = animate::Get_Width(MOX::combat_planet_seg) / 2;
             int16_t mid_y = animate::Get_Height(MOX::combat_planet_seg) / 2;
-            Get_Ship_Center_Draw_XY(attacker_idx, &start_x, &start_y);
+            Get_Ship_Center_Draw_XY(owner.world, attacker_idx, &start_x, &start_y);
 
             int16_t range = special::Range(start_x, start_y, target_x, target_y);
             int32_t limit_sq = (int32_t)mid_x * mid_x + (int32_t)mid_y * mid_y + 3600;
@@ -2580,7 +2580,7 @@ namespace CMBTDRW1 {
             }
             CMBTSPEC::Draw_Transporter_Bomb_Beam(owner.world, attacker_idx, start_x, start_y);
         } else {
-            Get_Ship_Center_Draw_XY(attacker_idx, &start_x, &start_y);
+            Get_Ship_Center_Draw_XY(owner.world, attacker_idx, &start_x, &start_y);
         }
 
         int16_t facing = CMBTMOV1::Get_Facing(start_x, start_y, target_x, target_y);

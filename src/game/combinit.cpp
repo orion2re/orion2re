@@ -313,14 +313,14 @@ namespace COMBINIT {
         }
 
         if (real_tactical_ship && factions::Legacy_Code(MOX::global_combat_data.owner) < MAX_PLAYERS) {
-            if (game::current_state.players.at(factions::Player(MOX::global_combat_data.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
+            if (world.players.at(factions::Player(MOX::global_combat_data.owner).id).traits[TRAIT_TRANS_DIMENSIONAL] != 0) {
                 MOX::global_combat_data.current_speed += COMBAT1::td_combat_speed_bonus;
             }
         }
     }
 
-    int8_t __cdecl Colony_Has_Defenses(game::id_colony colony_idx) {
-        s_colony* col = &game::current_state.colonies.at(colony_idx);
+    int8_t Colony_Has_Defenses(const game::s_game_state& world, game::id_colony colony_idx) {
+        const auto* col = &world.colonies.at(colony_idx);
 
         if (col->buildings[BUILDING_STAR_BASE] != 0 ||
             col->buildings[BUILDING_FIGHTER_GARRISON] != 0 ||
@@ -348,10 +348,6 @@ namespace COMBINIT {
         return -1;
     }
 
-    int16_t __cdecl Type_Of_Space_Station(game::id_colony colony_idx) {
-        return Type_Of_Space_Station(game::current_state.colonies.at(colony_idx));
-    }
-
     static const s_ship_data* Find_Tactical_Combatant(const game::s_game_state& world, game::id_ship key,
         game::s_star_destination destination, game::owner_slot owner) {
         const auto entry = world.ships.find(key);
@@ -362,9 +358,10 @@ namespace COMBINIT {
             ? &ship : nullptr;
     }
 
-    void Append_Tactical_Fleet(const game::s_game_state& world, std::span<game::id_ship> keys,
+    void Append_Tactical_Fleet(game::s_game& game_owner, std::span<game::id_ship> keys,
         game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
         std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features) {
+        const auto& world = game_owner.world;
         game::Sort_Combat_Ship_Keys(world, keys);
         int16_t loaded = 0;
         for (const auto key : keys) {
@@ -387,7 +384,7 @@ namespace COMBINIT {
                     ++loaded;
                 }
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
         }
     }
 
@@ -489,7 +486,7 @@ namespace COMBINIT {
         }
 
         const auto units = std::span(combat.combat_data, MAX_COMBAT_SHIPS);
-        Append_Tactical_Fleet(world, plr1_ships, destination, MOX::attacking_faction, true, MOX::in_nebula_flag != 0,
+        Append_Tactical_Fleet(owner, plr1_ships, destination, MOX::attacking_faction, true, MOX::in_nebula_flag != 0,
             units, combat.combat_total_ship_count, features);
         COMBINIT::real_attack_flag = features.real_attack;
 
@@ -519,7 +516,7 @@ namespace COMBINIT {
         if (no_defender_ships) {
             if (abort_tactical == 0) {
                 if (star_idx != game::ANTARES_POSITION) {
-                    if (MOX::cmbt_colony_id == game::NO_COLONY || Colony_Has_Defenses(colony_idx) == 0) {
+                    if (MOX::cmbt_colony_id == game::NO_COLONY || Colony_Has_Defenses(world, colony_idx) == 0) {
                         combat_winner = 1;
                         abort_tactical = 1;
                     }
@@ -531,7 +528,7 @@ namespace COMBINIT {
             MOX2::Get_Auto_Function(&auto_func);
             graphics::Reset_Window();
             JIM::Play_Combat_Music();
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             fields::Clear_Fields();
             fields::Deactivate_Auto_Function();
             mouse::Set_Mouse_List(&local_mouse_list, 1);
@@ -543,66 +540,66 @@ namespace COMBINIT {
             MOX::missile = (s_missile*)allocate::Allocate_Next_Block(MOX::screen_seg, kCombatMissileBytes);
             struct_::Clear_Structure(MOX::missile, kCombatMissileBytes);
             CMBTMIS::Reset_Fighter_Pursuit_History(combat);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::level_symbol_seg = farload::Far_Reload_Next("combat.lbx", 0x2A, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::scan_button_seg = farload::Far_Reload_Next("combat.lbx", 1, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::board_button_seg = farload::Far_Reload_Next("combat.lbx", 0x33, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::auto_button_seg = farload::Far_Reload_Next("combat.lbx", 0x32, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::flee_button_seg = farload::Far_Reload_Next("combat.lbx", 0x35, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::cmbt_done_button_seg = farload::Far_Reload_Next("combat.lbx", 0x36, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::wait_button_seg = farload::Far_Reload_Next("combat.lbx", 0x34, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::cmbt_info_button_seg = farload::Far_Reload_Next("combat.lbx", 10, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::cmbt_option_seg = farload::Far_Reload_Next("combat.lbx", 2, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::self_destruct_seg = farload::Far_Reload_Next("combat.lbx", 3, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::weapons_button_seg = farload::Far_Reload_Next("combat.lbx", 7, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             for (int16_t i = 0; i < 0x70; ++i) {
                 MOX::msl_seg[i] = (s_animation_header*)farload::Far_Reload_Next("cmbtmisl.lbx", i, MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
 
             MOX::combat_mouse_grid = (s_mouse_list*)allocate::Allocate_Next_Block(MOX::screen_seg, sizeof(s_mouse_list) * COMBAT_MOUSE_COUNT);
             MOX::specials_button_seg = farload::Far_Reload_Next("combat.lbx", 8, MOX::screen_seg);
             MOX::msl_warning_on_seg = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 4, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::warning_missile_seg = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 0x25, MOX::screen_seg);
             MOX::warning_fighter_seg = farload::Far_Reload_Next("combat.lbx", 0x26, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             for (int16_t i = 0; i < 3; ++i) {
                 MOX::ship_cursor[i] = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", i + 0x20, MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
 
             MOX::ship_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bitmap::Get_Bitmap_Size(0x62, 0x62));
             MOX::draw_ship_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bitmap::Get_Bitmap_Size(0x62, 0x62));
             MOX::combat_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, bitmap::Get_Bitmap_Size(0x62, 0x62));
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::shield_div_bitmap[0] = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 0xE, MOX::screen_seg);
             MOX::shield_div_bitmap[1] = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 0xF, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             MOX::shield_div_bitmap[2] = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 0xC, MOX::screen_seg);
             MOX::shield_div_bitmap[3] = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 0xD, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             for (int16_t i = 0; i < 4; ++i) {
                 for (int16_t j = 0; j < 4; ++j) {
                     MOX::shield_mask_bitmap[j + i * 4] = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", j + i * 4 + 0x10, MOX::screen_seg);
                 }
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
             }
 
             MOX::combat_mouse_grid->x1 = 0;
@@ -654,31 +651,31 @@ namespace COMBINIT {
                 MOX::fighter_bomb_type[MOX::defending_faction.code] = INITSHIP::Best_Bomb_Weapon(world, world.rules.strategic_combat_flag, MOX::defending_faction);
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             glass_remap_block = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
             palette::Save_Glass_Remap_Block(glass_remap_block);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (star_idx == game::ANTARES_POSITION) {
                 features.black_hole_generator = true;
                 features.reflection = true;
-                Load_Antaran_Defense_Fleet();
-                Load_Antaran_Planet();
+                Load_Antaran_Defense_Fleet(world);
+                Load_Antaran_Planet(owner);
             } else {
-                Append_Tactical_Fleet(world, plr2_ships, destination, MOX::defending_faction, false, MOX::in_nebula_flag != 0,
+                Append_Tactical_Fleet(owner, plr2_ships, destination, MOX::defending_faction, false, MOX::in_nebula_flag != 0,
                     units, combat.combat_total_ship_count, features);
-                Load_Colony_Defense(colony_idx);
+                Load_Colony_Defense(owner, colony_idx);
             }
 
             if ((CMBTFIRE::Combat_Planet_Defenses(world, combat) & COMBAT_PLANET_DEFENSE_STELLAR_CONVERTER) != 0) {
                 features.stellar_converter = true;
             }
 
-            RUSS::Mox_Update();
-            Load_Combat_Ship_Palette(MOX::attacking_faction);
-            RUSS::Mox_Update();
-            Load_Combat_Ship_Palette(MOX::defending_faction);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
+            Load_Combat_Ship_Palette(owner, MOX::attacking_faction);
+            RUSS::Mox_Update(owner);
+            Load_Combat_Ship_Palette(owner, MOX::defending_faction);
+            RUSS::Mox_Update(owner);
 
             bool needs_plasma_darkening = false;
             for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
@@ -694,31 +691,31 @@ namespace COMBINIT {
 
             if (needs_plasma_darkening) {
                 MOX::darken_plasma_map = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", 0x31, MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 CMBTDRW1::Create_Ship_Darken_Map();
             }
 
             BEAMS::Load_Combat_Beam_Stuff(features.reflection);
 
             MOX::shield_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             int16_t shield_c = 23;
             for (int16_t i = 1; i < 16; ++i) {
                 palette::Set_Glass_Remap_Color(i, (uint8_t)(i * 2 + 13), (uint8_t)(i * 2 + 30), 63, (uint8_t)shield_c);
                 shield_c += 3;
             }
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             palette::Set_Palette_Gradient(144, 32, 0, 0, 0, 0, 0, 0);
             palette::Set_Palette_Changes(0, 255);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             remap::Update_Glass_Remap_Colors();
             palette::Save_Glass_Remap_Block(MOX::shield_remap_colors);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::pulsar_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
             s_animation_header* pulsar_pal = (s_animation_header*)buffer::Buffer_Reload("cmbtsfx.lbx", 0x34, MOX::global_cache_seg);
             animate::Draw_Palette(pulsar_pal);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             int16_t pulsar_c = 53;
             for (int16_t i = 1; i < 16; ++i) {
                 palette::Set_Glass_Remap_Color(
@@ -735,7 +732,7 @@ namespace COMBINIT {
 
             MOX::warp_core_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
             s_animation_header* warp_pal = (s_animation_header*)buffer::Buffer_Reload("sphersfx.lbx", 0, MOX::global_cache_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
             animate::Draw_Palette(warp_pal);
             int16_t warp_c = 53;
             for (int16_t i = 1; i < 16; ++i) {
@@ -750,11 +747,11 @@ namespace COMBINIT {
             palette::Set_Palette_Changes(0, 255);
             remap::Update_Glass_Remap_Colors();
             palette::Save_Glass_Remap_Block(MOX::warp_core_remap_colors);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (features.tractor_beam) {
                 MOX::small_tractor_seg = (s_animation_header*)farload::Far_Reload_Next("cmbtsfx.lbx", 2, MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 MOX::tractor_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
                 int16_t tractor_c = 23;
                 for (int16_t i = 1; i < 16; ++i) {
@@ -767,7 +764,7 @@ namespace COMBINIT {
                     tractor_c += 3;
                 }
                 palette::Set_Palette_Changes(0, 255);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 remap::Update_Glass_Remap_Colors();
                 palette::Save_Glass_Remap_Block(MOX::tractor_remap_colors);
             }
@@ -788,7 +785,7 @@ namespace COMBINIT {
                 }
                 palette::Set_Palette_Gradient(144, 32, 0, 0, 0, 0, 0, 0);
                 palette::Set_Palette_Changes(0, 255);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 remap::Update_Glass_Remap_Colors();
                 palette::Save_Glass_Remap_Block(MOX::bhg_remap_colors);
             }
@@ -805,7 +802,7 @@ namespace COMBINIT {
                         video::current_palette[kPlasmaWebRemapPaletteStart + i].b,
                         (uint8_t)c);
                 }
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 palette::Set_Palette_Changes(0, 255);
                 remap::Update_Glass_Remap_Colors();
                 palette::Save_Glass_Remap_Block(MOX::plasma_web_remap_colors);
@@ -813,7 +810,7 @@ namespace COMBINIT {
 
             if (features.stellar_converter) {
                 MOX::stellar_converter_remap_colors = palette::Allocate_Glass_Remap_Next_Block(MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 s_animation_header* stellar_pal = (s_animation_header*)buffer::Buffer_Reload("cmbtsfx.lbx", 0x28, MOX::global_cache_seg);
                 animate::Draw_Palette(stellar_pal);
                 int16_t stellar_c = 53;
@@ -827,18 +824,18 @@ namespace COMBINIT {
                     stellar_c += 3;
                 }
                 palette::Set_Palette_Changes(0, 255);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(owner);
                 remap::Update_Glass_Remap_Colors();
                 palette::Save_Glass_Remap_Block(MOX::stellar_converter_remap_colors);
                 palette::Set_Palette_Gradient(144, 32, 0, 0, 0, 0, 0, 0);
             }
 
             CMBTFIR2::Set_Combat_Ordnance_Values(world, combat, MOX::ordnance_bonus);
-            RUSS::Mox_Update();
-            Load_Individual_Ship_Pictures(MOX::attacking_faction);
-            RUSS::Mox_Update();
-            Load_Individual_Ship_Pictures(MOX::defending_faction);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
+            Load_Individual_Ship_Pictures(owner, MOX::attacking_faction);
+            RUSS::Mox_Update(owner);
+            Load_Individual_Ship_Pictures(owner, MOX::defending_faction);
+            RUSS::Mox_Update(owner);
             palette::Restore_Glass_Remap_Block(MOX::shield_remap_colors);
 
             for (int16_t i = 0; i < MOX::combat_total_ship_count; ++i) {
@@ -846,14 +843,14 @@ namespace COMBINIT {
             }
 
             Deploy_Ships(owner.world);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             MOX::auto_combat_flag[0] = 0;
             MOX::auto_combat_flag[1] = 0;
             MOX::skan_flag = 0;
 
             COMBAT1::Add_Tactical_Combat_Fields(world);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             combat_winner = COMBAT1::Check_For_Winner(world);
             fields::Assign_Auto_Function(CMBTDRW1::Draw_Main_Combat_Screen, 1);
@@ -870,7 +867,7 @@ namespace COMBINIT {
                 CMBTMOV1::Wait_Until_Net_Opponent_Finished(owner, 0);
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
 
             if (MOX::net_flag != 0) {
                 NETMOX::Net_Debug_Log(
@@ -985,13 +982,13 @@ namespace COMBINIT {
         return true;
     }
 
-    void __cdecl Load_Antaran_Defense_Fleet() {
-        Append_Antaran_Defenders(game::current_state, MOX::defending_faction, MOX::in_nebula_flag != 0,
+    void Load_Antaran_Defense_Fleet(game::s_game_state& world) {
+        Append_Antaran_Defenders(world, MOX::defending_faction, MOX::in_nebula_flag != 0,
             std::span(MOX::combat_data, MAX_COMBAT_SHIPS), MOX::combat_total_ship_count);
     }
 
-    void __cdecl Load_Antaran_Star_Fortress() {
-        Build_Antaran_Star_Fortress(game::current_state, MOX::defending_faction, MOX::combat_data[MOX::combat_total_ship_count]);
+    void Load_Antaran_Star_Fortress(const game::s_game_state& world) {
+        Build_Antaran_Star_Fortress(world, MOX::defending_faction, MOX::combat_data[MOX::combat_total_ship_count]);
         ++MOX::combat_total_ship_count;
     }
 
@@ -1174,20 +1171,21 @@ namespace COMBINIT {
         unit.shield_current_hits = 0;
     }
 
-    void __cdecl Load_Antaran_Planet() {
+    void Load_Antaran_Planet(game::s_game& owner) {
         Build_Antaran_Planet(*MOX::combat_data);
         s_animation_header* palette_anim = (s_animation_header*)buffer::Buffer_Reload("cmbtplnt.lbx", 62, MOX::global_cache_seg);
         animate::Draw_Palette(palette_anim);
         palette::Refresh_Palette();
 
         MOX::combat_planet_seg = (s_animation_header*)farload::Far_Reload_Next("cmbtplnt.lbx", 60 /* 0x3C */, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::combat_planet_seg2 = (s_animation_header*)farload::Far_Reload_Next("cmbtplnt.lbx", 61 /* 0x3D */, MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
     }
 
-    void __cdecl Load_Combat_Ship_Palette(game::owner_slot owner) {
+    void Load_Combat_Ship_Palette(game::s_game& game_owner, game::owner_slot owner) {
+        const auto& world = game_owner.world;
         const auto player_idx = owner.code;
         if (player_idx < 0) return;
         s_animation_header* ship_anim;
@@ -1204,7 +1202,7 @@ namespace COMBINIT {
 
         if (player_idx < MAX_PLAYERS) {
             strlcpy(lbx_filename, "cmbtshp.lbx", sizeof(lbx_filename));
-            lbx_index = (int)game::current_state.players[player_idx].color * 45 + 44;
+            lbx_index = (int)world.players[player_idx].color * 45 + 44;
         } else {
             strlcpy(lbx_filename, "monster.lbx", sizeof(lbx_filename));
             lbx_index = player_idx + 5;
@@ -1217,15 +1215,15 @@ namespace COMBINIT {
                 planet_size = 2;
                 player_color = 2;
             } else {
-                player_color = (int16_t)game::current_state.players[player_idx].color;
-                planet_size = (int16_t)game::current_state.planets.at(game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id).size;
+                player_color = (int16_t)world.players[player_idx].color;
+                planet_size = (int16_t)world.planets.at(world.colonies.at(MOX::cmbt_colony_id).planet_id).size;
             }
 
             if (planet_size > 0) {
                 MOX::combat_map_planet_seg = (s_animation_header*)farload::Far_Reload_Next("combat.lbx", (int)planet_size + (int)player_color * 4 + 0x36, MOX::screen_seg);
             }
 
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
 
             if (planet_size > 0) {
                 replace::Shift_Palette_Range(ship_anim, 0x60);
@@ -1237,55 +1235,57 @@ namespace COMBINIT {
         if (owner == MOX::attacking_faction) {
             replace::Shift_Palette_Range(ship_anim, 0x20);
             animate::Draw_Palette(ship_anim);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
         } else {
             replace::Shift_Palette_Range(ship_anim, 0x60);
             animate::Draw_Palette(ship_anim);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(game_owner);
         }
     }
 
-    void __cdecl Load_Combat_Colony_Picture(game::id_colony colony_idx) {
-        const auto planet_idx = game::current_state.colonies.at(colony_idx).planet_id;
-        s_planet_data* planet = &game::current_state.planets.at(planet_idx);
+    void Load_Combat_Colony_Picture(game::s_game& owner, game::id_colony colony_idx) {
+        const auto& world = owner.world;
+        const auto planet_idx = world.colonies.at(colony_idx).planet_id;
+        const auto* planet = &world.planets.at(planet_idx);
 
         int8_t climate = planet->climate;
         int8_t size = planet->size;
 
         s_animation_header* palette_anim = (s_animation_header*)buffer::Buffer_Reload("cmbtplnt.lbx", climate * 6 + 5, MOX::global_cache_seg);
         animate::Draw_Palette(palette_anim);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         MOX::combat_planet_seg = (s_animation_header*)farload::Far_Reload_Next("cmbtplnt.lbx", size + (climate * 6), MOX::screen_seg);
-        RUSS::Mox_Update();
+        RUSS::Mox_Update(owner);
 
         if (planet->size != 0) {
             MOX::combat_planet_seg2 = (s_animation_header*)farload::Far_Reload_Next("cmbtplnt.lbx", climate * 6, MOX::screen_seg);
-            RUSS::Mox_Update();
+            RUSS::Mox_Update(owner);
         } else {
             MOX::combat_planet_seg2 = MOX::combat_planet_seg;
         }
     }
 
-    void __cdecl Load_Colony_Defense(game::id_colony colony_idx) {
+    void Load_Colony_Defense(game::s_game& owner, game::id_colony colony_idx) {
         if (colony_idx == game::NO_COLONY) {
             MOX::combat_data->owner = factions::From_Legacy(MAX_PLAYERS);
             MOX::combat_data->previous_owner = factions::From_Legacy(MAX_PLAYERS);
             MOX::combat_data->ship_id = game::NO_SHIP;
             MOX::combat_data->unit_status = 5;
         } else {
-            COMBINIT::Load_Tactical_Colony(colony_idx, 1);
-            Append_Orbital_Defense(game::current_state, colony_idx, MOX::in_nebula_flag != 0,
+            COMBINIT::Load_Tactical_Colony(owner, colony_idx, 1);
+            Append_Orbital_Defense(owner.world, colony_idx, MOX::in_nebula_flag != 0,
                 std::span(MOX::combat_data, MAX_COMBAT_SHIPS), MOX::combat_total_ship_count);
         }
     }
 
-    void __cdecl Load_Tactical_Colony(game::id_colony colony_idx, int16_t load_picture) {
-        char* planet_name = HACCESS::Get_Planet_Name_No_Prime(game::current_state, game::current_state.colonies.at(colony_idx).planet_id);
+    void Load_Tactical_Colony(game::s_game& owner, game::id_colony colony_idx, int16_t load_picture) {
+        auto& world = owner.world;
+        char* planet_name = HACCESS::Get_Planet_Name_No_Prime(world, world.colonies.at(colony_idx).planet_id);
         strlcpy(MOX::combat_data->name, planet_name, sizeof(MOX::combat_data->name));
-        Load_Ground_Defenses(game::current_state, colony_idx, MOX::defending_faction, *MOX::combat_data);
+        Load_Ground_Defenses(world, colony_idx, MOX::defending_faction, *MOX::combat_data);
         if (load_picture != 0) {
-            COMBINIT::Load_Combat_Colony_Picture(colony_idx);
+            COMBINIT::Load_Combat_Colony_Picture(owner, colony_idx);
         }
     }
 
@@ -1622,8 +1622,8 @@ namespace COMBINIT {
         std::ranges::fill(unit.shield_arc_current, unit.shield_arc_max);
     }
 
-    void __cdecl Load_Combat_Satelite(int16_t station_type) {
-        Build_Orbital_Defense(game::current_state, MOX::defending_faction, station_type,
+    void Load_Combat_Satelite(const game::s_game_state& world, int16_t station_type) {
+        Build_Orbital_Defense(world, MOX::defending_faction, station_type,
             MOX::in_nebula_flag != 0, MOX::combat_data[MOX::combat_total_ship_count]);
     }
 
@@ -1639,7 +1639,8 @@ namespace COMBINIT {
         return true;
     }
 
-    void __cdecl Load_Individual_Ship_Pictures(game::owner_slot owner) {
+    void Load_Individual_Ship_Pictures(game::s_game& game_owner, game::owner_slot owner) {
+        const auto& world = game_owner.world;
         const auto player_idx = owner.code;
         if (player_idx < 0) return;
         uint8_t attacker_palette[32];
@@ -1658,35 +1659,35 @@ namespace COMBINIT {
         if (player_idx < MAX_PLAYERS) {
             for (int i = 0; i < 64; ++i) {
                 MOX::fighter_seg[player_idx][i] = (s_animation_header*)farload::Far_Reload_Next("cmbtfgtr.lbx", i, MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(game_owner);
             }
 
             if (MOX::attacking_faction == owner) {
                 for (int i = 0; i < 64; ++i) {
                     replace::Replace_Color_Range(MOX::fighter_seg[player_idx][i], attacker_palette, 0x50, 0x10);
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(game_owner);
                 }
             } else {
                 for (int i = 0; i < 64; ++i) {
                     replace::Replace_Color_Range(MOX::fighter_seg[player_idx][i], defender_palette, 0x50, 0x10);
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(game_owner);
                 }
             }
         } else if (player_idx == MAX_PLAYERS) {
             for (int i = 0; i < 16; ++i) {
                 MOX::fighter_seg[MAX_PLAYERS][i] = (s_animation_header*)farload::Far_Reload_Next("cmbtfgtr.lbx", i + 0x40, MOX::screen_seg);
-                RUSS::Mox_Update();
+                RUSS::Mox_Update(game_owner);
             }
 
             if (MOX::attacking_faction.code == MAX_PLAYERS) {
                 for (int i = 0; i < 16; ++i) {
                     replace::Replace_Color_Range(MOX::fighter_seg[MAX_PLAYERS][i], attacker_palette, 0x50, 0x10);
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(game_owner);
                 }
             } else {
                 for (int i = 0; i < 16; ++i) {
                     replace::Replace_Color_Range(MOX::fighter_seg[MAX_PLAYERS][i], defender_palette, 0x50, 0x10);
-                    RUSS::Mox_Update();
+                    RUSS::Mox_Update(game_owner);
                 }
             }
         }
@@ -1701,7 +1702,7 @@ namespace COMBINIT {
                     strlcpy(lbx_filename, "cmbtshp.lbx", sizeof(lbx_filename));
                     const int16_t image_player_idx =
                         player_idx > MAX_PLAYERS ? factions::Legacy_Code(ship->previous_owner) : player_idx;
-                    lbx_index = (int16_t)game::current_state.players[image_player_idx].color * 45 + ship->picture_num;
+                    lbx_index = (int16_t)world.players[image_player_idx].color * 45 + ship->picture_num;
                 } else {
                     strlcpy(lbx_filename, "monster.lbx", sizeof(lbx_filename));
                     lbx_index = (ship->picture_num == 44) ? 0x19 : ship->picture_num;
@@ -1713,12 +1714,12 @@ namespace COMBINIT {
                     } else {
                         s_animation_header* anim = (s_animation_header*)farload::Far_Reload_Next(lbx_filename, (int)lbx_index, MOX::screen_seg);
                         ship_cache[ship->picture_num] = anim;
-                        RUSS::Mox_Update();
+                        RUSS::Mox_Update(game_owner);
 
                         if (MOX::defending_faction == owner) {
                             replace::Replace_Color_Range(anim, defender_palette, 0x20, 0x20);
                         }
-                        RUSS::Mox_Update();
+                        RUSS::Mox_Update(game_owner);
                         ship->ship_image_seg = anim;
                     }
                 } else {
@@ -1786,7 +1787,7 @@ namespace COMBINIT {
                     COMBINIT::Snap_Center_Combat_Screen(owner.world, ship->x, ship->y);
                 }
 
-                BEAMS::Add_Damage_Indicator_For_Ship(
+                BEAMS::Add_Damage_Indicator_For_Ship(owner.world,
                     (ship->x - MOX::cur_combat_x) * 20,
                     (ship->y - MOX::cur_combat_y) * 20,
                     i,
@@ -1814,16 +1815,12 @@ namespace COMBINIT {
     }
 
 
-    int16_t __cdecl Combat_Planet_Size() {
+    int16_t Combat_Planet_Size(const game::s_game_state& world) {
         if (MOX::cmbt_colony_id == game::NO_COLONY) {
             return 2; // Antares: no colony
         }
-        const auto planet = game::current_state.colonies.at(MOX::cmbt_colony_id).planet_id;
-        return game::current_state.planets.at(planet).size;
-    }
-
-    void __cdecl Ship_Center_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y) {
-        Ship_Center_Offsets(game::current_state, game::current_combat, ship_idx, out_x, out_y);
+        const auto planet = world.colonies.at(MOX::cmbt_colony_id).planet_id;
+        return world.planets.at(planet).size;
     }
 
     void Ship_Center_Offsets(const game::s_game_state& world, const game::s_combat_context& combat,

@@ -161,7 +161,7 @@ namespace CMBTSPEC {
         CMBTSPEC::g_engine_sfx_handle = 0;
     }
 
-    void __cdecl Draw_Continuing_Tractor(int16_t ship_idx) {
+    void Draw_Continuing_Tractor(const game::s_game_state& world, int16_t ship_idx) {
         int16_t x1, y1, x2, y2;
         int16_t target_idx;
 
@@ -169,11 +169,11 @@ namespace CMBTSPEC {
             return;
         }
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &x1, &y1);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &x1, &y1);
         x1 += (MOX::combat_data[ship_idx].x - MOX::cur_combat_x) * 20;
         y1 += (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20;
 
-        COMBINIT::Ship_Center_Offsets(target_idx, &x2, &y2);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_idx, &x2, &y2);
         x2 += (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
         y2 += (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
 
@@ -196,7 +196,7 @@ namespace CMBTSPEC {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Draw_Moving_Tractor(int16_t ship_idx, int16_t center_x, int16_t center_y) {
+    void Draw_Moving_Tractor(const game::s_game_state& world, int16_t ship_idx, int16_t center_x, int16_t center_y) {
         int16_t target_ship_idx;
         int16_t x1, y1, x2, y2;
 
@@ -204,7 +204,7 @@ namespace CMBTSPEC {
             return;
         }
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &x1, &y1);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &x1, &y1);
         if (ship_idx == MOX::cur_ship) {
             x1 += center_x - (MOX::cur_combat_x * 20);
             y1 += center_y - (MOX::cur_combat_y * 20);
@@ -213,7 +213,7 @@ namespace CMBTSPEC {
             y1 += (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20;
         }
 
-        COMBINIT::Ship_Center_Offsets(target_ship_idx, &x2, &y2);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_ship_idx, &x2, &y2);
         if (target_ship_idx == MOX::cur_ship) {
             x2 += center_x - (MOX::cur_combat_x * 20);
             y2 += center_y - (MOX::cur_combat_y * 20);
@@ -246,7 +246,7 @@ namespace CMBTSPEC {
         int32_t sound_handle;
         s_animation_header* anim;
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &off_x, &off_y);
         target_x_rel_center = target_x - off_x;
         target_y_rel_center = target_y - off_y;
 
@@ -294,7 +294,7 @@ namespace CMBTSPEC {
         sound::Fadeout_Sound(sound_handle, 10);
     }
 
-    void __cdecl Draw_Stasis_Ball(int16_t ship_idx, int16_t scale_percent, int16_t off_x, int16_t off_y) {
+    void Draw_Stasis_Ball(const game::s_game_state& world, int16_t ship_idx, int16_t scale_percent, int16_t off_x, int16_t off_y) {
         int16_t center_x;
         int16_t center_y;
         int16_t actual_w;
@@ -306,7 +306,7 @@ namespace CMBTSPEC {
         s_animation_header* final_img;
         int32_t resource_idx;
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &center_x, &center_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &center_x, &center_y);
 
         center_x += (MOX::combat_data[ship_idx].x - MOX::cur_combat_x) * 20 + off_x;
         center_y += (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20 + off_y;
@@ -378,7 +378,7 @@ namespace CMBTSPEC {
         allocate::Pop_Block(MOX::screen_seg);
     }
 
-    void __cdecl Draw_Plasma_Web(int16_t ship_idx, int16_t x_off, int16_t y_off) {
+    void Draw_Plasma_Web(const game::s_game_state& world, int16_t ship_idx, int16_t x_off, int16_t y_off) {
         int16_t draw_x;
         int16_t draw_y;
         int16_t sub_dir;
@@ -391,7 +391,7 @@ namespace CMBTSPEC {
         uint32_t bitmap_size = bitmap::Get_Bitmap_Size(80, 80);
         temp_bitmap = allocate::Allocate_Next_Block(MOX::screen_seg, bitmap_size);
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &draw_x, &draw_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &draw_x, &draw_y);
 
         draw_x += x_off;
         draw_y += y_off;
@@ -492,11 +492,11 @@ namespace CMBTSPEC {
             allocate::Push_Block(MOX::screen_seg);
             temp_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, 50000 /* 0xC350 */);
 
-            COMBINIT::Ship_Center_Offsets(source_ship_idx, &x1, &y1);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, source_ship_idx, &x1, &y1);
             x1 += (MOX::combat_data[source_ship_idx].x - MOX::cur_combat_x) * 20;
             y1 += (MOX::combat_data[source_ship_idx].y - MOX::cur_combat_y) * 20;
 
-            COMBINIT::Ship_Center_Offsets(target_ship_idx, &x2, &y2);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_ship_idx, &x2, &y2);
             x2 += (MOX::combat_data[target_ship_idx].x - MOX::cur_combat_x) * 20;
             y2 += (MOX::combat_data[target_ship_idx].y - MOX::cur_combat_y) * 20;
 
@@ -543,7 +543,7 @@ namespace CMBTSPEC {
 
                 graphics::Set_Window(0, 0, 639 /* 0x27F */, 350 /* 0x15E */);
                 video::Clip_On();
-                Draw_Stasis_Ball(target_ship_idx, ball_frame, 0, 0);
+                Draw_Stasis_Ball(owner.world, target_ship_idx, ball_frame, 0, 0);
                 video::Clip_Off();
                 graphics::Reset_Window();
                 RUSS::Mox_Sync_Update();
@@ -677,7 +677,7 @@ namespace CMBTSPEC {
             int16_t screen_x = (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
             int16_t screen_y = (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
 
-            BEAMS::Add_Damage_Indicator_For_Ship(screen_x, screen_y, target_idx, 1, applied_damage, 0);
+            BEAMS::Add_Damage_Indicator_For_Ship(owner.world, screen_x, screen_y, target_idx, 1, applied_damage, 0);
             BEAMS::Draw_Damage_Message_Queue_Until_Done(owner);
             sound::Fadeout_Sound(sound_handle, 10);
         }
@@ -693,11 +693,11 @@ namespace CMBTSPEC {
             allocate::Push_Block(MOX::screen_seg);
             s_animation_header* h1 = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, 50000);
 
-            COMBINIT::Ship_Center_Offsets(source_ship_idx, &src_x, &src_y);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, source_ship_idx, &src_x, &src_y);
             src_x += (MOX::combat_data[source_ship_idx].x - MOX::cur_combat_x) * 20;
             src_y += (MOX::combat_data[source_ship_idx].y - MOX::cur_combat_y) * 20;
 
-            COMBINIT::Ship_Center_Offsets(target_ship_idx, &dst_x, &dst_y);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_ship_idx, &dst_x, &dst_y);
             dst_x += (MOX::combat_data[target_ship_idx].x - MOX::cur_combat_x) * 20;
             dst_y += (MOX::combat_data[target_ship_idx].y - MOX::cur_combat_y) * 20;
 
@@ -739,7 +739,7 @@ namespace CMBTSPEC {
 
         int16_t off_x = 0;
         int16_t off_y = 0;
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
 
         int16_t curr_x = off_x + target_x_rel;
         int16_t curr_y = off_y + target_y_rel;
@@ -851,7 +851,7 @@ namespace CMBTSPEC {
         int16_t frame_idx = 0;
         int32_t sound_handle;
 
-        CMBTDRW1::Get_Ship_Center_Draw_XY(ship_idx, &start_x, &start_y);
+        CMBTDRW1::Get_Ship_Center_Draw_XY(world, ship_idx, &start_x, &start_y);
         graphics::Save_Window();
 
         anim = (s_animation_header*)buffer::Buffer_Reload(COLONY::CMBTSFX_LBX, 15, MOX::global_cache_seg);
@@ -983,11 +983,11 @@ namespace CMBTSPEC {
             allocate::Push_Block(MOX::screen_seg);
             temp_bitmap = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, 50000);
 
-            COMBINIT::Ship_Center_Offsets(attacker_idx, &x_off, &y_off);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, attacker_idx, &x_off, &y_off);
             x1 = x_off + (MOX::combat_data[attacker_idx].x - MOX::cur_combat_x) * 20;
             y1 = y_off + (MOX::combat_data[attacker_idx].y - MOX::cur_combat_y) * 20;
 
-            COMBINIT::Ship_Center_Offsets(target_idx, &x_off, &y_off);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_idx, &x_off, &y_off);
             x2 = x_off + (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
             y2 = y_off + (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
 
@@ -1059,7 +1059,7 @@ namespace CMBTSPEC {
 
         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
             palette::Restore_Glass_Remap_Block(MOX::shield_remap_colors);
-            BEAMS::Add_Damage_Indicator_For_Ship(
+            BEAMS::Add_Damage_Indicator_For_Ship(owner.world,
                 (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20,
                 (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20,
                 target_idx,
@@ -1086,12 +1086,12 @@ namespace CMBTSPEC {
             int16_t travel_frames = animate::Get_Animation_Frame_Count(travel_seg);
 
             int16_t start_x, start_y;
-            COMBINIT::Ship_Center_Offsets(attacker_idx, &start_x, &start_y);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, attacker_idx, &start_x, &start_y);
             start_x += (source_ship->x - MOX::cur_combat_x) * 20 - 20;
             start_y += (source_ship->y - MOX::cur_combat_y) * 20 - 20;
 
             int16_t dest_x, dest_y;
-            COMBINIT::Ship_Center_Offsets(target_idx, &dest_x, &dest_y);
+            COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, target_idx, &dest_x, &dest_y);
             dest_x += (target_ship->x - MOX::cur_combat_x) * 20 - 20;
             dest_y += (target_ship->y - MOX::cur_combat_y) * 20 - 20;
 
@@ -1203,7 +1203,7 @@ namespace CMBTSPEC {
             timer::Release_Time(7);
         }
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(owner.world, game::current_combat, ship_idx, &off_x, &off_y);
 
         if (factions::Legacy_Code(ship->previous_owner) < 10) {
             if (explosion_type != 1) {
@@ -1477,11 +1477,11 @@ namespace CMBTSPEC {
         allocate::Push_Block(MOX::screen_seg);
         s_animation_header* block = (s_animation_header*)allocate::Allocate_Next_Block(MOX::screen_seg, 50000);
 
-        COMBINIT::Ship_Center_Offsets(source_ship_idx, &x1, &y1);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, source_ship_idx, &x1, &y1);
         x1 += (MOX::combat_data[source_ship_idx].x - MOX::cur_combat_x) * 20;
         y1 += (MOX::combat_data[source_ship_idx].y - MOX::cur_combat_y) * 20;
 
-        COMBINIT::Ship_Center_Offsets(target_ship_idx, &x2, &y2);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_ship_idx, &x2, &y2);
         x2 += (MOX::combat_data[target_ship_idx].x - MOX::cur_combat_x) * 20;
         y2 += (MOX::combat_data[target_ship_idx].y - MOX::cur_combat_y) * 20;
 
@@ -1603,7 +1603,7 @@ namespace CMBTSPEC {
         bitmap::Scale_Bitmap(MOX::combat_bitmap, MOX::draw_ship_bitmap, scale, scale);
 
         // Calculate frame offsets based on ship size/picture and draw to screen
-        COMBINIT::Ship_Center_Offsets(ship_idx, &center_off_x, &center_off_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &center_off_x, &center_off_y);
         ERIC::Draw_Centered(center_off_x + x, center_off_y + y, MOX::combat_bitmap);
     }
 
@@ -1811,7 +1811,7 @@ namespace CMBTSPEC {
         const auto ships_in_range_count = Collect_Spherical_Targets(world, combat, source_ship_idx, center_x, center_y,
             MOX::cur_combat_x, MOX::cur_combat_y, sfx_type, targets);
 
-        COMBINIT::Ship_Center_Offsets(source_ship_idx, &center_dx_2, &center_dy_2);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, source_ship_idx, &center_dx_2, &center_dy_2);
 
         if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
             MOX::dont_draw_ship = source_ship_idx;
@@ -1950,7 +1950,7 @@ namespace CMBTSPEC {
                 targets[j].distance_sq, radius_sq, MOX::ordnance_bonus, CMBTFIR2::Live_Damage_Environment(), damage_out, struct_damage);
 
             if (MOX::apply_damage_to_planet == 1 && MOX::super_fast_flag == 0) {
-                BEAMS::Add_Damage_Indicator_For_Ship(
+                BEAMS::Add_Damage_Indicator_For_Ship(world,
                     (MOX::combat_data[ship_idx].x - MOX::cur_combat_x) * 20,
                     (MOX::combat_data[ship_idx].y - MOX::cur_combat_y) * 20,
                     ship_idx,

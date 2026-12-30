@@ -193,7 +193,7 @@ namespace COMBINIT {
         }
     }
 
-    void __cdecl Load_Tactical_Colony(game::id_colony, int16_t) {
+    void Load_Tactical_Colony(game::s_game&, game::id_colony, int16_t) {
         MOX::combat_data[0].structure_max = 100;
     }
 

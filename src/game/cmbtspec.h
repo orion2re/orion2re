@@ -39,7 +39,7 @@ namespace CMBTSPEC {
     /** Draws the persistent tractor beam between a ship and its stored target.
      * @param ship_idx Combat ship index emitting the beam.
      */
-    void __cdecl Draw_Continuing_Tractor(int16_t ship_idx);
+    void Draw_Continuing_Tractor(const game::s_game_state& world, int16_t ship_idx);
 
     /** Validates and returns the active tractor-beam target for a combat ship.
      * Invalid or stale tractor links are cleared in place.
@@ -60,7 +60,7 @@ namespace CMBTSPEC {
      * @param center_x Current dragged center x position in pixels.
      * @param center_y Current dragged center y position in pixels.
      */
-    void __cdecl Draw_Moving_Tractor(int16_t ship_idx, int16_t center_x, int16_t center_y);
+    void Draw_Moving_Tractor(const game::s_game_state& world, int16_t ship_idx, int16_t center_x, int16_t center_y);
 
     /** Animates the lightning field effect between a ship and a missile target point.
      * @param ship_idx Combat ship index emitting the effect.
@@ -84,14 +84,14 @@ namespace CMBTSPEC {
      * @param off_x Extra x offset in pixels.
      * @param off_y Extra y offset in pixels.
      */
-    void __cdecl Draw_Stasis_Ball(int16_t ship_idx, int16_t scale_percent, int16_t off_x, int16_t off_y);
+    void Draw_Stasis_Ball(const game::s_game_state& world, int16_t ship_idx, int16_t scale_percent, int16_t off_x, int16_t off_y);
 
     /** Draws the plasma web overlay for a combat ship.
      * @param ship_idx Combat ship index to overlay.
      * @param x_off Additional x offset in pixels.
      * @param y_off Additional y offset in pixels.
      */
-    void __cdecl Draw_Plasma_Web(int16_t ship_idx, int16_t x_off, int16_t y_off);
+    void Draw_Plasma_Web(const game::s_game_state& world, int16_t ship_idx, int16_t x_off, int16_t y_off);
 
     /** Plays a spherical area-effect animation and applies its combat damage.
      * @param source_ship_idx Combat ship index at the effect center.

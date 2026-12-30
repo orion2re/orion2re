@@ -124,7 +124,7 @@ namespace BEAMS {
 
     void __cdecl Add_Damage_Message_To_Queue(int16_t x, int16_t y, int16_t total_dmg, int16_t struct_dmg, int16_t shield_dmg, uint8_t side);
 
-    void __cdecl Add_Damage_Indicator_For_Ship(int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage);
+    void Add_Damage_Indicator_For_Ship(const game::s_game_state& world, int16_t dx, int16_t dy, int16_t ship_idx, uint8_t side, int16_t total_damage, int16_t struct_damage);
 
     void Draw_Shield_Hit_Once_Through(game::s_game& owner, int16_t ship_idx, int16_t hit_rotation, int16_t draw_x, int16_t draw_y);
 

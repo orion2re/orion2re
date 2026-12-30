@@ -545,7 +545,7 @@ DOCTEST_TEST_CASE("auto missile targeting uses the Pulsar's actual firing radius
     weapon.arc = WEAPON_FIRING_ARC_ALL_SECTORS;
 
     int16_t center_x, center_y;
-    COMBINIT::Ship_Center_Offsets(1, &center_x, &center_y);
+    COMBINIT::Ship_Center_Offsets(game::current_state, game::current_combat, 1, &center_x, &center_y);
     auto& missile = state.missiles[3];
     missile.y = source.y * 20 + center_y;
     int32_t score = 0;

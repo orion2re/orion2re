@@ -1989,8 +1989,8 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     test::s_saved_value limit{COMBINIT::max_ships_per_side};
     COMBINIT::ground_defense.garrison_slots = 1;
     COMBINIT::max_ships_per_side = 2;
-    auto draft = std::make_unique<game::s_game_state>();
-    auto& world = *draft;
+    auto draft = std::make_unique<game::s_game>();
+    auto& world = draft->world;
     world.player_count = 2;
     const game::id_player attacker{0}, defender{1};
     const auto attacking = factions::From_Player(attacker), defending = factions::From_Player(defender);
@@ -2041,24 +2041,25 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
     leader.status = 1;
     game::Set_Leader_Ship(leader, ship, 0);
 
-    auto second = std::make_unique<game::s_game_state>(world);
-    second->leaders.at(captain.id).eta = 2;
-    second->players[defender.id].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] = TECH_RESEARCH_STATUS_RESEARCHED;
-    struct_::Set_Bit_Field(second->ships.at(flagship).d.special_device_flags, SPECIAL_HARD_SHIELDS);
+    auto second = std::make_unique<game::s_game>();
+    second->world = world;
+    second->world.leaders.at(captain.id).eta = 2;
+    second->world.players[defender.id].tech_applications[TECH_APP_HEAVY_FIGHTER_BAYS] = TECH_RESEARCH_STATUS_RESEARCHED;
+    struct_::Set_Bit_Field(second->world.ships.at(flagship).d.special_device_flags, SPECIAL_HARD_SHIELDS);
     game::current_state = world;
     game::current_state.random_seed = 17;
     const auto live_before = std::make_unique<game::s_game_state>(game::current_state);
 
-    for (const auto* state : {draft.get(), second.get()}) {
+    for (auto* owner : {draft.get(), second.get()}) {
         std::array attacking_keys{small, retired, transport, flagship, game::id_ship{90005}};
         std::array defending_keys{guard};
         std::array<s_combat_data, 4> units{};
         int16_t count = 1;
         COMBINIT::s_tactical_fleet_features features;
-        COMBINIT::Append_Tactical_Fleet(*state, attacking_keys, destination, attacking, true, true, units, count, features);
+        COMBINIT::Append_Tactical_Fleet(*owner, attacking_keys, destination, attacking, true, true, units, count, features);
         DOCTEST_REQUIRE(count == 3);
-        COMBINIT::Append_Tactical_Fleet(*state, defending_keys, destination, defending, false, true, units, count, features);
-        COMBINIT::Load_Ground_Defenses(*state, colony, defending, units[0]);
+        COMBINIT::Append_Tactical_Fleet(*owner, defending_keys, destination, defending, false, true, units, count, features);
+        COMBINIT::Load_Ground_Defenses(owner->world, colony, defending, units[0]);
         DOCTEST_REQUIRE(count == 4);
         DOCTEST_CHECK(units[1].ship_id == flagship);
         DOCTEST_CHECK(units[2].ship_id == small);
@@ -2067,7 +2068,7 @@ DOCTEST_TEST_CASE("tactical fleets and ground defenses load from the supplied wo
         DOCTEST_CHECK(features.reflection);
         DOCTEST_CHECK(features.real_attack);
         DOCTEST_CHECK(units[1].drive_current_hits == units[1].drive_max_hits * 75 / 100);
-        const bool upgraded = state == second.get();
+        const bool upgraded = owner == second.get();
         DOCTEST_CHECK(units[1].officer_id == (upgraded ? game::NO_LEADER : captain));
         DOCTEST_CHECK(units[1].shield_arc_max == (upgraded ? TECHDATA::Shield_Strength(HULL_CRUISER, SHIELD_CLASS_I_SHIELD) : 0));
         DOCTEST_CHECK(units[0].owner == defending);

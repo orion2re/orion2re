@@ -123,7 +123,7 @@ namespace CMBTMOV1 {
 }
 
 namespace CMBTDRW1 {
-    int16_t __cdecl Relative_Bearing_XY(int16_t target_idx, int16_t x, int16_t y) {
+    int16_t Relative_Bearing_XY(const game::s_game_state&, int16_t target_idx, int16_t x, int16_t y) {
         bearing_target = target_idx;
         bearing_x = x;
         bearing_y = y;
@@ -234,7 +234,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile bearing uses incoming coordi
     CMBTMIS::incoming_x[0] = 11;
     CMBTMIS::incoming_y[0] = 22;
     CMBTMIS::incoming_valid[0] = true;
-    CMBTMIS::Missile_Shield_Bearing(0, 2);
+    CMBTMIS::Missile_Shield_Bearing(world, 0, 2);
     DOCTEST_CHECK(bearing_target == 2);
     DOCTEST_CHECK(bearing_x == 11);
     DOCTEST_CHECK(bearing_y == 22);
@@ -242,7 +242,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile bearing uses incoming coordi
     DOCTEST_CHECK_FALSE(CMBTMIS::incoming_valid[0]);
     missiles[0].x = 90;
     missiles[0].y = 100;
-    CMBTMIS::Missile_Shield_Bearing(0, 2);
+    CMBTMIS::Missile_Shield_Bearing(world, 0, 2);
     DOCTEST_CHECK(bearing_x == 90);
     DOCTEST_CHECK(bearing_y == 100);
 }
@@ -349,7 +349,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile shield bearing supports the 
         MOX::missile[slot].x = 100 + slot;
         MOX::missile[slot].y = 200 + slot;
 
-        DOCTEST_CHECK(CMBTMIS::Missile_Shield_Bearing(slot, 2) == 137);
+        DOCTEST_CHECK(CMBTMIS::Missile_Shield_Bearing(world, slot, 2) == 137);
         DOCTEST_CHECK(bearing_target == 2);
         DOCTEST_CHECK(bearing_x == 100 + slot);
         DOCTEST_CHECK(bearing_y == 200 + slot);
@@ -360,7 +360,7 @@ DOCTEST_TEST_CASE_FIXTURE(s_flyer_fixture, "missile shield bearing supports the 
         MOX::missile[slot].x = 700;
         MOX::missile[slot].y = 900;
 
-        DOCTEST_CHECK(CMBTMIS::Missile_Shield_Bearing(slot, 3) == 137);
+        DOCTEST_CHECK(CMBTMIS::Missile_Shield_Bearing(world, slot, 3) == 137);
         DOCTEST_CHECK(bearing_target == 3);
         DOCTEST_CHECK(bearing_x == 700);
         DOCTEST_CHECK(bearing_y == 900);

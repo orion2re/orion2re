@@ -148,7 +148,7 @@ namespace CMBTMIS {
     int16_t __cdecl Get_Facing(int16_t missile_idx, int16_t target_x, int16_t target_y);
 
     /** Returns the incoming bearing used to select a missile impact's shield arc. */
-    int16_t __cdecl Missile_Shield_Bearing(int16_t missile_idx, int16_t target_idx);
+    int16_t Missile_Shield_Bearing(const game::s_game_state& world, int16_t missile_idx, int16_t target_idx);
     struct s_incoming_point { int16_t x; int16_t y; };
     s_incoming_point Missile_Approach_Point(const game::s_combat_context& combat, int16_t missile_idx);
 
@@ -285,5 +285,4 @@ namespace CMBTMIS {
     void __cdecl Next_Missile_Id(int16_t* missile_id, game::owner_slot owner = game::NO_OWNER);
 
     /** Computes the initial facing for a missile toward its current target. */
-    int16_t __cdecl Missile_Facing(int16_t missile_idx, int16_t target_idx, int16_t target_is_missile);
 } // namespace CMBTMIS

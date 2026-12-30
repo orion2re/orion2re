@@ -63,7 +63,7 @@ namespace CMBTMOV1 {
                         ? int16_t{-1}
                         : MOX::combat_data[i].special_cooldown;
                     if (MOX::combat_data[i].unit_status == 0 && tractor_target_idx != -1) {
-                        CMBTSPEC::Draw_Continuing_Tractor(i);
+                        CMBTSPEC::Draw_Continuing_Tractor(owner.world, i);
                     }
                 }
                 CMBTDRW1::Draw_Main_Combat_Screen();
@@ -280,7 +280,7 @@ namespace CMBTMOV1 {
 
                         if (tractor_count > 0) {
                             for (int16_t t = 0; t < tractor_count; ++t) {
-                                CMBTSPEC::Draw_Moving_Tractor(tractor_ships[t], cur_x_px, cur_y_px);
+                                CMBTSPEC::Draw_Moving_Tractor(owner.world, tractor_ships[t], cur_x_px, cur_y_px);
                             }
                             CMBTDRW1::Draw_Main_Combat_Screen();
                             graphics::Set_Window(0, 0, 639, 350);

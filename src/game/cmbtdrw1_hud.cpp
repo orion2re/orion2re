@@ -5,7 +5,7 @@ namespace CMBTDRW1 {
         return (grid_y * 3 * ORIGINAL_COMBAT_GRID_HEIGHT) / (2 * MOX::combat_grid_height) + 364;
     }
 
-    void __cdecl Draw_Current_Ship_Blip() {
+    void Draw_Current_Ship_Blip(const game::s_game_state& world) {
         if (MOX::cur_ship < 0 || MOX::cur_ship >= MOX::combat_total_ship_count) return;
 
         int16_t blip_x = (MOX::combat_data[MOX::cur_ship].x * 3) / 2 + 500;
@@ -15,7 +15,7 @@ namespace CMBTDRW1 {
         int16_t blip_frame = blip_frame_arr[(MOX::ship_frame / 2) % 4];
 
         if (MOX::cur_ship == 0) {
-            int8_t p_size = (int8_t)COMBINIT::Combat_Planet_Size();
+            int8_t p_size = (int8_t)COMBINIT::Combat_Planet_Size(world);
             if (p_size == 0) {
                 Draw_Blip4(blip_x, blip_y, 0x60, blip_frame);
             } else if (p_size > 0 && p_size < PLANET_SIZE_COUNT) {
@@ -269,7 +269,7 @@ namespace CMBTDRW1 {
                             display_color_mode = 0;
                         }
                     } else {
-                        short rel_bearing = Relative_Bearing_XY(MOX::cur_ship, MOX::missile[target_missile_idx].x, MOX::missile[target_missile_idx].y);
+                        short rel_bearing = Relative_Bearing_XY(world, MOX::cur_ship, MOX::missile[target_missile_idx].x, MOX::missile[target_missile_idx].y);
                         uint8_t required_arc = Get_Weapon_Arc(rel_bearing);
 
                         if ((arc & required_arc) == 0 ||

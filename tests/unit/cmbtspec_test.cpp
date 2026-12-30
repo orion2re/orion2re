@@ -64,7 +64,8 @@ DOCTEST_TEST_CASE("stasis ball chooses the facing asset and centers its visible 
     MOX::combat_data[1].x = 5;
     MOX::combat_data[1].y = 6;
     MOX::combat_data[1].facing_dir = 5;
-    CMBTSPEC::Draw_Stasis_Ball(1, 100, 3, 4);
+    const game::s_game_state world;
+    CMBTSPEC::Draw_Stasis_Ball(world, 1, 100, 3, 4);
     DOCTEST_CHECK(TEST_CMBTSPEC::last_string == 224);
     DOCTEST_CHECK(TEST_CMBTSPEC::last_resource == 56);
     DOCTEST_CHECK(TEST_CMBTSPEC::flip_count == 1);
@@ -80,7 +81,8 @@ DOCTEST_TEST_CASE("plasma web uses bitmap sizing and real frame metadata") {
     TEST_CMBTSPEC::Set_Frames_(2);
     MOX::ship_frame = 3;
     MOX::combat_data[1].facing_dir = 5;
-    CMBTSPEC::Draw_Plasma_Web(1, 20, 30);
+    const game::s_game_state world;
+    CMBTSPEC::Draw_Plasma_Web(world, 1, 20, 30);
     DOCTEST_CHECK(TEST_CMBTSPEC::requested_width == 80);
     DOCTEST_CHECK(TEST_CMBTSPEC::requested_height == 80);
     DOCTEST_CHECK(TEST_CMBTSPEC::last_allocation == 512);
@@ -105,7 +107,7 @@ DOCTEST_TEST_CASE("tractor attachment recalculates the target before continuing 
     DOCTEST_CHECK(TEST_CMBTSPEC::recalculate_calls == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::recalculated_ship == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::reset_movement);
-    CMBTSPEC::Draw_Continuing_Tractor(0);
+    CMBTSPEC::Draw_Continuing_Tractor(world, 0);
     DOCTEST_CHECK(TEST_CMBTSPEC::remaining_queries == 1);
     DOCTEST_CHECK(TEST_CMBTSPEC::last_allocation == 59900);
     DOCTEST_CHECK(TEST_CMBTSPEC::Bitmap_Line_X1_() == 100);

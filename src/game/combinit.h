@@ -170,13 +170,13 @@ namespace COMBINIT {
 
     // Loads the tactical planet graphics for the specified colony.
     // colony_idx: Colony whose planet art should be loaded.
-    void __cdecl Load_Combat_Colony_Picture(game::id_colony colony_idx);
+    void Load_Combat_Colony_Picture(game::s_game& owner, game::id_colony colony_idx);
 
     /**
      * The combat planet's size (PLANET_SIZE_*): its colony's planet, or the Antaran homeworld's
      * when there is no colony (cmbt_colony_id -1), size 2 as Load_Combat_Ship_Palette gives it.
      */
-    int16_t __cdecl Combat_Planet_Size();
+    int16_t Combat_Planet_Size(const game::s_game_state& world);
 
     extern const char s_cmbtmisl_lbx_00551234[13];
     extern const char s_sphersfx_lbx_00551218[13];
@@ -203,7 +203,7 @@ namespace COMBINIT {
     };
 
     // Sort the requested keys in legacy order and append eligible ships to caller-owned storage.
-    void Append_Tactical_Fleet(const game::s_game_state& world, std::span<game::id_ship> keys,
+    void Append_Tactical_Fleet(game::s_game& game_owner, std::span<game::id_ship> keys,
         game::s_star_destination destination, game::owner_slot owner, bool attacking, bool in_nebula,
         std::span<s_combat_data> units, int16_t& count, s_tactical_fleet_features& features);
 
@@ -224,34 +224,33 @@ namespace COMBINIT {
 
     // Returns whether the colony has any tactical defensive installation.
     // colony_idx: Colony index to inspect.
-    int8_t __cdecl Colony_Has_Defenses(game::id_colony colony_idx);
+    int8_t Colony_Has_Defenses(const game::s_game_state& world, game::id_colony colony_idx);
 
     // Loads the scripted Antaran defensive fleet into combat data.
-    void __cdecl Load_Antaran_Defense_Fleet();
+    void Load_Antaran_Defense_Fleet(game::s_game_state& world);
     // Slot zero is the planet. Append reserves and the fortress after the existing ships.
     // Insufficient storage leaves the world, records and count unchanged.
     bool Load_Antares_Defenses(game::s_game_state& world, std::span<s_combat_data> units, int16_t& count);
 
     // Loads the Antaran star fortress combat unit.
-    void __cdecl Load_Antaran_Star_Fortress();
+    void Load_Antaran_Star_Fortress(const game::s_game_state& world);
     // Loads the Antaran planet combat object and its graphics.
-    void __cdecl Load_Antaran_Planet();
+    void Load_Antaran_Planet(game::s_game& owner);
     // Loads the colony and any orbiting defense platform into combat data.
     // colony_idx: Colony index whose defenses should be loaded.
-    void __cdecl Load_Colony_Defense(game::id_colony colony_idx);
+    void Load_Colony_Defense(game::s_game& owner, game::id_colony colony_idx);
 
     // Loads the colony combat object and optionally its artwork.
     // colony_idx: Colony index to load.
     // load_picture: Nonzero to load the colony picture assets.
-    void __cdecl Load_Tactical_Colony(game::id_colony colony_idx, int16_t load_picture);
+    void Load_Tactical_Colony(game::s_game& owner, game::id_colony colony_idx, int16_t load_picture);
 
     // Returns the combat station type present at the colony, or -1 if none.
     // colony_idx: Colony index to inspect.
-    int16_t __cdecl Type_Of_Space_Station(game::id_colony colony_idx);
 
     // Loads one orbital defense platform or station into combat data.
     // station_type: Station hull/type selector.
-    void __cdecl Load_Combat_Satelite(int16_t station_type);
+    void Load_Combat_Satelite(const game::s_game_state& world, int16_t station_type);
     // Append the colony's orbital defense if present and capacity permits.
     bool Append_Orbital_Defense(const game::s_game_state& world, game::id_colony colony,
         bool in_nebula, std::span<s_combat_data> units, int16_t& count);
@@ -262,11 +261,11 @@ namespace COMBINIT {
 
     // Loads and applies the combat palette for one participant.
     // player_idx: Player or monster owner index.
-    void __cdecl Load_Combat_Ship_Palette(game::owner_slot owner);
+    void Load_Combat_Ship_Palette(game::s_game& game_owner, game::owner_slot owner);
 
     // Loads per-ship art assets needed by one participant.
     // player_idx: Player or monster owner index.
-    void __cdecl Load_Individual_Ship_Pictures(game::owner_slot owner);
+    void Load_Individual_Ship_Pictures(game::s_game& game_owner, game::owner_slot owner);
 
     // Resets per-combat special-device state for one loaded ship.
     // combat_ship_idx: Combat-data ship index to initialize.
@@ -366,7 +365,6 @@ namespace COMBINIT {
     // ship_idx: Combat-data ship index, or 0 for the colony/planet object.
     // out_x: Receives the X offset.
     // out_y: Receives the Y offset.
-    void __cdecl Ship_Center_Offsets(int16_t ship_idx, int16_t* out_x, int16_t* out_y);
     void Ship_Center_Offsets(const game::s_game_state& world, const game::s_combat_context& combat,
         int16_t ship_idx, int16_t* out_x, int16_t* out_y);
 } // namespace COMBINIT

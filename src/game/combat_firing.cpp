@@ -78,7 +78,7 @@ namespace CMBTFIRE {
         weapon.shots_left = 0;
     }
 
-    void __cdecl Draw_Energy_Absorber(int16_t ship_idx, int16_t x, int16_t y) {
+    void Draw_Energy_Absorber(const game::s_game_state& world, int16_t ship_idx, int16_t x, int16_t y) {
         int16_t lbx_entry;
         s_animation_header* seg;
         int16_t frame_count;
@@ -95,7 +95,7 @@ namespace CMBTFIRE {
 
         seg = (s_animation_header*)buffer::Buffer_Reload("cmbtsfx.lbx", (int)lbx_entry, MOX::global_cache_seg);
         frame_count = animate::Get_Animation_Frame_Count(seg);
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
 
         if (ship_idx == MOX::dont_draw_ship) {
             frame = 1;
@@ -110,7 +110,7 @@ namespace CMBTFIRE {
         animate::Draw(x + off_x - (width / 2), y + off_y - (height / 2), seg);
     }
 
-    void __cdecl Draw_BHG(int16_t ship_idx, int16_t x_adj, int16_t y_adj) {
+    void Draw_BHG(const game::s_game_state& world, int16_t ship_idx, int16_t x_adj, int16_t y_adj) {
         int16_t off_x;
         int16_t off_y;
         int16_t v1;
@@ -118,7 +118,7 @@ namespace CMBTFIRE {
         int16_t w;
         int16_t h;
 
-        COMBINIT::Ship_Center_Offsets(ship_idx, &off_x, &off_y);
+        COMBINIT::Ship_Center_Offsets(world, game::current_combat, ship_idx, &off_x, &off_y);
 
         s_combat_data* ship = &MOX::combat_data[ship_idx];
 
@@ -160,7 +160,7 @@ namespace CMBTFIRE {
         int16_t beam_fx_count = 0;
         const bool ship_target = flag == TARGET_TYPE_SHIP;
         const auto bearing = ship_target ? CMBTDRW1::Relative_Bearing(world, game::current_combat, source_ship_idx, target_ship_idx)
-            : CMBTDRW1::Relative_Bearing_XY(
+            : CMBTDRW1::Relative_Bearing_XY(world,
                 source_ship_idx,
                 MOX::missile[target_ship_idx].x,
                 MOX::missile[target_ship_idx].y);
@@ -534,11 +534,11 @@ namespace CMBTFIRE {
             animate::Draw_Palette(anim_seg);
             frame_count = animate::Get_Animation_Frame_Count(anim_seg);
 
-            COMBINIT::Ship_Center_Offsets(source_idx, &x1, &y1);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, source_idx, &x1, &y1);
             x1 += (MOX::combat_data[source_idx].x - MOX::cur_combat_x) * 20;
             y1 += (MOX::combat_data[source_idx].y - MOX::cur_combat_y) * 20;
 
-            COMBINIT::Ship_Center_Offsets(target_idx, &x2, &y2);
+            COMBINIT::Ship_Center_Offsets(world, game::current_combat, target_idx, &x2, &y2);
             x2 += (MOX::combat_data[target_idx].x - MOX::cur_combat_x) * 20;
             y2 += (MOX::combat_data[target_idx].y - MOX::cur_combat_y) * 20;
 

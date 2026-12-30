@@ -297,7 +297,7 @@ namespace CMBTDRW1 {
         return 1;
     }
 
-    void __cdecl Get_Ship_Center_Draw_XY(int16_t, int16_t* x, int16_t* y) {
+    void Get_Ship_Center_Draw_XY(const game::s_game_state&, int16_t, int16_t* x, int16_t* y) {
         *x = 0;
         *y = 0;
     }
@@ -491,7 +491,7 @@ namespace BEAMS {
         int16_t, int16_t, uint8_t, int16_t) {
     }
 
-    void __cdecl Add_Damage_Indicator_For_Ship(
+    void Add_Damage_Indicator_For_Ship(const game::s_game_state&,
         int16_t, int16_t, int16_t, uint8_t, int16_t total_damage, int16_t) {
         damage_indicator_total = total_damage;
     }

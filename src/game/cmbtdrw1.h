@@ -28,7 +28,7 @@ namespace CMBTDRW1 {
     void Draw_Grey_Damage_Bars(const game::s_game_state& world, int16_t x, int16_t y, int16_t ship_idx);
     void __cdecl Draw_Crew_Level_Stars(int16_t ship_idx, int16_t x, int16_t y);
     void Draw_Reduced_Combat_Map(const game::s_game_state& world);
-    void __cdecl Draw_Current_Ship_Blip();
+    void Draw_Current_Ship_Blip(const game::s_game_state& world);
 
     void __cdecl Draw_Reduced_Map_Box();
 
@@ -45,7 +45,7 @@ namespace CMBTDRW1 {
     void __cdecl Draw_Blip5(int16_t x, int16_t y, int16_t color_base_a, int16_t color_base_b);
 
     /** Draws directional shield-arc labels for the currently selected ship. */
-    void __cdecl Draw_Shield_Arcs();
+    void Draw_Shield_Arcs(const game::s_game_state& world);
 
     /** Draws the current weapon list, highlighting legality against the hovered ship or missile target. */
     void Draw_Weapon_Status_Display(const game::s_game_state& world, int16_t target_ship_idx, int16_t target_missile_idx);
@@ -68,7 +68,7 @@ namespace CMBTDRW1 {
 
     int16_t Ship_Completely_On_Screen(const game::s_game_state& world, int16_t ship_idx);
 
-    int16_t __cdecl Relative_Bearing_XY(int16_t ship_idx, int16_t target_x, int16_t target_y);
+    int16_t Relative_Bearing_XY(const game::s_game_state& world, int16_t ship_idx, int16_t target_x, int16_t target_y);
     int16_t Relative_Bearing_From_Center(const s_combat_data& ship, int16_t offset_x, int16_t offset_y,
         int16_t target_x, int16_t target_y);
 
@@ -86,7 +86,7 @@ namespace CMBTDRW1 {
 
     void Draw_Retreating_Ship(game::s_game& owner, int16_t ship_idx);
 
-    void __cdecl Get_Ship_Center_Draw_XY(int16_t combat_idx, int16_t* x_out, int16_t* y_out);
+    void Get_Ship_Center_Draw_XY(const game::s_game_state& world, int16_t combat_idx, int16_t* x_out, int16_t* y_out);
 
     void Get_Ship_Actual_Size(const game::s_game_state& world, int16_t ship_id, int16_t* width, int16_t* height);
 
